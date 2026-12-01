@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createSheetSwipe } from './sheetSwipe';
-import { ArrowLeft, Bookmark, BookmarkCheck, Calendar, Captions, Check, ChevronUp, Clock, Eye, EyeOff, Film, Info, ListPlus, Loader2, Play, Radio, RotateCcw, Shuffle, Star, Users, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookmarkCheck, Calendar, Captions, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Eye, EyeOff, Film, Info, ListPlus, Loader2, Play, Radio, RotateCcw, Shuffle, SkipForward, Star, Users, Volume2, X } from 'lucide-react';
 import { isWatchTogetherAvailable } from './watchTogetherClient';
 import { WatchTogetherChoice } from './WatchTogetherChoice';
 import { PLAYER_APP_BASE, PLAYER_NAVIGATE_EVENT } from './paths';
 import {
     Carousel,
+    DiscoverHomeRowSkeleton,
     DiscoveryFactWidget,
     MediaRatingPills,
     NoPosterPlaceholder,
@@ -15,7 +16,7 @@ import {
     useDiscoverI18n,
     type CombinedRatings,
 } from './host';
-import { addMediaPlayerPlaylistItem, createMediaPlayerPlaylist, fetchArtistFacts, fetchArtistPopularTracks, fetchMusicRadio, type ArtistFacts, fetchMediaPlayerItem, fetchMediaPlayerItemMore, fetchMediaPlayerNeighbors, fetchMediaPlayerPlaylists, fetchMediaPlayerWatchlist, pausePlayerBackgroundLoads, resumePlayerBackgroundLoads, setMediaPlayerWatched, setMediaPlayerWatchlisted, setSeasonEpisodesWatched } from './api';
+import { addMediaPlayerPlaylistItem, createMediaPlayerPlaylist, fetchArtistFacts, fetchArtistPopularTracks, fetchMusicRadio, type ArtistFacts, fetchMediaPlayerItem, fetchMediaPlayerItemMore, fetchMediaPlayerNeighbors, fetchMediaPlayerPlaylists, fetchMediaPlayerWatchlist, pausePlayerBackgroundLoads, resumePlayerBackgroundLoads, setMediaPlayerRating, setMediaPlayerWatched, setMediaPlayerWatchlisted, setSeasonEpisodesWatched } from './api';
 import { MediaPlayerThemeTune } from './MediaPlayerThemeTune';
 import {
     OVERVIEW_FACT_WIDTH_CLASS,
@@ -72,6 +73,7 @@ import {
     resizePlexArtUrl,
     billboardBackdropFor,
     plexBackdropUrl,
+    plexSquareArtUrl,
     plexLogoUrl,
     applyRememberedProgress,
     PLAYER_PROGRESS_EVENT,
@@ -87,7 +89,9 @@ import { answerNativeVertical, recheckTwinFocus, focusSeasonEpisodeWhenReady, ha
 import { nativeRectVw, readRectZoom } from '../shared/ui';
 import { PLAYER_SCROLL_ID } from './paths';
 import {
+    DEFAULT_BACKDROP_SURFACE_RGB,
     formatTvDetailsBackdropPosition,
+    formatWebDetailsBackdropPosition,
     peekImageFocalPoint,
     peekSurfaceColor,
     resolveImageFocalPoint,
@@ -105,6 +109,7 @@ import {
     readVersionChoice,
     resolveAvChoiceForTracks,
     writeAvChoiceFromTracks,
+    writeMediaIndexChoice,
     writeVersionChoice,
 } from './playerMemory';
 import type { PlayerItem, PlayerLibraryHub, PlayerMediaPartInfo, PlayerMediaStreamInfo, PlayerPlayOptions, PlayerRatings, PlayerVersion } from './types';
@@ -424,6 +429,39 @@ const CastAvatar: React.FC<{ name: string; thumb?: string | null }> = ({ name, t
 };
 
 /** Bottom sheet for the phone pickers (season, episode): a handle, a title, rows, optional footer buttons. */
+const PhoneSheet: React.FC<{
+    title: string;
+    onClose: () => void;
+    footer?: React.ReactNode;
+    children: React.ReactNode;
+}> = ({ title, onClose, footer, children }) => {
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        window.addEventListener('smp-tv-overlay-close', onClose);
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('smp-tv-overlay-close', onClose);
+        };
+    }, [onClose]);
+    useEffect(() => {
+        document.querySelector<HTMLElement>('.phone-sheet [aria-current="true"]')?.scrollIntoView({ block: 'center' });
+    }, []);
+    if (typeof document === 'undefined') return null;
+    return createPortal(
+        <div className="phone-sheet-backdrop" onClick={onClose}>
+            <div className="phone-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
+                <div className="phone-sheet-handle" aria-hidden />
+                <p className="phone-sheet-title">{title}</p>
+                <div className="phone-sheet-body">{children}</div>
+                {footer ? <div className="phone-sheet-footer">{footer}</div> : null}
+            </div>
+        </div>,
+        document.body,
+    );
+};
 
 /** One episode row as the Plex app draws it: 16:9 still with the episode badge, title, date, two lines of summary. */
 const PhoneEpisodeRow: React.FC<{
@@ -489,6 +527,7 @@ const PhoneEpisodeList: React.FC<{
         <div className="phone-episode-rows">
             {rows.map((raw) => {
                 const row = applyRememberedProgress(raw);
+                const action = shouldOfferResume(row) ? resumeLabel : playLabel;
                 return (
                     <PhoneEpisodeRow
                         key={row.ratingKey}
@@ -627,10 +666,10 @@ const DetailsEpisodeCard = React.memo(({ row, isCurrent, isTvShell, playLabel, s
                         data-tv-watched={row.watched ? '1' : '0'}
                         data-tv-key={row.ratingKey}
                         onFocus={() => {
-                            actions.current.spotlight(String(row.ratingKey));
+                            if (isTvShell) actions.current.spotlight(String(row.ratingKey));
                         }}
                         onClick={() => {
-                            actions.current.spotlight(String(row.ratingKey), true);
+                            if (isTvShell) actions.current.spotlight(String(row.ratingKey), true);
                             actions.current.play(row);
                         }}
                         className="relative z-0 block w-full overflow-visible rounded-[12px] border-0 bg-transparent p-0 text-left outline-none"
@@ -653,7 +692,7 @@ const DetailsEpisodeCard = React.memo(({ row, isCurrent, isTvShell, playLabel, s
                                     {t('mediaPlayerPage.episodes')}
                                 </div>
                             )}
-                            {(row.index != null) ? (
+                            {isTvShell && row.index != null ? (
                                 <span className="player-episode-index">E{row.index}</span>
                             ) : null}
                             {row.watched ? (
@@ -1282,14 +1321,19 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const [heldMenuToken, setHeldMenuToken] = useState(0);
     const neighborsRef = useRef(neighbors);
     neighborsRef.current = neighbors;
+    const isTvShell = typeof document !== 'undefined' && (
+        document.documentElement?.dataset?.tv === '1'
+        || window.__PLEX_CLIENT__?.isTv === true
+    );
     // Opened from TV Home: the billboard art (and colour) already on screen for this title.
     // Same picture, so keep it instead of fetching Plex's other URL for it.
     const homeHandoff = useMemo(
-        () => (billboardBackdropFor(item?.ratingKey, item?.serverId || serverId)),
+        () => (isTvShell ? billboardBackdropFor(item?.ratingKey, item?.serverId || serverId) : null),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [item?.ratingKey, item?.serverId, serverId],
+        [isTvShell, item?.ratingKey, item?.serverId, serverId],
     );
-    const handoffSurface = settings.detailsArtworkTint ? homeHandoff?.surface || null : null;
+    const handoffSurface = isTvShell && settings.detailsArtworkTint ? homeHandoff?.surface || null : null;
+    const phoneUi = !isTvShell && isPhoneDetailsUi();
 
     useEffect(() => {
         const onNowPlaying = (event: Event) => {
@@ -1659,7 +1703,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     }, [item?.ratingKey, item?.type, item?.serverId, serverId]);
 
     useEffect(() => {
-        if ((!item) || (item.type !== 'episode' && item.type !== 'season')) {
+        if (!isTvShell || !item || (item.type !== 'episode' && item.type !== 'season')) {
             setShowSeasons([]);
             return undefined;
         }
@@ -1683,10 +1727,10 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 if (!cancelled) setShowSeasons([]);
             });
         return () => { cancelled = true; };
-    }, [item?.ratingKey, item?.type, item?.parentRatingKey, item?.grandparentRatingKey, item?.serverId, serverId]);
+    }, [isTvShell, item?.ratingKey, item?.type, item?.parentRatingKey, item?.grandparentRatingKey, item?.serverId, serverId]);
 
     useEffect(() => {
-        if ((item?.type !== 'episode') || !item.parentRatingKey) {
+        if (!isTvShell || item?.type !== 'episode' || !item.parentRatingKey) {
             setSeasonEpisodes([]);
             setSeasonEpisodesReady(false);
             return undefined;
@@ -1709,10 +1753,10 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 }
             });
         return () => { cancelled = true; };
-    }, [item?.type, item?.parentRatingKey, item?.serverId, serverId]);
+    }, [isTvShell, item?.type, item?.parentRatingKey, item?.serverId, serverId]);
 
     useEffect(() => {
-        if (!item) return;
+        if (!isTvShell || !item) return;
         const activePill = document.querySelector<HTMLElement>('[data-tv-season-pill="1"].is-active');
         const pillRail = activePill?.closest<HTMLElement>('.media-details-season-pills');
         if (activePill && pillRail) panTvOverflowX(pillRail, activePill, 'center');
@@ -1727,11 +1771,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         const focusedEp = active?.closest?.('[data-tv-episode-btn="1"]') as HTMLElement | null;
         if (focusedEp && focusedEp !== currentEp) return;
         revealTvEpisodeCard(currentEp);
-    }, [item?.ratingKey, item?.type, showSeasons, seasonEpisodes]);
+    }, [isTvShell, item?.ratingKey, item?.type, showSeasons, seasonEpisodes]);
 
     // Held L/R remounts hub meta every focus — debounce so scrubbing stays smooth.
     const queueTvSpotlight = (key: string, immediate = false) => {
-        
+        if (!isTvShell) {
+            setSpotlightKey(key);
+            return;
+        }
         if (spotlightFocusTimerRef.current) {
             window.clearTimeout(spotlightFocusTimerRef.current);
             spotlightFocusTimerRef.current = 0;
@@ -1751,7 +1798,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     }, []);
 
     useEffect(() => {
-        if ((!item) || (item.type !== 'episode' && item.type !== 'season')) {
+        if (!isTvShell || !item || (item.type !== 'episode' && item.type !== 'season')) {
             setSpotlightKey('');
             setSpotlightDetail(null);
             return;
@@ -1766,10 +1813,10 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             if (onDeckKey && rows.some((row) => String(row.ratingKey) === onDeckKey)) return onDeckKey;
             return String(rows.find((row) => !row.watched)?.ratingKey || rows[0]?.ratingKey || '');
         });
-    }, [item?.ratingKey, item?.type, seasonEpisodes, children, onDeck?.ratingKey]);
+    }, [isTvShell, item?.ratingKey, item?.type, seasonEpisodes, children, onDeck?.ratingKey]);
 
     useEffect(() => {
-        if (!spotlightKey) {
+        if (!isTvShell || !spotlightKey) {
             setSpotlightDetail(null);
             return undefined;
         }
@@ -1801,10 +1848,10 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 ));
             });
         return () => { cancelled = true; };
-    }, [spotlightKey, item?.ratingKey, item?.serverId, serverId]);
+    }, [isTvShell, spotlightKey, item?.ratingKey, item?.serverId, serverId]);
 
     useEffect(() => {
-        {
+        if (!phoneUi || !settings.skipSingleSeason || item?.type !== 'show') {
             setPhoneSeasonEpisodes(null);
             return undefined;
         }
@@ -1830,11 +1877,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 if (!cancelled) setPhoneSeasonEpisodes(null);
             });
         return () => { cancelled = true; };
-    }, [settings.skipSingleSeason, item?.type, item?.ratingKey, children, serverId]);
+    }, [phoneUi, settings.skipSingleSeason, item?.type, item?.ratingKey, children, serverId]);
 
     useEffect(() => {
         setPhonePicker(null);
-        {
+        if (!phoneUi) {
             setPhoneBarSolid(false);
             return undefined;
         }
@@ -1852,11 +1899,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         };
         window.addEventListener('scroll', onScroll, { capture: true, passive: true });
         return () => window.removeEventListener('scroll', onScroll, true);
-    }, [ratingKey]);
+    }, [phoneUi, ratingKey]);
 
     // Season page: the show's other seasons, for the "Season 2 ∨" picker under the logo.
     useEffect(() => {
-        {
+        if (!phoneUi || item?.type !== 'season' || !item.parentRatingKey) {
             setPhoneSeasonList([]);
             return undefined;
         }
@@ -1875,11 +1922,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 if (!cancelled) setPhoneSeasonList([]);
             });
         return () => { cancelled = true; };
-    }, [item?.type, item?.ratingKey, item?.parentRatingKey, item?.serverId, serverId]);
+    }, [phoneUi, item?.type, item?.ratingKey, item?.parentRatingKey, item?.serverId, serverId]);
 
     // Episode page: the season's episodes, for the title picker.
     useEffect(() => {
-        {
+        if (!phoneUi || item?.type !== 'episode' || !item.parentRatingKey) {
             setPhoneSiblings([]);
             return undefined;
         }
@@ -1896,13 +1943,13 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             })
             .catch(() => undefined);
         return () => { cancelled = true; };
-    }, [item?.type, item?.ratingKey, item?.parentRatingKey, item?.serverId, serverId]);
+    }, [phoneUi, item?.type, item?.ratingKey, item?.parentRatingKey, item?.serverId, serverId]);
 
     // Non-phone: one-season shows can skip the seasons overview and open the episode hub.
     // Phone keeps the show page and lists episodes inline when this setting is on.
     const skipSingleSeasonRef = useRef<string | null>(null);
     useEffect(() => {
-        if ((!settings.skipSingleSeason) || !item || item.type !== 'show') {
+        if (phoneUi || !settings.skipSingleSeason || !item || item.type !== 'show') {
             if (item?.type !== 'show') skipSingleSeasonRef.current = null;
             return;
         }
@@ -1925,7 +1972,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             showTitle: season.showTitle || item.title || item.showTitle,
             serverId: season.serverId || item.serverId || serverId || null,
         }, { replace: true });
-    }, [settings.skipSingleSeason, item, children, onOpenItem, serverId]);
+    }, [phoneUi, settings.skipSingleSeason, item, children, onOpenItem, serverId]);
 
     useEffect(() => {
         if (!settings.showPlaylists) {
@@ -1990,7 +2037,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         if (!trailerPreviewPlaying) setTrailerExpanded(false);
     }, [trailerPreviewPlaying]);
     useEffect(() => {
-        
+        if (!isTvShell) return undefined;
         const expand = () => { if (trailerPreviewPlaying) setTrailerExpanded(true); };
         const collapse = () => setTrailerExpanded(false);
         const toggle = () => trailerPreviewRef.current?.togglePause();
@@ -2002,7 +2049,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             window.removeEventListener(TRAILER_COLLAPSE_EVENT, collapse);
             window.removeEventListener(TRAILER_TOGGLE_EVENT, toggle);
         };
-    }, [trailerPreviewPlaying]);
+    }, [isTvShell, trailerPreviewPlaying]);
     useEffect(() => {
         const root = document.documentElement;
         if (trailerExpanded) root.dataset.trailerExpanded = '1';
@@ -2138,7 +2185,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     };
     const tvHubPlayTarget = (): PlayerItem => {
         let target = (playTarget || item) as PlayerItem;
-        if ((item?.type === 'episode' || item?.type === 'season')) {
+        if (isTvShell && (item?.type === 'episode' || item?.type === 'season')) {
             const detailed = (
                 spotlightDetail && String(spotlightDetail.ratingKey) === String(spotlightKey)
                     ? spotlightDetail
@@ -2180,6 +2227,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             String(row.ratingKey) === String(item?.ratingKey) ? { ...playOpts } : undefined,
         );
     };
+    const playNextNeighbor = neighbors.next;
     const onPlayPress = () => {
         if (versionChoices.length > 1) {
             const saved = item ? readVersionChoice(item) : null;
@@ -2237,7 +2285,9 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         >
             {item.watchlisted ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
             <span className="media-details-action-label">
-                {(item.watchlisted ? t('mediaPlayerPage.removeFromWatchlist') : t('mediaPlayerPage.addToWatchlist'))}
+                {phoneUi
+                    ? t('mediaPlayerPage.navWatchlist')
+                    : (item.watchlisted ? t('mediaPlayerPage.removeFromWatchlist') : t('mediaPlayerPage.addToWatchlist'))}
             </span>
         </TvButton>
     ) : null;
@@ -2282,7 +2332,64 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             </>
         ) : null;
     const [rateOpen, setRateOpen] = useState(false);
-    const tvTrailerButton = trailer && item ? (
+    const rateStars = Math.max(0, Math.min(5, Math.round(Number(item?.userRating || 0) / 2)));
+    const rateItem = async (stars: number) => {
+        if (!item) return;
+        setRateOpen(false);
+        try {
+            await setMediaPlayerRating(item.ratingKey, stars * 2, item.serverId);
+            setItem({ ...item, userRating: stars * 2 });
+            onToast?.(stars ? t('mediaPlayerPage.ratingSaved') : t('mediaPlayerPage.ratingCleared'));
+        } catch {
+            onToast?.(t('mediaPlayerPage.actionError'), 'error');
+        }
+    };
+    const rateChip = item && (item.type === 'movie' || item.type === 'show' || item.type === 'episode' || item.type === 'season') ? (
+        <>
+            <TvButton
+                type="button"
+                data-tv-item="1"
+                data-tv-action="1"
+                data-tv-key={`rate:${item.ratingKey}`}
+                onClick={() => setRateOpen(true)}
+                title={t('mediaPlayerPage.rate')}
+                aria-label={t('mediaPlayerPage.rate')}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:border-plex/40 hover:bg-white/10"
+            >
+                <Star className={`h-4 w-4${rateStars ? ' fill-plex text-plex' : ''}`} />
+                <span className="media-details-action-label">{t('mediaPlayerPage.rate')}</span>
+            </TvButton>
+            {rateOpen && typeof document !== 'undefined' ? createPortal(
+                <div
+                    className="fixed inset-0 z-[3500] flex items-end bg-black/60"
+                    data-player-mobile-context="1"
+                    onClick={(event) => { if (event.target === event.currentTarget) setRateOpen(false); }}
+                >
+                    <div
+                        className="player-mobile-context-modal flex w-full flex-col items-center rounded-t-[1.75rem] bg-black px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3"
+                        {...createSheetSwipe(() => setRateOpen(false))}
+                    >
+                        <span className="mb-4 h-1 w-11 rounded-full bg-white/35" />
+                        <p className="mb-4 text-[1.1rem] font-bold text-white">{item.title}</p>
+                        <div className="flex items-center gap-2">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                                <button key={star} type="button" aria-label={`${star}`} className="p-1.5" onClick={() => { void rateItem(star); }}>
+                                    <Star className={`h-9 w-9 ${rateStars >= star ? 'fill-plex text-plex' : 'text-white/40'}`} />
+                                </button>
+                            ))}
+                        </div>
+                        {rateStars > 0 ? (
+                            <button type="button" className="mt-4 px-4 py-2 text-sm font-semibold text-white/65" onClick={() => { void rateItem(0); }}>
+                                {t('mediaPlayerPage.clearRating')}
+                            </button>
+                        ) : null}
+                    </div>
+                </div>,
+                document.body,
+            ) : null}
+        </>
+    ) : null;
+    const tvTrailerButton = isTvShell && trailer && item ? (
         <TvButton
             type="button"
             data-tv-item="1"
@@ -2387,19 +2494,22 @@ export const MediaPlayerDetails: React.FC<Props> = ({
 
     useLayoutEffect(() => {
         const place = () => {
-            pinTvDetailsTop();
+            if (isTvShell) pinTvDetailsTop();
             const root = document.querySelector<HTMLElement>('[data-tv-details="1"]');
             const anchor = root?.querySelector<HTMLElement>('[data-tv-fade-anchor="1"]');
             const backdrop = root?.querySelector<HTMLElement>('.media-details-hero-backdrop');
             if (!root || !anchor || !backdrop) return;
             const zoom = readRectZoom();
             // Solid colour begins at the title so the synopsis sits on the page, not the still.
-            const extra = 0;
+            const extra = isTvShell ? 0 : -8;
             const edgeTop = anchor.getBoundingClientRect().top;
+            const backdropHeight = backdrop.getBoundingClientRect().height / zoom;
             let fadePx = Math.max(0, Math.round(
                 (edgeTop - backdrop.getBoundingClientRect().top) / zoom,
             ) + extra);
-            
+            if (!isTvShell && backdropHeight > 0) {
+                fadePx = Math.min(fadePx, Math.round(backdropHeight * 0.92));
+            }
             const fade = `${fadePx}px`;
             root.style.setProperty('--tv-backdrop-fade-end', fade);
             backdrop.style.setProperty('--tv-backdrop-fade-end', fade);
@@ -2417,7 +2527,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             observer?.disconnect();
             window.removeEventListener('resize', place);
         };
-    }, [item?.ratingKey, item?.summary, item?.title, backdropReady, posterReady]);
+    }, [isTvShell, item?.ratingKey, item?.summary, item?.title, backdropReady, posterReady]);
 
     const onHeldWatchedChange = (row: PlayerItem, watched: boolean) => {
         if (item && row.ratingKey === item.ratingKey) {
@@ -2434,7 +2544,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     };
 
     useEffect(() => {
-        
+        if (!isTvShell) return undefined;
         const onOpen = (event: Event) => {
             const detail = (event as CustomEvent).detail || {};
             if (detail.handled) return;
@@ -2452,7 +2562,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         };
         window.addEventListener('smp-tv-poster-menu', onOpen);
         return () => window.removeEventListener('smp-tv-poster-menu', onOpen);
-    }, [children, seasonEpisodes, extras]);
+    }, [isTvShell, children, seasonEpisodes, extras]);
 
     useEffect(() => {
         if (!heldMenuToken || !heldMenuItem) return undefined;
@@ -2461,7 +2571,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     }, [heldMenuToken, heldMenuItem]);
 
     useEffect(() => {
-        if (!item?.ratingKey) return undefined;
+        if (!isTvShell || !item?.ratingKey) return undefined;
         if (item.type !== 'season' && item.type !== 'episode') return undefined;
         const episodeRows = item.type === 'episode'
             ? seasonEpisodes
@@ -2473,10 +2583,10 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         seasonEntryFocusKey.current = `${item.ratingKey}:${episodeRows.length}`;
         focusSeasonEpisodeWhenReady();
         return undefined;
-    }, [item?.ratingKey, item?.type, children, seasonEpisodes]);
+    }, [isTvShell, item?.ratingKey, item?.type, children, seasonEpisodes]);
 
     useEffect(() => {
-        if ((!item?.canPlay) || item.type === 'season' || item.type === 'episode') return undefined;
+        if (!isTvShell || !item?.canPlay || item.type === 'season' || item.type === 'episode') return undefined;
         if (hasRememberedTvFocus()) return undefined;
         let tries = 12;
         const tick = () => {
@@ -2491,7 +2601,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         };
         const id = window.requestAnimationFrame(tick);
         return () => window.cancelAnimationFrame(id);
-    }, [item?.ratingKey, item?.canPlay]);
+    }, [isTvShell, item?.ratingKey, item?.canPlay]);
 
     useEffect(() => {
         if (!item?.ratingKey) return undefined;
@@ -2502,14 +2612,15 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         let framed = false;
         // Movie / show pages tint here. Season and episode pages swap backdrops per
         // episode, so their tint follows episodeHubBackdropUrl in its own effect.
-        const tvTint = settings.detailsArtworkTint
+        const tvTint = isTvShell
+            && settings.detailsArtworkTint
             && (item.type === 'movie' || item.type === 'show');
         // A colour sampled on an earlier visit paints now; the floor only when there is none.
         // Full details for the title already on screen keep its colour until re-sampled,
         // instead of flashing back to the floor.
         // Phones follow the same "Match page colour to artwork" setting (off = plain page).
-        const phoneTintOff = false;
-        const knownSurface = (tvTint) ? peekSurfaceColor(url || posterSampleUrl) : null;
+        const phoneTintOff = phoneUi && !settings.detailsArtworkTint;
+        const knownSurface = (tvTint || (!isTvShell && !phoneTintOff)) ? peekSurfaceColor(url || posterSampleUrl) : null;
         const sameTitle = surfaceTitleRef.current === String(item.ratingKey);
         surfaceTitleRef.current = String(item.ratingKey);
         if (handoffSurface) {
@@ -2517,7 +2628,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             // slightly different one a moment after the page opens.
             applyTvDetailsSurface(handoffSurface, true);
         } else if (knownSurface || !sameTitle) {
-            applyTvDetailsSurface(knownSurface || (TV_FLOOR_RGB), tvTint);
+            applyTvDetailsSurface(knownSurface || (isTvShell ? TV_FLOOR_RGB : DEFAULT_BACKDROP_SURFACE_RGB), tvTint);
         }
         const artUrl = url;
         const frameArt = (position: string) => {
@@ -2547,7 +2658,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         };
         const sampleWhenFramed = (position: string) => {
             // TV with the artwork tint off stays on the black floor: nothing to sample.
-            if ((!tvTint || handoffSurface)) return;
+            if (isTvShell && (!tvTint || handoffSurface)) return;
             if (phoneTintOff) return;
             let tries = 16;
             const tick = () => {
@@ -2565,12 +2676,17 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             };
             tick();
         };
-        const fallback = '58% 20%';
+        const phone = isPhoneDetailsUi();
+        const fallback = isTvShell ? '58% 20%' : (phone ? '50% 18%' : '50% 46%');
         const timer = window.setTimeout(() => frameArt(fallback), 280);
         if (artUrl) {
             void resolveImageFocalPoint(artUrl).then((focal) => {
                 window.clearTimeout(timer);
-                const position = formatTvDetailsBackdropPosition(focal);
+                const position = isTvShell
+                    ? formatTvDetailsBackdropPosition(focal)
+                    : phone
+                        ? `${Math.min(60, Math.max(40, focal.x))}% 18%`
+                        : formatWebDetailsBackdropPosition(focal);
                 frameArt(position);
             });
         } else {
@@ -2581,7 +2697,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             cancelled = true;
             window.clearTimeout(timer);
         };
-    }, [item?.ratingKey, item?.type, item?.art, item?.thumb, settings.detailsArtworkTint, homeHandoff, handoffSurface]);
+    }, [isTvShell, item?.ratingKey, item?.type, item?.art, item?.thumb, settings.detailsArtworkTint, homeHandoff, handoffSurface]);
 
     // Before the first paint: frame the art and paint any known page colour, so neither
     // shifts in after the images load (the async effect above only refines them).
@@ -2591,24 +2707,29 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         const focal = peekImageFocalPoint(artUrl);
         const node = document.querySelector<HTMLElement>('[data-tv-details="1"]');
         if (focal && node) {
-            const position = formatTvDetailsBackdropPosition(focal);
+            const phone = isPhoneDetailsUi();
+            const position = isTvShell
+                ? formatTvDetailsBackdropPosition(focal)
+                : phone
+                    ? `${Math.min(60, Math.max(40, focal.x))}% 18%`
+                    : formatWebDetailsBackdropPosition(focal);
             node.style.setProperty('--tv-backdrop-position', position);
             node.querySelector('.media-details-hero-backdrop')?.classList.add('is-framed');
         }
-        const tvTint = settings.detailsArtworkTint && (item.type === 'movie' || item.type === 'show');
-        const known = (tvTint)
+        const tvTint = isTvShell && settings.detailsArtworkTint && (item.type === 'movie' || item.type === 'show');
+        const known = (tvTint || (!isTvShell && !(phoneUi && !settings.detailsArtworkTint)))
             ? peekSurfaceColor(artUrl || plexImageUrl(item.thumb, 160, 240, { quality: 40 }))
             : null;
         if (handoffSurface) applyTvDetailsSurface(handoffSurface, true);
         else if (known) applyTvDetailsSurface(known, tvTint);
-    }, [item?.ratingKey, item?.type, item?.art, item?.thumb, settings.detailsArtworkTint, homeHandoff, handoffSurface]);
+    }, [isTvShell, item?.ratingKey, item?.type, item?.art, item?.thumb, settings.detailsArtworkTint, homeHandoff, handoffSurface]);
 
     useEffect(() => () => {
         clearTvDetailsSurface();
     }, []);
 
     const episodeHubBackdropUrl = useMemo(() => {
-        if ((!item) || (item.type !== 'episode' && item.type !== 'season')) return '';
+        if (!isTvShell || !item || (item.type !== 'episode' && item.type !== 'season')) return '';
         const rows = item.type === 'episode' && seasonEpisodes.length
             ? seasonEpisodes
             : children.filter((row) => row.type === 'episode');
@@ -2620,7 +2741,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         ) || item;
         if (homeHandoff && String(hub.ratingKey) === String(item.ratingKey)) return homeHandoff.url;
         return plexBackdropUrl(hub.art || hub.thumb || item.art || item.thumb) || '';
-    }, [item, seasonEpisodes, children, spotlightKey, spotlightDetail, homeHandoff]);
+    }, [isTvShell, item, seasonEpisodes, children, spotlightKey, spotlightDetail, homeHandoff]);
 
     useEffect(() => {
         if (!episodeHubBackdropUrl) return;
@@ -2664,7 +2785,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     // Season / episode pages: the backdrop follows the spotlighted episode, so the
     // artwork tint follows it too. Short delay so scrolling episodes does not resample each step.
     useEffect(() => {
-        if ((!settings.detailsArtworkTint) || !episodeHubBackdropUrl) return undefined;
+        if (!isTvShell || !settings.detailsArtworkTint || !episodeHubBackdropUrl) return undefined;
         if (handoffSurface && episodeHubBackdropUrl === homeHandoff?.url) {
             applyTvDetailsSurface(handoffSurface, true);
             return undefined;
@@ -2685,13 +2806,13 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             cancelled = true;
             window.clearTimeout(timer);
         };
-    }, [settings.detailsArtworkTint, episodeHubBackdropUrl, homeHandoff, handoffSurface]);
+    }, [isTvShell, settings.detailsArtworkTint, episodeHubBackdropUrl, homeHandoff, handoffSurface]);
 
     episodeCardActions.current = { spotlight: queueTvSpotlight, play: playEpisodeTile };
 
     // Movie / show pages on Android TV with the native Home on: the native view keeps the backdrop picture
     // (already on screen from Home) and the page's own scrims draw over it.
-    const nativeArt = (!!item)
+    const nativeArt = isTvShell && !!item
         && (item.type === 'movie' || item.type === 'show' || item.type === 'episode' || item.type === 'season')
         && readPerfFlags().nativeHome && isNativeHomeSupported()
         ? (episodeHubBackdropUrl || homeHandoff?.url || plexBackdropUrl(item.art || item.thumb) || '')
@@ -2797,7 +2918,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         void nativeDetailsEnter(nativeBackdrop, nativeSurface(), nativeTintRef.current, false);
     }, [nativeBackdrop]);
     if (loading && !hasDetailsHero(item)) {
-        {
+        if (isTvShell) {
             const kind = item?.type || '';
             return (
                 <div
@@ -2817,7 +2938,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     }
 
     if (error || !item) {
-        {
+        if (isTvShell) {
             return (
                 <PlayerTvStatusPanel
                     title={error || t('mediaPlayerPage.loadError')}
@@ -2853,7 +2974,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const logoUrl = plexLogoUrl(item.logo);
     const logoPending = Boolean(logoUrl) && !logoReady && !logoFailed;
     const showLogo = Boolean(logoUrl) && !logoFailed && logoReady;
-    const preplayUi = true;
+    const preplayUi = phoneUi || isTvShell;
     const isBillboardTitle = !musicItem && (
         item.type === 'movie' || item.type === 'show' || item.type === 'season' || item.type === 'episode'
     );
@@ -2865,32 +2986,33 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     // Same rail width as Home — related used raw gridSize and looked smaller on TV.
     const railPosterDensity = homeRailPosterDensity(gridSize);
     const musicPosterDensity = railPosterDensity;
-    const tvEpisodeRows = (item.type === 'episode') && seasonEpisodes.length
+    const tvEpisodeRows = isTvShell && item.type === 'episode' && seasonEpisodes.length
         ? seasonEpisodes
         : children.filter((row) => row.type === 'episode');
-    const showTvEpisodeSkeletons = (!tvEpisodeRows.length)
+    const showTvEpisodeSkeletons = isTvShell
+        && !tvEpisodeRows.length
         && (
             (item.type === 'episode' && !seasonEpisodesReady)
             || (item.type === 'season' && loading)
         );
     const spotlightRow = tvEpisodeRows.find((row) => String(row.ratingKey) === String(spotlightKey)) || null;
     const hubItem = (
-        (item.type === 'episode' || item.type === 'season')
+        isTvShell && (item.type === 'episode' || item.type === 'season')
             ? ((spotlightDetail && String(spotlightDetail.ratingKey) === String(spotlightKey) ? spotlightDetail : null)
                 || spotlightRow
                 || (item.type === 'episode' ? item : null))
             : item
     ) || item;
-    const isEpisodeHub = (item.type === 'episode' || item.type === 'season');
+    const isEpisodeHub = isTvShell && (item.type === 'episode' || item.type === 'season');
     /** What the watched button marks: the focused episode on TV episode / season pages. */
     const watchedTarget = isEpisodeHub && hubItem.type === 'episode' ? hubItem : item;
     // Phones: the title's Plex Square Art as the cover background, the normal background when it has none.
-    const phoneSquareUrl = '';
+    const phoneSquareUrl = !isTvShell && isPhoneDetailsUi() && item.squareArt ? plexSquareArtUrl(item.squareArt) : '';
     const backdropUrl = phoneSquareUrl || episodeHubBackdropUrl || homeHandoff?.url || plexBackdropUrl(item.art || item.thumb);
-    const hubTechPills = (item.type === 'episode' || item.type === 'season')
+    const hubTechPills = isTvShell && (item.type === 'episode' || item.type === 'season')
         ? episodeTechPills(hubItem)
         : [];
-    const hubTrackChips = (item.type === 'episode' || item.type === 'season')
+    const hubTrackChips = isTvShell && (item.type === 'episode' || item.type === 'season')
         ? episodeTrackChips(hubItem, {
             audioLanguage: settings.audioLanguage,
             subtitleMode: settings.subtitleMode,
@@ -2898,7 +3020,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         })
         : null;
     /** TV movie pages: the same file / track pills as episode pages, at the end of the Watch row. */
-    const movieTechPills = (item.type === 'movie') ? episodeTechPills(item) : [];
+    const movieTechPills = isTvShell && item.type === 'movie' ? episodeTechPills(item) : [];
     // What this page will play: the audio / subtitle chosen here (Plex's selection by default).
     const movieTrackChips = movieTechPills.length
         ? trackChipLabels(
@@ -2909,16 +3031,16 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const hubSpoilerHidden = hideEpisodeSpoilers(settings, hubItem.type === 'episode' ? hubItem : null);
     const hubSummary = hubSpoilerHidden
         ? t('mediaPlayerPage.spoilerSummaryHidden')
-        : ((item.type === 'episode' || item.type === 'season')
+        : (isTvShell && (item.type === 'episode' || item.type === 'season')
             ? (hubItem.type === 'episode' ? String(hubItem.summary || '') : '')
             : String(hubItem.summary || item.summary || ''));
-    const hubGuestStars = ((item.type === 'episode' || item.type === 'season')
+    const hubGuestStars = (isTvShell && (item.type === 'episode' || item.type === 'season')
         ? hubItem.guestStars
         : item.guestStars) || [];
     const hubGuestNames = new Set(hubGuestStars.map((row) => String(row.name || '').toLowerCase()));
     const hubCastPeople = [
         ...hubGuestStars,
-        ...(((item.type === 'episode' || item.type === 'season') ? hubItem.cast : item.cast) || [])
+        ...((isTvShell && (item.type === 'episode' || item.type === 'season') ? hubItem.cast : item.cast) || [])
             .filter((row) => !hubGuestNames.has(String(row.name || '').toLowerCase())),
     ].filter((row) => row?.name);
     const canPlay = !!item.canPlay
@@ -2933,8 +3055,8 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const totalLeaves = Number(item.leafCount || 0);
     const showFullyWatched = item.watched || (totalLeaves > 0 && watchedLeaves >= totalLeaves);
     // Phones say Watch too, matching the TV app.
-    const startLabel = (!musicItem) ? t('mediaPlayerPage.watch') : t('mediaPlayerPage.play');
-    const playLabel = (item.type === 'episode' || item.type === 'season')
+    const startLabel = (isTvShell || phoneUi) && !musicItem ? t('mediaPlayerPage.watch') : t('mediaPlayerPage.play');
+    const playLabel = isTvShell && (item.type === 'episode' || item.type === 'season')
         ? (shouldOfferResume(applyRememberedProgress(tvHubPlayTarget()))
             ? t('mediaPlayerPage.resume')
             : startLabel)
@@ -2943,9 +3065,13 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             : (shouldOfferResume(playbackItem)
                 ? t('mediaPlayerPage.resume')
                 : startLabel);
-    const playButtonClass = 'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-plex px-4 text-sm font-bold text-zinc-950 transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+    const playButtonClass = isTvShell
+        ? 'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-plex px-4 text-sm font-bold text-zinc-950 transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+        : 'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-plex px-4 text-sm font-bold text-white shadow-lg shadow-plex/20 transition-colors hover:bg-plex-hover disabled:cursor-not-allowed disabled:opacity-50 max-md:w-full';
     const showStartFromBeginning = playLabel === t('mediaPlayerPage.resume');
-    const startOverButtonClass = 'inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 text-sm font-bold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+    const startOverButtonClass = isTvShell
+        ? 'inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 text-sm font-bold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+        : 'inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-bold text-white transition-colors hover:border-plex/40 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 max-md:w-full';
     const startOverButton = showStartFromBeginning ? (
         <TvButton
             type="button"
@@ -2959,19 +3085,21 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             aria-label={t('mediaPlayerPage.startFromBeginning')}
             className={startOverButtonClass}
         >
-            <RotateCcw className={'h-5 w-5'} />
-            
+            <RotateCcw className={isTvShell || phoneUi ? 'h-5 w-5' : 'h-4 w-4'} />
+            {isTvShell || phoneUi ? null : t('mediaPlayerPage.startFromBeginning')}
         </TvButton>
     ) : null;
     // The button says how much is left ("Resume • 23m left"), on phones, desktop and TV. On TV the
     // target follows the focused episode, same as the Resume decision above.
-    const phonePlayTarget = (item.type === 'episode' || item.type === 'season')
+    const phonePlayTarget = isTvShell && (item.type === 'episode' || item.type === 'season')
         ? applyRememberedProgress(tvHubPlayTarget())
         : applyRememberedProgress(playTarget || playbackItem);
     const phoneLeft = playLabel === t('mediaPlayerPage.resume')
         ? formatPlayerDuration(remainingWatchMs(phonePlayTarget))
         : '';
-    const phoneOnDeckCode = '';
+    const phoneOnDeckCode = (phoneUi && (item.type === 'show' || item.type === 'season'))
+        ? formatEpisodeCode(onDeck || phonePlayTarget)
+        : '';
     const phonePlayLabel = phoneLeft
         ? (phoneOnDeckCode
             ? `${playLabel} ${phoneOnDeckCode} • ${phoneLeft} ${t('mediaPlayerPage.remaining')}`
@@ -2997,7 +3125,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             />
         </svg>
     ) : <Play className="h-4 w-4 fill-current" />;
-    const phoneListEpisodes = [];
+    const actionWatchedLabel = item.watched ? t('mediaPlayerPage.markUnwatched') : t('mediaPlayerPage.markWatched');
+    const actionPlaylistLabel = t('mediaPlayerPage.actionPlaylist');
+    const phoneListEpisodes = phoneUi
+        ? ((isEpisodeGrid ? children.filter((row) => row.type === 'episode') : null) || phoneSeasonEpisodes || [])
+        : [];
     const genres = (item.genres || []).slice(0, 4);
     const episodeCode = formatEpisodeCode(item);
     const metaChips = [
@@ -3063,7 +3195,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     ].filter(Boolean) as Array<{ icon: React.ReactNode; label: string; title?: string; accent?: boolean }>;
     type MetaChip = { icon: React.ReactNode; label: string; title?: string; accent?: boolean };
     // TV episode / season pages: the same pills as a show page, for the episode in focus.
-    const hubMetaChips: MetaChip[] = (item.type === 'episode' || item.type === 'season')
+    const hubMetaChips: MetaChip[] = isTvShell && (item.type === 'episode' || item.type === 'season')
         ? ([
             hubItem.type === 'episode'
                 ? { icon: null, label: formatEpisodeCode(hubItem) || (hubItem.index != null ? `E${hubItem.index}` : '') }
@@ -3343,7 +3475,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 tmdbUrl={item.ratings?.tmdb?.url}
                 tvdbScore={settings.ratingSources.tvdb ? tvdbScore : null}
                 tvdbUrl={item.ratings?.tvdb?.url}
-                interactive={false}
+                interactive={!isTvShell}
             />
         </>
     );
@@ -3416,11 +3548,70 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         ? (item.showTitle || item.title)
         : item.title;
     const phoneShowClickable = preplayUi && (item.type === 'episode' || item.type === 'season') && !!showKey;
+    const phoneSeasonClickable = preplayUi && item.type === 'episode' && !!seasonKey;
+    const phoneBillboardMeta = preplayUi ? joinMeta([
+        item.type === 'episode' && item.index != null ? `E${item.index}` : '',
+        item.type === 'episode' ? airdateNode(item.originallyAvailableAt, locale) : String(item.year || ''),
+        formatPlayerDuration(item.durationMs),
+        item.type !== 'episode' ? genres.slice(0, 3).join(', ') : '',
+        item.contentRating ? String(item.contentRating) : '',
+    ], '  ·  ') : [];
+    const phoneResolution = (() => {
+        const media = (item.mediaInfo || [])[0];
+        const w = Number(media?.width || 0);
+        const h = Number(media?.height || 0);
+        if (w >= 3400 || h >= 2000) return '4K';
+        if (w >= 1800 || h >= 1000) return '1080p';
+        if (w >= 1200 || h >= 700) return '720p';
+        return '';
+    })();
+    const phoneDirectors = (item.type === 'movie' || item.type === 'episode')
+        ? [
+            ...((item as { directorPeople?: Array<{ name?: string }> }).directorPeople || []).map((row) => String(row?.name || '')),
+            ...(item.directors || []).map(String),
+        ].filter(Boolean)
+        : [];
+    const phoneAired = item.type === 'episode' ? airdateNode(item.originallyAvailableAt, locale) : null;
     // The long release date gets a line of its own so the pills under it do not wrap awkwardly.
-    const phonePosterUrl = '';
-    const serviceBrandMark = (
+    const phoneReleaseDate = item.type !== 'episode' ? formatPlayerDate(item.originallyAvailableAt, locale) : '';
+    const phoneReleaseFuture = isFuturePlayerDate(item.originallyAvailableAt);
+    const phoneMetaLine = phoneUi && preplayUi ? (
+        <>
+        {phoneReleaseDate ? (
+            <p className={`w-full text-center text-[0.95rem] font-semibold leading-tight ${phoneReleaseFuture ? 'text-plex' : 'text-white/85'}`}>
+                {phoneReleaseFuture ? t('mediaPlayerPage.releasingOn', { date: phoneReleaseDate }) : phoneReleaseDate}
+            </p>
+        ) : null}
+        <p className="media-details-phone-meta">
+            {item.type === 'episode' && item.parentIndex != null && item.index != null
+                ? <span>{`S${item.parentIndex} • E${item.index}`}</span>
+                : null}
+            {item.type === 'episode'
+                ? (phoneAired ? <span>{phoneAired}</span> : null)
+                : (!phoneReleaseDate && item.year ? <span>{item.year}</span> : null)}
+            {item.durationMs ? <span>{formatPlayerDuration(item.durationMs)}</span> : null}
+            {item.type !== 'episode' && genres.length ? <span>{genres.slice(0, 2).join(', ')}</span> : null}
+            {(item.type === 'show' || item.type === 'season') && totalLeaves > 0
+                ? <span>{t('common.episodeCount', { count: totalLeaves })}</span>
+                : null}
+            {item.contentRating ? <span className="media-details-phone-meta-box">{String(item.contentRating)}</span> : null}
+            {phoneResolution && (item.type === 'movie' || item.type === 'episode')
+                ? <span className="media-details-phone-meta-box">{phoneResolution}</span>
+                : null}
+        </p>
+        </>
+    ) : null;
+    const phonePosterPath = item.type === 'episode' && item.grandparentRatingKey
+        ? `/library/metadata/${item.grandparentRatingKey}/thumb`
+        : item.type === 'season' && item.parentRatingKey
+            ? `/library/metadata/${item.parentRatingKey}/thumb`
+            : item.thumb;
+    const phonePosterUrl = phoneUi && settings.phoneOverviewPoster && phonePosterPath
+        ? plexImageUrl(phonePosterPath, 360, 540, { quality: 72 })
+        : '';
+    const serviceBrandMark = isTvShell ? (
         <PlayerServiceBrandMark item={item} className="media-details-service-logo" />
-    );
+    ) : null;
     const mobileClearTitleNode = phonePosterUrl && !phonePosterFailed ? (
         <img
             src={phonePosterUrl}
@@ -3432,7 +3623,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         <PlayerClearLogo
             src={logoUrl}
             alt={mobileBillboardTitle}
-            fillSlot={true}
+            fillSlot={isTvShell}
             className="media-details-clearlogo h-[4.75rem] w-auto max-w-[min(92%,20rem)] object-contain object-center"
         />
     ) : logoPending && !settings.phoneOverviewPoster ? (
@@ -3442,11 +3633,13 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             {mobileBillboardTitle}
         </span>
     );
-    const mobileShowTitleNode = (
+    const mobileShowTitleNode = isTvShell ? (
         <div className="media-details-billboard-title-stack flex w-full flex-col items-start gap-2.5">
             {serviceBrandMark}
             {mobileClearTitleNode}
         </div>
+    ) : (
+        mobileClearTitleNode
     );
     const mobileBillboardIdentity = (
         <>
@@ -3454,9 +3647,9 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 <TvButton
                     type="button"
                     className="pointer-events-auto max-w-full"
-                    data-tv-item={'1'}
-                    data-tv-action={'1'}
-                    data-tv-key={`preplay-show:${showKey}`}
+                    data-tv-item={isTvShell ? '1' : undefined}
+                    data-tv-action={isTvShell ? '1' : undefined}
+                    data-tv-key={isTvShell ? `preplay-show:${showKey}` : undefined}
                     onClick={() => openCrumb(showKey)}
                     aria-label={t('mediaPlayerPage.goToShow')}
                 >
@@ -3466,15 +3659,31 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 mobileShowTitleNode
             )}
             <h1 className="sr-only">{item.title}</h1>
-            
-            
-            {preplayUi && item.type === 'season' && seasonLabel && false ? (
-                (
+            {phoneUi && premiereLine ? (
+                <p className="mt-2 text-center text-[0.95rem] font-bold text-plex drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">{premiereLine}</p>
+            ) : null}
+            {phoneUi && (item.type === 'movie' || item.type === 'show') && item.tagline ? (
+                <p className="media-details-tagline mt-2 max-w-[22rem] text-center text-[0.95rem] font-medium italic leading-snug text-white/85 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+                    {item.tagline}
+                </p>
+            ) : null}
+            {preplayUi && item.type === 'season' && seasonLabel && !isTvShell ? (
+                phoneUi && phoneSeasonList.length > 1 ? (
+                    <button
+                        type="button"
+                        className="media-details-phone-picker pointer-events-auto"
+                        onClick={() => setPhonePicker('season')}
+                        aria-haspopup="dialog"
+                    >
+                        <span className="truncate">{seasonLabel}</span>
+                        <ChevronDown className="h-5 w-5 shrink-0" aria-hidden />
+                    </button>
+                ) : (
                     <p className="media-details-phone-picker mt-1 text-[1.05rem] font-bold text-white/90 drop-shadow-[0_6px_16px_rgba(0,0,0,0.75)]">{seasonLabel}</p>
                 )
             ) : null}
-            {preplayUi && (item.type === 'episode' || (item.type === 'season')) ? (
-                (
+            {preplayUi && (item.type === 'episode' || (isTvShell && item.type === 'season')) ? (
+                isTvShell ? (
                     <div
                         key={String(hubItem.ratingKey || spotlightKey || hubItem.title)}
                         className="media-details-hub-meta-swap"
@@ -3497,33 +3706,59 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             <p className="media-details-billboard-summary">{hubSummary}</p>
                         ) : null}
                     </div>
+                ) : phoneSeasonClickable ? (
+                    <button
+                        type="button"
+                        className="media-details-phone-picker pointer-events-auto mt-1 inline-flex max-w-full items-center gap-1 text-[1.05rem] font-bold text-white/90 drop-shadow-[0_6px_16px_rgba(0,0,0,0.75)]"
+                        onClick={() => (phoneSiblings.length > 1 ? setPhonePicker('episode') : openCrumb(seasonKey))}
+                        aria-label={phoneSiblings.length > 1 ? t('mediaPlayerPage.episodes') : t('mediaPlayerPage.goToSeason')}
+                    >
+                        <span className="truncate">{item.title}</span>
+                        <ChevronDown className="h-5 w-5 shrink-0 opacity-80" />
+                    </button>
+                ) : (
+                    <p className="mt-1 text-[1.05rem] font-bold text-white/90">{item.title}</p>
                 )
             ) : null}
             {/* The pill rows below repeat this line (year, length, rating), so it only shows without them. */}
-            
-            {(preplayUi && !((item.type === 'episode' || item.type === 'season'))) ? (
+            {!isTvShell && !preplayUi && phoneBillboardMeta.length ? (
+                <p className="media-details-billboard-line mt-1.5 max-w-[22rem] text-center text-[12px] font-semibold tracking-wide text-white/75 drop-shadow-[0_4px_12px_rgba(0,0,0,0.7)]">
+                    {phoneBillboardMeta}
+                </p>
+            ) : null}
+            {preplayUi && !(isTvShell && (item.type === 'episode' || item.type === 'season')) && !(phoneUi && item.type === 'season') ? (
                 <div className="media-details-billboard-ratings pointer-events-auto mt-2.5 flex w-full flex-col items-center gap-2">
                     {/* Under the clear logo, like the Home spotlight: premiere line, then the movie's one-liner. */}
-                    {premiereLine ? (
-                        <p className={`w-full ${'text-left'} text-sm font-bold text-plex drop-shadow-md sm:text-base`}>{premiereLine}</p>
+                    {!phoneUi && premiereLine ? (
+                        <p className={`w-full ${isTvShell ? 'text-left' : 'text-center'} text-sm font-bold text-plex drop-shadow-md sm:text-base`}>{premiereLine}</p>
                     ) : null}
-                    {item.tagline ? (
-                        <p className={`w-full ${'text-left'} text-sm italic text-white/85 drop-shadow-md sm:text-base`}>{item.tagline}</p>
+                    {!phoneUi && item.tagline ? (
+                        <p className={`w-full ${isTvShell ? 'text-left' : 'text-center'} text-sm italic text-white/85 drop-shadow-md sm:text-base`}>{item.tagline}</p>
                     ) : null}
-                    {metaChipRow(metaChips, 'justify-center')}
+                    {phoneUi ? phoneMetaLine : metaChipRow(metaChips, 'justify-center')}
                     <MediaRatingPills
                         ratings={toCombinedRatings(hubItem.ratings || item.ratings, settings.ratingSources)}
                         tmdbScore={settings.ratingSources.tmdb ? tmdbScore : null}
                         tmdbUrl={(hubItem.ratings || item.ratings)?.tmdb?.url}
                         tvdbScore={settings.ratingSources.tvdb ? tvdbScore : null}
                         tvdbUrl={(hubItem.ratings || item.ratings)?.tvdb?.url}
-                        interactive={false}
+                        interactive={!isTvShell}
                     />
                 </div>
             ) : null}
         </>
     );
-    const playNextButton = null;
+    const playNextButton = phoneUi && playNextNeighbor ? (
+        <button
+            type="button"
+            className="media-details-play-next inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/12 text-white"
+            aria-label={t('mediaPlayerPage.playNext')}
+            onClick={() => onPlay(playNextNeighbor, { offsetMs: 0, skipResume: true })}
+            disabled={playing || playbackActive}
+        >
+            <SkipForward className="h-5 w-5 fill-current" />
+        </button>
+    ) : null;
 
     return (
         <div
@@ -3533,14 +3768,27 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             data-tv-rating={item.ratingKey || ''}
             data-tv-loading={loading ? '1' : '0'}
             className={`media-details-page relative page-bleed-x w-full flex flex-col min-h-screen pb-24 md:pb-16 border-0 shadow-none rounded-none ${
-                'overflow-x-clip overflow-y-visible'
+                isTvShell ? 'overflow-x-clip overflow-y-visible' : 'overflow-x-hidden animate-fade-in'
             }`}
             onTouchStart={onEpisodeSwipeStart}
             onTouchEnd={onEpisodeSwipeEnd}
             onTouchCancel={onEpisodeSwipeCancel}
         >
             <div data-tv-page-top="1" className="h-0 w-full" aria-hidden />
-            
+            {phoneUi ? (
+                <div className={`media-details-phone-bar${phoneBarSolid ? ' is-solid' : ''}`}>
+                    <button
+                        type="button"
+                        className="media-details-phone-bar-btn"
+                        onClick={onBack}
+                        aria-label={t('mediaPlayerPage.back')}
+                    >
+                        <ArrowLeft className="h-5 w-5" />
+                    </button>
+                    <p className="media-details-phone-bar-title" aria-hidden={!phoneBarSolid}>{mobileBillboardTitle}</p>
+                    <span className="media-details-phone-bar-spacer" aria-hidden />
+                </div>
+            ) : null}
             <div className="media-details-hero relative isolate">
                 <div className="media-details-hero-backdrop absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
                     {isEpisodeHub && (hubArtFront || hubArtBack) && !backdropFailed ? (
@@ -3587,7 +3835,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             onPlayingChange={setTrailerPreviewPlaying}
                         />
                     ) : null}
-                    {trailerPreviewPlaying && !trailerExpanded ? (
+                    {isTvShell && trailerPreviewPlaying && !trailerExpanded ? (
                         // Slow pulse: press Up to watch this trailer full screen.
                         <div className="media-details-trailer-up" aria-hidden>
                             <ChevronUp className="h-7 w-7" strokeWidth={2.5} />
@@ -3597,7 +3845,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 </div>
                 {isBillboardTitle ? (
                     <div className="media-details-billboard-identity pointer-events-none absolute z-[12] hidden">
-                        {(item.type === 'episode' || item.type === 'season') && showSeasons.length ? (
+                        {isTvShell && (item.type === 'episode' || item.type === 'season') && showSeasons.length ? (
                             <div
                                 className="media-details-season-pills"
                                 data-tv-row="1"
@@ -3642,9 +3890,18 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 ) : null}
 
                 <div className={`media-details-hero-content media-details-inset relative z-10 w-full max-w-none mx-0 pr-6 xl:pr-10 pt-2 sm:pt-3 ${
-                    'md:pt-[150px]'
+                    isTvShell ? 'md:pt-[150px]' : 'md:pt-[4.5rem] lg:pt-20'
                 } ${children.length ? 'pb-5' : 'pb-8'}`}>
-                    {(
+                    {!isTvShell ? (
+                        <button
+                            type="button"
+                            onClick={onBack}
+                            className="media-details-back player-page-back light-on-media mb-3 md:mb-0 md:absolute md:top-4 lg:top-5 z-20 inline-flex items-center gap-2 text-white/90 hover:text-white transition-colors bg-black/50 px-4 py-2 rounded-full backdrop-blur-md border border-white/10 hover:border-white/20 hover:bg-black/65"
+                        >
+                            <ArrowLeft className="w-5 h-5" />
+                            <span className="font-bold text-sm">{t('mediaPlayerPage.back')}</span>
+                        </button>
+                    ) : (
                         <div className="media-details-tv-top-spacer mb-3" aria-hidden />
                     )}
 
@@ -3691,21 +3948,21 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     ) : null}
 
                     <div className={`media-details-hero-row flex flex-col items-start md:flex-row ${
-                        'gap-5 md:gap-6 lg:gap-10'
+                        isTvShell ? 'gap-5 md:gap-6 lg:gap-10' : 'gap-4 md:gap-5 lg:gap-8'
                     }`}>
                         <div className={`media-details-hero-poster w-full flex-shrink-0 flex flex-col gap-3 ${
                             item.type === 'episode'
-                                ? ('md:w-[28.8rem] lg:w-[33.6rem]')
-                                : ('md:w-[19.2rem] lg:w-[21.6rem]')
+                                ? (isTvShell ? 'md:w-[28.8rem] lg:w-[33.6rem]' : 'md:w-[26rem] lg:w-[30rem]')
+                                : (isTvShell ? 'md:w-[19.2rem] lg:w-[21.6rem]' : 'md:w-[18rem] lg:w-[21rem]')
                         }`}>
                             <div className={`flex flex-col gap-3 md:gap-4 ${item.type === 'episode' ? 'items-stretch' : 'max-md:items-start md:items-stretch'}`}>
                                 <div
                                     className={
                                         item.type === 'episode'
-                                            ? `media-details-hero-poster-card player-poster-frame group relative aspect-video w-full max-md:hidden max-md:max-w-none sm:w-full ${'sm:max-w-[21.6rem]'} md:max-w-none flex-shrink-0 overflow-hidden rounded-[12px] border border-white/15 bg-black/50 ring-1 ring-white/10 outline-none`
+                                            ? `media-details-hero-poster-card player-poster-frame group relative aspect-video w-full max-md:hidden max-md:max-w-none sm:w-full ${isTvShell ? 'sm:max-w-[21.6rem]' : 'sm:max-w-[22rem]'} md:max-w-none flex-shrink-0 overflow-hidden rounded-[12px] border border-white/15 bg-black/50 ring-1 ring-white/10 outline-none`
                                             : musicItem
-                                                ? `media-details-hero-poster-card player-poster-frame group relative aspect-square w-[50%] max-w-[14.4rem] max-md:mx-auto max-md:w-[11.25rem] max-md:max-w-[11.25rem] ${'sm:max-w-[16.8rem]'} md:w-full md:max-w-none flex-shrink-0 overflow-hidden rounded-[12px] border border-white/15 bg-black/50 ring-1 ring-white/10 outline-none`
-                                                : `media-details-hero-poster-card player-poster-frame group relative aspect-[2/3] w-[50%] max-w-[14.4rem] max-md:hidden max-md:mx-auto max-md:w-[11.25rem] max-md:max-w-[11.25rem] ${'sm:max-w-[16.8rem]'} md:w-full md:max-w-none flex-shrink-0 overflow-hidden rounded-[12px] border border-white/15 bg-black/50 ring-1 ring-white/10 outline-none`
+                                                ? `media-details-hero-poster-card player-poster-frame group relative aspect-square w-[50%] max-w-[14.4rem] max-md:mx-auto max-md:w-[11.25rem] max-md:max-w-[11.25rem] ${isTvShell ? 'sm:max-w-[16.8rem]' : 'sm:max-w-[18rem]'} md:w-full md:max-w-none flex-shrink-0 overflow-hidden rounded-[12px] border border-white/15 bg-black/50 ring-1 ring-white/10 outline-none`
+                                                : `media-details-hero-poster-card player-poster-frame group relative aspect-[2/3] w-[50%] max-w-[14.4rem] max-md:hidden max-md:mx-auto max-md:w-[11.25rem] max-md:max-w-[11.25rem] ${isTvShell ? 'sm:max-w-[16.8rem]' : 'sm:max-w-[18rem]'} md:w-full md:max-w-none flex-shrink-0 overflow-hidden rounded-[12px] border border-white/15 bg-black/50 ring-1 ring-white/10 outline-none`
                                     }
                                 >
                                     <div data-tv-poster="1" className="pointer-events-none absolute inset-0 z-[5] rounded-[inherit]" aria-hidden />
@@ -3792,12 +4049,18 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                         <div className="h-4 w-5/6 rounded bg-white/10 animate-pulse" />
                                         <div className="h-4 w-2/3 rounded bg-white/10 animate-pulse" />
                                     </div>
-                                ) : musicItem ? null : (
+                                ) : musicItem || (phoneUi && item.type === 'season') ? null : (
                                     <OverviewSummary text={t('media.noDescription')} />
                                 )}
                                 </div>
-                                
-                                
+                                {phoneUi && phoneDirectors.length ? (
+                                    <p className="media-details-phone-directed">
+                                        {t('mediaPlayerPage.directedBy')} {phoneDirectors[0]}
+                                    </p>
+                                ) : null}
+                                {phoneUi && didYouKnowWidget ? (
+                                    <div className="media-details-did-you-know">{didYouKnowWidget}</div>
+                                ) : null}
                                 {item.type !== 'episode' ? (
                                 <>
                                 {(canPlay
@@ -3833,11 +4096,26 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                             {tvTrailerButton}
                                             {playNextButton}
                                             <div className="media-details-action-chips">
-                                            
-                                            {shuffleChip}
-                                            {radioChip}
-                                            
-                                            
+                                            {phoneUi ? watchlistChip : null}
+                                            {phoneUi ? null : shuffleChip}
+                                            {phoneUi ? null : radioChip}
+                                            {!isTvShell && trailer ? (
+                                                <TvButton
+                                                    type="button"
+                                                    data-tv-item="1"
+                                                    data-tv-action="1"
+                                                    data-tv-key={`trailer:${item.ratingKey}`}
+                                                    onClick={openTrailer}
+                                                    disabled={playing || playbackActive}
+                                                    title={t('mediaPlayerPage.trailer')}
+                                                    aria-label={t('mediaPlayerPage.trailer')}
+                                                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:border-plex/40 hover:bg-white/10 disabled:opacity-50"
+                                                >
+                                                    <Film className="h-4 w-4" />
+                                                    <span className="media-details-action-label">{t('mediaPlayerPage.trailer')}</span>
+                                                </TvButton>
+                                            ) : null}
+                                            {phoneUi ? rateChip : null}
                                             {item.type === 'movie' || item.type === 'episode' || item.type === 'show' || item.type === 'season' ? (
                                                 <TvButton
                                                     type="button"
@@ -3849,15 +4127,15 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                                     aria-label={watchedTarget.watched ? t('mediaPlayerPage.markUnwatched') : t('mediaPlayerPage.markWatched')}
                                                     className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:border-plex/40 hover:bg-white/10"
                                                 >
-                                                    {(watchedTarget.watched ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />)}
-                                                    <span className="media-details-action-label">{(watchedTarget.watched ? t('mediaPlayerPage.markUnwatched') : t('mediaPlayerPage.markWatched'))}</span>
+                                                    {phoneUi ? <CircleCheck className={`h-4 w-4${watchedTarget.watched ? ' text-plex' : ''}`} /> : (watchedTarget.watched ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />)}
+                                                    <span className="media-details-action-label">{phoneUi ? actionWatchedLabel : (watchedTarget.watched ? t('mediaPlayerPage.markUnwatched') : t('mediaPlayerPage.markWatched'))}</span>
                                                 </TvButton>
                                             ) : null}
-                                            {watchlistChip}
-                                            {watchTogetherChip}
+                                            {phoneUi ? null : watchlistChip}
+                                            {phoneUi ? null : watchTogetherChip}
                                             {settings.showPlaylists
                                                 && (item.type === 'movie' || item.type === 'episode' || item.type === 'show' || item.type === 'season') ? (
-                                                <div className="relative media-details-action-slot media-details-playlist-slot" style={undefined}>
+                                                <div className="relative media-details-action-slot media-details-playlist-slot" style={phoneUi ? { display: 'none' } : undefined}>
                                                     <TvButton
                                                         type="button"
                                                         data-tv-item="1"
@@ -3869,7 +4147,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                                         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:border-plex/40 hover:bg-white/10"
                                                     >
                                                         <ListPlus className="h-4 w-4" />
-                                                        <span className="media-details-action-label">{t('mediaPlayerPage.addToPlaylist')}</span>
+                                                        <span className="media-details-action-label">{phoneUi ? actionPlaylistLabel : t('mediaPlayerPage.addToPlaylist')}</span>
                                                     </TvButton>
                                                     {playlistOpen ? (
                                                         <div
@@ -3933,7 +4211,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                                     data-tv-item="1"
                                                     data-tv-action="1"
                                                     data-tv-key={`info:${item.ratingKey}`}
-                                                    style={undefined}
+                                                    style={phoneUi ? { display: 'none' } : undefined}
                                                     onClick={() => setFileInfoOpen(true)}
                                                     title={t('mediaPlayerPage.fileInfo')}
                                                     aria-label={t('mediaPlayerPage.fileInfo')}
@@ -4007,16 +4285,16 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                         {titleMetaBlock}
                                     </div>
                                 ) : null}
-                                {(
+                                {phoneUi ? null : (
                                 <OverviewFacts
                                     item={item}
                                     onOpenPerson={onOpenPerson}
                                     onOpenItem={onOpenItem}
                                     onOpenStudio={onOpenStudio}
-                                    aside={didYouKnowWidget}
+                                    aside={phoneUi ? null : didYouKnowWidget}
                                 />
                                 )}
-                                {<OverviewLinks item={item} />}
+                                {phoneUi && (item.type === 'show' || item.type === 'season') ? null : <OverviewLinks item={item} />}
                                 {mediaInfoSection}
                                 </>
                                 ) : null}
@@ -4050,15 +4328,30 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                             {actionPlayLabel}
                                         </TvButton>
                                     ) : null}
-                                    {startOverButton}
+                                    {!phoneUi ? startOverButton : null}
                                     {tvTrailerButton}
                                     {playNextButton}
                                     <div className="media-details-action-chips">
-                                    
-                                    {shuffleChip}
-                                            {radioChip}
-                                    
-                                    
+                                    {phoneUi ? watchlistChip : null}
+                                    {phoneUi ? null : shuffleChip}
+                                            {phoneUi ? null : radioChip}
+                                    {!isTvShell && trailer ? (
+                                        <TvButton
+                                            type="button"
+                                            data-tv-item="1"
+                                            data-tv-action="1"
+                                            data-tv-key={`trailer:${item.ratingKey}`}
+                                            onClick={openTrailer}
+                                            disabled={playing || playbackActive}
+                                            title={t('mediaPlayerPage.trailer')}
+                                            aria-label={t('mediaPlayerPage.trailer')}
+                                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:border-plex/40 hover:bg-white/10 disabled:opacity-50"
+                                        >
+                                            <Film className="h-4 w-4" />
+                                            <span className="media-details-action-label">{t('mediaPlayerPage.trailer')}</span>
+                                        </TvButton>
+                                    ) : null}
+                                    {phoneUi ? rateChip : null}
                                     <TvButton
                                         type="button"
                                         data-tv-item="1"
@@ -4069,13 +4362,13 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                         aria-label={watchedTarget.watched ? t('mediaPlayerPage.markUnwatched') : t('mediaPlayerPage.markWatched')}
                                         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:border-plex/40 hover:bg-white/10"
                                     >
-                                        {(watchedTarget.watched ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />)}
-                                        <span className="media-details-action-label">{(watchedTarget.watched ? t('mediaPlayerPage.markUnwatched') : t('mediaPlayerPage.markWatched'))}</span>
+                                        {phoneUi ? <CircleCheck className={`h-4 w-4${watchedTarget.watched ? ' text-plex' : ''}`} /> : (watchedTarget.watched ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />)}
+                                        <span className="media-details-action-label">{phoneUi ? actionWatchedLabel : (watchedTarget.watched ? t('mediaPlayerPage.markUnwatched') : t('mediaPlayerPage.markWatched'))}</span>
                                     </TvButton>
-                                    {watchlistChip}
-                                    {watchTogetherChip}
+                                    {phoneUi ? null : watchlistChip}
+                                    {phoneUi ? null : watchTogetherChip}
                                     {settings.showPlaylists ? (
-                                        <div className="relative media-details-action-slot media-details-playlist-slot" style={undefined}>
+                                        <div className="relative media-details-action-slot media-details-playlist-slot" style={phoneUi ? { display: 'none' } : undefined}>
                                             <TvButton
                                                 type="button"
                                                 data-tv-item="1"
@@ -4087,7 +4380,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:border-plex/40 hover:bg-white/10"
                                             >
                                                 <ListPlus className="h-4 w-4" />
-                                                <span className="media-details-action-label">{t('mediaPlayerPage.addToPlaylist')}</span>
+                                                <span className="media-details-action-label">{phoneUi ? actionPlaylistLabel : t('mediaPlayerPage.addToPlaylist')}</span>
                                             </TvButton>
                                             {playlistOpen ? (
                                                 <div
@@ -4150,7 +4443,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                         data-tv-item="1"
                                         data-tv-action="1"
                                         data-tv-key={`info:${item.ratingKey}`}
-                                        style={undefined}
+                                        style={phoneUi ? { display: 'none' } : undefined}
                                         onClick={() => setFileInfoOpen(true)}
                                         title={t('mediaPlayerPage.fileInfo')}
                                         aria-label={t('mediaPlayerPage.fileInfo')}
@@ -4191,7 +4484,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                 ) : null}
                             </div>
                         ) : null}
-                        {(
+                        {phoneUi ? mediaInfoSection : (
                         <OverviewFacts
                             item={item}
                             onOpenPerson={onOpenPerson}
@@ -4213,8 +4506,8 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             underDetails={mediaInfoSection}
                         />
                         )}
-                        {<OverviewLinks item={item} />}
-                        {(
+                        {phoneUi ? null : <OverviewLinks item={item} />}
+                        {phoneUi ? null : (
                         <p className="player-episode-swipe-hint md:hidden text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                             {t('mediaPlayerPage.swipeEpisodesHint')}
                         </p>
@@ -4222,7 +4515,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     </div>
                     ) : null}
 
-                    
+                    {!isTvShell && loading && !children.length && (item.type === 'show' || item.type === 'season') ? (
+                        <div className="media-details-episodes mt-6" aria-busy="true" aria-label={t('mediaPlayerPage.loading')}>
+                            <DiscoverHomeRowSkeleton />
+                        </div>
+                    ) : null}
 
                     {musicTracks.length ? (
                         <MediaPlayerMusicTracks
@@ -4260,7 +4557,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     {seasonChildren.length && !isEpisodeGrid && !phoneListEpisodes.length && !musicItem ? (
                     <section className="media-details-seasons mt-6" data-tv-row="1" data-tv-row-id={`seasons:${item.ratingKey}`}>
                         <SectionHeading>
-                            {t(seasonChildren.length === 1 ? 'common.seasonCount' : 'common.seasonCount_plural', { count: seasonChildren.length })}
+                            {phoneUi
+                                ? t('mediaPlayerPage.seasonCountHeading', { count: seasonChildren.length })
+                                : isTvShell
+                                ? t(seasonChildren.length === 1 ? 'common.seasonCount' : 'common.seasonCount_plural', { count: seasonChildren.length })
+                                : t('mediaPlayerPage.seasons')}
                         </SectionHeading>
                         <Carousel posterRow flush>
                             {seasonChildren.map((row) => {
@@ -4357,9 +4658,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     <TvEpisodeRailSkeleton label={t('mediaPlayerPage.loading')} />
                     ) : tvEpisodeRows.length ? (
                     <section className="media-details-episodes mt-6" data-tv-row="1" data-tv-row-id={`episodes:${item.ratingKey}`}>
-                        
+                        {isTvShell ? null : (
+                            <SectionHeading>{t('mediaPlayerPage.episodes')}</SectionHeading>
+                        )}
                         <div className="media-details-episodes-stage">
-                        {hubTechPills.length ? (
+                        {isTvShell && hubTechPills.length ? (
                             <div
                                 key={`tech:${hubItem.ratingKey || spotlightKey}`}
                                 className="media-details-episode-tech media-details-hub-meta-swap"
@@ -4387,7 +4690,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             </div>
                         ) : null}
                         <div className="media-details-episodes-rail">
-                        {nativeOn ? (
+                        {nativeOn && isTvShell ? (
                             <NativeEpisodeRailBridge
                                 rows={tvEpisodeRows}
                                 hideSpoiler={(row) => hideEpisodeSpoilers(settings, row)}
@@ -4402,11 +4705,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                     <DetailsEpisodeCard
                                         key={row.ratingKey}
                                         row={row}
-                                        isCurrent={String(row.ratingKey) === String(spotlightKey || item.ratingKey)}
-                                        isTvShell={true}
+                                        isCurrent={isTvShell && String(row.ratingKey) === String(spotlightKey || item.ratingKey)}
+                                        isTvShell={isTvShell}
                                         playLabel={shouldOfferResume(row)
                                             ? t('mediaPlayerPage.resume')
-                                            : ((!musicItem) ? t('mediaPlayerPage.watch') : t('mediaPlayerPage.play'))}
+                                            : (isTvShell && !musicItem ? t('mediaPlayerPage.watch') : t('mediaPlayerPage.play'))}
                                         settings={settings}
                                         locale={locale}
                                         actions={episodeCardActions}
@@ -4418,7 +4721,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         </div>
                     </section>
                     ) : null}
-                    {(item.type === 'episode' || item.type === 'season') && hubCastPeople.length ? (
+                    {isTvShell && (item.type === 'episode' || item.type === 'season') && hubCastPeople.length ? (
                     <section
                         className="media-details-episode-cast-wrap"
                         data-tv-row="1"
@@ -4458,7 +4761,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
 
             <div className="media-details-lower media-details-inset relative z-10 w-full mt-2 md:mt-4 flex flex-col gap-8 md:gap-10 bg-transparent max-w-none mx-0 pr-6 xl:pr-10">
 
-                {nativeOn && (item.type === 'episode' || item.type === 'season') && !loading ? (
+                {nativeOn && isTvShell && (item.type === 'episode' || item.type === 'season') && !loading ? (
                     <DetailsNativeText
                         item={item}
                         chips={hubMetaChips}
@@ -4471,7 +4774,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     />
                 ) : null}
 
-                {nativeOn && (item.type === 'movie' || item.type === 'show') && !loading ? (
+                {nativeOn && isTvShell && (item.type === 'movie' || item.type === 'show') && !loading ? (
                     <DetailsNativeText
                         item={item}
                         chips={metaChips}
@@ -4483,10 +4786,10 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     />
                 ) : null}
 
-                {nativeOn && !loading ? <NativeDetailActionsBridge /> : null}
-                {nativeOn && !loading && (item.type === 'episode' || item.type === 'season') && showSeasons.length ? <NativeSeasonTabsBridge /> : null}
+                {nativeOn && isTvShell && !loading ? <NativeDetailActionsBridge /> : null}
+                {nativeOn && isTvShell && !loading && (item.type === 'episode' || item.type === 'season') && showSeasons.length ? <NativeSeasonTabsBridge /> : null}
 
-                {nativeOn && !(item.type === 'episode' || item.type === 'season') ? (
+                {nativeOn && isTvShell && !(item.type === 'episode' || item.type === 'season') ? (
                     <DetailsNativeRails
                         itemKey={String(item.ratingKey)}
                         cast={cast}
@@ -4495,7 +4798,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     />
                 ) : null}
 
-                {item.guestStars?.length && !((item.type === 'episode' || item.type === 'season')) ? (
+                {item.guestStars?.length && !(isTvShell && (item.type === 'episode' || item.type === 'season')) ? (
                     <section className="border-t border-border pt-8" data-tv-rail="1" data-tv-row="1" data-tv-row-id={`guests:${item.ratingKey}`}>
                         <SectionHeading>{t('mediaPlayerPage.guestStars')}</SectionHeading>
                         <Carousel>
@@ -4526,9 +4829,9 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     </section>
                 ) : null}
 
-                {cast.length && !((item.type === 'episode' || item.type === 'season')) ? (
+                {cast.length && !(isTvShell && (item.type === 'episode' || item.type === 'season')) ? (
                     <section className="media-details-cast border-t border-border pt-8" data-tv-rail="1" data-tv-row="1" data-tv-row-id={`cast:${item.ratingKey}`}>
-                        <SectionHeading aside={directedByLine || undefined}>{t('media.topCast')}</SectionHeading>
+                        <SectionHeading aside={directedByLine || undefined}>{phoneUi ? t('mediaPlayerPage.castAndCrew') : t('media.topCast')}</SectionHeading>
                         <Carousel>
                             {cast.slice(0, 15).map((actor) => (
                                 <TvButton
@@ -4557,7 +4860,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     </section>
                 ) : null}
 
-                {extras.length && !((item.type === 'episode' || item.type === 'season')) ? (
+                {extras.length && !(isTvShell && (item.type === 'episode' || item.type === 'season')) ? (
                     <section className="border-t border-border pt-8" data-tv-rail="1" data-tv-row="1" data-tv-row-id={`extras:${item.ratingKey}`}>
                         <SectionHeading>{t('mediaPlayerPage.extras')}</SectionHeading>
                         <Carousel posterRow>
@@ -4605,7 +4908,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     </section>
                 ) : null}
 
-                {related.length && !((item.type === 'episode' || item.type === 'season')) ? (
+                {related.length && !(isTvShell && (item.type === 'episode' || item.type === 'season')) ? (
                     <section className="media-details-related border-t border-border pt-8 pb-4 flex flex-col gap-8">
                         {related.map((hub) => (
                             <PlayerRail
@@ -4620,8 +4923,104 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     </section>
                 ) : null}
             </div>
-            
-            
+            {phoneUi && phonePicker === 'episode' && item.type === 'episode' && phoneSiblings.length > 1 ? (
+                <PhoneSheet
+                    title={item.showTitle || item.seasonTitle || t('mediaPlayerPage.episodes')}
+                    onClose={() => setPhonePicker(null)}
+                    footer={(
+                        <>
+                            {seasonKey ? (
+                                <button
+                                    type="button"
+                                    className="phone-sheet-pill"
+                                    onClick={() => { setPhonePicker(null); openCrumb(seasonKey); }}
+                                >
+                                    {item.seasonTitle
+                                        ? t('mediaPlayerPage.goToNamed', { title: item.seasonTitle })
+                                        : t('mediaPlayerPage.goToSeason')}
+                                </button>
+                            ) : null}
+                            {showKey ? (
+                                <button
+                                    type="button"
+                                    className="phone-sheet-pill"
+                                    onClick={() => { setPhonePicker(null); openCrumb(showKey); }}
+                                >
+                                    {t('mediaPlayerPage.goToShow')}
+                                </button>
+                            ) : null}
+                        </>
+                    )}
+                >
+                    {phoneSiblings.map((raw) => {
+                        const row = applyRememberedProgress(raw);
+                        const current = String(row.ratingKey) === String(item.ratingKey);
+                        return (
+                            <PhoneEpisodeRow
+                                key={row.ratingKey}
+                                row={row}
+                                locale={locale}
+                                label={row.title || ''}
+                                current={current}
+                                spoiler={hideEpisodeSpoilers(settings, row)}
+                                onPress={() => {
+                                    setPhonePicker(null);
+                                    if (!current) {
+                                        onOpenItem({
+                                            ...row,
+                                            showTitle: row.showTitle || item.showTitle,
+                                            art: row.art || item.art,
+                                        } as PlayerItem);
+                                    }
+                                }}
+                            />
+                        );
+                    })}
+                </PhoneSheet>
+            ) : null}
+            {phoneUi && phonePicker === 'season' && item.type === 'season' && phoneSeasonList.length > 1 ? (
+                <PhoneSheet title={item.showTitle || t('mediaPlayerPage.seasons')} onClose={() => setPhonePicker(null)}>
+                    {phoneSeasonList.map((season) => {
+                        const current = String(season.ratingKey) === String(item.ratingKey);
+                        const leaf = Number(season.leafCount || 0);
+                        return (
+                            <button
+                                key={season.ratingKey}
+                                type="button"
+                                className={`phone-season-row${current ? ' is-current' : ''}`}
+                                aria-current={current ? 'true' : undefined}
+                                onClick={() => {
+                                    setPhonePicker(null);
+                                    if (current) return;
+                                    onOpenItem({
+                                        ...season,
+                                        thumb: season.thumb || item.thumb,
+                                        art: season.art || item.art,
+                                        showTitle: season.showTitle || item.showTitle,
+                                    } as PlayerItem);
+                                }}
+                            >
+                                <span className="phone-season-row-art">
+                                    {season.thumb || item.thumb ? (
+                                        <FadeImg
+                                            src={plexImageUrl(season.thumb || item.thumb, 120, 180, { quality: PLAYER_POSTER_QUALITY })}
+                                            alt=""
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : null}
+                                </span>
+                                <span className="phone-episode-row-text">
+                                    <span className="phone-episode-row-title">{seasonPillLabel(season)}</span>
+                                    {leaf > 0 ? (
+                                        <span className="phone-episode-row-date">{t('common.episodeCount', { count: leaf })}</span>
+                                    ) : null}
+                                </span>
+                                {current ? <Check className="h-5 w-5 shrink-0 text-plex" /> : null}
+                            </button>
+                        );
+                    })}
+                </PhoneSheet>
+            ) : null}
             {fileInfoOpen ? (
                 <PlayerFileInfo
                     item={item}
@@ -4632,7 +5031,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             ) : null}
             {versionPickerOpen && typeof document !== 'undefined' ? createPortal(
                 <div
-                    className={`smp-resume smp-version-dialog${' is-tv'}`}
+                    className={`smp-resume smp-version-dialog${isTvShell ? ' is-tv' : ''}`}
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="player-version-title"
@@ -4739,7 +5138,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 <PlayerSeasonWatchDialog
                     episodeCount={Number(item.leafCount || 0) || children.filter((row) => row.type === 'episode').length}
                     busy={seasonWatchBusy}
-                    tvShell={true}
+                    tvShell={isTvShell}
                     onConfirm={() => { void confirmSeasonWatched(); }}
                     onClose={() => { if (!seasonWatchBusy) setSeasonWatchOpen(false); }}
                 />
