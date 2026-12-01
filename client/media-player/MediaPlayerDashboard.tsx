@@ -9,10 +9,8 @@ import {
 import { fetchLiveTvSources, fetchMediaPlayerItem, fetchMediaPlayerItemMore, fetchMediaPlayerLibraries, fetchMediaPlayerMe, fetchMediaPlayerPlayFromQueue, fetchMediaPlayerServerStatus, fetchMediaPlayerShuffleQueue, resolveWatchTogetherLocalItem, startMediaPlayerPlayback, stopMediaPlayerTranscode, takePreparedMediaPlayerPlayback, tuneLiveTvChannel } from './api';
 import { MediaPlayerHome } from './MediaPlayerHome';
 import { MediaPlayerWatchlist } from './MediaPlayerWatchlist';
-import { MediaPlayerDownloads } from './MediaPlayerDownloads';
 import { MediaPlayerPlaylists } from './MediaPlayerPlaylists';
 import { MediaPlayerInsights } from './MediaPlayerInsights';
-import { getMediaDownloadLocalUrl } from '../plex-client/mediaDownloads';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
 import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
 import { MediaPlayerPlaylist } from './MediaPlayerPlaylist';
@@ -191,7 +189,6 @@ type PlayerView =
     | { kind: 'watchlist' }
     | { kind: 'history' }
     | { kind: 'livetv' }
-    | { kind: 'downloads' }
     | { kind: 'settings' }
     | { kind: 'watchTogether'; mode: 'create'; ratingKey: string; serverId: string }
     | { kind: 'watchTogether'; mode: 'join'; inviteCode: string };
@@ -253,7 +250,6 @@ const readPlayerView = (): PlayerView => {
     if (parts[1] === 'settings') return { kind: 'settings' };
     if (parts[1] === 'watchlist') return { kind: 'watchlist' };
     if (parts[1] === 'livetv') return { kind: 'livetv' };
-    if (parts[1] === 'downloads') return { kind: 'downloads' };
     if (parts[1] === 'watch-together') {
         if (parts[2] === 'create') {
             const ratingKey = String(params.get('ratingKey') || '').trim();
@@ -336,8 +332,6 @@ const viewScreenMotionKey = (view: PlayerView): string => {
             return 'settings';
         case 'watchlist':
             return 'watchlist';
-        case 'downloads':
-            return 'downloads';
         default:
             return 'home';
     }
@@ -541,7 +535,6 @@ export const MediaPlayerDashboard: React.FC = () => {
         } else if (
             view.kind === 'home'
             || view.kind === 'watchlist'
-            || view.kind === 'downloads'
             || view.kind === 'playlists'
             || view.kind === 'history'
             || view.kind === 'settings'
@@ -1022,7 +1015,6 @@ export const MediaPlayerDashboard: React.FC = () => {
             !replacingInPlace
             && (forcePick || (!playNextBridgeRef.current && !opts.fromAutoplay && opts.mediaIndex == null))
             && !opts.watchTogether
-            && !opts.offlineLocal
             && item.ratingKey
             && (item.type === 'movie' || item.type === 'episode')
         ) {
@@ -1107,31 +1099,6 @@ export const MediaPlayerDashboard: React.FC = () => {
                 playNextBridgeRef.current = false;
                 setPlayNextBridge(false);
                 return;
-            }
-            const wantOffline = Boolean(opts.offlineLocal);
-            if (wantOffline && item.ratingKey) {
-                const localUrl = await getMediaDownloadLocalUrl({ ratingKey: item.ratingKey }).catch(() => '');
-                if (localUrl) {
-                    if (gen !== startPlaybackGenRef.current) return;
-                    setPlaySession({
-                        sessionId: `offline-${item.ratingKey}`,
-                        item,
-                        src: localUrl,
-                        offsetMs: Math.max(0, Number(opts.offsetMs) || 0),
-                        qualityId: 'original',
-                        canDirectPlay: true,
-                        canCopyOriginal: true,
-                        playbackMode: 'directPlay',
-                        client: 'android',
-                        offlineLocal: true,
-                    });
-                    playNextBridgeRef.current = false;
-                    setPlayNextBridge(false);
-                    return;
-                }
-                if (opts.offlineLocal) {
-                    throw new Error(t('mediaPlayerPage.downloadMissing'));
-                }
             }
             const savedAv = readAvChoice(item.grandparentRatingKey || item.parentRatingKey, item.ratingKey);
             const rememberedIndex = opts.mediaIndex != null
@@ -1633,8 +1600,6 @@ export const MediaPlayerDashboard: React.FC = () => {
                 ? 'history'
             : view.kind === 'livetv'
                 ? 'livetv'
-            : view.kind === 'downloads'
-                ? 'downloads'
             : view.kind === 'playlists' || view.kind === 'playlist'
                 ? 'playlists'
             : view.kind === 'settings'
@@ -1764,15 +1729,6 @@ export const MediaPlayerDashboard: React.FC = () => {
                         onToast={notify}
                         isAdmin={isAdmin}
                         playlistsEnabled={settings.showPlaylists}
-                    />
-                </div>
-            ) : null}
-            {view.kind === 'downloads' ? (
-                <div key="downloads" className={screenEnterClass(tvShell, tvScreenEnter)}>
-                    <MediaPlayerDownloads
-                        onBack={goHome}
-                        onPlay={playItem}
-                        onToast={notify}
                     />
                 </div>
             ) : null}

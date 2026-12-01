@@ -49,7 +49,6 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeMediaPlayerPlugin.class);
-        registerPlugin(MediaDownloadsPlugin.class);
         registerPlugin(DeviceUiPlugin.class);
         registerPlugin(WatchTogetherHostPlugin.class);
         registerPlugin(NativeHomePlugin.class);

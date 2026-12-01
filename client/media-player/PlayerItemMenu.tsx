@@ -12,7 +12,6 @@ import {
     ChevronRight,
     Circle,
     Disc,
-    Download,
     Eye,
     EyeOff,
     FolderPlus,
@@ -58,8 +57,6 @@ import {
     setMediaPlayerWatched,
     setMediaPlayerWatchlisted,
     setSeasonEpisodesWatched,
-    resolveMediaPlayerDownloadSource,
-    startMediaPlayerDownload,
 } from './api';
 import { PLAYER_SCROLL_ID } from './paths';
 import type { PlayerItem, PlayerPlayOptions } from './types';
@@ -74,16 +71,6 @@ import { noteFinishedPlayback, playerHasSeveralServers, playerServerNameFor, rea
 import { readPlayerSettings } from './playerSettings';
 import { isSpoilerShow, spoilerShowKey, toggleSpoilerShow } from './spoilers';
 import { applyRememberedProgress, isMusicPlayerItem, plexLogoUrl, shouldOfferResume, withShowPoster } from './playerUtils';
-import {
-    cancelMediaDownload,
-    deleteMediaDownload,
-    getMediaDownload,
-    isMediaDownloadsSupported,
-    mediaDownloadsAvailable,
-    onMediaDownloadChange,
-    startMediaDownload,
-    type MediaDownloadItem,
-} from '../plex-client/mediaDownloads';
 import { portalUrl } from '../shared/basePath';
 import { TvButton } from '../shared/TvButton';
 
@@ -137,21 +124,6 @@ const isPhonePosterUi = () => {
     } catch {
         return false;
     }
-};
-
-/** Download sizes: original file, or a smaller copy PMS transcodes while saving. */
-const DOWNLOAD_QUALITIES: { id: string; label: string; short: string; mbps: number }[] = [
-    { id: 'original', label: 'Original quality', short: 'Original', mbps: 0 },
-    { id: '1080-8', label: '1080p · 8 Mbps', short: '1080p', mbps: 8 },
-    { id: '720-4', label: '720p · 4 Mbps', short: '720p', mbps: 4 },
-    { id: '480-1.5', label: '480p · 1.5 Mbps', short: '480p', mbps: 1.5 },
-    { id: '360-0.7', label: '360p · 0.7 Mbps', short: '360p', mbps: 0.72 },
-];
-
-const formatDownloadSize = (bytes: number) => {
-    if (!Number.isFinite(bytes) || bytes <= 0) return '';
-    if (bytes < 1024 * 1024 * 1024) return `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`;
-    return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 };
 
 export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
@@ -277,50 +249,6 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     const canPickAudio = (variant === 'toolbar' || isTv) && audioTracks.length > 0 && !!onAudioChange;
     const canPickSubtitles = (variant === 'toolbar' || isTv) && !!onSubtitleChange
         && (item.type === 'movie' || item.type === 'episode');
-    const phoneDownloads = !isTv && isMediaDownloadsSupported();
-    const canOfflineDownload = phoneDownloads
-        && (item.type === 'movie' || item.type === 'episode');
-    const canAdminFileDownload = !isTv
-        && !phoneDownloads
-        && isAdmin
-        && (item.type === 'movie' || item.type === 'episode' || item.type === 'clip' || item.type === 'trailer');
-    const [downloadRow, setDownloadRow] = useState<MediaDownloadItem | null>(null);
-    const [downloadBusy, setDownloadBusy] = useState(false);
-    const [downloadPickerOpen, setDownloadPickerOpen] = useState(false);
-    const downloadOptionsEndRef = useRef<HTMLDivElement | null>(null);
-    useEffect(() => {
-        if (!downloadPickerOpen) return;
-        // Bring the quality choices into view: they open below the fold of the sheet.
-        const timer = window.setTimeout(() => {
-            downloadOptionsEndRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
-        }, 60);
-        return () => window.clearTimeout(timer);
-    }, [downloadPickerOpen]);
-
-    useEffect(() => {
-        if (!canOfflineDownload || !item.ratingKey) {
-            setDownloadRow(null);
-            return undefined;
-        }
-        let cancelled = false;
-        void mediaDownloadsAvailable().then((ok) => {
-            if (!ok || cancelled) return;
-            return getMediaDownload({ ratingKey: item.ratingKey });
-        }).then((row) => {
-            if (!cancelled) setDownloadRow(row);
-        }).catch(() => {
-            if (!cancelled) setDownloadRow(null);
-        });
-        const off = onMediaDownloadChange((next) => {
-            if (String(next.ratingKey || '') === String(item.ratingKey || '')) {
-                setDownloadRow(next);
-            }
-        });
-        return () => {
-            cancelled = true;
-            off();
-        };
-    }, [canOfflineDownload, item.ratingKey]);
     const canPrimaryOpen = !!onOpenItem && variant !== 'toolbar'
         && (item.type === 'movie' || item.type === 'episode' || item.type === 'show' || item.type === 'season'
             || item.type === 'clip' || item.type === 'trailer' || item.type === 'album' || item.type === 'artist');
@@ -1229,169 +1157,9 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                     <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
                 </TvButton>
             ) : null}
-            {canOfflineDownload ? (
-                <>
-                    {!useContextSheet ? <div className="my-1.5 border-t border-white/10" /> : null}
-                    {downloadRow?.status === 'complete' ? (
-                        <TvButton
-                            type="button"
-                            role="menuitem"
-                            data-tv-item="1"
-                            data-tv-menu-item="1"
-                            className={itemClass}
-                            disabled={downloadBusy}
-                            onClick={() => choose(async () => {
-                                setDownloadBusy(true);
-                                try {
-                                    await deleteMediaDownload({
-                                        id: downloadRow.id,
-                                        ratingKey: item.ratingKey,
-                                    });
-                                    setDownloadRow(null);
-                                    toast(t('mediaPlayerPage.downloadRemoved'));
-                                } catch {
-                                    toast(t('mediaPlayerPage.downloadError'), 'error');
-                                } finally {
-                                    setDownloadBusy(false);
-                                }
-                            })}
-                        >
-                            <Trash2 className={iconClass} />
-                            {t('mediaPlayerPage.downloadRemove')}
-                        </TvButton>
-                    ) : downloadRow?.status === 'downloading' || downloadRow?.status === 'queued' ? (
-                        <TvButton
-                            type="button"
-                            role="menuitem"
-                            data-tv-item="1"
-                            data-tv-menu-item="1"
-                            className={itemClass}
-                            disabled={downloadBusy}
-                            onClick={() => choose(async () => {
-                                setDownloadBusy(true);
-                                try {
-                                    if (downloadRow.id) await cancelMediaDownload(downloadRow.id);
-                                    setDownloadRow((prev) => (prev ? { ...prev, status: 'cancelled' } : prev));
-                                    toast(t('mediaPlayerPage.downloadCancelled'));
-                                } catch {
-                                    toast(t('mediaPlayerPage.downloadError'), 'error');
-                                } finally {
-                                    setDownloadBusy(false);
-                                }
-                            })}
-                        >
-                            <Download className={iconClass} />
-                            {downloadRow.totalBytes && downloadRow.bytes
-                                ? t('mediaPlayerPage.downloadProgress', {
-                                    percent: Math.min(99, Math.round((Number(downloadRow.bytes) / Number(downloadRow.totalBytes)) * 100)),
-                                })
-                                : t('mediaPlayerPage.downloadCancel')}
-                        </TvButton>
-                    ) : (
-                        <>
-                            <TvButton
-                                type="button"
-                                role="menuitem"
-                                data-tv-item="1"
-                                data-tv-menu-item="1"
-                                className={itemClass}
-                                disabled={downloadBusy}
-                                onClick={() => setDownloadPickerOpen((open) => !open)}
-                            >
-                                <Download className={iconClass} />
-                                {t('mediaPlayerPage.download')}
-                            </TvButton>
-                            {downloadPickerOpen ? DOWNLOAD_QUALITIES.map((option) => {
-                                const estimate = option.mbps && Number(item.durationMs) > 0
-                                    ? formatDownloadSize((Number(item.durationMs) / 1000) * (option.mbps * 1000 + 128) * 1000 / 8)
-                                    : '';
-                                return (
-                                    <TvButton
-                                        key={option.id}
-                                        type="button"
-                                        role="menuitem"
-                                        data-tv-item="1"
-                                        data-tv-menu-item="1"
-                                        className={`${itemClass} pl-10`}
-                                        disabled={downloadBusy}
-                                        onClick={() => choose(async () => {
-                                            setDownloadBusy(true);
-                                            try {
-                                                const source = await resolveMediaPlayerDownloadSource(item.ratingKey, {
-                                                    mediaIndex: mediaIndex || 0,
-                                                    serverId: item.serverId || null,
-                                                    quality: option.id,
-                                                });
-                                                const started = await startMediaDownload({
-                                                    url: source.url,
-                                                    headers: source.headers || {},
-                                                    ratingKey: source.ratingKey || item.ratingKey,
-                                                    title: source.title || item.title,
-                                                    type: source.type || item.type,
-                                                    serverId: source.serverId || String(item.serverId || ''),
-                                                    plexGuid: source.plexGuid || item.plexGuid || '',
-                                                    fileName: source.fileName,
-                                                    thumbUrl: source.thumb
-                                                        ? portalUrl(source.thumb)
-                                                        : (item.thumb ? portalUrl(item.thumb) : ''),
-                                                    bytes: source.bytes || 0,
-                                                    meta: {
-                                                        showTitle: item.showTitle || '',
-                                                        showRatingKey: item.grandparentRatingKey || '',
-                                                        seasonTitle: item.seasonTitle || '',
-                                                        seasonIndex: Number(item.parentIndex) || 0,
-                                                        episodeIndex: Number(item.index) || 0,
-                                                        episodeTitle: item.episodeTitle || (item.type === 'episode' ? item.title : ''),
-                                                        year: Number(item.year) || 0,
-                                                        summary: String(item.summary || '').slice(0, 600),
-                                                        durationMs: Number(item.durationMs) || 0,
-                                                        quality: option.short,
-                                                        qualityId: option.id,
-                                                        airDate: item.originallyAvailableAt || '',
-                                                        contentRating: item.contentRating || '',
-                                                        showPoster: item.type === 'episode' ? String(withShowPoster({ ...item, preferSeasonPoster: false }).thumb || '') : '',
-                                                        seasonPoster: item.type === 'episode' ? String(withShowPoster({ ...item, preferSeasonPoster: true }).thumb || '') : '',
-                                                    },
-                                                });
-                                                setDownloadRow(started);
-                                                setDownloadPickerOpen(false);
-                                                toast(t('mediaPlayerPage.downloadStarted'));
-                                            } catch (error: any) {
-                                                toast(String(error?.message || t('mediaPlayerPage.downloadError')), 'error');
-                                            } finally {
-                                                setDownloadBusy(false);
-                                            }
-                                        })}
-                                    >
-                                        <span className="flex-1 text-left">{option.label}</span>
-                                        {estimate ? <span className="text-xs text-white/50">~{estimate}</span> : null}
-                                    </TvButton>
-                                );
-                            }) : null}
-                            {downloadPickerOpen ? <div ref={downloadOptionsEndRef} aria-hidden className="h-px" /> : null}
-                        </>
-                    )}
-                </>
-            ) : null}
             {isAdmin ? (
                 <>
-                    {!useContextSheet && !canOfflineDownload ? <div className="my-1.5 border-t border-white/10" /> : null}
-                    {canAdminFileDownload ? (
-                        <TvButton
-                            type="button"
-                            role="menuitem"
-                            data-tv-item="1"
-                            data-tv-menu-item="1"
-                            className={itemClass}
-                            onClick={() => choose(async () => {
-                                await startMediaPlayerDownload(item.ratingKey);
-                                toast(t('mediaPlayerPage.downloadStarted'));
-                            })}
-                        >
-                            <Download className={iconClass} />
-                            {t('mediaPlayerPage.download')}
-                        </TvButton>
-                    ) : null}
+                    {!useContextSheet ? <div className="my-1.5 border-t border-white/10" /> : null}
                     {readPlayerSettings().allowMenuDelete ? (
                     <TvButton
                         type="button"

@@ -25,7 +25,6 @@ import {
     isAndroidTvUi,
     isPlexDirectMode,
 } from './config';
-import { installMediaDownloadsBridge } from './mediaDownloads';
 import { installNativeMediaPlayerBridge } from './nativePlayer';
 import { useTvRemote } from './useTvRemote';
 
@@ -78,7 +77,6 @@ const PlexClientApp: React.FC = () => {
             (window as unknown as { __SMP_BOOTED_AS_PHONE__?: boolean }).__SMP_BOOTED_AS_PHONE__ = !tvNow;
             setTvReady(tvNow);
             installNativeMediaPlayerBridge();
-            installMediaDownloadsBridge();
             setReady(true);
             const token = getSessionToken();
             if (!token) {
