@@ -84,7 +84,6 @@ import {
     startMediaDownload,
     type MediaDownloadItem,
 } from '../plex-client/mediaDownloads';
-import { isPhoneUi } from '../plex-client/config';
 import { portalUrl } from '../shared/basePath';
 import { TvButton } from '../shared/TvButton';
 
@@ -278,7 +277,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     const canPickAudio = (variant === 'toolbar' || isTv) && audioTracks.length > 0 && !!onAudioChange;
     const canPickSubtitles = (variant === 'toolbar' || isTv) && !!onSubtitleChange
         && (item.type === 'movie' || item.type === 'episode');
-    const phoneDownloads = !isTv && isMediaDownloadsSupported() && isPhoneUi();
+    const phoneDownloads = !isTv && isMediaDownloadsSupported();
     const canOfflineDownload = phoneDownloads
         && (item.type === 'movie' || item.type === 'episode');
     const canAdminFileDownload = !isTv

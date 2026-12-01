@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isPhoneUi } from '../plex-client/config';
 import {
     DEFAULT_POSTER_GRID_SCALE,
     parsePosterGridValue,
@@ -7,15 +6,11 @@ import {
 
 export const DISCOVERY_GRID_SIZE_STORAGE_KEY = 'discoveryGridSize.v2';
 
-/** Phones keep their own size (and a slightly smaller default) so the portal's setting is untouched. */
 const GRID_SIZE_EVENT = 'discovery-grid-size-change';
-const PHONE_GRID_SIZE_STORAGE_KEY = 'discoveryGridSize.phone.v3';
-const PHONE_DEFAULT_GRID_SCALE = 8.25;
 
 export const useDiscoverGridSize = () => {
-    const phone = typeof window !== 'undefined' && isPhoneUi();
-    const storageKey = phone ? PHONE_GRID_SIZE_STORAGE_KEY : DISCOVERY_GRID_SIZE_STORAGE_KEY;
-    const fallback = phone ? PHONE_DEFAULT_GRID_SCALE : DEFAULT_POSTER_GRID_SCALE;
+    const storageKey = DISCOVERY_GRID_SIZE_STORAGE_KEY;
+    const fallback = DEFAULT_POSTER_GRID_SCALE;
     const [gridSize, setLocal] = useState<number>(() => {
         if (typeof window === 'undefined') return DEFAULT_POSTER_GRID_SCALE;
         let raw: string | null = null;

@@ -20,8 +20,7 @@ import {
 import { resolveLanImages } from './lanImage';
 import { PLAYER_WATCHLIST_EVENT, sameWatchlistEntry, type PlayerWatchlistChange, beginHomeRowPriority, endHomeRowPriority, fetchLiveTvOnNow, fetchMediaPlayerHome, fetchMediaPlayerHomeFull, fetchMediaPlayerHomeHero, fetchMediaPlayerHomeHeroRefresh, fetchMediaPlayerItem, fetchMediaPlayerLibrary, fetchMediaPlayerWatchlist, prefetchMediaPlayerItem, recordPopularSearch, searchMediaPlayer, setMediaPlayerWatched } from './api';
 import { whenRemoteQuiet } from '../shared/remoteActivity';
-import { isPhoneUi, isPlexDirectMode } from '../plex-client/config';
-import { PlayerPullToRefresh } from './PlayerPullToRefresh';
+import { isPlexDirectMode } from '../plex-client/config';
 import {
     forgetHomePosterFocus,
     peekRememberedTvFocusKey,
@@ -1092,8 +1091,6 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         document.documentElement?.dataset?.tv === '1'
         || window.__PLEX_CLIENT__?.isTv === true
     );
-    // Phone Home is poster rows only (Plex mobile style): no hero, so it is never fetched.
-    const phoneHome = !isTvShell && isPhoneUi();
     // TV Home is a stacked row that always uses onOpenItem. On Now cards must tune,
     // not open details (there is no library page for a live airing).
     const openItemOrTune = useCallback((item: PlayerItem) => {
@@ -1280,9 +1277,9 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     endHomeRowPriority();
                 });
         }
-        // Phones take the same two-pass road as TV: the fast answer alone can carry rows from just one of
+        // TV takes a two-pass road: the fast answer alone can carry rows from just one of
         // several servers, the full pass brings every server's pinned rows.
-        if (isTvShell || isPhoneUi() || (skipPartial && cachedNeedsFull)) {
+        if (isTvShell || (skipPartial && cachedNeedsFull)) {
             // Paint includeMeta pins as soon as they arrive. The full pass still
             // fills empty shells and replaces the list — it must not be the first
             // paint, or opening the app waits on every hub refill.
@@ -1367,21 +1364,6 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         invalidatePlayerHomeCache();
         void refreshHome({ force: true });
     }, [libraryPicksKey, refreshHome]);
-
-    const pullToRefresh = useCallback(() => {
-        allowRandomRowReshuffle();
-        if (phoneHome) return refreshHome({ force: true });
-        const hero = fetchMediaPlayerHomeHeroRefresh()
-            .then((data) => {
-                if (data?.effectiveMode) setHeroEffectiveMode(String(data.effectiveMode));
-                const items = Array.isArray(data?.items) ? data.items.filter((row) => row?.ratingKey && row?.title) : [];
-                if (!items.length) return;
-                writeHeroSlidesCache(items);
-                setHeroSlides(items);
-            })
-            .catch(() => undefined);
-        return Promise.all([refreshHome({ force: true }), hero]);
-    }, [phoneHome, refreshHome]);
 
     // Live Home: Plex pushed an add / delete / stopped-playback change. Refetch the rows
     // in place (cards keep their keys, so focus stays put and new items slide in).
@@ -1470,7 +1452,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         void refreshHome({ force: true }).then(() => {
             if (cancelled) return;
         });
-        if (isTvShell || phoneHome) {
+        if (isTvShell) {
             setHeroSlides([]);
             setHeroPending(false);
             return () => { cancelled = true; };
@@ -3397,10 +3379,6 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             ? 'tv-poster-rows player-home-page player-home-stage'
             : 'tv-poster-rows player-home-page flex flex-col gap-6 pb-8'
         }>
-            <PlayerPullToRefresh
-                enabled={!isTvShell && active && !searchActive && isPhoneUi()}
-                onRefresh={pullToRefresh}
-            />
             {tvStage && !searchActive ? (
                 <TvHomeBillboard
                     enabled={tvStage && !searchActive}
@@ -3432,7 +3410,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     ) : null}
                 />
             ) : null}
-            {!isTvShell && !phoneHome && !searchActive && heroSlides.length ? (
+            {!isTvShell && !searchActive && heroSlides.length ? (
                 <MediaPlayerHomeHero
                     items={heroSlides}
                     effectiveMode={heroEffectiveMode}
@@ -3440,7 +3418,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     onOpenItem={onOpenItem}
                     onPlay={onPlay}
                 />
-            ) : !isTvShell && !phoneHome && !searchActive && heroPending ? (
+            ) : !isTvShell && !searchActive && heroPending ? (
                 <PlayerHomeHeroSkeleton />
             ) : null}
             <h1 className="sr-only">{t('mediaPlayerPage.navHome')}</h1>

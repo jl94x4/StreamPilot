@@ -12,8 +12,7 @@ import { MediaPlayerWatchlist } from './MediaPlayerWatchlist';
 import { MediaPlayerDownloads } from './MediaPlayerDownloads';
 import { MediaPlayerPlaylists } from './MediaPlayerPlaylists';
 import { MediaPlayerInsights } from './MediaPlayerInsights';
-import { getMediaDownloadLocalUrl, isMediaDownloadsSupported } from '../plex-client/mediaDownloads';
-import { isPhoneUi } from '../plex-client/config';
+import { getMediaDownloadLocalUrl } from '../plex-client/mediaDownloads';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
 import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
 import { MediaPlayerPlaylist } from './MediaPlayerPlaylist';
@@ -421,19 +420,6 @@ export const MediaPlayerDashboard: React.FC = () => {
                     || document.documentElement?.dataset?.tv === '1'
                 );
                 setTvShell(tv);
-                if (tv) {
-                    delete document.documentElement.dataset.phone;
-                    return;
-                }
-                if (document.documentElement.dataset.phoneNative === '1') {
-                    document.documentElement.dataset.phone = '1';
-                    return;
-                }
-                const phone = window.matchMedia('(hover: none) and (pointer: coarse)').matches
-                    || window.matchMedia('(max-width: 767px)').matches
-                    || (/Android/i.test(navigator.userAgent || '') && (/Mobile/i.test(navigator.userAgent || '') || /; wv\)/.test(navigator.userAgent || '')));
-                if (phone) document.documentElement.dataset.phone = '1';
-                else delete document.documentElement.dataset.phone;
             } catch {
                 /* ignore */
             }
@@ -763,10 +749,10 @@ export const MediaPlayerDashboard: React.FC = () => {
 
     const openItem = useCallback((item: PlayerItem, rawOpts?: { replace?: boolean }) => {
         if (!item?.ratingKey) return;
-        // TV / phone app: movie or show opened from another movie or show page (More like
+        // TV app: movie or show opened from another movie or show page (More like
         // this, collections) replaces that page, so Back leaves to where the first title
         // was opened from instead of walking every title. Show → season → episode still stacks.
-        const appShell = isAndroidTvUi() || document.documentElement?.dataset?.phoneNative === '1';
+        const appShell = isAndroidTvUi();
         const fromKind = view.kind === 'item'
             ? document.querySelector<HTMLElement>('[data-tv-details="1"]')?.dataset?.tvKind
             : '';
@@ -897,10 +883,6 @@ export const MediaPlayerDashboard: React.FC = () => {
 
     const goLiveTv = useCallback(() => {
         navigate(`${PLAYER_APP_BASE}/livetv`);
-    }, [navigate]);
-
-    const goDownloads = useCallback(() => {
-        navigate(`${PLAYER_APP_BASE}/downloads`);
     }, [navigate]);
 
     const goPlaylists = useCallback(() => {
@@ -1060,18 +1042,13 @@ export const MediaPlayerDashboard: React.FC = () => {
                 if (!forcePick && remembered != null) {
                     opts = { ...opts, mediaIndex: remembered };
                 } else {
-                    const offline = !forcePick && isPhoneUi() && isMediaDownloadsSupported()
-                        ? await getMediaDownloadLocalUrl({ ratingKey: item.ratingKey }).catch(() => '')
-                        : '';
-                    if (!offline) {
-                        setPendingResume(null);
-                        setPendingVersion({
-                            item: { ...item, versions: versioned.versions, mediaInfo: versioned.mediaInfo || item.mediaInfo },
-                            opts: { ...opts, pickVersion: false },
-                            current: remembered,
-                        });
-                        return;
-                    }
+                    setPendingResume(null);
+                    setPendingVersion({
+                        item: { ...item, versions: versioned.versions, mediaInfo: versioned.mediaInfo || item.mediaInfo },
+                        opts: { ...opts, pickVersion: false },
+                        current: remembered,
+                    });
+                    return;
                 }
             }
         }
@@ -1131,10 +1108,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                 setPlayNextBridge(false);
                 return;
             }
-            const wantOffline = Boolean(
-                opts.offlineLocal
-                || (isPhoneUi() && isMediaDownloadsSupported() && !opts.watchTogether),
-            );
+            const wantOffline = Boolean(opts.offlineLocal);
             if (wantOffline && item.ratingKey) {
                 const localUrl = await getMediaDownloadLocalUrl({ ratingKey: item.ratingKey }).catch(() => '');
                 if (localUrl) {
@@ -1721,7 +1695,6 @@ export const MediaPlayerDashboard: React.FC = () => {
                 onWatchlist={goWatchlist}
                 onHistory={settings.showHistory ? goHistory : undefined}
                 onLiveTv={hasLiveTv ? goLiveTv : undefined}
-                onDownloads={!tvShell && isPhoneUi() && isMediaDownloadsSupported() ? goDownloads : undefined}
                 onSearch={openSearch}
                 onOpenLibrary={openLibrary}
                 onOpenPlaylists={goPlaylists}
