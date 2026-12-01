@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { buildNativeHomePayload, nativeCardImage } from './nativeHomePayload';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
 import { nativeHomeOwner, nativeDetailsHandOverToHome, nativeHomeSetBlocked, nativeHomeSetShift, isNativeHomeSupported, nativeHomeExitApp, nativeExpectDetails, nativeHomeFocusRows, nativeHomeHide, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeHomeShow, HOME_SURFACE_EVENT, onNativeHomeEvent, setNativeHomeStageClear, nativeBillboardSet, nativeBillboardClear, NATIVE_HOME_FOCUS_EVENT, type NativeHomeEventData } from '../plex-client/nativeHome';
-import { Check, Search, Users } from 'lucide-react';
+import { Check, Film, Music, Search, Tv, Users } from 'lucide-react';
 import {
+    DiscoverGridSizeSelect,
+    PlayerHomeHeroSkeleton,
     PlayerHomeSkeleton,
     PlayerTvHomeStageSkeleton,
     DiscoverSectionHeader,
@@ -16,7 +18,7 @@ import {
     upgraderPosterGridStyle,
 } from './host';
 import { resolveLanImages } from './lanImage';
-import { PLAYER_WATCHLIST_EVENT, sameWatchlistEntry, type PlayerWatchlistChange, beginHomeRowPriority, endHomeRowPriority, fetchLiveTvOnNow, fetchMediaPlayerHome, fetchMediaPlayerHomeFull, fetchMediaPlayerItem, fetchMediaPlayerLibrary, fetchMediaPlayerWatchlist, prefetchMediaPlayerItem, recordPopularSearch, searchMediaPlayer, setMediaPlayerWatched } from './api';
+import { PLAYER_WATCHLIST_EVENT, sameWatchlistEntry, type PlayerWatchlistChange, beginHomeRowPriority, endHomeRowPriority, fetchLiveTvOnNow, fetchMediaPlayerHome, fetchMediaPlayerHomeFull, fetchMediaPlayerHomeHero, fetchMediaPlayerHomeHeroRefresh, fetchMediaPlayerItem, fetchMediaPlayerLibrary, fetchMediaPlayerWatchlist, prefetchMediaPlayerItem, recordPopularSearch, searchMediaPlayer, setMediaPlayerWatched } from './api';
 import { whenRemoteQuiet } from '../shared/remoteActivity';
 import { isPlexDirectMode } from '../plex-client/config';
 import {
@@ -29,6 +31,7 @@ import {
     restoreTvFocusWhenReady,
 } from '../plex-client/useTvRemote';
 import { PLAYER_APP_BASE, PLAYER_HOME_LIVE_EVENT, PLAYER_SCROLL_ID, PLAYER_TV_HOME_READY_EVENT } from './paths';
+import { MediaPlayerHomeHero, type HomeHeroSlide } from './MediaPlayerHomeHero';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerRail, PlayerTvRowStack } from './PlayerRail';
 import { viewMoreShelfFromHub, type ViewMoreShelfSource } from './PlayerViewMoreCard';
@@ -46,6 +49,7 @@ import {
 import {
     consumePlayerSearchFocus,
     consumePlayerSearchQuery,
+    isHeroSlidesCacheFresh,
     isPlayerHomeCacheFresh,
     mergePlayerHomePayloads,
     PLAYER_HOME_RESET_EVENT,
@@ -65,11 +69,13 @@ import {
     playerHomeHasContentHubs,
     playerHomeHasRows,
     playerHomeNeedsFull,
+    readHeroSlidesCache,
     readLongPressHintSeen,
     readPlayerHomeCache,
     readPlayerItemCache,
     readPlayerLibrariesCache,
     usePlayerNetworkStatus,
+    writeHeroSlidesCache,
     writeLongPressHintSeen,
     writePlayerHomeCache,
     invalidatePlayerHomeCache,
@@ -90,7 +96,7 @@ import { usePlayerSettings } from './usePlayerSettings';
 import { ratingPills } from './ratingPills';
 import { peekSurfaceColor, sampleBackdropSurfaceColor } from '../shared/imageFocalPoint';
 import { TV_FLOOR_RGB, tvTintSurfaceRgb } from './tvSurface';
-import { homeHubHiddenByPicks } from './homeLibraries';
+import { homeHubHiddenByPicks, homeLibraryShown } from './homeLibraries';
 import type { PlayerHome, PlayerItem, PlayerLibraryHub, PlayerPlayOptions, PlayerSection } from './types';
 import { TvButton } from '../shared/TvButton';
 
@@ -115,6 +121,12 @@ let lastNativeHomeFocusKey = '';
 const spotExtraKey = (serverId: string | null | undefined, ratingKey: string) => (
     serverId ? `${serverId}|${ratingKey}` : ratingKey
 );
+
+const libraryChipIcon = (type: string) => {
+    if (type === 'show') return Tv;
+    if (type === 'artist') return Music;
+    return Film;
+};
 
 const isContinueWatchingHub = (hub: PlayerLibraryHub) => (
     /continue\s*watch|ondeck|on[.\s_-]?deck|in[.\s_-]?progress/i.test(`${hub.identifier || ''} ${hub.title || ''}`)
@@ -1025,7 +1037,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     const [settings] = usePlayerSettings();
     const [draftLibraryOrder, setDraftLibraryOrder] = useState<string[] | null>(null);
     const libraryNavOrder = draftLibraryOrder || settings.libraryNavOrder;
-    const [gridSize] = useDiscoverGridSize();
+    const [gridSize, setGridSize] = useDiscoverGridSize();
     const homePosterDensity = homeRailPosterDensity(gridSize);
     const [longPressHint, setLongPressHint] = useState(() => !readLongPressHintSeen());
     // TV stage focus stays on posters, so "Got it" is easy to miss — leaving Home
@@ -1046,6 +1058,9 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         allowRandomRowReshuffle();
         return hasRows ? stableRandomRows(cached) : null;
     });
+    const [heroSlides, setHeroSlides] = useState<HomeHeroSlide[]>(() => readHeroSlidesCache() || []);
+    const [heroPending, setHeroPending] = useState(() => !isHeroSlidesCacheFresh());
+    const [heroEffectiveMode, setHeroEffectiveMode] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(() => {
         const cached = readPlayerHomeCache();
@@ -1437,6 +1452,59 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         void refreshHome({ force: true }).then(() => {
             if (cancelled) return;
         });
+        if (isTvShell) {
+            setHeroSlides([]);
+            setHeroPending(false);
+            return () => { cancelled = true; };
+        }
+        const cachedHero = readHeroSlidesCache();
+        if (isHeroSlidesCacheFresh() && cachedHero) {
+            setHeroSlides(cachedHero);
+            setHeroPending(false);
+            return () => { cancelled = true; };
+        }
+        setHeroPending(true);
+        fetchMediaPlayerHomeHero()
+            .then((data) => {
+                if (cancelled) return;
+                const mode = data?.effectiveMode ? String(data.effectiveMode) : null;
+                if (mode) setHeroEffectiveMode(mode);
+                const items = Array.isArray(data?.items) ? data.items.filter((row) => row?.ratingKey && row?.title) : [];
+                if (items.length) {
+                    writeHeroSlidesCache(items);
+                    setHeroSlides(items);
+                    setHeroPending(false);
+                    return undefined;
+                }
+                // Off, and Continue Watching with nothing in progress, hide the banner.
+                if (mode === 'off' || mode === 'continue_watching') {
+                    writeHeroSlidesCache([]);
+                    setHeroSlides([]);
+                    setHeroPending(false);
+                    return undefined;
+                }
+                if (cachedHero?.length) {
+                    setHeroPending(false);
+                    return undefined;
+                }
+                return fetchMediaPlayerHomeHeroRefresh().then((retry) => {
+                    if (cancelled) return;
+                    if (retry?.effectiveMode) setHeroEffectiveMode(String(retry.effectiveMode));
+                    const retryItems = Array.isArray(retry?.items)
+                        ? retry.items.filter((row) => row?.ratingKey && row?.title)
+                        : [];
+                    if (retryItems.length) {
+                        writeHeroSlidesCache(retryItems);
+                        setHeroSlides(retryItems);
+                    }
+                }).catch(() => undefined);
+            })
+            .catch(() => {
+                if (!cancelled && !cachedHero?.length) setHeroSlides([]);
+            })
+            .finally(() => {
+                if (!cancelled) setHeroPending(false);
+            });
         return () => { cancelled = true; };
     }, [active, refreshHome]);
 
@@ -1500,6 +1568,11 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             libraryNavOrder,
         ),
         [home?.libraries, libraryNavOrder],
+    );
+    /** The library row at the top: only the hearted libraries. */
+    const chipLibraries = useMemo(
+        () => orderedLibraries.filter((library) => homeLibraryShown(settings.homeLibraries, library.serverId, library.key)),
+        [orderedLibraries, settings.homeLibraries],
     );
 
     const mapRecentItem = useCallback(
@@ -1566,7 +1639,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         }).filter((row) => row.items.length);
     }, [home, mapRecentItem, orderedLibraries, settings.hideWatchedFromRecents, settings.mixLibraries, t]);
 
-    const showContinueWatchingRail = settings.showContinueWatching;
+    const hideContinueWatchingRail = !isTvShell && heroEffectiveMode === 'continue_watching';
+    const showContinueWatchingRail = settings.showContinueWatching && !hideContinueWatchingRail;
     const showWatchlistRail = settings.showWatchlist;
     // TV used to force "title" (episode stills). That ignored show/season poster
     // updates in Plex and looked wrong next to Plex's own Continue Watching.
@@ -2770,6 +2844,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             };
         });
         setResults((prev) => prev.filter((row) => row.ratingKey !== key));
+        setHeroSlides((prev) => prev.filter((row) => row.ratingKey !== key));
     }, []);
 
     const onWatchedChange = useCallback((item: PlayerItem, watched: boolean) => {
@@ -3335,7 +3410,52 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     ) : null}
                 />
             ) : null}
+            {!isTvShell && !searchActive && heroSlides.length ? (
+                <MediaPlayerHomeHero
+                    items={heroSlides}
+                    effectiveMode={heroEffectiveMode}
+                    active={active}
+                    onOpenItem={onOpenItem}
+                    onPlay={onPlay}
+                />
+            ) : !isTvShell && !searchActive && heroPending ? (
+                <PlayerHomeHeroSkeleton />
+            ) : null}
             <h1 className="sr-only">{t('mediaPlayerPage.navHome')}</h1>
+            {!isTvShell && searchActive && (!orderedLibraries.length || !onOpenLibrary) ? (
+                <div className="flex justify-end">
+                    <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
+                </div>
+            ) : null}
+
+            {!searchActive && chipLibraries.length && onOpenLibrary && !isTvShell ? (
+                <section className="flex flex-col gap-2" aria-label={t('mediaPlayerPage.jumpToLibrary')}>
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="min-w-0 text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
+                            {t('mediaPlayerPage.jumpToLibrary')}
+                        </p>
+                        <DiscoverGridSizeSelect className="player-phone-hide shrink-0 max-md:hidden" value={gridSize} onChange={setGridSize} />
+                    </div>
+                    <div className="player-library-chips flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+                        {chipLibraries.map((library) => {
+                            const Icon = libraryChipIcon(library.type);
+                            return (
+                                <TvButton
+                                    key={library.key}
+                                    type="button"
+                                    data-tv-item="1"
+                                    onClick={() => onOpenLibrary(library)}
+                                    className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-white/[0.04] px-3.5 py-2 text-sm font-bold text-text transition hover:border-plex/40 hover:bg-plex/10 hover:text-plex"
+                                >
+                                    <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                                    <span className="max-w-[10rem] truncate sm:max-w-[14rem]">{library.title}</span>
+                                </TvButton>
+                            );
+                        })}
+                    </div>
+                </section>
+            ) : null}
+
             {isTvShell && searchActive ? (
                 <div data-tv-search="1">
                     {nativeHomeOn ? <NativeSearchBridge /> : null}
@@ -3405,6 +3525,12 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             ) : null}
 
             {isTvShell && searchActive ? null : searchResultsNode}
+
+            {!isTvShell && error ? (
+                <div className={discoveryTheme.emptyState}>
+                    <p className={discoveryTheme.emptyTitle}>{error}</p>
+                </div>
+            ) : null}
 
             {!searchActive && !query.trim() && home && tvStage && longPressHint ? (
                 <div
