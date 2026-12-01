@@ -30,6 +30,8 @@ final class NativePhoneGridView extends FrameLayout {
     interface Listener {
         void onOpen(String key);
         void onNearEnd();
+        /** How far the grid has scrolled (px, capped at the collapse distance): the page's header slides away by the same amount. */
+        void onScrollOffset(int px);
     }
 
     private static final class Item {
@@ -50,6 +52,9 @@ final class NativePhoneGridView extends FrameLayout {
     private boolean square;
     private int cols = 3;
     private int nearEndFor = -1;
+    /** Distance (px) the grid may slide up over the page's header as it scrolls. */
+    private int collapse;
+    private int lastOffset;
 
     NativePhoneGridView(Context context, NativeHomeImages images, Listener listener) {
         super(context);
@@ -68,6 +73,7 @@ final class NativePhoneGridView extends FrameLayout {
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                applyCollapse();
                 int total = adapter.getItemCount();
                 if (total == 0 || dy <= 0) return;
                 if (lm.findLastVisibleItemPosition() >= total - cols * 3 && nearEndFor != total) {
@@ -81,6 +87,21 @@ final class NativePhoneGridView extends FrameLayout {
 
     private int dp(float v) {
         return Math.round(v * d);
+    }
+
+    void setCollapse(int px) {
+        collapse = Math.max(0, px);
+        list.setPadding(dp(10), dp(4), dp(10), dp(24) + collapse);
+        applyCollapse();
+    }
+
+    private void applyCollapse() {
+        int offset = collapse <= 0 ? 0 : Math.min(collapse, Math.max(0, list.computeVerticalScrollOffset()));
+        setTranslationY(-offset);
+        if (offset != lastOffset) {
+            lastOffset = offset;
+            listener.onScrollOffset(offset);
+        }
     }
 
     /** Bind the page's items. `reset` (a different library / sort) starts at the top; otherwise appended titles keep the scroll. */
@@ -101,8 +122,12 @@ final class NativePhoneGridView extends FrameLayout {
                 next.add(it);
             }
         }
-        boolean append = !reset && sq == square && !items.isEmpty() && next.size() > items.size()
-            && next.get(0).key.equals(items.get(0).key);
+        boolean prefix = !reset && sq == square && !items.isEmpty() && next.size() >= items.size();
+        for (int i = 0; prefix && i < items.size(); i++) {
+            if (!next.get(i).key.equals(items.get(i).key)) prefix = false;
+        }
+        if (prefix && next.size() == items.size()) return;
+        boolean append = prefix && next.size() > items.size();
         int before = items.size();
         square = sq;
         items = next;
@@ -202,7 +227,8 @@ final class NativePhoneGridView extends FrameLayout {
             LinearLayout.LayoutParams fl = (LinearLayout.LayoutParams) frame.getLayoutParams();
             fl.height = h;
             frame.setLayoutParams(fl);
-            images.load(item.img, image, cellW, h);
+            // A failed download clears the tag so the next bind of this cell tries again instead of staying blank.
+            images.load(item.img, image, cellW, h, () -> image.setTag(null));
             FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bar.getLayoutParams();
             bl.width = Math.round(cellW * Math.max(0f, Math.min(1f, item.progress)));
             bar.setLayoutParams(bl);

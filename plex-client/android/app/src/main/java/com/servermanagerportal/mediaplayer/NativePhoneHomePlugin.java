@@ -85,6 +85,8 @@ public class NativePhoneHomePlugin extends Plugin {
         final String json = call.getString("items", "");
         final Integer top = call.getInt("top", 0);
         final boolean reset = Boolean.TRUE.equals(call.getBoolean("reset", false));
+        final Integer right = call.getInt("right", 0);
+        final Integer collapse = call.getInt("collapse", 0);
         final Activity activity = getActivity();
         if (activity == null) {
             call.reject("no activity");
@@ -106,6 +108,13 @@ public class NativePhoneHomePlugin extends Plugin {
                         public void onNearEnd() {
                             notifyListeners("gridEnd", new JSObject());
                         }
+
+                        @Override
+                        public void onScrollOffset(int px) {
+                            JSObject data = new JSObject();
+                            data.put("key", String.valueOf(px));
+                            notifyListeners("gridScroll", data);
+                        }
                     });
                     grid.setVisibility(View.GONE);
                     android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
@@ -117,10 +126,18 @@ public class NativePhoneHomePlugin extends Plugin {
                 }
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) grid.getLayoutParams();
                 int px = Math.max(0, top == null ? 0 : top);
-                if (lp.topMargin != px) {
+                int rightPx = Math.max(0, right == null ? 0 : right);
+                int collapsePx = Math.max(0, collapse == null ? 0 : collapse);
+                View host = (View) grid.getParent();
+                // Tall enough that its bottom still reaches the screen's bottom after it has slid up by `collapse`.
+                int height = host != null && host.getHeight() > 0 ? host.getHeight() - px + collapsePx : ViewGroup.LayoutParams.MATCH_PARENT;
+                if (lp.topMargin != px || lp.rightMargin != rightPx || lp.height != height) {
                     lp.topMargin = px;
+                    lp.rightMargin = rightPx;
+                    lp.height = height;
                     grid.setLayoutParams(lp);
                 }
+                grid.setCollapse(collapsePx);
                 grid.setVisibility(View.VISIBLE);
                 // Bind once the view has a width (first show): the column count depends on it.
                 grid.post(() -> {
@@ -140,7 +157,12 @@ public class NativePhoneHomePlugin extends Plugin {
     @PluginMethod
     public void hideGrid(PluginCall call) {
         final Activity activity = getActivity();
-        if (activity != null && grid != null) activity.runOnUiThread(() -> grid.setVisibility(View.GONE));
+        if (activity != null && grid != null) {
+            activity.runOnUiThread(() -> {
+                grid.setVisibility(View.GONE);
+                grid.setTranslationY(0f);
+            });
+        }
         call.resolve();
     }
 

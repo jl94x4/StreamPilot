@@ -32,6 +32,43 @@ const scrollParent = (el: HTMLElement | null): HTMLElement | null => {
     return null;
 };
 
+/** The page's header blocks (title, tabs, sort / filters) that sit above the grid: they slide up as the native grid scrolls. */
+const headerBlocks = (): HTMLElement[] => {
+    const layout = document.querySelector<HTMLElement>('[data-tv-browse-layout="1"]');
+    const out: HTMLElement[] = [];
+    let node: HTMLElement | null = layout;
+    while (node && node.parentElement) {
+        const parent: HTMLElement = node.parentElement;
+        let sibling = parent.firstElementChild as HTMLElement | null;
+        while (sibling && sibling !== node) {
+            out.push(sibling);
+            sibling = sibling.nextElementSibling as HTMLElement | null;
+        }
+        if (parent.matches('[data-tv-library-scroll="1"], #' + 'player-scroll') || parent === document.body) break;
+        node = parent;
+    }
+    // The fixed phone top bar can live inside one of these blocks: a transformed ancestor would carry it along, so slide that block's other children instead.
+    const topbar = document.querySelector<HTMLElement>('.player-phone-topbar');
+    const expand = (el: HTMLElement): HTMLElement[] => {
+        if (!topbar || !el.contains(topbar) || el === topbar) return el === topbar ? [] : [el];
+        return (Array.from(el.children) as HTMLElement[]).flatMap(expand);
+    };
+    return out.flatMap(expand);
+};
+
+const slideHeader = (cssPx: number) => {
+    const value = cssPx > 0.5 ? `translate3d(0, ${-cssPx}px, 0)` : '';
+    // Header content that spills right (the tab row, the title count) must not show over the A-Z strip.
+    const alpha = document.querySelector<HTMLElement>('[data-tv-alpha="1"]');
+    const left = alpha ? alpha.getBoundingClientRect().left : 0;
+    const strip = left > 0 ? Math.max(0, window.innerWidth - left) : 0;
+    const clip = cssPx > 0.5 && strip > 0 ? `inset(0 ${strip}px 0 0)` : '';
+    headerBlocks().forEach((el) => {
+        if (el.style.transform !== value) el.style.transform = value;
+        if (el.style.clipPath !== clip) el.style.clipPath = clip;
+    });
+};
+
 /**
  * Phone Library browse grid drawn natively (NativePhoneGridView) below the page's header. The page keeps its own
  * hidden copy and still does the paging: the native grid only reports that the end is near.
@@ -66,6 +103,7 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
     useEffect(() => {
         if (!showing) {
             if (enabled) void nativePhoneGridHide();
+            slideHeader(0);
             unlock();
             return undefined;
         }
@@ -80,7 +118,15 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
                     scroller.style.overflowY = 'hidden';
                 }
             }
-            const top = Math.round(grid.getBoundingClientRect().top * (window.devicePixelRatio || 1));
+            const dpr = window.devicePixelRatio || 1;
+            // Transforms do not move layout, so the measurements below hold while the header is slid up.
+            const top = Math.round(grid.getBoundingClientRect().top * dpr);
+            // The web A-Z bar stays visible and live in its own strip to the right of the grid.
+            const alpha = document.querySelector<HTMLElement>('[data-tv-alpha="1"]');
+            const alphaLeft = alpha ? alpha.getBoundingClientRect().left : 0;
+            const right = alphaLeft > 0 ? Math.max(0, Math.round((window.innerWidth - alphaLeft) * dpr)) : 0;
+            const bar = document.querySelector<HTMLElement>('.player-phone-topbar');
+            const collapse = Math.max(0, top - Math.round((bar ? bar.getBoundingClientRect().bottom : 0) * dpr));
             const json = JSON.stringify({
                 square,
                 items: itemsRef.current.map((item) => ({
@@ -93,7 +139,7 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
             });
             const reset = lastKeyRef.current !== resetKey;
             lastKeyRef.current = resetKey;
-            void nativePhoneGridShow(json, top, reset);
+            void nativePhoneGridShow(json, top, right, collapse, reset);
         };
         draw();
         // The header may still be laying out: measure again once it has.
@@ -110,9 +156,14 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
         const offEnd = onNativePhoneGridEvent('gridEnd', () => {
             window.dispatchEvent(new CustomEvent('smp-browse-need-more'));
         });
+        const offScroll = onNativePhoneGridEvent('gridScroll', (data) => {
+            slideHeader(Number(data.key || 0) / (window.devicePixelRatio || 1));
+        });
         return () => {
             offOpen();
             offEnd();
+            offScroll();
+            slideHeader(0);
             void nativePhoneGridHide();
             unlock();
         };
