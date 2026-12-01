@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { listMediaDownloads, mediaDownloadsAvailable, onMediaDownloadChange } from '../plex-client/mediaDownloads';
 import {
     ChevronRight,
     CircleAlert,
     Clapperboard,
     Bookmark,
     BarChart3,
+    Download,
     Home,
     Image as ImageIcon,
     Library,
@@ -56,6 +58,7 @@ type Props = {
     /** History page; omitted when hidden in Settings. */
     onHistory?: () => void;
     onLiveTv?: () => void;
+    onDownloads?: () => void;
     onSearch: () => void;
     onOpenLibrary: (section: PlayerSection) => void;
     onOpenPlaylists?: () => void;
@@ -73,6 +76,45 @@ type Props = {
 /** Fixed slot so every row’s glyph shares one vertical column (Lucide viewBoxes differ). */
 const NAV_ICON_SLOT = 'inline-flex h-5 w-5 shrink-0 items-center justify-center';
 const NAV_ICON_CLASS = 'h-4 w-4';
+
+/** Titles currently downloading or queued, kept live from the native downloader. */
+const useActiveDownloadCount = (enabled: boolean) => {
+    const [count, setCount] = useState(0);
+    useEffect(() => {
+        if (!enabled) {
+            setCount(0);
+            return undefined;
+        }
+        let cancelled = false;
+        const refresh = async () => {
+            try {
+                if (!(await mediaDownloadsAvailable())) return;
+                const rows = await listMediaDownloads();
+                if (cancelled) return;
+                setCount(rows.filter((row) => row.status === 'downloading' || row.status === 'queued').length);
+            } catch {
+                /* keep the last count */
+            }
+        };
+        void refresh();
+        // Progress events fire every few hundred ms: re-read at most about once a second, always
+        // ending on the latest state (a status change must never be swallowed).
+        let timer = 0;
+        const off = onMediaDownloadChange(() => {
+            if (timer) return;
+            timer = window.setTimeout(() => {
+                timer = 0;
+                void refresh();
+            }, 900);
+        });
+        return () => {
+            cancelled = true;
+            if (timer) window.clearTimeout(timer);
+            off();
+        };
+    }, [enabled]);
+    return count;
+};
 
 const NavIcon: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <span className={NAV_ICON_SLOT} aria-hidden>
@@ -139,6 +181,7 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
     onWatchlist,
     onHistory,
     onLiveTv,
+    onDownloads,
     onSearch,
     onOpenLibrary,
     onOpenPlaylists,
@@ -150,6 +193,7 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
     closedPanel = false,
 }: Props) {
     const { t } = useDiscoverI18n();
+    const activeDownloads = useActiveDownloadCount(Boolean(onDownloads));
     const [mobileOpen, setMobileOpen] = useState(false);
     const [profile, setProfile] = useState<PlayerProfile | null>(null);
     const [draftLibraryOrder, setDraftLibraryOrder] = useState<string[] | null>(null);
@@ -452,6 +496,25 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
                         <NavIcon><Radio className={NAV_ICON_CLASS} /></NavIcon>
                         {showLabels ? <span className="player-nav-label min-w-0 truncate">{t('mediaPlayerPage.navLiveTv')}</span> : null}
                     </TvButton>
+                ) : null}
+                {onDownloads && !isTvShell && navShown('downloads') ? (
+                    <button
+                        type="button"
+                        className={`${navButtonClass(page === 'downloads', showLabels, isTvShell)} relative`}
+                        onClick={() => go(onDownloads)}
+                        title={t('mediaPlayerPage.navDownloads')}
+                    >
+                        <NavIcon><Download className={NAV_ICON_CLASS} /></NavIcon>
+                        {showLabels ? <span className="player-nav-label min-w-0 truncate">{t('mediaPlayerPage.navDownloads')}</span> : null}
+                        {activeDownloads > 0 ? (
+                            <span
+                                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-plex px-1.5 text-[11px] font-extrabold leading-none text-zinc-950 ${showLabels ? 'ml-auto' : 'absolute right-1 top-1'}`}
+                                aria-label={`${activeDownloads} downloading`}
+                            >
+                                {activeDownloads > 99 ? '99+' : activeDownloads}
+                            </span>
+                        ) : null}
+                    </button>
                 ) : null}
                 {navShown('search') ? <TvButton
                     type="button"
