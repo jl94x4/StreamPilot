@@ -53,6 +53,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceUiPlugin.class);
         registerPlugin(WatchTogetherHostPlugin.class);
         registerPlugin(NativeHomePlugin.class);
+        registerPlugin(NativePhoneHomePlugin.class);
         super.onCreate(savedInstanceState);
         // A cold start shows the app's own loading screen at once, natively: the WebView behind it takes seconds.
         if (savedInstanceState == null) NativeBootSplash.show(this, appVersionName());

@@ -1,0 +1,322 @@
+package com.servermanagerportal.mediaplayer;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Typeface;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Native phone Home (beta). Touch-only poster rows drawn above the WebView, below the web header.
+ * The page stays the data layer: it sends the rows and opens whatever the user taps.
+ */
+@CapacitorPlugin(name = "NativePhoneHome")
+public class NativePhoneHomePlugin extends Plugin {
+
+    private static final int BG = 0xFF07080C;
+
+    private PhoneHomeView view;
+    private NativeHomeImages images;
+
+    /** {rows: "<json>", top: px}: bind the rows and show the view from `top` px down. */
+    @PluginMethod
+    public void show(PluginCall call) {
+        final String json = call.getString("rows", "");
+        final Integer top = call.getInt("top", 0);
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("no activity");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                ensureView(activity);
+                view.bind(parse(json));
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+                int px = Math.max(0, top == null ? 0 : top);
+                if (lp.topMargin != px) {
+                    lp.topMargin = px;
+                    view.setLayoutParams(lp);
+                }
+                view.setVisibility(View.VISIBLE);
+                call.resolve();
+            } catch (Throwable t) {
+                call.reject(String.valueOf(t.getMessage()));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void hide(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && view != null) activity.runOnUiThread(() -> view.setVisibility(View.GONE));
+        call.resolve();
+    }
+
+    private static final class Item {
+        String key = "";
+        String img = "";
+        float progress;
+        boolean viewMore;
+        String label = "";
+    }
+
+    private static final class RowData {
+        String id = "";
+        String title = "";
+        String aspect = "2/3";
+        final List<Item> items = new ArrayList<>();
+    }
+
+    private List<RowData> parse(String json) throws Exception {
+        List<RowData> out = new ArrayList<>();
+        JSONArray rows = new JSONObject(json).optJSONArray("rows");
+        if (rows == null) return out;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.getJSONObject(i);
+            RowData row = new RowData();
+            row.id = r.optString("id");
+            row.title = r.optString("title");
+            row.aspect = r.optString("aspect", "2/3");
+            JSONArray items = r.optJSONArray("items");
+            if (items != null) {
+                for (int j = 0; j < items.length(); j++) {
+                    JSONObject c = items.getJSONObject(j);
+                    Item it = new Item();
+                    it.key = c.optString("key");
+                    it.img = c.optString("img");
+                    it.progress = (float) c.optDouble("progress", 0);
+                    it.viewMore = c.optBoolean("viewMore", false);
+                    it.label = c.optString("label");
+                    row.items.add(it);
+                }
+            }
+            if (!row.items.isEmpty()) out.add(row);
+        }
+        return out;
+    }
+
+    private void ensureView(Activity activity) {
+        if (view != null) return;
+        if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+        view = new PhoneHomeView(activity);
+        view.setVisibility(View.GONE);
+        android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+        ViewGroup parent = web != null && web.getParent() instanceof ViewGroup
+            ? (ViewGroup) web.getParent()
+            : activity.findViewById(android.R.id.content);
+        // Above the WebView (touches must reach it); the page keeps its header above `top`.
+        parent.addView(view, new ViewGroup.MarginLayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void emit(String rowId, String key) {
+        JSObject data = new JSObject();
+        data.put("rowId", rowId);
+        data.put("key", key);
+        notifyListeners("open", data);
+    }
+
+    private final class PhoneHomeView extends FrameLayout {
+        private final float d;
+        private final RecyclerView list;
+        private List<RowData> rows = new ArrayList<>();
+        private final RecyclerView.RecycledViewPool cardPool = new RecyclerView.RecycledViewPool();
+
+        PhoneHomeView(Context context) {
+            super(context);
+            d = context.getResources().getDisplayMetrics().density;
+            setBackgroundColor(BG);
+            list = new RecyclerView(context);
+            list.setLayoutManager(new LinearLayoutManager(context));
+            list.setAdapter(new RowAdapter());
+            list.setClipToPadding(false);
+            list.setPadding(0, 0, 0, dp(24));
+            list.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        }
+
+        int dp(float v) {
+            return Math.round(v * d);
+        }
+
+        void bind(List<RowData> next) {
+            rows = next;
+            list.getAdapter().notifyDataSetChanged();
+        }
+
+        private final class RowAdapter extends RecyclerView.Adapter<RowHolder> {
+            @NonNull
+            @Override
+            public RowHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                return new RowHolder(new RowView(parent.getContext()));
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull RowHolder holder, int position) {
+                holder.row.bind(rows.get(position));
+            }
+
+            @Override
+            public int getItemCount() {
+                return rows.size();
+            }
+        }
+
+        private final class RowHolder extends RecyclerView.ViewHolder {
+            final RowView row;
+
+            RowHolder(RowView v) {
+                super(v);
+                row = v;
+            }
+        }
+
+        private final class RowView extends android.widget.LinearLayout {
+            private final TextView title;
+            private final RecyclerView cards;
+            private RowData data;
+
+            RowView(Context context) {
+                super(context);
+                setOrientation(VERTICAL);
+                setLayoutParams(new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                title = new TextView(context);
+                title.setTextColor(Color.WHITE);
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+                title.setTypeface(Typeface.DEFAULT_BOLD);
+                title.setPadding(dp(16), dp(16), dp(16), dp(10));
+                addView(title);
+                cards = new RecyclerView(context);
+                cards.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false));
+                cards.setRecycledViewPool(cardPool);
+                cards.setClipToPadding(false);
+                cards.setPadding(dp(16), 0, dp(16), 0);
+                cards.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                cards.setAdapter(new CardAdapter());
+                addView(cards, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            }
+
+            void bind(RowData row) {
+                data = row;
+                title.setText(row.title);
+                cards.getAdapter().notifyDataSetChanged();
+                cards.scrollToPosition(0);
+            }
+
+            private int cardW() {
+                if ("16/9".equals(data.aspect)) return dp(220);
+                if ("square".equals(data.aspect)) return dp(140);
+                return dp(120);
+            }
+
+            private int cardH() {
+                if ("16/9".equals(data.aspect)) return dp(124);
+                if ("square".equals(data.aspect)) return dp(140);
+                return dp(180);
+            }
+
+            private final class CardAdapter extends RecyclerView.Adapter<CardHolder> {
+                @NonNull
+                @Override
+                public CardHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                    return new CardHolder(new CardView(parent.getContext()));
+                }
+
+                @Override
+                public void onBindViewHolder(@NonNull CardHolder holder, int position) {
+                    holder.card.bind(data.items.get(position), data.id, cardW(), cardH());
+                }
+
+                @Override
+                public int getItemCount() {
+                    return data == null ? 0 : data.items.size();
+                }
+            }
+        }
+
+        private final class CardHolder extends RecyclerView.ViewHolder {
+            final CardView card;
+
+            CardHolder(CardView v) {
+                super(v);
+                card = v;
+            }
+        }
+
+        private final class CardView extends FrameLayout {
+            private final ImageView image;
+            private final View bar;
+            private final TextView label;
+
+            CardView(Context context) {
+                super(context);
+                image = new ImageView(context);
+                image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                image.setBackgroundColor(0xFF161B24);
+                addView(image, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+                bar = new View(context);
+                bar.setBackgroundColor(0xFFF7C600);
+                addView(bar, new LayoutParams(0, dp(3), Gravity.BOTTOM | Gravity.START));
+                label = new TextView(context);
+                label.setTextColor(Color.WHITE);
+                label.setGravity(Gravity.CENTER);
+                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                label.setTypeface(Typeface.DEFAULT_BOLD);
+                addView(label, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+                setClipToOutline(true);
+                setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View v, Outline outline) {
+                        outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(8));
+                    }
+                });
+            }
+
+            void bind(final Item item, final String rowId, int w, int h) {
+                RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(w, h);
+                lp.setMargins(0, 0, dp(10), 0);
+                setLayoutParams(lp);
+                if (item.viewMore) {
+                    image.setImageDrawable(null);
+                    label.setText(item.label);
+                    label.setVisibility(View.VISIBLE);
+                    bar.setVisibility(View.GONE);
+                } else {
+                    label.setVisibility(View.GONE);
+                    images.load(item.img, image, w, h);
+                    FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bar.getLayoutParams();
+                    bl.width = Math.round(w * Math.max(0f, Math.min(1f, item.progress)));
+                    bar.setLayoutParams(bl);
+                    bar.setVisibility(item.progress > 0.01f ? View.VISIBLE : View.GONE);
+                }
+                setOnClickListener(v -> emit(rowId, item.key));
+            }
+        }
+    }
+}

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { buildNativeHomePayload, nativeCardImage } from './nativeHomePayload';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
+import { isNativePhoneHomeSupported, nativePhoneHomeHide, nativePhoneHomeShow, onNativePhoneHomeOpen } from '../plex-client/nativePhoneHome';
 import { nativeHomeOwner, nativeDetailsHandOverToHome, nativeHomeSetBlocked, nativeHomeSetShift, isNativeHomeSupported, nativeHomeExitApp, nativeExpectDetails, nativeHomeFocusRows, nativeHomeHide, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeHomeShow, HOME_SURFACE_EVENT, onNativeHomeEvent, setNativeHomeStageClear, nativeBillboardSet, nativeBillboardClear, NATIVE_HOME_FOCUS_EVENT, type NativeHomeEventData } from '../plex-client/nativeHome';
 import { Check, Film, Music, Search, Tv, Users } from 'lucide-react';
 import {
@@ -1094,6 +1095,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     );
     // Phone Home is poster rows only (Plex mobile style): no hero, so it is never fetched.
     const phoneHome = !isTvShell && isPhoneUi();
+    // Native phone Home (beta setting): Java draws the poster rows below the web header.
+    const nativePhoneOn = phoneHome && settings.nativePhoneUi && isNativePhoneHomeSupported();
     // TV Home is a stacked row that always uses onOpenItem. On Now cards must tune,
     // not open details (there is no library page for a live airing).
     const openItemOrTune = useCallback((item: PlayerItem) => {
@@ -1882,7 +1885,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     }, [active, thinRecentShowKeys]);
 
     const tvHomeRows = useMemo((): TvHomeRow[] => {
-        if (!isTvShell || !home) return [];
+        if ((!isTvShell && !nativePhoneOn) || !home) return [];
         const continueRows: TvHomeRow[] = [];
         const onNowRows: TvHomeRow[] = [];
         const recentRows: TvHomeRow[] = [];
@@ -2099,6 +2102,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     }, [
         home,
         isTvShell,
+        nativePhoneOn,
         onOpenHub,
         onOpenWatchlist,
         onOpenLiveTv,
@@ -2307,6 +2311,48 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         return () => window.removeEventListener(PERF_FLAGS_EVENT, onFlags);
     }, []);
     const nativeHomeOn = isTvShell && nativeHomeFlag && isNativeHomeSupported();
+    // Native phone Home: show the rows while Home is the visible page, hide them for anything else.
+    const [phoneNavOpen, setPhoneNavOpen] = useState(false);
+    useEffect(() => {
+        if (!nativePhoneOn) return undefined;
+        const root = document.documentElement;
+        const read = () => setPhoneNavOpen(Boolean(document.querySelector('.player-phone-nav-panel')) || root.dataset.phoneNavOpen === '1');
+        const observer = new MutationObserver(read);
+        observer.observe(document.body, { childList: true, subtree: true });
+        read();
+        return () => observer.disconnect();
+    }, [nativePhoneOn]);
+    const nativePhoneShowing = nativePhoneOn && active && !searchActive && !phoneNavOpen && tvHomeRows.length > 0;
+    useEffect(() => {
+        if (!nativePhoneShowing) {
+            if (nativePhoneOn) void nativePhoneHomeHide();
+            return undefined;
+        }
+        const payload = buildNativeHomePayload(tvHomeRows, TV_FLOOR_RGB, '247 198 0', t('common.viewMore'), settings.watchedTickPosition);
+        // The header may still be laying out: measure again once it has.
+        void nativePhoneHomeShow(payload);
+        const timer = window.setTimeout(() => void nativePhoneHomeShow(payload), 300);
+        return () => window.clearTimeout(timer);
+    }, [nativePhoneShowing, nativePhoneOn, tvHomeRows, t, settings.watchedTickPosition]);
+    useEffect(() => {
+        if (!nativePhoneOn) return undefined;
+        const off = onNativePhoneHomeOpen((data) => {
+            const row = nativeRowsRef.current.find((candidate) => candidate.id === data.rowId);
+            if (String(data.key || '').startsWith('view-more:')) {
+                row?.onViewAll?.();
+                return;
+            }
+            const item = row?.items.find((candidate) => String(candidate.ratingKey || '') === data.key);
+            if (!row || !item) return;
+            const actions = nativeActionsRef.current;
+            if (row.showRemoveFromContinueWatching) actions.openContinueItem(item);
+            else actions.openItemOrTune(item);
+        });
+        return () => {
+            off();
+            void nativePhoneHomeHide();
+        };
+    }, [nativePhoneOn]);
     const nativeHomeShowing = nativeHomeOn && active && !searchActive && tvHomeRows.length > 0;
     const nativeRowsRef = useRef(tvHomeRows);
     nativeRowsRef.current = tvHomeRows;

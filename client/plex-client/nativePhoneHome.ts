@@ -1,0 +1,74 @@
+/** Native phone Home (beta): poster rows drawn by Java below the web header. Touch only. */
+type PhoneHomePlugin = {
+    show: (opts: { rows: string; top: number }) => Promise<void>;
+    hide: () => Promise<void>;
+    addListener: (event: 'open', cb: (data: { rowId?: string; key?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
+};
+
+// Wrapped in an object: a Capacitor plugin proxy must never be returned from a promise (JS would call .then on it).
+type Holder = { plugin: PhoneHomePlugin | null };
+let pluginPromise: Promise<Holder> | null = null;
+
+const load = (): Promise<Holder> => {
+    if (pluginPromise) return pluginPromise;
+    pluginPromise = (async () => {
+        try {
+            const cap = await import('@capacitor/core');
+            if (!cap.Capacitor?.isNativePlatform?.()) return { plugin: null };
+            return { plugin: cap.registerPlugin<PhoneHomePlugin>('NativePhoneHome') };
+        } catch {
+            return { plugin: null };
+        }
+    })();
+    return pluginPromise;
+};
+
+/** The phone app (not a TV) running natively. */
+export const isNativePhoneHomeSupported = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    if (!cap?.isNativePlatform?.()) return false;
+    return document.documentElement?.dataset?.tv !== '1'
+        && (window as unknown as { __PLEX_CLIENT__?: { isTv?: boolean } }).__PLEX_CLIENT__?.isTv !== true;
+};
+
+/** Device px of the bottom of the web header, where the native rows start. */
+export const phoneHomeTop = (): number => {
+    const bar = document.querySelector<HTMLElement>('.player-phone-topbar');
+    const bottom = bar ? bar.getBoundingClientRect().bottom : 0;
+    return Math.round(bottom * (window.devicePixelRatio || 1));
+};
+
+export const nativePhoneHomeShow = async (rowsJson: string): Promise<boolean> => {
+    const { plugin } = await load();
+    if (!plugin) return false;
+    try {
+        await plugin.show({ rows: rowsJson, top: phoneHomeTop() });
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const nativePhoneHomeHide = async (): Promise<void> => {
+    const { plugin } = await load();
+    try {
+        await plugin?.hide();
+    } catch {
+        /* plugin gone */
+    }
+};
+
+export const onNativePhoneHomeOpen = (cb: (data: { rowId?: string; key?: string }) => void): (() => void) => {
+    let removed = false;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void load().then(async ({ plugin }) => {
+        if (!plugin || removed) return;
+        handle = await plugin.addListener('open', cb);
+        if (removed) void handle.remove();
+    });
+    return () => {
+        removed = true;
+        if (handle) void handle.remove();
+    };
+};
