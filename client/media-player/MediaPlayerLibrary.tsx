@@ -1,3 +1,4 @@
+import { isPhoneUi } from '../plex-client/config';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
@@ -102,6 +103,8 @@ const browseLetterOf = (title?: string | null) => {
 const estimateBrowseColumns = (size: Parameters<typeof posterGridScaleRem>[0]) => {
     if (size === 'list' || typeof document === 'undefined') return 1;
     const rem = posterGridScaleRem(size);
+    // Phones lay Browse out as a fixed column count (see browseGridStyle), so use the same number.
+    if (isPhoneUi()) return Math.max(2, Math.min(6, Math.round(24.75 / rem)));
     const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const gapRem = rem < 6.25 ? 0.375 : rem < 8.25 ? 0.5 : rem < 11.5 ? 0.625 : 0.75;
     const col = rem * rootPx;
@@ -301,8 +304,17 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
     activeRef.current = active;
     const [gridSize, setGridSize] = useDiscoverGridSize();
     const recommendedPosterDensity = homeRailPosterDensity(gridSize);
-    const gridDensity = gridSize;
-    const browseGridStyle = upgraderPosterGridStyle(gridSize);
+    // Phones: Browse, Collections and Studios use the same poster width as the Home rows.
+    const phoneGrid = isPhoneUi();
+    const gridDensity = phoneGrid ? recommendedPosterDensity : gridSize;
+    // Phones: three posters across by default; the Size slider changes the count (bigger = fewer).
+    const browseGridStyle = phoneGrid
+        ? {
+            ...upgraderPosterGridStyle(gridDensity),
+            gridTemplateColumns: `repeat(${Math.max(2, Math.min(6, Math.round(24.75 / posterGridScaleRem(gridSize))))}, minmax(0, 1fr))`,
+            gap: '0.6rem',
+        }
+        : upgraderPosterGridStyle(gridSize);
     const [title, setTitle] = useState(t('mediaPlayerPage.libraries'));
     const [libraryType, setLibraryType] = useState(() => readLibraryHomeCache(sectionKey)?.type || '');
     const musicLibrary = libraryType === 'artist';
@@ -611,7 +623,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         }
         const gen = browseGenRef.current;
         const fullPage = browsePageSize();
-        const pageSize = !append && !prepend
+        const pageSize = !append && !prepend && !isPhoneUi()
             ? Math.min(fullPage, Math.max(8, (browseColumnsRef.current || 4) * 2))
             : fullPage;
         const jumpLetter = !append && !prepend && sort === 'titleSort' ? letter : '';

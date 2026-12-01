@@ -66,6 +66,7 @@ import { RowHeaderMark } from '../shared/RowHeaderMark';
 import type { PlayerSection } from './types';
 import {
     isPlexClientApp,
+    isPhoneUi,
     isPlexDirectMode,
     normalizePortalBaseUrl,
     readHomeAutoSignIn,
@@ -607,7 +608,11 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
     }, [tvShell, nativeSettingsOn]);
     const [appVersion, setAppVersion] = useState(readAppVersion);
     const canEditHero = isAdmin || (typeof window !== 'undefined' && Boolean(window.__PLEX_CLIENT__));
-    const tvLayout = tvShell;
+    // Phone Home has no hero: its options move out, keeping the Continue Watching poster toggle.
+    const phoneUi = !tvShell && isPhoneUi();
+    // The phone app uses the TV app's tabs and sections, in the same places (touch works on them).
+    // TV-only rows (screensaver, focus ring, nav style...) are left out on the phone.
+    const tvLayout = tvShell || (phoneUi && isPlexDirectMode());
     const [settings, updateSettings, { dirty: playerDirty, saving: playerSaving, saveSettings, discardSettings }] = usePlayerSettings();
     // Device-only, saved straight away (not part of the synced player settings).
     const [homeAutoSignIn, setHomeAutoSignIn] = useState(readHomeAutoSignIn);
@@ -1389,6 +1394,28 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                             checked={settings.showContinueWatching}
                             onChange={(checked) => updateSettings({ showContinueWatching: checked })}
                         />
+                        {phoneUi ? (
+                            <>
+                                <TvChoiceRow
+                                    title={t('mediaPlayerPage.continueWatchingLayout')}
+                                    description={t('mediaPlayerPage.continueWatchingLayoutHint')}
+                                    value={settings.continueWatchingLayout}
+                                    options={[
+                                        { value: 'poster', label: t('mediaPlayerPage.continueWatchingLayoutPoster') },
+                                        { value: 'title', label: t('mediaPlayerPage.continueWatchingLayoutTitle') },
+                                    ]}
+                                    onChange={(value) => updateSettings({
+                                        continueWatchingLayout: value as typeof settings.continueWatchingLayout,
+                                    })}
+                                />
+                                <TvToggleRow
+                                    title={t('mediaPlayerPage.mixLibraries')}
+                                    description={t('mediaPlayerPage.mixLibrariesHint')}
+                                    checked={settings.mixLibraries}
+                                    onChange={(checked) => updateSettings({ mixLibraries: checked })}
+                                />
+                            </>
+                        ) : null}
                         <TvChoiceRow
                             title={t('mediaPlayerPage.continueWatchingSort')}
                             description={t('mediaPlayerPage.continueWatchingSortHint')}
@@ -2280,7 +2307,7 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
 
             <SettingsTabBar tabs={settingsTabs} value={settingsTab} onChange={setSettingsTab} tv={false} />
 
-            {settingsTab === 'home' && canEditHero ? (
+            {settingsTab === 'home' && canEditHero && !phoneUi ? (
                 <section className={sectionClass}>
                     <div className="border-b border-border px-5 py-4 sm:px-6">
                         <div className="flex items-center gap-2">
@@ -2416,6 +2443,14 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                         checked={settings.showContinueWatching}
                         onChange={(checked) => updateSettings({ showContinueWatching: checked })}
                     />
+                    {phoneUi && canEditHero ? (
+                        <SettingsToggleRow
+                            title={t('mediaPlayerPage.continueWatchingSeasonPoster')}
+                            description={t('mediaPlayerPage.continueWatchingSeasonPosterHint')}
+                            checked={cwSeasonPoster}
+                            onChange={setCwSeasonPoster}
+                        />
+                    ) : null}
                     <div className="border-b border-border/40 py-4">
                         <label className="mb-2 block text-sm font-bold text-text" htmlFor="media-player-cw-layout">
                             {t('mediaPlayerPage.continueWatchingLayout')}
@@ -2638,6 +2673,14 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                                 options={dateFormatOptions}
                             />
                         </div>
+                        {phoneUi ? (
+                            <SettingsToggleRow
+                                title={t('mediaPlayerPage.detailsArtworkTint')}
+                                description={t('mediaPlayerPage.detailsArtworkTintHint')}
+                                checked={settings.detailsArtworkTint}
+                                onChange={(checked) => updateSettings({ detailsArtworkTint: checked })}
+                            />
+                        ) : null}
                         <SettingsToggleRow
                             title={t('mediaPlayerPage.clock24Hour')}
                             description={t('mediaPlayerPage.clock24HourHint')}

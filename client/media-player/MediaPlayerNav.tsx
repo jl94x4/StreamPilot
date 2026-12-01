@@ -1,3 +1,4 @@
+import { isPhoneUi } from '../plex-client/config';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { listMediaDownloads, mediaDownloadsAvailable, onMediaDownloadChange } from '../plex-client/mediaDownloads';
 import {
@@ -576,8 +577,8 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
                                 </TvButton>
                             );
                         })}
-                        {/* More (library manager). */}
-                        {libraries.length && desktop ? (
+                        {/* More (library manager): not on phones. */}
+                        {libraries.length && desktop && !isPhoneUi() ? (
                             <TvButton
                                 type="button"
                                 {...tvNavProps(isTvShell, expanded, false)}

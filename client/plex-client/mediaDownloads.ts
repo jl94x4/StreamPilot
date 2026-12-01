@@ -2,7 +2,7 @@
  * Bridge to native in-app offline downloads (phone APK only).
  * Capacitor is loaded dynamically so portal Docker/esbuild does not need @capacitor/core.
  */
-import { isAndroidTvUi } from './config';
+import { isAndroidTvUi, isPhoneUi } from './config';
 
 export type MediaDownloadStatus = 'queued' | 'downloading' | 'complete' | 'error' | 'cancelled';
 
@@ -135,7 +135,7 @@ const emit = (item: MediaDownloadItem | null) => {
 export const isMediaDownloadsSupported = (): boolean => {
     if (typeof window === 'undefined') return false;
     if (isAndroidTvUi()) return false;
-    if (document.documentElement?.dataset?.phoneNative !== '1') return false;
+    if (!isPhoneUi() && document.documentElement?.dataset?.phoneNative !== '1') return false;
     return !!window.__PLEX_CLIENT__;
 };
 

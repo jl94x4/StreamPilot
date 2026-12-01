@@ -644,30 +644,728 @@ html:not([data-tv="1"]) .media-details-page .media-overview-summary {
   max-width: 44rem;
 }
 /* Phone (not TV): Plex-style billboard. data-phone, not max-width 767 — WebViews often report >=768px. */
+html[data-phone="1"] .media-details-hero {
+    min-height: min(58vw, 20rem);
+  }
+  html[data-phone="1"] .media-details-page .media-details-hero-backdrop {
+    top: 0;
+    right: 0;
+    left: 0;
+    bottom: auto;
+    width: auto;
+    height: calc(min(72vw, 24rem) + 3.5rem);
+    max-height: calc(24rem + 3.5rem);
+  }
+  html[data-phone="1"] .media-details-page .media-details-hero-backdrop img {
+    object-fit: cover;
+    object-position: var(--tv-backdrop-position, 50% 18%);
+    opacity: 1;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgb(0 0 0 / 0.7) 88%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 62%, rgb(0 0 0 / 0.7) 82%, transparent 100%);
+  }
+  html[data-phone="1"] .media-details-page .media-details-hero-backdrop::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      rgb(0 0 0 / 0.22) 0%,
+      transparent 32%,
+      rgb(var(--tv-details-surface) / 0.06) 62%,
+      rgb(var(--tv-details-surface) / 0.38) 80%,
+      rgb(var(--tv-details-surface) / 0.82) 93%,
+      rgb(var(--tv-details-surface)) 100%
+    );
+  }
+  html[data-phone="1"] .media-details-page .media-details-hero-backdrop::after {
+    background: none;
+  }
+  html[data-phone="1"] .media-details-page .media-details-hero-scrim-mobile {
+    display: none;
+  }
+  html[data-phone="1"] .media-details-page .media-overview-summary {
+    max-width: none;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  html[data-phone="1"] .media-details-hero-poster-card:not(.aspect-square) {
+    display: none !important;
+  }
+  html[data-phone="1"] .media-details-billboard-identity {
+    left: max(1rem, env(safe-area-inset-left, 0px));
+    right: max(1rem, env(safe-area-inset-right, 0px));
+    top: max(2.75rem, env(safe-area-inset-top, 0px));
+    height: calc(min(72vw, 24.5rem) + 3.5rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    text-align: center;
+    pointer-events: none;
+  }
+  html[data-phone="1"] .media-details-billboard-identity button {
+    pointer-events: auto;
+  }
+  html[data-phone="1"] .media-details-clearlogo {
+    max-height: 5rem;
+    width: auto;
+    max-width: min(92%, 20rem);
+    margin-left: auto;
+    margin-right: auto;
+    object-position: center;
+    filter: none;
+  }
+  html[data-phone="1"] .media-details-billboard-poster {
+    width: 8.1rem;
+    max-height: 12.6rem;
+    border-radius: 0.7rem;
+    object-fit: cover;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.55);
+  }
+  html[data-phone="1"] .media-details-hero-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding-top: max(2.75rem, env(safe-area-inset-top, 0px));
+  }
+  html[data-phone="1"] .media-details-seasons,
+  html[data-phone="1"] .media-details-episodes {
+    order: 6;
+    width: 100%;
+    margin-top: 0.55rem !important;
+  }
+  html[data-phone="1"] .media-details-hero-row {
+    display: contents;
+  }
+  html[data-phone="1"] .media-details-hero-poster {
+    order: 1;
+    width: 100%;
+    max-width: none;
+    padding-top: calc(min(72vw, 24.5rem) + 3.5rem);
+  }
+  html[data-phone="1"] .media-details-episode-play {
+    display: contents;
+  }
+  html[data-phone="1"] .media-details-episode-play > .media-details-actions {
+    order: 2;
+    margin-top: 0.25rem;
+  }
+  html[data-phone="1"] .media-details-hero-info,
+  html[data-phone="1"] .media-details-hero-info > .media-details-panel {
+    display: contents;
+  }
+  html[data-phone="1"] .media-details-title-desktop {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  html[data-phone="1"] .media-details-episode-play > .media-details-facts {
+    order: 7;
+  }
+  html[data-phone="1"] .media-details-episode-play > .media-overview-links {
+    order: 7;
+  }
+  html[data-phone="1"] .player-episode-swipe-hint {
+    order: 8;
+  }
+  html[data-phone="1"] .media-details-title-mobile {
+    align-items: center;
+    text-align: center;
+  }
+  html[data-phone="1"] .media-details-title-mobile h1 {
+    font-size: 1.75rem;
+  }
+  html[data-phone="1"] .media-details-kicker-row {
+    display: none !important;
+  }
+  html[data-phone="1"] .media-details-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  html[data-phone="1"] .media-details-actions {
+    order: 1;
+  }
+  html[data-phone="1"] .media-overview-links {
+    order: 2;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin-top: 0.35rem;
+  }
+  html[data-phone="1"] .media-details-billboard-meta {
+    display: none !important;
+  }
+  html[data-phone="1"] .media-details-billboard-ratings .player-meta-chip {
+    background: rgb(0 0 0 / 0.45);
+    border: 1px solid rgb(255 255 255 / 0.12);
+    backdrop-filter: blur(8px);
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+  }
+  html[data-phone="1"] .player-meta-chips,
+  html[data-phone="1"] .media-rating-pills {
+    justify-content: center;
+    width: 100%;
+  }
   /* Title page pills: a size down so each row fits without crowding. */
+  html[data-phone="1"] .player-meta-chips {
+    gap: 0.3rem;
+  }
+  html[data-phone="1"] .player-meta-chips .player-meta-chip {
+    height: 1.4rem;
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+    font-size: 10px;
+  }
+  html[data-phone="1"] .player-meta-chips .player-meta-chip svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  html[data-phone="1"] .media-rating-pills {
+    gap: 0.35rem;
+  }
+  html[data-phone="1"] .media-rating-pills > * {
+    height: 1.6rem;
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+    gap: 0.3rem;
+    font-size: 10.5px;
+  }
+  html[data-phone="1"] .media-rating-pills > * > svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  html[data-phone="1"] .media-rating-pills .player-rating-mark {
+    height: 1rem;
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
+    font-size: 8.5px;
+  }
+  html[data-phone="1"] .media-details-synopsis {
+    order: 4;
+    margin-top: 0.4rem;
+  }
+  html[data-phone="1"] .media-details-did-you-know {
+    order: 5;
+    width: 100%;
+    margin-top: 0.15rem;
+  }
+  html[data-phone="1"] .media-details-media-info {
+    order: 6;
+  }
+  html[data-phone="1"] .media-details-facts,
+  html[data-phone="1"] .media-details-panel > .media-details-released-block {
+    order: 7;
+  }
+  html[data-phone="1"] .media-details-facts > div {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: none !important;
+    width: 100%;
+    max-width: 100%;
+  }
+  html[data-phone="1"] .media-overview-spotlight {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  html[data-phone="1"] .player-episode-neighbor {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+  }
+  html[data-phone="1"] .media-details-actions [data-tv-action-row="1"] {
+    justify-content: center;
+    align-items: stretch;
+    gap: 0.55rem 0.4rem;
+  }
   .media-details-action-chips {
     display: contents;
   }
   html:not([data-phone="1"]) .media-details-action-chips {
     display: contents;
   }
+  html[data-phone="1"] .media-details-action-chips {
+    display: flex;
+    flex: 1 0 100%;
+    width: 100%;
+    min-width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+  }
+  html[data-phone="1"] .media-details-action-chips > * {
+    flex: 0 0 3.15rem !important;
+    width: 3.15rem !important;
+    min-width: 3.15rem !important;
+    max-width: 3.15rem !important;
+    height: 3.15rem !important;
+  }
+  html[data-phone="1"] .media-details-action-chips > .media-details-action-slot {
+    display: flex;
+  }
+  html[data-phone="1"] .media-details-actions [data-tv-action-row="1"]:not(:has(.media-details-play-next)) [data-tv-play="1"] {
+    flex: 1 0 100%;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  html[data-phone="1"] .media-details-actions [data-tv-play="1"] {
+    flex: 1 1 calc(100% - 4rem);
+    width: auto !important;
+    min-width: 0;
+    max-width: calc(100% - 4rem) !important;
+    height: 2.99rem;
+    min-height: 2.99rem;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    border-radius: 999px;
+    background: #fff !important;
+    font-size: 0.95rem;
+    color: #111 !important;
+    box-shadow: none;
+    /* Same face as the TV Watch button. */
+    font-family: "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  html[data-phone="1"] .media-details-play-next {
+    flex: 0 0 3.15rem;
+    width: 3.15rem;
+    height: 3.15rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.14);
+  }
+  html[data-phone="1"] .media-details-action-chips [data-tv-action="1"] {
+    width: 3.15rem !important;
+    height: 3.15rem !important;
+    min-width: 3.15rem !important;
+    max-width: 3.15rem !important;
+    flex: none !important;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    background: rgb(255 255 255 / 0.08);
+    /* Round, as on the TV app. */
+    border-radius: 999px;
+    padding: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    box-shadow: none;
+  }
+  html[data-phone="1"] .media-details-action-chips [data-tv-action="1"]:hover,
+  html[data-phone="1"] .media-details-action-chips [data-tv-action="1"]:active {
+    background: rgb(255 255 255 / 0.14);
+    border-color: rgb(255 255 255 / 0.2);
+  }
+  html[data-phone="1"] .media-details-action-chips [data-tv-action="1"] svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    flex-shrink: 0;
+  }
+  html[data-phone="1"] .media-details-action-chips .media-details-action-label {
+    display: none !important;
+  }
+  html[data-phone="1"] .media-details-action-label {
+    display: none;
+  }
+  html[data-phone="1"] .media-details-media-info > h3 {
+    display: none;
+  }
+  html[data-phone="1"] .media-details-episode-list {
+    order: 6;
+  }
+  html[data-phone="1"] .player-meta-chip {
+    background: transparent;
+    border: none;
+    backdrop-filter: none;
+    padding-left: 0;
+    padding-right: 0.65rem;
+  }
+  html[data-phone="1"] .media-details-back {
+    position: absolute;
+    top: max(0.4rem, env(safe-area-inset-top, 0px));
+    left: max(0.65rem, env(safe-area-inset-left, 0px));
+    z-index: 30;
+    margin: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+  }
+  html[data-phone="1"] .media-details-back span {
+    display: none;
+  }
+  html[data-phone="1"] .media-details-crumbs {
+    display: none !important;
+  }
+  html[data-phone="1"] .media-details-page [data-tv-cast="1"] {
+    width: 7.5rem;
+    gap: 0.28rem;
+  }
+  html[data-phone="1"] .media-details-page [data-tv-cast-avatar="1"] {
+    width: 7.5rem;
+    height: 7.5rem;
+  }
+  html[data-phone="1"] .media-details-page [data-tv-cast="1"] .text-sm {
+    font-size: 0.65rem;
+    line-height: 1.15;
+  }
+  html[data-phone="1"] .media-details-page [data-tv-cast="1"] .text-xs {
+    font-size: 0.55rem;
+    line-height: 1.15;
+    margin-top: 0.1rem;
+  }
+  html[data-phone="1"] .media-details-cast [data-tv-rail="1"],
+  html[data-phone="1"] [data-tv-row-id^="guests:"] [data-tv-rail="1"] {
+    gap: 0.45rem;
+  }
+  html[data-phone="1"] .media-details-page [data-tv-rail="1"]:not([data-tv-action-row="1"]) {
+    gap: 0.55rem;
+  }
+  html[data-phone="1"] .media-details-lower {
+    gap: 1rem !important;
+    margin-top: 0.25rem !important;
+  }
+  html[data-phone="1"] .media-details-lower > section {
+    padding-top: 0.7rem !important;
+  }
+  html[data-phone="1"] .media-details-lower > section > div:first-child {
+    margin-bottom: 0.4rem;
+  }
+  html[data-phone="1"] .player-scroll-details .media-details-inset {
+    padding-left: max(16px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(16px, env(safe-area-inset-right, 0px)) !important;
+  }
+  html[data-phone="1"] #media-player-scroll {
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
+  }
+  html[data-phone="1"] #media-player-scroll:not(.player-scroll-details) {
+    padding-left: max(1rem, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(1rem, env(safe-area-inset-right, 0px)) !important;
+  }
+  html[data-phone="1"] #media-player-scroll.player-scroll-phone-nav {
+    padding-top: calc(2.2rem + env(safe-area-inset-top, 0px)) !important;
+    scroll-padding-top: calc(2.2rem + env(safe-area-inset-top, 0px));
+  }
+  html[data-phone="1"] .media-details-related [data-tv-rail="1"] > * {
+    width: 6.75rem !important;
+  }
+  html[data-phone="1"] .media-details-episode-card,
+  html[data-phone="1"] .media-details-extra-card {
+    width: 11.5rem !important;
+  }
+  html[data-phone="1"] .player-episode-swipe-hint {
+    display: block !important;
+  }
+  html[data-phone="1"] .player-scroll-phone-nav .player-page-back {
+    display: none !important;
+  }
+  html[data-phone="1"] .player-phone-hide {
+    display: none !important;
+  }
+  html[data-phone="1"] .player-home-page {
+    gap: 0.85rem !important;
+    padding-top: 1.1rem;
+  }
   /* Plex mobile Home: big bold row titles, 3 posters across with the next one peeking. */
+  html[data-phone="1"] .player-home-page .player-home-rows {
+    gap: 1.6rem !important;
+  }
+  html[data-phone="1"] .player-home-page .player-rail-enter {
+    gap: 0.6rem !important;
+  }
+  html[data-phone="1"] .player-home-page .player-row-header {
+    margin: 0 !important;
+  }
+  html[data-phone="1"] .player-home-page .player-row-header-title,
+  html[data-phone="1"] .player-row-header-title,
+  html[data-phone="1"] .player-row-header h2 {
+    font-size: 0.78rem !important;
+    font-weight: 800 !important;
+    line-height: 1.2 !important;
+  }
   /* Same display face as the TV rows (Satoshi ships with the app). */
+  html[data-phone="1"] .player-row-header-title,
+  html[data-phone="1"] .player-row-header h2 {
+    font-family: "Satoshi", "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.01em;
+  }
+  html[data-phone="1"] .player-home-page .player-row-header-subtitle {
+    font-size: 0.85rem;
+    line-height: 1.2;
+    margin-top: 0.1rem;
+  }
+  html[data-phone="1"] .player-home-page [data-tv-row="1"] .snap-start:not(.player-rail-landscape) {
+    width: min(29vw, 10rem) !important;
+  }
+  html[data-phone="1"] .player-home-page .player-poster-caption--phone {
+    margin-top: 0.15rem;
+  }
   /* Home poster names a size down from the card default. */
+  html[data-phone="1"] .player-home-page .player-poster-caption--phone > div:first-child {
+    font-size: 0.8rem;
+  }
+  html[data-phone="1"] .player-home-page .player-poster-caption--phone > div + div {
+    font-size: 0.72rem;
+  }
+  html[data-phone="1"] .player-home-page [data-tv-row="1"] .player-rail-landscape {
+    width: min(56vw, 14rem) !important;
+  }
+  html[data-phone="1"] .tv-poster-rows [data-tv-rail="1"] {
+    gap: 0.55rem;
+    padding-top: 0.1rem !important;
+    padding-bottom: 0.1rem !important;
+    scroll-snap-type: x proximity;
+  }
   /* Rows run under the page's right padding to the screen edge (no fade), Plex-style.
      The page pads 1rem (or the safe area) on each side; the rail takes that back. */
+  html[data-phone="1"] .tv-poster-rows [data-tv-rail="1"],
+  html[data-phone="1"] .media-details-related [data-tv-rail="1"] {
+    margin-right: calc(-1 * max(1rem, env(safe-area-inset-right, 0px)));
+    width: calc(100% + max(1rem, env(safe-area-inset-right, 0px))) !important;
+    padding-right: max(1rem, env(safe-area-inset-right, 0px)) !important;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  html[data-phone="1"] .player-library-chips {
+    gap: 0.4rem;
+    padding-right: 1.5rem;
+  }
+  html[data-phone="1"] .player-library-chips > button {
+    gap: 0.35rem;
+    padding: 0.28rem 0.7rem;
+    font-size: 0.75rem;
+    line-height: 1.1;
+  }
+  html[data-phone="1"] .player-library-chips > button svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  html[data-phone="1"] .player-home-hero {
+    margin-top: 0.15rem;
+    margin-left: 0;
+    margin-right: 0;
+    border-radius: 1.1rem;
+    border: 1px solid rgb(255 255 255 / 0.08);
+    box-shadow: none;
+  }
+  html[data-phone="1"] .player-home-hero-stage {
+    aspect-ratio: 16 / 9;
+    min-height: 13.75rem;
+    max-height: 40vh;
+  }
+  html[data-phone="1"] .player-hero-art,
+  html[data-phone="1"] .player-hero-art.is-active {
+    transform: none;
+    animation: none;
+  }
+  html[data-phone="1"] .player-hero-scrim {
+    background:
+      linear-gradient(to top, rgb(7 9 13 / 0.92) 0%, rgb(7 9 13 / 0.42) 42%, transparent 74%),
+      linear-gradient(to bottom, rgb(0 0 0 / 0.22) 0%, transparent 28%);
+  }
+  html[data-phone="1"] .player-hero-actions {
+    flex-direction: row;
+    align-items: center;
+  }
+  html[data-phone="1"] .player-hero-actions > button {
+    width: auto;
+  }
+  html[data-phone="1"] .player-mobile-tabbar {
+    display: none;
+  }
+  html[data-phone="1"] .player-home-skel-card {
+    width: min(36vw, 9rem);
+  }
+  html[data-phone="1"] .player-poster-hold,
+  html[data-phone="1"] .player-poster-hold *,
+  html[data-phone="1"] .player-poster-hold img {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+    -webkit-user-drag: none !important;
+  }
+
+html[data-phone="1"] .player-desktop-nav {
+  display: none !important;
+}
+html[data-phone="1"] .player-mobile-tabbar {
+  display: none !important;
+}
 .player-phone-topbar,
 .player-phone-nav-toggle {
   display: none;
 }
+html[data-phone="1"] .player-phone-topbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  padding: calc(0.2rem + env(safe-area-inset-top, 0px)) 0.65rem 0.2rem;
+  background: rgb(11 16 24);
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  backdrop-filter: blur(12px);
+}
+html[data-phone="1"] .player-phone-nav-toggle {
+  position: static;
+  display: inline-flex;
+  width: 1.85rem;
+  height: 1.85rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.45rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+html[data-phone="1"] .player-card-play {
+  display: none !important;
+}
 /* Settings → Poster corners, on the phone (the TV rules only match the TV). */
+html[data-phone="1"] [data-tv-poster="1"],
+html[data-phone="1"] [data-tv-poster="1"] > img,
+html[data-phone="1"] .player-poster-frame,
+html[data-phone="1"] .player-poster-frame > img,
+html[data-phone="1"] [data-tv-poster-btn="1"],
+html[data-phone="1"] [data-tv-season-poster-btn="1"],
+html[data-phone="1"] [data-tv-episode-btn="1"],
+html[data-phone="1"] [data-tv-extra-btn="1"] {
+  border-radius: var(--phone-poster-radius, 12px) !important;
+  overflow: hidden;
+}
+html[data-phone="1"] .page-bleed-x {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+html[data-phone="1"] .media-details-hero {
+  width: 100%;
+  overflow: hidden;
+}
+html[data-phone="1"] .media-details-hero-content,
+html[data-phone="1"] .media-details-lower {
+  padding-right: max(1rem, env(safe-area-inset-right, 0px)) !important;
+  padding-left: max(1rem, env(safe-area-inset-left, 0px)) !important;
+}
+html[data-phone="1"] .media-details-page {
+  padding-bottom: 1.5rem;
+}
+html[data-phone="1"] .media-details-billboard-identity {
+  display: flex !important;
+  align-items: center !important;
+  text-align: center;
+}
 html:not([data-phone="1"]) .media-details-action-label {
   display: none;
 }
+html[data-phone="1"] .player-home-hero-stage {
+  aspect-ratio: 16 / 9 !important;
+  min-height: 13.75rem !important;
+  max-height: 40vh !important;
+}
+html[data-phone="1"] .media-details-hero:has(.media-details-billboard-identity) .media-details-kicker-row {
+  display: none !important;
+}
+html[data-phone="1"] .player-home-hero-eyebrow-row,
+html[data-phone="1"] .player-hero-arrows,
+html[data-phone="1"] .player-rail-arrows {
+  display: none !important;
+}
 
 /* Phone: touch-first settings, library browse, and long-press menus. */
+html[data-phone="1"] [data-tv-settings="1"] button,
+html[data-phone="1"] [data-player-settings="1"] button {
+  min-height: 2.75rem;
+}
+html[data-phone="1"] [data-tv-settings="1"] label,
+html[data-phone="1"] [data-player-settings="1"] label {
+  min-height: 2.75rem;
+  align-items: center;
+}
+html[data-phone="1"] [data-tv-library="1"] [data-tv-action="1"],
+html[data-phone="1"] [data-tv-library="1"] button,
+html[data-phone="1"] [data-tv-library-filters="1"] button {
+  min-height: 2.5rem;
+}
+html[data-phone="1"] .player-context-menu,
+html[data-phone="1"] .player-context-sheet,
+html[data-phone="1"] [data-player-context-menu="1"] {
+  width: min(22rem, calc(100vw - 1.5rem)) !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 1.5rem) !important;
+  padding: 0.35rem;
+  border-radius: 0.85rem;
+}
+html[data-phone="1"] .player-context-menu button,
+html[data-phone="1"] .player-context-sheet button,
+html[data-phone="1"] [data-player-context-menu="1"] button {
+  min-height: 2.75rem;
+  padding-left: 0.85rem;
+  padding-right: 0.85rem;
+  font-size: 0.95rem;
+  border-radius: 0.65rem;
+}
+html[data-phone="1"] .player-home-page [data-tv-row="1"],
+html[data-phone="1"] .player-library-page [data-tv-row="1"] {
+  scroll-padding-inline: 0.5rem;
+}
+html[data-phone="1"] .player-home-stage-rail,
+html[data-phone="1"] .player-tv-hub-stage {
+  /* Phone does not use the TV stage focus trap — keep scroll natural. */
+  overscroll-behavior-y: contain;
+}
 
 /* Phone web / portal player chrome (native Exo uses Android dimens). */
+html[data-phone="1"] [data-tv-playback="1"] button,
+html[data-phone="1"] [data-tv-playback-overlay="1"] button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding-left: 0.85rem;
+  padding-right: 0.85rem;
+  font-size: 0.95rem;
+}
+html[data-phone="1"] [role="dialog"][aria-modal="true"] .rounded-lg {
+  min-height: 2.5rem;
+}
+html[data-phone="1"] .media-details-page .media-details-hero-backdrop {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  bottom: auto !important;
+  height: min(72vw, 24rem) !important;
+  max-height: 24rem !important;
+}
+html[data-phone="1"] .media-details-page .media-details-hero-backdrop img {
+  opacity: 1 !important;
+  object-fit: cover !important;
+  object-position: var(--tv-backdrop-position, 50% 18%) !important;
+}
+html[data-phone="1"] .media-details-page,
+html[data-phone="1"] #media-player-scroll.player-scroll-details {
+  background-color: rgb(var(--tv-details-surface)) !important;
+}
 
 .media-details-hero-scrim-bottom,
 .media-details-hero-scrim-left {
@@ -1532,12 +2230,20 @@ html[data-tv="1"] .custom-scrollbar::-webkit-scrollbar-track {
 
 /* Capacitor phone/tablet: hide all CSS scrollbar chrome; scrolling still works.
    WebView chrome is also disabled in MainActivity (CSS alone is not enough). */
+html[data-plex-client="1"][data-phone="1"],
+html[data-plex-client="1"][data-phone="1"] *,
 html[data-phone-native="1"],
 html[data-phone-native="1"] * {
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
   scrollbar-color: transparent transparent !important;
 }
+html[data-plex-client="1"][data-phone="1"]::-webkit-scrollbar,
+html[data-plex-client="1"][data-phone="1"] *::-webkit-scrollbar,
+html[data-plex-client="1"][data-phone="1"]::-webkit-scrollbar-thumb,
+html[data-plex-client="1"][data-phone="1"] *::-webkit-scrollbar-thumb,
+html[data-plex-client="1"][data-phone="1"]::-webkit-scrollbar-track,
+html[data-plex-client="1"][data-phone="1"] *::-webkit-scrollbar-track,
 html[data-phone-native="1"]::-webkit-scrollbar,
 html[data-phone-native="1"] *::-webkit-scrollbar,
 html[data-phone-native="1"]::-webkit-scrollbar-thumb,
@@ -2123,13 +2829,16 @@ html.branded-skeleton .skeleton-base::after {
   animation: skeleton-shimmer 1.8s ease-in-out infinite;
 }
 
-html[data-tv="1"] .skeleton-base {
+html[data-tv="1"] .skeleton-base,
+html[data-phone="1"] .skeleton-base {
   animation: none !important;
   background-color: rgba(255, 255, 255, 0.08);
 }
 
 html[data-tv="1"] .skeleton-base::after,
-html[data-tv="1"].branded-skeleton .skeleton-base::after {
+html[data-phone="1"] .skeleton-base::after,
+html[data-tv="1"].branded-skeleton .skeleton-base::after,
+html[data-phone="1"].branded-skeleton .skeleton-base::after {
   content: none !important;
   display: none !important;
   animation: none !important;
@@ -2221,9 +2930,13 @@ html[data-tv="1"] .player-library-studios [data-tv-item="1"]:focus-visible {
 }
 
 html[data-tv="1"] .media-details-page .animate-pulse,
+html[data-phone="1"] .media-details-page .animate-pulse,
 html[data-tv="1"] .player-home-page .animate-pulse,
+html[data-phone="1"] .player-home-page .animate-pulse,
 html[data-tv="1"] .player-person-page .animate-pulse,
-html[data-tv="1"] .tv-poster-rows .animate-pulse {
+html[data-phone="1"] .player-person-page .animate-pulse,
+html[data-tv="1"] .tv-poster-rows .animate-pulse,
+html[data-phone="1"] .tv-poster-rows .animate-pulse {
   animation: none !important;
 }
 
@@ -4710,6 +5423,11 @@ html[data-tv="1"] .player-person-name.player-person-name-under {
   margin-right: auto;
 }
 
+html[data-phone="1"] .player-popup-surface,
+html[data-phone="1"] .player-mobile-context-modal {
+  background-color: rgb(var(--tv-details-surface, var(--color-bg))) !important;
+}
+
 /* TV "Who's watching?": borderless panel, big headline, round avatars (matches the PIN pad). */
 html[data-tv="1"] .player-tv-home-who,
 html[data-tv="1"] [data-tv-home-switch="1"].player-tv-home-who {
@@ -6171,6 +6889,22 @@ html[data-reduce-motion="1"] .smp-live-badge i {
 html[data-reduce-motion="1"] .smp-live-poster:focus .smp-live-poster-art {
   transform: none;
 }
+html[data-phone="1"] .smp-live-hero {
+  min-height: 15rem;
+}
+html[data-phone="1"] .smp-live-hero-copy {
+  max-width: 100%;
+  padding: 1.3rem 1.2rem;
+}
+html[data-phone="1"] .smp-live-hero-title {
+  font-size: 1.8rem;
+}
+html[data-phone="1"] .smp-live-hero-poster {
+  display: none;
+}
+html[data-phone="1"] .smp-live-poster {
+  flex-basis: 8.5rem;
+}
 
 /*
  * Library header, Plex style (TV): title and text tabs on one line, then one slim toolbar —
@@ -6615,22 +7349,334 @@ html:not([data-tv="1"]) .player-context-sheet[data-tv-context-sheet="1"] button:
    on scroll, a plain meta line, a Watch pill with small evenly spaced round actions under it,
    regular-weight text, season / episode picker sheets and divided episode rows.
    --------------------------------------------------------------------------------------------- */
+html[data-phone="1"] .media-details-back {
+  display: none !important;
+}
+html[data-phone="1"] .media-details-phone-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: calc(3.25rem + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) max(0.65rem, env(safe-area-inset-right, 0px)) 0 max(0.65rem, env(safe-area-inset-left, 0px));
+  background: transparent;
+  pointer-events: none;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+html[data-phone="1"] .media-details-phone-bar.is-solid {
+  background: rgb(var(--tv-details-surface, 22 22 26));
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06);
+}
+html[data-phone="1"] .media-details-phone-bar-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.4);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+html[data-phone="1"] .media-details-phone-bar.is-solid .media-details-phone-bar-btn {
+  background: transparent;
+}
+html[data-phone="1"] .media-details-phone-bar-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+html[data-phone="1"] .media-details-phone-bar.is-solid .media-details-phone-bar-title {
+  opacity: 1;
+}
+html[data-phone="1"] .media-details-phone-bar-spacer {
+  flex: none;
+  width: 2.5rem;
+}
 
 /* Season / episode title under the logo, with its ∨. */
+html[data-phone="1"] .media-details-billboard-identity .media-details-phone-picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  margin-top: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-shadow: none;
+  filter: drop-shadow(0 1px 6px rgb(0 0 0 / 0.5));
+}
 
 /* Meta line under the logo: plain text, rating and quality in small dark pills. */
+html[data-phone="1"] .media-details-phone-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.6rem;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.92);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+}
+html[data-phone="1"] .media-details-phone-meta-box {
+  padding: 0.05rem 0.5rem;
+  border-radius: 0.45rem;
+  background: rgb(0 0 0 / 0.38);
+  font-size: 0.8125rem;
+  line-height: 1.35rem;
+  text-shadow: none;
+}
+html[data-phone="1"] .media-details-billboard-ratings .media-rating-pills > * {
+  background: transparent !important;
+  border-color: transparent !important;
+  backdrop-filter: none !important;
+  font-weight: 400 !important;
+}
 
 /* Watch pill with the start-over circle beside it. */
+html[data-phone="1"] .media-details-page .media-details-actions [data-tv-action-row="1"] [data-tv-play="1"] {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  border: 0 !important;
+  outline: 0;
+  box-shadow: none !important;
+  font-size: 1rem;
+  font-weight: 500;
+}
+html[data-phone="1"] .media-details-page .media-details-actions [data-tv-start-over="1"] {
+  flex: 0 0 2.75rem;
+  width: 2.75rem !important;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 0;
+  background: rgb(255 255 255 / 0.16);
+}
 
 /* Small round actions in equal columns, centred; they scroll sideways only if they cannot fit. */
+html[data-phone="1"] .media-details-page .media-details-action-chips {
+  display: flex;
+  flex: 0 0 calc(100% + 2rem);
+  width: calc(100% + 2rem);
+  min-width: 0;
+  max-width: none;
+  margin: 0.55rem -1rem 0;
+  padding: 0 1rem;
+  box-sizing: border-box;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+html[data-phone="1"] .media-details-page .media-details-action-chips::-webkit-scrollbar {
+  display: none;
+}
+html[data-phone="1"] .media-details-page .media-details-actions .media-details-action-chips > * {
+  flex: 0 1 5.4rem !important;
+  width: 5.4rem !important;
+  min-width: 4.3rem !important;
+  max-width: 5.4rem !important;
+  height: auto !important;
+}
+html[data-phone="1"] .media-details-page .media-details-actions .media-details-action-chips > .media-details-action-slot > [data-tv-action="1"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html[data-phone="1"] .media-details-page .media-details-action-chips > .media-details-playlist-slot,
+html[data-phone="1"] .media-details-page .media-details-action-chips > [data-tv-key^="info:"] {
+  display: none !important;
+}
+html[data-phone="1"] .media-details-page .media-details-action-chips > [data-tv-key^="watchlist:"] { order: -3; }
+html[data-phone="1"] .media-details-page .media-details-action-chips > [data-tv-key^="trailer:"] { order: -2; }
+html[data-phone="1"] .media-details-page .media-details-action-chips > [data-tv-key^="watched:"] { order: -1; }
+html[data-phone="1"] .media-details-page .media-details-action-chips > .media-details-action-slot { order: 5; }
+html[data-phone="1"] .media-details-page .media-details-action-chips [data-tv-action="1"] {
+  height: auto !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  padding: 0 0.1rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: center;
+}
+html[data-phone="1"] .media-details-page .media-details-action-chips [data-tv-action="1"] svg {
+  box-sizing: content-box;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0.7rem;
+  border-radius: 999px;
+  border: 0;
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+  transition: background-color 0.15s ease;
+}
+html[data-phone="1"] .media-details-page .media-details-action-chips [data-tv-action="1"] svg.text-plex {
+  color: rgb(var(--color-plex));
+}
+html[data-phone="1"] .media-details-page .media-details-action-chips [data-tv-action="1"]:active svg {
+  background: rgb(255 255 255 / 0.24);
+}
+html[data-phone="1"] .media-details-page .media-details-action-chips .media-details-action-label {
+  display: -webkit-box !important;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 
 /* Summary, "Directed by", and Video / Audio / Subtitles in regular weight. */
+html[data-phone="1"] .media-details-page .media-overview-summary p {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: rgb(255 255 255 / 0.92);
+}
+html[data-phone="1"] .media-details-phone-directed {
+  order: 4;
+  margin: -0.15rem 0 0;
+  font-size: 0.8125rem;
+  color: rgb(255 255 255 / 0.6);
+}
+html[data-phone="1"] .media-details-media-info {
+  margin-top: 0.6rem;
+}
+html[data-phone="1"] .media-details-media-info .grid {
+  grid-template-columns: 7.25rem 1fr;
+  row-gap: 0.65rem;
+  column-gap: 0.5rem;
+}
+html[data-phone="1"] .media-details-media-info .grid > span {
+  padding-top: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+html[data-phone="1"] .media-details-media-info .grid > span:nth-child(odd) {
+  color: rgb(255 255 255 / 0.6);
+}
+html[data-phone="1"] .media-details-media-info .grid > span:nth-child(even) {
+  color: #fff;
+}
+html[data-phone="1"] .media-details-media-info .grid > .media-details-media-accent {
+  color: rgb(var(--color-plex));
+}
 
 /* Section headings: "20 Seasons", "13 Episodes", "Cast & Crew". */
+html[data-phone="1"] .phone-section-heading,
+html[data-phone="1"] .media-details-lower h3,
+html[data-phone="1"] .media-details-seasons h3 {
+  margin: 0 0 0.5rem;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #fff;
+}
+html[data-phone="1"] .media-details-lower > section > div:first-child > .h-px,
+html[data-phone="1"] .media-details-seasons > div:first-child > .h-px {
+  display: none;
+}
+html[data-phone="1"] .media-details-seasons > div:first-child {
+  margin-bottom: 0.5rem;
+}
+html[data-phone="1"] .media-details-lower > section {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+}
+html[data-phone="1"] .media-details-page [data-tv-season-poster="1"] {
+  width: 7.6rem;
+}
+html[data-phone="1"] .media-details-page .player-season-title {
+  margin-top: 0.45rem;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+html[data-phone="1"] .media-details-page .player-season-count {
+  font-size: 0.8125rem;
+  color: rgb(255 255 255 / 0.6);
+}
 
 /* Cast & Crew: big round photos, regular names. */
+html[data-phone="1"] .media-details-page .media-details-lower [data-tv-cast="1"] {
+  width: 7.1rem;
+  gap: 0.5rem;
+}
+html[data-phone="1"] .media-details-page .media-details-lower [data-tv-cast-avatar="1"] {
+  width: 7.1rem;
+  height: 7.1rem;
+  border-width: 0;
+}
+html[data-phone="1"] .media-details-page .media-details-lower [data-tv-cast="1"] .text-sm {
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: #fff;
+}
+html[data-phone="1"] .media-details-page .media-details-lower [data-tv-cast="1"] .text-xs {
+  margin-top: 0.1rem;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  color: rgb(255 255 255 / 0.6);
+  -webkit-line-clamp: 1;
+}
 
 /* Trailers & Extras: wide stills, regular titles. */
+html[data-phone="1"] .media-details-page .media-details-extra-card {
+  width: 15.5rem !important;
+}
+html[data-phone="1"] .media-details-page .player-extra-title {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+html[data-phone="1"] .media-details-page .player-extra-meta {
+  font-size: 0.8125rem;
+  color: rgb(255 255 255 / 0.6);
+}
 
 /* Episode rows (season page and the episode sheet). */
 .phone-episode-rows {
@@ -6824,6 +7870,19 @@ html:not([data-tv="1"]) .player-context-sheet[data-tv-context-sheet="1"] button:
 }
 
 /* Related rails on title pages: plain bold heading, like the other sections. */
+html[data-phone="1"] .media-details-related .player-row-header > span:first-child,
+html[data-phone="1"] .media-details-related .player-row-header-subtitle {
+  display: none !important;
+}
+html[data-phone="1"] .media-details-related .player-row-header {
+  display: block;
+}
+html[data-phone="1"] .media-details-related .player-row-header-title {
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
 
 /* Spinners rotate on the compositor, and reduce-motion drops the remaining player transitions. */
 .animate-spin {
@@ -6971,9 +8030,87 @@ html[data-tv="1"] .smp-toast-stack {
 }
 
 /* Phone: the Settings screen shares the TV rows; scale them down so they read like a phone list. */
+html[data-phone="1"]:not([data-tv="1"]) .smp-settings-row {
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 1rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-settings-row .text-\[1\.1rem\] {
+  font-size: 0.95rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-settings-row .text-sm {
+  font-size: 0.78rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-settings-row .smp-settings-chip {
+  font-size: 0.82rem;
+  padding: 0.3rem 0.7rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-switch {
+  width: 2.6rem;
+  height: 1.55rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-switch-knob {
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-switch[data-on="1"] .smp-switch-knob {
+  transform: translateX(1.05rem);
+}
+html[data-phone="1"]:not([data-tv="1"]) [role="tablist"] .player-library-tab-pill,
+html[data-phone="1"]:not([data-tv="1"]) [role="tablist"] button {
+  font-size: 0.8rem;
+  padding: 0.35rem 0.8rem;
+}
 
 /* Phone: What's New is a long list, so it is set small to fit more on screen. TV keeps its larger text. */
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] {
+  padding: max(0.75rem, env(safe-area-inset-top, 0px)) 0.75rem 0.75rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-wn-head="1"] {
+  padding: 1rem 1rem 0.5rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-wn-head="1"] > div {
+  margin-bottom: 0.5rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-wn-head="1"] span {
+  font-size: 0.6rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] h2 {
+  font-size: 1rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] h3 {
+  font-size: 0.56rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] li {
+  font-size: 0.62rem;
+  line-height: 1.3;
+  padding-left: 0.8rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-tv-whats-new-scroll="1"] {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-tv-whats-new-scroll="1"] ul {
+  margin-top: 0.3rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-tv-whats-new-scroll="1"] ul > li + li {
+  margin-top: 0.22rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-wn-foot="1"] {
+  padding: 0.65rem 1rem;
+}
 /* The button is already focused when the popup opens: on a phone it stays a black round pill. */
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-tv-whats-new-primary="1"] {
+  min-height: 2.5rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  font-size: 0.85rem;
+  background: #0b0c0f !important;
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
 
 /* Screensaver weather (bottom right) */
 html[data-tv="1"] .player-tv-screensaver-weather {

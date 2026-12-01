@@ -82,11 +82,38 @@
         });
       }
 
+      function markPhone() {
+        if (document.documentElement.dataset.tv === '1' || (window.__PLEX_CLIENT__ && window.__PLEX_CLIENT__.isTv)) {
+          try {
+            delete document.documentElement.dataset.phone;
+            delete document.documentElement.dataset.phoneNative;
+          } catch (e) {}
+          return;
+        }
+        if (document.documentElement.dataset.phoneNative === '1') {
+          document.documentElement.dataset.phone = '1';
+          return;
+        }
+        var ua = navigator.userAgent || '';
+        var coarse = false;
+        var narrow = false;
+        try { coarse = window.matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) {}
+        try { narrow = window.matchMedia('(max-width: 767px)').matches; } catch (e) {}
+        var androidPhone = /Android/i.test(ua) && (/Mobile/i.test(ua) || /; wv\)/.test(ua));
+        var iosPhone = /iPhone|iPod/i.test(ua);
+        if (androidPhone || iosPhone || coarse || narrow) {
+          document.documentElement.dataset.phone = '1';
+        } else {
+          try { delete document.documentElement.dataset.phone; } catch (e) {}
+        }
+      }
+
       window.__SMP_APPLY_TV_SCALE__ = applyTvScale;
       window.__SMP_MARK_TV__ = markTv;
-      window.addEventListener('resize', function () { schedule(); });
-      window.addEventListener('orientationchange', function () { schedule(); });
-      document.addEventListener('DOMContentLoaded', function () { schedule(); });
+      window.__SMP_MARK_PHONE__ = markPhone;
+      window.addEventListener('resize', function () { schedule(); markPhone(); });
+      window.addEventListener('orientationchange', function () { schedule(); markPhone(); });
+      document.addEventListener('DOMContentLoaded', function () { schedule(); markPhone(); });
 
       // Apply ASAP on leanback / TV emulator (before Capacitor DeviceUi).
       try {
@@ -98,8 +125,11 @@
           || (/Android/i.test(ua) && noTouch && large)
         ) {
           markTv();
+        } else {
+          markPhone();
         }
       } catch (e) { /* ignore */ }
+      markPhone();
     })();
   </script>
   <link rel="stylesheet" href="/tailwind.css" />
@@ -3721,7 +3751,53 @@
     }
     /* TV: full width, nothing capped. */
     /* ───────── Person page — phone ───────── */
+    html[data-phone="1"] .player-person-page {
+      gap: 1.5rem;
+      padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+    }
+    html[data-phone="1"] .player-person-page > .player-page-back {
+      align-self: flex-start;
+      margin-bottom: 0.25rem;
+    }
     /* One fade for the whole backdrop, so it dissolves into the page instead of ending in an edge. */
+    html[data-phone="1"] .player-person-ambient {
+      height: 30rem;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
+    }
+    html[data-phone="1"] .player-person-ambient-scrim {
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.55));
+    }
+    html[data-phone="1"] .player-person-hero { gap: 1.25rem; padding-top: 0.5rem; }
+    html[data-phone="1"] .player-person-portrait { width: 11rem; height: 11rem; }
+    html[data-phone="1"] .player-person-name-under { max-width: 100%; font-size: 1.9rem; margin-top: 1.1rem !important; }
+    html[data-phone="1"] .player-person-copy { text-align: center; }
+    html[data-phone="1"] .player-person-eyebrow { text-align: center; margin-bottom: 0; }
+    html[data-phone="1"] .player-person-glance { text-align: left; }
+    html[data-phone="1"] .player-person-glance-tile {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 0.75rem 0.9rem;
+    }
+    html[data-phone="1"] .player-person-glance-label { font-size: 0.64rem; }
+    html[data-phone="1"] .player-person-glance-value { font-size: 1.05rem; overflow-wrap: anywhere; }
+    html[data-phone="1"] .player-person-bio { text-align: left; }
+    html[data-phone="1"] .player-person-bio-body { font-size: 0.95rem; line-height: 1.55; }
+    html[data-phone="1"] .player-person-knownfor { text-align: left; font-size: 0.85rem; line-height: 1.5; }
+    html[data-phone="1"] .player-person-knownfor > span { display: inline; }
+    html[data-phone="1"] .player-person-knownfor > span:first-child { display: block; margin-bottom: 0.2rem; }
+    html[data-phone="1"] .player-person-knownfor > span:nth-child(2) { display: none; }
+    html[data-phone="1"] .player-person-decade { grid-template-columns: minmax(0, 1fr); row-gap: 0.5rem; }
+    html[data-phone="1"] .player-person-decade-label {
+      width: auto;
+      flex-direction: row;
+      align-items: baseline;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    html[data-phone="1"] .player-person-decade-count { margin-top: 0; }
+    html[data-phone="1"] .player-person-decade-rule { flex: 1 1 100%; margin-top: 0.15rem; }
+    html[data-phone="1"] .player-person-credit-title { white-space: normal; }
+    html[data-phone="1"] .player-person-credit-row { padding: 0.55rem 0.75rem; }
     html[data-tv="1"] .player-person-page,
     html[data-tv="1"] .player-person-hero,
     html[data-tv="1"] .player-person-copy,
@@ -4225,6 +4301,36 @@
       }
     }
     /* Phone: everything in the first-run library picker at a calmer size. */
+    html[data-phone="1"] .smp-setup-shell {
+      gap: 1.1rem;
+      padding: calc(1.25rem + env(safe-area-inset-top, 0px)) 1rem 1.25rem;
+    }
+    html[data-phone="1"] .smp-setup-intro { gap: 0.75rem; }
+    html[data-phone="1"] .smp-setup-headline { font-size: 1.9rem; line-height: 1.05; }
+    html[data-phone="1"] .smp-setup-lede { font-size: 0.88rem; line-height: 1.45; }
+    html[data-phone="1"] .smp-setup-count { padding: 0.35rem 0.7rem; font-size: 0.8rem; }
+    html[data-phone="1"] .smp-setup-actions { margin-top: 0.1rem; gap: 0.5rem; }
+    html[data-phone="1"] .smp-setup-actions .smp-auth-button {
+      padding: 0.65rem 1.2rem;
+      font-size: 0.95rem;
+      border-radius: 0.9rem;
+    }
+    html[data-phone="1"] .smp-setup-ghost { padding: 0.6rem 1rem; font-size: 0.85rem; border-radius: 0.9rem; }
+    html[data-phone="1"] .smp-setup-panel { padding: 0.75rem; gap: 0.6rem; border-radius: 1.25rem; }
+    html[data-phone="1"] .smp-setup-grid { gap: 0.5rem; }
+    html[data-phone="1"] .smp-setup-card {
+      min-height: 3.4rem;
+      gap: 0.7rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.9rem;
+    }
+    html[data-phone="1"] .smp-setup-card-icon { width: 2.2rem; height: 2.2rem; border-radius: 0.65rem; }
+    html[data-phone="1"] .smp-setup-card-icon svg { width: 1.15rem; height: 1.15rem; }
+    html[data-phone="1"] .smp-setup-card-title { font-size: 0.92rem; }
+    html[data-phone="1"] .smp-setup-card-sub { font-size: 0.72rem; margin-top: 0.05rem; }
+    html[data-phone="1"] .smp-setup-card-heart { width: 1.9rem; height: 1.9rem; }
+    html[data-phone="1"] .smp-setup-card-heart svg { width: 1rem; height: 1rem; }
+    html[data-phone="1"] .smp-setup-server { padding: 0.45rem 0.6rem 0.45rem 0.8rem; font-size: 0.82rem; }
     html[data-tv="1"] [data-tv-auth="1"] {
       min-height: calc(100vh / var(--tv-zoom, 1)) !important;
       height: calc(100vh / var(--tv-zoom, 1)) !important;
@@ -4426,17 +4532,325 @@
       /* #media-player-scroll is the only scroller. A min-h-screen shell let the whole
          document scroll instead, so its scroll/lazy-load hooks never fired. */
       /* :has — sign-in still scrolls the page (keyboard up on a small phone). */
+      html[data-phone="1"]:has(.plex-client-shell),
+      html[data-phone="1"]:has(.plex-client-shell) body {
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      html[data-phone="1"] .plex-client-shell {
+        height: 100%;
+        min-height: 0;
+      }
+      html[data-phone="1"] #media-player-scroll {
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+      }
       /* overflow-x: auto turns y to auto too — rows dragged posters up inside themselves. */
+      html[data-phone="1"] [data-tv-rail="1"] {
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+      }
+      html[data-phone="1"] .media-details-episode-card,
+      html[data-phone="1"] .media-details-extra-card {
+        width: 11.5rem !important;
+      }
+      html[data-phone="1"] .player-home-hero {
+        margin-top: 0.75rem;
+        border-radius: 1.1rem;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      html[data-phone="1"] .player-hero-scrim {
+        background:
+          linear-gradient(to top, rgba(7, 9, 13, 0.92) 0%, rgba(7, 9, 13, 0.42) 42%, transparent 74%),
+          linear-gradient(to bottom, rgba(0, 0, 0, 0.22) 0%, transparent 28%);
+      }
+      html[data-phone="1"] .player-home-hero-eyebrow {
+        font-size: 11px;
+        letter-spacing: 0.18em;
+      }
       html:not([data-phone="1"]) .media-details-action-chips {
         display: contents;
       }
+      html[data-phone="1"] .media-details-actions [data-tv-action-row="1"] {
+        justify-content: center;
+        align-items: stretch;
+        gap: 0.55rem 0.4rem;
+      }
+      html[data-phone="1"] .media-details-action-chips {
+        display: flex;
+        width: 100%;
+      }
+      html[data-phone="1"] .media-details-action-chips > * {
+        width: 3.15rem !important;
+        min-width: 3.15rem !important;
+        max-width: 3.15rem !important;
+      }
+      html[data-phone="1"] .media-details-action-chips > .media-details-action-slot {
+        display: flex;
+      }
+      html[data-phone="1"] .media-details-action-chips [data-tv-action="1"] {
+        width: 3.15rem !important;
+        height: 3.15rem !important;
+        justify-content: center;
+        align-items: center;
+        gap: 0;
+      }
+      html[data-phone="1"] .media-details-action-chips .media-details-action-label,
+      html[data-phone="1"] .media-details-action-label {
+        display: none !important;
+      }
+      html[data-phone="1"] .media-details-actions [data-tv-action-row="1"]:not(:has(.media-details-play-next)) [data-tv-play="1"] {
+        width: 100% !important;
+      }
+      html[data-phone="1"] .media-details-page [data-tv-play="1"] {
+        flex: 1 1 calc(100% - 4rem);
+        width: auto;
+        max-width: calc(100% - 4rem);
+        height: 2.99rem;
+        min-height: 2.99rem;
+        flex-direction: row !important;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        background: #fff !important;
+        color: #111 !important;
+      }
+      html[data-phone="1"] .media-overview-links {
+        width: 100%;
+      }
+      html[data-phone="1"] .player-meta-chips,
+      html[data-phone="1"] .media-rating-pills {
+        width: 100%;
+      }
+      html[data-phone="1"] .media-details-play-next {
+        width: 3.15rem;
+        height: 3.15rem;
+      }
+      html[data-phone="1"] .player-hero-arrows,
+      html[data-phone="1"] .player-rail-arrows,
+      html[data-phone="1"] .player-phone-hide {
+        display: none;
+      }
+      html[data-phone="1"] .tv-poster-rows {
+        gap: 1.15rem;
+      }
+      html[data-phone="1"] .player-home-page [data-tv-row="1"] .snap-start:not(.player-rail-landscape),
+      html[data-phone="1"] .player-home-skel-card {
+        width: min(36vw, 9rem) !important;
+      }
+      html[data-phone="1"] .tv-poster-rows [data-tv-rail="1"] {
+        gap: 0.7rem;
+      }
+      html[data-phone="1"] .player-library-chips > button {
+        font-size: 0.75rem;
+      }
+      html[data-phone="1"] .player-poster-hold,
+      html[data-phone="1"] .player-poster-hold *,
+      html[data-phone="1"] .player-poster-hold img {
+        -webkit-user-select: none !important;
+        user-select: none !important;
+        -webkit-touch-callout: none !important;
+        -webkit-user-drag: none !important;
+      }
+      html[data-phone="1"] .tv-poster-rows [data-tv-row="1"] .pr-16 {
+        padding-right: 0;
+      }
+      html[data-phone="1"] .tv-poster-rows h2 {
+        font-size: 1.02rem;
+        line-height: 1.25;
+      }
+      html[data-phone="1"] [data-tv-rail="1"] {
+        scroll-snap-type: x proximity;
+      }
+      html[data-phone="1"] .media-details-hero-poster-card:not(.aspect-square),
+      html[data-phone="1"] .media-details-hero-poster .player-poster-frame:not(.aspect-video):not(.aspect-square) {
+        display: none !important;
+      }
+      html[data-phone="1"] .media-details-billboard-identity {
+        height: calc(min(72vw, 24.5rem) + 3.5rem);
+      }
+      html[data-phone="1"] .media-details-clearlogo {
+        width: auto;
+        object-position: center;
+      }
+      html[data-phone="1"] .media-details-billboard-poster {
+        width: 8.1rem;
+        border-radius: 0.7rem;
+      }
+      html[data-phone="1"] [data-tv-library="1"] .min-w-\[11rem\],
+      html[data-phone="1"] [data-tv-library="1"] .min-w-\[10rem\] {
+        min-width: 0;
+        flex: 1 1 calc(50% - 0.25rem);
+      }
       /* Library tabs match the TV: loose pills in one swipeable row, no box around them. */
+      html[data-phone="1"] [data-tv-library-tabs="1"] {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 0.55rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+        margin: 0 -1rem;
+        padding: 0 1rem;
+      }
+      html[data-phone="1"] [data-tv-library-tabs="1"]::-webkit-scrollbar { display: none; }
+      html[data-phone="1"] [data-tv-library-tabs="1"] button {
+        flex: 0 0 auto;
+        min-height: 2.6rem;
+        padding: 0.45rem 1.1rem;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.06);
+        color: #fff;
+        font-size: 1rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      html[data-phone="1"] [data-tv-library-tabs="1"] button[aria-current="page"] {
+        border-color: rgb(var(--tv-accent, 247 198 0) / 0.75);
+        background: rgb(var(--tv-accent, 247 198 0) / 0.16);
+        color: rgb(var(--tv-accent, 247 198 0));
+      }
       /* Related rows (title pages) and Library Recommended use the Home poster size and caption sizes. */
+      html[data-phone="1"] .media-details-related [data-tv-row="1"] .snap-start:not(.player-rail-landscape),
+      html[data-phone="1"] .media-details-related [data-tv-rail="1"] > .snap-start,
+      html[data-phone="1"] [data-tv-library="1"] .player-home-rows [data-tv-row="1"] .snap-start:not(.player-rail-landscape) {
+        width: min(29vw, 10rem) !important;
+      }
+      html[data-phone="1"] .media-details-related .player-poster-caption--phone,
+      html[data-phone="1"] [data-tv-library="1"] .player-home-rows .player-poster-caption--phone { margin-top: 0.15rem; }
+      html[data-phone="1"] .media-details-related .player-poster-caption--phone > div:first-child,
+      html[data-phone="1"] [data-tv-library="1"] .player-home-rows .player-poster-caption--phone > div:first-child { font-size: 0.8rem; }
+      html[data-phone="1"] .media-details-related .player-poster-caption--phone > div + div,
+      html[data-phone="1"] [data-tv-library="1"] .player-home-rows .player-poster-caption--phone > div + div { font-size: 0.72rem; }
       /* Row headings: a touch larger title, a touch smaller server name. */
+      html[data-phone="1"] .player-row-header-title { font-size: 1.4rem; font-weight: 800; }
+      html[data-phone="1"] .player-row-header-subtitle { font-size: 0.78rem; }
       /* Browse A-Z: a slim index down the right edge instead of a row across the top. */
+      html[data-phone="1"] [data-tv-browse-layout="1"] {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.4rem;
+      }
+      html[data-phone="1"] [data-tv-browse-layout="1"] > [data-tv-browse-main="1"] {
+        flex: 1 1 auto;
+        min-width: 0;
+        order: 1;
+      }
+      html[data-phone="1"] [data-tv-alpha-track="1"] {
+        order: 2;
+        flex: 0 0 auto;
+        position: sticky;
+        top: 4.25rem;
+        align-self: flex-start;
+        /* Stretch the whole index down the screen so each letter is a big target. */
+        height: calc(100dvh - 7.5rem - env(safe-area-inset-bottom, 0px));
+        width: 2.1rem;
+      }
+      html[data-phone="1"] [data-tv-alpha="1"] {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: space-between;
+        height: 100%;
+        padding: 0.15rem 0;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.05);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      html[data-phone="1"] [data-tv-alpha="1"] button {
+        flex: 1 1 0;
+        min-height: 0;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.78);
+        font-size: 0.78rem;
+        font-weight: 800;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      html[data-phone="1"] [data-tv-alpha="1"] button[aria-current="true"],
+      html[data-phone="1"] [data-tv-alpha="1"] button[aria-selected="true"] {
+        color: rgb(var(--tv-accent, 247 198 0));
+      }
       /* Bar owns the status-bar strip too, opaque — rows scrolled under it must not show through. */
+      html[data-phone="1"] .player-phone-topbar {
+        display: flex;
+        padding: calc(0.2rem + env(safe-area-inset-top, 0px)) 0.65rem 0.2rem;
+        background: rgb(11, 16, 24);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      html[data-phone="1"] .player-phone-nav-toggle {
+        display: inline-flex;
+        width: 1.85rem;
+        height: 1.85rem;
+        border-radius: 0.45rem;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.08);
+      }
+      html[data-phone="1"] .media-details-page [data-tv-cast="1"] {
+        width: 7.5rem;
+        gap: 0.28rem;
+      }
+      html[data-phone="1"] .media-details-page [data-tv-cast-avatar="1"] {
+        width: 7.5rem;
+        height: 7.5rem;
+      }
+      html[data-phone="1"] .media-details-cast [data-tv-rail="1"],
+      html[data-phone="1"] [data-tv-row-id^="guests:"] [data-tv-rail="1"] {
+        gap: 0.45rem;
+      }
+      html[data-phone="1"] .page-bleed-x {
+        width: 100% !important;
+        max-width: none !important;
+      }
+      html[data-phone="1"] .media-details-hero {
+        width: 100%;
+        overflow: hidden;
+      }
+      html[data-phone="1"] .media-details-seasons,
+      html[data-phone="1"] .media-details-episodes {
+        width: 100%;
+      }
+      html[data-phone="1"] .media-details-episode-play {
+        display: contents;
+      }
+      html[data-phone="1"] .media-details-hero-info,
+      html[data-phone="1"] .media-details-hero-info > .media-details-panel {
+        display: contents;
+      }
+      html[data-phone="1"] .media-details-billboard-ratings .player-meta-chip {
+        background: rgb(0 0 0 / 0.45);
+        border: 1px solid rgb(255 255 255 / 0.12);
+      }
+      html[data-phone="1"] .media-details-did-you-know {
+        width: 100%;
+        margin-top: 0.35rem;
+      }
+      html[data-phone="1"] .media-overview-spotlight {
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      html[data-phone="1"] .player-episode-neighbor {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+      }
+      html[data-phone="1"] .media-details-page {
+        padding-bottom: 1.5rem;
+      }
+      html[data-phone="1"] .media-details-page .media-details-hero-backdrop {
+        width: 100% !important;
+      }
       html[data-tv="1"] .skeleton-base::after,
-      html[data-tv="1"].branded-skeleton .skeleton-base::after {
+      html[data-phone="1"] .skeleton-base::after,
+      html[data-tv="1"].branded-skeleton .skeleton-base::after,
+      html[data-phone="1"].branded-skeleton .skeleton-base::after {
         content: none !important;
         display: none !important;
         animation: none !important;
@@ -4472,9 +4886,13 @@
         animation: skeleton-shimmer 1.55s ease-in-out infinite !important;
       }
       html[data-tv="1"] .media-details-page .animate-pulse,
+      html[data-phone="1"] .media-details-page .animate-pulse,
       html[data-tv="1"] .player-home-page .animate-pulse,
+      html[data-phone="1"] .player-home-page .animate-pulse,
       html[data-tv="1"] .player-person-page .animate-pulse,
-      html[data-tv="1"] .tv-poster-rows .animate-pulse {
+      html[data-phone="1"] .player-person-page .animate-pulse,
+      html[data-tv="1"] .tv-poster-rows .animate-pulse,
+      html[data-phone="1"] .tv-poster-rows .animate-pulse {
         animation: none !important;
       }
       html[data-tv="1"][data-reduce-motion="1"] .player-rail-enter,

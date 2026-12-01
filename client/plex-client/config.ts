@@ -16,6 +16,7 @@ declare global {
         /** Defined in plex-client/index.html — CSS-zoom to ~1920 desktop density on leanback. */
         __SMP_APPLY_TV_SCALE__?: () => void;
         __SMP_MARK_TV__?: () => void;
+        __SMP_MARK_PHONE__?: () => void;
     }
 }
 
@@ -269,6 +270,37 @@ const markTvUi = () => {
     }
 };
 
+/** Phone / tablet touch UI — not Android TV. Independent of CSS viewport width. */
+export const isPhoneUi = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    if (isAndroidTvUi()) return false;
+    try {
+        if (document.documentElement?.dataset?.phone === '1') return true;
+        if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) return true;
+        if (window.matchMedia('(max-width: 767px)').matches) return true;
+        const ua = navigator.userAgent || '';
+        if (/Android/i.test(ua) && (/Mobile/i.test(ua) || /; wv\)/.test(ua))) return true;
+        if (/iPhone|iPod/i.test(ua)) return true;
+    } catch {
+        /* ignore */
+    }
+    return false;
+};
+
+export const markPhoneUi = () => {
+    if (typeof window === 'undefined' || isAndroidTvUi()) return;
+    try {
+        if (typeof window.__SMP_MARK_PHONE__ === 'function') {
+            window.__SMP_MARK_PHONE__();
+            return;
+        }
+        if (isPhoneUi()) document.documentElement.dataset.phone = '1';
+        else delete document.documentElement.dataset.phone;
+    } catch {
+        /* ignore */
+    }
+};
+
 type DeviceUiPlugin = {
     getInfo: () => Promise<{ isTv?: boolean; widthPixels?: number; heightPixels?: number; density?: number }>;
 };
@@ -293,6 +325,7 @@ export const detectAndApplyTvUi = async (): Promise<boolean> => {
     }
     const tv = isAndroidTvUi();
     if (tv) markTvUi();
+    else markPhoneUi();
     return tv;
 };
 
@@ -310,6 +343,7 @@ export const bootstrapPlexClientConfig = () => {
     try {
         document.documentElement.dataset.plexClient = '1';
         if (window.__PLEX_CLIENT__.isTv) markTvUi();
+        else markPhoneUi();
     } catch {
         /* ignore */
     }
