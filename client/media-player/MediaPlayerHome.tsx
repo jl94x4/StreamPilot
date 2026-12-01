@@ -1072,10 +1072,6 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     const searchRef = useRef<HTMLInputElement>(null);
     /** The typed text is a leftover (a past search, a voice result): the first key replaces it instead of adding to it. */
     const queryFreshRef = useRef(false);
-    const isTvShell = typeof document !== 'undefined' && (
-        document.documentElement?.dataset?.tv === '1'
-        || window.__PLEX_CLIENT__?.isTv === true
-    );
     // TV Home is a stacked row that always uses onOpenItem. On Now cards must tune,
     // not open details (there is no library page for a live airing).
     const openItemOrTune = useCallback((item: PlayerItem) => {
@@ -1105,13 +1101,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             queryFreshRef.current = true;
             setSearchActive(true);
             window.setTimeout(() => {
-                if (isTvShell) {
-                    const key = document.querySelector<HTMLElement>(`[data-tv-search-key="${TV_SEARCH_FIRST_KEY}"]`);
-                    key?.focus();
-                    return;
-                }
-                searchRef.current?.focus({ preventScroll: false });
-                searchRef.current?.select();
+                const key = document.querySelector<HTMLElement>(`[data-tv-search-key="${TV_SEARCH_FIRST_KEY}"]`);
+                key?.focus();
             }, 40);
         };
         const onOpen = () => openSearch();
@@ -1138,7 +1129,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             window.removeEventListener(PLAYER_SEARCH_OPEN_EVENT, onOpen);
             window.removeEventListener(PLAYER_VOICE_RESULT_EVENT, onVoice);
         };
-    }, [isTvShell]);
+    }, []);
 
     useEffect(() => {
         const onDraft = (event: Event) => {
@@ -1222,9 +1213,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             // TV retries too, but spaced well apart: a full pass fans out to every pin,
             // and back-to-back passes can stall a busy server into a restart.
             const retry = () => {
-                // Phones keep asking longer (a slow second server can take a while to wake); TV stays at two.
-                if (attempt >= (isTvShell ? 2 : 5) || !current()) return undefined;
-                if (isTvShell) {
+                if (attempt >= 2 || !current()) return undefined;
+                {
                     // Detached, so the first pass ends (and background loads resume) now;
                     // the retry takes row priority only while it runs.
                     window.setTimeout(() => {
@@ -1239,8 +1229,6 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     }, attempt ? 30000 : 10000);
                     return undefined;
                 }
-                return new Promise<void>((resolve) => { window.setTimeout(resolve, [3000, 8000, 15000, 30000, 60000][Math.min(attempt, 4)]); })
-                    .then(() => (current() && homeActiveRef.current ? followFull(base, live, attempt + 1) : undefined));
             };
             return fetchMediaPlayerHomeFull()
                 .then((full) => {
@@ -1264,80 +1252,46 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         }
         // TV takes a two-pass road: the fast answer alone can carry rows from just one of
         // several servers, the full pass brings every server's pinned rows.
-        if (isTvShell || (skipPartial && cachedNeedsFull)) {
-            // Paint includeMeta pins as soon as they arrive. The full pass still
-            // fills empty shells and replaces the list — it must not be the first
-            // paint, or opening the app waits on every hub refill.
-            setLoading(!cachedHasRows);
-            const paintFast = (data: PlayerHome | null) => {
-                // The fast Home answer often has one mixed Recently Added row and
-                // drops pins that still need a fill. Keep the last real Home on screen.
-                if (isTvShell && cachedHasRows && cachedHome && playerHomeHasContentHubs(cachedHome)) {
-                    // ...but Continue Watching always comes from this fresh answer. On a slow stick
-                    // the full pass can fail every time, which left the saved list on screen for good.
-                    const patched = current() ? withFreshContinueWatching(cachedHome, data) : null;
-                    if (patched) {
-                        writePlayerHomeCache(patched);
-                        setHome(stableRandomRows(patched));
-                        return patched;
-                    }
-                    return cachedHome;
+        // Paint includeMeta pins as soon as they arrive. The full pass still
+        // fills empty shells and replaces the list — it must not be the first
+        // paint, or opening the app waits on every hub refill.
+        setLoading(!cachedHasRows);
+        const paintFast = (data: PlayerHome | null) => {
+            // The fast Home answer often has one mixed Recently Added row and
+            // drops pins that still need a fill. Keep the last real Home on screen.
+            if (cachedHasRows && cachedHome && playerHomeHasContentHubs(cachedHome)) {
+                // ...but Continue Watching always comes from this fresh answer. On a slow stick
+                // the full pass can fail every time, which left the saved list on screen for good.
+                const patched = current() ? withFreshContinueWatching(cachedHome, data) : null;
+                if (patched) {
+                    writePlayerHomeCache(patched);
+                    setHome(stableRandomRows(patched));
+                    return patched;
                 }
-                if (!current() || !data || !playerHomeHasRows(data)) return data;
-                const cached = readPlayerHomeCache();
-                const next = coalescePlayerHomeWithCache(data, cached) || data;
-                if (playerHomeHasRows(next)) writePlayerHomeCache(next);
-                setHome(stableRandomRows(next));
-                setError(null);
-                setLoading(false);
-                return next;
-            };
-            return fetchMediaPlayerHome({ fresh: !!opts?.force })
-                .then((data) => paintFast(data) || data)
-                .catch(() => cachedHasRows ? cachedHome : null)
-                .then((base) => followFull(base || (cachedHasRows ? cachedHome : null)))
-                .catch((err) => {
-                    if (!current() || cachedHasRows) return;
-                    setError(String(err?.message || t('mediaPlayerPage.loadError')));
-                })
-                .finally(() => {
-                    if (current()) setLoading(false);
-                    endHomeRowPriority();
-                });
-        }
+                return cachedHome;
+            }
+            if (!current() || !data || !playerHomeHasRows(data)) return data;
+            const cached = readPlayerHomeCache();
+            const next = coalescePlayerHomeWithCache(data, cached) || data;
+            if (playerHomeHasRows(next)) writePlayerHomeCache(next);
+            setHome(stableRandomRows(next));
+            setError(null);
+            setLoading(false);
+            return next;
+        };
         return fetchMediaPlayerHome({ fresh: !!opts?.force })
-            .then((data) => {
-                if (!current()) return undefined;
-                const cached = readPlayerHomeCache();
-                const next = coalescePlayerHomeWithCache(data, cached) || data;
-                if (next && playerHomeHasRows(next)) writePlayerHomeCache(next);
-                setHome(stableRandomRows(next));
-                setError(null);
-                setLoading(false);
-                if (!playerHomeNeedsFull(next) && !data?.partial) return undefined;
-                return followFull(next, data);
-            })
+            .then((data) => paintFast(data) || data)
+            .catch(() => cachedHasRows ? cachedHome : null)
+            .then((base) => followFull(base || (cachedHasRows ? cachedHome : null)))
             .catch((err) => {
-                if (!current()) return;
-                const cached = readPlayerHomeCache();
-                if (playerHomeHasRows(cached)) {
-                    // Keep showing the last good Home. Never flash "saved library" for a
-                    // transient PMS blip — Android TV hits this constantly while LAN is fine.
-                    setHome(stableRandomRows(cached));
-                    if (!opts?.quietRetry) {
-                        window.setTimeout(() => {
-                            void refreshHome({ quietRetry: true });
-                        }, 2000);
-                    }
-                } else {
-                    setError(String(err?.message || t('mediaPlayerPage.loadError')));
-                }
+                if (!current() || cachedHasRows) return;
+                setError(String(err?.message || t('mediaPlayerPage.loadError')));
             })
             .finally(() => {
                 if (current()) setLoading(false);
                 endHomeRowPriority();
             });
-    }, [isTvShell, t]);
+    }, [t]);
 
     // Hearts changed in Settings: reload Home so a library switched back on gets its rows again
     // (rows of a library switched off are dropped at fetch time too).
@@ -1361,13 +1315,13 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
 
     // Coming back online (or a flaky Android offline→online flip) should refetch quietly.
     useEffect(() => {
-        if (!active || !isTvShell || networkOnline) return undefined;
+        if (!active || networkOnline) return undefined;
         const onOnline = () => {
             void refreshHome({ force: true });
         };
         window.addEventListener('online', onOnline);
         return () => window.removeEventListener('online', onOnline);
-    }, [active, isTvShell, networkOnline, refreshHome]);
+    }, [active, networkOnline, refreshHome]);
 
     useEffect(() => {
         if (!active) return undefined;
@@ -1714,7 +1668,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     }, [active, settings.showOnNowHome]);
 
     const thinRecentShowKeys = useMemo(() => {
-        if (!isTvShell || settings.mixLibraries || !home) return [] as Array<{ sectionId: string; libraryKey: string }>;
+        if (settings.mixLibraries || !home) return [] as Array<{ sectionId: string; libraryKey: string }>;
         const showLibrary = (library?: { type?: string; title?: string }) => {
             const type = String(library?.type || '').toLowerCase();
             if (type === 'show' || type === 'tv') return true;
@@ -1756,7 +1710,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             add(String(library.key || '').split('::').pop() || '', hub.items?.length || 0);
         }
         return out;
-    }, [home, isTvShell, orderedLibraries, plexHubs, settings.mixLibraries]);
+    }, [home, orderedLibraries, plexHubs, settings.mixLibraries]);
 
     useEffect(() => {
         if (!active || !thinRecentShowKeys.length) return undefined;
@@ -1790,7 +1744,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     }, [active, thinRecentShowKeys]);
 
     const tvHomeRows = useMemo((): TvHomeRow[] => {
-        if (!isTvShell || !home) return [];
+        if (!home) return [];
         const continueRows: TvHomeRow[] = [];
         const onNowRows: TvHomeRow[] = [];
         const recentRows: TvHomeRow[] = [];
@@ -2006,7 +1960,6 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             .filter((row) => row.items.length);
     }, [
         home,
-        isTvShell,
         onOpenHub,
         onOpenWatchlist,
         onOpenLiveTv,
@@ -2198,7 +2151,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         return () => window.removeEventListener(PLAYER_HOME_RESET_EVENT, onHomeReset);
     }, []);
 
-    const tvStage = isTvShell && !searchActive;
+    const tvStage = !searchActive;
     // Stable rows for the memoised stack: Left/Right billboard focus stays in TvHomeBillboard,
     // so this array must not be rebuilt on every poster move.
     const tvStackRows = useMemo(() => tvHomeRows.map((row) => ({
@@ -2214,7 +2167,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         window.addEventListener(PERF_FLAGS_EVENT, onFlags);
         return () => window.removeEventListener(PERF_FLAGS_EVENT, onFlags);
     }, []);
-    const nativeHomeOn = isTvShell && nativeHomeFlag && isNativeHomeSupported();
+    const nativeHomeOn = nativeHomeFlag && isNativeHomeSupported();
     const nativeHomeShowing = nativeHomeOn && active && !searchActive && tvHomeRows.length > 0;
     const nativeRowsRef = useRef(tvHomeRows);
     nativeRowsRef.current = tvHomeRows;
@@ -2906,176 +2859,59 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 .flatMap((id) => buckets[id] || [])
         );
 
-        if (isTvShell) {
-            const continueNodes: React.ReactNode[] = [];
-            const onNowNodes: React.ReactNode[] = [];
-            const recentNodes: React.ReactNode[] = [];
-            let stagger = 0;
-            const cwHub = plexHubs.find(isContinueWatchingHub);
-            const cwItems = (cwHub?.items?.length ? cwHub.items : home.continueWatching) || [];
-            if (showContinueWatchingRail && cwItems.length) {
-                continueNodes.push(hubRail(cwHub || {
-                    title: t('mediaPlayerPage.continueWatching'),
-                    identifier: 'home.continueWatching',
-                    items: cwItems,
-                    hubKey: '/library/onDeck',
-                }, stagger));
+        const continueNodes: React.ReactNode[] = [];
+        const onNowNodes: React.ReactNode[] = [];
+        const recentNodes: React.ReactNode[] = [];
+        let stagger = 0;
+        const cwHub = plexHubs.find(isContinueWatchingHub);
+        const cwItems = (cwHub?.items?.length ? cwHub.items : home.continueWatching) || [];
+        if (showContinueWatchingRail && cwItems.length) {
+            continueNodes.push(hubRail(cwHub || {
+                title: t('mediaPlayerPage.continueWatching'),
+                identifier: 'home.continueWatching',
+                items: cwItems,
+                hubKey: '/library/onDeck',
+            }, stagger));
+            stagger += 1;
+        }
+        const watchlistNode = watchlistRail(stagger);
+        if (watchlistNode) {
+            continueNodes.push(watchlistNode);
+            stagger += 1;
+        }
+        const onNowNode = onNowRail(stagger);
+        if (onNowNode) {
+            onNowNodes.push(onNowNode);
+            stagger += 1;
+        }
+        const becauseHubs = plexHubs.filter(isBecauseYouWatchedHub);
+        const others = plexHubs.filter((hub) => !isContinueWatchingHub(hub) && !isBecauseYouWatchedHub(hub));
+        for (const hub of others) {
+            recentNodes.push(hubRail(hub, stagger));
+            stagger += 1;
+        }
+        if (!others.some(isRecentHub)) {
+            for (const row of recentRails) {
+                recentNodes.push(recentRail(row, stagger));
                 stagger += 1;
             }
-            const watchlistNode = watchlistRail(stagger);
-            if (watchlistNode) {
-                continueNodes.push(watchlistNode);
-                stagger += 1;
-            }
-            const onNowNode = onNowRail(stagger);
-            if (onNowNode) {
-                onNowNodes.push(onNowNode);
-                stagger += 1;
-            }
-            const becauseHubs = plexHubs.filter(isBecauseYouWatchedHub);
-            const others = plexHubs.filter((hub) => !isContinueWatchingHub(hub) && !isBecauseYouWatchedHub(hub));
-            for (const hub of others) {
+        }
+        if (settings.showBecauseYouWatched) {
+            for (const hub of becauseHubs) {
                 recentNodes.push(hubRail(hub, stagger));
                 stagger += 1;
             }
-            if (!others.some(isRecentHub)) {
-                for (const row of recentRails) {
-                    recentNodes.push(recentRail(row, stagger));
-                    stagger += 1;
-                }
-            }
-            if (settings.showBecauseYouWatched) {
-                for (const hub of becauseHubs) {
-                    recentNodes.push(hubRail(hub, stagger));
-                    stagger += 1;
-                }
-            }
-            return orderedHomeBuckets({
-                continueWatching: continueNodes,
-                onNow: onNowNodes,
-                recents: recentNodes,
-            });
         }
-
-        if (hasPlexContentHubs) {
-            const becauseHubs = plexHubs.filter(isBecauseYouWatchedHub);
-            const rest = plexHubs.filter((hub) => !isBecauseYouWatchedHub(hub));
-            const hubs = [...rest, ...(settings.showBecauseYouWatched ? becauseHubs : [])];
-            const continueNodes: React.ReactNode[] = [];
-            const onNowNodes: React.ReactNode[] = [];
-            const recentNodes: React.ReactNode[] = [];
-            let insertedWatchlist = false;
-            // More than one server (or library) can each answer with a Continue Watching hub, often with the
-            // same items: show one row with every entry once.
-            const cwHubs = hubs.filter(isContinueWatchingHub);
-            const mergedCwHub: PlayerLibraryHub | null = cwHubs.length > 1
-                ? (() => {
-                    const seen = new Set<string>();
-                    const items = cwHubs.flatMap((hub) => hub.items || []).filter((row) => {
-                        const key = `${row.serverId || ''}:${row.ratingKey}`;
-                        if (seen.has(key)) return false;
-                        seen.add(key);
-                        return true;
-                    });
-                    return { ...cwHubs[0], items };
-                })()
-                : null;
-            let cwDone = false;
-            hubs.forEach((hub, hubIndex) => {
-                if (isContinueWatchingHub(hub)) {
-                    if (cwDone) return;
-                    cwDone = true;
-                    continueNodes.push(hubRail(mergedCwHub || hub, hubIndex));
-                    const watchlistNode = watchlistRail(hubIndex + 0.5);
-                    if (watchlistNode) continueNodes.push(watchlistNode);
-                    insertedWatchlist = true;
-                } else {
-                    recentNodes.push(hubRail(hub, hubIndex));
-                }
-            });
-            if (!insertedWatchlist) {
-                const watchlistNode = watchlistRail(0);
-                if (watchlistNode) continueNodes.unshift(watchlistNode);
-            }
-            const onNowNode = onNowRail(0.6);
-            if (onNowNode) onNowNodes.push(onNowNode);
-            return orderedHomeBuckets({
-                continueWatching: continueNodes,
-                onNow: onNowNodes,
-                recents: recentNodes,
-            });
-        }
-        return applyHomeRowOrder(
-            ['continueWatching', 'onNow', 'recents'],
-            settings.homeRowOrder,
-        ).map((id, rowIndex) => {
-            if (id === 'onNow') {
-                return <React.Fragment key="onNow">{onNowRail(rowIndex)}</React.Fragment>;
-            }
-            if (id === 'continueWatching') {
-                return (
-                    <React.Fragment key="continueWatching">
-                        {showContinueWatchingRail ? (
-                            <PlayerRail
-                                title={t('mediaPlayerPage.continueWatching')}
-                                rowId="home:continueWatching"
-                                items={layoutContinueWatching(home.continueWatching)}
-                                density={homePosterDensity}
-                                staggerIndex={rowIndex}
-                                onOpenItem={openContinueItem}
-                                onPlay={onPlay}
-                                onToggleWatched={toggleWatched}
-                                showProgress
-                                showRemoveFromContinueWatching
-                                aspect={continueWatchingAspect}
-                                onViewAll={onOpenHub ? () => onOpenHub({
-                                    title: t('mediaPlayerPage.continueWatching'),
-                                    identifier: 'home.continueWatching',
-                                    items: home.continueWatching,
-                                    hubKey: '/library/onDeck',
-                                }) : undefined}
-                                viewAllLabel={t('common.viewAll')}
-                                {...railMenuProps}
-                            />
-                        ) : null}
-                        {watchlistRail(rowIndex + 0.5)}
-                    </React.Fragment>
-                );
-            }
-            if (id !== 'recents') return null;
-            return (
-                <React.Fragment key="recents">
-                    {recentRails.map((row, recentIndex) => (
-                        <PlayerRail
-                            key={row.id}
-                            title={row.title}
-                            rowId={`home:recent:${row.id || row.title}`}
-                            items={row.items}
-                            density={homePosterDensity}
-                            staggerIndex={rowIndex + recentIndex}
-                            onOpenItem={onOpenItem}
-                            onPlay={onPlay}
-                            onToggleWatched={toggleWatched}
-                            aspect="2/3"
-                            onViewAll={row.hubKey && onOpenHub ? () => onOpenHub({
-                                title: row.title,
-                                identifier: row.identifier || 'recentlyAdded',
-                                items: row.items,
-                                hubKey: row.hubKey,
-                            }) : undefined}
-                            viewAllLabel={row.items.length && row.hubKey ? t('common.viewAll') : undefined}
-                            {...railMenuProps}
-                        />
-                    ))}
-                </React.Fragment>
-            );
+        return orderedHomeBuckets({
+            continueWatching: continueNodes,
+            onNow: onNowNodes,
+            recents: recentNodes,
         });
     }, [
         continueWatchingAspect,
         hasPlexContentHubs,
         home,
         homePosterDensity,
-        isTvShell,
         layoutContinueWatching,
         onOpenHub,
         onOpenItem,
@@ -3102,7 +2938,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
 
     const waitingForFullHome = Boolean(home?.partial) && !error && !hasRails;
     if ((loading && !home) || waitingForFullHome) {
-        if (isTvShell && error) {
+        if (error) {
             return (
                 <PlayerTvStatusPanel
                     title={error}
@@ -3110,13 +2946,10 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 />
             );
         }
-        if (!isTvShell) {
-            return <PlayerHomeSkeleton />;
-        }
         return <PlayerTvHomeStageSkeleton />;
     }
 
-    if (isTvShell && error && !home) {
+    if (error && !home) {
         return (
             <PlayerTvStatusPanel
                 title={error}
@@ -3141,12 +2974,12 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     const searchResultsNode = query.trim().length >= 2 ? (
         <div
             className="flex flex-col gap-6"
-            data-tv-search-results={isTvShell ? '1' : undefined}
+            data-tv-search-results="1"
         >
             {searching && !results.length ? (
                 <DiscoverSectionHeader title={t('common.searching')} />
             ) : null}
-            {isTvShell ? searchGroups.map((group) => (
+            {searchGroups.map((group) => (
                 group.id === 'person' ? (
                     <React.Fragment key={group.id}>
                     {nativeHomeOn ? (
@@ -3258,52 +3091,15 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     />
                     </React.Fragment>
                 )
-            )) : searchGroups.map((group) => (
-                <section
-                    key={group.id}
-                    className="flex flex-col gap-3"
-                >
-                    <DiscoverSectionHeader title={group.title} />
-                    <div
-                        className={upgraderPosterGridClass(gridSize)}
-                        style={group.aspect === '16/9' ? upgraderLandscapeGridStyle(gridSize) : upgraderPosterGridStyle(gridSize)}
-                    >
-                        {group.items.map((item) => (
-                            <PlayerPosterCard
-                                key={item.ratingKey}
-                                item={item}
-                                aspect={group.aspect}
-                                onOpenItem={openFromSearch}
-                                captionNote={searchQualityNote(item) || undefined}
-                                onPlay={onPlay}
-                                onToggleWatched={toggleWatched}
-                                onPlayNext={onPlayNext}
-                                onWatchedChange={(row, watched) => patchWatched(row.ratingKey, watched)}
-                                onRemovedFromContinueWatching={removeFromContinueWatching}
-                                onDeleted={removeItemEverywhere}
-                                onToast={onToast}
-                                isAdmin={isAdmin}
-                                playlistsEnabled={playlistsEnabled}
-                            />
-                        ))}
-                    </div>
-                </section>
             ))}
             {!searching && !results.length ? (
-                isTvShell ? <PlayerTvSearchNotice query={query} kind="none" /> : (
-                    <div className={discoveryTheme.emptyState}>
-                        <p className={discoveryTheme.emptyTitle}>{t('mediaPlayerPage.emptySearch')}</p>
-                    </div>
-                )
+                <PlayerTvSearchNotice query={query} kind="none" />
             ) : null}
         </div>
     ) : null;
 
     return (
-        <div className={isTvShell
-            ? 'tv-poster-rows player-home-page player-home-stage'
-            : 'tv-poster-rows player-home-page flex flex-col gap-6 pb-8'
-        }>
+        <div className="tv-poster-rows player-home-page player-home-stage">
             {tvStage && !searchActive ? (
                 <TvHomeBillboard
                     enabled={tvStage && !searchActive}
@@ -3336,7 +3132,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 />
             ) : null}
             <h1 className="sr-only">{t('mediaPlayerPage.navHome')}</h1>
-            {isTvShell && searchActive ? (
+            {searchActive ? (
                 <div data-tv-search="1">
                     {nativeHomeOn ? <NativeSearchBridge /> : null}
                     <PlayerTvSearch
@@ -3404,7 +3200,6 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             </div>
             ) : null}
 
-            {isTvShell && searchActive ? null : searchResultsNode}
 
             {!searchActive && !query.trim() && home && tvStage && longPressHint ? (
                 <div
@@ -3434,19 +3229,13 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             ) : null}
 
             {!searchActive && !query.trim() && !error && !hasRails && !home?.partial ? (
-                isTvShell ? (
-                    <PlayerTvStatusPanel
-                        title={t('mediaPlayerPage.emptyHome')}
-                        onRetry={() => void refreshHome({ force: true })}
-                    />
-                ) : (
-                    <div className={discoveryTheme.emptyState}>
-                        <p className={discoveryTheme.emptyTitle}>{t('mediaPlayerPage.emptyHome')}</p>
-                    </div>
-                )
+                <PlayerTvStatusPanel
+                    title={t('mediaPlayerPage.emptyHome')}
+                    onRetry={() => void refreshHome({ force: true })}
+                />
             ) : null}
 
-            {isTvShell && home ? (
+            {home ? (
                 <PlayerTvScreensaver
                     // Any page, not just Home: it starts after the set idle time wherever you are (it is drawn natively
                     // over everything). Held off only while a search is being typed on Home.
