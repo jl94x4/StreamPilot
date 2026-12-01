@@ -1,0 +1,213 @@
+package com.servermanagerportal.mediaplayer;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Typeface;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Native phone poster grid (Library browse): touch scrolling, tap to open, reports when the end is near. */
+final class NativePhoneGridView extends FrameLayout {
+
+    interface Listener {
+        void onOpen(String key);
+        void onNearEnd();
+    }
+
+    private static final class Item {
+        String key = "";
+        String img = "";
+        String title = "";
+        String sub = "";
+        float progress;
+    }
+
+    private final Listener listener;
+    private final NativeHomeImages images;
+    private final float d;
+    private final RecyclerView list;
+    private final GridLayoutManager lm;
+    private final Adapter adapter = new Adapter();
+    private List<Item> items = new ArrayList<>();
+    private boolean square;
+    private int cols = 3;
+    private int nearEndFor = -1;
+
+    NativePhoneGridView(Context context, NativeHomeImages images, Listener listener) {
+        super(context);
+        this.images = images;
+        this.listener = listener;
+        d = context.getResources().getDisplayMetrics().density;
+        setBackgroundColor(0xFF07080C);
+        lm = new GridLayoutManager(context, 3);
+        list = new RecyclerView(context);
+        list.setLayoutManager(lm);
+        list.setAdapter(adapter);
+        list.setHasFixedSize(false);
+        list.setClipToPadding(false);
+        list.setPadding(dp(10), dp(4), dp(10), dp(24));
+        list.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        list.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                int total = adapter.getItemCount();
+                if (total == 0 || dy <= 0) return;
+                if (lm.findLastVisibleItemPosition() >= total - cols * 3 && nearEndFor != total) {
+                    nearEndFor = total;
+                    listener.onNearEnd();
+                }
+            }
+        });
+        addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
+    private int dp(float v) {
+        return Math.round(v * d);
+    }
+
+    /** Bind the page's items. `reset` (a different library / sort) starts at the top; otherwise appended titles keep the scroll. */
+    void bind(String json, boolean reset) throws Exception {
+        JSONObject root = new JSONObject(json);
+        boolean sq = root.optBoolean("square", false);
+        JSONArray arr = root.optJSONArray("items");
+        List<Item> next = new ArrayList<>();
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                Item it = new Item();
+                it.key = o.optString("key");
+                it.img = o.optString("img");
+                it.title = o.optString("title");
+                it.sub = o.optString("sub");
+                it.progress = (float) o.optDouble("progress", 0);
+                next.add(it);
+            }
+        }
+        boolean append = !reset && sq == square && !items.isEmpty() && next.size() > items.size()
+            && next.get(0).key.equals(items.get(0).key);
+        int before = items.size();
+        square = sq;
+        items = next;
+        int widthDp = Math.round(getWidth() / d);
+        cols = Math.max(2, Math.min(6, (widthDp > 0 ? widthDp : 360) / 118));
+        lm.setSpanCount(cols);
+        if (append) {
+            adapter.notifyItemRangeInserted(before, next.size() - before);
+        } else {
+            nearEndFor = -1;
+            adapter.notifyDataSetChanged();
+            list.scrollToPosition(0);
+        }
+    }
+
+    private final class Adapter extends RecyclerView.Adapter<Holder> {
+        @NonNull
+        @Override
+        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            return new Holder(new Cell(parent.getContext()));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull Holder holder, int position) {
+            holder.cell.bind(items.get(position));
+        }
+
+        @Override
+        public int getItemCount() {
+            return items.size();
+        }
+    }
+
+    private static final class Holder extends RecyclerView.ViewHolder {
+        final Cell cell;
+
+        Holder(Cell c) {
+            super(c);
+            cell = c;
+        }
+    }
+
+    private final class Cell extends LinearLayout {
+        private final FrameLayout frame;
+        private final ImageView image;
+        private final View bar;
+        private final TextView title;
+        private final TextView sub;
+
+        Cell(Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+            setLayoutParams(new RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            setPadding(dp(4), dp(4), dp(4), dp(10));
+            frame = new FrameLayout(context);
+            image = new ImageView(context);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            image.setBackgroundColor(0xFF161B24);
+            frame.addView(image, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            bar = new View(context);
+            bar.setBackgroundColor(0xFFF7C600);
+            frame.addView(bar, new FrameLayout.LayoutParams(0, dp(3), Gravity.BOTTOM | Gravity.START));
+            frame.setClipToOutline(true);
+            frame.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View v, Outline outline) {
+                    outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(8));
+                }
+            });
+            addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+            title = new TextView(context);
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setSingleLine(true);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            title.setPadding(dp(2), dp(6), dp(2), 0);
+            addView(title);
+            sub = new TextView(context);
+            sub.setTextColor(0xFF8D96A5);
+            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            sub.setSingleLine(true);
+            sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            sub.setPadding(dp(2), 0, dp(2), 0);
+            addView(sub);
+        }
+
+        void bind(final Item item) {
+            title.setText(item.title);
+            sub.setText(item.sub);
+            sub.setVisibility(item.sub.isEmpty() ? View.GONE : View.VISIBLE);
+            // Cell width = (grid width - padding) / cols; poster height follows the aspect.
+            int cellW = Math.max(dp(60), (NativePhoneGridView.this.getWidth() - dp(20)) / Math.max(1, cols) - dp(8));
+            int h = square ? cellW : Math.round(cellW * 1.5f);
+            LinearLayout.LayoutParams fl = (LinearLayout.LayoutParams) frame.getLayoutParams();
+            fl.height = h;
+            frame.setLayoutParams(fl);
+            images.load(item.img, image, cellW, h);
+            FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bar.getLayoutParams();
+            bl.width = Math.round(cellW * Math.max(0f, Math.min(1f, item.progress)));
+            bar.setLayoutParams(bl);
+            bar.setVisibility(item.progress > 0.01f ? View.VISIBLE : View.GONE);
+            setOnClickListener(v -> listener.onOpen(item.key));
+        }
+    }
+}

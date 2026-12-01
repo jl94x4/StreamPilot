@@ -77,6 +77,73 @@ public class NativePhoneHomePlugin extends Plugin {
         call.resolve();
     }
 
+    private NativePhoneGridView grid;
+
+    /** {items: "<json>", top: px, reset: bool}: the Library poster grid, from `top` px down. */
+    @PluginMethod
+    public void showGrid(PluginCall call) {
+        final String json = call.getString("items", "");
+        final Integer top = call.getInt("top", 0);
+        final boolean reset = Boolean.TRUE.equals(call.getBoolean("reset", false));
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("no activity");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                if (grid == null) {
+                    if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+                    grid = new NativePhoneGridView(activity, images, new NativePhoneGridView.Listener() {
+                        @Override
+                        public void onOpen(String key) {
+                            JSObject data = new JSObject();
+                            data.put("key", key);
+                            notifyListeners("gridOpen", data);
+                        }
+
+                        @Override
+                        public void onNearEnd() {
+                            notifyListeners("gridEnd", new JSObject());
+                        }
+                    });
+                    grid.setVisibility(View.GONE);
+                    android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+                    ViewGroup parent = web != null && web.getParent() instanceof ViewGroup
+                        ? (ViewGroup) web.getParent()
+                        : activity.findViewById(android.R.id.content);
+                    parent.addView(grid, new ViewGroup.MarginLayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) grid.getLayoutParams();
+                int px = Math.max(0, top == null ? 0 : top);
+                if (lp.topMargin != px) {
+                    lp.topMargin = px;
+                    grid.setLayoutParams(lp);
+                }
+                grid.setVisibility(View.VISIBLE);
+                // Bind once the view has a width (first show): the column count depends on it.
+                grid.post(() -> {
+                    try {
+                        grid.bind(json, reset);
+                    } catch (Throwable t) {
+                        // bad payload: leave the previous grid
+                    }
+                });
+                call.resolve();
+            } catch (Throwable t) {
+                call.reject(String.valueOf(t.getMessage()));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void hideGrid(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && grid != null) activity.runOnUiThread(() -> grid.setVisibility(View.GONE));
+        call.resolve();
+    }
+
     private static final class Item {
         String key = "";
         String img = "";

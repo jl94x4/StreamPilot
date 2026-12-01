@@ -1,4 +1,6 @@
 import { isPhoneUi } from '../plex-client/config';
+import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
+import { useNativePhoneBrowseGrid } from './useNativePhoneBrowseGrid';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
@@ -1583,6 +1585,19 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         tickPosition: settings.watchedTickPosition,
         resetKey: `${sectionKey}:${tab === 'collections' ? 'c' : tab === 'studios' ? 's' : 'b'}`,
         onOpenItem: tab === 'collections' ? (item) => onOpenCollection(sectionKey, item) : onOpenItem,
+    });
+
+    // Phone Library browse grid drawn natively (beta setting); the page keeps its own copy for paging and actions.
+    useNativePhoneBrowseGrid({
+        enabled: !tvShell && phoneGrid && settings.nativePhoneUi && isNativePhoneHomeSupported(),
+        active: Boolean(active) && tab === 'browse',
+        loading,
+        error: Boolean(error),
+        items,
+        square: musicLibrary,
+        subtitle: (item) => [item.year ? String(item.year) : '', sortCaptionNote(sort, item, t) || ''].filter(Boolean).join(' · '),
+        resetKey: `${sectionKey}:${sort}`,
+        onOpenItem,
     });
 
     if (tvShell && tab === 'home') {
