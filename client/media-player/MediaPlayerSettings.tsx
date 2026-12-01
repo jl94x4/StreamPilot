@@ -1451,6 +1451,14 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                                 onChange={(checked) => updateSettings({ plexNavigation: checked })}
                             />
                         ) : null}
+                        {!tvShell && isNativeHomeSupported() === false && (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() ? (
+                            <TvToggleRow
+                                title={t('mediaPlayerPage.nativePhoneUi')}
+                                description={t('mediaPlayerPage.nativePhoneUiHint')}
+                                checked={settings.nativePhoneUi}
+                                onChange={(checked) => updateSettings({ nativePhoneUi: checked })}
+                            />
+                        ) : null}
                         <TvToggleRow
                             title={t('mediaPlayerPage.showWatchlist')}
                             description={t('mediaPlayerPage.showWatchlistHint')}

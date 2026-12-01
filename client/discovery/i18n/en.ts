@@ -198,6 +198,8 @@ export const en = {
         showEpisodeFilePills: 'Episode file info',
         actionButtonNames: 'Button names',
         plexNavigation: 'Plex-style navigation',
+        nativePhoneUi: 'Native phone screens (beta)',
+        nativePhoneUiHint: 'Use the new native screens on this phone where they exist. Everything else keeps the current look. Turn off if anything misbehaves.',
         showNewSeasonBadge: 'Premiere dates',
         showNewSeasonBadgeHint: 'Under a show whose new season just started, show when it premiered, for example Premieres Today.',
         loadingMore: 'Loading more…',

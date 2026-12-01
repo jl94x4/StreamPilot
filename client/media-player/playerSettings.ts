@@ -657,6 +657,8 @@ export type PlayerSettings = {
     actionButtonNames: boolean;
     /** TV Home: move around the rows like the official Plex app. */
     plexNavigation: boolean;
+    /** Phone: use the native (Java) screens instead of the web ones, where a native phone screen exists. Off by default. */
+    nativePhoneUi: boolean;
     /** TV title pages: the picture drifts in slowly and the logo and text fade up (off by default). */
     cinematicIntro: boolean;
     /** Plex-style "New Season" ribbon and premiere line on show posters. Off by default. */
@@ -1136,6 +1138,7 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
     showEpisodeFilePills: true,
     actionButtonNames: false,
     plexNavigation: false,
+    nativePhoneUi: false,
     cinematicIntro: false,
     showNewSeasonBadge: false,
     watchedTickPosition: 'bottom-left',
@@ -1283,6 +1286,7 @@ export const normalizePlayerSettings = (raw: Partial<PlayerSettings> | Record<st
         showEpisodeFilePills: raw?.showEpisodeFilePills !== false,
         actionButtonNames: raw?.actionButtonNames === true,
         plexNavigation: raw?.plexNavigation === true,
+        nativePhoneUi: raw?.nativePhoneUi === true,
         cinematicIntro: raw?.cinematicIntro === true,
         showNewSeasonBadge: raw?.showNewSeasonBadge === true,
         watchedTickPosition: isPlayerWatchedTickPosition(raw?.watchedTickPosition)
@@ -1416,6 +1420,7 @@ export const playerSettingsEqual = (a: PlayerSettings, b: PlayerSettings) => (
     && a.showEpisodeFilePills === b.showEpisodeFilePills
     && a.actionButtonNames === b.actionButtonNames
     && a.plexNavigation === b.plexNavigation
+    && a.nativePhoneUi === b.nativePhoneUi
     && a.cinematicIntro === b.cinematicIntro
     && a.showNewSeasonBadge === b.showNewSeasonBadge
     && a.watchedTickPosition === b.watchedTickPosition
