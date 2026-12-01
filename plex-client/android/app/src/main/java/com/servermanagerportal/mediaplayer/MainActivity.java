@@ -54,6 +54,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WatchTogetherHostPlugin.class);
         registerPlugin(NativeHomePlugin.class);
         super.onCreate(savedInstanceState);
+        // A cold start shows the app's own loading screen at once, natively: the WebView behind it takes seconds.
+        if (savedInstanceState == null) NativeBootSplash.show(this, appVersionName());
         PlaybackCover.setHost(this);
         installImageCache();
         applyWebViewDisplayFixes();
@@ -63,6 +65,15 @@ public class MainActivity extends BridgeActivity {
         registerSpaBackHandler();
         // A recreated activity still holds the launch intent. Do not replay it.
         if (savedInstanceState == null) handleExternalIntent(getIntent());
+    }
+
+    private String appVersionName() {
+        try {
+            String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return name == null ? "" : name;
+        } catch (Throwable ignored) {
+            return "";
+        }
     }
 
     /**
@@ -337,8 +348,48 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    /** What the screen and the app's own drawing surface measure, so "is the UI really 4K?" can be answered on the device. */
+    private String readDisplayInfo() {
+        try {
+            android.util.DisplayMetrics app = getResources().getDisplayMetrics();
+            android.graphics.Point real = new android.graphics.Point();
+            android.view.Display display = getWindowManager().getDefaultDisplay();
+            display.getRealSize(real);
+            android.view.Display.Mode mode = display.getMode();
+            return "Drawing surface " + app.widthPixels + "x" + app.heightPixels + " px (" + app.densityDpi + " dpi)"
+                + " - display mode " + mode.getPhysicalWidth() + "x" + mode.getPhysicalHeight() + " @ " + Math.round(mode.getRefreshRate()) + " Hz"
+                + " - window " + real.x + "x" + real.y
+                + readWebViewVersion();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Old WebViews (before Chromium 128) measure zoomed pages differently, so the version matters for layout reports. */
+    private static String readWebViewVersion() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PackageInfo pkg = WebView.getCurrentWebViewPackage();
+                if (pkg != null && pkg.versionName != null) return " - WebView " + pkg.versionName;
+            }
+        } catch (Throwable ignored) { /* not available */ }
+        return "";
+    }
+
+    private boolean displayBridgeAdded;
+
     private void scheduleAppVersion() {
         if (bridge == null || bridge.getWebView() == null) return;
+        if (!displayBridgeAdded) {
+            displayBridgeAdded = true;
+            // A JS interface survives page loads (a plain global would be wiped by the next load): window.SmpDisplay.info().
+            bridge.getWebView().addJavascriptInterface(new Object() {
+                @android.webkit.JavascriptInterface
+                public String info() {
+                    return readDisplayInfo();
+                }
+            }, "SmpDisplay");
+        }
         final String versionName = readInstalledVersionName();
         if (versionName.isEmpty()) return;
         bridge.getWebView().post(() -> {
@@ -378,19 +429,7 @@ public class MainActivity extends BridgeActivity {
         if (!isTelevisionDevice(this)) return;
         if (bridge == null || bridge.getWebView() == null) return;
         // Mark leanback + apply CSS zoom density (WebView ignores Activity densityDpi).
-        bridge.getWebView().postDelayed(() -> {
-            if (bridge == null || bridge.getWebView() == null) return;
-            bridge.getWebView().evaluateJavascript(
-                "(function(){"
-                    + "if(typeof window.__SMP_MARK_TV__==='function'){window.__SMP_MARK_TV__();return;}"
-                    + "window.__PLEX_CLIENT__=Object.assign({},window.__PLEX_CLIENT__||{},{isTv:true});"
-                    + "document.documentElement.dataset.tv='1';"
-                    + "document.documentElement.dataset.plexClient='1';"
-                    + "if(typeof window.__SMP_APPLY_TV_SCALE__==='function'){window.__SMP_APPLY_TV_SCALE__();}"
-                    + "})();",
-                null
-            );
-        }, 300);
+        sendTvMark(0);
         bridge.getWebView().postDelayed(() -> {
             if (bridge == null || bridge.getWebView() == null) return;
             bridge.getWebView().evaluateJavascript(
@@ -398,6 +437,27 @@ public class MainActivity extends BridgeActivity {
                 null
             );
         }, 900);
+    }
+
+    /**
+     * Mark the page as a TV, retrying until the page's own marker has run. A cold first start on a slow
+     * stick loads the page seconds after onCreate; a single early mark was lost there and the app drew
+     * its phone layout (tiny pages, no side menu, no remote).
+     */
+    private void sendTvMark(int attempt) {
+        if (bridge == null || bridge.getWebView() == null || attempt > 60) return;
+        bridge.getWebView().postDelayed(() -> {
+            if (bridge == null || bridge.getWebView() == null) return;
+            bridge.getWebView().evaluateJavascript(
+                "(function(){"
+                    + "if(typeof window.__SMP_MARK_TV__!=='function')return 'wait';"
+                    + "window.__SMP_MARK_TV__();return 'ok';"
+                    + "})();",
+                (result) -> {
+                    if (result == null || !result.contains("ok")) sendTvMark(attempt + 1);
+                }
+            );
+        }, attempt == 0 ? 300 : 500);
     }
 
     private void schedulePhoneMark() {
@@ -429,7 +489,7 @@ public class MainActivity extends BridgeActivity {
         return super.dispatchKeyEvent(event);
     }
 
-    private void startVoiceSearch() {
+    void startVoiceSearch() {
         evalJs(
             "(function(){try{"
                 + "if(typeof window.__SMP_OPEN_SEARCH__==='function'){window.__SMP_OPEN_SEARCH__();}"

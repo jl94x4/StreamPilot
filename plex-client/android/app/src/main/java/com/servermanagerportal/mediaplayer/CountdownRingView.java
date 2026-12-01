@@ -49,7 +49,7 @@ public class CountdownRingView extends View {
     private static int accentColor(Context context) {
         TypedValue value = new TypedValue();
         if (context.getTheme().resolveAttribute(R.attr.playerAccent, value, true)) return value.data;
-        return 0xFFF59E0B;
+        return 0xFFF7C600;
     }
 
     private float dp(float value) {

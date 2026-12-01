@@ -447,7 +447,26 @@ final class NativeLibHeader extends FrameLayout {
             c.translate(0f, -scrollY * k);
             if (!title.isEmpty()) {
                 paint.setStyle(Paint.Style.FILL);
-                text(c, title, tX * k, (tY + tH / 2f) * k, tSize, 800, Color.WHITE, -0.02f, (tW + 4f) * k, false);
+                float titleCy = (tY + tH / 2f) * k;
+                // Sit the big library name on the same baseline as the tab labels beside it: each centred on its
+                // own box, the larger name rode higher than the tabs.
+                Tab beside = null;
+                for (Tab t : tabs) {
+                    if (t.y < tY + tH && t.y + t.h > tY) { beside = t; break; }
+                }
+                if (beside != null) {
+                    float tabSz = beside.size > 0f ? beside.size : tabSize;
+                    int tabWt = beside.weight > 0 ? beside.weight : tabWeight;
+                    tp.setTypeface(NativeHomeView.font(getContext(), tabWt));
+                    tp.setTextSize(tabSz * k);
+                    Paint.FontMetrics tabFm = tp.getFontMetrics();
+                    float baseline = (beside.y + beside.h / 2f) * k - (tabFm.ascent + tabFm.descent) / 2f;
+                    tp.setTypeface(NativeHomeView.font(getContext(), 800));
+                    tp.setTextSize(tSize * k);
+                    Paint.FontMetrics fm = tp.getFontMetrics();
+                    titleCy = baseline + (fm.ascent + fm.descent) / 2f;
+                }
+                text(c, title, tX * k, titleCy, tSize, 800, Color.WHITE, -0.02f, (tW + 4f) * k, false);
             }
             boolean focused = isFocused();
             for (int i = 0; i < tabs.size(); i++) {

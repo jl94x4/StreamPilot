@@ -221,6 +221,26 @@ public class NativeMediaPlayerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void queueNext(PluginCall call) {
+        String url = call.getString("url", "");
+        String sessionJson = call.getString("sessionJson", "");
+        JSObject headers = call.getObject("headers");
+        final String headersJson = headers != null ? headers.toString() : null;
+        PlayerActivity activity = PlayerBridge.get().activity();
+        JSObject ret = new JSObject();
+        if (activity == null || activity.isFinishing() || url == null || url.trim().isEmpty()) {
+            ret.put("ok", false);
+            call.resolve(ret);
+            return;
+        }
+        final String u = url.trim();
+        final String sj = sessionJson == null ? "" : sessionJson;
+        activity.runOnUiThread(() -> activity.queueGaplessNext(u, headersJson, sj));
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void skipNext(PluginCall call) {
         PlayerActivity activity = PlayerBridge.get().activity();
         if (activity == null || activity.isFinishing()) {

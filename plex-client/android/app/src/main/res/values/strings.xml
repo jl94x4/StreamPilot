@@ -31,6 +31,7 @@
     <string name="player_sleep">Sleep</string>
     <string name="player_external">External</string>
     <string name="player_pip">PiP</string>
+    <string name="player_faces_button">Who’s on screen</string>
     <string name="player_skip_intro">Skip intro</string>
     <string name="player_skip_credits">Skip credits</string>
     <string name="player_play_next">Play next</string>

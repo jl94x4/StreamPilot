@@ -1,5 +1,6 @@
 import React from 'react';
-import { Delete, History, Search, Trash2 } from 'lucide-react';
+import { Delete, History, Mic, Search, Trash2 } from 'lucide-react';
+import { isNativeHomeSupported, nativeStartVoiceSearch } from '../plex-client/nativeHome';
 import { useDiscoverI18n } from './host';
 import { TvButton } from '../shared/TvButton';
 
@@ -13,6 +14,9 @@ export const TV_SEARCH_KEY_ROWS = [
     ['5', '6', '7', '8', '9', '0'],
     ['space', 'backspace', 'clear'],
 ];
+
+/** The mic key sits on its own row under the pad, in the Android TV app only. */
+const searchKeyRows = () => (isNativeHomeSupported() ? [...TV_SEARCH_KEY_ROWS, ['voice']] : TV_SEARCH_KEY_ROWS);
 
 /** The key search opens on. */
 export const TV_SEARCH_FIRST_KEY = 'a';
@@ -114,6 +118,10 @@ export const PlayerTvSearch: React.FC<Props> = ({ query: shownQuery, onChange, f
             onChange('');
             return;
         }
+        if (key === 'voice') {
+            nativeStartVoiceSearch();
+            return;
+        }
         if (key === 'backspace') {
             onChange(query.slice(0, -1));
             return;
@@ -145,9 +153,11 @@ export const PlayerTvSearch: React.FC<Props> = ({ query: shownQuery, onChange, f
                 <span className="player-tv-search-caret" aria-hidden />
             </p>
             <div data-tv-search-pad="1" className="player-tv-search-pad">
-                {TV_SEARCH_KEY_ROWS.map((row, rowIndex) => row.map((key, colIndex) => {
-                    const action = key === 'space' || key === 'clear' || key === 'backspace';
-                    const label = key === 'space'
+                {searchKeyRows().map((row, rowIndex) => row.map((key, colIndex) => {
+                    const action = key === 'space' || key === 'clear' || key === 'backspace' || key === 'voice';
+                    const label = key === 'voice'
+                        ? t('mediaPlayerPage.searchVoice')
+                        : key === 'space'
                         ? t('mediaPlayerPage.searchSpace')
                         : key === 'clear'
                             ? t('mediaPlayerPage.searchClear')
@@ -158,7 +168,7 @@ export const PlayerTvSearch: React.FC<Props> = ({ query: shownQuery, onChange, f
                         <TvButton
                             key={key}
                             type="button"
-                            className={`player-tv-search-key${action ? ' is-action' : ''}`}
+                            className={`player-tv-search-key${action ? ' is-action' : ''}${key === 'voice' ? ' is-voice' : ''}`}
                             data-tv-item="1"
                             data-tv-search-key={key}
                             data-search-row={rowIndex}
@@ -167,7 +177,7 @@ export const PlayerTvSearch: React.FC<Props> = ({ query: shownQuery, onChange, f
                             aria-label={label}
                             onClick={() => press(key)}
                         >
-                            {key === 'backspace' ? <Delete className="h-5 w-5" /> : label}
+                            {key === 'backspace' ? <Delete className="h-5 w-5" /> : key === 'voice' ? <Mic className="h-5 w-5" /> : label}
                         </TvButton>
                     );
                 }))}

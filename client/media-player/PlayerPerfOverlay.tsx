@@ -10,11 +10,12 @@ export const PERF_FLAGS_EVENT = 'smp-perf-flags';
 
 export type PerfFlags = { overlay: boolean; noBillboard: boolean; noFocusFx: boolean; nativeHome: boolean };
 
-const DEFAULT_FLAGS: PerfFlags = { overlay: false, noBillboard: false, noFocusFx: false, nativeHome: false };
+const DEFAULT_FLAGS: PerfFlags = { overlay: false, noBillboard: false, noFocusFx: false, nativeHome: true };
 
 export const readPerfFlags = (): PerfFlags => {
     try {
-        return { ...DEFAULT_FLAGS, ...(JSON.parse(localStorage.getItem(PERF_KEY) || '{}') as Partial<PerfFlags>) };
+        // Native TV screens are always on now: older builds saved nativeHome: false with the other switches.
+        return { ...DEFAULT_FLAGS, ...(JSON.parse(localStorage.getItem(PERF_KEY) || '{}') as Partial<PerfFlags>), nativeHome: true };
     } catch {
         return { ...DEFAULT_FLAGS };
     }
@@ -31,7 +32,7 @@ export const applyPerfFlags = (flags: PerfFlags = readPerfFlags()) => {
 };
 
 export const writePerfFlags = (patch: Partial<PerfFlags>) => {
-    const next = { ...readPerfFlags(), ...patch };
+    const next = { ...readPerfFlags(), ...patch, nativeHome: true };
     try {
         localStorage.setItem(PERF_KEY, JSON.stringify(next));
     } catch {

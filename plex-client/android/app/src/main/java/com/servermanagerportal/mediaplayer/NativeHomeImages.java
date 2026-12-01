@@ -67,6 +67,26 @@ final class NativeHomeImages {
         load(url, target, reqW, reqH, null);
     }
 
+    /** Like load(), but the picture already shown stays up until the new one is ready (no blank frame in between). */
+    void loadKeep(String url, ImageView target, int reqW, int reqH) {
+        if (url == null || url.isEmpty() || target.getDrawable() == null) {
+            load(url, target, reqW, reqH);
+            return;
+        }
+        if (url.equals(target.getTag())) return;
+        target.clearColorFilter();
+        target.setTag(url);
+        Bitmap hit = memory.get(url);
+        if (hit != null) {
+            target.setImageBitmap(hit);
+            return;
+        }
+        fetch(url, reqW, reqH, bitmap -> {
+            if (!url.equals(target.getTag())) return;
+            if (bitmap != null) target.setImageBitmap(bitmap);
+        });
+    }
+
     /** {@code missing} runs (on the main thread) when there is no picture to show: no url, or it failed to load. */
     void load(String url, ImageView target, int reqW, int reqH, Runnable missing) {
         if (url == null || url.isEmpty()) {

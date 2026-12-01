@@ -10,6 +10,7 @@ import {
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
 import { svgPaths } from './nativeScan';
+import { nativeRectVw, rectZoomFix } from '../shared/ui';
 
 /**
  * Android TV library page: the title and the tab pills (Recommended / Browse / Collections / Studios) are drawn by
@@ -97,7 +98,7 @@ export const NativeLibHeaderBridge: React.FC = () => {
             const root = rootEl();
             const bar = tabsEl();
             if (!root || !bar) return null;
-            const zoom = num(getComputedStyle(html).zoom, 1) || 1;
+            const zoom = (num(getComputedStyle(html).zoom, 1) || 1) * rectZoomFix();
             const buttons = Array.from(bar.querySelectorAll<HTMLElement>(BTN));
             if (!buttons.length) return null;
             const br = bar.getBoundingClientRect();
@@ -184,7 +185,7 @@ export const NativeLibHeaderBridge: React.FC = () => {
                 };
             }).filter((n) => n.t && n.w > 1);
             const out: Record<string, unknown> = {
-                vw: window.innerWidth,
+                vw: nativeRectVw(),
                 notes,
                 follow,
                 hidden: blocked(),
@@ -212,7 +213,7 @@ export const NativeLibHeaderBridge: React.FC = () => {
             if (!data) {
                 if (sentOnce && lastSet !== 'none') {
                     lastSet = 'none';
-                    nativeLibHeaderSet(JSON.stringify({ vw: window.innerWidth, hidden: true }));
+                    nativeLibHeaderSet(JSON.stringify({ vw: nativeRectVw(), hidden: true }));
                 }
                 return;
             }

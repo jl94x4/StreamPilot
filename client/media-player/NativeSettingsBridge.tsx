@@ -9,6 +9,7 @@ import {
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
+import { nativeRectVh, nativeRectVw } from '../shared/ui';
 
 /**
  * Android TV Settings: the header, tabs, rows and Save / Discard are drawn by NativeSettingsView. The web page stays
@@ -203,7 +204,7 @@ export const NativeSettingsBridge: React.FC = () => {
             keyOf = nextKeyOf;
             const active = document.activeElement as HTMLElement | null;
             const editing = active instanceof HTMLInputElement ? (nextKeyOf.get(active) || '') : '';
-            const accent = getComputedStyle(root).getPropertyValue('--color-plex').trim() || '245 158 11';
+            const accent = getComputedStyle(root).getPropertyValue('--color-plex').trim() || '247 198 0';
             return { accent, editing, rows };
         };
 
@@ -212,10 +213,10 @@ export const NativeSettingsBridge: React.FC = () => {
             if (!page || !sentOnce) return;
             const r = page.getBoundingClientRect();
             if (r.width < 2) return;
-            const sig = `${r.left}|${r.width}|${window.innerWidth}`;
+            const sig = `${r.left}|${r.width}|${nativeRectVw()}`;
             if (sig === lastRect) return;
             lastRect = sig;
-            nativeSettingsRect(r.left, 0, r.width, window.innerHeight, window.innerWidth);
+            nativeSettingsRect(r.left, 0, r.width, nativeRectVh(), nativeRectVw());
         };
 
         const tick = () => {

@@ -8,6 +8,7 @@ import {
 } from '../plex-client/nativeHome';
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
 import { openLibraryOptions } from './LibraryOptionsSheet';
+import { nativeRectVw, rectZoomFix } from '../shared/ui';
 
 /**
  * Android TV side menu + clock: drawn by NativeChromeView. The web copies stay mounted (invisible, laid out,
@@ -112,15 +113,18 @@ export const NativeChromeBridge: React.FC = () => {
         const blocked = () => !!document.querySelector(OVERLAY);
 
         const scan = () => {
-            const zoom = num(getComputedStyle(html).zoom, 1) || 1;
+            const zoom = (num(getComputedStyle(html).zoom, 1) || 1) * rectZoomFix();
             const root = rootEl();
             const aside = root?.closest<HTMLElement>('.player-desktop-nav') || null;
-            const playerOpen = html.getAttribute('data-native-player-open') === '1';
+            // The black "starting playback" cover counts too: no sidebar icons over it before the player screen opens.
+            const playerOpen = html.getAttribute('data-native-player-open') === '1'
+                || !!document.querySelector('[data-tv-playback-overlay="1"]');
             const asideHidden = !aside || getComputedStyle(aside).display === 'none';
             const out: Record<string, unknown> = {
-                vw: window.innerWidth,
-                accent: getComputedStyle(html).getPropertyValue('--color-plex').trim() || '245 158 11',
-                hidden: playerOpen,
+                vw: nativeRectVw(),
+                accent: getComputedStyle(html).getPropertyValue('--color-plex').trim() || '247 198 0',
+                // The Manage screen fills the TV: no sidebar or clock over it.
+                hidden: playerOpen || html.getAttribute('data-manage-open') === '1',
                 // "All libraries" opens beside the menu, which stays open and bright (not dimmed like under a dialog).
                 dim: blocked() && html.getAttribute('data-native-menu') !== '1'
                     && !libraryManagerOnly(),
@@ -231,23 +235,75 @@ export const NativeChromeBridge: React.FC = () => {
                     };
                 }
             }
+            // Now-playing widget (music keeps playing while you browse): its web twin is measured like the clock.
+            for (const key of Array.from(refs.keys())) {
+                if (key.startsWith('np|')) {
+                    const stale = refs.get(key);
+                    refs.delete(key);
+                    if (stale) keyOf.delete(stale);
+                }
+            }
+            const npRoot = document.querySelector<HTMLElement>('[data-np-root="1"]');
+            if (npRoot && !playerOpen && html.getAttribute('data-manage-open') !== '1') {
+                const nr = npRoot.getBoundingClientRect();
+                const card = npRoot.querySelector<HTMLElement>('[data-np="open"]');
+                if (nr.width > 1 && card) {
+                    const npItems = Array.from(npRoot.querySelectorAll<HTMLElement>('[data-np]')).map((el) => {
+                        const r = el.getBoundingClientRect();
+                        const kind = el.getAttribute('data-np') || '';
+                        const key = `np|${kind}`;
+                        refs.set(key, el);
+                        keyOf.set(el, key);
+                        return { k: key, n: kind, x: f(r.left), y: f(r.top), w: f(r.width), h: f(r.height) };
+                    });
+                    const titleEl = npRoot.querySelector<HTMLElement>('.player-home-now-playing-title');
+                    const artistEl = npRoot.querySelector<HTMLElement>('.player-home-now-playing-artist');
+                    const ts = titleEl ? getComputedStyle(titleEl) : null;
+                    const as = artistEl ? getComputedStyle(artistEl) : null;
+                    const artEl = npRoot.querySelector<HTMLElement>('.player-home-now-playing-art');
+                    const ar = artEl?.getBoundingClientRect();
+                    out.np = {
+                        title: npRoot.getAttribute('data-np-title') || '',
+                        artist: npRoot.getAttribute('data-np-artist') || '',
+                        art: npRoot.querySelector<HTMLImageElement>('.player-home-now-playing-art img')?.currentSrc || npRoot.querySelector<HTMLImageElement>('.player-home-now-playing-art img')?.src || '',
+                        paused: npRoot.getAttribute('data-np-paused') === '1',
+                        progress: num(npRoot.getAttribute('data-np-progress'), 0),
+                        pos: num(npRoot.getAttribute('data-np-pos'), 0),
+                        dur: num(npRoot.getAttribute('data-np-dur'), 0),
+                        ts: ts && titleEl ? f(num(ts.fontSize, 14) * visualScale(titleEl, titleEl.getBoundingClientRect())) : 14,
+                        as: as && artistEl ? f(num(as.fontSize, 12) * visualScale(artistEl, artistEl.getBoundingClientRect())) : 12,
+                        ax: ar ? f(ar.left) : 0,
+                        ay: ar ? f(ar.top) : 0,
+                        aw: ar ? f(ar.width) : 0,
+                        items: npItems,
+                    };
+                }
+            }
             return out;
         };
 
+        // The native menu could not draw (an error on this device): give the page its own menu and clock back, so
+        // there is always a menu to move around in.
+        const send = (payload: string) => {
+            void nativeChromeSet(payload).then((ok) => {
+                if (!ok) delete html.dataset.nativeChrome;
+                else if (sentOnce) html.dataset.nativeChrome = '1';
+            });
+        };
         const tick = () => {
             frame = 0;
             const data = scan();
-            if (!data.nav && !data.clock) {
+            if (!data.nav && !data.clock && !data.np) {
                 if (sentOnce && lastSet !== 'none') {
                     lastSet = 'none';
-                    nativeChromeSet(JSON.stringify({ vw: window.innerWidth, hidden: true }));
+                    send(JSON.stringify({ vw: nativeRectVw(), hidden: true }));
                 }
                 return;
             }
             const payload = JSON.stringify(data);
             if (payload !== lastSet) {
                 lastSet = payload;
-                nativeChromeSet(payload);
+                send(payload);
             }
             if (!sentOnce) {
                 sentOnce = true;
@@ -274,6 +330,7 @@ export const NativeChromeBridge: React.FC = () => {
         }
 
         window.addEventListener('resize', queue);
+        window.addEventListener('smp-np-moved', queue);
         const observer = new MutationObserver(queue);
         const root = rootEl();
         if (root) {
@@ -283,7 +340,7 @@ export const NativeChromeBridge: React.FC = () => {
         const clockObserver = new MutationObserver(queue);
         clockObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
         const attrObserver = new MutationObserver(queue);
-        attrObserver.observe(html, { attributes: true, attributeFilter: ['data-tv-nav-open', 'data-tv-nav-icons', 'data-native-player-open', 'data-native-menu', 'class'] });
+        attrObserver.observe(html, { attributes: true, attributeFilter: ['data-tv-nav-open', 'data-tv-nav-icons', 'data-native-player-open', 'data-native-menu', 'data-manage-open', 'class'] });
         const scrollers = [root, root?.querySelector<HTMLElement>('[data-tv-nav-libraries-scroll="1"]')].filter(Boolean) as HTMLElement[];
         scrollers.forEach((el) => el.addEventListener('scroll', queue, { passive: true }));
         const resize = typeof ResizeObserver === 'function' && root ? new ResizeObserver(queue) : null;
@@ -385,6 +442,7 @@ export const NativeChromeBridge: React.FC = () => {
             if (frame) window.cancelAnimationFrame(frame);
             settle.forEach((id) => window.clearTimeout(id));
             window.removeEventListener('resize', queue);
+            window.removeEventListener('smp-np-moved', queue);
             observer.disconnect();
             clockObserver.disconnect();
             attrObserver.disconnect();

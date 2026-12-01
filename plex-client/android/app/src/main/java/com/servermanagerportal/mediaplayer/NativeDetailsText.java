@@ -40,7 +40,7 @@ final class NativeDetailsText extends FrameLayout {
     private boolean suppressed;
     private boolean hasData;
     private String lastJson = "";
-    private int accent = 0xFFF59E0B;
+    private int accent = 0xFFF7C600;
     private String logoUrl = "";
     private boolean logoOk;
 
@@ -120,7 +120,7 @@ final class NativeDetailsText extends FrameLayout {
         }
         int cap = Math.round(getResources().getDisplayMetrics().widthPixels * 0.52f);
         float webLine = SYN_SIZE * SYN_LINE * k;
-        int lines = Math.max(3, Math.round((float) o.optDouble("h", 0) * k / Math.max(1f, webLine)));
+        int lines = Math.min(5, Math.max(3, Math.round((float) o.optDouble("h", 0) * k / Math.max(1f, webLine))));
         int widthPx = metaW > 0 ? metaW : pageW; // the bar's own right edge; only wider when the text needs it
         CharSequence text = t.getText();
         while (widthPx < cap) {
@@ -371,8 +371,8 @@ final class NativeDetailsText extends FrameLayout {
                 int c = fresh ? 0xFFFA320A : 0xFF6B7280;
                 return new NativePathIcon(context, 24f, 24f)
                     .path("M6 10h12v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-8z", c, 0, 0f)
-                    .circle(8f, 8f, 2f, 0xFFFBBF24).circle(12f, 7f, 2.2f, 0xFFFDE047).circle(16f, 8f, 2f, 0xFFFBBF24)
-                    .circle(10f, 5.5f, 1.6f, 0xFFFDE047).circle(14f, 5.5f, 1.6f, 0xFFFBBF24);
+                    .circle(8f, 8f, 2f, 0xFFFFD633).circle(12f, 7f, 2.2f, 0xFFFDE047).circle(16f, 8f, 2f, 0xFFFFD633)
+                    .circle(10f, 5.5f, 1.6f, 0xFFFDE047).circle(14f, 5.5f, 1.6f, 0xFFFFD633);
             }
             case "imdb":
                 return badge("IMDb", 0xFFF5C518, 0xFF111111);
@@ -387,6 +387,8 @@ final class NativeDetailsText extends FrameLayout {
 
     private TextView badge(String label, int bg, int fg) {
         TextView t = text(11.2f, 900, fg);
+        // Text on its own solid badge needs no shadow (it muddied the black IMDb lettering).
+        PageShade.clear(t);
         t.setText(label);
         t.setGravity(Gravity.CENTER);
         t.setPadding(px(6.5f), 0, px(6.5f), 0);
@@ -454,7 +456,7 @@ final class NativeDetailsText extends FrameLayout {
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
         // The left fade is long and light: a soft shadow keeps the copy readable where the picture shows through.
-        t.setShadowLayer(7f * u, 0f, 1f * u, Color.argb(150, 0, 0, 0));
+        PageShade.apply(t, 7f * u, 1f * u);
         t.setFocusable(false);
         return t;
     }

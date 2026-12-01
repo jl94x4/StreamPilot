@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PLAYER_SCROLL_ID } from './paths';
+import { readPlayerSettings } from './playerSettings';
 import { pushRecentSearch } from './recentSearch.js';
 import type { PlayerHome, PlayerItem, PlayerItemPage, PlayerSection } from './types';
 
@@ -483,6 +484,10 @@ const LIBRARY_TABS = ['home', 'browse', 'collections', 'studios'];
 
 /** The tab this library was last left on (Recommended, Browse, ...), or '' when never changed. */
 export const readLibraryTab = (sectionKey: string): string => {
+    // Settings > Libraries open on: a fixed tab wins over the one each library was left on.
+    const start = readPlayerSettings().libraryStartTab;
+    if (start === 'recommended') return 'home';
+    if (start === 'browse') return 'browse';
     const tab = String(readLibraryPrefs()[String(sectionKey || '')]?.tab || '');
     return LIBRARY_TABS.includes(tab) ? tab : '';
 };
@@ -491,11 +496,17 @@ export const rememberLibraryTab = (sectionKey: string, tab: string) => {
     if (LIBRARY_TABS.includes(tab)) patchLibraryPrefs(String(sectionKey || ''), { tab });
 };
 
+const fixedLibrarySort = (): string => {
+    const sort = readPlayerSettings().libraryDefaultSort;
+    return sort && sort !== 'remember' ? sort : '';
+};
+
 export const readLibraryBrowseState = (sectionKey: string): LibraryBrowseState => {
     const all = (readJson(PLAYER_LIBRARY_STATE_KEY) || {}) as Record<string, Partial<LibraryBrowseState>>;
     const saved = all[String(sectionKey || '')] || {};
     return {
-        sort: String(saved.sort || readLibraryPrefs()[String(sectionKey || '')]?.sort || DEFAULT_LIBRARY.sort),
+        // Within a visit the sort stays as set; a fresh visit opens with the default sort from Settings, if one is chosen.
+        sort: String(saved.sort || fixedLibrarySort() || readLibraryPrefs()[String(sectionKey || '')]?.sort || DEFAULT_LIBRARY.sort),
         genre: String(saved.genre || ''),
         decade: String(saved.decade || ''),
         year: String(saved.year || ''),

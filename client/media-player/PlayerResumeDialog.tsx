@@ -6,9 +6,11 @@ import {
     formatEpisodeCode,
     formatPlayerDuration,
     plexBackdropUrl,
+    plexImageUrl,
     plexLogoUrl,
     progressPercent,
 } from './playerUtils';
+import { useNativeDialog } from '../plex-client/useNativeDialog';
 import type { PlayerItem } from './types';
 
 type Props = {
@@ -71,9 +73,39 @@ export const PlayerResumeDialog: React.FC<Props> = ({
         : '';
     const summary = String(item.summary || '').trim();
 
+    const abs = (url: string) => (/^https?:\/\//.test(url) ? url : '');
+    const native = useNativeDialog(
+        {
+            eyebrow: t('mediaPlayerPage.resumeTitle'),
+            art: abs(plexImageUrl(stillPath || item.art || item.heroArt || item.thumb, 960, 540, { quality: 80 })),
+            logo: abs(logoUrl || ''),
+            title: heading,
+            subtitle: [episodeLine, episodeTitleLine].filter(Boolean).join(' · '),
+            meta: metaBits.join(' · '),
+            summary,
+            progress: {
+                pct: durationMs > 0 ? progress : 0,
+                l: t('mediaPlayerPage.resumeFrom', { time: formatClock(offsetMs) }),
+                r: timeLeftMs > 0 ? `${formatPlayerDuration(timeLeftMs)} ${t('mediaPlayerPage.remaining')}${endsAt ? ` · Ends ${endsAt}` : ''}` : '',
+            },
+            row: true,
+            focus: 'resume',
+            buttons: [
+                { k: 'resume', l: t('mediaPlayerPage.resume'), p: true },
+                { k: 'start', l: t('mediaPlayerPage.startOver') },
+                { k: 'back', l: t('common.close') },
+            ],
+        },
+        (key) => {
+            if (key === 'resume') onResume();
+            else if (key === 'start') onStartOver();
+            else onClose();
+        },
+    );
+
     return (
         <div
-            className={`smp-resume${tvShell ? ' is-tv' : ''}`}
+            className={`smp-resume${tvShell ? ' is-tv' : ''}${native ? ' invisible' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="player-resume-title"

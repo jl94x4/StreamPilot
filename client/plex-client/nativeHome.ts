@@ -5,12 +5,20 @@
  * bundle does not need @capacitor/core.
  */
 
+import { nativeRectVw } from '../shared/ui';
+import { logEvent } from '../media-player/appLogs';
+
+const logNativeError = (what: string) => (err: unknown) => {
+    logEvent('error', `Native ${what} failed: ${err instanceof Error ? err.message : String(err)}`);
+};
+
 export type NativeHomeEvent = 'open' | 'longPress' | 'back' | 'edgeLeft' | 'focus' | 'activity' | 'holdEnd'
-    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack';
+    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack' | 'authPick' | 'dialogPick' | 'screensaverPick';
 /** rowId carries the key direction ('up' | 'down' | 'left') on railHandoff. */
 export type NativeHomeEventData = { rowId?: string; key?: string };
 
 type CapNativeHome = {
+    startVoiceSearch: () => Promise<void>;
     show: (opts: { rows: string; focus?: boolean }) => Promise<{ rows?: number }>;
     hide: () => Promise<void>;
     exitApp: () => Promise<void>;
@@ -22,7 +30,7 @@ type CapNativeHome = {
     focusBrowse: (opts: { key: string }) => Promise<void>;
     setRing: (opts: { rgb: string; scale: number }) => Promise<void>;
     setFont: (opts: { key: string }) => Promise<{ reset?: boolean } | void>;
-    setLook: (opts: { radius: number; marker: string; textScale: number; viewMore: string }) => Promise<void>;
+    setLook: (opts: { radius: number; marker: string; textScale: number; viewMore: string; plexNav: boolean }) => Promise<void>;
     setSurface: (opts: { rgb: string }) => Promise<void>;
     enterDetails: (opts: { url: string; rgb: string; tint?: boolean; focus?: boolean; cinematic?: boolean }) => Promise<void>;
     setDetailsScroll: (opts: { y: number; h?: number; vw?: number; sy?: number }) => Promise<void>;
@@ -44,10 +52,18 @@ type CapNativeHome = {
     setSettings: (opts: { data: string }) => Promise<void>;
     setSettingsRect: (opts: { x: number; y: number; w: number; h: number; vw: number }) => Promise<void>;
     hideSettings: () => Promise<void>;
+    showToast: (opts: { text: string; kind?: string }) => Promise<void>;
+    hideBootSplash: () => Promise<void>;
     setSearch: (opts: { data: string }) => Promise<void>;
     setSearchRect: (opts: { x: number; y: number; w: number; h: number; vw: number }) => Promise<void>;
     hideSearch: () => Promise<void>;
-    setChrome: (opts: { data: string }) => Promise<void>;
+    setDialog: (opts: { data: string }) => Promise<void>;
+    hideDialog: () => Promise<void>;
+    setScreensaver: (opts: { data: string }) => Promise<void>;
+    hideScreensaver: () => Promise<void>;
+    setAuth: (opts: { data: string }) => Promise<void>;
+    hideAuth: () => Promise<void>;
+    setChrome: (opts: { data: string }) => Promise<{ ok?: boolean } | void>;
     hideChrome: () => Promise<void>;
     setLibHeader: (opts: { data: string }) => Promise<void>;
     hideLibHeader: () => Promise<void>;
@@ -79,7 +95,8 @@ const loadHolder = (): Promise<PluginHolder> => {
             const cap = await import('@capacitor/core');
             if (!cap.Capacitor?.isNativePlatform?.()) return { plugin: null };
             return { plugin: cap.registerPlugin<CapNativeHome>('NativeHome') };
-        } catch {
+        } catch (err) {
+            logNativeError('plugin load')(err);
             return { plugin: null };
         }
     })();
@@ -124,8 +141,23 @@ export const nativeHomeShow = async (payloadJson: string, focus = true, owner = 
  * Fade the native view out. With an owner, only if that owner still has it (another screen may have taken it
  * over in the same moment); resolves false when it was left alone.
  */
+/** Home just opened a title page: its native view must stay up (no fade out and back) until that page claims it. */
+let detailsExpectedAt = 0;
+export const nativeExpectDetails = (): void => {
+    detailsExpectedAt = Date.now();
+};
+
 export const nativeHomeHide = async (owner = ''): Promise<boolean> => {
     if (owner && nativeOwner && owner !== nativeOwner) return false;
+    if (owner === 'home' && Date.now() - detailsExpectedAt < 1500) {
+        // Leaving Home for a title page: hiding the view now and re-showing it when the page loads flashed an empty
+        // screen for a third of a second. Wait (briefly) for the page to take it over instead.
+        const until = detailsExpectedAt + 1500;
+        while (Date.now() < until && nativeOwner !== 'details') {
+            await new Promise<void>((resolve) => window.setTimeout(resolve, 40));
+        }
+        if (nativeOwner === 'details') return false;
+    }
     const { plugin } = await loadHolder();
     if (owner && nativeOwner && owner !== nativeOwner) return false;
     try {
@@ -177,12 +209,12 @@ let lastRing: { rgb: string; scale: number } | null = null;
 let lastFont = '';
 
 /** Settings → Display: poster corner radius, row marker, text scale and View more card for the native screens. */
-export type NativeLook = { radius: number; marker: string; textScale: number; viewMore: string };
+export type NativeLook = { radius: number; marker: string; textScale: number; viewMore: string; plexNav: boolean };
 let lastLook: NativeLook | null = null;
 
 export const nativeHomeSetLook = async (look: NativeLook): Promise<void> => {
     if (lastLook && lastLook.radius === look.radius && lastLook.marker === look.marker
-        && lastLook.textScale === look.textScale && lastLook.viewMore === look.viewMore) return;
+        && lastLook.textScale === look.textScale && lastLook.viewMore === look.viewMore && lastLook.plexNav === look.plexNav) return;
     lastLook = look;
     const { plugin } = await loadHolder();
     try {
@@ -315,7 +347,7 @@ export const nativeDetailsEnter = async (url: string, rgb: string, tint = true, 
 };
 
 export const nativeDetailsScroll = (y: number, h = 0): void => {
-    const vw = window.innerWidth;
+    const vw = nativeRectVw();
     const sy = pageScroll();
     void loadHolder().then(({ plugin }) => plugin?.setDetailsScroll({ y, h, vw, sy }).catch(() => undefined));
 };
@@ -393,11 +425,26 @@ export const nativeDetailActionsHide = (): void => {
 
 /** The Settings screen, drawn natively from a payload scraped off the web page. */
 export const nativeSettingsSet = (data: string): void => {
-    void loadHolder().then(({ plugin }) => plugin?.setSettings({ data }).catch(() => undefined));
+    void loadHolder().then(({ plugin }) => plugin?.setSettings({ data }).catch(logNativeError('settings')));
+};
+
+/** A short Android toast: the native Settings screen covers the web page, so web toasts are not seen there. */
+/** The search keyboard's mic key: Android's voice input; the words come back as the voice result event. */
+export const nativeStartVoiceSearch = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.startVoiceSearch().catch(() => undefined));
+};
+
+export const nativeToast = (text: string, kind: 'info' | 'error' = 'info'): void => {
+    void loadHolder().then(({ plugin }) => plugin?.showToast({ text, kind }).catch(() => undefined));
+};
+
+/** The page has something to show: the native loading screen can go. */
+export const nativeBootDone = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.hideBootSplash().catch(() => undefined));
 };
 
 export const nativeSettingsRect = (x: number, y: number, w: number, h: number, vw: number): void => {
-    void loadHolder().then(({ plugin }) => plugin?.setSettingsRect({ x, y, w, h, vw }).catch(() => undefined));
+    void loadHolder().then(({ plugin }) => plugin?.setSettingsRect({ x, y, w, h, vw }).catch(logNativeError('settings rect')));
 };
 
 export const nativeSearchSet = (data: string): void => {
@@ -408,9 +455,11 @@ export const nativeSearchRect = (x: number, y: number, w: number, h: number, vw:
     void loadHolder().then(({ plugin }) => plugin?.setSearchRect({ x, y, w, h, vw }).catch(() => undefined));
 };
 
-export const nativeChromeSet = (data: string): void => {
-    void loadHolder().then(({ plugin }) => plugin?.setChrome({ data }).catch(() => undefined));
-};
+/** Resolves false when the native side menu / clock could not be drawn (the page then keeps its own). */
+export const nativeChromeSet = (data: string): Promise<boolean> => loadHolder()
+    .then(({ plugin }) => (plugin ? plugin.setChrome({ data }) : undefined))
+    .then((result) => (result as { ok?: boolean } | undefined)?.ok !== false)
+    .catch(() => false);
 
 export const nativeLibHeaderSet = (data: string): void => {
     void loadHolder().then(({ plugin }) => plugin?.setLibHeader({ data }).catch(() => undefined));
@@ -422,6 +471,24 @@ export const nativeLibHeaderHide = (): void => {
 
 export const nativeChromeHide = (): void => {
     void loadHolder().then(({ plugin }) => plugin?.hideChrome().catch(() => undefined));
+};
+
+/** A centred confirm box (exit, still watching), drawn natively over the page (TV). */
+export const nativeDialogSet = (data: string): void => {
+    void loadHolder().then(({ plugin }) => plugin?.setDialog({ data }).catch(() => undefined));
+};
+
+export const nativeDialogHide = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.hideDialog().catch(() => undefined));
+};
+
+/** The sign-in / profile picker, drawn natively over the page (TV). */
+export const nativeAuthSet = (data: string): void => {
+    void loadHolder().then(({ plugin }) => plugin?.setAuth({ data }).catch(() => undefined));
+};
+
+export const nativeAuthHide = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.hideAuth().catch(() => undefined));
 };
 
 export const nativeSearchHide = (): void => {
@@ -470,7 +537,11 @@ export const nativeRailInjectKey = async (dir: string): Promise<void> => {
 };
 
 /** The details page went away: wait a beat (the next page may be another title or Home), then let go. */
-export const nativeDetailsLeave = (afterClear?: () => void): void => {
+/**
+ * {@code waitMs}: how long the native view stays up before it is let go. Heading back to Home it waits for Home to take
+ * the view over (it cancels this): letting go at 160 ms left an empty frame, and Home then faded in from it.
+ */
+export const nativeDetailsLeave = (afterClear?: () => void, waitMs = 160): void => {
     window.clearTimeout(detailsLeaveTimer);
     detailsLeaveTimer = window.setTimeout(() => {
         detailsActive = false;
@@ -481,7 +552,7 @@ export const nativeDetailsLeave = (afterClear?: () => void): void => {
                 afterClear?.();
             }
         });
-    }, 160);
+    }, waitMs);
 };
 
 /** Home is taking the native view back: cancel a pending details leave. */
@@ -554,6 +625,7 @@ export const setNativeHomeStageClear = (on: boolean, anchor = '.player-home-stag
     document.querySelectorAll<HTMLElement>('[data-nh-clear="1"]').forEach((el) => {
         el.removeAttribute('data-nh-clear');
         el.style.removeProperty('background');
+        el.style.removeProperty('transition');
     });
     document.body.style.removeProperty('background');
     root.style.removeProperty('background');
@@ -569,6 +641,17 @@ export const setNativeHomeStageClear = (on: boolean, anchor = '.player-home-stag
     while (el) {
         el.setAttribute('data-nh-clear', '1');
         el.style.setProperty('background', 'transparent', 'important');
+        // No fade: the page's own background transition left the native picture covered for 400 ms on every open.
+        el.style.setProperty('transition', 'none', 'important');
         el = el.parentElement;
     }
+};
+
+/** The TV screensaver, drawn natively over everything (TV). */
+export const nativeScreensaverSet = (data: string): void => {
+    void loadHolder().then(({ plugin }) => plugin?.setScreensaver({ data }).catch(() => undefined));
+};
+
+export const nativeScreensaverHide = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.hideScreensaver().catch(() => undefined));
 };

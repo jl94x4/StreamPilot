@@ -1,7 +1,9 @@
 import type { PlayerItem } from './types';
 import { nativeCardImage } from './nativeHomePayload';
 import { progressPercent } from './playerUtils';
+import { isMusicPlayerItem as isMusicItemForBrowse } from './playerUtils';
 import { visibleEl } from './nativeScan';
+import { nativeRectVw, rectZoomFix } from '../shared/ui';
 
 /** Layout numbers of the page's Browse grid, in the page's layout px (the native view scales them to the screen). */
 export type BrowseLayoutMeasure = {
@@ -38,7 +40,7 @@ export const measureBrowseLayout = (): { layout: BrowseLayoutMeasure; vw: number
     const grid = visibleEl('[data-tv-browse-grid="1"]');
     const cards = grid ? Array.from(grid.querySelectorAll<HTMLElement>('[data-browse-index]')) : [];
     if (!grid || !cards.length) return null;
-    const zoom = num(getComputedStyle(document.documentElement).zoom, 1) || 1;
+    const zoom = (num(getComputedStyle(document.documentElement).zoom, 1) || 1) * rectZoomFix();
     const c0 = cards[0];
     const frame = c0.querySelector<HTMLElement>('.player-poster-frame');
     const caption = c0.querySelector<HTMLElement>('.player-poster-caption');
@@ -65,7 +67,7 @@ export const measureBrowseLayout = (): { layout: BrowseLayoutMeasure; vw: number
     const titleRect = title?.getBoundingClientRect();
     const subRect = sub?.getBoundingClientRect();
     return {
-        vw: window.innerWidth,
+        vw: nativeRectVw(),
         layout: {
             cols,
             cardW,
@@ -108,8 +110,8 @@ export const buildNativeBrowsePayload = (
         title: item.title || '',
         sub: captions.sub(item),
         note: captions.note(item),
-        progress: Math.round(progressPercent(item)) / 100,
-        watched: item.watched === true,
+        progress: isMusicItemForBrowse(item) ? 0 : Math.round(progressPercent(item)) / 100,
+        watched: item.watched === true && !isMusicItemForBrowse(item),
         tick: item.type === 'episode' ? 'top-right' : tickPosition,
     })),
 });

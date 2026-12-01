@@ -43,6 +43,17 @@
       }
 
       function markTv() {
+        // The app already drew the phone layout because the TV answer came late: start again once as a TV.
+        if (window.__SMP_BOOTED_AS_PHONE__) {
+          var again = false;
+          try { again = sessionStorage.getItem('smp-tv-reload') === '1'; } catch (e) {}
+          if (!again) {
+            try { sessionStorage.setItem('smp-tv-reload', '1'); } catch (e) {}
+            window.__SMP_BOOTED_AS_PHONE__ = false;
+            location.reload();
+            return;
+          }
+        }
         try {
           delete document.documentElement.dataset.phone;
           delete document.documentElement.dataset.phoneNative;
@@ -322,6 +333,34 @@
       src: url("/fonts/bangers-regular.woff2") format("woff2");
     }
     @font-face {
+      font-family: "SMP Circular Std";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/circular-400.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "SMP Circular Std";
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url("/fonts/circular-500.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "SMP Circular Std";
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url("/fonts/circular-700.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "SMP Circular Std";
+      font-style: normal;
+      font-weight: 900;
+      font-display: swap;
+      src: url("/fonts/circular-900.woff2") format("woff2");
+    }
+    @font-face {
       font-family: "SMP Creato Display";
       font-style: normal;
       font-weight: 300;
@@ -450,6 +489,15 @@
     /* Settings → App font. Default leaves every existing font rule alone. The repeated attribute
        outranks the hard-coded Switzer / Satoshi rules (some are !important); font pickers show
        each option in its own face. */
+    /* The app's gold (Plex yellow #F7C600); the web portal keeps its own colours. */
+    html:root, html[data-theme="plex"], html[data-theme="dynamic"] {
+      --color-plex: 247 198 0;
+      --color-plex-hover: 255 208 26;
+      --tv-accent: 247 198 0;
+      --tv-accent-soft: 255 214 51;
+      --color-progress: 247 198 0;
+    }
+    html[data-app-font="circular"] { --app-font: "SMP Circular Std", "Switzer", sans-serif; }
     html[data-app-font="inter"] { --app-font: "SMP Inter", "Switzer", sans-serif; }
     html[data-app-font="roboto"] { --app-font: "SMP Roboto", "Switzer", sans-serif; }
     html[data-app-font="nunito"] { --app-font: "SMP Nunito", "Switzer", sans-serif; }
@@ -773,8 +821,8 @@
       /* Settings → Focus ring thickness sets --tv-focus-width (2px is the original ring). */
       --tv-focus-stroke: calc(var(--tv-focus-width, 2px) / var(--tv-zoom, 1));
       /* Settings → Accent colour changes only these focus rings (posters, episodes, settings rows). */
-      --tv-focus-glow: 0 0 0 var(--tv-focus-stroke) rgb(var(--tv-focus-accent, 245 158 11));
-      --tv-focus-glow-cover: inset 0 0 0 var(--tv-focus-stroke) rgb(var(--tv-focus-accent-soft, 251 191 36));
+      --tv-focus-glow: 0 0 0 var(--tv-focus-stroke) rgb(var(--tv-focus-accent, 247 198 0));
+      --tv-focus-glow-cover: inset 0 0 0 var(--tv-focus-stroke) rgb(var(--tv-focus-accent-soft, 255 214 51));
     }
     html[data-tv="1"] body,
     html[data-tv="1"] #root,
@@ -1766,8 +1814,8 @@
     html[data-tv="1"] [data-tv-kind="artist"] .media-details-hero-backdrop::after,
     html[data-tv="1"] [data-tv-kind="track"] .media-details-hero-backdrop::after {
       background:
-        linear-gradient(90deg, rgba(6, 10, 16, 0.42) 0%, rgba(6, 10, 16, 0.16) 18%, transparent 42%),
-        linear-gradient(180deg, rgba(6, 10, 16, 0.06) 0%, transparent 14%, transparent 40%, rgba(6, 10, 16, 0.4) 56%, rgba(6, 10, 16, 0.82) 74%, #060a10 90%) !important;
+        linear-gradient(90deg, rgba(30, 32, 37, 0.6) 0%, rgba(30, 32, 37, 0.3) 22%, rgba(30, 32, 37, 0.08) 48%, transparent 64%),
+        linear-gradient(180deg, rgba(30, 32, 37, 0.34) 0%, rgba(30, 32, 37, 0.08) 16%, rgba(30, 32, 37, 0.18) 28%, rgba(30, 32, 37, 0.58) 40%, rgba(30, 32, 37, 0.84) 50%, rgba(30, 32, 37, 0.94) 60%, #1e2025 74%) !important;
     }
     html[data-tv="1"] [data-tv-kind="album"] .media-details-hero-content,
     html[data-tv="1"] [data-tv-kind="artist"] .media-details-hero-content,
@@ -1927,7 +1975,7 @@
       left: var(--player-nav-inset, 6.75rem) !important;
       top: 1.05rem;
       width: min(56rem, calc(100% - var(--player-nav-inset, 6.75rem) - 1.5rem));
-      height: calc(12.75rem / var(--tv-zoom, 1) - 1.05rem);
+      height: calc(12.75rem / var(--tv-zoom, 1) - 1.05rem + var(--tv-ident-extra, 0px));
       max-height: none;
       overflow: visible;
       padding-bottom: 0.35rem;
@@ -1935,7 +1983,7 @@
     }
     html[data-tv="1"] [data-tv-kind="episode"].media-details-page:has(.media-details-billboard-identity) .media-details-hero-poster,
     html[data-tv="1"] [data-tv-kind="season"].media-details-page:has(.media-details-billboard-identity) .media-details-hero-poster {
-      padding-top: calc(12.75rem / var(--tv-zoom, 1)) !important;
+      padding-top: calc(12.75rem / var(--tv-zoom, 1) + var(--tv-ident-extra, 0px)) !important;
     }
     html[data-tv="1"] [data-tv-kind="episode"] .media-details-tv-top-spacer,
     html[data-tv="1"] [data-tv-kind="season"] .media-details-tv-top-spacer {
@@ -2584,7 +2632,7 @@
     html[data-tv="1"] .player-tv-home-who-profile:focus .player-tv-home-who-avatar,
     html[data-tv="1"] .player-tv-home-who-profile:focus-visible .player-tv-home-who-avatar {
       transform: scale(1.08);
-      box-shadow: 0 0 0 4px #e5a00d, 0 0 0 9px rgba(229, 160, 13, 0.22), 0 18px 40px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 0 0 4px #F7C600, 0 0 0 9px rgba(247, 198, 0, 0.22), 0 18px 40px rgba(0, 0, 0, 0.5);
     }
     html[data-tv="1"] .player-tv-home-who-profile:focus .player-tv-home-who-name,
     html[data-tv="1"] .player-tv-home-who-profile:focus-visible .player-tv-home-who-name {
@@ -2994,19 +3042,25 @@
     html[data-tv="1"] [data-tv-settings="1"] [data-tv-row="1"] {
       scroll-margin-bottom: 5rem !important;
     }
-    html[data-tv="1"] [data-tv-settings="1"] [data-tv-action="1"] {
-      border-radius: 1rem !important;
-    }
-    /* Save is always plex orange — glow on orange is nearly invisible. Flip to
-       white like Play so focus is obvious against Discard beside it. */
+    html[data-tv="1"] [data-tv-settings="1"] [data-tv-action="1"],
     html[data-tv="1"] [data-tv-settings-save="1"] {
-      background: #e5a00d !important;
-      color: #111111 !important;
-      border: 2px solid #e5a00d !important;
-      box-shadow: none !important;
+      /* Pill, like the Watch / action buttons everywhere else in the app. */
+      border-radius: 999px !important;
     }
-    html[data-tv="1"] [data-tv-settings-save="1"]:focus,
-    html[data-tv="1"] [data-tv-settings-save="1"]:focus-visible {
+    /* Save and Discard look the same: a quiet pill, then white with dark text when the remote is on them. */
+    html[data-tv="1"] [data-tv-settings-actions="1"] [data-tv-action="1"] {
+      background: rgba(255, 255, 255, 0.05) !important;
+      color: rgb(var(--color-text)) !important;
+      border: 1px solid rgba(255, 255, 255, 0.15) !important;
+      box-shadow: none !important;
+      border-radius: 999px !important;
+    }
+    html[data-tv="1"] [data-tv-settings-actions="1"] [data-tv-action="1"] svg {
+      color: rgb(var(--color-text)) !important;
+      stroke: rgb(var(--color-text)) !important;
+    }
+    html[data-tv="1"] [data-tv-settings-actions="1"] [data-tv-action="1"]:focus,
+    html[data-tv="1"] [data-tv-settings-actions="1"] [data-tv-action="1"]:focus-visible {
       outline: none !important;
       background: #ffffff !important;
       color: #111111 !important;
@@ -3014,8 +3068,8 @@
       box-shadow: none !important;
       transform: scale(1.04);
     }
-    html[data-tv="1"] [data-tv-settings-save="1"]:focus svg,
-    html[data-tv="1"] [data-tv-settings-save="1"]:focus-visible svg {
+    html[data-tv="1"] [data-tv-settings-actions="1"] [data-tv-action="1"]:focus svg,
+    html[data-tv="1"] [data-tv-settings-actions="1"] [data-tv-action="1"]:focus-visible svg {
       color: #111111 !important;
       stroke: #111111 !important;
     }
@@ -3025,10 +3079,10 @@
       padding-left: 1rem !important;
       padding-right: 1rem !important;
       font-size: 0.875rem !important;
-      border-radius: 0.75rem !important;
-      background: #e5a00d !important;
+      border-radius: 999px !important;
+      background: #F7C600 !important;
       color: #111111 !important;
-      border: 2px solid #e5a00d !important;
+      border: 2px solid #F7C600 !important;
       box-shadow: none !important;
       filter: none !important;
       outline: none !important;
@@ -3036,7 +3090,7 @@
     html[data-tv="1"] [data-tv-play="1"]:focus,
     html[data-tv="1"] [data-tv-play="1"]:focus-visible {
       outline: none !important;
-      border-radius: 0.75rem !important;
+      border-radius: 999px !important;
       background: #ffffff !important;
       color: #111111 !important;
       border-color: #ffffff !important;
@@ -3050,9 +3104,9 @@
       padding-right: 1.15rem !important;
       font-size: 1.05rem !important;
       border-radius: 999px !important;
-      background: #e5a00d !important;
+      background: #F7C600 !important;
       color: #111111 !important;
-      border: 2px solid #e5a00d !important;
+      border: 2px solid #F7C600 !important;
       box-shadow: none !important;
       filter: none !important;
       outline: none !important;
@@ -3201,7 +3255,7 @@
       width: 100%;
       transform-origin: left center;
       border-radius: inherit;
-      background: linear-gradient(90deg, #fbbf24, #f59e0b);
+      background: linear-gradient(90deg, #FFD633, #F7C600);
       animation-name: player-hero-progress;
       animation-timing-function: linear;
       animation-fill-mode: forwards;
@@ -3384,6 +3438,10 @@
       transform: none !important;
     }
     html[data-tv="1"] [data-tv-file-info-copy="1"] {
+      /* vh is not zoomed: without the divide, long info was cut off with no way to reach the last lines. */
+      max-height: calc(94vh / var(--tv-zoom, 1)) !important;
+      padding-top: 2.5rem !important;
+      padding-bottom: 2.5rem !important;
       max-width: 72rem !important;
       padding-left: 4rem !important;
       padding-right: 4rem !important;
@@ -3884,7 +3942,7 @@
       top: 18%;
       width: 62%;
       height: 72%;
-      background: radial-gradient(ellipse at center, rgba(229, 160, 13, 0.16), transparent 65%);
+      background: radial-gradient(ellipse at center, rgba(247, 198, 0, 0.16), transparent 65%);
     }
     .smp-auth-eyebrow {
       display: inline-flex;
@@ -3892,8 +3950,8 @@
       gap: 0.55rem;
       padding: 0.42rem 0.9rem;
       border-radius: 999px;
-      border: 1px solid rgba(229, 160, 13, 0.35);
-      background: rgba(229, 160, 13, 0.1);
+      border: 1px solid rgba(247, 198, 0, 0.35);
+      background: rgba(247, 198, 0, 0.1);
       color: #f5c35a;
       font-size: 0.72rem;
       font-weight: 800;
@@ -3904,8 +3962,8 @@
       width: 0.45rem;
       height: 0.45rem;
       border-radius: 50%;
-      background: #e5a00d;
-      box-shadow: 0 0 10px rgba(229, 160, 13, 0.9);
+      background: #F7C600;
+      box-shadow: 0 0 10px rgba(247, 198, 0, 0.9);
     }
     .smp-auth-headline {
       font-family: "Satoshi", "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -3916,7 +3974,7 @@
     }
     .smp-auth-headline-accent {
       display: block;
-      background: linear-gradient(90deg, #ffd27a 0%, #e5a00d 45%, #ff7a1a 100%);
+      background: linear-gradient(90deg, #ffd27a 0%, #F7C600 45%, #ff7a1a 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
@@ -3942,11 +4000,11 @@
       font-weight: 600;
     }
     .smp-auth-features li svg {
-      color: #e5a00d;
+      color: #F7C600;
     }
     .smp-auth-primary {
-      background: linear-gradient(100deg, #f7c548 0%, #e5a00d 55%, #f08a12 100%);
-      box-shadow: 0 14px 40px rgba(229, 160, 13, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      background: linear-gradient(100deg, #f7c548 0%, #F7C600 55%, #f08a12 100%);
+      box-shadow: 0 14px 40px rgba(247, 198, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
     }
     .smp-auth-primary:hover {
       filter: brightness(1.06);
@@ -3955,7 +4013,7 @@
     .smp-auth-primary:focus,
     .smp-auth-primary:focus-visible {
       outline: none !important;
-      box-shadow: 0 0 0 3px #fff, 0 0 0 7px rgba(255, 255, 255, 0.22), 0 14px 40px rgba(229, 160, 13, 0.35) !important;
+      box-shadow: 0 0 0 3px #fff, 0 0 0 7px rgba(255, 255, 255, 0.22), 0 14px 40px rgba(247, 198, 0, 0.35) !important;
     }
     .smp-setup-ghost:focus,
     .smp-setup-ghost:focus-visible {
@@ -4043,7 +4101,7 @@
       gap: 0.5rem;
       padding: 0.5rem 0.9rem;
       border-radius: 999px;
-      background: rgba(229, 160, 13, 0.12);
+      background: rgba(247, 198, 0, 0.12);
       color: #f5c35a;
       font-size: 0.9rem;
       font-weight: 600;
@@ -4110,8 +4168,8 @@
       transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
     .smp-setup-server.is-on {
-      border-color: rgba(229, 160, 13, 0.5);
-      background: rgba(229, 160, 13, 0.12);
+      border-color: rgba(247, 198, 0, 0.5);
+      background: rgba(247, 198, 0, 0.12);
       color: #fff;
     }
     .smp-setup-server-tick {
@@ -4124,8 +4182,8 @@
       border: 1px solid rgba(255, 255, 255, 0.25);
     }
     .smp-setup-server.is-on .smp-setup-server-tick {
-      border-color: #e5a00d;
-      background: #e5a00d;
+      border-color: #F7C600;
+      background: #F7C600;
       color: #111;
     }
     .smp-setup-grid {
@@ -4154,15 +4212,15 @@
     .smp-setup-card.is-artist { --tone-a: #f472b6; --tone-b: #e11d48; }
     .smp-setup-card.is-on {
       opacity: 1;
-      border-color: rgba(229, 160, 13, 0.45);
-      background: linear-gradient(135deg, rgba(229, 160, 13, 0.14), rgba(255, 255, 255, 0.03) 60%);
+      border-color: rgba(247, 198, 0, 0.45);
+      background: linear-gradient(135deg, rgba(247, 198, 0, 0.14), rgba(255, 255, 255, 0.03) 60%);
       box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     .smp-setup-card:focus,
     .smp-setup-card:focus-visible {
       opacity: 1;
-      border-color: #e5a00d !important;
-      box-shadow: 0 0 0 3px rgba(229, 160, 13, 0.35), 0 16px 40px rgba(0, 0, 0, 0.45) !important;
+      border-color: #F7C600 !important;
+      box-shadow: 0 0 0 3px rgba(247, 198, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.45) !important;
       transform: scale(1.025);
     }
     .smp-setup-card-icon {
@@ -4208,7 +4266,7 @@
       transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
     }
     .smp-setup-card.is-on .smp-setup-card-heart {
-      background: rgba(229, 160, 13, 0.18);
+      background: rgba(247, 198, 0, 0.18);
       color: #f5b324;
       transform: scale(1.05);
     }
@@ -4648,9 +4706,9 @@
         white-space: nowrap;
       }
       html[data-phone="1"] [data-tv-library-tabs="1"] button[aria-current="page"] {
-        border-color: rgb(var(--tv-accent, 229 160 13) / 0.75);
-        background: rgb(var(--tv-accent, 229 160 13) / 0.16);
-        color: rgb(var(--tv-accent, 229 160 13));
+        border-color: rgb(var(--tv-accent, 247 198 0) / 0.75);
+        background: rgb(var(--tv-accent, 247 198 0) / 0.16);
+        color: rgb(var(--tv-accent, 247 198 0));
       }
       /* Related rows (title pages) and Library Recommended use the Home poster size and caption sizes. */
       html[data-phone="1"] .media-details-related [data-tv-row="1"] .snap-start:not(.player-rail-landscape),
@@ -4718,7 +4776,7 @@
       }
       html[data-phone="1"] [data-tv-alpha="1"] button[aria-current="true"],
       html[data-phone="1"] [data-tv-alpha="1"] button[aria-selected="true"] {
-        color: rgb(var(--tv-accent, 229 160 13));
+        color: rgb(var(--tv-accent, 247 198 0));
       }
       /* Bar owns the status-bar strip too, opaque — rows scrolled under it must not show through. */
       html[data-phone="1"] .player-phone-topbar {
@@ -4912,7 +4970,7 @@
       pointer-events: none;
     }
     .smp-perf-overlay p { margin: 0; }
-    .smp-perf-overlay strong { color: #e5a00d; font-weight: 600; }
+    .smp-perf-overlay strong { color: #F7C600; font-weight: 600; }
     .smp-perf-title { color: rgba(255, 255, 255, 0.55); font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; }
     .smp-perf-flags { margin-top: 0.3rem !important; color: rgba(255, 255, 255, 0.55); font-size: 0.78rem; }
     html[data-perf-no-billboard="1"] .player-home-focus-still img {

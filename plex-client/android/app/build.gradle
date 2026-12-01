@@ -15,9 +15,9 @@ android {
         applicationId "com.streampilot.mediaplayer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 845
+        versionCode 878
         // Settings shows this versionName. `npm run build:apk` auto-bumps both.
-        versionName "1.0.845"
+        versionName "1.0.878"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // TVs and phones are ARM. x86 is kept for the Android TV emulator: without it the whole
@@ -53,13 +53,21 @@ android {
         debug {
             // Fire OS still checks JAR (v1) signatures. v2-only APKs install as “invalid”.
             signingConfig signingConfigs.debug
+            // `gradlew assembleDebug -PminifyDebug` tries the release R8 rules on a debug-signed build.
+            if (project.hasProperty('minifyDebug')) {
+                // Not debuggable, or R8 skips renaming and the test proves nothing.
+                debuggable false
+                minifyEnabled true
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            }
         }
         release {
             // Same v1+v2 rule as debug: Fire OS rejects v2-only APKs.
             if (releaseKeystorePropsFile.exists()) signingConfig signingConfigs.release
-            // R8 can strip Capacitor plugin classes found by reflection. Test before enabling.
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8 obfuscates the libraries (Play flags low DEX obfuscation). The app's own package,
+            // Capacitor, Cordova and the native-backed decoders keep their names: see proguard-rules.pro.
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     androidResources {

@@ -849,6 +849,41 @@ export const fetchMediaPlayerCast = async (ratingKey: string, serverId?: string 
     return cast;
 };
 
+export type ArtistFacts = {
+    styles?: string[];
+    moods?: string[];
+    activeSince?: number;
+    kind?: 'person' | 'group' | '';
+    begin?: string;
+    end?: string;
+    beginArea?: string;
+};
+/** Style / mood tags, active since, and born or formed (date and place) for an artist page. */
+export const fetchArtistFacts = async (ratingKey: string, serverId?: string | null): Promise<ArtistFacts> => {
+    const qs = serverId ? `?server=${encodeURIComponent(serverId)}` : '';
+    return (await apiFetch(`${PLAYER_API_ROOT}/item/${encodeURIComponent(ratingKey)}/artist-facts${qs}`) as ArtistFacts) || {};
+};
+
+/** A radio mix seeded by a track, album or artist (Plex's sonic analysis and similar artists). */
+export const fetchMusicRadio = async (ratingKey: string, serverId?: string | null): Promise<PlayerItem[]> => {
+    const qs = serverId ? `?server=${encodeURIComponent(serverId)}` : '';
+    const data = await apiFetch(`${PLAYER_API_ROOT}/item/${encodeURIComponent(ratingKey)}/radio${qs}`) as { items?: PlayerItem[] };
+    return Array.isArray(data?.items) ? data.items : [];
+};
+
+/** An artist's ten most popular tracks (Plex's popularity, then plays), remembered for the session. */
+const popularTracksCache = new Map<string, PlayerItem[]>();
+export const fetchArtistPopularTracks = async (ratingKey: string, serverId?: string | null): Promise<PlayerItem[]> => {
+    const key = `${serverId || ''}|${ratingKey}`;
+    const hit = popularTracksCache.get(key);
+    if (hit) return hit;
+    const qs = serverId ? `?server=${encodeURIComponent(serverId)}` : '';
+    const data = await apiFetch(`${PLAYER_API_ROOT}/item/${encodeURIComponent(ratingKey)}/popular-tracks${qs}`) as { tracks?: PlayerItem[] };
+    const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
+    popularTracksCache.set(key, tracks);
+    return tracks;
+};
+
 export const fetchMediaPlayerItem = (ratingKey: string, opts: { core?: boolean; serverId?: string | null } = {}) => {
     const key = `${opts.serverId || ''}|${ratingKey}|${opts.core ? '1' : '0'}`;
     const existing = itemInflight.get(key);
@@ -1651,7 +1686,7 @@ export const stopMediaPlayerTranscode = (
 // ---- Manage (owner / admin): the calls behind the Manage menu ----------------------------------------------
 
 export type ManageArtworkKind = 'poster' | 'art' | 'logo';
-export type ManageArtworkRow = { id: string; thumb: string; provider: string; selected: boolean };
+export type ManageArtworkRow = { id: string; thumb: string; full?: string; provider: string; selected: boolean };
 export type ManageFields = {
     title: string;
     titleSort: string;

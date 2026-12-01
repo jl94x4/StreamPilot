@@ -74,6 +74,254 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.878': [
+        {
+            title: 'Fixes',
+            items: [
+                'Episode and season pages no longer draw the title over the season tabs on lower-density screens (Fire TV Stick)',
+                'Episodes and cast no longer skip one on a single Left / Right press with some remotes',
+                'Opening a movie or show no longer flashes a flat dark screen before the picture appears: the Home picture stays up and the title page fades in over it',
+                'New setting, Home: Plex-style navigation. Moves around the rows like the official Plex app: the poster you are on stays at the left edge while the row slides, and Up and Down take you to the poster each row was last on (the first one on a row you have not visited). Off by default',
+                'The text on the left of Home and title-page pictures reads more clearly: the left-hand fade is slightly stronger where bright artwork ran under the words',
+                'Backing out of a title no longer blinks to an empty screen before Home fades back in: the picture stays up until Home takes over',
+                'Home no longer stays pushed to the right (as if the side menu were open) when the side menu is not on screen',
+                'Going Back to Home from a title page no longer bounces around or lands on the wrong poster: the Watchlist and On Now rows stay put while you are away, so nothing shifts under the remembered spot',
+                'Rewind and fast forward no longer race ahead from a single press on remotes that report presses slowly',
+                'Home no longer blinks and jumps back to the first poster when the rows finish loading while you are moving along them',
+                'Search: Clear history no longer leaves an "a" in the search box',
+                'Long File info is no longer cut off at the bottom; Up and Down scroll it',
+                'Larger profile pictures on Who’s watching, with a ring on the chosen one',
+                'Playlists no longer all show the watched tick',
+                'Backgrounds on Home and title pages no longer smear into streaks at the right-hand edge',
+                'The text over Home and title-page pictures has a shadow in the picture’s own colour instead of black, so bright backdrops no longer look smudged',
+                'Live TV guide: the details at the top and the time bar stay put while you scroll down the channels, and the selected channel stays near the middle',
+                'Collections are ordered by their Plex sort title',
+                'Choosing the subtitle option that is already on no longer restarts the video',
+                'Changing subtitles, audio or quality on a server stream no longer jumps to the wrong time (or saves the wrong resume point)',
+                'What’s New now always has the remote when it opens, even while Home is still loading',
+                'The sign-in screen has its moving poster wall back, with larger text and a centred profile picker whose pictures and names are no longer cut off',
+                'The screensaver now starts on any page after the set idle time, not only on Home',
+                'Screensaver: the soft shading behind the clock, Did you know? and the weather is back, and Settings → Screensaver → Shading (Light, Medium, Dark) works again',
+                'Library pages: a tall title no longer runs up into the library name and tabs, and the library name now lines up with the tabs',
+                'Pop-up boxes (Resume, Exit and others) are a little smaller, with slimmer buttons',
+                'New look for short messages such as Settings saved: the app’s own style, with a tick (or a red mark when something goes wrong)',
+            ],
+        },
+        {
+            title: 'New options',
+            items: [
+                'Continue Watching and Recently Added: choose the series poster or the season poster',
+                'Libraries open on: where you left it, Recommended or Browse; and a default sort for Browse',
+                'Search in: choose which libraries search looks in',
+                'Delete in menus: turn it off so a title cannot be deleted by accident',
+                'Player info chips: hide Direct Play, resolution, codecs and the buffered time on the player',
+                'Who’s on screen: Off, Automatically on pause, or a Button on pause',
+                'Voice search key on the search keyboard',
+                'Subtitles button (CC) on the player controls, next to Settings: one press opens the subtitle list',
+                'Home: the ratings row (Rotten Tomatoes, IMDb, TMDB) now shows under the date line, the same as on title pages',
+            ],
+        },
+    ],
+    '1.0.877': [
+        {
+            title: 'Fixes',
+            items: [
+                'TV screens are now always drawn natively: the Native Home (BETA) switch is gone, and TVs that had it saved as off are switched over',
+                'Fixed slower TV sticks and boxes sometimes starting in the phone layout (very small pages, no side menu, remote not working), especially on the first start after installing',
+            ],
+        },
+    ],
+    '1.0.876': [
+        {
+            title: 'Fixes',
+            items: [
+                'Settings → Logs now records why a TV shows the plain Settings page instead of the native one, to help track down display problems on some devices',
+            ],
+        },
+    ],
+    '1.0.875': [
+        {
+            title: 'Fixes',
+            items: [
+                'Fixed oversized Settings rows, dialogs and other screens running off the edge on devices with an older Android System WebView (such as some NVIDIA Shields)',
+                'Settings → Logs now shows the Android System WebView version under This device',
+            ],
+        },
+    ],
+    '1.0.874': [
+        {
+            title: 'Under the hood',
+            items: [
+                'Leaner app build: unused library code is now stripped out of the Play Store version',
+            ],
+        },
+    ],
+    '1.0.872': [
+        {
+            title: 'Audio enhancements',
+            items: [
+                'New Boost dialog and Normalize loudness switches in Settings → Playback, the same Plex server features as the official apps',
+                'Boost dialog brings speech forward; Normalize loudness evens out very loud scenes (needs the server to have analysed the title, Plex Pass)',
+                'The server does the work, so the stream goes through Plex rather than Direct Play while either is on; the audio is copied when the server can and re-encoded when it has to',
+                'A pill in the player shows "Dialog boost" and/or "Normalized" while the server is applying them',
+            ],
+        },
+        {
+            title: 'Music',
+            items: [
+                'New live Now Playing widget at the top right of every page while music plays: album art, title, artist, progress, Pause and Next',
+                'Music keeps playing as you browse the app; press Up from the top of a page to reach the widget',
+                'Album and artist pages have a stronger fade over the backdrop so the text is easier to read',
+                'Music library page: album rows are square again and no longer overlap the title details above them',
+                'Up from any poster on the top row jumps straight to the Now Playing widget while music plays',
+                'Music no longer appears in Continue Watching',
+                'Less lag while music plays: the widget updates once a second instead of on every playback tick',
+                'Now Playing widget shows the time played and the time left on the track',
+                'Search (TV): the search icon is no longer clipped, and result titles, years and resolutions are a little larger',
+                'Much less lag with the Now Playing widget up: it no longer redraws the whole screen or rescans the page every second, and title pages scroll normally with it showing',
+                'Title pages with music playing: Up now walks back through the page (extras, cast, buttons) before reaching the Now Playing widget, which is always the last stop going Up',
+                'Title pages with music playing no longer break when scrolling (the page stayed scroll-locked by the minimized player); the widget scrolls away with the page, Up from Play reaches it, Down goes back to Play',
+                'Music no longer shows watched ticks, "Watched" labels or progress bars on artists, albums and tracks',
+                'Artist pages show a Known For list of the artist’s 10 most popular tracks above the albums (the same song on several albums is listed once); select one to play it',
+                'Artist and album pages keep the description to a few lines instead of a wall of text',
+                'Track lists on album and artist pages: each track is its own rounded, outlined dark-grey card with larger text',
+                'Artist, album and track pages use a dark grey page instead of near-black',
+                'Starting playback: the loading spinner before the player opens is now the same size and colour as the player’s own, so it no longer jumps from a tiny grey spinner to a big one',
+                'Album and artist pages: tighter spacing between the artist, title, details and description, with a dot between the date and track count',
+                'Genre pills are colour-coded, each genre with its own colour',
+                'Music player: the album now comes in a CD jewel case that swings open, with the booklet in the lid and the disc spinning in the tray while it plays (it winds down when you pause)',
+                'The CD is printed with the artist’s picture (the cover stays in the case lid)',
+                'Music playback no longer shows the Up Next card near the end of a track; it just moves on to the next song',
+                'Lyrics: songs with Plex lyrics show them in time with the music under the CD (switch them off in the player’s Settings)',
+                'Radio: a new Radio button on artist, album and track pages plays a mix of that artist’s best songs and similar artists (Plex’s sonic analysis)',
+                'Vinyl: pick Player → Vinyl in the music player’s Settings for a turntable, with the record sliding out of its sleeve and the tonearm swinging in',
+                'Beat pulse: soft rings pulse around the spinning disc while music plays (switch off in the player’s Settings)',
+                'Crossfade: fade songs into each other over 3 or 6 seconds (music player Settings)',
+                'Album pages: Disc 1 / Disc 2 headings on multi-disc albums, play counts on tracks, and a heart beside each track to love it in Plex',
+                'Music playback no longer shows the "Audio only" message',
+                'Artist pages: born date and age (or when a band formed) with the place, active since, and the artist’s styles and moods as tags (birth and formed dates from MusicBrainz)',
+                'Search: music now has its own rows (Artists, Albums and Songs) with square artwork; picking a song plays it',
+                'Search: Up and Down between result rows are much quicker, Episodes now sit near the bottom, and the focus border matches Home (also on title-page rows)',
+                'Search: People are round photos like the cast on title pages, with the usual placeholder when there is no photo',
+                'Home: rows no longer flash when the app refreshes them in the background (only the posters that changed update, and keep their old picture until the new one is ready)',
+                'Music player: the track number under the artist, and the file’s quality in a pill under the seek bar (for example FLAC 24-bit / 96 kHz · Hi-Res)',
+                'Music player: a heart beside Next loves the playing song in Plex',
+                'Music player: the open sleeve shows another of the album’s pictures when Plex has one',
+                'Artist and album pages: album anniversaries, for example "Camino Palmero turned 25 on July 10"',
+                'Gapless music: the next song is lined up in the player before the current one ends, so albums play straight through with no gap',
+                'Fixed: songs could skip to the next track up to two minutes before they finished',
+                'Native TV pages are now on by default (Settings → Playback diagnostics to turn off)',
+            ],
+        },
+        {
+            title: 'Fixes',
+            items: [
+                'Manage: the clear logo now replaces the title in the header, the first available picture is focused when it opens or you switch tabs, and a picture that would not load falls back to the original file',
+                'Screensaver: the bottom-left clock no longer wraps onto two lines',
+                'Library Browse: the focus border is now the same thickness as on Home',
+                'New Settings → Playback switch, Skip the resume box (off by default): carries straight on from where you left off',
+                'Title pages: cast and actor names, and their character names, are larger on the TV',
+                'Search: movie and episode results show their resolution (for example 4K or 1080p) so you can pick the right copy',
+                'Settings (TV): Down now walks the tab list instead of jumping into the first setting; Right enters the page',
+                'Title pages: the backdrop comes back after you back out of a movie',
+                'Resume, Select version and the other player dialogs are a bit bigger on the TV, with the logo centred',
+                'Home: coming back out of the sidebar keeps checking that a poster has the remote, so focus is not left on nothing on slower TVs',
+            ],
+        },
+    ],
+    '1.0.871': [
+        {
+            title: 'Manage',
+            items: [
+                'Change artwork, Edit metadata, Fix match and Play history have a new, cleaner look: rounded panels, pill tabs, tidier artwork tiles and a Save bar that stays in view',
+                'On the TV they now fill the screen instead of a small box',
+                'On phones they slide up from the bottom as a sheet',
+                'Fixed phones getting stuck after opening Manage, where touching it opened other titles or menus behind it and the menu could not be closed',
+                'Fixed the TV menu giving the remote back to the rows while a dialog opened from it was showing',
+            ],
+        },
+    ],
+    '1.0.870': [
+        {
+            title: 'Dialogs and screensaver',
+            items: [
+                'On the TV, Resume, Select version, Mark season watched and Watch Together are now drawn natively, so they open instantly',
+                'On the TV, the screensaver (slideshow, pan and zoom, gallery, spotlight, poster wall and clock) is now drawn natively, so it runs smoothly and wakes straight away',
+            ],
+        },
+    ],
+    '1.0.869': [
+        {
+            title: 'Dialogs',
+            items: [
+                'On the TV, the "Exit StreamPilot?" and "Still watching?" boxes are now drawn natively, so they open instantly and respond straight away',
+            ],
+        },
+    ],
+    '1.0.868': [
+        {
+            title: 'Sign-in and profiles',
+            items: [
+                'On the TV, the sign-in screen, the link code and "Who’s watching?" (including the PIN pad) are now drawn natively, so they open instantly and respond straight away',
+                'On phones, the sign-in screen now sits higher up the page instead of at the bottom',
+            ],
+        },
+    ],
+    '1.0.867': [
+        {
+            title: 'Loading screen',
+            items: [
+                'The loading screen when the app starts is now drawn natively, so it appears at once and its animation stays smooth while the app loads',
+            ],
+        },
+        {
+            title: 'Directors',
+            items: [
+                'The Home banner and the title page now show "Directed by" the director name (the banner shows it on a line above the cast, the title page next to Top Cast)',
+            ],
+        },
+    ],
+    '1.0.863': [
+        {
+            title: 'Screensaver',
+            items: [
+                'Saving Settings now shows a "Settings saved" message',
+                'Screensaver weather: type your city in Settings if the automatic place is wrong',
+                'Screensaver: the Clock style can now sit in the top left, top right or bottom right, and the weather sits beside it when both are in the same bottom corner (left of a right clock, right of a left clock)',
+                'Screensaver weather has a position setting: bottom right or bottom left',
+                'New Weather option for the TV screensaver: shows the weather where you are in the bottom right, found from your internet connection',
+                'Five looks to choose from in Settings > Screensaver > Weather: Minimal, Glass card, Round badge, Big temperature and a 3-day forecast',
+                'Temperature unit can be Auto, Celsius or Fahrenheit',
+            ],
+        },
+    ],
+    '1.0.861': [
+        {
+            title: 'Title pages',
+            items: [
+                'Fixed a harmless "Preferences.then() is not implemented" error that appeared in Logs on every launch',
+                'Phone: this What\'s New list is much smaller so more of it fits on screen, and its Continue button is a black round button like the rest of the app',
+                'Logs tab: server error pages are shown as plain text, and Save and Discard are hidden on that tab',
+                'New Logs tab in Settings (phone and TV): what each Home load received, failed server requests and errors, with Copy and Clear, for easier troubleshooting',
+                'Phone: Settings tabs are centred and round like the TV ones, and Save now comes before Discard',
+                'Phone: Settings rows, switches and tabs are smaller, and the item menu text is smaller',
+                'Phone: the Change artwork, Edit and Match screens no longer run under the status bar',
+                'Phone: Continue Watching waits longer for a slow server before giving up',
+                'Watch Together: your own profile picture now shows in the room list',
+                'Settings: Save and Discard are now matching round buttons, white when highlighted',
+                'Settings has a new layout: sections on the left, settings on the right, descriptions show when a row is highlighted',
+                'Watch Together: the button now asks whether to host a party or join one, so you no longer need Settings to join',
+                'The description now shows up to five lines instead of three',
+                'New "More details" entry in the item menu shows the full description',
+                'File Info now sits at the bottom of the item menu',
+                'Settings now shows the screen and drawing resolution under the app version, so you can check whether the interface is rendering in 4K',
+                'Seeking forward to the very end of a film or episode now finishes it (and moves on to the next episode) instead of leaving the player stuck on the last second',
+                'Browse: the watched marker on posters is much smaller, and Back from deep in a library now scrolls to the top and the tabs instead of seeming to do nothing',
+                'New app font: Circular Std, the typeface Plex itself uses (Settings > App font)',
+                'The app gold is now Plex yellow (#F7C600) everywhere: buttons, highlights, focus rings and progress bars',
+            ],
+        },
+    ],
     '1.0.845': [
         {
             title: 'Home',
@@ -5997,6 +6245,13 @@ export const ApkWhatsNew: React.FC = () => {
         const timer = window.setInterval(() => {
             if (focusContinue() || attempts-- <= 0) window.clearInterval(timer);
         }, 40);
+        // For as long as it is open: native Home finishing its first load can take the remote back (the page then
+        // still shows Continue focused, but the WebView has lost Android focus and the keys go to the rows behind).
+        const guard = window.setInterval(() => {
+            const inside = !!(document.activeElement as HTMLElement | null)?.closest?.('[data-tv-whats-new="1"]');
+            if (inside && document.hasFocus()) return;
+            void nativeHomeReleaseFocus().then(focusContinue);
+        }, 400);
         const onFocusIn = (event: FocusEvent) => {
             const target = event.target as HTMLElement | null;
             if (target?.closest?.('[data-tv-whats-new="1"]')) return;
@@ -6005,6 +6260,7 @@ export const ApkWhatsNew: React.FC = () => {
         document.addEventListener('focusin', onFocusIn, true);
         return () => {
             window.clearInterval(timer);
+            window.clearInterval(guard);
             document.removeEventListener('focusin', onFocusIn, true);
         };
     }, [open]);
@@ -6034,7 +6290,7 @@ export const ApkWhatsNew: React.FC = () => {
                 className="player-popup-surface relative z-10 flex w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/10 shadow-[0_28px_90px_rgba(0,0,0,0.55)]"
                 style={{ height: 'min(calc(100vh / var(--tv-zoom, 1) - 3rem), 56rem)' }}
             >
-                <div className="shrink-0 px-7 pb-3 pt-7">
+                <div data-wn-head="1" className="shrink-0 px-7 pb-3 pt-7">
                     <div className="mb-4 flex items-center gap-2 text-plex">
                         <Sparkles className="h-5 w-5 shrink-0" />
                         <span className="text-xs font-bold uppercase tracking-[0.2em]">
@@ -6082,7 +6338,7 @@ export const ApkWhatsNew: React.FC = () => {
                         </div>
                     ))}
                 </div>
-                <div className="shrink-0 border-t border-white/10 px-7 py-5">
+                <div data-wn-foot="1" className="shrink-0 border-t border-white/10 px-7 py-5">
                     <button
                         ref={buttonRef}
                         type="button"
@@ -6090,7 +6346,7 @@ export const ApkWhatsNew: React.FC = () => {
                         data-tv-action="1"
                         data-tv-whats-new-primary="1"
                         onClick={dismiss}
-                        className="flex w-full min-h-[3.25rem] items-center justify-center rounded-2xl bg-plex px-5 py-3.5 text-base font-bold text-white outline-none"
+                        className="flex w-full min-h-[3.25rem] items-center justify-center rounded-full border border-white/15 bg-[#1c1e24] px-5 py-3.5 text-base font-bold text-white outline-none transition-colors hover:border-white hover:bg-white hover:text-[#111] focus:border-white focus:bg-white focus:text-[#111] focus-visible:border-white focus-visible:bg-white focus-visible:text-[#111]"
                     >
                         {t('mediaPlayerPage.apkWhatsNewContinue')}
                     </button>

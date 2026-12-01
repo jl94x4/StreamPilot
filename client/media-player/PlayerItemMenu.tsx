@@ -4,6 +4,7 @@ import { askConfirm } from '../shared/confirm';
 import { createPortal } from 'react-dom';
 import {
     Activity,
+    AlignLeft,
     Bookmark,
     BookmarkCheck,
     Captions,
@@ -64,7 +65,9 @@ import { PLAYER_SCROLL_ID } from './paths';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 import { PlayerClearLogo } from './PlayerClearLogo';
 import { PlayerFileInfo } from './PlayerFileInfo';
+import { PlayerMoreDetails } from './PlayerMoreDetails';
 import { PlayerManageDialog } from './PlayerManageDialog';
+import { portalShield } from './portalShield';
 import type { ManageView } from './PlayerManageDialog';
 import { PlayerSeasonWatchDialog } from './PlayerSeasonWatchDialog';
 import { noteFinishedPlayback, playerHasSeveralServers, playerServerNameFor, readPlayerItemCache } from './playerMemory';
@@ -123,7 +126,7 @@ const MENU_MAX_WIDTH = 420;
 
 const rowClass = 'flex w-full items-center gap-3.5 px-4 py-3 text-left text-[1.02rem] font-semibold tracking-tight text-white/95 hover:bg-white/[0.06] disabled:opacity-50';
 const compactRowClass = 'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left font-semibold hover:bg-white/10 disabled:opacity-50';
-const mobileRowClass = 'flex w-full items-center gap-5 px-6 py-[0.95rem] text-left text-[1.05rem] font-medium text-white active:bg-white/[0.08] disabled:opacity-50';
+const mobileRowClass = 'flex w-full items-center gap-4 px-5 py-3 text-left text-[0.92rem] font-medium text-white active:bg-white/[0.08] disabled:opacity-50';
 
 const isPhonePosterUi = () => {
     if (typeof window === 'undefined') return false;
@@ -188,6 +191,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     const [newCollectionName, setNewCollectionName] = useState('');
     const [fileInfoItem, setFileInfoItem] = useState<PlayerItem | null>(null);
     const [fileInfoLoading, setFileInfoLoading] = useState(false);
+    const [moreDetailsOpen, setMoreDetailsOpen] = useState(false);
     const [manageView, setManageView] = useState<ManageView | null>(null);
     const [trackPicker, setTrackPicker] = useState<'audio' | 'subtitles' | null>(null);
     const [seasonWatchOpen, setSeasonWatchOpen] = useState(false);
@@ -397,7 +401,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     const iconClass = useContextSheet
         ? 'h-[1.15rem] w-[1.15rem] shrink-0 opacity-90'
         : useMobileModal
-            ? 'h-6 w-6 shrink-0'
+            ? 'h-5 w-5 shrink-0'
             : 'h-4 w-4 shrink-0 opacity-80';
 
     useEffect(() => {
@@ -1165,17 +1169,26 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                     {t('mediaPlayerPage.selectSubtitles')}
                 </TvButton>
             ) : null}
-            {canFileInfo ? (
+            {String(item.summary || '').trim() ? (
                 <TvButton
                     type="button"
                     role="menuitem"
                     data-tv-item="1"
                     data-tv-menu-item="1"
                     className={itemClass}
-                    onClick={openFileInfo}
+                    onClick={() => {
+                        setOpen(false);
+                        setMode('main');
+                        try {
+                            delete document.documentElement.dataset.tvMenuOpen;
+                        } catch {
+                            /* ignore */
+                        }
+                        setMoreDetailsOpen(true);
+                    }}
                 >
-                    <Info className={iconClass} />
-                    {t('mediaPlayerPage.fileInfo')}
+                    <AlignLeft className={iconClass} />
+                    {t('mediaPlayerPage.moreDetails')}
                 </TvButton>
             ) : null}
             {canRefreshMetadata ? (
@@ -1380,6 +1393,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                             {t('mediaPlayerPage.download')}
                         </TvButton>
                     ) : null}
+                    {readPlayerSettings().allowMenuDelete ? (
                     <TvButton
                         type="button"
                         role="menuitem"
@@ -1401,7 +1415,21 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                         <Trash2 className={iconClass} />
                         {t('mediaPlayerPage.delete')}
                     </TvButton>
+                    ) : null}
                 </>
+            ) : null}
+            {canFileInfo ? (
+                <TvButton
+                    type="button"
+                    role="menuitem"
+                    data-tv-item="1"
+                    data-tv-menu-item="1"
+                    className={itemClass}
+                    onClick={openFileInfo}
+                >
+                    <Info className={iconClass} />
+                    {t('mediaPlayerPage.fileInfo')}
+                </TvButton>
             ) : null}
         </>
     ) : mode === 'manage' ? (
@@ -1828,6 +1856,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                 {variant === 'toolbar' ? <span className="media-details-action-label">{t('mediaPlayerPage.actionMore')}</span> : null}
             </TvButton>
             {menu}
+            {moreDetailsOpen ? <PlayerMoreDetails item={item} onClose={() => setMoreDetailsOpen(false)} /> : null}
             {manageView ? (
                 <PlayerManageDialog
                     item={item}
@@ -1851,6 +1880,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                     role="dialog"
                     aria-modal="true"
                     data-tv-track-dialog="1"
+                    {...portalShield}
                 >
                     <div className="player-popup-surface flex max-h-[min(78vh,44rem)] w-full max-w-lg flex-col rounded-2xl border border-white/10 p-5 shadow-2xl">
                         <p className="shrink-0 text-xs font-black uppercase tracking-widest text-muted">

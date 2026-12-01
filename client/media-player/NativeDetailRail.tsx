@@ -9,10 +9,11 @@ import {
     nativeRailInjectKey,
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
-import { answerNativeVertical, mirrorNativeCardFocus, nativeVerticalActive } from '../plex-client/useTvRemote';
+import { answerNativeVertical, mirrorNativeCardFocus, nativeVerticalActive, recheckTwinFocus } from '../plex-client/useTvRemote';
 import { PLAYER_SCROLL_ID } from './paths';
 
 import { nativeOverlayOpen, watchNativeMenuFlag } from './nativeOverlay';
+import { nativeRectVw, rectZoomFix } from '../shared/ui';
 /**
  * Cast / guest-star / related rails of a TV details page, drawn by NativeDetailRail at the web rail's rect.
  * The web rail stays in the page (invisible, laid out, focusable) so Up / Down navigation, the held menu and the
@@ -77,7 +78,7 @@ const num = (value: string | null | undefined, fallback: number) => {
     return Number.isFinite(n) ? n : fallback;
 };
 
-const zoomOf = () => num(getComputedStyle(document.documentElement).zoom, 1) || 1;
+const zoomOf = () => (num(getComputedStyle(document.documentElement).zoom, 1) || 1) * rectZoomFix();
 
 const scrollerOf = (entry: Entry): HTMLElement | null => {
     const id = entry.rowId.replace(/["\\]/g, '\\$&');
@@ -206,7 +207,7 @@ const syncRect = (entry: Entry) => {
     const sig = `${r.left}|${r.top}|${r.width}|${r.height}`;
     if (sig !== entry.rectSig) {
         entry.rectSig = sig;
-        nativeDetailRailRect(entry.railId, r.left, r.top, r.width, r.height, window.innerWidth);
+        nativeDetailRailRect(entry.railId, r.left, r.top, r.width, r.height, nativeRectVw());
     }
     if (entry.reshown) {
         entry.reshown = false;
@@ -363,10 +364,14 @@ const install = () => {
             void nativeHomeReleaseFocus().then(() => window.setTimeout(() => handoff(data), 60));
     });
     // Web focus landed on a hidden card (Down from the buttons, the sidebar closing, the page opening): native takes over.
-    const onFocusIn = (event: FocusEvent) => {
+    const onFocusIn = (event: FocusEvent): void => {
         const target = event.target as HTMLElement | null;
         const owner = target?.closest?.<HTMLElement>('[data-native-rail]');
-        if (!owner || Date.now() < handoffUntil || nativeVerticalActive()) return;
+        if (!owner) return;
+        if (Date.now() < handoffUntil || nativeVerticalActive()) {
+            recheckTwinFocus(target, handoffUntil, onFocusIn);
+            return;
+        }
         if (document.querySelector(OVERLAY) || navOpen()) return;
         const holder = target?.closest<HTMLElement>('[data-tv-key]');
         const key = holder?.getAttribute('data-tv-key') || '';

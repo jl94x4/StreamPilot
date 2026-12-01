@@ -85,6 +85,48 @@ final class NativeChromeView extends FrameLayout {
         float spacing;
     }
 
+    /** One button of the now-playing widget (music playing while you browse): the card, pause / play, next. */
+    private static final class NpItem {
+        String key = "";
+        String name = "";
+        float x;
+        float y;
+        float w;
+        float h;
+    }
+
+    private final List<NpItem> npItems = new ArrayList<>();
+    private boolean npOn;
+    private String npTitle = "";
+    private String npArtist = "";
+    private String npElapsed = "";
+    private String npLeft = "";
+    private boolean npPaused;
+    private float npProgress;
+    private long npPosMs;
+    private long npDurMs;
+    private long npStamp;
+    private float npTitleSize = 14f;
+    private float npArtistSize = 12f;
+    private float npAx;
+    private float npAy;
+    private float npAw;
+    private Bitmap npBmp;
+    private String npBmpUrl = "";
+    /** Index into npItems while the widget holds the remote, else -1. */
+    private int npFocus = -1;
+    private int npDirtyL, npDirtyT, npDirtyR, npDirtyB;
+    private final Runnable npTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!npOn || npPaused || hidden || getVisibility() != VISIBLE) return;
+            // Only the widget's own strip is redrawn: invalidating the whole chrome every tick made TVs lag.
+            if (npDirtyR > npDirtyL) body.invalidate(npDirtyL, npDirtyT, npDirtyR, npDirtyB);
+            else body.invalidate();
+            handler.postDelayed(this, 250);
+        }
+    };
+
     private final NativeEpisodeRail.Listener listener;
     private final NativeHomeImages images;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -123,7 +165,7 @@ final class NativeChromeView extends FrameLayout {
     private int clkColor = Color.WHITE;
     private boolean hidden;
     private boolean dimmed;
-    private int accent = Color.rgb(245, 158, 11);
+    private int accent = Color.rgb(247, 198, 0);
     private int focusIdx = -1;
     private String notifyKey = "";
     private boolean handedOff;
@@ -232,12 +274,84 @@ final class NativeChromeView extends FrameLayout {
             clkBg = clk.optInt("bg", 0);
             clkColor = clk.optInt("c", Color.WHITE);
         }
+        parseNp(root.optJSONObject("np"));
         if (held != null) {
-            int at = indexOf(held);
-            focusIdx = at >= 0 ? at : firstFocusable();
+            if (held.startsWith("np|")) {
+                int at = npIndexOf(held);
+                npFocus = at;
+                if (at < 0) {
+                    focusIdx = firstFocusable();
+                    handedOff = false;
+                }
+            } else {
+                int at = indexOf(held);
+                focusIdx = at >= 0 ? at : firstFocusable();
+            }
         }
         updateVisibility();
         body.invalidate();
+        handler.removeCallbacks(npTick);
+        if (npOn && !npPaused) handler.postDelayed(npTick, 250);
+    }
+
+    private void parseNp(JSONObject np) {
+        npItems.clear();
+        npOn = np != null;
+        if (np == null) {
+            npFocus = -1;
+            return;
+        }
+        npTitle = np.optString("title");
+        npArtist = np.optString("artist");
+        npElapsed = np.optString("el");
+        npLeft = np.optString("rm");
+        npPaused = np.optBoolean("paused", false);
+        npProgress = (float) np.optDouble("progress", 0);
+        npPosMs = np.optLong("pos", 0);
+        npDurMs = np.optLong("dur", 0);
+        npStamp = android.os.SystemClock.uptimeMillis();
+        npTitleSize = (float) np.optDouble("ts", 14);
+        npArtistSize = (float) np.optDouble("as", 12);
+        npAx = (float) np.optDouble("ax", 0);
+        npAy = (float) np.optDouble("ay", 0);
+        npAw = (float) np.optDouble("aw", 0);
+        JSONArray arr = np.optJSONArray("items");
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                NpItem it = new NpItem();
+                it.key = o.optString("k");
+                it.name = o.optString("n");
+                it.x = (float) o.optDouble("x");
+                it.y = (float) o.optDouble("y");
+                it.w = (float) o.optDouble("w");
+                it.h = (float) o.optDouble("h");
+                npItems.add(it);
+            }
+        }
+        if (npFocus >= npItems.size()) npFocus = npItems.isEmpty() ? -1 : 0;
+        String art = np.optString("art");
+        if (!art.equals(npBmpUrl)) {
+            npBmpUrl = art;
+            npBmp = null;
+            if (!art.isEmpty()) {
+                final String want = art;
+                int px = Math.max(64, Math.round(npAw * k * 2));
+                images.get(art, px, px, bmp -> {
+                    if (bmp == null || !want.equals(npBmpUrl)) return;
+                    npBmp = bmp;
+                    body.invalidate();
+                });
+            }
+        }
+    }
+
+    private int npIndexOf(String key) {
+        if (key == null) return -1;
+        String kk = key.startsWith(PREFIX) ? key.substring(PREFIX.length()) : key;
+        for (int i = 0; i < npItems.size(); i++) if (npItems.get(i).key.equals(kk)) return i;
+        return -1;
     }
 
     private Item parseItem(JSONObject o) {
@@ -313,12 +427,14 @@ final class NativeChromeView extends FrameLayout {
     }
 
     private String focusedKey() {
-        if (!body.isFocused() || focusIdx < 0 || focusIdx >= items.size()) return null;
+        if (!body.isFocused()) return null;
+        if (npFocus >= 0 && npFocus < npItems.size()) return npItems.get(npFocus).key;
+        if (focusIdx < 0 || focusIdx >= items.size()) return null;
         return items.get(focusIdx).key;
     }
 
     boolean hasKey(String key) {
-        return key != null && key.startsWith(PREFIX) && indexOf(key) >= 0;
+        return key != null && key.startsWith(PREFIX) && (indexOf(key) >= 0 || npIndexOf(key) >= 0);
     }
 
     boolean hasFocusInside() {
@@ -326,7 +442,7 @@ final class NativeChromeView extends FrameLayout {
     }
 
     private void updateVisibility() {
-        boolean any = !hidden && (navOn || clockOn);
+        boolean any = !hidden && (navOn || clockOn || npOn);
         int want = any ? VISIBLE : GONE;
         if (getVisibility() != want) setVisibility(want);
         setAlpha(dimmed ? 0.3f : 1f);
@@ -343,6 +459,10 @@ final class NativeChromeView extends FrameLayout {
         navOn = false;
         clockOn = false;
         focusIdx = -1;
+        npFocus = -1;
+        npOn = false;
+        npItems.clear();
+        handler.removeCallbacks(npTick);
         setVisibility(GONE);
     }
 
@@ -353,8 +473,19 @@ final class NativeChromeView extends FrameLayout {
     }
 
     void focusKey(String key) {
-        if (items.isEmpty()) return;
+        if (items.isEmpty() && npItems.isEmpty()) return;
         if (android.os.SystemClock.uptimeMillis() - handoffAt < 300) return;
+        int np = npIndexOf(key);
+        if (np >= 0) {
+            handedOff = false;
+            npFocus = np;
+            allowFocus(true);
+            body.requestFocus();
+            body.invalidate();
+            scheduleNotify();
+            return;
+        }
+        npFocus = -1;
         int at = indexOf(key);
         if (at < 0 || !items.get(at).focusable) at = firstFocusable();
         if (at < 0) return;
@@ -389,6 +520,7 @@ final class NativeChromeView extends FrameLayout {
         boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         boolean menu = code == KeyEvent.KEYCODE_MENU;
         if (!(left || right || up || down || ok || menu)) return false;
+        if (npFocus >= 0 && npFocus < npItems.size()) return handleNpKey(event, left, right, down, ok);
         if (focusIdx < 0 || focusIdx >= items.size()) return true;
         if (menu) {
             // The remote's Menu key: same as holding OK (library options for a library row).
@@ -437,6 +569,40 @@ final class NativeChromeView extends FrameLayout {
             focusIdx = i;
             body.invalidate();
             scheduleNotify();
+        }
+        return true;
+    }
+
+    /** The remote is on the now-playing widget: Left / Right walk its buttons, OK acts, Down returns to the page. */
+    private boolean handleNpKey(KeyEvent event, boolean left, boolean right, boolean down, boolean ok) {
+        NpItem cur = npItems.get(npFocus);
+        if (ok) {
+            if (event.getAction() == KeyEvent.ACTION_UP && event.getRepeatCount() == 0) listener.onOpen(PREFIX + cur.key);
+            return true;
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP) return true;
+        long now = event.getEventTime();
+        if (now - lastActivityAt > 250) {
+            lastActivityAt = now;
+            listener.onActivity();
+        }
+        if (left || right) {
+            int to = npFocus + (left ? -1 : 1);
+            if (to >= 0 && to < npItems.size()) {
+                npFocus = to;
+                body.invalidate();
+                scheduleNotify();
+            }
+            return true;
+        }
+        if (down && event.getRepeatCount() == 0) {
+            handedOff = true;
+            handoffAt = android.os.SystemClock.uptimeMillis();
+            listener.onHandoff("down", PREFIX + cur.key);
+            npFocus = -1;
+            allowFocus(false);
+            handler.removeCallbacks(notifyFocus);
+            body.invalidate();
         }
         return true;
     }
@@ -500,6 +666,7 @@ final class NativeChromeView extends FrameLayout {
         protected void onDraw(Canvas c) {
             if (hidden) return;
             if (clockOn) drawClock(c);
+            if (npOn) drawNp(c);
             if (!navOn) return;
             boolean held = isFocused();
             // Panel.
@@ -597,6 +764,160 @@ final class NativeChromeView extends FrameLayout {
             paint.setColor(Color.argb(focus ? 60 : 51, focus ? 0 : 255, focus ? 0 : 255, focus ? 0 : 255));
             c.drawCircle(cx, cy, d / 2f, paint);
             paint.setStyle(Paint.Style.FILL);
+        }
+
+        private void drawNp(Canvas c) {
+            NpItem card = null;
+            for (NpItem it : npItems) if ("open".equals(it.name)) card = it;
+            if (card == null) return;
+            boolean held = isFocused();
+            int ink = Color.rgb(17, 17, 20);
+            int pill = Color.argb(117, 0, 0, 0);
+            for (int i = 0; i < npItems.size(); i++) {
+                NpItem it = npItems.get(i);
+                boolean focus = held && i == npFocus;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(focus ? Color.WHITE : pill);
+                box.set(it.x * k, it.y * k, (it.x + it.w) * k, (it.y + it.h) * k);
+                float r = Math.min(it.w, it.h) / 2f * k;
+                c.drawRoundRect(box, r, r, paint);
+                if (!"open".equals(it.name)) {
+                    drawNpIcon(c, it, focus ? ink : Color.WHITE);
+                }
+            }
+            {
+                float l = Float.MAX_VALUE, t0 = Float.MAX_VALUE, r = 0, bt = 0;
+                for (NpItem q : npItems) {
+                    l = Math.min(l, q.x); t0 = Math.min(t0, q.y); r = Math.max(r, q.x + q.w); bt = Math.max(bt, q.y + q.h);
+                }
+                if (r > l) {
+                    npDirtyL = (int) ((l - 12) * k); npDirtyT = (int) ((t0 - 12) * k);
+                    npDirtyR = (int) ((r + 12) * k); npDirtyB = (int) ((bt + 12) * k);
+                }
+            }
+            boolean cardFocus = held && npFocus >= 0 && npFocus < npItems.size() && "open".equals(npItems.get(npFocus).name);
+            // Art.
+            float acx = (npAx + npAw / 2f) * k;
+            float acy = (npAy + npAw / 2f) * k;
+            float ad = npAw * k;
+            paint.setStyle(Paint.Style.FILL);
+            if (npBmp != null && ad > 0) {
+                BitmapShader sh = new BitmapShader(npBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                matrix.reset();
+                float sc = ad / Math.min(npBmp.getWidth(), npBmp.getHeight());
+                matrix.setScale(sc, sc);
+                matrix.postTranslate(acx - npBmp.getWidth() * sc / 2f, acy - npBmp.getHeight() * sc / 2f);
+                sh.setLocalMatrix(matrix);
+                paint.setShader(sh);
+                c.drawCircle(acx, acy, ad / 2f, paint);
+                paint.setShader(null);
+            } else if (ad > 0) {
+                paint.setColor(Color.argb(40, 255, 255, 255));
+                c.drawCircle(acx, acy, ad / 2f, paint);
+            }
+            // Titles.
+            float textX = (npAx + npAw + npAw * 0.26f) * k;
+            float rightPad = card.h * 1.0f * k;
+            float maxW = (card.x + card.w) * k - textX - rightPad;
+            int titleCol = cardFocus ? ink : Color.WHITE;
+            int artistCol = cardFocus ? Color.argb(170, 17, 17, 20) : Color.argb(173, 255, 255, 255);
+            float cy1 = (card.y + card.h * 0.37f) * k;
+            float cy2 = (card.y + card.h * 0.66f) * k;
+            if (maxW > 0) {
+                text(c, npTitle, textX, cy1, npTitleSize, 700, titleCol, 0f, maxW, false);
+                if (!npArtist.isEmpty()) text(c, npArtist, textX, cy2, npArtistSize, 500, artistCol, 0f, maxW, false);
+            }
+            // Equalizer: three bars that dance while the music plays and rest low when paused.
+            float eqW = card.h * 0.34f * k;
+            float eqX = (card.x + card.w) * k - card.h * 0.52f * k - eqW / 2f;
+            float eqBase = (card.y + card.h * 0.66f) * k;
+            float barW = eqW / 5f;
+            long t = android.os.SystemClock.uptimeMillis();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(cardFocus ? ink : accent);
+            for (int b = 0; b < 3; b++) {
+                float phase = (float) (Math.sin(t / (210.0 + b * 70.0) + b * 1.7) * 0.5 + 0.5);
+                float frac = npPaused ? 0.22f : 0.25f + 0.75f * phase;
+                float bh = card.h * 0.34f * k * frac;
+                float bx = eqX + b * barW * 2f;
+                box.set(bx, eqBase - bh, bx + barW, eqBase);
+                c.drawRoundRect(box, barW / 2f, barW / 2f, paint);
+            }
+            // Progress.
+            float p = Math.max(0f, Math.min(1f, npProgress / 100f));
+            float py = (card.y + card.h) * k - card.h * 0.14f * k;
+            float px0 = textX;
+            float px1 = (card.x + card.w) * k - card.h * 0.5f * k;
+            float ph = Math.max(2f, card.h * 0.045f * k);
+            // Playing time is worked out here between the page's updates (it only reports every few seconds).
+            if (npDurMs > 0) {
+                long pos = npPosMs;
+                if (!npPaused) pos += android.os.SystemClock.uptimeMillis() - npStamp;
+                pos = Math.max(0, Math.min(npDurMs, pos));
+                p = pos / (float) npDurMs;
+                npElapsed = clockText(pos);
+                npLeft = "-" + clockText(npDurMs - pos);
+            }
+            // Time played and time left, either end of the bar.
+            if (!npElapsed.isEmpty() && !npLeft.isEmpty()) {
+                float ts = npArtistSize * 0.82f;
+                int tcol = cardFocus ? Color.argb(190, 17, 17, 20) : Color.argb(190, 255, 255, 255);
+                tp.setTypeface(NativeHomeView.font(getContext(), 600));
+                tp.setTextSize(ts * k);
+                float gapPx = card.h * 0.07f * k;
+                float lw = tp.measureText(npLeft);
+                float ew = tp.measureText(npElapsed);
+                text(c, npElapsed, px0, py, ts, 600, tcol, 0f, 0f, false);
+                text(c, npLeft, px1 - lw, py, ts, 600, tcol, 0f, 0f, false);
+                px0 += ew + gapPx;
+                px1 -= lw + gapPx;
+            }
+            if (px1 > px0) {
+                paint.setColor(cardFocus ? Color.argb(50, 0, 0, 0) : Color.argb(46, 255, 255, 255));
+                box.set(px0, py - ph / 2f, px1, py + ph / 2f);
+                c.drawRoundRect(box, ph / 2f, ph / 2f, paint);
+                if (p > 0f) {
+                    paint.setColor(cardFocus ? ink : accent);
+                    box.set(px0, py - ph / 2f, px0 + (px1 - px0) * p, py + ph / 2f);
+                    c.drawRoundRect(box, ph / 2f, ph / 2f, paint);
+                }
+            }
+        }
+
+        private String clockText(long ms) {
+            long total = Math.max(0, ms / 1000);
+            return (total / 60) + ":" + (total % 60 < 10 ? "0" : "") + (total % 60);
+        }
+
+        private void drawNpIcon(Canvas c, NpItem it, int color) {
+            float cx = (it.x + it.w / 2f) * k;
+            float cy = (it.y + it.h / 2f) * k;
+            float u = Math.min(it.w, it.h) * k * 0.15f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+            scaled.reset();
+            if ("pause".equals(it.name)) {
+                if (npPaused) {
+                    scaled.moveTo(cx - u * 0.9f, cy - u * 1.3f);
+                    scaled.lineTo(cx + u * 1.5f, cy);
+                    scaled.lineTo(cx - u * 0.9f, cy + u * 1.3f);
+                    scaled.close();
+                    c.drawPath(scaled, paint);
+                } else {
+                    box.set(cx - u * 1.1f, cy - u * 1.3f, cx - u * 0.3f, cy + u * 1.3f);
+                    c.drawRoundRect(box, u * 0.2f, u * 0.2f, paint);
+                    box.set(cx + u * 0.3f, cy - u * 1.3f, cx + u * 1.1f, cy + u * 1.3f);
+                    c.drawRoundRect(box, u * 0.2f, u * 0.2f, paint);
+                }
+            } else {
+                scaled.moveTo(cx - u * 1.2f, cy - u * 1.2f);
+                scaled.lineTo(cx + u * 0.5f, cy);
+                scaled.lineTo(cx - u * 1.2f, cy + u * 1.2f);
+                scaled.close();
+                c.drawPath(scaled, paint);
+                box.set(cx + u * 0.7f, cy - u * 1.2f, cx + u * 1.3f, cy + u * 1.2f);
+                c.drawRoundRect(box, u * 0.15f, u * 0.15f, paint);
+            }
         }
 
         private void drawClock(Canvas c) {

@@ -357,6 +357,8 @@ export const OverviewSummary: React.FC<{ text: string }> = ({ text }) => {
         <div className="media-overview-summary flex flex-col gap-2">
             <p
                 className={`text-sm sm:text-base lg:text-[17px] text-text leading-relaxed ${tvShell ? 'media-overview-summary-full' : (long && !open ? (phone ? 'line-clamp-3' : 'line-clamp-5') : '')}`}
+                // TV: reserve one line per ~80 characters (up to five) so the native text never runs into the Watch row.
+                style={tvShell ? { minHeight: `${Math.min(5, Math.max(1, Math.ceil(text.length / 80))) * 1.45 * 1.1333}rem` } : undefined}
                 onClick={phone && long ? () => setOpen((prev) => !prev) : undefined}
             >
                 {text}
@@ -374,6 +376,33 @@ export const OverviewSummary: React.FC<{ text: string }> = ({ text }) => {
     );
 };
 
+/** A colour per genre (hue): well-known genres get a fitting one, anything else a stable hue from its name. */
+const GENRE_HUES: Array<[RegExp, number]> = [
+    [/horror|thriller|suspense/i, 0],
+    [/action|adventure|war/i, 22],
+    [/comedy|family|kids|children/i, 45],
+    [/animation|anime|fantasy/i, 285],
+    [/sci-?fi|science/i, 195],
+    [/drama/i, 215],
+    [/romance|love/i, 335],
+    [/crime|mystery|noir/i, 260],
+    [/documentary|history|biography|news/i, 150],
+    [/western/i, 30],
+    [/music|musical|pop|rock|dance|electronic/i, 300],
+    [/rap|hip.?hop|r&b|soul|funk/i, 40],
+    [/jazz|blues|classical|country|folk/i, 175],
+    [/metal|punk|alternative|indie|grunge/i, 350],
+    [/reality|game show|talk/i, 95],
+    [/sport/i, 120],
+];
+export const genreHue = (genre: string) => {
+    const hit = GENRE_HUES.find(([re]) => re.test(genre));
+    if (hit) return hit[1];
+    let hash = 0;
+    for (let i = 0; i < genre.length; i += 1) hash = (hash * 31 + genre.charCodeAt(i)) >>> 0;
+    return hash % 360;
+};
+
 export const OverviewGenres: React.FC<{ genres: string[] }> = ({ genres }) => {
     if (!genres.length) return null;
     return (
@@ -381,7 +410,8 @@ export const OverviewGenres: React.FC<{ genres: string[] }> = ({ genres }) => {
             {genres.map((genre) => (
                 <span
                     key={genre}
-                    className="px-2.5 py-1 rounded-lg bg-white/5 border border-border text-xs font-semibold text-muted"
+                    className="player-genre-pill px-2.5 py-1 rounded-lg bg-white/5 border border-border text-xs font-semibold text-muted"
+                    style={{ ['--genre-h' as string]: String(genreHue(genre)) } as React.CSSProperties}
                 >
                     {genre}
                 </span>

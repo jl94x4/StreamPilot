@@ -7,6 +7,7 @@ import { isLivePosterArtUrl } from '../../lib/media-player/liveTv.js';
 import { isLanHttpImage, loadLanImage } from './lanImage';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import type { PlayerItem, PlayerPlayOptions } from './types';
+import { PLAYER_SCROLL_ID } from './paths';
 
 type GuideRow = {
     channel: {
@@ -442,6 +443,31 @@ export const PlayerLiveTv: React.FC<{
         el.scrollLeft = Math.max(0, line.offsetLeft - corner.offsetWidth - 16);
     }, [rows.length, tab, nowPct]);
 
+    // TV guide: the page stays put (details panel and time ruler pinned) and only the channel rows scroll,
+    // keeping the selected row about the middle of the rows that show. Moving down used to scroll the whole
+    // page, so the details panel ran off the top.
+    const rowsRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const rowsEl = rowsRef.current;
+        if (!rowsEl || !isTvShell || tab !== 'guide') return;
+        const centre = (target: HTMLElement | null) => {
+            const row = target?.closest<HTMLElement>('.smp-live-row');
+            if (!row || row.parentElement !== rowsEl) return;
+            const next = row.offsetTop - (rowsEl.clientHeight - row.offsetHeight) / 2;
+            rowsEl.scrollTop = Math.max(0, Math.min(rowsEl.scrollHeight - rowsEl.clientHeight, next));
+            const page = document.getElementById(PLAYER_SCROLL_ID);
+            if (page && page.scrollTop !== 0) page.scrollTop = 0;
+        };
+        const onFocusIn = (event: FocusEvent) => {
+            const target = event.target as HTMLElement | null;
+            centre(target);
+            // The remote's own scrolling runs after focus: settle once more on the next frame.
+            window.requestAnimationFrame(() => centre(target));
+        };
+        rowsEl.addEventListener('focusin', onFocusIn);
+        return () => rowsEl.removeEventListener('focusin', onFocusIn);
+    }, [isTvShell, tab, rows.length]);
+
     const openAiring = (airing: PlayerItem, row?: GuideRow) => setSheet({
         ...airing,
         liveChannelId: airing.liveChannelId || row?.channel.id,
@@ -493,7 +519,7 @@ export const PlayerLiveTv: React.FC<{
         : 0;
 
     return (
-        <div className="smp-live" data-tv-live="1">
+        <div className={`smp-live${isTvShell && tab === 'guide' ? ' is-guide-tv' : ''}`} data-tv-live="1">
             <div data-tv-page-top="1" className="h-0 w-full" aria-hidden />
             <header className="smp-live-head">
                 <div className="min-w-0">
@@ -608,7 +634,7 @@ export const PlayerLiveTv: React.FC<{
                             ))}
                         </div>
                     </div>
-                    <div className="smp-live-rows">
+                    <div className="smp-live-rows" ref={rowsRef}>
                         {nowPct != null ? (
                             <div className="smp-live-nowline" style={{ ['--now' as string]: `${nowPct}` } as React.CSSProperties} aria-hidden />
                         ) : null}

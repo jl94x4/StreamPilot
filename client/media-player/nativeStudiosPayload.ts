@@ -2,6 +2,7 @@ import { nativeAbsoluteUrl } from './nativeHomePayload';
 import { plexImageUrl } from './playerUtils';
 import { TILE_TINTS } from './PlayerStudioTiles';
 import type { PlayerStudioBrowseCard } from './types';
+import { nativeRectVw, rectZoomFix } from '../shared/ui';
 
 export type StudioSection = {
     /** Prefix of the web tiles' data-tv-key (`${prefix}-${card.key}`). */
@@ -22,7 +23,7 @@ export const measureStudiosLayout = (): { layout: Record<string, unknown>; vw: n
     if (typeof document === 'undefined') return null;
     const sections = Array.from(document.querySelectorAll<HTMLElement>('.player-library-studios [data-tv-row="1"]'));
     if (!sections.length) return null;
-    const zoom = num(getComputedStyle(document.documentElement).zoom, 1) || 1;
+    const zoom = (num(getComputedStyle(document.documentElement).zoom, 1) || 1) * rectZoomFix();
     const grid0 = sections[0].querySelector<HTMLElement>('.player-studio-tiles');
     const tiles = grid0 ? Array.from(grid0.querySelectorAll<HTMLElement>('.player-studio-tile')) : [];
     const head0 = sections[0].querySelector<HTMLElement>('[data-tv-studio-head="1"]');
@@ -51,7 +52,7 @@ export const measureStudiosLayout = (): { layout: Record<string, unknown>; vw: n
     const rootFont = num(getComputedStyle(document.documentElement).fontSize, 16);
     const textScale = num(getComputedStyle(document.documentElement).getPropertyValue('--tv-text-scale'), 1) || 1;
     return {
-        vw: window.innerWidth,
+        vw: nativeRectVw(),
         layout: {
             cols,
             cardW,

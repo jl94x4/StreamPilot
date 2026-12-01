@@ -1830,6 +1830,35 @@ html[data-tv="1"] .smp-live-tabs button:focus {
 .smp-live-rows {
   position: relative;
 }
+/* TV guide: the page is exactly one screen tall, so it never scrolls. The details panel, tabs and time ruler stay
+   put and only the channel rows scroll (the page keeps the selected row near their middle). */
+html[data-tv="1"] .smp-live.is-guide-tv {
+  height: calc(100vh / var(--tv-zoom, 1) - 3rem);
+  padding-bottom: 0;
+  overflow: hidden;
+}
+html[data-tv="1"] .smp-live.is-guide-tv > :not(.smp-live-guide) {
+  flex-shrink: 0;
+}
+html[data-tv="1"] .smp-live.is-guide-tv .smp-live-guide {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+html[data-tv="1"] .smp-live.is-guide-tv .smp-live-ruler {
+  flex: none;
+}
+html[data-tv="1"] .smp-live.is-guide-tv .smp-live-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+html[data-tv="1"] .smp-live.is-guide-tv .smp-live-rows::-webkit-scrollbar {
+  display: none;
+}
 .smp-live-nowline {
   position: absolute;
   top: 0;
@@ -3327,6 +3356,15 @@ html[data-tv="1"] [data-tv-kind="movie"] .media-overview-summary p {
   max-height: none !important;
   white-space: normal !important;
 }
+/* Up to five lines; the page reserves exactly what the native text will use. */
+html[data-tv="1"] [data-tv-kind="show"] .media-overview-summary p,
+html[data-tv="1"] [data-tv-kind="movie"] .media-overview-summary p {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 5 !important;
+  line-clamp: 5 !important;
+  overflow: hidden !important;
+}
 html[data-tv="1"] [data-tv-kind="show"] .media-details-seasons {
   margin-top: 0.2rem !important;
 }
@@ -3495,7 +3533,8 @@ html[data-tv="1"] [data-tv-kind="season"] .media-details-billboard-identity {
   left: var(--player-nav-inset, 6.75rem) !important;
   top: 1.05rem;
   width: min(56rem, calc(100% - var(--player-nav-inset, 6.75rem) - 1.5rem));
-  height: calc(16.75rem / var(--tv-zoom, 1) - 1.05rem);
+  /* --tv-ident-extra: set by NativeSeasonTabsBridge when the title stack is taller than the box (low-dp screens), so it never rides up under the season tabs. */
+  height: calc(16.75rem / var(--tv-zoom, 1) - 1.05rem + var(--tv-ident-extra, 0px));
   max-height: none;
   overflow: visible;
   padding-bottom: 0.35rem;
@@ -3503,7 +3542,7 @@ html[data-tv="1"] [data-tv-kind="season"] .media-details-billboard-identity {
 }
 html[data-tv="1"] [data-tv-kind="episode"].media-details-page:has(.media-details-billboard-identity) .media-details-hero-poster,
 html[data-tv="1"] [data-tv-kind="season"].media-details-page:has(.media-details-billboard-identity) .media-details-hero-poster {
-  padding-top: calc(16.75rem / var(--tv-zoom, 1)) !important;
+  padding-top: calc(16.75rem / var(--tv-zoom, 1) + var(--tv-ident-extra, 0px)) !important;
 }
 html[data-tv="1"] [data-tv-kind="episode"] .media-details-billboard-summary,
 html[data-tv="1"] [data-tv-kind="season"] .media-details-billboard-summary {
@@ -3609,6 +3648,11 @@ html[data-tv="1"] [data-tv-kind="season"] .media-details-episodes [data-tv-poste
 html[data-tv="1"][data-native-fade="1"] [data-tv-details="1"] .media-details-hero-backdrop::before,
 html[data-tv="1"][data-native-fade="1"] [data-tv-details="1"] .media-details-hero-backdrop::after {
   display: none !important;
+}
+/* The native picture shows through from the first frame. The page's own floor colour here used to cover it until
+   the native call answered (up to a second), which read as a blank flash every time a title opened. */
+html[data-tv="1"][data-native-fade="1"] [data-tv-details="1"] .media-details-hero-backdrop {
+  background: transparent !important;
 }
 /* Android TV movie / show page: NativeDetailsText draws these blocks; the web ones keep their space. */
 html[data-tv="1"][data-native-dt-id="1"] [data-tv-details="1"] .media-details-billboard-title-stack,
@@ -3938,6 +3982,11 @@ html[data-tv="1"] .player-home-stage-copy > .player-home-spot-stage {
   margin: 0 !important;
   /* Taller details grow above the slot instead of being cut at its top. */
   overflow: visible !important;
+}
+/* Native rows sit at a fixed top (NativeHomeView ROWS_TOP), whatever the web rows' height: shorter square
+   album rows made the web slot (and so the details) sit lower than that and the two overlapped. */
+html[data-tv="1"][data-native-home="1"] .player-home-stage-copy > .player-home-spot-stage {
+  bottom: max(calc(var(--tv-rail-h, 17rem) + 3rem), 52%) !important;
 }
 html[data-tv="1"][data-tv-nav-open="1"]:not([data-tv-nav-icons="1"]) .player-home-stage-copy > .player-home-spot-stage {
   left: 18.5rem !important;
@@ -4690,54 +4739,47 @@ html[data-tv="1"][data-tv="1"] body [data-tv-insights-root="1"] .insights-card:f
   color: rgb(var(--color-muted)) !important;
 }
 
-/* Global music dock — fixed bottom bar on every browse surface while minimized. */
+/* Now-playing widget: a live pill beside the clock on every TV page while music plays (minimized). The native chrome draws it
+ * (NativeChromeView); this copy stays laid out for focus / clicks and sets the geometry. */
 html[data-tv="1"] .player-home-now-playing {
   position: fixed;
-  left: 6.75rem;
-  right: 1rem;
-  bottom: 1rem;
-  top: auto;
-  z-index: 90;
+  top: 0.8rem;
+  right: 8.7rem;
+  z-index: 40;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 0.45rem;
-  max-width: none;
+  height: 2.9rem;
   pointer-events: auto;
 }
-html[data-tv="1"][data-tv-nav-open="1"]:not([data-tv-nav-icons="1"]) .player-home-now-playing {
-  left: 18.5rem;
-  max-width: none;
+html[data-tv="1"][data-native-chrome="1"] .player-home-now-playing {
+  opacity: 0 !important;
 }
 html[data-tv="1"] .player-home-now-playing-card {
   position: relative;
   display: flex;
+  width: 20rem;
+  height: 100%;
   min-width: 0;
-  flex: 1;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.6rem;
   overflow: hidden;
   border: 0;
-  border-radius: 1.15rem;
-  padding: 0.55rem 0.85rem 0.7rem 0.55rem;
+  border-radius: 999px;
+  padding: 0.28rem 2.6rem 0.28rem 0.28rem;
   text-align: left;
   color: #fff;
-  background:
-    linear-gradient(180deg, rgba(28, 22, 18, 0.82) 0%, rgba(12, 10, 12, 0.9) 100%);
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  /* Denser fill instead of backdrop-filter: blur, which re-blurs Home's art on every frame. */
+  background: rgba(0, 0, 0, 0.46);
   outline: none;
 }
 html[data-tv="1"] .player-home-now-playing-art {
   position: relative;
   flex-shrink: 0;
-  width: 4.1rem;
-  height: 4.1rem;
+  width: 2.34rem;
+  height: 2.34rem;
   overflow: hidden;
-  border-radius: 0.7rem;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
 }
 html[data-tv="1"] .player-home-now-playing-art img,
 html[data-tv="1"] .player-home-now-playing-art-empty {
@@ -4751,74 +4793,64 @@ html[data-tv="1"] .player-home-now-playing-copy {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0.08rem;
-}
-html[data-tv="1"] .player-home-now-playing-kicker {
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgba(255, 196, 92, 0.92);
+  gap: 0.05rem;
 }
 html[data-tv="1"] .player-home-now-playing-title,
-html[data-tv="1"] .player-home-now-playing-artist,
-html[data-tv="1"] .player-home-now-playing-times {
+html[data-tv="1"] .player-home-now-playing-artist {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 html[data-tv="1"] .player-home-now-playing-title {
-  font-size: 0.98rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: 0.86rem;
+  font-weight: 700;
   line-height: 1.15;
   color: #fff;
 }
 html[data-tv="1"] .player-home-now-playing-artist {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.72);
-}
-html[data-tv="1"] .player-home-now-playing-times {
-  font-size: 0.68rem;
-  font-weight: 650;
-  color: rgba(255, 255, 255, 0.48);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.15;
+  color: rgba(255, 255, 255, 0.68);
 }
 html[data-tv="1"] .player-home-now-playing-progress {
   position: absolute;
-  right: 0.85rem;
-  bottom: 0.38rem;
-  left: 5.5rem;
-  height: 0.18rem;
+  right: 1.4rem;
+  bottom: 0.2rem;
+  left: 3.2rem;
+  height: 0.12rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
 }
 html[data-tv="1"] .player-home-now-playing-progress > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #f5c15d, #e8a317);
+  background: rgb(var(--color-plex));
 }
 html[data-tv="1"] .player-home-now-playing-btn {
   display: flex;
-  width: 3.15rem;
+  width: 2.9rem;
+  height: 2.9rem;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 1.05rem;
+  border-radius: 999px;
   color: #fff;
-  background: rgba(18, 16, 16, 0.72);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+  background: rgba(0, 0, 0, 0.46);
   outline: none;
 }
 html[data-tv="1"] .player-home-now-playing [data-tv-item="1"]:focus,
 html[data-tv="1"] .player-home-now-playing [data-tv-item="1"]:focus-visible {
   color: #111;
   background: #fff;
-  box-shadow: none;
+}
+html[data-tv="1"] .player-home-now-playing-card:focus .player-home-now-playing-title,
+html[data-tv="1"] .player-home-now-playing-card:focus .player-home-now-playing-artist {
+  color: #111;
 }
 /* TV search: keyboard panel on the left, history / results panel on the right. */
 html[data-tv="1"] [data-tv-search="1"] {
@@ -4960,6 +4992,10 @@ html[data-tv="1"] .player-tv-search-key.is-action {
   background: rgba(255, 255, 255, 0.11);
   font-size: 0.92rem;
   letter-spacing: 0.03em;
+}
+html[data-tv="1"] .player-tv-search-key.is-voice {
+  grid-column: span 6;
+  gap: 0.5rem;
 }
 html[data-tv="1"] .player-tv-search-key:focus,
 html[data-tv="1"] .player-tv-search-key:focus-visible {
@@ -5115,7 +5151,31 @@ html[data-tv="1"] .player-music-track {
   background: transparent;
 }
 html[data-tv="1"] .player-music-track + .player-music-track {
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+/* Each track is its own card: a thin outline with rounded corners, a small gap between them, larger type. */
+html[data-tv="1"] .player-music-track-list {
+  gap: 0.5rem;
+}
+html[data-tv="1"] .player-music-tracks .player-music-track {
+  /* Same line thickness as the Home focus ring. */
+  border: var(--tv-focus-stroke, 2px) solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 0.8rem !important;
+  background: #2a2d33 !important;
+}
+html[data-tv="1"] .player-music-tracks .player-music-track[data-tv-item="1"]:focus,
+html[data-tv="1"] .player-music-tracks .player-music-track[data-tv-item="1"]:focus-visible {
+  border-color: #fff !important;
+}
+html[data-tv="1"] .player-music-track .player-music-track-title {
+  font-size: 1.12rem !important;
+}
+html[data-tv="1"] .player-music-track .player-music-track-sub {
+  font-size: 0.86rem !important;
+}
+html[data-tv="1"] .player-music-track .player-music-track-num,
+html[data-tv="1"] .player-music-track .player-music-track-time {
+  font-size: 1rem !important;
 }
 html[data-tv="1"] .player-music-track[data-tv-item="1"]:focus,
 html[data-tv="1"] .player-music-track[data-tv-item="1"]:focus-visible {
@@ -5139,6 +5199,17 @@ html[data-tv="1"] .player-home-stage [data-tv-poster-btn="1"] + div {
 html[data-tv="1"] .player-home-stage [data-tv-search="1"] .player-poster-caption,
 html[data-tv="1"] .player-home-stage [data-tv-search="1"] [data-tv-poster-btn="1"] + div {
   display: block !important;
+}
+/* Same ring thickness as the native Home rows. */
+html[data-tv="1"] .player-tv-search-body {
+  --tv-focus-stroke: calc(1.5px / var(--tv-zoom, 1));
+}
+/* Search results: title and year / resolution a touch larger than the stock caption. */
+html[data-tv="1"] .player-tv-search-body .player-poster-caption > div:first-child {
+  font-size: 1.125rem !important;
+}
+html[data-tv="1"] .player-tv-search-body .player-poster-caption > div + div {
+  font-size: 1rem !important;
 }
 html[data-tv="1"] .player-home-stage .player-rail-arrows {
   display: none !important;
@@ -7956,4 +8027,304 @@ html[data-native-browse="1"] [data-tv-studio-head="1"] {
 /* TV: the native clock sits top-right above the page; toasts go just below it instead of under it. */
 html[data-tv="1"] .smp-toast-stack {
     top: 4.25rem;
+}
+
+/* Phone: the Settings screen shares the TV rows; scale them down so they read like a phone list. */
+html[data-phone="1"]:not([data-tv="1"]) .smp-settings-row {
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 1rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-settings-row .text-\[1\.1rem\] {
+  font-size: 0.95rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-settings-row .text-sm {
+  font-size: 0.78rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-settings-row .smp-settings-chip {
+  font-size: 0.82rem;
+  padding: 0.3rem 0.7rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-switch {
+  width: 2.6rem;
+  height: 1.55rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-switch-knob {
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) .smp-switch[data-on="1"] .smp-switch-knob {
+  transform: translateX(1.05rem);
+}
+html[data-phone="1"]:not([data-tv="1"]) [role="tablist"] .player-library-tab-pill,
+html[data-phone="1"]:not([data-tv="1"]) [role="tablist"] button {
+  font-size: 0.8rem;
+  padding: 0.35rem 0.8rem;
+}
+
+/* Phone: What's New is a long list, so it is set small to fit more on screen. TV keeps its larger text. */
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] {
+  padding: max(0.75rem, env(safe-area-inset-top, 0px)) 0.75rem 0.75rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-wn-head="1"] {
+  padding: 1rem 1rem 0.5rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-wn-head="1"] > div {
+  margin-bottom: 0.5rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-wn-head="1"] span {
+  font-size: 0.6rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] h2 {
+  font-size: 1rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] h3 {
+  font-size: 0.56rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] li {
+  font-size: 0.62rem;
+  line-height: 1.3;
+  padding-left: 0.8rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-tv-whats-new-scroll="1"] {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-tv-whats-new-scroll="1"] ul {
+  margin-top: 0.3rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-tv-whats-new-scroll="1"] ul > li + li {
+  margin-top: 0.22rem;
+}
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-wn-foot="1"] {
+  padding: 0.65rem 1rem;
+}
+/* The button is already focused when the popup opens: on a phone it stays a black round pill. */
+html[data-phone="1"]:not([data-tv="1"]) [data-tv-whats-new="1"] [data-tv-whats-new-primary="1"] {
+  min-height: 2.5rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  font-size: 0.85rem;
+  background: #0b0c0f !important;
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Screensaver weather (bottom right) */
+html[data-tv="1"] .player-tv-screensaver-weather {
+  position: absolute;
+  right: 3rem;
+  bottom: 2.6rem;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  color: #fff;
+  font-family: var(--tv-display-font);
+  text-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+html[data-tv="1"] .ss-weather-icon { width: 2.4rem; height: 2.4rem; flex: none; }
+html[data-tv="1"] .ss-weather-temp { font-size: 2rem; font-weight: 700; line-height: 1; }
+html[data-tv="1"] .ss-weather-temp--big { font-size: 5rem; font-weight: 300; letter-spacing: -0.03em; }
+html[data-tv="1"] .ss-weather-sub { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 1.05rem; color: rgba(255, 255, 255, 0.82); }
+html[data-tv="1"] .ss-weather-sub .ss-weather-icon { width: 1.3rem; height: 1.3rem; }
+html[data-tv="1"] .ss-weather-city { font-size: 0.9rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.62); }
+html[data-tv="1"] .ss-weather-col { display: flex; flex-direction: column; gap: 0.25rem; }
+html[data-tv="1"] .ss-weather--glass {
+  padding: 1rem 1.6rem;
+  border-radius: 1.2rem;
+  background: rgba(20, 22, 28, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-shadow: none;
+}
+html[data-tv="1"] .ss-weather--glass .ss-weather-icon { width: 3rem; height: 3rem; }
+html[data-tv="1"] .ss-weather-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  width: 8rem;
+  height: 8rem;
+  border-radius: 50%;
+  background: rgba(20, 22, 28, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  text-shadow: none;
+}
+html[data-tv="1"] .ss-weather--stacked { flex-direction: column; align-items: flex-end; gap: 0.35rem; }
+html[data-tv="1"] .ss-weather--forecast {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  padding: 1rem 1.4rem;
+  border-radius: 1.2rem;
+  background: rgba(20, 22, 28, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-shadow: none;
+}
+html[data-tv="1"] .ss-weather-days { display: flex; gap: 1.8rem; }
+html[data-tv="1"] .ss-weather-day { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+html[data-tv="1"] .ss-weather-day .ss-weather-temp { font-size: 1.5rem; }
+
+/* Weather stacks above a bottom-right clock */
+html[data-tv="1"] .ss-weather--raised { bottom: 11.5rem; }
+html[data-tv="1"] .player-tv-screensaver--size-small .ss-weather--raised { bottom: 8.5rem; }
+html[data-tv="1"] .player-tv-screensaver--size-large .ss-weather--raised { bottom: 14.5rem; }
+
+/* Clock style parked in a corner */
+html[data-tv="1"] .player-tv-screensaver--clock .player-tv-screensaver-float .player-tv-screensaver-clock {
+  font-size: calc(clamp(3rem, 6vw, 5rem) * var(--ss-clock-scale, 1));
+  color: rgb(255 255 255 / 0.82);
+}
+
+/* Weather beside the clock in the same corner */
+html[data-tv="1"] .ss-weather--inline { position: static; }
+html[data-tv="1"] .ss-clock-row { display: flex; align-items: flex-end; gap: 3rem; }
+html[data-tv="1"] .ss-clock-col { display: flex; flex-direction: column; align-items: inherit; }
+html[data-tv="1"] .ss-clock-col { gap: 0.55rem; }
+html[data-tv="1"] .player-tv-screensaver-footer .ss-clock-row { align-self: flex-start; width: max-content; max-width: 90vw; }
+html[data-tv="1"] .player-tv-screensaver-footer .ss-clock-col { width: 15rem; max-width: 40vw; align-items: center; flex: none; }
+/* Weather closer to the clock; the source label is centred on the clock */
+html[data-tv="1"] .ss-clock-row { gap: 1.5rem; }
+html[data-tv="1"] .ss-clock-col { align-items: center; }
+html[data-tv="1"] .ss-clock-col .player-tv-screensaver-watermark { text-align: center; }
+/* Bottom-left pair: the clock is wider than its fixed 15rem column and spills evenly each side, so the weather
+   steps in by that spill. The gap to the clock is then the same 1.5rem as on the right. */
+html[data-tv="1"] .player-tv-screensaver-footer .ss-clock-row { gap: 1.5rem; }
+html[data-tv="1"] .player-tv-screensaver-footer .ss-clock-row > .player-tv-screensaver-weather {
+  margin-left: max(0rem, calc((2.3 * clamp(4.6rem, 9.5vw, 7.25rem) * var(--ss-clock-scale, 1) - 15rem) / 2));
+}
+
+/* Manage screens: the Poster / Background / Logo tabs. Selected or focused = a plain white pill, no ring. */
+html[data-tv="1"] body .smp-manage-tab,
+html[data-tv="1"] body .smp-manage-tab:focus,
+html[data-tv="1"] body .smp-manage-tab:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html[data-tv="1"] body .smp-manage-tab.is-on,
+html[data-tv="1"] body .smp-manage-tab:focus,
+html[data-tv="1"] body .smp-manage-tab:focus-visible {
+  background: #fff !important;
+  color: #18181b !important;
+}
+
+/* Title pages on TV: cast / guest names and the character under them, bigger for the sofa. */
+html[data-tv="1"] .player-cast-name {
+  font-size: 1.2rem !important;
+  line-height: 1.2 !important;
+}
+html[data-tv="1"] .player-cast-role {
+  font-size: 1.02rem !important;
+  line-height: 1.25 !important;
+  margin-top: 0.2rem !important;
+}
+
+/* Music pages (artist / album / track): a dark grey page, not near-black. The backdrop fade ends in the same grey
+   (index.html), and the artwork tint is not used here. */
+html[data-tv="1"] [data-tv-kind="artist"],
+html[data-tv="1"] [data-tv-kind="album"],
+html[data-tv="1"] [data-tv-kind="track"] {
+  --tv-details-surface: 30 32 37 !important;
+  background-color: #1e2025 !important;
+}
+
+/* Music pages: a tighter title block (artist, title, details line), a dot between the details, and no empty
+   space reserved under a short description (that room is for the native text on movie / show pages). */
+html[data-tv="1"] [data-tv-kind="artist"] .media-details-title-desktop,
+html[data-tv="1"] [data-tv-kind="album"] .media-details-title-desktop,
+html[data-tv="1"] [data-tv-kind="track"] .media-details-title-desktop {
+  gap: 0.3rem !important;
+}
+html[data-tv="1"] [data-tv-kind="artist"] .media-details-hero-info,
+html[data-tv="1"] [data-tv-kind="album"] .media-details-hero-info,
+html[data-tv="1"] [data-tv-kind="track"] .media-details-hero-info {
+  gap: 0.7rem !important;
+}
+html[data-tv="1"] [data-tv-kind="artist"] .media-overview-summary-full,
+html[data-tv="1"] [data-tv-kind="album"] .media-overview-summary-full,
+html[data-tv="1"] [data-tv-kind="track"] .media-overview-summary-full {
+  min-height: 0 !important;
+}
+html[data-tv="1"] [data-tv-kind="artist"] .player-meta-chips,
+html[data-tv="1"] [data-tv-kind="album"] .player-meta-chips,
+html[data-tv="1"] [data-tv-kind="track"] .player-meta-chips {
+  gap: 0 !important;
+}
+html[data-tv="1"] [data-tv-kind="artist"] .player-meta-chip + .player-meta-chip::before,
+html[data-tv="1"] [data-tv-kind="album"] .player-meta-chip + .player-meta-chip::before,
+html[data-tv="1"] [data-tv-kind="track"] .player-meta-chip + .player-meta-chip::before {
+  content: '·';
+  margin: 0 0.5rem;
+  opacity: 0.7;
+  font-weight: 800;
+}
+html[data-tv="1"] [data-tv-kind="artist"] .media-details-synopsis:empty,
+html[data-tv="1"] [data-tv-kind="album"] .media-details-synopsis:empty,
+html[data-tv="1"] [data-tv-kind="track"] .media-details-synopsis:empty {
+  display: none !important;
+}
+html[data-tv="1"] [data-tv-kind="artist"] .media-details-panel,
+html[data-tv="1"] [data-tv-kind="album"] .media-details-panel,
+html[data-tv="1"] [data-tv-kind="track"] .media-details-panel {
+  gap: 0.8rem !important;
+}
+html[data-tv="1"] [data-tv-kind="artist"] .player-meta-chip,
+html[data-tv="1"] [data-tv-kind="album"] .player-meta-chip,
+html[data-tv="1"] [data-tv-kind="track"] .player-meta-chip {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* Genre pills: each genre has its own colour (hue set inline per genre). */
+.player-genre-pill,
+html[data-tv="1"] .player-genre-pill {
+  background: hsl(var(--genre-h, 210) 70% 45% / 0.22) !important;
+  border-color: hsl(var(--genre-h, 210) 75% 62% / 0.55) !important;
+  color: hsl(var(--genre-h, 210) 90% 84%) !important;
+}
+
+/* Album / artist track lists: disc headings and the heart (love) button beside each track. */
+.player-music-disc-heading {
+  margin: 0.9rem 0 0.35rem 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.55);
+}
+.player-music-track-list > .player-music-disc-heading:first-child {
+  margin-top: 0;
+}
+.player-music-love {
+  width: 3.35rem;
+  color: rgb(255 255 255 / 0.55);
+  border: var(--tv-focus-stroke, 2px) solid rgba(255, 255, 255, 0.18);
+  background: #2a2d33;
+}
+.player-music-love.is-loved {
+  color: #ff4d6d;
+}
+html[data-tv="1"] .player-music-love[data-tv-item="1"]:focus,
+html[data-tv="1"] .player-music-love[data-tv-item="1"]:focus-visible {
+  background: #fff !important;
+  border-color: #fff !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: #111 !important;
+}
+html[data-tv="1"] .player-music-love.is-loved[data-tv-item="1"]:focus,
+html[data-tv="1"] .player-music-love.is-loved[data-tv-item="1"]:focus-visible {
+  color: #e11d48 !important;
+}
+
+/* Artist page mood tags: quiet outlined pills beside the coloured style pills. */
+.player-mood-pill,
+html[data-tv="1"] .player-mood-pill {
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.82) !important;
 }

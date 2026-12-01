@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { isNativeHomeSupported, nativeMenuHide, nativeMenuSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { isNativeHomeSupported, nativeHomeFocusRows, nativeMenuHide, nativeMenuSet, onNativeHomeEvent } from '../plex-client/nativeHome';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
 
 /**
@@ -199,6 +199,14 @@ export const useNativeContextMenu = (enabled: boolean): void => {
                         delete document.documentElement.dataset.nativeMenu;
                         sheetEl = null;
                         await nativeMenuHide(true);
+                        // The page now holds the remote: if the rows are showing, give it back to them (a no-op elsewhere).
+                        // Not when the menu handed over to a dialog (Manage, track picker...): that one holds the remote now.
+                        const giveBack = () => {
+                            if (document.querySelector('[role="dialog"], [data-tv-select-menu="1"], [data-tv-item-menu="1"]')) return;
+                            void nativeHomeFocusRows();
+                        };
+                        window.setTimeout(giveBack, 80);
+                        window.setTimeout(giveBack, 400);
                     }
                     return;
                 }

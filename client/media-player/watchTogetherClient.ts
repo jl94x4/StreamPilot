@@ -28,6 +28,14 @@ import {
     type DirectInvite,
 } from './watchTogetherInvite';
 import type { PlayerItem } from './types';
+import type { PlayerAdapter } from 'openwatchparty';
+import {
+    createOwpParty,
+    describePlayerItem,
+    owpErrorMessage,
+    roomStateOfParty,
+    type OwpParty,
+} from './owpRoom';
 
 export type WtParticipant = {
     userId: string;
@@ -115,9 +123,8 @@ export const getWatchTogetherRelayBaseUrl = (): string => {
 /** True when a WT relay is reachable config-wise (same-origin web, wtRelayUrl, or portal). */
 export const isWatchTogetherAvailable = (): boolean => {
     if (typeof window === 'undefined') return false;
-    if (!isPlexClientApp()) return true;
-    // A relay, or this device can host the room itself.
-    return !!getWatchTogetherRelayBaseUrl() || isHostInAppSupported();
+    // Open Watch Party needs only an internet connection.
+    return true;
 };
 
 /** A relay is configured (a portal or a dedicated relay URL). */
@@ -184,6 +191,134 @@ export class WatchTogetherClient {
     private transport: Transport = { kind: 'relay' };
     private shareCode = '';
     private hostedHere = false;
+    /** The Open Watch Party session (rooms that other apps can join too); null for the older relay / hosted rooms. */
+    private owp: OwpParty | null = null;
+    private owpOffs: Array<() => void> = [];
+
+    /** True when this room runs on Open Watch Party. */
+    get isOwp(): boolean {
+        return this.owp !== null;
+    }
+
+    /** The local file the room matched for this person (the player item the SDK follows). */
+    get owpChoice(): PlayerItem | null {
+        return this.owp?.state.choice?.ref || null;
+    }
+
+    private owpRefresh() {
+        const party = this.owp;
+        if (!party) return;
+        if (party.state.mismatch) party.acceptMismatch();
+        this.room = roomStateOfParty(party.state, party.roomPositionMs());
+        this.emitState();
+    }
+
+    private owpTeardown() {
+        for (const off of this.owpOffs) off();
+        this.owpOffs = [];
+        const party = this.owp;
+        this.owp = null;
+        if (party) void party.close().catch(() => undefined);
+    }
+
+    private owpBind(party: OwpParty) {
+        this.owpTeardown();
+        this.owp = party;
+        this.owpOffs.push(party.on('state', () => {
+            if (this.owp === party) this.owpRefresh();
+        }));
+        this.owpOffs.push(party.on('event', (event) => {
+            if (this.owp !== party) return;
+            if (event.type === 'ended') {
+                this.room = null;
+                this.emitState();
+            } else if (event.type === 'error') {
+                this.emitError({ type: 'wt_error', code: String((event.error as any)?.code || ''), message: owpErrorMessage(event.error) });
+            } else if (event.type === 'playBlocked') {
+                this.emitError({ type: 'wt_error', code: 'play_blocked', message: 'Press play to join in.' });
+            }
+        }));
+    }
+
+    /** Host a room on the Open Watch Party relay (a short code, nothing to set up). */
+    async createOwp(item: PlayerItem, identity: HostIdentity): Promise<WtRoomState> {
+        const media = await describePlayerItem(item);
+        if (!media) throw new Error('This title cannot be shared: its length is unknown.');
+        this.transport = { kind: 'relay' };
+        this.hostedHere = false;
+        this.shareCode = '';
+        const party = createOwpParty(identity.name);
+        this.owpBind(party);
+        try {
+            await party.create();
+            party.setMedia(media, item, Math.max(0, Math.floor(Number(item.viewOffsetMs) || 0)));
+        } catch (error) {
+            this.owpTeardown();
+            throw new Error(owpErrorMessage(error));
+        }
+        this.owpRefresh();
+        if (!this.room) throw new Error('Could not create the room.');
+        return this.room;
+    }
+
+    /** Join a room by its six-character Open Watch Party code. */
+    async joinOwp(code: string, identity: HostIdentity): Promise<WtRoomState> {
+        this.transport = { kind: 'relay' };
+        this.hostedHere = false;
+        this.shareCode = '';
+        const party = createOwpParty(identity.name);
+        this.owpBind(party);
+        try {
+            await party.join(code);
+        } catch (error) {
+            this.owpTeardown();
+            throw error;
+        }
+        this.owpRefresh();
+        if (!this.room) throw new Error('Could not join the room.');
+        return this.room;
+    }
+
+    /** The viewer's own copy of the room's title, once it has been found (null if there is none). */
+    async waitOwpChoice(timeoutMs = 15000): Promise<PlayerItem | null> {
+        const party = this.owp;
+        if (!party) return null;
+        const settled = () => {
+            const match = party.state.match?.state;
+            return Boolean(party.state.choice) || match === 'unavailable';
+        };
+        if (settled()) return party.state.choice?.ref || null;
+        return new Promise<PlayerItem | null>((resolve) => {
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                off();
+                window.clearTimeout(timer);
+                resolve(party.state.choice?.ref || null);
+            };
+            const off = party.on('state', () => { if (settled()) finish(); });
+            const timer = window.setTimeout(finish, timeoutMs);
+        });
+    }
+
+    /** Let the SDK drive this player (it follows the room's play, pause, seek and rate). */
+    attachOwpPlayer(adapter: PlayerAdapter, ref: PlayerItem) {
+        try { this.owp?.attachPlayer(adapter, ref); } catch { /* the party is gone */ }
+    }
+
+    detachOwpPlayer(adapter: PlayerAdapter) {
+        try { void this.owp?.detachPlayer(adapter); } catch { /* the party is gone */ }
+    }
+
+    owpPlayerChanged() {
+        try { this.owp?.playerChanged(); } catch { /* the party is gone */ }
+    }
+
+    /** True when this device is the room's host. */
+    get isRoomHost(): boolean {
+        return this.owp ? this.owp.state.isHost : false;
+    }
 
     /** True when the room is hosted on this device (no relay involved). */
     get isHostedHere(): boolean {
@@ -195,10 +330,12 @@ export class WatchTogetherClient {
     }
 
     get localClientId(): string {
+        if (this.owp) return this.owp.state.peerId || '';
         return this.clientId;
     }
 
     get localUserId(): string {
+        if (this.owp) return this.owp.state.peerId || '';
         return this.userId;
     }
 
@@ -482,6 +619,18 @@ export class WatchTogetherClient {
 
     /** Join from whatever was typed: a hosted-room invite (long) or a relay code (short). */
     async joinInvite(text: string, identity: HostIdentity): Promise<WtRoomState> {
+        if (!looksLikeDirectInvite(text)) {
+            // A six-character code is an Open Watch Party room . An older relay, when one
+            // is set up, is tried only if no such room exists.
+            try {
+                return await this.joinOwp(text, identity);
+            } catch (error) {
+                const code = String((error as any)?.code || '');
+                if (!hasWatchTogetherRelay() || code !== 'room_not_found') {
+                    throw new Error(owpErrorMessage(error));
+                }
+            }
+        }
         if (looksLikeDirectInvite(text)) {
             const invite = decodeDirectInvite(text);
             if (!invite) throw new Error('That code does not look right. Check it and try again.');
@@ -521,32 +670,53 @@ export class WatchTogetherClient {
     }
 
     play(positionMs?: number) {
+        if (this.owp) {
+            try { this.owp.play(); } catch { /* not in a room */ }
+            return;
+        }
         this.send({ type: 'wt_play', positionMs });
     }
 
     pause(positionMs?: number) {
+        if (this.owp) {
+            try { this.owp.pause(); } catch { /* not in a room */ }
+            return;
+        }
         this.send({ type: 'wt_pause', positionMs });
     }
 
     seek(positionMs: number, playing?: boolean) {
+        if (this.owp) {
+            try { this.owp.seek(Math.max(0, Math.floor(positionMs))); } catch { /* not in a room */ }
+            return;
+        }
         this.send({ type: 'wt_seek', positionMs, playing });
     }
 
     seekReady(seekId: string) {
+        if (this.owp) return;
         this.send({ type: 'wt_seek_ready', seekId });
     }
 
     report(positionMs: number, buffering = false) {
+        if (this.owp) return; // the SDK reads the player itself
         this.send({ type: 'wt_report', positionMs, buffering });
     }
 
     leave() {
+        if (this.owp) {
+            this.owpTeardown();
+            this.room = null;
+            this.emitState();
+            return;
+        }
         this.send({ type: 'wt_leave' });
         this.room = null;
         this.emitState();
     }
 
     disconnect() {
+        this.owpTeardown();
         this.intentionalClose = true;
         window.clearTimeout(this.reconnectTimer);
         this.leave();

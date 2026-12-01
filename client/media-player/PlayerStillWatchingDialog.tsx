@@ -9,6 +9,8 @@ type Props = {
     tvShell?: boolean;
     onContinue: () => void;
     onStop: () => void;
+    /** The native box is showing: stay mounted (other code looks for this box) but unseen and unfocusable. */
+    hidden?: boolean;
 };
 
 export const PlayerStillWatchingDialog: React.FC<Props> = ({
@@ -16,6 +18,7 @@ export const PlayerStillWatchingDialog: React.FC<Props> = ({
     tvShell = false,
     onContinue,
     onStop,
+    hidden = false,
 }) => {
     const { t } = useDiscoverI18n();
     const episodeCode = formatEpisodeCode(item);
@@ -28,7 +31,7 @@ export const PlayerStillWatchingDialog: React.FC<Props> = ({
 
     return (
         <div
-            className="fixed inset-0 z-[3500] flex items-center justify-center p-5 sm:p-8"
+            className={`fixed inset-0 z-[3500] flex items-center justify-center p-5 sm:p-8${hidden ? ' invisible' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="player-still-watching-title"
@@ -83,7 +86,7 @@ export const PlayerStillWatchingDialog: React.FC<Props> = ({
                             data-tv-action="1"
                             data-tv-still-watching-primary="1"
                             onClick={onContinue}
-                            className={`${actionBtn} bg-plex text-zinc-950 shadow-[0_8px_28px_rgba(245,158,11,0.35)] hover:bg-amber-400`}
+                            className={`${actionBtn} bg-plex text-zinc-950 shadow-[0_8px_28px_rgba(247,198,0,0.35)] hover:bg-amber-400`}
                         >
                             <Play className="h-5 w-5 shrink-0 fill-current" />
                             {t('mediaPlayerPage.stillWatchingContinue')}

@@ -108,7 +108,7 @@ export const useNativeHubStage = ({
         lastDrawnKey = key;
         keyRef.current = key;
         if (fresh) void nativeHomeSetSurface(TV_FLOOR_RGB);
-        const json = buildNativeHomePayload(rows, TV_FLOOR_RGB, '245 158 11', viewMoreLabel, tickPosition, fresh);
+        const json = buildNativeHomePayload(rows, TV_FLOOR_RGB, '247 198 0', viewMoreLabel, tickPosition, fresh);
         if (!fresh && json === payloadRef.current) return;
         payloadRef.current = json;
         void nativeHomeShow(json, firstShow, OWNER);
@@ -189,6 +189,12 @@ export const useNativeHubStage = ({
                 '.player-library-stage-chrome [data-tv-library-tabs="1"] [aria-current="page"],'
                 + '.player-library-stage-chrome [data-tv-library-tabs="1"] [data-tv-item="1"]',
             );
+            // Music playing in the background: Up from the top row always lands on its widget first.
+            const npCard = document.querySelector<HTMLElement>('[data-np-root="1"] [data-np="open"]');
+            if (npCard) {
+                void nativeHomeReleaseFocus().then(() => npCard.focus({ preventScroll: true }));
+                return;
+            }
             if (!tab) {
                 void nativeHomeFocusRows(); // no tabs above: keep the rows selected
                 return;

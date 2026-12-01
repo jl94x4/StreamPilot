@@ -15,6 +15,8 @@ import { PlexClientAuthScreen, PlexClientBootSplash } from './AuthScreen';
 import { firstRunSetupPending, markFirstRunSetup, PlexClientFirstRunSetup } from './FirstRunSetup';
 import { hydratePlexClientAuthStorage } from './authPersistence';
 import { withBootTimeout } from './bootTimeout';
+import { nativeBootDone } from './nativeHome';
+import { nativeAuthSupported, useNativeAuth } from './useNativeAuth';
 import {
     bootstrapPlexClientConfig,
     clearPlexClientSession,
@@ -67,9 +69,14 @@ const PlexClientApp: React.FC = () => {
         const boot = async () => {
             await withBootTimeout(hydratePlexClientAuthStorage(), 2000);
             bootstrapPlexClientConfig();
-            const tv = await withBootTimeout(detectAndApplyTvUi(), 3000);
+            // A cold first start on a slow stick can take well over 3s to answer. Giving up early
+            // drew the phone layout on TVs (tiny pages, no menu, no remote), so wait for the answer.
+            const tv = await withBootTimeout(detectAndApplyTvUi(), 20000);
             if (cancelled) return;
-            setTvReady(tv || isAndroidTvUi());
+            const tvNow = Boolean(tv || isAndroidTvUi());
+            // index.html reloads once as TV if Android's TV mark still lands after this.
+            (window as unknown as { __SMP_BOOTED_AS_PHONE__?: boolean }).__SMP_BOOTED_AS_PHONE__ = !tvNow;
+            setTvReady(tvNow);
             installNativeMediaPlayerBridge();
             installMediaDownloadsBridge();
             setReady(true);
@@ -207,6 +214,40 @@ const PlexClientApp: React.FC = () => {
         window.addEventListener(PLAYER_LOGOUT_EVENT, onLogout);
         return () => window.removeEventListener(PLAYER_LOGOUT_EVENT, onLogout);
     }, []);
+
+    // The native loading screen (Android) stays until the page shows something other than its own splash.
+    const showingSplash = !ready || checking || (authed && !homePickerDone && homePickerUsers.length <= 1);
+    useEffect(() => {
+        if (!showingSplash) nativeBootDone();
+    }, [showingSplash]);
+
+    const pickerShowing = ready && !checking && authed && !homePickerDone && homePickerUsers.length > 1;
+    useNativeAuth(
+        pickerShowing && nativeAuthSupported()
+            ? {
+                stage: 'profiles',
+                title: 'Who’s watching?',
+                subtitle: 'Choose a Plex Home profile to continue.',
+                error: homePickerError,
+                users: homePickerUsers.map((u) => ({
+                    id: u.id,
+                    name: u.title || u.id,
+                    thumb: u.thumb,
+                    prot: Boolean(u.protected),
+                })),
+            }
+            : null,
+        (key) => {
+            if (!pickerShowing) return;
+            if (key === 'back') {
+                setHomePickerDone(true);
+            } else if (key.startsWith('user:')) {
+                const [, id, pinValue] = key.split(':');
+                const user = homePickerUsers.find((u) => u.id === id);
+                if (user && !homePickerBusy) void handleHomePickerSelect(user, pinValue || undefined);
+            }
+        },
+    );
 
     if (!ready || checking) {
         return <PlexClientBootSplash />;

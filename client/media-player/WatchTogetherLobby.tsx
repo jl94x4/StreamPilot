@@ -118,6 +118,13 @@ export const WatchTogetherLobby: React.FC<Props> = ({
         // this device but a relay is set up, use the relay so everyone can join.
         const create = async (): Promise<WtRoomState> => {
             const relay = hasWatchTogetherRelay();
+            // Open Watch Party first (a short code; nothing to set up).
+            try {
+                return await getWatchTogetherClient().createOwp(item, await resolveWatchTogetherIdentity());
+            } catch (error) {
+                if (!relay && !isHostInAppSupported()) throw error;
+                discardWatchTogetherClient();
+            }
             if (isHostInAppSupported()) {
                 try {
                     const identity = await resolveWatchTogetherIdentity();
@@ -190,6 +197,14 @@ export const WatchTogetherLobby: React.FC<Props> = ({
     const title = room?.title || item?.title || previewTitle || t('mediaPlayerPage.watchTogether');
     // Hosted-room invites are long (they carry the host's address); relay codes are six letters.
     const code = room?.shareCode || room?.inviteCode || '';
+    const [me, setMe] = useState<{ name: string; thumb: string | null } | null>(null);
+    useEffect(() => {
+        let cancelled = false;
+        void resolveWatchTogetherIdentity().then((identity) => {
+            if (!cancelled) setMe({ name: identity.name, thumb: identity.thumb || null });
+        });
+        return () => { cancelled = true; };
+    }, []);
     const roster = room?.participants || [];
 
     const copyCode = async () => {
@@ -381,7 +396,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
                                     key={row.clientId}
                                     className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5"
                                 >
-                                    <RosterAvatar name={row.displayName} thumb={row.thumb} />
+                                    <RosterAvatar name={row.displayName} thumb={row.thumb || (me && row.displayName === me.name ? me.thumb : null)} />
                                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
                                         {row.displayName}
                                         {row.userId === room.hostUserId ? (

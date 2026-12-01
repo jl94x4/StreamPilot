@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { buildNativeHomePayload, nativeCardImage } from './nativeHomePayload';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
-import { nativeHomeOwner, nativeDetailsHandOverToHome, nativeHomeSetBlocked, nativeHomeSetShift, isNativeHomeSupported, nativeHomeExitApp, nativeHomeFocusRows, nativeHomeHide, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeHomeShow, HOME_SURFACE_EVENT, onNativeHomeEvent, setNativeHomeStageClear, nativeBillboardSet, nativeBillboardClear, NATIVE_HOME_FOCUS_EVENT, type NativeHomeEventData } from '../plex-client/nativeHome';
-import { Check, Film, Music, Search, Tv } from 'lucide-react';
+import { nativeHomeOwner, nativeDetailsHandOverToHome, nativeHomeSetBlocked, nativeHomeSetShift, isNativeHomeSupported, nativeHomeExitApp, nativeExpectDetails, nativeHomeFocusRows, nativeHomeHide, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeHomeShow, HOME_SURFACE_EVENT, onNativeHomeEvent, setNativeHomeStageClear, nativeBillboardSet, nativeBillboardClear, NATIVE_HOME_FOCUS_EVENT, type NativeHomeEventData } from '../plex-client/nativeHome';
+import { Check, Film, Music, Search, Tv, Users } from 'lucide-react';
 import {
     DiscoverGridSizeSelect,
     PlayerHomeHeroSkeleton,
@@ -89,10 +89,12 @@ import { discoveryLogoUrl } from '../discovery/discoveryLogoUtils';
 import { PlayerTvScreensaver } from './PlayerTvScreensaver';
 import { NativeSearchBridge } from './NativeSearchBridge';
 import { NativeDetailRail, type DetailRailItem } from './NativeDetailRail';
+import { nativeAbsoluteUrl } from './nativeHomePayload';
 import { PlayerTvSearch, PlayerTvSearchHistory, PlayerTvSearchNotice, TV_SEARCH_FIRST_KEY } from './PlayerTvSearch';
 import { itemHasBillboardBrandMeta } from './studioLogo.js';
-import { applyRememberedProgress, asRecentlyAddedPlayerItem, rememberBillboardBackdrop, formatPlayerDate, formatPlayerDuration, isFuturePlayerDate, heroRowCardItem, hideWatchedPlayerItems, isMusicPlayerItem, isPlayerBackdropReady, isWeakTvDevice, shouldOfferResume, keepContinueWatchingPoster, mapContinueWatchingItemsForLayout, pickRicherSummary, pinTvNeighborBackdrops, playerItemBackdropUrl, plexBackdropUrl, plexLogoUrl, PLAYER_PROGRESS_EVENT, prefetchContinueWatchingImages, prefetchHomeRowPosters, primeNearbyTvBillboard, replaceFamilyContinueSlot, restoreContinueSlot, shufflePlayerItems, continueWatchingRowFocused, stampFamilyLastViewed, warmPlayerBackdrop, watchTargetTouches, withShowPoster } from './playerUtils';
+import { applyRememberedProgress, plexImageUrl, asRecentlyAddedPlayerItem, rememberBillboardBackdrop, formatPlayerDate, formatPlayerDuration, isFuturePlayerDate, heroRowCardItem, hideWatchedPlayerItems, isMusicPlayerItem, isPlayerBackdropReady, isWeakTvDevice, shouldOfferResume, keepContinueWatchingPoster, mapContinueWatchingItemsForLayout, pickRicherSummary, pinTvNeighborBackdrops, playerItemBackdropUrl, plexBackdropUrl, plexLogoUrl, PLAYER_PROGRESS_EVENT, prefetchContinueWatchingImages, prefetchHomeRowPosters, primeNearbyTvBillboard, replaceFamilyContinueSlot, restoreContinueSlot, shufflePlayerItems, continueWatchingRowFocused, stampFamilyLastViewed, warmPlayerBackdrop, watchTargetTouches, withShowPoster } from './playerUtils';
 import { usePlayerSettings } from './usePlayerSettings';
+import { ratingPills } from './ratingPills';
 import { peekSurfaceColor, sampleBackdropSurfaceColor } from '../shared/imageFocalPoint';
 import { TV_FLOOR_RGB, tvTintSurfaceRgb } from './tvSurface';
 import { homeHubHiddenByPicks, homeLibraryShown } from './homeLibraries';
@@ -460,6 +462,8 @@ const HomeSpotBody: React.FC<{ item: PlayerItem }> = ({ item }) => {
             ? `Common Sense Media${csm?.stars != null ? ` · ${csm.stars}/5` : ''}`
             : '');
     const cast = (item.cast || []).slice(0, 4).map((row) => row.name).filter(Boolean).join(', ');
+    // Music has no watched state.
+    const spotWatched = item.watched === true && !isMusicPlayerItem(item);
     return (
         <>
             <PlayerServiceBrandMark item={item} className="player-home-spot-service-logo" />
@@ -480,9 +484,9 @@ const HomeSpotBody: React.FC<{ item: PlayerItem }> = ({ item }) => {
             )}
             {/* Episode title lives in meta (SxxExx · Title); keep show tagline only when no episode line. */}
             {!epLine && tagline ? <p className="player-home-spot-tagline">{tagline}</p> : null}
-            {item.watched || meta.length || csmLabel ? (
+            {spotWatched || meta.length || csmLabel ? (
                 <p className="player-home-spot-meta">
-                    {item.watched ? (
+                    {spotWatched ? (
                         <span className="player-home-spot-watched">
                             <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
                             Watched
@@ -490,7 +494,7 @@ const HomeSpotBody: React.FC<{ item: PlayerItem }> = ({ item }) => {
                     ) : null}
                     {meta.map((part, index) => (
                         <React.Fragment key={`${index}:${part}`}>
-                            {(index > 0 || item.watched) ? <span className="player-home-spot-meta-sep" aria-hidden="true">·</span> : null}
+                            {(index > 0 || spotWatched) ? <span className="player-home-spot-meta-sep" aria-hidden="true">·</span> : null}
                             <span
                             className={part === episodeTitle
                                 ? 'player-home-spot-meta-title'
@@ -525,6 +529,8 @@ const HomeSpotBody: React.FC<{ item: PlayerItem }> = ({ item }) => {
  */
 const NativeBillboardBridge: React.FC<{ item: PlayerItem | null; rowId: string; rowDir: 'up' | 'down' | null }> = ({ item, rowId, rowDir }) => {
     const { t } = useDiscoverI18n();
+    const [billboardSettings] = usePlayerSettings();
+    const ratingSources = billboardSettings.ratingSources;
     const pick = useServiceBrandPick(item);
     const rowRef = useRef(rowId);
     const brandPath = pick ? String(pick.preferred.logoPath || '') : '';
@@ -591,14 +597,21 @@ const NativeBillboardBridge: React.FC<{ item: PlayerItem | null; rowId: string; 
             watched: Boolean(item.watched),
             meta: parts,
             csm: String(item.commonSenseMedia?.ageLabel || '').trim(),
+            // The title page's ratings row (Rotten Tomatoes, IMDb, TMDB...), drawn under the date line.
+            pills: ratingPills(item, ratingSources),
             summary: String(item.summary || '').trim(),
-            cast: (item.cast || []).slice(0, 4).map((row) => row.name).filter(Boolean).join(', '),
+            cast: [
+                (item.directors || []).filter(Boolean).length
+                    ? t('mediaPlayerPage.directedByNames', { names: (item.directors || []).filter(Boolean).slice(0, 2).join(', ') })
+                    : '',
+                (item.cast || []).slice(0, 4).map((row) => row.name).filter(Boolean).join(', '),
+            ].filter(Boolean).join('\n'),
             svc: brandUrl,
             svcData: brandData,
             svcColor: brandColor,
         };
         void nativeBillboardSet(JSON.stringify(payload));
-    }, [item, rowId, rowDir, t, brandUrl, brandColor, brandData]);
+    }, [item, rowId, rowDir, t, brandUrl, brandColor, brandData, ratingSources]);
     useEffect(() => () => { void nativeBillboardClear(); }, []);
     return null;
 };
@@ -998,6 +1011,16 @@ const mergeThinRecentShows = (items: PlayerItem[], extra?: PlayerItem[]) => {
     return out;
 };
 
+/** "4K · 1080p": the distinct file resolutions a search hit comes in. */
+const searchQualityNote = (row: { versions?: Array<{ resolution?: string | null }> | null }): string => {
+    const seen: string[] = [];
+    for (const v of row.versions || []) {
+        const r = String(v?.resolution || '').trim();
+        if (r && !seen.includes(r)) seen.push(r);
+    }
+    return seen.map((r) => r.replace(/p$/i, 'p').toUpperCase().replace(/(\d)P$/, '$1p')).join(' · ');
+};
+
 export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     active = true,
     onOpenItem,
@@ -1078,6 +1101,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             onPlay(item, { skipResume: true });
             return;
         }
+        if (item.type === 'movie' || item.type === 'show' || item.type === 'episode') nativeExpectDetails();
         onOpenItem(item);
     }, [onOpenItem, onPlay]);
 
@@ -1090,6 +1114,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             onPlay(item, { skipResume: true, offsetMs: shouldOfferResume(item) ? Number(item.viewOffsetMs || 0) : 0 });
             return;
         }
+        if (item.type === 'movie' || item.type === 'show' || item.type === 'episode') nativeExpectDetails();
         onOpenItem(item);
     }, [onOpenItem, onPlay, settings.continueWatchingTapResumes]);
 
@@ -1715,10 +1740,13 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     }, [home, libraryNavOrder, mapRecentItem, orderedLibraries, showContinueWatchingRail, settings.showBecauseYouWatched, settings.showPlaylists, settings.homeLibraries]);
 
     useEffect(() => {
-        if (!active || !showWatchlistRail) {
+        if (!showWatchlistRail) {
             setWatchlistItems([]);
             return undefined;
         }
+        // Away on a title page: keep the row. Clearing it and bringing it back on return would shift every row
+        // below it, and the focus restore would chase a moving target.
+        if (!active) return undefined;
         let cancelled = false;
         fetchMediaPlayerWatchlist()
             .then((data) => {
@@ -1758,10 +1786,11 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     }, [showWatchlistRail]);
 
     useEffect(() => {
-        if (!active || !settings.showOnNowHome) {
+        if (!settings.showOnNowHome) {
             setOnNowItems([]);
             return undefined;
         }
+        if (!active) return undefined;
         let cancelled = false;
         fetchLiveTvOnNow()
             // Tunarr artwork is http:// on the LAN, which the https page can't show directly.
@@ -1859,7 +1888,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         const recentRows: TvHomeRow[] = [];
         const cwHub = plexHubs.find(isContinueWatchingHub);
         const cwItems = freezeContinueWatching(
-            (cwHub?.items?.length ? cwHub.items : home.continueWatching) || [],
+            ((cwHub?.items?.length ? cwHub.items : home.continueWatching) || []).filter((row) => !isMusicPlayerItem(row)),
         );
         if (showContinueWatchingRail && cwItems.length) {
             continueRows.push({
@@ -2097,12 +2126,18 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         const shows: PlayerItem[] = [];
         const movies: PlayerItem[] = [];
         const episodes: PlayerItem[] = [];
+        const artists: PlayerItem[] = [];
+        const albums: PlayerItem[] = [];
+        const songs: PlayerItem[] = [];
         const more: PlayerItem[] = [];
         for (const row of results) {
             if (row.type === 'person') people.push(row);
             else if (row.type === 'show') shows.push(row);
             else if (row.type === 'movie') movies.push(row);
             else if (row.type === 'episode') episodes.push(row);
+            else if (row.type === 'artist') artists.push(row);
+            else if (row.type === 'album') albums.push(row);
+            else if (row.type === 'track') songs.push(row);
             else more.push(row);
         }
         episodes.sort((a, b) => {
@@ -2126,6 +2161,11 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             { id: 'show', title: t('mediaPlayerPage.searchShows'), items: shows, aspect: '2/3' as const },
             { id: 'movie', title: t('mediaPlayerPage.searchMovies'), items: movies, aspect: '2/3' as const },
             { id: 'person', title: t('mediaPlayerPage.searchPeople'), items: people, aspect: '2/3' as const },
+            // Music: artists, albums and songs each get their own square row.
+            { id: 'artist', title: t('mediaPlayerPage.searchArtists'), items: artists, aspect: 'square' as const },
+            { id: 'album', title: t('mediaPlayerPage.searchAlbums'), items: albums, aspect: 'square' as const },
+            { id: 'track', title: t('mediaPlayerPage.searchSongs'), items: songs, aspect: 'square' as const },
+            // Episodes (often dozens) sit near the bottom so they do not push everything else down.
             { id: 'episode', title: t('mediaPlayerPage.searchEpisodes'), items: episodes, aspect: '16/9' as const },
             { id: 'more', title: t('mediaPlayerPage.searchMore'), items: more, aspect: '2/3' as const },
         ].filter((group) => group.items.length);
@@ -2134,11 +2174,26 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     const searchNativeItems = useMemo(() => {
         const out: Record<string, DetailRailItem[]> = {};
         for (const group of searchGroups) {
+            if (group.id === 'person') {
+                // People are round cast photos (as on title pages); no photo shows the cast placeholder.
+                out[group.id] = group.items.map((row): DetailRailItem => ({
+                    key: String(row.ratingKey),
+                    img: row.thumb ? nativeAbsoluteUrl(plexImageUrl(row.thumb, 240, 240, { quality: 60 })) : '',
+                    title: row.title || '',
+                    sub: '',
+                }));
+                continue;
+            }
             out[group.id] = group.items.map((row): DetailRailItem => ({
                 key: String(row.ratingKey),
                 img: nativeCardImage(row, group.aspect),
                 title: row.title || '',
-                sub: row.year ? String(row.year) : '',
+                // Songs: the artist (and album) under the title; albums: the artist and year.
+                sub: row.type === 'track'
+                    ? [row.showTitle, row.seasonTitle].filter(Boolean).join(' · ')
+                    : row.type === 'album'
+                        ? [row.showTitle, row.year ? String(row.year) : ''].filter(Boolean).join(' · ')
+                        : [row.year ? String(row.year) : '', searchQualityNote(row)].filter(Boolean).join(' · '),
                 progress: 0,
                 watched: row.watched === true,
             }));
@@ -2303,7 +2358,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             orders.set(row.id, items.map((item) => String(item.ratingKey || '')));
             return items === row.items ? row : { ...row, items };
         });
-        const payloadJson = buildNativeHomePayload(stableRows, TV_FLOOR_RGB, '245 158 11', t('common.viewMore'), settings.watchedTickPosition);
+        const payloadJson = buildNativeHomePayload(stableRows, TV_FLOOR_RGB, '247 198 0', t('common.viewMore'), settings.watchedTickPosition);
         if (!firstShow && payloadJson === nativePayloadRef.current) return;
         nativePayloadRef.current = payloadJson;
         void nativeHomeShow(payloadJson, firstShow).then((shown) => {
@@ -2406,6 +2461,18 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         // Up on the first row: nothing sits above Home's rows, so the keys go straight back (focus is never lost).
         const offUp = onNativeHomeEvent('edgeUp', () => {
             if (!nativeShowingNowRef.current) return;
+            // Music playing in the background: Up from the top row lands on its widget.
+            const npCard = document.querySelector<HTMLElement>('[data-np-root="1"] [data-np="open"]');
+            if (npCard) {
+                void nativeHomeReleaseFocus().then(() => {
+                    try {
+                        npCard.focus({ preventScroll: true });
+                    } catch {
+                        npCard.focus();
+                    }
+                });
+                return;
+            }
             void nativeHomeFocusRows();
         });
         const offEdge = onNativeHomeEvent('edgeLeft', () => {
@@ -2430,6 +2497,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         // Back from a title, or closing the sidebar, leaves the page with nothing focused: give the keys
         // back to the native rows so a poster is always selected.
         let reclaimTimer = 0;
+        let lateReclaimTimers: number[] = [];
         const reclaimNow = () => {
             // Leaving Home (a library, a title): the rows are on their way out, do not pull the keys back.
             if (!nativeShownRef.current || !nativeShowingNowRef.current) return;
@@ -2449,6 +2517,10 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             reclaimTimer = window.setTimeout(() => {
                 reclaimNow();
                 reclaimTimer = window.setTimeout(reclaimNow, 350);
+                // A slow TV can take longer than that to finish closing the sidebar (and the rows to take the remote
+                // back): keep checking for a moment. reclaimNow only acts while nothing real holds focus.
+                lateReclaimTimers.forEach((id) => window.clearTimeout(id));
+                lateReclaimTimers = [800, 1500, 2600].map((ms) => window.setTimeout(reclaimNow, ms));
             }, 70);
         };
         document.addEventListener('focusout', reclaim, true);
@@ -2491,6 +2563,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             offHoldEnd();
             offActivity();
             document.removeEventListener('focusout', reclaim, true);
+            lateReclaimTimers.forEach((id) => window.clearTimeout(id));
             navObserver.disconnect();
             blockObserver.disconnect();
             void nativeHomeSetBlocked(false);
@@ -2726,7 +2799,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     recentByLibrary: prev.recentByLibrary.map((row) => ({ ...row, items: mapItems(row.items) })),
                     hubs: (prev.hubs || []).map((hub) => ({
                         ...hub,
-                        items: isContinueWatchingHub(hub) ? bumpContinue(hub.items) : mapItems(hub.items),
+                        items: isContinueWatchingHub(hub) ? bumpContinue((hub.items || []).filter((row) => !isMusicPlayerItem(row))) : mapItems(hub.items),
                     })),
                 };
                 if (playerHomeHasRows(next)) writePlayerHomeCache(next);
@@ -3150,6 +3223,11 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         const trimmed = query.trim();
         if (trimmed.length >= 2) setRecentSearches(rememberRecentSearch(trimmed));
         setSearchOpened(rememberSearchOpened(item));
+        // A song plays straight away (its own page has nothing more to show).
+        if (item.type === 'track' && onPlay) {
+            onPlay(item, { skipResume: true, offsetMs: 0 });
+            return;
+        }
         onOpenItem(item);
     };
 
@@ -3162,7 +3240,52 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 <DiscoverSectionHeader title={t('common.searching')} />
             ) : null}
             {isTvShell ? searchGroups.map((group) => (
-                group.id === 'episode' ? (
+                group.id === 'person' ? (
+                    <React.Fragment key={group.id}>
+                    {nativeHomeOn ? (
+                        <NativeDetailRail
+                            railId="search-person"
+                            rowId="search:person"
+                            kind="cast"
+                            items={searchNativeItems[group.id] || []}
+                        />
+                    ) : null}
+                    <section
+                        data-tv-row="1"
+                        data-tv-row-id="search:person"
+                        className="player-search-people flex min-w-0 max-w-full flex-col gap-2"
+                    >
+                        <DiscoverSectionHeader title={group.title} />
+                        <div data-tv-rail="1" className="hide-scrollbar flex gap-6 overflow-x-auto px-3 pb-2 pt-1">
+                            {group.items.map((person) => (
+                                <TvButton
+                                    key={person.ratingKey}
+                                    type="button"
+                                    data-tv-item="1"
+                                    data-tv-cast="1"
+                                    data-tv-key={String(person.ratingKey)}
+                                    onClick={() => openFromSearch(person)}
+                                    className="group flex w-44 flex-shrink-0 flex-col items-center gap-3 text-center outline-none"
+                                >
+                                    <div
+                                        data-tv-cast-avatar="1"
+                                        className="relative flex h-40 w-40 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-white/5"
+                                    >
+                                        {person.thumb ? (
+                                            <img src={plexImageUrl(person.thumb, 240, 240, { quality: 60 })} alt="" className="h-full w-full object-cover" />
+                                        ) : (
+                                            <Users className="h-12 w-12 text-white/35" />
+                                        )}
+                                    </div>
+                                    <div className="w-full px-1">
+                                        <div className="player-cast-name text-sm font-bold leading-tight text-text line-clamp-2">{person.title}</div>
+                                    </div>
+                                </TvButton>
+                            ))}
+                        </div>
+                    </section>
+                    </React.Fragment>
+                ) : group.id === 'episode' ? (
                     <section
                         key={group.id}
                         data-tv-row="1"
@@ -3185,6 +3308,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                                     item={item}
                                     aspect={group.aspect}
                                     onOpenItem={openFromSearch}
+                                    captionNote={searchQualityNote(item) || undefined}
                                     onPlay={onPlay}
                                     onToggleWatched={toggleWatched}
                                     onPlayNext={onPlayNext}
@@ -3243,6 +3367,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                                 item={item}
                                 aspect={group.aspect}
                                 onOpenItem={openFromSearch}
+                                captionNote={searchQualityNote(item) || undefined}
                                 onPlay={onPlay}
                                 onToggleWatched={toggleWatched}
                                 onPlayNext={onPlayNext}
@@ -3471,7 +3596,9 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
 
             {isTvShell && home ? (
                 <PlayerTvScreensaver
-                    enabled={Boolean(active && !query.trim())}
+                    // Any page, not just Home: it starts after the set idle time wherever you are (it is drawn natively
+                    // over everything). Held off only while a search is being typed on Home.
+                    enabled={Boolean(!active || !query.trim())}
                     continueWatchingItems={
                         tvHomeRows.find((row) => /continue|ondeck/i.test(row.id))?.items
                         || home.continueWatching
@@ -3491,6 +3618,10 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     info={settings.screensaverInfo}
                     clockPos={settings.screensaverClockPos}
                     clockSize={settings.screensaverClockSize}
+                    weather={settings.screensaverWeather}
+                    weatherUnit={settings.screensaverWeatherUnit}
+                    weatherCity={settings.screensaverWeatherCity}
+                    weatherPos={settings.screensaverWeatherPos}
                     dim={settings.screensaverDim}
                     transition={settings.screensaverTransition}
                     showSource={settings.screensaverShowSource}

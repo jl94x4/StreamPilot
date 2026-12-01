@@ -39,6 +39,47 @@ final class NativeBillboardView extends FrameLayout {
     private static final float SVC_H = 47f;
     private static final float SVC_MAX_W = 280f;
     private static final float GAP = 8f;
+    /** The copy never climbs above this (screen px): library pages have their title and tabs up there. */
+    private static final float TOP_SAFE = 96f;
+    /** Home has nothing above the billboard: only keep clear of the screen's top edge there. */
+    private static final float TOP_SAFE_HOME = 24f;
+    /** A library page's title and tabs are showing above the billboard (set by the plugin). */
+    static volatile boolean headerAbove;
+    /**
+     * How much a tall title has been trimmed to stay under TOP_SAFE: 1 drops the studio mark, 2 a 2-line summary,
+     * 3 a 1-line cast, 4 no tagline, 5 a 1-line summary. Back to 0 for every new title.
+     */
+    private int squeeze;
+
+    private void applySqueeze() {
+        if (squeeze >= 1) svc.setVisibility(GONE);
+        summary.setMaxLines(squeeze >= 5 ? 1 : squeeze >= 2 ? 2 : 3);
+        cast.setMaxLines(squeeze >= 3 ? 1 : 2);
+        if (squeeze >= 4) {
+            tagline.setVisibility(GONE);
+            pillsRow.setVisibility(GONE);
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (squeeze >= 5 || getVisibility() != VISIBLE) return;
+        int top = Integer.MAX_VALUE;
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View c = content.getChildAt(i);
+            if (c.getVisibility() == GONE) continue;
+            top = getTop() + content.getTop() + c.getTop();
+            break;
+        }
+        if (top == Integer.MAX_VALUE || top >= dp(headerAbove ? TOP_SAFE : TOP_SAFE_HOME)) return;
+        // A tall stack (studio mark, big logo, tagline, 3-line summary, cast) ran up into the library header.
+        squeeze++;
+        post(() -> {
+            applySqueeze();
+            requestLayout();
+        });
+    }
 
     private final NativeHomeImages images;
     private final float density;
@@ -48,6 +89,8 @@ final class NativeBillboardView extends FrameLayout {
     private final TextView title;
     private final TextView tagline;
     private final LinearLayout metaRow;
+    /** The title page's ratings row (Rotten Tomatoes, IMDb, TMDB, TVDB) under the date line. */
+    private final LinearLayout pillsRow;
     private final LinearLayout watched;
     private final PathIcon checkIcon;
     private final PathIcon csmIcon;
@@ -57,6 +100,12 @@ final class NativeBillboardView extends FrameLayout {
     private final TextView cast;
 
     private String lastJson = "";
+    /** Home's backdrop: has the picture for this title's key reached the screen? The copy waits for it (never long). */
+    interface BackdropGate { boolean shown(String key); }
+    BackdropGate gate;
+    private JSONObject parkedObj;
+    private int parkedAccent;
+    private final Runnable flushParked = () -> applyParked();
     private String logoUrl = "";
     private String title0 = "";
     private boolean logoOk;
@@ -113,7 +162,7 @@ final class NativeBillboardView extends FrameLayout {
         watchedText.setText("Watched");
         watched.addView(watchedText, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         metaRow.addView(watched, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
-        meta = text(context, 19f, 500, 1f, Color.argb(209, 255, 255, 255));
+        meta = text(context, 21f, 500, 1f, Color.argb(209, 255, 255, 255));
         meta.setMaxLines(1);
         meta.setEllipsize(TextUtils.TruncateAt.END);
         metaRow.addView(meta, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
@@ -124,10 +173,19 @@ final class NativeBillboardView extends FrameLayout {
         LinearLayout.LayoutParams csp = new LinearLayout.LayoutParams(dp(24), dp(21));
         csp.rightMargin = dp(6);
         metaRow.addView(csmIcon, csp);
-        csmText = text(context, 19f, 500, 1f, Color.argb(209, 255, 255, 255));
+        csmText = text(context, 21f, 500, 1f, Color.argb(209, 255, 255, 255));
         csmText.setMaxLines(1);
         metaRow.addView(csmText, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
-        content.addView(metaRow, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP));
+        // A little more room above and below the date / length / rating line.
+        LinearLayout.LayoutParams metaLp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP + 6f);
+        metaLp.topMargin = dp(6f);
+        content.addView(metaRow, metaLp);
+
+        pillsRow = new LinearLayout(context);
+        pillsRow.setOrientation(LinearLayout.HORIZONTAL);
+        pillsRow.setGravity(Gravity.CENTER_VERTICAL);
+        pillsRow.setVisibility(GONE);
+        content.addView(pillsRow, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP + 4f));
 
         summary = text(context, 20.4f, 400, 1.45f, Color.argb(199, 255, 255, 255));
         summary.setMaxLines(3);
@@ -135,7 +193,8 @@ final class NativeBillboardView extends FrameLayout {
         content.addView(summary, lp(dp(SUMMARY_W), ViewGroup.LayoutParams.WRAP_CONTENT, GAP));
 
         cast = text(context, 15f, 400, 1.35f, Color.argb(140, 255, 255, 255));
-        cast.setMaxLines(1);
+        cast.setMaxLines(2);
+        cast.setLineSpacing(dp(5f), 1.35f);
         cast.setEllipsize(TextUtils.TruncateAt.END);
         content.addView(cast, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
     }
@@ -166,7 +225,7 @@ final class NativeBillboardView extends FrameLayout {
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
         // The left fade is long and light: a soft shadow keeps the copy readable where the picture shows through.
-        t.setShadowLayer(7f * density, 0f, 1f * density, Color.argb(150, 0, 0, 0));
+        PageShade.apply(t, 7f * density, 1f * density);
         if (lineMult > 1f) {
             if (android.os.Build.VERSION.SDK_INT >= 28) t.setLineHeight(Math.round(sizePx * density * lineMult));
             else t.setLineSpacing(0f, lineMult);
@@ -177,6 +236,8 @@ final class NativeBillboardView extends FrameLayout {
 
     void clear() {
         lastJson = "";
+        parkedObj = null;
+        removeCallbacks(flushParked);
         logoUrl = "";
         animate().cancel();
         setVisibility(GONE);
@@ -191,8 +252,47 @@ final class NativeBillboardView extends FrameLayout {
         lastJson = json;
         try {
             final JSONObject o = new JSONObject(json);
-            final String dir = o.optString("dir", "");
             final boolean first = getVisibility() != VISIBLE;
+            // Scrolling fast: the new title's words must not land over the previous title's picture. Park them until
+            // that picture is on screen (the backdrop calls release); 700 ms at most.
+            if (!first && gate != null && !gate.shown(o.optString("key"))) {
+                parkedObj = o;
+                parkedAccent = accent;
+                removeCallbacks(flushParked);
+                postDelayed(flushParked, 700);
+                return;
+            }
+            parkedObj = null;
+            removeCallbacks(flushParked);
+            applyNow(o, accent, first);
+        } catch (Throwable ignored) {
+            lastJson = "";
+        }
+    }
+
+    /** The picture for {@code key} is on screen: show its parked copy now. */
+    void release(String key) {
+        if (parkedObj != null && key != null && key.equals(parkedObj.optString("key"))) applyParked();
+    }
+
+    private void applyParked() {
+        JSONObject o = parkedObj;
+        parkedObj = null;
+        removeCallbacks(flushParked);
+        if (o == null) return;
+        try {
+            applyNow(o, parkedAccent, getVisibility() != VISIBLE);
+        } catch (Throwable ignored) {
+            lastJson = "";
+        }
+    }
+
+    private void applyNow(final JSONObject o, final int accent, final boolean first) {
+        {
+            squeeze = 0;
+            summary.setMaxLines(3);
+            cast.setMaxLines(2);
+            final String dir = o.optString("dir", "");
             if (!dir.isEmpty() && !first) {
                 content.animate().cancel();
                 content.animate().alpha(0f).translationY(dp("down".equals(dir) ? -14f : 14f)).setDuration(110).withEndAction(() -> {
@@ -207,8 +307,6 @@ final class NativeBillboardView extends FrameLayout {
             content.setTranslationY(0f);
             bind(o, accent);
             setVisibility(VISIBLE);
-        } catch (Throwable ignored) {
-            lastJson = "";
         }
     }
 
@@ -223,6 +321,7 @@ final class NativeBillboardView extends FrameLayout {
         tagline.setText(tag);
 
         boolean isWatched = o.optBoolean("watched", false);
+        bindPills(o.optJSONArray("pills"));
         JSONArray parts = o.optJSONArray("meta");
         String csm = o.optString("csm");
         boolean any = isWatched || (parts != null && parts.length() > 0) || !csm.isEmpty();
@@ -267,6 +366,83 @@ final class NativeBillboardView extends FrameLayout {
         String cs = o.optString("cast");
         cast.setVisibility(cs.isEmpty() ? GONE : VISIBLE);
         cast.setText(cs);
+    }
+
+    private void bindPills(JSONArray pills) {
+        pillsRow.removeAllViews();
+        if (pills == null || pills.length() == 0 || squeeze >= 4) {
+            pillsRow.setVisibility(GONE);
+            return;
+        }
+        Context context = getContext();
+        int shown = 0;
+        for (int i = 0; i < pills.length(); i++) {
+            JSONObject p = pills.optJSONObject(i);
+            if (p == null) continue;
+            String kind = p.optString("k");
+            View mark = pillMark(context, kind, p.optBoolean("f", true));
+            LinearLayout pill = new LinearLayout(context);
+            pill.setOrientation(LinearLayout.HORIZONTAL);
+            pill.setGravity(Gravity.CENTER_VERTICAL);
+            if (mark != null) {
+                boolean round = "rt".equals(kind) || "rta".equals(kind);
+                LinearLayout.LayoutParams mlp = round
+                    ? new LinearLayout.LayoutParams(dp(26), dp(26))
+                    : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(22));
+                mlp.rightMargin = dp(7);
+                pill.addView(mark, mlp);
+            }
+            TextView s = text(context, 18f, 500, 1f, Color.WHITE);
+            s.setSingleLine(true);
+            s.setText(p.optString("s"));
+            pill.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+            if (shown > 0) plp.leftMargin = dp(20);
+            pillsRow.addView(pill, plp);
+            shown++;
+        }
+        pillsRow.setVisibility(shown > 0 ? VISIBLE : GONE);
+    }
+
+    /** Same marks as the title page: tomato / popcorn, and the IMDb / TMDB / TVDB badges (no shadow on those). */
+    private View pillMark(Context context, String kind, boolean fresh) {
+        switch (kind) {
+            case "rt": {
+                int c = fresh ? 0xFFFA320A : 0xFF6B7280;
+                return new NativePathIcon(context, 24f, 24f)
+                    .circle(12f, 13f, 8f, c)
+                    .path("M9 5c0-2 1.5-3 3-3s3 1 3 3", 0, 0xFF166534, 1.5f)
+                    .path("M9 6a3 1.5 0 1 0 6 0a3 1.5 0 1 0-6 0z", 0xFF166534, 0, 0f);
+            }
+            case "rta": {
+                int c = fresh ? 0xFFFA320A : 0xFF6B7280;
+                return new NativePathIcon(context, 24f, 24f)
+                    .path("M6 10h12v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-8z", c, 0, 0f)
+                    .circle(8f, 8f, 2f, 0xFFFFD633).circle(12f, 7f, 2.2f, 0xFFFDE047).circle(16f, 8f, 2f, 0xFFFFD633)
+                    .circle(10f, 5.5f, 1.6f, 0xFFFDE047).circle(14f, 5.5f, 1.6f, 0xFFFFD633);
+            }
+            case "imdb":
+                return badge(context, "IMDb", 0xFFF5C518, 0xFF111111);
+            case "tmdb":
+                return badge(context, "TMDB", 0xFF01B4E4, 0xFFFFFFFF);
+            case "tvdb":
+                return badge(context, "TVDB", 0xFF6CD3A0, 0xFF000000);
+            default:
+                return null;
+        }
+    }
+
+    private TextView badge(Context context, String label, int bg, int fg) {
+        TextView t = text(context, 13f, 900, 1f, fg);
+        PageShade.clear(t);
+        t.setText(label);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(8), 0, dp(8), 0);
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(bg);
+        d.setCornerRadius(dp(6));
+        t.setBackground(d);
+        return t;
     }
 
     /** A small vector mark drawn from SVG path data (the page's Check and Common Sense Media icons). */
@@ -348,7 +524,7 @@ final class NativeBillboardView extends FrameLayout {
                 Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length);
                 if (bmp != null) {
                     svc.setTag(null);
-                    svc.setVisibility(VISIBLE);
+                    svc.setVisibility(squeeze >= 1 ? GONE : VISIBLE);
                     if (keepColor) svc.clearColorFilter();
                     else svc.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
                     showService(bmp);
@@ -361,7 +537,7 @@ final class NativeBillboardView extends FrameLayout {
             svc.setTag(null);
             return;
         }
-        svc.setVisibility(VISIBLE);
+        svc.setVisibility(squeeze >= 1 ? GONE : VISIBLE);
         if (keepColor) svc.clearColorFilter();
         else svc.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
         if (url.equals(svc.getTag()) && svc.getDrawable() != null) return;

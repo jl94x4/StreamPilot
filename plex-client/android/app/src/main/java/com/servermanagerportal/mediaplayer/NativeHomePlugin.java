@@ -32,6 +32,14 @@ public class NativeHomePlugin extends Plugin {
     private OnBackPressedCallback backCallback;
     private NativeHomeImages images;
 
+    /** The search keyboard's mic key: the same voice input as the remote's mic button. */
+    @PluginMethod
+    public void startVoiceSearch(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity instanceof MainActivity) activity.runOnUiThread(((MainActivity) activity)::startVoiceSearch);
+        call.resolve();
+    }
+
     @PluginMethod
     public void isAvailable(PluginCall call) {
         JSObject ret = new JSObject();
@@ -627,6 +635,7 @@ public class NativeHomePlugin extends Plugin {
         NativeHomeView.rowMarker = call.getString("marker", "play");
         NativeHomeView.textScale = (float) Math.max(0.5, Math.min(2.0, call.getDouble("textScale", 1.0)));
         NativeHomeView.viewMoreStyle = call.getString("viewMore", "backdrop");
+        NativeHomeView.plexNav = call.getBoolean("plexNav", false);
         final Activity activity = getActivity();
         final NativeHomeView home = view;
         if (activity == null || home == null) {
@@ -826,7 +835,9 @@ public class NativeHomePlugin extends Plugin {
         }
         activity.runOnUiThread(() -> {
             try {
-                ensureLibHeader(activity).setData(new org.json.JSONObject(json));
+                org.json.JSONObject root = new org.json.JSONObject(json);
+                NativeBillboardView.headerAbove = !root.optBoolean("hidden", false);
+                ensureLibHeader(activity).setData(root);
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:847" + " " + ignored.getClass().getSimpleName()); }
             call.resolve();
         });
@@ -837,6 +848,7 @@ public class NativeHomePlugin extends Plugin {
         final Activity activity = getActivity();
         if (activity != null && libHeader != null) {
             activity.runOnUiThread(() -> {
+                NativeBillboardView.headerAbove = false;
                 boolean had = libHeader.hasFocusInside();
                 libHeader.clear();
                 if (had) {
@@ -873,10 +885,17 @@ public class NativeHomePlugin extends Plugin {
             return;
         }
         activity.runOnUiThread(() -> {
+            boolean ok = true;
             try {
                 ensureChrome(activity).setData(new org.json.JSONObject(json));
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:897" + " " + ignored.getClass().getSimpleName()); }
-            call.resolve();
+            } catch (Throwable ignored) {
+                ok = false;
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:setChrome " + ignored.getClass().getSimpleName(), ignored);
+            }
+            // The page hides its own side menu and clock only while this view really draws them.
+            JSObject ret = new JSObject();
+            ret.put("ok", ok);
+            call.resolve(ret);
         });
     }
 
@@ -961,6 +980,145 @@ public class NativeHomePlugin extends Plugin {
         }
     }
 
+    private NativeDialogView dialogView;
+
+    /** {data: "<json>"}: a centred confirm box (exit, still watching). Pressed keys come back as dialogPick. */
+    @PluginMethod
+    public void setDialog(PluginCall call) {
+        final String json = call.getString("data", "");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                if (dialogView == null) {
+                    dialogView = new NativeDialogView(activity, key -> emit("dialogPick", "", key));
+                    ViewGroup parent = activity.findViewById(android.R.id.content);
+                    parent.addView(dialogView, new android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                dialogView.setData(new org.json.JSONObject(json));
+                dialogView.bringToFront();
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:setDialog " + t.getClass().getSimpleName());
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideDialog(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && dialogView != null) {
+            activity.runOnUiThread(() -> {
+                boolean had = dialogView.hasFocusInside();
+                dialogView.clear();
+                if (had) {
+                    WebView web = web();
+                    if (web != null) focusWebView(web);
+                }
+                call.resolve();
+            });
+        } else {
+            call.resolve();
+        }
+    }
+
+    private NativeScreensaverView screensaverView;
+
+    /** {data: "<json>"}: the TV screensaver, drawn over everything. Any key comes back as screensaverPick (dismiss / up). */
+    @PluginMethod
+    public void setScreensaver(PluginCall call) {
+        final String json = call.getString("data", "");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+                if (screensaverView == null) {
+                    screensaverView = new NativeScreensaverView(activity, images, key -> emit("screensaverPick", "", key));
+                    ViewGroup parent = activity.findViewById(android.R.id.content);
+                    parent.addView(screensaverView, new android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                screensaverView.setData(new org.json.JSONObject(json));
+                screensaverView.bringToFront();
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:setScreensaver " + t.getClass().getSimpleName());
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideScreensaver(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && screensaverView != null) {
+            activity.runOnUiThread(() -> {
+                boolean had = screensaverView.isShowing();
+                screensaverView.clear();
+                if (had) {
+                    WebView web = web();
+                    if (web != null) focusWebView(web);
+                }
+                call.resolve();
+            });
+        } else {
+            call.resolve();
+        }
+    }
+
+    private NativeAuthView authView;
+
+    /** {data: "<json>"}: the sign-in / "Who's watching?" screen, drawn over the page. Pressed keys come back as authPick. */
+    @PluginMethod
+    public void setAuth(PluginCall call) {
+        final String json = call.getString("data", "");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                if (authView == null) {
+                    authView = new NativeAuthView(activity, key -> emit("authPick", "", key));
+                    ViewGroup parent = activity.findViewById(android.R.id.content);
+                    parent.addView(authView, new android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                authView.setData(new org.json.JSONObject(json));
+                authView.bringToFront();
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:setAuth " + t.getClass().getSimpleName());
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideAuth(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && authView != null) {
+            activity.runOnUiThread(() -> {
+                boolean had = authView.hasFocusInside();
+                authView.clear();
+                if (had) {
+                    WebView web = web();
+                    if (web != null) focusWebView(web);
+                }
+                call.resolve();
+            });
+        } else {
+            call.resolve();
+        }
+    }
+
     private NativeSettingsView settingsView;
 
     private NativeSettingsView ensureSettings(Activity activity) {
@@ -985,7 +1143,14 @@ public class NativeHomePlugin extends Plugin {
         activity.runOnUiThread(() -> {
             try {
                 ensureSettings(activity).setData(new org.json.JSONObject(json));
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:1011" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable err) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:setSettings", err);
+                // Reaches Settings > Logs on the device, so a TV that falls back to the web page says why.
+                StackTraceElement at = err.getStackTrace().length > 0 ? err.getStackTrace()[0] : null;
+                call.reject(err.getClass().getSimpleName() + ": " + err.getMessage()
+                    + (at != null ? " at " + at.getFileName() + ":" + at.getLineNumber() : ""));
+                return;
+            }
             call.resolve();
         });
     }
@@ -1003,6 +1168,22 @@ public class NativeHomePlugin extends Plugin {
                 if (settingsView != null) settingsView.setRect((float) x, (float) y, (float) w, (float) h, (float) vw);
             });
         }
+        call.resolve();
+    }
+
+    /** The page has something to show: take the native loading screen away. */
+    @PluginMethod
+    public void hideBootSplash(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null) activity.runOnUiThread(NativeBootSplash::dismiss);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void showToast(PluginCall call) {
+        final String text = call.getString("text", "");
+        // The app's own toast (AppToast), not Android's system one.
+        AppToast.show(getActivity(), text, "error".equals(call.getString("kind", "")));
         call.resolve();
     }
 
@@ -1143,9 +1324,11 @@ public class NativeHomePlugin extends Plugin {
             return;
         }
         activity.runOnUiThread(() -> {
+            // The rows may already have taken the remote back while the menu was closing: do not pull it away again.
+            boolean rowsHaveIt = view != null && view.getVisibility() == View.VISIBLE && view.hasFocusInside();
             if (menu != null) menu.hideMenu();
             WebView web = web();
-            if (focusWeb && web != null) focusWebView(web);
+            if (focusWeb && web != null && !rowsHaveIt) focusWebView(web);
             call.resolve();
         });
     }

@@ -47,7 +47,11 @@ final class PlaybackCover {
                 frame.setFocusable(false);
                 ProgressBar spin = new ProgressBar(activity);
                 spin.setIndeterminate(true);
-                int size = Math.round(40 * activity.getResources().getDisplayMetrics().density);
+                // The player screen's own spinner (43dp, accent colour): the hand-over looks like one loading screen.
+                android.util.TypedValue accent = new android.util.TypedValue();
+                int tint = activity.getTheme().resolveAttribute(R.attr.playerAccent, accent, true) ? accent.data : 0xFFF7C600;
+                spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(tint));
+                int size = Math.round(43 * activity.getResources().getDisplayMetrics().density);
                 frame.addView(spin, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
                 content.addView(frame, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

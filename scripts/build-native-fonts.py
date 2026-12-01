@@ -22,6 +22,7 @@ FAMILIES = {
     'script': 'dancing-script-variable', 'fredoka': 'fredoka-variable',
     'typewriter': {400: 'special-elite-regular'}, 'marker': {400: 'permanent-marker-regular'},
     'comic': {400: 'bangers-regular'},
+    'circular': {400: 'circular-400', 500: 'circular-500', 700: 'circular-700', 900: 'circular-900'},
     'creato': {300: 'creato-300', 400: 'creato-400', 500: 'creato-500', 700: 'creato-700', 900: 'creato-900'},
     'liberation': {400: 'liberation-400', 700: 'liberation-700'},
     'altone': {400: 'altone-400', 700: 'altone-700'},

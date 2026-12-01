@@ -68,7 +68,7 @@ final class NativeSettingsView extends FrameLayout {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Row> rows = new ArrayList<>();
     private final Body body;
-    private int accent = Color.rgb(245, 158, 11);
+    private int accent = Color.rgb(247, 198, 0);
     private float k = 1f;
     private float u = 1f;
     private int rectW;
@@ -86,6 +86,11 @@ final class NativeSettingsView extends FrameLayout {
     private float contentH;
     private ValueAnimator scrollAnim;
     private int laidOutW = -1;
+    private int tabsIdx = -1;
+    private float sideW;
+    private float panelX;
+    private float panelW;
+    private float viewTop;
 
     private final Runnable notifyFocus = new Runnable() {
         @Override
@@ -271,11 +276,39 @@ final class NativeSettingsView extends FrameLayout {
 
     private void relayout() {
         if (u <= 0 || rectW <= 0) return;
-        float W = rectW;
+        float full = rectW;
+        tabsIdx = -1;
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).k.equals("tabs")) {
+                tabsIdx = i;
+                break;
+            }
+        }
+        boolean side = tabsIdx >= 0;
+        sideW = side ? 330 * u : 0;
+        panelX = side ? sideW + 48 * u : 0;
+        panelW = full - panelX;
+        viewTop = 0;
         float y = 56 * u;
         Row prev = null;
-        for (Row r : rows) {
+        for (int ri = 0; ri < rows.size(); ri++) {
+            Row r = rows.get(ri);
+            float W = (side && ri > tabsIdx) ? panelW : full;
             float gapBefore = 0;
+            if (side && ri == tabsIdx) {
+                viewTop = y + 34 * u;
+                layoutSideTabs(r);
+                r.y = 0;
+                y = 0;
+                prev = null;
+                continue;
+            }
+            if (side && ri < tabsIdx && r.k.equals("hint")) {
+                r.titleL = null;
+                r.h = 0;
+                r.y = y;
+                continue;
+            }
             switch (r.k) {
                 case "eyebrow": {
                     TextPaint p = paintFor(14, 900, Color.WHITE, 0.2f);
@@ -357,9 +390,24 @@ final class NativeSettingsView extends FrameLayout {
             y += r.h;
             prev = r;
         }
-        contentH = y + 120 * u;
+        contentH = y + (side ? 90 : 120) * u;
         laidOutW = rectW;
         clampScroll();
+    }
+
+    private void layoutSideTabs(Row r) {
+        int n = r.labels.length;
+        r.chipX = new float[n];
+        r.chipW = new float[n];
+        r.chipY = new float[n];
+        r.chipH = 62 * u;
+        float step = 68 * u;
+        for (int i = 0; i < n; i++) {
+            r.chipX[i] = 0;
+            r.chipW[i] = sideW;
+            r.chipY[i] = i * step;
+        }
+        r.h = n * step;
     }
 
     private static boolean isCard(Row r) {
@@ -382,9 +430,15 @@ final class NativeSettingsView extends FrameLayout {
         }
         float textW = W - 2 * PAD_X * u - rightW - 24 * u;
         r.titleL = wrap(r.t, paintFor(TITLE, 700, Color.WHITE, 0f), (int) textW);
-        r.descL = r.d.isEmpty() ? null : wrap(r.d, paintFor(DESC, 400, Color.argb(150, 255, 255, 255), 0f), (int) textW);
-        float inner = r.titleL.getHeight() + (r.descL != null ? 6 * u + r.descL.getHeight() : 0);
-        r.h = Math.max(inner + 2 * PAD_Y * u, 78 * u);
+        r.descL = null;
+        if (!r.d.isEmpty()) {
+            TextPaint dp = paintFor(DESC, 400, Color.argb(150, 255, 255, 255), 0f);
+            r.descL = StaticLayout.Builder.obtain(r.d, 0, r.d.length(), dp, Math.max(1, (int) textW))
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1f).setIncludePad(false)
+                .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build();
+        }
+        // Compact rows: the description only shows while the row is focused.
+        r.h = 88 * u;
     }
 
     private void layoutTabs(Row r, float W) {
@@ -471,8 +525,39 @@ final class NativeSettingsView extends FrameLayout {
             listener.onActivity();
         }
         Row r = rows.get(focusRow);
+        if (tabsIdx >= 0 && focusRow == tabsIdx) {
+            // Sidebar: Up / Down walk the sections (the page switches the tab on focus), Right enters the panel.
+            if (up || down) {
+                int to = Math.max(0, Math.min(r.keys.length - 1, focusSub + (up ? -1 : 1)));
+                if (to != focusSub) {
+                    focusSub = to;
+                    body.invalidate();
+                    scheduleNotify();
+                }
+                return true;
+            }
+            if (right) {
+                int to = nextRow(focusRow, 1);
+                if (to >= 0) {
+                    focusRow = to;
+                    focusSub = 0;
+                    scrollY = 0;
+                    ensureVisible(false);
+                    body.invalidate();
+                    scheduleNotify();
+                }
+                return true;
+            }
+        } else if (tabsIdx >= 0 && left && focusSub == 0) {
+            focusRow = tabsIdx;
+            focusSub = Math.max(0, Math.min(rows.get(tabsIdx).keys.length - 1, rows.get(tabsIdx).sel));
+            body.invalidate();
+            scheduleNotify();
+            return true;
+        }
         if (up || down) {
             int to = nextRow(focusRow, up ? -1 : 1);
+            if (to >= 0 && to == tabsIdx) to = -1;
             if (to >= 0) {
                 focusRow = to;
                 focusSub = Math.min(focusSub, rows.get(to).keys.length - 1);
@@ -529,7 +614,7 @@ final class NativeSettingsView extends FrameLayout {
     // ----- scrolling ------------------------------------------------------------------
 
     private float maxScroll() {
-        return Math.max(0f, contentH - getHeight());
+        return Math.max(0f, contentH - (getHeight() - viewTop));
     }
 
     private void clampScroll() {
@@ -538,14 +623,17 @@ final class NativeSettingsView extends FrameLayout {
 
     private void ensureVisible(boolean animate) {
         if (focusRow < 0 || focusRow >= rows.size() || getHeight() <= 0) return;
+        if (tabsIdx >= 0 && focusRow == tabsIdx) return;
         Row r = rows.get(focusRow);
-        float margin = 150 * u;
+        float margin = 110 * u;
         float top = r.y;
         float bottom = r.y + r.h;
+        float viewH = getHeight() - viewTop;
         float target = scrollY;
-        if (focusRow == firstFocusable()) target = 0;
+        int firstContent = nextRow(Math.max(tabsIdx, -1), 1);
+        if (focusRow == firstContent || (tabsIdx < 0 && focusRow == firstFocusable())) target = 0;
         else if (top - margin < scrollY) target = top - margin;
-        else if (bottom + margin > scrollY + getHeight()) target = bottom + margin - getHeight();
+        else if (bottom + margin > scrollY + viewH) target = bottom + margin - viewH;
         target = Math.max(0f, Math.min(target, maxScroll()));
         if (Math.abs(target - scrollY) < 1f) return;
         if (scrollAnim != null) scrollAnim.cancel();
@@ -614,27 +702,50 @@ final class NativeSettingsView extends FrameLayout {
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
-                    if (!dragging) tap(e.getX(), e.getY() + scrollY);
+                    if (!dragging) tap(e.getX(), e.getY());
                     return true;
                 default:
                     return true;
             }
         }
 
-        private void tap(float x, float y) {
+        private void tap(float x, float yScreen) {
+            boolean side = tabsIdx >= 0;
+            if (side && x < sideW + 20 * u) {
+                Row t = rows.get(tabsIdx);
+                for (int j = 0; j < t.chipY.length; j++) {
+                    float cy0 = viewTop + t.chipY[j];
+                    if (yScreen >= cy0 && yScreen <= cy0 + t.chipH) {
+                        focusRow = tabsIdx;
+                        focusSub = j;
+                        handedOff = false;
+                        allowFocus(true);
+                        requestFocus();
+                        invalidate();
+                        scheduleNotify();
+                        return;
+                    }
+                }
+                return;
+            }
+            if (side && yScreen < viewTop) return;
+            float y = side ? yScreen - viewTop + scrollY : yScreen + scrollY;
+            float px = side ? x - panelX : x;
+            float pw = side ? panelW : getWidth();
             for (int i = 0; i < rows.size(); i++) {
                 Row r = rows.get(i);
+                if (side && i <= tabsIdx) continue;
                 if (!r.focusable || y < r.y || y > r.y + r.h) continue;
                 int sub = 0;
                 if (r.k.equals("tabs")) {
                     for (int j = 0; j < r.chipX.length; j++) {
-                        if (x >= r.chipX[j] && x <= r.chipX[j] + r.chipW[j] && y >= r.y + r.chipY[j] && y <= r.y + r.chipY[j] + r.chipH) sub = j;
+                        if (px >= r.chipX[j] && px <= r.chipX[j] + r.chipW[j] && y >= r.y + r.chipY[j] && y <= r.y + r.chipY[j] + r.chipH) sub = j;
                     }
                 } else if (r.k.equals("reorder")) {
-                    sub = x > getWidth() - 100 * u ? 1 : (x > getWidth() - 170 * u ? 0 : -1);
+                    sub = px > pw - 100 * u ? 1 : (px > pw - 170 * u ? 0 : -1);
                     if (sub < 0) return;
                 } else if (r.k.equals("save")) {
-                    sub = x > 260 * u ? 1 : 0;
+                    sub = px > 260 * u ? 1 : 0;
                 }
                 sub = Math.min(sub, r.keys.length - 1);
                 focusRow = i;
@@ -677,7 +788,25 @@ final class NativeSettingsView extends FrameLayout {
         protected void onDraw(Canvas c) {
             if (laidOutW != rectW) relayout();
             boolean held = isFocused();
-            float W = getWidth();
+            if (tabsIdx >= 0) {
+                for (int i = 0; i < tabsIdx; i++) drawRow(c, i, getWidth(), held);
+                c.save();
+                c.translate(0, viewTop);
+                drawTabs(c, rows.get(tabsIdx), held && focusRow == tabsIdx);
+                c.restore();
+                c.save();
+                c.clipRect(0, viewTop, getWidth(), getHeight());
+                c.translate(panelX, viewTop - scrollY);
+                float top = scrollY;
+                float bot = scrollY + getHeight() - viewTop;
+                for (int i = tabsIdx + 1; i < rows.size(); i++) {
+                    Row r = rows.get(i);
+                    if (r.y + r.h < top - 20 || r.y > bot + 20) continue;
+                    drawRow(c, i, panelW, held);
+                }
+                c.restore();
+                return;
+            }
             float top = scrollY;
             float bot = scrollY + getHeight();
             c.save();
@@ -685,46 +814,51 @@ final class NativeSettingsView extends FrameLayout {
             for (int i = 0; i < rows.size(); i++) {
                 Row r = rows.get(i);
                 if (r.y + r.h < top - 20 || r.y > bot + 20) continue;
-                boolean rowFocus = held && i == focusRow;
-                switch (r.k) {
-                    case "eyebrow":
-                        drawLayout(c, r.titleL, 0, r.y, accent);
-                        break;
-                    case "title":
-                        drawLayout(c, r.titleL, 0, r.y, Color.WHITE);
-                        break;
-                    case "hint":
-                    case "h":
-                    case "p":
-                    case "status":
-                    case "ver":
-                        drawLayout(c, r.titleL, 0, r.y, r.titleL.getPaint().getColor());
-                        break;
-                    case "tabs":
-                        drawTabs(c, r, rowFocus);
-                        break;
-                    case "toggle":
-                    case "choice":
-                    case "heart":
-                        drawCard(c, r, W, rowFocus);
-                        break;
-                    case "input":
-                        drawInput(c, r, W, rowFocus);
-                        break;
-                    case "btn":
-                        drawButton(c, r, W, rowFocus);
-                        break;
-                    case "reorder":
-                        drawReorder(c, r, W, rowFocus);
-                        break;
-                    case "save":
-                        drawSave(c, r, W, rowFocus);
-                        break;
-                    default:
-                        break;
-                }
+                drawRow(c, i, getWidth(), held);
             }
             c.restore();
+        }
+
+        private void drawRow(Canvas c, int i, float W, boolean held) {
+            Row r = rows.get(i);
+            boolean rowFocus = held && i == focusRow;
+            switch (r.k) {
+                case "eyebrow":
+                    drawLayout(c, r.titleL, 0, r.y, accent);
+                    break;
+                case "title":
+                    drawLayout(c, r.titleL, 0, r.y, Color.WHITE);
+                    break;
+                case "hint":
+                case "h":
+                case "p":
+                case "status":
+                case "ver":
+                    if (r.titleL != null) drawLayout(c, r.titleL, 0, r.y, r.titleL.getPaint().getColor());
+                    break;
+                case "tabs":
+                    drawTabs(c, r, rowFocus);
+                    break;
+                case "toggle":
+                case "choice":
+                case "heart":
+                    drawCard(c, r, W, rowFocus);
+                    break;
+                case "input":
+                    drawInput(c, r, W, rowFocus);
+                    break;
+                case "btn":
+                    drawButton(c, r, W, rowFocus);
+                    break;
+                case "reorder":
+                    drawReorder(c, r, W, rowFocus);
+                    break;
+                case "save":
+                    drawSave(c, r, W, rowFocus);
+                    break;
+                default:
+                    break;
+            }
         }
 
         private void card(Canvas c, Row r, float W, boolean focus, int tint) {
@@ -760,10 +894,11 @@ final class NativeSettingsView extends FrameLayout {
                 box.set(u / 2f, r.y + u / 2f, W - u / 2f, r.y + r.h - u / 2f);
                 c.drawRoundRect(box, 20 * u, 20 * u, paint);
             }
-            float inner = r.titleL.getHeight() + (r.descL != null ? 6 * u + r.descL.getHeight() : 0);
+            boolean showDesc = focus && r.descL != null;
+            float inner = r.titleL.getHeight() + (showDesc ? 6 * u + r.descL.getHeight() : 0);
             float ty = r.y + (r.h - inner) / 2f;
             drawLayout(c, r.titleL, PAD_X * u, ty, ink);
-            if (r.descL != null) drawLayout(c, r.descL, PAD_X * u, ty + r.titleL.getHeight() + 6 * u, muted);
+            if (showDesc) drawLayout(c, r.descL, PAD_X * u, ty + r.titleL.getHeight() + 6 * u, muted);
             float cy = r.y + r.h / 2f;
             float right = W - PAD_X * u;
             if (r.k.equals("toggle")) {
@@ -904,33 +1039,25 @@ final class NativeSettingsView extends FrameLayout {
                 boolean f = rowFocus && focusSub == s;
                 boolean dis = s < r.dis.length && r.dis[s];
                 box.set(x, r.y, x + w, r.y + h);
+                float rad = h / 2f;
                 paint.setStyle(Paint.Style.FILL);
-                if (s == 0) {
-                    paint.setColor(accent);
+                if (f) {
+                    paint.setColor(Color.WHITE);
+                    c.drawRoundRect(box, rad, rad, paint);
                 } else {
-                    paint.setColor(Color.argb(13, 255, 255, 255));
-                }
-                paint.setAlpha(dis ? 110 : 255);
-                if (s != 0) paint.setColor(Color.argb(dis ? 8 : 13, 255, 255, 255));
-                c.drawRoundRect(box, 14 * u, 14 * u, paint);
-                if (s != 0) {
+                    paint.setColor(Color.argb(dis ? 8 : 13, 255, 255, 255));
+                    c.drawRoundRect(box, rad, rad, paint);
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(Math.max(1f, u));
                     paint.setColor(Color.argb(dis ? 20 : 38, 255, 255, 255));
                     box.inset(u / 2f, u / 2f);
-                    c.drawRoundRect(box, 14 * u, 14 * u, paint);
+                    c.drawRoundRect(box, rad, rad, paint);
                     box.inset(-u / 2f, -u / 2f);
                 }
-                if (f) {
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(4 * u);
-                    paint.setColor(Color.WHITE);
-                    box.inset(2 * u, 2 * u);
-                    c.drawRoundRect(box, 12 * u, 12 * u, paint);
-                }
-                int ink = s == 0 ? Color.WHITE : Color.WHITE;
-                text(c, labels[s], x + (s == 0 ? 30 * u + 36 * u : 30 * u), r.y + h / 2f, 20, 700, Color.argb(dis ? 120 : 255, Color.red(ink), Color.green(ink), Color.blue(ink)), 0f, false, 0);
-                if (s == 0) drawDisk(c, x + 30 * u + 10 * u, r.y + h / 2f, 10 * u, Color.argb(dis ? 120 : 255, 255, 255, 255));
+                int ink = f ? Color.rgb(24, 24, 27) : Color.WHITE;
+                int ia = dis ? 120 : 255;
+                text(c, labels[s], x + (s == 0 ? 30 * u + 36 * u : 30 * u), r.y + h / 2f, 20, 700, Color.argb(ia, Color.red(ink), Color.green(ink), Color.blue(ink)), 0f, false, 0);
+                if (s == 0) drawDisk(c, x + 30 * u + 10 * u, r.y + h / 2f, 10 * u, Color.argb(ia, Color.red(ink), Color.green(ink), Color.blue(ink)));
                 x += w + 12 * u;
             }
         }
@@ -952,13 +1079,20 @@ final class NativeSettingsView extends FrameLayout {
                 float x = r.chipX[i];
                 float y = r.y + r.chipY[i];
                 box.set(x, y, x + r.chipW[i], y + r.chipH);
+                paint.setStyle(Paint.Style.FILL);
                 if (f) {
-                    paint.setStyle(Paint.Style.FILL);
                     paint.setColor(Color.WHITE);
                     c.drawRoundRect(box, r.chipH / 2f, r.chipH / 2f, paint);
+                } else if (sel && tabsIdx >= 0) {
+                    paint.setColor(Color.argb(26, 255, 255, 255));
+                    c.drawRoundRect(box, r.chipH / 2f, r.chipH / 2f, paint);
+                    paint.setColor(accent);
+                    box.set(x + 16 * u, y + r.chipH / 2f - 4 * u, x + 24 * u, y + r.chipH / 2f + 4 * u);
+                    c.drawRoundRect(box, 4 * u, 4 * u, paint);
                 }
                 int ink = f ? Color.rgb(24, 24, 27) : (sel ? Color.WHITE : Color.argb(140, 255, 255, 255));
-                text(c, r.labels[i], x + 26 * u, y + r.chipH / 2f, 23, 700, ink, 0f, false, 0);
+                float tx = tabsIdx >= 0 ? x + 38 * u : x + 26 * u;
+                text(c, r.labels[i], tx, y + r.chipH / 2f, tabsIdx >= 0 ? 22 : 23, 700, ink, 0f, false, tabsIdx >= 0 ? r.chipW[i] - 52 * u : 0);
             }
         }
     }

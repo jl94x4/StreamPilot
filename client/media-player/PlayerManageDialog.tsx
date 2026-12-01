@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, X } from 'lucide-react';
 import { useDiscoverI18n } from './host';
 import { TvButton } from '../shared/TvButton';
+import { portalShield } from './portalShield';
 import {
     applyManageMatch,
     fetchManageArtwork,
@@ -22,6 +23,7 @@ import type {
     ManageHistoryRow,
     ManageMatchRow,
 } from './api';
+import { plexLogoUrl } from './playerUtils';
 import type { PlayerItem } from './types';
 
 export type ManageView = 'artwork' | 'edit' | 'match' | 'history';
@@ -33,10 +35,15 @@ type Props = {
     onToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
 };
 
-const fieldClass = 'w-full rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 text-base text-white outline-none placeholder:text-white/35 focus:border-plex focus:ring-2 focus:ring-plex/70';
-const buttonClass = 'inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-5 py-2.5 text-sm font-bold text-white outline-none hover:bg-white/15 focus:bg-white focus:text-black focus-visible:bg-white focus-visible:text-black disabled:opacity-50';
-const primaryClass = 'inline-flex items-center justify-center gap-2 rounded-full bg-plex px-5 py-2.5 text-sm font-black text-black outline-none focus:ring-4 focus:ring-white disabled:opacity-50';
-const tabClass = (on: boolean) => `${buttonClass}${on ? ' !bg-white !text-black' : ''}`;
+const fieldClass = 'w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-base text-white outline-none transition placeholder:text-white/30 focus:border-white/40 focus:bg-white/[0.08] focus:ring-2 focus:ring-plex/60';
+const buttonClass = 'inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.07] px-5 py-2.5 text-sm font-bold text-white outline-none transition hover:bg-white/15 focus:bg-white focus:text-black focus-visible:bg-white focus-visible:text-black disabled:opacity-50';
+const primaryClass = 'inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full bg-plex px-6 py-2.5 text-sm font-black text-black outline-none transition hover:brightness-110 focus:bg-white focus:ring-4 focus:ring-plex/50 disabled:opacity-50';
+// Tabs sit in one soft track; the chosen one is a white pill (the same look as the settings switches).
+const tabTrackClass = 'mb-5 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-white/10 bg-white/[0.05] p-1 hide-scrollbar';
+const tabClass = (on: boolean) => `smp-manage-tab${on ? ' is-on' : ''} shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold outline-none transition focus:bg-white focus:text-black ${on ? 'bg-white text-black' : 'text-white/70 hover:text-white'}`;
+const tileClass = 'group relative block overflow-hidden rounded-2xl bg-white/[0.04] p-0 text-left outline-none ring-1 ring-white/10 transition duration-150 hover:ring-white/30 focus:z-10 focus:scale-[1.03] focus:ring-[3px] focus:ring-white';
+const actionBarClass = 'sticky bottom-0 z-10 -mx-5 mt-6 flex flex-wrap items-center gap-3 border-t border-white/10 bg-[#101216]/95 px-5 py-4 backdrop-blur sm:-mx-8 sm:px-8';
+const mutedClass = 'py-10 text-center text-sm text-white/50';
 
 const errorText = (error: unknown) => {
     const message = error instanceof Error ? error.message : '';
@@ -69,7 +76,7 @@ const SeasonArtwork: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onTo
     if (episode) {
         return (
             <>
-                <div className="mb-4 flex items-center gap-3" data-tv-rail="1">
+                <div className="mb-5 flex items-center gap-3" data-tv-rail="1">
                     <TvButton type="button" data-tv-item="1" className={buttonClass} onClick={() => setEpisode(null)}>
                         {t('mediaPlayerPage.back')}
                     </TvButton>
@@ -81,7 +88,7 @@ const SeasonArtwork: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onTo
     }
     return (
         <>
-            <div className="mb-4 flex flex-wrap gap-2" data-tv-rail="1">
+            <div className={tabTrackClass} data-tv-rail="1">
                 <TvButton type="button" data-tv-item="1" className={tabClass(tab === 'season')} onClick={() => setTab('season')}>
                     {item.title}
                 </TvButton>
@@ -90,19 +97,19 @@ const SeasonArtwork: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onTo
                 </TvButton>
             </div>
             {tab === 'season' ? <ArtworkView item={item} toast={toast} /> : null}
-            {tab === 'episodes' && !episodes ? <p className="py-6 text-white/60">{t('mediaPlayerPage.loading')}</p> : null}
+            {tab === 'episodes' && !episodes ? <p className={mutedClass}>{t('mediaPlayerPage.loading')}</p> : null}
             {tab === 'episodes' && episodes ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-tv-rail="1">
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" data-tv-rail="1">
                     {episodes.map((row) => (
                         <TvButton
                             key={row.ratingKey}
                             type="button"
                             data-tv-item="1"
                             onClick={() => setEpisode(row)}
-                            className="overflow-hidden rounded-xl border-2 border-white/10 bg-black/40 p-0 text-left outline-none focus:border-white focus:ring-4 focus:ring-white/60"
+                            className={tileClass}
                         >
                             {row.thumb ? <img src={row.thumb} alt="" loading="lazy" className="aspect-video w-full object-cover" /> : <div className="aspect-video w-full bg-white/5" />}
-                            <span className="block truncate px-3 py-2 text-sm font-semibold">{row.index ? `${row.index}. ` : ''}{row.title}</span>
+                            <span className="block truncate px-3 py-2.5 text-sm font-semibold">{row.index ? `${row.index}. ` : ''}{row.title}</span>
                         </TvButton>
                     ))}
                 </div>
@@ -133,6 +140,15 @@ const ArtworkView: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onToas
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [item.ratingKey, item.serverId, kind, reload]);
+
+    // Opening the screen or switching Poster / Background / Logo lands on the first picture that can be picked.
+    useEffect(() => {
+        if (loading || !rows.length) return undefined;
+        const id = window.setTimeout(() => {
+            document.querySelector<HTMLElement>('[data-manage-tile="1"]:not([disabled])')?.focus({ preventScroll: true });
+        }, 60);
+        return () => window.clearTimeout(id);
+    }, [loading, rows]);
 
     const choose = async (choice: { id?: string; url?: string; data?: string; contentType?: string }) => {
         if (busy) return;
@@ -165,30 +181,19 @@ const ArtworkView: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onToas
         reader.readAsDataURL(file);
     };
 
-    const current = rows.find((row) => row.selected) || null;
     // Episode images are 16:9 title cards; only show/season/movie posters are portrait.
     const tall = kind === 'poster' && item.type !== 'episode';
     return (
         <>
-            <div className="mb-4 flex flex-wrap gap-2" data-tv-rail="1">
+            <div className={tabTrackClass} data-tv-rail="1">
                 {((item.type === 'episode' ? ['poster'] : ['poster', 'art', 'logo']) as ManageArtworkKind[]).map((id) => (
                     <TvButton key={id} type="button" data-tv-item="1" className={tabClass(kind === id)} onClick={() => setKind(id)}>
                         {id === 'poster' && item.type === 'episode' ? t('mediaPlayerPage.manageArtworkEpisode') : t(kindLabelKey[id])}
                     </TvButton>
                 ))}
             </div>
-            {current ? (
-                <div className="mb-5 flex items-center gap-4">
-                    <img
-                        src={current.thumb}
-                        alt=""
-                        className={`${tall ? 'h-40 w-auto' : kind === 'logo' ? 'h-20 w-auto bg-white/5 p-2' : 'h-28 w-auto'} rounded-lg border border-white/15 object-contain`}
-                    />
-                    <span className="text-xs font-black uppercase tracking-widest text-plex">{t('mediaPlayerPage.manageArtworkCurrent')}</span>
-                </div>
-            ) : null}
             {!isTv ? (
-                <div className="mb-5">
+                <div className="mb-6">
                     <input
                         ref={fileRef}
                         type="file"
@@ -204,36 +209,45 @@ const ArtworkView: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onToas
                     </TvButton>
                 </div>
             ) : null}
-            {loading ? <p className="py-6 text-white/60">{t('mediaPlayerPage.loading')}</p> : null}
-            {!loading && !rows.length ? <p className="py-6 text-white/60">{t('mediaPlayerPage.manageNoArtwork')}</p> : null}
+            {loading ? <p className={mutedClass}>{t('mediaPlayerPage.loading')}</p> : null}
+            {!loading && !rows.length ? <p className={mutedClass}>{t('mediaPlayerPage.manageNoArtwork')}</p> : null}
             <div
-                className={`grid gap-3 ${tall ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}
+                className={`grid gap-3 sm:gap-4 ${isTv ? (tall ? 'grid-cols-7' : 'grid-cols-4') : tall ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}
                 data-tv-rail="1"
             >
-                {rows.map((row) => (
+                {[...rows].sort((a, b) => Number(!!b.selected) - Number(!!a.selected)).map((row) => (
                     <TvButton
                         key={row.id}
                         type="button"
                         data-tv-item="1"
+                        data-manage-tile="1"
                         disabled={busy || row.selected}
                         onClick={() => void choose({ id: row.id })}
-                        className="relative overflow-hidden rounded-xl border-2 border-white/10 bg-black/40 p-0 outline-none focus:border-white focus:ring-4 focus:ring-white/60 disabled:opacity-100"
+                        className={`${tileClass} disabled:opacity-100 ${row.selected ? '!ring-[3px] !ring-emerald-400' : ''}`}
                         aria-label={row.provider || t(kindLabelKey[kind])}
                     >
                         <img
                             src={row.thumb}
                             alt=""
                             loading="lazy"
+                            onError={(event) => {
+                                // A resized copy that Plex can't make (e.g. the current custom picture): use the original file.
+                                const img = event.currentTarget;
+                                if (row.full && img.dataset.fallback !== '1') {
+                                    img.dataset.fallback = '1';
+                                    img.src = row.full;
+                                }
+                            }}
                             className={`w-full ${tall ? 'aspect-[2/3] object-cover' : kind === 'logo' ? 'aspect-[5/2] bg-white/5 object-contain p-2' : 'aspect-video object-cover'}`}
                         />
                         {row.selected ? (
-                            <span className="absolute right-2 top-2 rounded-full bg-plex p-1 text-black"><Check className="h-4 w-4" /></span>
+                            <span className="absolute right-2 top-2 rounded-full bg-emerald-400 p-1 text-black shadow-lg"><Check className="h-4 w-4" /></span>
                         ) : null}
                     </TvButton>
                 ))}
             </div>
             <form
-                className="mt-6 flex flex-wrap items-center gap-3"
+                className="mt-8 flex flex-wrap items-center gap-3 border-t border-white/10 pt-6"
                 onSubmit={(event) => {
                     event.preventDefault();
                     const value = url.trim();
@@ -314,18 +328,18 @@ const EditView: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onToast']
         }
     };
 
-    if (!draft) return <p className="py-6 text-white/60">{t('mediaPlayerPage.loading')}</p>;
+    if (!draft) return <p className={mutedClass}>{t('mediaPlayerPage.loading')}</p>;
     return (
         <form
-            className="flex flex-col gap-4"
+            className="grid grid-cols-1 gap-5 sm:grid-cols-2"
             onSubmit={(event) => {
                 event.preventDefault();
                 void save();
             }}
         >
             {FIELD_ROWS.filter((row) => !row.types || row.types.includes(type)).map((row) => (
-                <label key={row.key} className="flex flex-col gap-1.5">
-                    <span className="text-xs font-black uppercase tracking-widest text-white/55">{t(row.label)}</span>
+                <label key={row.key} className={`flex flex-col gap-2 ${row.area || row.key === 'title' ? 'sm:col-span-2' : ''}`}>
+                    <span className="text-[11px] font-black uppercase tracking-[0.18em] text-white/50">{t(row.label)}</span>
                     {row.area ? (
                         <textarea
                             data-tv-item="1"
@@ -345,8 +359,8 @@ const EditView: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onToast']
                     )}
                 </label>
             ))}
-            <p className="text-xs text-white/45">{t('mediaPlayerPage.manageLockNote')}</p>
-            <div className="flex gap-3" data-tv-rail="1">
+            <p className="text-xs leading-relaxed text-white/40 sm:col-span-2">{t('mediaPlayerPage.manageLockNote')}</p>
+            <div className={`${actionBarClass} sm:col-span-2`} data-tv-rail="1">
                 <TvButton type="submit" data-tv-item="1" className={primaryClass} disabled={busy}>{t('mediaPlayerPage.manageSave')}</TvButton>
                 <TvButton type="button" data-tv-item="1" className={buttonClass} onClick={onDone}>{t('mediaPlayerPage.manageCancel')}</TvButton>
             </div>
@@ -418,7 +432,7 @@ const MatchView: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onToast'
     return (
         <>
             <form
-                className="mb-4 flex flex-wrap items-center gap-3"
+                className="mb-5 flex flex-wrap items-center gap-3"
                 onSubmit={(event) => {
                     event.preventDefault();
                     void search();
@@ -428,27 +442,27 @@ const MatchView: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onToast'
                 <input data-tv-item="1" value={year} onChange={(event) => setYear(event.target.value)} placeholder={t('mediaPlayerPage.manageFieldYear')} inputMode="numeric" className={`${fieldClass} !w-28`} />
                 <TvButton type="submit" data-tv-item="1" className={primaryClass} disabled={loading}>{t('mediaPlayerPage.manageSearch')}</TvButton>
             </form>
-            {loading ? <p className="py-4 text-white/60">{t('mediaPlayerPage.loading')}</p> : null}
-            {!loading && !rows.length ? <p className="py-4 text-white/60">{t('mediaPlayerPage.manageNoMatches')}</p> : null}
-            <div className="flex flex-col gap-2" data-tv-rail="1">
+            {loading ? <p className={mutedClass}>{t('mediaPlayerPage.loading')}</p> : null}
+            {!loading && !rows.length ? <p className={mutedClass}>{t('mediaPlayerPage.manageNoMatches')}</p> : null}
+            <div className="flex flex-col gap-2.5" data-tv-rail="1">
                 {rows.map((row) => (
                     <TvButton
                         key={row.guid}
                         type="button"
                         data-tv-item="1"
                         onClick={() => setPicked(row)}
-                        className={`flex w-full items-center gap-4 rounded-xl border-2 p-3 text-left outline-none focus:border-white focus:ring-4 focus:ring-white/60 ${picked?.guid === row.guid ? 'border-plex bg-plex/10' : 'border-white/10 bg-white/[0.04]'}`}
+                        className={`flex w-full items-center gap-4 rounded-2xl p-3 text-left outline-none ring-1 transition focus:scale-[1.01] focus:ring-[3px] focus:ring-white ${picked?.guid === row.guid ? 'bg-plex/10 ring-2 ring-plex' : 'bg-white/[0.04] ring-white/10 hover:ring-white/30'}`}
                     >
-                        {row.thumb ? <img src={row.thumb} alt="" loading="lazy" className="h-20 w-14 shrink-0 rounded-md object-cover" /> : <span className="h-20 w-14 shrink-0 rounded-md bg-white/10" />}
+                        {row.thumb ? <img src={row.thumb} alt="" loading="lazy" className="h-20 w-14 shrink-0 rounded-lg object-cover" /> : <span className="h-20 w-14 shrink-0 rounded-lg bg-white/10" />}
                         <span className="min-w-0 flex-1">
                             <span className="block text-base font-bold text-white">{row.name}{row.year ? ` (${row.year})` : ''}</span>
                             {row.summary ? <span className="mt-0.5 line-clamp-2 block text-sm text-white/60">{row.summary}</span> : null}
                         </span>
-                        <span className="shrink-0 text-sm font-black text-plex">{row.score ? `${Math.round(row.score)}%` : ''}</span>
+                        {row.score ? <span className="shrink-0 rounded-full bg-plex/15 px-3 py-1 text-xs font-black text-plex">{Math.round(row.score)}%</span> : null}
                     </TvButton>
                 ))}
             </div>
-            <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4" data-tv-rail="1">
+            <div className={actionBarClass} data-tv-rail="1">
                 {picked ? (
                     <>
                         <span className="text-sm text-white/80">{t('mediaPlayerPage.manageMatchConfirm', { name: `${picked.name}${picked.year ? ` (${picked.year})` : ''}` })}</span>
@@ -484,17 +498,28 @@ const HistoryView: React.FC<{ item: PlayerItem; toast: NonNullable<Props['onToas
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [item.ratingKey, item.serverId]);
-    if (!rows) return <p className="py-6 text-white/60">{t('mediaPlayerPage.loading')}</p>;
-    if (!rows.length) return <p className="py-6 text-white/60">{t('mediaPlayerPage.manageNoHistory')}</p>;
+    if (!rows) return <p className={mutedClass}>{t('mediaPlayerPage.loading')}</p>;
+    if (!rows.length) return <p className={mutedClass}>{t('mediaPlayerPage.manageNoHistory')}</p>;
     return (
-        <div className="flex flex-col divide-y divide-white/10" data-tv-overlay-scroll="1">
-            {rows.map((row, index) => (
-                <div key={`${row.viewedAt}-${index}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
-                    <span className="min-w-0 flex-1 text-base font-semibold text-white">{row.title}</span>
-                    <span className="text-sm text-white/60">{[row.user, row.device].filter(Boolean).join(' · ')}</span>
-                    <span className="text-sm text-white/80">{row.viewedAt ? new Date(row.viewedAt).toLocaleString() : ''}</span>
-                </div>
-            ))}
+        <div className="flex flex-col gap-2" data-tv-overlay-scroll="1">
+            {rows.map((row, index) => {
+                const who = String(row.user || '').trim();
+                return (
+                    <div key={`${row.viewedAt}-${index}`} className="flex items-center gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.04] px-4 py-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-black uppercase text-white/80">
+                            {who ? who.slice(0, 1) : '·'}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-base font-semibold text-white">{row.title}</span>
+                            <span className="block truncate text-sm text-white/50">{[row.user, row.device].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        <span className="shrink-0 text-right text-xs leading-snug text-white/60">
+                            {row.viewedAt ? new Date(row.viewedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
+                            <span className="block text-white/40">{row.viewedAt ? new Date(row.viewedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''}</span>
+                        </span>
+                    </div>
+                );
+            })}
         </div>
     );
 };
@@ -511,6 +536,11 @@ export const PlayerManageDialog: React.FC<Props> = ({ item, view, onClose, onToa
     const { t } = useDiscoverI18n();
     const toast = useMemo(() => onToast || (() => undefined), [onToast]);
     const closeRef = useRef<HTMLButtonElement | null>(null);
+
+    useEffect(() => {
+        document.documentElement.setAttribute('data-manage-open', '1');
+        return () => document.documentElement.removeAttribute('data-manage-open');
+    }, []);
 
     useEffect(() => {
         window.addEventListener('smp-tv-overlay-close', onClose);
@@ -533,35 +563,57 @@ export const PlayerManageDialog: React.FC<Props> = ({ item, view, onClose, onToa
     }, [onClose, view]);
 
     if (typeof document === 'undefined') return null;
+    const isTv = document.documentElement?.dataset?.tv === '1' || window.__PLEX_CLIENT__?.isTv === true;
+    const [headerLogoFailed, setHeaderLogoFailed] = useState(false);
+    const headerLogo = item.type === 'episode' ? '' : (plexLogoUrl(item.logo) || '');
     const heading = item.type === 'episode' ? `${item.showTitle || ''} · ${item.title}`.replace(/^ · /, '') : item.title;
     return createPortal(
         <div
-            className="fixed inset-0 z-[3600] flex items-stretch justify-center bg-black/90 sm:items-center sm:p-6"
+            className={`fixed inset-0 z-[3600] flex items-end justify-center bg-black/70 backdrop-blur-md sm:items-center ${isTv ? 'p-6' : 'sm:p-6'}`}
             role="dialog"
             aria-modal="true"
             aria-label={t(TITLE_KEY[view])}
             data-tv-select-menu="1"
             data-tv-manage="1"
+            {...portalShield}
+            onClick={(event) => {
+                event.stopPropagation();
+                if (event.target === event.currentTarget) onClose();
+            }}
         >
-            <div className="flex max-h-full w-full max-w-5xl flex-col overflow-hidden bg-[#121214] text-white sm:rounded-3xl sm:border sm:border-white/10">
-                <div className="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-8">
+            <div className={`player-resume-dialog-enter flex w-full flex-col overflow-hidden border border-white/10 bg-[#101216]/[0.97] text-white shadow-[0_30px_90px_rgba(0,0,0,0.6)] ${
+                isTv
+                    ? 'h-full max-w-none rounded-[1.75rem]'
+                    : 'max-h-[92dvh] max-w-5xl rounded-t-[1.75rem] sm:max-h-[88vh] sm:rounded-[1.75rem]'
+            }`}>
+                <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/20 sm:hidden" aria-hidden />
+                <div className="flex shrink-0 items-center justify-between gap-4 px-5 pb-3 pt-3 sm:px-8 sm:pb-4 sm:pt-6">
                     <div className="min-w-0">
-                        <p className="text-xs font-black uppercase tracking-widest text-plex">{t(TITLE_KEY[view])}</p>
-                        <h2 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{heading}</h2>
+                        <p className="text-[11px] font-black uppercase tracking-[0.22em] text-plex">{t(TITLE_KEY[view])}</p>
+                        {headerLogo && !headerLogoFailed ? (
+                            <img
+                                src={headerLogo}
+                                alt={heading}
+                                className="mt-2 max-h-14 max-w-[60vw] object-contain object-left sm:max-h-16"
+                                onError={() => setHeaderLogoFailed(true)}
+                            />
+                        ) : (
+                            <h2 className="mt-1 truncate text-xl font-bold tracking-tight sm:text-2xl">{heading}</h2>
+                        )}
                     </div>
                     <TvButton
                         ref={closeRef}
                         type="button"
                         data-tv-item="1"
                         data-tv-manage-close="1"
-                        className="shrink-0 rounded-full bg-white/10 p-2.5 text-white outline-none hover:bg-white/20 focus:bg-white focus:text-black"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white outline-none transition hover:bg-white/20 focus:bg-white focus:text-black"
                         onClick={onClose}
                         aria-label={t('common.close')}
                     >
-                        <X className="h-6 w-6" />
+                        <X className="h-5 w-5" />
                     </TvButton>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8" data-tv-overlay-scroll="1">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-2 sm:px-8" data-tv-overlay-scroll="1">
                     {view === 'artwork' ? (item.type === 'season' ? <SeasonArtwork item={item} toast={toast} /> : <ArtworkView item={item} toast={toast} />) : null}
                     {view === 'edit' ? <EditView item={item} toast={toast} onDone={onClose} /> : null}
                     {view === 'match' ? <MatchView item={item} toast={toast} onDone={onClose} /> : null}

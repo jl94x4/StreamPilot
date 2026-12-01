@@ -21,6 +21,7 @@ import { PLAYER_APP_BASE } from './paths';
 import { visibleEl } from './nativeScan';
 import { TV_FLOOR_RGB } from './tvSurface';
 import type { PlayerItem } from './types';
+import { rectZoomFix } from '../shared/ui';
 
 const OWNER = 'browse';
 const GRID = '[data-tv-browse-grid="1"]';
@@ -53,7 +54,9 @@ const headerNodes = () => {
     return Array.from(root.children).filter((el) => !el.classList.contains('player-library-body') && !el.matches(GRID) && !el.querySelector(GRID)) as HTMLElement[];
 };
 
+let headerOffset = 0;
 const moveHeader = (offset: number) => {
+    headerOffset = offset;
     const value = offset > 0.5 ? `translate3d(0, ${-offset}px, 0)` : '';
     headerNodes().forEach((el) => {
         if (el.style.transform !== value) el.style.transform = value;
@@ -329,6 +332,20 @@ export const useNativeBrowseGrid = ({
         });
         const offBack = onNativeHomeEvent('back', () => {
             if (!showingRef.current) return;
+            // Scrolled down the grid, the tabs are off the top of the screen: Back used to focus them out of sight (nothing seemed
+            // to happen). Bring the grid back to the top first, then put the remote on the tabs.
+            const firstKey = String(itemsRef.current[0]?.ratingKey || '');
+            if (headerOffset > 0.5 && firstKey) {
+                void nativeBrowseFocus(firstKey).then(() => {
+                    window.setTimeout(() => {
+                        void nativeHomeReleaseFocus().then(() => {
+                            const done = typeof window.__SMP_HANDLE_BACK__ === 'function' && window.__SMP_HANDLE_BACK__();
+                            if (!done) void nativeHomeExitApp();
+                        });
+                    }, 220);
+                });
+                return;
+            }
             const handled = typeof window.__SMP_HANDLE_BACK__ === 'function' && window.__SMP_HANDLE_BACK__();
             if (!handled) void nativeHomeExitApp();
         });
@@ -345,7 +362,7 @@ export const useNativeBrowseGrid = ({
         });
         const offScroll = onNativeHomeEvent('browseScroll', (data) => {
             if (!showingRef.current) return;
-            const zoom = Number.parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+            const zoom = (Number.parseFloat(getComputedStyle(document.documentElement).zoom) || 1) * rectZoomFix();
             // y arrives in the page's layout px; CSS px inside the zoomed page are 1/zoom of that.
             moveHeader(Math.max(0, Number(data.key) || 0) / zoom);
         });

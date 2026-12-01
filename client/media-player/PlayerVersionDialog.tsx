@@ -8,8 +8,10 @@ import {
     formatBitrateMbps,
     formatPlayerResolution,
     plexBackdropUrl,
+    plexImageUrl,
     plexLogoUrl,
 } from './playerUtils';
+import { useNativeDialog } from '../plex-client/useNativeDialog';
 import type { PlayerItem, PlayerVersion } from './types';
 
 type Props = {
@@ -62,10 +64,38 @@ export const PlayerVersionDialog: React.FC<Props> = ({ item, tvShell = false, cu
         return [p.resolution, p.bitrate].filter(Boolean).join(' · ') || row.label;
     };
 
+    const abs = (url: string) => (/^https?:\/\//.test(url) ? url : '');
+    const native = useNativeDialog(
+        {
+            eyebrow: t('mediaPlayerPage.selectVersion'),
+            art: abs(plexImageUrl(stillPath || item.art || item.heroArt || item.thumb, 960, 540, { quality: 80 })),
+            logo: abs(logoUrl || ''),
+            title: heading,
+            focus: 'v0',
+            buttons: [
+                ...choices.map((row, index) => {
+                    const p = parts(row);
+                    return {
+                        k: `v${index}`,
+                        l: p.resolution || row.label,
+                        d: p.detail || row.label,
+                        r: [p.bitrate, currentIndex === row.mediaIndex ? t('mediaPlayerPage.currentVersion') : ''].filter(Boolean).join(' · '),
+                    };
+                }),
+                { k: 'back', l: t('common.close') },
+            ],
+        },
+        (key) => {
+            const match = /^v(\d+)$/.exec(key);
+            if (match && choices[Number(match[1])]) onPick(choices[Number(match[1])].mediaIndex);
+            else onClose();
+        },
+    );
+
     if (typeof document === 'undefined') return null;
     return createPortal(
         <div
-            className={`smp-resume smp-version-dialog${tvShell ? ' is-tv' : ''}`}
+            className={`smp-resume smp-version-dialog${tvShell ? ' is-tv' : ''}${native ? ' invisible' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="player-version-title"

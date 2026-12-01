@@ -308,6 +308,11 @@ type DeviceUiPlugin = {
 /** Ask native leanback detection, then apply TV CSS density (zoom). */
 export const detectAndApplyTvUi = async (): Promise<boolean> => {
     if (typeof window === 'undefined') return false;
+    // Android already marked this page as a TV: no need to wait for the plugin.
+    if (document.documentElement?.dataset?.tv === '1' || window.__PLEX_CLIENT__?.isTv === true) {
+        markTvUi();
+        return true;
+    }
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (Capacitor.isNativePlatform()) {

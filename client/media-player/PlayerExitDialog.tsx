@@ -8,18 +8,20 @@ export const PLAYER_EXIT_PROMPT_EVENT = 'smp-tv-exit-prompt';
 type Props = {
     onExit: () => void;
     onCancel: () => void;
+    /** The native box is showing: stay mounted (other code looks for this box) but unseen and unfocusable. */
+    hidden?: boolean;
 };
 
 /**
  * "Exit StreamPilot?" on Android TV / Fire TV. Cancel is first and takes the focus, so an extra Back or OK never
  * quits by accident; Back while it is open means Cancel (useTvRemote).
  */
-export const PlayerExitDialog: React.FC<Props> = ({ onExit, onCancel }) => {
+export const PlayerExitDialog: React.FC<Props> = ({ onExit, onCancel, hidden = false }) => {
     const { t } = useDiscoverI18n();
     const actionBtn = 'flex w-full min-h-[3.25rem] items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 text-base font-bold outline-none transition-colors';
     return (
         <div
-            className="fixed inset-0 z-[3500] flex items-center justify-center p-8"
+            className={`fixed inset-0 z-[3500] flex items-center justify-center p-8${hidden ? ' invisible' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="player-exit-title"
@@ -52,7 +54,7 @@ export const PlayerExitDialog: React.FC<Props> = ({ onExit, onCancel }) => {
                             data-tv-action="1"
                             data-tv-exit-confirm="1"
                             onClick={onExit}
-                            className={`${actionBtn} bg-plex text-zinc-950 shadow-[0_8px_28px_rgba(245,158,11,0.35)] hover:bg-amber-400`}
+                            className={`${actionBtn} bg-plex text-zinc-950 shadow-[0_8px_28px_rgba(247,198,0,0.35)] hover:bg-amber-400`}
                         >
                             <LogOut className="h-5 w-5 shrink-0" />
                             {t('mediaPlayerPage.exitConfirm')}

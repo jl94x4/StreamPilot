@@ -5,7 +5,7 @@
 import { mirrorAuthToNativeStorage } from './authPersistence';
 import { getPortalBaseUrl, getSessionToken, readHomeAutoSignIn, readStoredPortalBaseUrl, writeStoredSessionToken } from './config';
 import { STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_HOME_USER, STORAGE_PLEX_OWNER_TOKEN, STORAGE_PLEX_SERVER, STORAGE_PLEX_SERVERS } from './configStorageKeys';
-import { DEFAULT_PLAYER_SETTINGS, type PlayerSettings } from '../media-player/playerSettings';
+import { DEFAULT_PLAYER_SETTINGS, readPlayerSettings, type PlayerSettings } from '../media-player/playerSettings';
 import { notifyPlayerServersChanged, PLAYER_SERVERS_EVENT } from '../media-player/playerMemory';
 import { PLAYER_HOME_LIVE_EVENT } from '../media-player/paths';
 import { homeHubHiddenByPicks, normalizeHomeLibraryPicks } from '../media-player/homeLibraries';
@@ -33,6 +33,7 @@ import {
 } from '../../lib/media-player/studioBrowse.js';
 import { DISCOVER_NETWORKS, DISCOVER_NETWORKS_EXTRA, DISCOVER_STUDIOS, DISCOVER_STUDIOS_EXTRA } from '../discovery/discoverConstants';
 import { companyMatchScreen, isStreamingBrandLabel, matchDiscoverCompanyByName } from '../media-player/studioLogo.js';
+import { logEvent } from '../media-player/appLogs';
 
 /** Every studio / network tag in a section (Plex lists them A–Z, so a capped fetch stops at "A"). */
 const STUDIO_FACET_FETCH = 5000;
@@ -1214,10 +1215,14 @@ const mapItem = (meta: PlexMeta) => {
     const { video, audio, subtitles } = mapStreams(firstPart || {});
     const viewedLeafCount = uniqueViewedLeafCount(meta);
     const leafTotal = Math.max(0, Number(meta.leafCount) || 0);
-    const viewOffsetMs = plexViewOffsetMs(meta);
-    const watched = type === 'show' || type === 'season'
-        ? leafTotal > 0 && viewedLeafCount >= leafTotal
-        : Number(meta.viewCount) > 0 && !viewOffsetMs;
+    // Music has no watched state or resume point: no ticks, "Watched" pills or progress bars on artists, albums, tracks.
+    const viewOffsetMs = music ? 0 : plexViewOffsetMs(meta);
+    // Playlists count plays (viewCount) but have no watched state: that put the tick on every played playlist.
+    const watched = music || type === 'playlist'
+        ? false
+        : type === 'show' || type === 'season'
+            ? leafTotal > 0 && viewedLeafCount >= leafTotal
+            : Number(meta.viewCount) > 0 && !viewOffsetMs;
     const { ids, ratings } = mapRatings(meta);
     return {
         ratingKey: extraRatingKey(meta) || String(meta.ratingKey || ''),
@@ -1477,6 +1482,24 @@ const mapMarkers = (meta: PlexMeta) => {
     return out;
 };
 
+const artistFactsCache = new Map<string, Record<string, unknown>>();
+/** One MusicBrainz artist (born / formed dates, place). MusicBrainz asks for about one request a second: a busy answer
+ * (503) is retried once after a short wait. */
+const musicBrainzArtist = async (mbid: string): Promise<Record<string, any> | null> => {
+    const url = `https://musicbrainz.org/ws/2/artist/${encodeURIComponent(mbid)}?fmt=json`;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+            const res = await fetch(url, { headers: { Accept: 'application/json' } });
+            if (res.ok) return await res.json();
+            if (res.status !== 503) return null;
+        } catch {
+            return null;
+        }
+        await new Promise((done) => setTimeout(done, 1200));
+    }
+    return null;
+};
+
 const mapList = (data: any) => {
     const container = containerOf(data);
     const seen = new Set<string>();
@@ -1650,7 +1673,9 @@ const guardSectionAll = (pathAndQuery: string): string | null => {
     const params = new URLSearchParams(cut >= 0 ? pathAndQuery.slice(cut + 1) : '');
     const type = params.get('type') || '';
     // 18 is a collection list, not seasons or episodes.
-    if (type !== '1' && type !== '2' && type !== '8' && type !== '18') return null;
+    // Tracks (10) only for one artist (the artist page's Popular list): a whole-library track read is never allowed.
+    const oneArtistTracks = type === '10' && !!params.get('artist.id');
+    if (type !== '1' && type !== '2' && type !== '8' && type !== '18' && !oneArtistTracks) return null;
     const size = Number(params.get('X-Plex-Container-Size') || params.get('count') || 0);
     const maxSize = type === '18' ? 200 : 80;
     if (!Number.isFinite(size) || size <= 0) params.set('X-Plex-Container-Size', '50');
@@ -1674,6 +1699,7 @@ const pms = async (
     if (!url.searchParams.get('X-Plex-Token')) url.searchParams.set('X-Plex-Token', server.accessToken);
     const controller = new AbortController();
     let timer = 0;
+    const startedAt = Date.now();
     try {
         return await Promise.race([
             plexFetch(url.toString(), server.accessToken, {
@@ -1687,6 +1713,10 @@ const pms = async (
                 }, timeoutMs);
             }),
         ]);
+    } catch (error) {
+        // Path only (no query, no token), so the Logs tab can say which request failed and how long it waited.
+        logEvent('server', `${server.name} ${path.split('?')[0]} failed after ${Math.round((Date.now() - startedAt) / 100) / 10}s: ${error instanceof Error ? error.message : 'error'}`);
+        throw error;
     } finally {
         if (timer) window.clearTimeout(timer);
     }
@@ -2254,6 +2284,15 @@ const nativeAudioBoost = () => {
     return 100;
 };
 
+/** Plex server audio enhancements: both make the server transcode the audio. Normalize only works on analysed tracks. */
+const audioEnhancements = (stream: PlexMeta | null | undefined) => {
+    const analysed = ['1', 'true'].includes(String((stream as any)?.canNormalizeLoudness ?? '').toLowerCase());
+    return {
+        dialog: readPlayerSetting<boolean>('boostDialog', false) === true,
+        loudness: readPlayerSetting<boolean>('normalizeLoudness', false) === true && analysed,
+    };
+};
+
 const nativeAudioPassthroughEnabled = () => {
     try {
         const raw = window.localStorage?.getItem('portal-media-player-settings');
@@ -2407,8 +2446,11 @@ const playSrc = (
         }
     }
     const audioOk = nativeAudioPlayable(chosenAudio);
+    const enhance = audioOnly ? { dialog: false, loudness: false } : audioEnhancements(chosenAudio);
+    const enhanced = enhance.dialog || enhance.loudness;
     // Prefer Direct Play/Stream. Scrub on unseekable parts still remuxes via seek→HLS.
-    const direct = !forceHls && !burnSubtitles && capsOk && !!part?.key && (
+    // An audio enhancement is done by the server, so it needs the transcoder (video can still be copied).
+    const direct = !forceHls && !burnSubtitles && capsOk && !!part?.key && !enhanced && (
         audioOnly || !quality || quality.id === 'original'
     );
     // A transcoded stream carries no subtitle track, so a picture sub has to be burned in.
@@ -2481,10 +2523,15 @@ const playSrc = (
         fastSeek: '1',
         directPlay: '0',
         directStream: burnSubtitles || (quality && quality.id !== 'original') ? '0' : '1',
+        // Like Plex Web: with an enhancement on we still offer audio copy and the copy codecs, and the server decides.
+        // It copies the track when it can and otherwise re-encodes (to AC3/EAC3 where allowed) rather than us forcing AAC.
         directStreamAudio: audioOk ? '1' : '0',
         // Tell PMS we accept EAC3/AC3 on remux — omitting this made some servers convert to AAC.
-        audioCodec: audioOk ? NATIVE_COPY_AUDIO_CODECS : 'aac',
+        // Enhanced audio has to be re-encoded by the server: list Dolby first so it stays surround instead of AAC.
+        audioCodec: audioOk ? (enhanced ? `eac3,ac3,${NATIVE_COPY_AUDIO_CODECS}` : NATIVE_COPY_AUDIO_CODECS) : 'aac',
         ...(audioOk ? {} : { maxAudioChannels: '2' }),
+        ...(enhance.dialog ? { boostDialog: '1' } : {}),
+        ...(enhance.loudness ? { normalizeLoudness: '1' } : {}),
         subtitleSize: burnSubtitles ? '100' : (subtitleId ? '100' : '0'),
         // HLS has no PGS track. Image subs must burn. Text subs use auto (WebVTT sidecar).
         subtitles: burnSubtitles ? 'burn' : (subtitleId ? 'auto' : 'none'),
@@ -4689,6 +4736,7 @@ const mapCollections = (data: any) => {
     const rows = asList<PlexMeta>(container.Metadata).concat(asList<PlexMeta>(container.Directory));
     const seen = new Set<string>();
     const items: ReturnType<typeof mapItem>[] = [];
+    const sortTitles = new Map<string, string>();
     rows.forEach((meta) => {
         const ratingKey = collectionRatingKey(meta);
         const kind = String(meta.type || 'collection');
@@ -4700,9 +4748,12 @@ const mapCollections = (data: any) => {
         if (!item.thumb) {
             item.thumb = imageUrl(meta.composite || `/library/collections/${ratingKey}/thumb`, 300, 450);
         }
+        // Plex's Sort Title (set in Plex to order collections) wins over the name shown.
+        sortTitles.set(ratingKey, String(meta.titleSort || meta.title || item.title || ''));
         items.push(item);
     });
-    items.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+    const sortKey = (item: { ratingKey: string; title: string }) => sortTitles.get(item.ratingKey) || item.title;
+    items.sort((a, b) => sortKey(a).localeCompare(sortKey(b), undefined, { sensitivity: 'base', numeric: true }));
     return items;
 };
 
@@ -5153,12 +5204,12 @@ const loadServerHome = async (server: PlexServer, many: boolean, full = false) =
         ask(`/hubs/home?${shellQuery}`),
         ask(`/hubs/promoted?${metaQuery}`),
         ask(`/hubs/home?${metaQuery}`),
-        pms('/library/onDeck?X-Plex-Container-Size=24', server, 8000).catch(() => null),
+        pms('/library/onDeck?X-Plex-Container-Size=24', server, phone ? 15000 : 8000).catch(() => null),
         pms('/library/sections', server, full ? 8000 : 4000).catch(() => null),
         // Plex's own merged Continue Watching hub (in-progress + Next Up episodes), the
         // same list and order the official Plex apps show. Honours the server's
         // "Weeks to consider" / "Include season premieres" Continue Watching settings.
-        pms(PLEX_CONTINUE_WATCHING_PATH, server, 8000).catch(() => null),
+        pms(PLEX_CONTINUE_WATCHING_PATH, server, phone ? 15000 : 8000).catch(() => null),
     ]);
     const primaryShells = uniqueHubShells(
         metaPromoted.answered ? asList<PlexMeta>(containerOf(metaPromoted.data).Hub) : [],
@@ -5214,10 +5265,15 @@ const loadServerHome = async (server: PlexServer, many: boolean, full = false) =
             /* keep Continue Watching alone */
         }
     }
+    // Kept for Settings: what this Home load actually got, to see why rows are missing on a device.
+    try {
+        const answers = [shellPromoted, shellHome, metaPromoted, metaHome].map((row) => (row.answered ? 'ok' : 'no')).join('/');
+        logEvent('home', `${full ? 'Full' : 'Fast'} Home, ${server.name}: pins ${answers}, shells ${pinShells.length}, rows ${hubs.length}, onDeck ${onDeckData ? 'ok' : 'no'}, continue ${plexContinueData ? 'ok' : 'no'}, sections ${sectionsRaw ? 'ok' : 'no'}`);
+    } catch { /* diagnostics only */ }
     hubs = uniquifyHubs(hubs);
     hubs = applyHomeLibraryPicks(hubs, server);
     hubs = applyHeroRowFlags(hubs, server);
-    const onDeck = mapList(onDeckData).map((item) => asContinueWatchingItem(item, null, seasonPoster));
+    const onDeck =mapList(onDeckData).map((item) => asContinueWatchingItem(item, null, seasonPoster));
     const watchingHubs = hubs.filter((hub) => continueHub(hub));
     const primary = watchingHubs.find((hub) => (
         /continue/i.test(`${hub.identifier} ${hub.title}`)
@@ -5245,6 +5301,8 @@ const loadServerHome = async (server: PlexServer, many: boolean, full = false) =
     const cwWeeks = await onDeckWeeks(server);
     const watchingList = withinOnDeckWeeks(refreshed.flat(), cwWeeks).filter((item) => {
         const key = showKey(item);
+        // Music never belongs in Continue Watching.
+        if (item.type === 'track' || item.type === 'album' || item.type === 'artist') return false;
         if (!item.ratingKey || seenWatching.has(key)) return false;
         seenWatching.add(key);
         return true;
@@ -7351,6 +7409,127 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             })),
         };
     }
+    // Artist facts for the artist page: style and mood tags (Plex), plus born / formed dates and places (MusicBrainz,
+    // matched by the MusicBrainz id Plex keeps on the artist). Remembered for the session.
+    const itemFacts = path.match(/^\/api\/media-player\/item\/([^/]+)\/artist-facts$/);
+    if (itemFacts && method === 'GET') {
+        const key = decodeURIComponent(itemFacts[1]);
+        const server = resolveServer(query.get('server'), key);
+        const cacheKey = `${server?.id || ''}|${key}`;
+        const cached = artistFactsCache.get(cacheKey);
+        if (cached) return cached;
+        const meta = server ? await pms(`/library/metadata/${encodeURIComponent(key)}?includeGuids=1`, server).then((d) => asList<PlexMeta>(containerOf(d).Metadata)[0]).catch(() => null) : null;
+        if (!meta || normalizeItemType(meta) !== 'artist') return {};
+        const tags = (list: unknown) => asList<PlexMeta>(list).map((row) => String(row.tag || '').trim()).filter(Boolean);
+        const facts: Record<string, unknown> = {
+            styles: tags(meta.Style).slice(0, 4),
+            moods: tags(meta.Mood).slice(0, 4),
+        };
+        const mbid = asList<PlexMeta>(meta.Guid).map((row) => String(row.id || '')).find((id) => id.startsWith('mbid://'))?.slice(7) || '';
+        const mb = mbid ? await musicBrainzArtist(mbid) : null;
+        if (mb) {
+            const kind = String(mb.type || '');
+            const span = (mb['life-span'] || {}) as { begin?: string; end?: string; ended?: boolean };
+            facts.kind = kind === 'Person' ? 'person' : kind === 'Group' || kind === 'Orchestra' || kind === 'Choir' ? 'group' : '';
+            if (span.begin) facts.begin = String(span.begin);
+            if (span.end) facts.end = String(span.end);
+            const area = (mb['begin-area'] || mb.area) as { name?: string } | undefined;
+            if (area?.name) facts.beginArea = String(area.name);
+        }
+        artistFactsCache.set(cacheKey, facts);
+        return facts;
+    }
+    // Radio: an endless-feeling mix seeded by a track (sonically similar tracks) or an artist (their best songs
+    // plus the best songs of similar artists), shuffled together. Plex data only: sonic analysis + similar artists.
+    const itemRadio = path.match(/^\/api\/media-player\/item\/([^/]+)\/radio$/);
+    if (itemRadio && method === 'GET') {
+        const key = decodeURIComponent(itemRadio[1]);
+        const server = resolveServer(query.get('server'), key);
+        if (!server) return { items: [] };
+        const meta = await metadata(key, server).catch(() => null);
+        if (!meta) return { items: [] };
+        const type = normalizeItemType(meta);
+        const section = String(meta.librarySectionID || '');
+        return withMapServer(server, async () => {
+            const list = async (p: string) => mapList(await pms(p, server, 8000).catch(() => null));
+            const topTracks = async (artistKey: string, count: number) => (section
+                ? (await list(`/library/sections/${encodeURIComponent(section)}/all?type=10&artist.id=${encodeURIComponent(artistKey)}&sort=ratingCount:desc&X-Plex-Container-Start=0&X-Plex-Container-Size=${count}`))
+                    .filter((row) => row.type === 'track')
+                : []);
+            const shuffle = <T,>(rows: T[]) => {
+                const out = rows.slice();
+                for (let i = out.length - 1; i > 0; i -= 1) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [out[i], out[j]] = [out[j], out[i]];
+                }
+                return out;
+            };
+            let rows: ReturnType<typeof mapItem>[] = [];
+            if (type === 'track') {
+                const seed = mapList({ MediaContainer: { Metadata: [meta] } });
+                const near = (await list(`/library/metadata/${encodeURIComponent(key)}/nearest?limit=60&maxDistance=0.3`))
+                    .filter((row) => row.type === 'track');
+                rows = [...seed, ...shuffle(near)];
+            } else if (type === 'artist' || type === 'album') {
+                const artistKey = type === 'album' ? String(meta.parentRatingKey || '') : key;
+                if (!artistKey) return { items: [] };
+                const [own, similar, nearest] = await Promise.all([
+                    topTracks(artistKey, 12),
+                    list(`/library/metadata/${encodeURIComponent(artistKey)}/similar?count=8`),
+                    list(`/library/metadata/${encodeURIComponent(artistKey)}/nearest?limit=8&maxDistance=0.3`),
+                ]);
+                const others = [...nearest, ...similar].filter((row) => row.type === 'artist' && row.ratingKey !== artistKey);
+                const seen = new Set<string>();
+                const picks = others.filter((row) => (seen.has(row.ratingKey) ? false : (seen.add(row.ratingKey), true))).slice(0, 8);
+                const theirs = (await Promise.all(picks.map((row) => topTracks(row.ratingKey, 5)))).flat();
+                const [first, ...restOwn] = own;
+                rows = [...(first ? [first] : []), ...shuffle([...restOwn, ...theirs])];
+            }
+            // The same song twice (an album copy and a "Best of" copy) plays once.
+            const titles = new Set<string>();
+            const items = rows.filter((row) => {
+                const name = `${String(row.showTitle || '').toLowerCase()}|${String(row.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
+                if (!row.ratingKey || titles.has(name)) return false;
+                titles.add(name);
+                return true;
+            }).slice(0, 60);
+            return { items };
+        });
+    }
+    // Artist page "Popular" list: the artist's tracks by Plex's popularity (ratingCount), then by plays.
+    const itemPopular = path.match(/^\/api\/media-player\/item\/([^/]+)\/popular-tracks$/);
+    if (itemPopular && method === 'GET') {
+        const key = decodeURIComponent(itemPopular[1]);
+        const server = resolveServer(query.get('server'), key);
+        if (!server) return { tracks: [] };
+        const meta = await metadata(key, server).catch(() => null);
+        const section = String(meta?.librarySectionID || '');
+        if (!meta || !section) return { tracks: [] };
+        return withMapServer(server, async () => {
+            const read = async (sort: string) => {
+                const data = await pms(
+                    `/library/sections/${encodeURIComponent(section)}/all?type=10&artist.id=${encodeURIComponent(key)}&sort=${sort}&X-Plex-Container-Start=0&X-Plex-Container-Size=40`,
+                    server,
+                    8000,
+                ).catch(() => null);
+                return mapList(data).filter((row) => row.type === 'track');
+            };
+            let tracks = await read('ratingCount:desc');
+            if (!tracks.length) tracks = await read('viewCount:desc');
+            // The same song on several albums (the original and a "Best of") counts once: the most popular copy stays.
+            const seenTitles = new Set<string>();
+            const unique = tracks.filter((row) => {
+                const name = String(row.title || '').toLowerCase()
+                    .replace(/\s*[([][^)\]]*(remaster|version|edit|mix|explicit|clean|mono|stereo|live)[^)\]]*[)\]]/g, '')
+                    .replace(/[^a-z0-9]+/g, ' ')
+                    .trim();
+                if (!name || seenTitles.has(name)) return false;
+                seenTitles.add(name);
+                return true;
+            });
+            return { tracks: unique.slice(0, 10) };
+        });
+    }
     const itemMore = path.match(/^\/api\/media-player\/item\/([^/]+)\/more$/);
     if (itemMore && method === 'GET') {
         const key = decodeURIComponent(itemMore[1]);
@@ -8105,7 +8284,8 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         const key = decodeURIComponent(ratePath[1]);
         const rating = Math.max(0, Math.min(10, Math.round(Number(body?.rating) || 0)));
         await pms(
-            `/: /rate?identifier=com.plexapp.plugins.library&key=${encodeURIComponent(key)}&rating=${rating}`.replace('/: /', '/:/'),
+            // 0 clears the rating (Plex takes -1 for "no rating"; 0 would store a zero-star rating).
+            `/: /rate?identifier=com.plexapp.plugins.library&key=${encodeURIComponent(key)}&rating=${rating > 0 ? rating : -1}`.replace('/: /', '/:/'),
             resolveServer(query.get('server') || body?.serverId, key),
         );
         return { ok: true, rating };
@@ -8212,6 +8392,7 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                     return {
                         id: String(row?.ratingKey || row?.key || ''),
                         thumb: imageUrl(source, kind.w, kind.h, { crop: false, original: kind.original }) || '',
+                        full: imageUrl(source, 0, 0, { crop: false, original: true }) || '',
                         provider: String(row?.provider || ''),
                         selected: row?.selected === true || String(row?.selected) === '1',
                     };
@@ -8501,11 +8682,29 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 personName: name || id,
             };
         };
+        const searchExcluded = new Set(readPlayerSettings().searchExcludedLibraries);
         const groups = await Promise.all(enabledServers().map((server) => withMapServer(server, async () => {
             const data = await pms(`/hubs/search?query=${encodeURIComponent(q)}&limit=24`, server).catch(() => null);
             const people: ReturnType<typeof mapPersonHit>[] = [];
             const media: ReturnType<typeof mapItem>[] = [];
             const seenPeople = new Set<string>();
+            // Search hubs omit the file info; one batched read adds the resolution so 1080p and 4K copies can be told apart.
+            const needMedia = new Map<string, PlexMeta>();
+            for (const hub of asList<PlexMeta>(containerOf(data).Hub)) {
+                for (const meta of asList<PlexMeta>(hub.Metadata)) {
+                    if ((meta.type === 'movie' || meta.type === 'episode') && meta.ratingKey && !asList(meta.Media).length) {
+                        needMedia.set(String(meta.ratingKey), meta);
+                    }
+                }
+            }
+            if (needMedia.size) {
+                const keys = Array.from(needMedia.keys()).slice(0, 40);
+                const detail = await pms(`/library/metadata/${keys.map(encodeURIComponent).join(',')}?includeChildren=0`, server, 6000).catch(() => null);
+                for (const row of asList<PlexMeta>(containerOf(detail).Metadata)) {
+                    const target = needMedia.get(String(row.ratingKey || ''));
+                    if (target && row.Media) target.Media = row.Media;
+                }
+            }
             for (const hub of asList<PlexMeta>(containerOf(data).Hub)) {
                 const rows = asList<PlexMeta>(hub.Metadata).concat(asList<PlexMeta>(hub.Directory));
                 for (const meta of rows) {
@@ -8518,7 +8717,12 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                         people.push(person);
                         continue;
                     }
-                    if (!['movie', 'show', 'episode', 'artist', 'album', 'playlist'].includes(String(meta.type || ''))) {
+                    if (!['movie', 'show', 'episode', 'artist', 'album', 'track', 'playlist'].includes(String(meta.type || ''))) {
+                        continue;
+                    }
+                    // Settings > Search in: libraries switched off there are left out of the results.
+                    if (searchExcluded.size && meta.librarySectionID != null
+                        && searchExcluded.has(`${server?.id || ''}:${String(meta.librarySectionID)}`)) {
                         continue;
                     }
                     const item = mapItem(meta);

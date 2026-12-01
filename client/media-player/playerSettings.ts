@@ -172,9 +172,9 @@ export const isPlayerNavStyle = (value: unknown): value is PlayerNavStyle => val
 export type PlayerAppFont = 'default' | 'inter' | 'roboto' | 'nunito' | 'montserrat' | 'lexend' | 'lora'
     | 'playfair' | 'slab' | 'mono' | 'oswald' | 'comfortaa' | 'orbitron' | 'caveat'
     | 'cinzel' | 'merriweather' | 'script' | 'fredoka' | 'typewriter' | 'marker' | 'comic'
-    | 'creato' | 'liberation' | 'altone' | 'codec' | 'justsans' | 'romance' | 'switzer';
+    | 'creato' | 'liberation' | 'altone' | 'codec' | 'justsans' | 'romance' | 'switzer' | 'circular';
 export const PLAYER_APP_FONTS: PlayerAppFont[] = [
-    'default', 'switzer', 'inter', 'roboto', 'nunito', 'montserrat', 'lexend', 'lora',
+    'default', 'switzer', 'circular', 'inter', 'roboto', 'nunito', 'montserrat', 'lexend', 'lora',
     'playfair', 'slab', 'mono', 'oswald', 'comfortaa', 'orbitron', 'caveat',
     'cinzel', 'merriweather', 'script', 'fredoka', 'typewriter', 'marker', 'comic',
     'creato', 'liberation', 'altone', 'codec', 'justsans', 'romance',
@@ -206,6 +206,7 @@ export const PLAYER_APP_FONT_FAMILY: Record<PlayerAppFont, string> = {
     typewriter: '"SMP Special Elite", "Courier New", monospace',
     marker: '"SMP Permanent Marker", cursive',
     comic: '"SMP Bangers", "Switzer", sans-serif',
+    circular: '"SMP Circular Std", "Switzer", sans-serif',
     creato: '"SMP Creato Display", "Switzer", sans-serif',
     liberation: '"SMP Liberation Sans", Arial, sans-serif',
     altone: '"SMP Altone", "Switzer", sans-serif',
@@ -246,6 +247,13 @@ export const PLAYER_SCREENSAVER_INFO: PlayerScreensaverInfo[] = ['clock', 'title
 /** Where the clock sits (or off). */
 export type PlayerScreensaverClockPos = 'bottomLeft' | 'bottomRight' | 'topLeft' | 'topRight' | 'center' | 'off';
 export const PLAYER_SCREENSAVER_CLOCK_POS: PlayerScreensaverClockPos[] = ['bottomLeft', 'bottomRight', 'topLeft', 'topRight', 'center', 'off'];
+/** Weather in the bottom right of the screensaver: off, or one of five looks. */
+export type PlayerScreensaverWeather = 'off' | 'minimal' | 'glass' | 'badge' | 'stacked' | 'forecast';
+export const PLAYER_SCREENSAVER_WEATHER: PlayerScreensaverWeather[] = ['off', 'minimal', 'glass', 'badge', 'stacked', 'forecast'];
+export type PlayerScreensaverWeatherPos = 'bottomRight' | 'bottomLeft';
+export const PLAYER_SCREENSAVER_WEATHER_POS: PlayerScreensaverWeatherPos[] = ['bottomRight', 'bottomLeft'];
+export type PlayerScreensaverWeatherUnit = 'auto' | 'c' | 'f';
+export const PLAYER_SCREENSAVER_WEATHER_UNITS: PlayerScreensaverWeatherUnit[] = ['auto', 'c', 'f'];
 export type PlayerScreensaverClockSize = 'small' | 'medium' | 'large';
 export const PLAYER_SCREENSAVER_CLOCK_SIZES: PlayerScreensaverClockSize[] = ['small', 'medium', 'large'];
 /** How dark the shading over the art is. */
@@ -647,6 +655,8 @@ export type PlayerSettings = {
     showEpisodeFilePills: boolean;
     /** TV title page: the focused icon button widens into a pill with its name. Off by default. */
     actionButtonNames: boolean;
+    /** TV Home: move around the rows like the official Plex app. */
+    plexNavigation: boolean;
     /** TV title pages: the picture drifts in slowly and the logo and text fade up (off by default). */
     cinematicIntro: boolean;
     /** Plex-style "New Season" ribbon and premiere line on show posters. Off by default. */
@@ -676,6 +686,10 @@ export type PlayerSettings = {
     screensaverInfo: PlayerScreensaverInfo;
     screensaverClockPos: PlayerScreensaverClockPos;
     screensaverClockSize: PlayerScreensaverClockSize;
+    screensaverWeather: PlayerScreensaverWeather;
+    screensaverWeatherUnit: PlayerScreensaverWeatherUnit;
+    screensaverWeatherCity: string;
+    screensaverWeatherPos: PlayerScreensaverWeatherPos;
     screensaverDim: PlayerScreensaverDim;
     screensaverTransition: PlayerScreensaverTransition;
     /** Show where the pictures come from (e.g. "Continue Watching") above the clock. */
@@ -693,11 +707,29 @@ export type PlayerSettings = {
     nightMode: boolean;
     /** Test: on pause, name the faces in the frame from the title's cast (TV player). */
     whoIsOnScreen: boolean;
+    /** With whoIsOnScreen on: only look when the pause screen's button is pressed (not on every pause). */
+    whoIsOnScreenButton: boolean;
+    /** Delete in the long-press / item menus. Off hides it so a title cannot be deleted by accident. */
+    allowMenuDelete: boolean;
+    /** Player controls: the Direct Play / resolution / codec chips and the buffered time. */
+    playerInfoChips: boolean;
+    /** Which tab a library opens on: the one it was left on, or always Recommended / Browse. */
+    libraryStartTab: 'remember' | 'recommended' | 'browse';
+    /** Browse sort a library opens with: the one it was left on, or always this sort. */
+    libraryDefaultSort: string;
+    /** Libraries search leaves out ("serverId:sectionKey"). Empty searches them all. */
+    searchExcludedLibraries: string[];
     matchFrameRate: boolean;
     /** Chapter button, name and bar ticks on the player controls (native player). */
     showChapters: boolean;
     /** HDMI bitstream of DD/DTS/TrueHD when the sink supports it. */
     audioPassthrough: boolean;
+    /** Plex server audio enhancement: raise the dialog frequencies (makes the audio transcode). */
+    boostDialog: boolean;
+    /** Go straight to where you left off instead of asking "Resume playback?" (off = ask). */
+    skipResumePrompt: boolean;
+    /** Plex server audio enhancement: even out loud scenes; only on tracks the server has loudness-analysed. */
+    normalizeLoudness: boolean;
     /** Native player steps quality down by itself when it keeps buffering (off = ask once). */
     autoQuality: boolean;
     /** Movie / show pages quietly play the trailer behind the artwork after a few seconds. */
@@ -1061,7 +1093,7 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
     continueWatchingSortVersion: CONTINUE_WATCHING_SORT_VERSION,
     dateFormat: 'long',
     rowMarker: 'play',
-    accentColor: 'gold',
+    accentColor: 'white',
     navigationSound: 'off',
     posterCorners: 'slight',
     focusRingWidth: 'normal',
@@ -1103,6 +1135,7 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
     serviceLogoPlates: true,
     showEpisodeFilePills: true,
     actionButtonNames: false,
+    plexNavigation: false,
     cinematicIntro: false,
     showNewSeasonBadge: false,
     watchedTickPosition: 'bottom-left',
@@ -1118,6 +1151,10 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
     screensaverInfo: 'title',
     screensaverClockPos: 'bottomLeft',
     screensaverClockSize: 'medium',
+    screensaverWeather: 'off',
+    screensaverWeatherUnit: 'auto',
+    screensaverWeatherCity: '',
+    screensaverWeatherPos: 'bottomRight',
     screensaverDim: 'medium',
     screensaverTransition: 'fade',
     screensaverShowSource: true,
@@ -1128,9 +1165,18 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
     clock24Hour: true,
     nightMode: false,
     whoIsOnScreen: false,
+    whoIsOnScreenButton: false,
+    allowMenuDelete: true,
+    playerInfoChips: true,
+    libraryStartTab: 'remember',
+    libraryDefaultSort: 'remember',
+    searchExcludedLibraries: [],
     matchFrameRate: true,
     showChapters: true,
     audioPassthrough: false,
+    boostDialog: false,
+    skipResumePrompt: false,
+    normalizeLoudness: false,
     autoQuality: false,
     trailerPreview: false,
     spoilerShows: [],
@@ -1180,7 +1226,7 @@ export const normalizePlayerSettings = (raw: Partial<PlayerSettings> | Record<st
         continueWatchingSortVersion: CONTINUE_WATCHING_SORT_VERSION,
         dateFormat: isPlayerDateFormat(raw?.dateFormat) ? raw.dateFormat : 'long',
         rowMarker: isPlayerRowMarker(raw?.rowMarker) ? raw.rowMarker : 'play',
-        accentColor: isPlayerAccentColor(raw?.accentColor) ? raw.accentColor : 'gold',
+        accentColor: isPlayerAccentColor(raw?.accentColor) ? raw.accentColor : 'white',
         navigationSound: isPlayerNavigationSound(raw?.navigationSound) ? raw.navigationSound : 'off',
         posterCorners: isPlayerPosterCorners(raw?.posterCorners) ? raw.posterCorners : 'slight',
         focusRingWidth: isPlayerFocusRingWidth(raw?.focusRingWidth) ? raw.focusRingWidth : 'normal',
@@ -1236,6 +1282,7 @@ export const normalizePlayerSettings = (raw: Partial<PlayerSettings> | Record<st
         serviceLogoPlates: raw?.serviceLogoPlates !== false,
         showEpisodeFilePills: raw?.showEpisodeFilePills !== false,
         actionButtonNames: raw?.actionButtonNames === true,
+        plexNavigation: raw?.plexNavigation === true,
         cinematicIntro: raw?.cinematicIntro === true,
         showNewSeasonBadge: raw?.showNewSeasonBadge === true,
         watchedTickPosition: isPlayerWatchedTickPosition(raw?.watchedTickPosition)
@@ -1259,6 +1306,10 @@ export const normalizePlayerSettings = (raw: Partial<PlayerSettings> | Record<st
         screensaverInfo: pickOf(PLAYER_SCREENSAVER_INFO, raw?.screensaverInfo, 'title'),
         screensaverClockPos: pickOf(PLAYER_SCREENSAVER_CLOCK_POS, raw?.screensaverClockPos, 'bottomLeft'),
         screensaverClockSize: pickOf(PLAYER_SCREENSAVER_CLOCK_SIZES, raw?.screensaverClockSize, 'medium'),
+        screensaverWeather: pickOf(PLAYER_SCREENSAVER_WEATHER, raw?.screensaverWeather, 'off'),
+        screensaverWeatherUnit: pickOf(PLAYER_SCREENSAVER_WEATHER_UNITS, raw?.screensaverWeatherUnit, 'auto'),
+        screensaverWeatherCity: String(raw?.screensaverWeatherCity || '').trim().slice(0, 80),
+        screensaverWeatherPos: pickOf(PLAYER_SCREENSAVER_WEATHER_POS, raw?.screensaverWeatherPos, 'bottomRight'),
         screensaverDim: pickOf(PLAYER_SCREENSAVER_DIMS, raw?.screensaverDim, 'medium'),
         screensaverTransition: pickOf(PLAYER_SCREENSAVER_TRANSITIONS, raw?.screensaverTransition, 'fade'),
         screensaverShowSource: raw?.screensaverShowSource !== false,
@@ -1269,9 +1320,20 @@ export const normalizePlayerSettings = (raw: Partial<PlayerSettings> | Record<st
         clock24Hour: raw?.clock24Hour !== false,
         nightMode: raw?.nightMode === true,
         whoIsOnScreen: raw?.whoIsOnScreen === true,
+        whoIsOnScreenButton: raw?.whoIsOnScreenButton === true,
+        allowMenuDelete: raw?.allowMenuDelete !== false,
+        playerInfoChips: raw?.playerInfoChips !== false,
+        libraryStartTab: raw?.libraryStartTab === 'recommended' || raw?.libraryStartTab === 'browse' ? raw.libraryStartTab : 'remember',
+        libraryDefaultSort: typeof raw?.libraryDefaultSort === 'string' && raw.libraryDefaultSort ? raw.libraryDefaultSort : 'remember',
+        searchExcludedLibraries: Array.isArray(raw?.searchExcludedLibraries)
+            ? raw.searchExcludedLibraries.map((v: unknown) => String(v)).filter(Boolean).slice(0, 200)
+            : [],
         matchFrameRate: raw?.matchFrameRate !== false,
         showChapters: raw?.showChapters !== false,
         audioPassthrough: raw?.audioPassthrough === true,
+        boostDialog: raw?.boostDialog === true,
+        skipResumePrompt: raw?.skipResumePrompt === true,
+        normalizeLoudness: raw?.normalizeLoudness === true,
         autoQuality: raw?.autoQuality === true,
         trailerPreview: raw?.trailerPreview === true,
         spoilerShows: Array.isArray(raw?.spoilerShows)
@@ -1353,6 +1415,7 @@ export const playerSettingsEqual = (a: PlayerSettings, b: PlayerSettings) => (
     && a.serviceLogoPlates === b.serviceLogoPlates
     && a.showEpisodeFilePills === b.showEpisodeFilePills
     && a.actionButtonNames === b.actionButtonNames
+    && a.plexNavigation === b.plexNavigation
     && a.cinematicIntro === b.cinematicIntro
     && a.showNewSeasonBadge === b.showNewSeasonBadge
     && a.watchedTickPosition === b.watchedTickPosition
@@ -1368,6 +1431,10 @@ export const playerSettingsEqual = (a: PlayerSettings, b: PlayerSettings) => (
     && a.screensaverInfo === b.screensaverInfo
     && a.screensaverClockPos === b.screensaverClockPos
     && a.screensaverClockSize === b.screensaverClockSize
+    && a.screensaverWeather === b.screensaverWeather
+    && a.screensaverWeatherUnit === b.screensaverWeatherUnit
+    && a.screensaverWeatherCity === b.screensaverWeatherCity
+    && a.screensaverWeatherPos === b.screensaverWeatherPos
     && a.screensaverDim === b.screensaverDim
     && a.screensaverTransition === b.screensaverTransition
     && a.screensaverShowSource === b.screensaverShowSource
@@ -1378,9 +1445,18 @@ export const playerSettingsEqual = (a: PlayerSettings, b: PlayerSettings) => (
     && a.clock24Hour === b.clock24Hour
     && a.nightMode === b.nightMode
     && a.whoIsOnScreen === b.whoIsOnScreen
+    && a.whoIsOnScreenButton === b.whoIsOnScreenButton
+    && a.allowMenuDelete === b.allowMenuDelete
+    && a.playerInfoChips === b.playerInfoChips
+    && a.libraryStartTab === b.libraryStartTab
+    && a.libraryDefaultSort === b.libraryDefaultSort
+    && a.searchExcludedLibraries.join('|') === b.searchExcludedLibraries.join('|')
     && a.matchFrameRate === b.matchFrameRate
     && a.showChapters === b.showChapters
     && a.audioPassthrough === b.audioPassthrough
+    && a.boostDialog === b.boostDialog
+    && a.skipResumePrompt === b.skipResumePrompt
+    && a.normalizeLoudness === b.normalizeLoudness
     && a.autoQuality === b.autoQuality
     && a.trailerPreview === b.trailerPreview
     && a.spoilerShows.join('|') === b.spoilerShows.join('|')

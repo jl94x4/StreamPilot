@@ -19,7 +19,7 @@ type Rgb = [number, number, number];
  * Gold keeps today's exact colours. Progress bars never use any of these.
  */
 export const PLAYER_ACCENT_PALETTE: Record<PlayerAccentColor, { rgb: Rgb; hover: Rgb; tv?: Rgb; tvSoft?: Rgb; native: string }> = {
-    gold: { rgb: [229, 160, 13], hover: [240, 168, 16], tv: [245, 158, 11], tvSoft: [251, 191, 36], native: '#F59E0B' },
+    gold: { rgb: [247, 198, 0], hover: [255, 208, 26], tv: [247, 198, 0], tvSoft: [255, 214, 51], native: '#F7C600' },
     orange: { rgb: [249, 115, 22], hover: [251, 146, 60], native: '#F97316' },
     red: { rgb: [239, 68, 68], hover: [248, 113, 113], native: '#EF4444' },
     pink: { rgb: [236, 72, 153], hover: [244, 114, 182], native: '#EC4899' },
@@ -101,13 +101,14 @@ export const applyPlayerLook = (corners: PlayerPosterCorners, textSize: PlayerTe
     else if (phone) root.style.fontSize = scale === 1 ? '' : `${PHONE_ROOT_FONT_PX * scale}px`;
 };
 
-const applyAll = (settings: Pick<PlayerSettings, 'accentColor' | 'focusRingWidth' | 'posterCorners' | 'textSize'> & { appFont?: PlayerSettings['appFont']; rowMarker?: PlayerSettings['rowMarker']; viewMoreStyle?: PlayerSettings['viewMoreStyle'] }, draft = false) => {
+const applyAll = (settings: Pick<PlayerSettings, 'accentColor' | 'focusRingWidth' | 'posterCorners' | 'textSize'> & { appFont?: PlayerSettings['appFont']; rowMarker?: PlayerSettings['rowMarker']; viewMoreStyle?: PlayerSettings['viewMoreStyle']; plexNavigation?: boolean }, draft = false) => {
     applyPlayerAccent(settings.accentColor);
     applyFocusRingWidth(settings.focusRingWidth);
     // The native Home / episode rail draw their own rings: same colour (non-default accents) and thickness.
     const entry = PLAYER_ACCENT_PALETTE[settings.accentColor] || PLAYER_ACCENT_PALETTE.gold;
     void nativeHomeSetRing(
-        settings.accentColor === 'gold' ? '' : (entry.tv || entry.rgb).join(' '),
+        // White is the native rings' own colour; every other pick (gold included) is sent down.
+        settings.accentColor === 'white' ? '' : (entry.tv || entry.rgb).join(' '),
         ({ thin: 1.5, normal: 2, thick: 3.5 }[settings.focusRingWidth] || 2) / 2,
     );
     // The native screens draw their own text: same app font as the page.
@@ -129,6 +130,7 @@ const applyAll = (settings: Pick<PlayerSettings, 'accentColor' | 'focusRingWidth
         marker: settings.rowMarker || 'play',
         textScale: TEXT_SCALE[settings.textSize] || 1,
         viewMore: settings.viewMoreStyle || 'backdrop',
+        plexNav: settings.plexNavigation === true,
     });
 };
 

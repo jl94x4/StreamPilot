@@ -4,6 +4,7 @@ import { readPlayerSettings } from './playerSettings';
 import { hideEpisodeSpoilers } from './spoilers';
 import {
     heroRailCardImageUrl,
+    isMusicPlayerItem,
     playerItemBackdropUrl,
     PLAYER_POSTER_QUALITY,
     plexImageUrl,
@@ -82,14 +83,15 @@ export const buildNativeHomePayload = (
         .map((row) => ({
             id: row.id,
             title: row.title,
-            aspect: row.aspect,
+            // An all-music row (albums, artists) is square even when the hub asks for posters, like the web rail.
+            aspect: row.items.length > 0 && row.items.every((item) => isMusicPlayerItem(item)) ? 'square' : row.aspect,
             items: [
                 ...row.items.slice(0, MAX_ITEMS_PER_ROW).map((item) => ({
                     key: String(item.ratingKey || ''),
                     img: nativeCardImage(item, row.aspect),
                     backdrop: nativeAbsoluteUrl(playerItemBackdropUrl(item) || ''),
-                    progress: Math.round(progressPercent(item)) / 100,
-                    watched: item.watched === true,
+                    progress: isMusicPlayerItem(item) ? 0 : Math.round(progressPercent(item)) / 100,
+                    watched: item.watched === true && !isMusicPlayerItem(item),
                     tick: item.type === 'episode' ? 'top-right' : tickPosition,
                     // Per-show spoiler hiding: a landscape episode still of an unwatched episode is drawn blurred.
                     spoiler: item.type === 'episode' && !item.heroCard

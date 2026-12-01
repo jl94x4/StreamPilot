@@ -85,12 +85,14 @@ import {
     setNativePlayerPaused,
     updateNativePlayerSrc,
     updateNativePlayerSession,
+    queueNativePlayerNext,
     type NativePlayerCloseResult,
     type NativePlayerSessionPayload,
     type NativePlayerTrackOption,
 } from '../plex-client/nativePlayer';
 import { getSessionToken, isAndroidTvUi, isPlexDirectMode } from '../plex-client/config';
 import { restoreTvFocusWhenReady } from '../plex-client/useTvRemote';
+import type { PlayerAdapter } from 'openwatchparty';
 import { getWatchTogetherClient } from './watchTogetherClient';
 
 export type PlayerCloseMeta = {
@@ -115,6 +117,10 @@ type Props = {
     playNextQueue?: PlayerItem[];
     onConsumePlayNext?: () => void;
     onPlayItem?: (item: PlayerItem, opts?: PlayerPlayOptions) => void;
+    /** Music, gapless: get the next track's stream ready ahead (no UI change). */
+    onPrepareGapless?: (item: PlayerItem) => Promise<PlayerPlaySession | null>;
+    /** Music, gapless: the player moved on to the lined-up track by itself; take it as the playing session. */
+    onAdoptGapless?: (session: PlayerPlaySession) => void;
     onPlaybackError?: (message: string) => void;
 };
 
@@ -454,6 +460,27 @@ const castLikeTitlePage = (own: PlayerPersonCredit[], show: PlayerPersonCredit[]
     return mergeCast(guests, own.filter((row) => !guestNames.has(String(row?.name || '').trim().toLowerCase())), show);
 };
 
+/** The native player's session for a music track (title, artist, art, disc print, track line, heart). */
+const nativeMusicSession = (item: PlayerItem, nextItem?: PlayerItem | null): NativePlayerSessionPayload => {
+    const poster = item.thumb ? plexImageUrl(item.thumb, 600, 600, { quality: 70 }) : '';
+    const disc = artistDiscImage(item);
+    return {
+        ratingKey: item.ratingKey,
+        title: item.title,
+        subtitle: item.showTitle || item.seasonTitle || '',
+        meta: '',
+        metaParts: null,
+        music: true,
+        posterUrl: poster ? nativePlaybackAuth(poster).url : '',
+        trackLine: musicTrackLine(item),
+        loved: Number(item.userRating || 0) >= 10,
+        albumKey: String(item.parentRatingKey || ''),
+        discUrl: disc ? nativePlaybackAuth(disc).url : '',
+        durationMs: item.durationMs || 0,
+        nextItem: nativeNextItemPayload(nextItem || null),
+    };
+};
+
 const nativeNextItemPayload = (item?: PlayerItem | null) => {
     if (!item?.ratingKey) return { ratingKey: '', title: '' as string | undefined, thumb: '' };
     const thumb = item.thumb
@@ -483,6 +510,29 @@ const bufferedRanges = (video: HTMLVideoElement | null) => {
     return ranges;
 };
 
+/** Music: "Track 4" (and "Disc 2" on a multi-disc album) for the player's info line. */
+const musicTrackLine = (item: PlayerItem) => {
+    const track = Number(item.index) || 0;
+    const disc = Number(item.parentIndex) || 0;
+    return [track ? `Track ${track}` : '', disc > 1 ? `Disc ${disc}` : ''].filter(Boolean).join(' · ');
+};
+
+/** The artist's picture for the CD print (music): the track's Plex image URL with the artist's thumb path swapped in. */
+const artistDiscImage = (item: PlayerItem): string => {
+    const path = String((item as PlayerItem & { grandparentThumbPath?: string | null }).grandparentThumbPath || '').trim();
+    if (!path || !item.thumb) return '';
+    try {
+        const url = new URL(plexImageUrl(item.thumb, 600, 600, { quality: 70 }), window.location.href);
+        if (!url.searchParams.has('url')) return '';
+        url.searchParams.set('url', path);
+        url.searchParams.set('width', '600');
+        url.searchParams.set('height', '600');
+        return url.toString();
+    } catch {
+        return '';
+    }
+};
+
 export const MediaPlayerVideo: React.FC<Props> = ({
     session,
     watchTogether = false,
@@ -493,6 +543,8 @@ export const MediaPlayerVideo: React.FC<Props> = ({
     playNextQueue = [],
     onConsumePlayNext,
     onPlayItem,
+    onPrepareGapless,
+    onAdoptGapless,
     onPlaybackError,
 }) => {
     const { t } = useDiscoverI18n();
@@ -586,6 +638,8 @@ export const MediaPlayerVideo: React.FC<Props> = ({
     const nativeTimelineStateRef = useRef<'playing' | 'paused' | 'buffering'>('playing');
     /** Watch Together: the last settled play/pause state of the native player (buffering does not count). */
     const wtNativeStateRef = useRef<'playing' | 'paused'>('playing');
+    /** The native player's last reported state, for the Open Watch Party adapter to read. */
+    const owpNativeRef = useRef<{ state: 'playing' | 'paused' | 'buffering'; seen: boolean }>({ state: 'paused', seen: false });
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
     const onPlaybackErrorRef = useRef(onPlaybackError);
@@ -598,13 +652,24 @@ export const MediaPlayerVideo: React.FC<Props> = ({
     // Live TV channel presses gathered until the remote goes quiet: one tune per stop.
     // `target` is the channel last asked for, so a press during a tune steps from there.
     const liveZapRef = useRef<{ steps: number; timer: number; target: PlayerItem | null }>({ steps: 0, timer: 0, target: null });
+    const musicPublishRef = useRef<{ sig: string; at: number } | null>(null);
     const publishMusicNowPlaying = (minimized = nativeMinimizedRef.current) => {
         if (typeof window === 'undefined') return;
         const item = sessionRef.current.item;
         if (!minimized || !isMusicPlayerItem(item) || nativeClosedRef.current) {
+            musicPublishRef.current = null;
             window.dispatchEvent(new CustomEvent(MUSIC_NOW_PLAYING_EVENT, { detail: null }));
             return;
         }
+        // Position ticks arrive many times a second; the widget only shows whole seconds, so repeat
+        // publishes of the same track and state are spread out (each one re-renders the widget and
+        // makes the native chrome rescan, which made the app feel laggy while music played).
+        const paused = nativeTimelineStateRef.current === 'paused';
+        const sig = `${item.ratingKey}|${paused ? 1 : 0}`;
+        const now = Date.now();
+        const last = musicPublishRef.current;
+        if (last && last.sig === sig && now - last.at < 4000) return;
+        musicPublishRef.current = { sig, at: now };
         window.dispatchEvent(new CustomEvent(MUSIC_NOW_PLAYING_EVENT, {
             detail: {
                 item,
@@ -660,6 +725,60 @@ export const MediaPlayerVideo: React.FC<Props> = ({
     useEffect(() => {
         onPlayItemRef.current = onPlayItem;
     }, [onPlayItem]);
+    const onPrepareGaplessRef = useRef(onPrepareGapless);
+    onPrepareGaplessRef.current = onPrepareGapless;
+    const onAdoptGaplessRef = useRef(onAdoptGapless);
+    onAdoptGaplessRef.current = onAdoptGapless;
+    /** Music, gapless: the next track lined up in the player (its session, ready to take over). */
+    const gaplessRef = useRef<{ key: string; session: PlayerPlaySession; fromQueue: boolean } | null>(null);
+    useEffect(() => {
+        const bridge = typeof window !== 'undefined' ? window.NativeMediaPlayer : undefined;
+        if (!bridge?.addListener || !bridge.queueNext) return undefined;
+        const handles: Array<{ remove: () => void }> = [];
+        let disposed = false;
+        const listen = async (event: string, cb: (data: Record<string, unknown>) => void) => {
+            const handle = await bridge.addListener(event, cb);
+            if (disposed) handle.remove();
+            else handles.push(handle);
+        };
+        // The player is ~25 s from the end of a song: get the next one's stream and line it up.
+        void listen('prepareNext', (data) => {
+            const key = String(data.ratingKey || '').trim();
+            if (!key || gaplessRef.current?.key === key) return;
+            const queued = playNextQueueRef.current[0];
+            const neighbor = nextItemRef.current;
+            const item = queued?.ratingKey === key ? queued : (neighbor?.ratingKey === key ? neighbor : null);
+            if (!item || !isMusicPlayerItem(item) || !onPrepareGaplessRef.current) return;
+            void (async () => {
+                const next = await onPrepareGaplessRef.current!(item).catch(() => null);
+                if (!next || disposed) return;
+                const src = buildNativePlaybackSrc(item.ratingKey, next, {
+                    qualityId: nativeSafeQualityId(next.qualityId),
+                    audioStreamId: next.audioStreamId || '',
+                    subtitleStreamId: '',
+                    mediaIndex: next.mediaIndex || 0,
+                    offsetMs: 0,
+                });
+                const auth = nativePlaybackAuth(src);
+                const after = queued?.ratingKey === key ? playNextQueueRef.current[1] : null;
+                gaplessRef.current = { key, session: next, fromQueue: queued?.ratingKey === key };
+                await queueNativePlayerNext({ url: auth.url, headers: auth.headers, session: nativeMusicSession(next.item, after) });
+            })();
+        });
+        // The player moved on to the lined-up song by itself: it is now the playing one (no new stream).
+        void listen('advanced', (data) => {
+            const key = String(data.ratingKey || '').trim();
+            const ready = gaplessRef.current;
+            gaplessRef.current = null;
+            if (!ready || ready.key !== key) return;
+            if (ready.fromQueue) onConsumePlayNextRef.current?.();
+            onAdoptGaplessRef.current?.({ ...ready.session, gaplessAdopted: true });
+        });
+        return () => {
+            disposed = true;
+            handles.forEach((handle) => handle.remove());
+        };
+    }, []);
     useEffect(() => {
         onConsumePlayNextRef.current = onConsumePlayNext;
     }, [onConsumePlayNext]);
@@ -743,6 +862,61 @@ export const MediaPlayerVideo: React.FC<Props> = ({
             if (shouldPause) video.pause();
             else void video.play().catch(() => undefined);
         };
+        if (client.isOwp) {
+            // Open Watch Party: hand the SDK a player it can read and command. It follows the room's play,
+            // pause, seek and rate itself (and waits for slow players); presses here go to the room through
+            // client.play / pause / seek.
+            const guard = async (run: () => Promise<void> | void) => {
+                applyingRemoteRef.current = true;
+                try {
+                    await run();
+                } finally {
+                    window.setTimeout(() => { applyingRemoteRef.current = false; }, 600);
+                }
+            };
+            const adapter: PlayerAdapter = {
+                get positionMs() {
+                    if (nativeLiveRef.current) return Math.max(0, Math.floor(currentMsRef.current || 0));
+                    const video = videoRef.current;
+                    return video ? Math.max(0, Math.floor((video.currentTime || 0) * 1000)) : Math.max(0, Math.floor(currentMsRef.current || 0));
+                },
+                get durationMs() {
+                    const known = Math.floor(durationMsRef.current || 0);
+                    return known > 0 ? known : null;
+                },
+                get paused() {
+                    if (nativeLiveRef.current) return owpNativeRef.current.state === 'paused';
+                    return videoRef.current ? videoRef.current.paused : true;
+                },
+                get buffering() {
+                    if (nativeLiveRef.current) return owpNativeRef.current.state === 'buffering';
+                    const video = videoRef.current;
+                    return Boolean(video && !video.paused && video.readyState < 3);
+                },
+                get firstFrameShown() {
+                    if (nativeLiveRef.current) return owpNativeRef.current.seen;
+                    return Boolean(videoRef.current && videoRef.current.readyState >= 2);
+                },
+                seekAccuracyMs: 700,
+                play: () => guard(() => applyPaused(false)),
+                pause: () => guard(() => applyPaused(true)),
+                seek: (positionMs) => guard(() => applyPosition(positionMs)),
+            };
+            const attach = () => {
+                const ref = client.owpChoice;
+                if (ref) client.attachOwpPlayer(adapter, ref);
+            };
+            attach();
+            // The match can change (a new title, or the library search finishing): follow it.
+            const offChoice = client.onState(() => attach());
+            const nudge = window.setInterval(() => client.owpPlayerChanged(), 1500);
+            return () => {
+                offChoice();
+                window.clearInterval(nudge);
+                client.detachOwpPlayer(adapter);
+                window.clearTimeout(seekCooldownTimer);
+            };
+        }
         const off = client.onState((state) => {
             if (!state) return;
             // Own non-corrective updates: still ack seek barrier, but do not
@@ -1063,6 +1237,12 @@ export const MediaPlayerVideo: React.FC<Props> = ({
                 : '',
             watchNext: isMusicPlayerItem(session.item) ? null : nativeWatchNextPayload(session.item),
             music: isMusicPlayerItem(session.item),
+            trackLine: isMusicPlayerItem(session.item) ? musicTrackLine(session.item) : '',
+            loved: isMusicPlayerItem(session.item) ? Number(session.item.userRating || 0) >= 10 : false,
+            albumKey: isMusicPlayerItem(session.item) ? String(session.item.parentRatingKey || '') : '',
+            discUrl: isMusicPlayerItem(session.item) && artistDiscImage(session.item)
+                ? absoluteWithAuth(artistDiscImage(session.item)).url
+                : '',
             live: session.live === true,
             liveDebug: session.liveDebug || '',
             chapters: (session.item.chapters || []).map((row) => ({ startMs: row.startMs, title: row.title })),
@@ -1070,6 +1250,8 @@ export const MediaPlayerVideo: React.FC<Props> = ({
             frameRate: session.item.frameRate || null,
             nightMode: playerSettings.nightMode,
             whoIsOnScreen: playerSettings.whoIsOnScreen,
+            whoIsOnScreenManual: playerSettings.whoIsOnScreen && playerSettings.whoIsOnScreenButton,
+            infoChips: playerSettings.playerInfoChips,
             matchFrameRate: playerSettings.matchFrameRate,
             showChapters: playerSettings.showChapters,
             subtitleStyle: {
@@ -1343,6 +1525,8 @@ export const MediaPlayerVideo: React.FC<Props> = ({
                         nativeMinimizedRef.current = true;
                         setNativeMinimized(true);
                         setNativeCover(false);
+                        // The page is back on screen: its native rails, menu and now-playing widget draw again.
+                        delete document.documentElement.dataset.nativePlayerOpen;
                         currentMsRef.current = event.positionMs;
                         setCurrentMs(event.positionMs);
                         if (event.durationMs > 0) {
@@ -1360,24 +1544,34 @@ export const MediaPlayerVideo: React.FC<Props> = ({
                         if (cancelled || gen !== nativeOpenGenRef.current) return;
                         nativeMinimizedRef.current = false;
                         setNativeMinimized(false);
+                        setCurrentMs(currentMsRef.current);
+                        setDurationMs(durationMsRef.current);
+                        document.documentElement.dataset.nativePlayerOpen = '1';
                         publishMusicNowPlayingRef.current(false);
                     },
                     onProgress: (event) => {
                         if (cancelled || gen !== nativeOpenGen) return;
                         if (!nativeMinimizedRef.current) setNativeCover(false);
                         currentMsRef.current = event.positionMs;
-                        setCurrentMs(event.positionMs);
+                        // Minimized music: nothing on screen reads these, and a state change every second re-rendered
+                        // this whole (huge, hidden) player screen - the lag while music played. Refs only until it is back.
+                        if (!nativeMinimizedRef.current) setCurrentMs(event.positionMs);
                         if (event.durationMs > 0) {
                             const known = Math.max(0, durationMsRef.current || session.item.durationMs || 0);
                             const next = event.durationMs >= known * 0.8 ? event.durationMs : Math.max(known, event.durationMs);
                             durationMsRef.current = next;
-                            setDurationMs(next);
+                            if (!nativeMinimizedRef.current) setDurationMs(next);
                         }
                         if (event.state === 'stopped') return;
                         if (streamRebuildInFlightRef.current) return;
                         const state = event.state === 'paused' || event.state === 'buffering'
                             ? event.state
                             : 'playing';
+                        if (watchTogetherRef.current) {
+                            const before = owpNativeRef.current;
+                            owpNativeRef.current = { state, seen: true };
+                            if (before.state !== state || !before.seen) getWatchTogetherClient().owpPlayerChanged();
+                        }
                         // Native progress arrives every second; send only state changes here.
                         // The 5s timer sends routine position (per-second sends flooded PMS).
                         const changed = nativeTimelineStateRef.current !== state;
@@ -1789,6 +1983,16 @@ export const MediaPlayerVideo: React.FC<Props> = ({
         });
         playbackSrcRef.current = nativeSrc;
         setPlaybackSrc(nativeSrc);
+        // Gapless: the player is already playing this track (it moved on by itself); just tell it what comes next.
+        if (live.gaplessAdopted) {
+            currentMsRef.current = 0;
+            void updateNativePlayerSession({
+                ratingKey: live.item.ratingKey,
+                nextItem: nativeNextItemPayload(playNextQueueRef.current[0] || nextItemRef.current),
+            });
+            publishMusicNowPlayingRef.current();
+            return undefined;
+        }
         let cancelled = false;
         (async () => {
             const auth = nativePlaybackAuth(nativeSrc);
@@ -1808,6 +2012,12 @@ export const MediaPlayerVideo: React.FC<Props> = ({
                     metaParts: isMusicPlayerItem(live.item) ? null : formatNativePlayerMetaParts(live.item),
                     music: isMusicPlayerItem(live.item),
                     posterUrl: poster ? nativePlaybackAuth(poster).url : '',
+                    trackLine: isMusicPlayerItem(live.item) ? musicTrackLine(live.item) : '',
+                    loved: isMusicPlayerItem(live.item) ? Number(live.item.userRating || 0) >= 10 : false,
+                    albumKey: isMusicPlayerItem(live.item) ? String(live.item.parentRatingKey || '') : '',
+                    discUrl: isMusicPlayerItem(live.item) && artistDiscImage(live.item)
+                        ? nativePlaybackAuth(artistDiscImage(live.item)).url
+                        : '',
                     durationMs: live.item.durationMs || 0,
                     nextItem: nativeNextItemPayload(playNextQueueRef.current[0] || nextItemRef.current),
                 },
@@ -1905,9 +2115,12 @@ export const MediaPlayerVideo: React.FC<Props> = ({
     }, [session.item.ratingKey, session.item.type, session.item.serverId]);
 
     useEffect(() => {
-        if (chrome !== 'theater') return undefined;
+        // Minimized music: the app is browsable again, so the page must scroll normally. Kept locked, title pages
+        // scrolled the body instead of the page and the native title text / buttons lost their place (blank hero,
+        // overlapping rows, Up "not working").
+        if (chrome !== 'theater' || nativeMinimized) return undefined;
         return lockBackgroundScroll();
-    }, [chrome]);
+    }, [chrome, nativeMinimized]);
 
     useEffect(() => {
         const video = videoRef.current;
@@ -2330,7 +2543,9 @@ export const MediaPlayerVideo: React.FC<Props> = ({
     }, [onPlayItem, queuedNext]);
 
     useEffect(() => {
-        if (!showUpNext || !autoplayNext || !upNextItem) {
+        // Music never counts down to the next song: the player moves on when the song really ends (gapless when it
+        // can). This countdown started two minutes before the end and cut songs short.
+        if (!showUpNext || !autoplayNext || !upNextItem || isMusicPlayerItem(session.item)) {
             setUpNextIn(10);
             return undefined;
         }
@@ -2352,7 +2567,7 @@ export const MediaPlayerVideo: React.FC<Props> = ({
             });
         }, 1000);
         return () => window.clearInterval(timer);
-    }, [showUpNext, autoplayNext, upNextItem]);
+    }, [showUpNext, autoplayNext, upNextItem, session.item.type]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Cast strip: the title's own cast plus, for an episode, the show's. Taken from what the details
     // page already loaded. Anything missing is one small cast-only read each, and only once playback
@@ -2867,7 +3082,13 @@ export const MediaPlayerVideo: React.FC<Props> = ({
                         </button>
                     </div>
                 ) : nativeCover ? (
-                    <Loader2 className="h-8 w-8 animate-spin text-white/70" />
+                    // Same spinner as the native player's (43dp, accent colour, centred), so the hand-over to the
+                    // player screen is seamless instead of a tiny grey spinner swapping for a big one.
+                    <Loader2
+                        className="animate-spin text-plex"
+                        strokeWidth={2.4}
+                        style={{ width: 'calc(43px / var(--tv-zoom, 1))', height: 'calc(43px / var(--tv-zoom, 1))' }}
+                    />
                 ) : null}
             </div>,
             document.body,

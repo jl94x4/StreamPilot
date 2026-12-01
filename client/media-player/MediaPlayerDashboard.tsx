@@ -29,7 +29,7 @@ import {
 } from './watchTogetherClient';
 import { captureTvFocusSnapshot, forgetTvFocusFor, hasRememberedTvFocus, rememberTvFocusKey, restoreTvFocusWhenReady } from '../plex-client/useTvRemote';
 import { isAndroidTvUi } from '../plex-client/config';
-import { nativeHomeExitApp, nativeHomeReleaseFocus, nativePlaybackCover } from '../plex-client/nativeHome';
+import { isNativeHomeSupported, nativeDialogHide, nativeDialogSet, nativeHomeExitApp, nativeHomeReleaseFocus, nativePlaybackCover, onNativeHomeEvent } from '../plex-client/nativeHome';
 
 /**
  * Keep the remote on a TV dialog (Resume, Still watching) while it is open. The page focusing its button is not
@@ -82,8 +82,10 @@ import { PlayerStillWatchingDialog } from './PlayerStillWatchingDialog';
 import { PLAYER_EXIT_PROMPT_EVENT, PlayerExitDialog } from './PlayerExitDialog';
 import { LibraryOptionsSheet } from './LibraryOptionsSheet';
 import {
+    formatEpisodeCode,
     isMusicPlayerItem,
     isPlayerTrailer,
+    playerCardImageUrl,
     MUSIC_NOW_PLAYING_EVENT,
     playSessionIdFromSrc,
     resolveStartPlaybackQualityId,
@@ -1252,11 +1254,47 @@ export const MediaPlayerDashboard: React.FC = () => {
     }, [settings.audioLanguage, settings.defaultQualityId, settings.subtitleMode, t]);
     startPlaybackRef.current = startPlayback;
 
+    // Music, gapless: the next track's play decision, made ahead without touching the screen; adopted when the player
+    // moves on to it by itself (no new stream, no gap).
+    const prepareGapless = useCallback(async (item: PlayerItem) => {
+        if (!item.ratingKey) return null;
+        try {
+            return await startMediaPlayerPlayback(item.ratingKey, {
+                offsetMs: 0,
+                qualityId: resolveStartPlaybackQualityId(undefined, settings.defaultQualityId),
+                audioLanguage: settings.audioLanguage,
+                subtitleMode: settings.subtitleMode,
+                serverId: item.serverId,
+            });
+        } catch {
+            return null;
+        }
+    }, [settings.audioLanguage, settings.defaultQualityId, settings.subtitleMode]);
+    const adoptGapless = useCallback((session: PlayerPlaySession) => {
+        if (!playSessionRef.current || !isMusicPlayerItem(playSessionRef.current.item)) return;
+        setPlaySession(session);
+    }, []);
+
     const startWatchTogetherPlayback = useCallback(async (state: WtRoomState) => {
         const offsetMs = Math.max(0, Number(state.positionMs) || 0);
         const hostKey = String(state.ratingKey || '').trim();
         const client = getWatchTogetherClient();
         const isHost = Boolean(client.localUserId && state.hostUserId && client.localUserId === state.hostUserId);
+        if (client.isOwp) {
+            // Open Watch Party: the room matched the title to this person's own library (or found none). The
+            // video player then lets the room drive playback, so nothing here commands the room.
+            try {
+                const own = await client.waitOwpChoice(15000);
+                if (!own?.ratingKey) {
+                    notify(t('mediaPlayerPage.watchTogetherNotInLibrary'), 'error');
+                    return;
+                }
+                await startPlayback(own, { offsetMs, skipResume: true });
+            } catch {
+                notify(t('mediaPlayerPage.watchTogetherNotInLibrary'), 'error');
+            }
+            return;
+        }
         try {
             let item: PlayerItem | null = null;
             if (isHost && hostKey) {
@@ -1393,6 +1431,15 @@ export const MediaPlayerDashboard: React.FC = () => {
         }
         const playableType = target.type === 'movie' || target.type === 'episode' || target.type === 'clip' || target.type === 'trailer' || target.type === 'track';
         if (!nextOpts.skipResume && playableType && shouldOfferResume(target, nextOpts.offsetMs)) {
+            if (settings.skipResumePrompt) {
+                // Settings → Playback → Skip the resume prompt: carry straight on from where it was left.
+                await startPlayback(target, {
+                    ...nextOpts,
+                    offsetMs: nextOpts.offsetMs == null ? Number(target.viewOffsetMs || 0) : Number(nextOpts.offsetMs),
+                    skipResume: true,
+                });
+                return;
+            }
             setPendingResume({
                 item: target,
                 offsetMs: nextOpts.offsetMs == null ? Number(target.viewOffsetMs || 0) : Number(nextOpts.offsetMs),
@@ -1424,7 +1471,7 @@ export const MediaPlayerDashboard: React.FC = () => {
             }
         }
         await startPlayback(target, nextOpts);
-    }, [navigate, settings.cinemaTrailerCount, settings.stillWatchingAfter, startPlayback, t]);
+    }, [navigate, settings.cinemaTrailerCount, settings.skipResumePrompt, settings.stillWatchingAfter, startPlayback, t]);
 
     // Back from the actor page to where the film was playing: carry on watching, no prompt.
     useEffect(() => {
@@ -1495,14 +1542,94 @@ export const MediaPlayerDashboard: React.FC = () => {
     }, [playNextBridge, playSession, cancelPlayNextBridge, t]);
 
     useEffect(() => {
-        if (!pendingResume) return undefined;
+        if (!pendingResume || tvShell && isNativeHomeSupported()) return undefined;
         return holdTvDialogFocus('[data-tv-resume-dialog="1"]', '[data-tv-resume-primary="1"]');
     }, [pendingResume]);
 
+    // TV app: the exit and "Still watching?" boxes are drawn natively. The web boxes stay mounted, invisible, as the
+    // source of truth for every other piece of code that looks for them.
+    const nativeDialogs = tvShell && isNativeHomeSupported();
+    const nativeDialogRef = useRef<{ onKey: (key: string) => void }>({ onKey: () => undefined });
+    nativeDialogRef.current.onKey = (key: string) => {
+        if (exitPrompt) {
+            if (key === 'exit') {
+                setExitPrompt(false);
+                void nativeHomeExitApp();
+                return;
+            }
+            // Cancel or Back: back on the sidebar where it was.
+            setExitPrompt(false);
+            window.setTimeout(() => {
+                const nav = document.querySelector<HTMLElement>('[data-tv-nav-root="1"] [data-tv-nav="1"][data-tv-nav-active="1"]')
+                    || document.querySelector<HTMLElement>('[data-tv-nav-root="1"] [data-tv-nav="1"]');
+                nav?.focus({ preventScroll: true });
+            }, 60);
+            return;
+        }
+        if (pendingStillWatching) {
+            const pending = pendingStillWatching;
+            setPendingStillWatching(null);
+            autoplayStreakRef.current = 0;
+            if (key === 'continue') {
+                void playItem(pending.item, { ...pending.opts, fromAutoplay: false, skipResume: true });
+            }
+        }
+    };
+    const dialogJson = (() => {
+        if (!nativeDialogs) return '';
+        if (exitPrompt) {
+            return JSON.stringify({
+                title: t('mediaPlayerPage.exitTitle'),
+                body: t('mediaPlayerPage.exitBody'),
+                focus: 'cancel',
+                buttons: [
+                    { k: 'cancel', l: t('mediaPlayerPage.exitCancel') },
+                    { k: 'exit', l: t('mediaPlayerPage.exitConfirm'), p: true },
+                ],
+            });
+        }
+        if (pendingStillWatching) {
+            const it = pendingStillWatching.item;
+            const wide = it.type === 'episode';
+            const url = playerCardImageUrl(it.thumb, wide ? '16/9' : '2/3');
+            const code = formatEpisodeCode(it);
+            return JSON.stringify({
+                eyebrow: t('mediaPlayerPage.stillWatchingTitle'),
+                title: it.title,
+                subtitle: code || '',
+                body: t('mediaPlayerPage.stillWatchingBody', { title: it.showTitle || it.title }),
+                thumb: /^https?:\/\//.test(url) ? url : '',
+                thumbWide: wide,
+                left: true,
+                focus: 'continue',
+                buttons: [
+                    { k: 'continue', l: t('mediaPlayerPage.stillWatchingContinue'), p: true },
+                    { k: 'stop', l: t('mediaPlayerPage.stillWatchingStop') },
+                ],
+            });
+        }
+        return '';
+    })();
     useEffect(() => {
-        if (!pendingStillWatching) return undefined;
+        if (!nativeDialogs) return;
+        if (dialogJson) nativeDialogSet(dialogJson);
+        else nativeDialogHide();
+    }, [nativeDialogs, dialogJson]);
+    useEffect(() => {
+        if (!nativeDialogs) return undefined;
+        const off = onNativeHomeEvent('dialogPick', (data) => {
+            if (data?.key) nativeDialogRef.current.onKey(String(data.key));
+        });
+        return () => {
+            off();
+            nativeDialogHide();
+        };
+    }, [nativeDialogs]);
+
+    useEffect(() => {
+        if (!pendingStillWatching || nativeDialogs) return undefined;
         return holdTvDialogFocus('[data-tv-still-watching-dialog="1"]', '[data-tv-still-watching-primary="1"]');
-    }, [pendingStillWatching]);
+    }, [pendingStillWatching, nativeDialogs]);
 
     useEffect(() => {
         const open = () => setExitPrompt(true);
@@ -1511,10 +1638,10 @@ export const MediaPlayerDashboard: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        if (!exitPrompt) return undefined;
+        if (!exitPrompt || nativeDialogs) return undefined;
         // Cancel takes the focus: an extra Back or OK never quits by accident.
         return holdTvDialogFocus('[data-tv-exit-dialog="1"]', '[data-tv-exit-cancel="1"]');
-    }, [exitPrompt]);
+    }, [exitPrompt, nativeDialogs]);
 
     const openSettings = useCallback(() => navigate(`${PLAYER_APP_BASE}/settings`), [navigate]);
     const toggleNavExpanded = useCallback(() => {
@@ -1582,7 +1709,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                     onRetry={retryServerStatus}
                 />
             ) : null}
-            {tvShell && settings.showClock && !playSession && view.kind !== 'settings' && view.kind !== 'history' && !(view.kind === 'library' && view.tab === 'browse') ? <PlayerTvClock /> : null}
+            {tvShell && settings.showClock && (!playSession || musicMinimized) && view.kind !== 'settings' && view.kind !== 'history' && !(view.kind === 'library' && view.tab === 'browse') ? <PlayerTvClock /> : null}
             <MediaPlayerNav
                 libraries={libraries}
                 libraryOrder={settings.libraryNavOrder}
@@ -1620,7 +1747,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                                 ? (tvShell ? 'pl-[18.5rem]' : 'md:pl-[18.25rem]')
                                 : (tvShell ? 'pl-[6.75rem]' : 'md:pl-[6.5rem]')
                         }`
-                } ${musicMinimized ? 'pb-36' : ''}`}
+                }`}
                 style={isItemView ? { '--player-nav-inset': navContentInset } as React.CSSProperties : undefined}
             >
                 <div className={`mx-auto flex w-full flex-col ${isItemView ? 'max-w-none gap-0' : 'max-w-[2400px] gap-4'}`}>
@@ -1792,7 +1919,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                     isAdmin={isAdmin}
                     playlistsEnabled={settings.showPlaylists}
                     playing={startingPlay}
-                    playbackActive={Boolean(playSession)}
+                    playbackActive={Boolean(playSession) && !musicMinimized}
                 />
                 </div>
             ) : null}
@@ -1876,6 +2003,7 @@ export const MediaPlayerDashboard: React.FC = () => {
             <LibraryOptionsSheet isAdmin={isAdmin} onToast={notify} />
             {exitPrompt ? (
                 <PlayerExitDialog
+                    hidden={nativeDialogs}
                     onCancel={() => {
                         setExitPrompt(false);
                         // Back on the sidebar where it was: its (hidden) web item takes the focus, and the native
@@ -1896,6 +2024,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                 <PlayerStillWatchingDialog
                     item={pendingStillWatching.item}
                     tvShell={tvShell}
+                    hidden={nativeDialogs}
                     onContinue={() => {
                         const pending = pendingStillWatching;
                         setPendingStillWatching(null);
@@ -1949,6 +2078,8 @@ export const MediaPlayerDashboard: React.FC = () => {
                     playNextQueue={playNextQueue}
                     onConsumePlayNext={consumePlayNext}
                     onPlayItem={playItem}
+                    onPrepareGapless={prepareGapless}
+                    onAdoptGapless={adoptGapless}
                 />
             ) : null}
             {playNextBridge && !playSession ? (

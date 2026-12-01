@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDiscoverI18n } from './host';
+import { useNativeDialog } from '../plex-client/useNativeDialog';
 
 type Props = {
     episodeCount?: number;
@@ -39,9 +40,26 @@ export const PlayerSeasonWatchDialog: React.FC<Props> = ({
         ? 'inline-flex min-h-[3.25rem] min-w-[8rem] items-center justify-center rounded-2xl px-5 py-3.5 text-base font-bold outline-none'
         : 'inline-flex min-h-[2.75rem] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-bold outline-none';
 
+    const native = useNativeDialog(
+        {
+            title: t('mediaPlayerPage.markSeasonWatchedTitle'),
+            body,
+            focus: 'confirm',
+            buttons: [
+                { k: 'confirm', l: t('mediaPlayerPage.markWatched'), p: true },
+                { k: 'back', l: t('mediaPlayerPage.cancel') },
+            ],
+        },
+        (key) => {
+            if (busy) return;
+            if (key === 'confirm') onConfirm();
+            else onClose();
+        },
+    );
+
     return createPortal(
         <div
-            className="fixed inset-0 z-[3600] flex items-center justify-center p-5 sm:p-8"
+            className={`fixed inset-0 z-[3600] flex items-center justify-center p-5 sm:p-8${native ? ' invisible' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="player-season-watch-title"

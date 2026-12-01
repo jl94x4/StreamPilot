@@ -27,6 +27,9 @@ import {
     PLAYER_SCREENSAVER_INFO,
     PLAYER_SCREENSAVER_CLOCK_POS,
     PLAYER_SCREENSAVER_CLOCK_SIZES,
+    PLAYER_SCREENSAVER_WEATHER,
+    PLAYER_SCREENSAVER_WEATHER_UNITS,
+    PLAYER_SCREENSAVER_WEATHER_POS,
     PLAYER_SCREENSAVER_DIMS,
     PLAYER_SCREENSAVER_TRANSITIONS,
     PLAYER_SUBTITLE_SIZES,
@@ -77,10 +80,14 @@ import { PLAYER_APP_BASE, PLAYER_NAVIGATE_EVENT } from './paths';
 import { isWatchTogetherAvailable } from './watchTogetherClient';
 import { readPerfFlags, writePerfFlags } from './PlayerPerfOverlay';
 import { NativeSettingsBridge } from './NativeSettingsBridge';
-import { isNativeHomeSupported } from '../plex-client/nativeHome';
+import { readDocumentZoom, readRectZoom } from '../shared/ui';
+import { isNativeHomeSupported, nativeToast } from '../plex-client/nativeHome';
 import { playerAccentCss } from './playerAppearance';
 import { previewNavSound } from './navSounds';
 import { TvButton } from '../shared/TvButton';
+import { ToastContainer, pushToast } from '../shared/toast';
+import type { ToastMessage } from '../shared/types';
+import { clearLogs, formatLogLine, getLogs, logEvent, subscribeLogs, type AppLogEntry } from './appLogs';
 
 type Props = {
     onBack: () => void;
@@ -128,14 +135,6 @@ const PerfDiagnosticsRows: React.FC = () => {
     const set = (patch: Parameters<typeof writePerfFlags>[0]) => setFlags(writePerfFlags(patch));
     return (
         <>
-            {isNativeHomeSupported() ? (
-                <TvToggleRow
-                    title={t('mediaPlayerPage.perfNativeHome')}
-                    description={t('mediaPlayerPage.perfNativeHomeHint')}
-                    checked={flags.nativeHome}
-                    onChange={(checked) => set({ nativeHome: checked })}
-                />
-            ) : null}
             <TvToggleRow
                 title={t('mediaPlayerPage.perfOverlay')}
                 description={t('mediaPlayerPage.perfOverlayHint')}
@@ -417,6 +416,115 @@ const TvReorderList: React.FC<{
     );
 };
 
+const copyText = async (text: string): Promise<boolean> => {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        try {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            const ok = document.execCommand('copy');
+            area.remove();
+            return ok;
+        } catch {
+            return false;
+        }
+    }
+};
+
+/** Settings > Logs: what this device is doing and what went wrong, for troubleshooting. */
+const LogsPanel: React.FC<{ appVersion: string; displayInfo: string; tvShell: boolean; serverNames: string[] }> = ({
+    appVersion,
+    displayInfo,
+    tvShell,
+    serverNames,
+}) => {
+    const [, setTick] = useState(0);
+    const [copied, setCopied] = useState(false);
+    useEffect(() => subscribeLogs(() => setTick((n) => n + 1)), []);
+    const all = getLogs();
+    const limit = tvShell ? 6 : 14;
+    const pick = (test: (row: AppLogEntry) => boolean) => all.filter(test).slice(-limit).reverse();
+    const home = pick((row) => row.kind === 'home');
+    const server = pick((row) => row.kind === 'server');
+    const events = pick((row) => row.kind !== 'home' && row.kind !== 'server');
+    const device = [
+        `Version ${appVersion || 'unknown'}`,
+        `${tvShell ? 'TV' : 'Phone or tablet'}${serverNames.length ? `, servers: ${serverNames.join(', ')}` : ''}`,
+        displayInfo,
+        (() => {
+            try {
+                const flags = readPerfFlags();
+                return `Page ${window.innerWidth}x${window.innerHeight} css px, ratio ${window.devicePixelRatio}, zoom ${readDocumentZoom()} (rects ${readRectZoom()}), native ${flags.nativeHome ? 'on' : 'off'}${isNativeHomeSupported() ? '' : ' (unsupported)'}`;
+            } catch {
+                return '';
+            }
+        })(),
+    ].filter(Boolean);
+    const report = [
+        '--- Device ---',
+        ...device,
+        '--- Home loads ---',
+        ...home.map(formatLogLine),
+        '--- Server problems ---',
+        ...server.map(formatLogLine),
+        '--- Events ---',
+        ...events.map(formatLogLine),
+    ].join('\n');
+    const buttonClass = `${tvRowClass} !w-auto`;
+    const line = (key: string, text: string) => (
+        <p key={key} className="break-words text-sm leading-snug text-muted">{text}</p>
+    );
+    const section = (title: string, rows: string[], empty: string) => (
+        <div className="flex flex-col gap-1.5">
+            <h2 className="text-xs font-black uppercase tracking-widest text-muted">{title}</h2>
+            {rows.length ? rows.map((text, index) => line(`${title}:${index}`, text)) : line(`${title}:none`, empty)}
+        </div>
+    );
+    return (
+        <section className="flex flex-col gap-5">
+            <div className="flex flex-wrap gap-3">
+                {!tvShell ? (
+                    <TvButton
+                        type="button"
+                        data-tv-item="1"
+                        data-tv-action="1"
+                        data-tv-row="1"
+                        className={buttonClass}
+                        onClick={() => {
+                            void copyText(report).then((ok) => {
+                                setCopied(ok);
+                                window.setTimeout(() => setCopied(false), 2500);
+                            });
+                        }}
+                    >
+                        {copied ? 'Copied' : 'Copy logs'}
+                    </TvButton>
+                ) : null}
+                <TvButton
+                    type="button"
+                    data-tv-item="1"
+                    data-tv-action="1"
+                    data-tv-row="1"
+                    className={buttonClass}
+                    onClick={() => clearLogs()}
+                >
+                    Clear logs
+                </TvButton>
+            </div>
+            {section('This device', device, '')}
+            {section('Home loads', home.map(formatLogLine), 'Nothing yet. Open Home and come back.')}
+            {section('Server problems', server.map(formatLogLine), 'No failed requests recorded.')}
+            {section('Events and errors', events.map(formatLogLine), 'Nothing recorded.')}
+        </section>
+    );
+};
+
 /** A titled group of rows on a TV settings tab (the native screen draws the heading too). */
 const TvSettingsSection: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
     <div className="flex flex-col gap-3">
@@ -427,7 +535,7 @@ const TvSettingsSection: React.FC<{ title: string; children: React.ReactNode }> 
 
 // TV uses its own grouping (home / menu & libraries / playback / audio / title pages / appearance / screensaver / account).
 type SettingsTabId = 'home' | 'player' | 'titles' | 'servers' | 'connection'
-    | 'layout' | 'playback' | 'audio' | 'display' | 'screensaver' | 'account';
+    | 'layout' | 'playback' | 'audio' | 'display' | 'screensaver' | 'account' | 'logs';
 
 const SettingsTabBar: React.FC<{
     tabs: Array<{ id: SettingsTabId; label: string }>;
@@ -436,7 +544,7 @@ const SettingsTabBar: React.FC<{
     tv: boolean;
 }> = ({ tabs, value, onChange, tv }) => (
     <div
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap justify-center gap-2"
         role="tablist"
         data-tv-settings-tabs={tv ? '1' : undefined}
         data-tv-row={tv ? '1' : undefined}
@@ -458,7 +566,7 @@ const SettingsTabBar: React.FC<{
                     className={tv
                         // TV: the same tabs as the Browse screen (Recommended / Browse / Collections).
                         ? 'player-library-tab-pill rounded-full border px-4 py-2 text-sm font-bold outline-none'
-                        : `rounded-lg border px-4 py-2 text-sm font-bold outline-none ${
+                        : `player-library-tab-pill rounded-full border px-4 py-2 text-sm font-bold outline-none ${
                             selected
                                 ? 'border-plex/50 bg-plex/15 text-plex'
                                 : 'border-border bg-white/5 text-muted hover:text-text'
@@ -492,6 +600,12 @@ type HeroMode = typeof HERO_MODE_VALUES[number];
 export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }) => {
     const { t, locale } = useDiscoverI18n();
     const tvShell = isTvShell();
+    const isNativeHomeSupportedApp = () => Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+    const nativeSettingsOn = tvShell && readPerfFlags().nativeHome && isNativeHomeSupported();
+    useEffect(() => {
+        if (nativeSettingsOn || !isNativeHomeSupportedApp()) return;
+        logEvent('app', `Settings shown as web page (${tvShell ? 'TV' : 'phone'} layout): native ${readPerfFlags().nativeHome ? 'on' : 'off'}, supported ${isNativeHomeSupported() ? 'yes' : 'no'}, tv mark ${document.documentElement.dataset.tv || 'none'}`);
+    }, [tvShell, nativeSettingsOn]);
     const [appVersion, setAppVersion] = useState(readAppVersion);
     const canEditHero = isAdmin || (typeof window !== 'undefined' && Boolean(window.__PLEX_CLIENT__));
     // Phone Home has no hero: its options move out, keeping the Continue Watching poster toggle.
@@ -506,9 +620,12 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
     const [libraries, setLibraries] = useState<PlayerSection[]>([]);
     const [servers, setServers] = useState<Array<{ id: string; name: string; enabled: boolean }>>([]);
     const [saveState, setSaveState] = useState<'idle' | 'saved' | 'error'>('idle');
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const toastNode = <ToastContainer toasts={toasts} setToasts={setToasts} />;
     const [settingsTab, setSettingsTab] = useState<SettingsTabId>('home');
     const showPortalUrlField = isPlexClientApp();
-    const showWtRelayField = isPlexClientApp();
+    // Watch Together runs on Open Watch Party now: no relay address to enter.
+    const showWtRelayField = false;
     const showConnectionTab = showPortalUrlField || showWtRelayField || isWatchTogetherAvailable();
     const [portalUrlDraft, setPortalUrlDraft] = useState(() => readStoredPortalBaseUrl());
     const [portalUrlBaseline, setPortalUrlBaseline] = useState(() => readStoredPortalBaseUrl());
@@ -798,6 +915,18 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
         value,
         label: t(`mediaPlayerPage.screensaverClockPos_${value}`),
     })), [t]);
+    const screensaverWeatherOptions = useMemo(() => PLAYER_SCREENSAVER_WEATHER.map((value) => ({
+        value,
+        label: t(`mediaPlayerPage.screensaverWeather_${value}`),
+    })), [t]);
+    const screensaverWeatherPosOptions = useMemo(() => PLAYER_SCREENSAVER_WEATHER_POS.map((value) => ({
+        value,
+        label: t(`mediaPlayerPage.screensaverWeatherPos_${value}`),
+    })), [t]);
+    const screensaverWeatherUnitOptions = useMemo(() => PLAYER_SCREENSAVER_WEATHER_UNITS.map((value) => ({
+        value,
+        label: t(`mediaPlayerPage.screensaverWeatherUnit_${value}`),
+    })), [t]);
     const screensaverClockSizeOptions = useMemo(() => PLAYER_SCREENSAVER_CLOCK_SIZES.map((value) => ({
         value,
         label: t(`mediaPlayerPage.screensaverClockSize_${value}`),
@@ -834,6 +963,7 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
             // An idle screensaver only exists on TV.
             if (tvShell) tvRows.push({ id: 'screensaver', label: t('mediaPlayerPage.settingsTabScreensaver') });
             if (tvAccountTab) tvRows.push({ id: 'account', label: t('mediaPlayerPage.settingsTabAccount') });
+            tvRows.push({ id: 'logs', label: t('mediaPlayerPage.settingsTabLogs') });
             return tvRows;
         }
         const rows: Array<{ id: SettingsTabId; label: string }> = [
@@ -971,8 +1101,12 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                 clearHeroSlidesCache();
             }
             setSaveState('saved');
+            if (tvShell && isNativeHomeSupported()) nativeToast(t('mediaPlayerPage.settingsSaved'));
+            else setToasts((prev) => pushToast(prev, t('mediaPlayerPage.settingsSaved'), 'success'));
         } catch {
             setSaveState('error');
+            if (tvShell && isNativeHomeSupported()) nativeToast(t('mediaPlayerPage.settingsSaveError'), 'error');
+            else setToasts((prev) => pushToast(prev, t('mediaPlayerPage.settingsSaveError'), 'error'));
         } finally {
             setHeroSaving(false);
         }
@@ -985,19 +1119,8 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                     <h2 className="text-sm font-black uppercase tracking-widest text-muted">
                         {t('mediaPlayerPage.settingsConnection')}
                     </h2>
-                    <p className="mt-1 text-xs text-muted">
-                        {showWtRelayField
-                            ? t('mediaPlayerPage.settingsWtRelayUrlHint')
-                            : t('mediaPlayerPage.settingsWatchTogetherJoinHint')}
-                    </p>
                 </div>
-            ) : (
-                <p className="text-sm text-muted">
-                    {showWtRelayField
-                        ? t('mediaPlayerPage.settingsWtRelayUrlHint')
-                        : t('mediaPlayerPage.settingsWatchTogetherJoinHint')}
-                </p>
-            )}
+            ) : null}
             <div className={tvShell ? 'flex flex-col gap-3' : 'px-5 py-4 sm:px-6'}>
                 {showWtRelayField ? (
                     <>
@@ -1177,7 +1300,7 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                     data-tv-settings-save="1"
                     onClick={() => { if (!saveLocked) void handleSave(); }}
                     aria-disabled={saveLocked}
-                    className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-plex px-5 text-base font-bold text-white shadow-lg shadow-plex/20 outline-none hover:bg-plex-hover ${saveLocked ? 'opacity-50' : ''}`}
+                    className={`inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 text-base font-bold text-text outline-none ${saveLocked ? 'opacity-50' : ''}`}
                 >
                     {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Save className="h-5 w-5" />}
                     {t('mediaPlayerPage.saveSettings')}
@@ -1188,7 +1311,7 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                     data-tv-action="1"
                     onClick={() => { if (!saveLocked) discardAll(); }}
                     aria-disabled={saveLocked}
-                    className={`inline-flex h-12 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-5 text-base font-bold text-text outline-none hover:bg-white/10 ${saveLocked ? 'opacity-40' : ''}`}
+                    className={`inline-flex h-12 items-center justify-center rounded-full border border-white/15 bg-white/5 px-6 text-base font-bold text-text outline-none ${saveLocked ? 'opacity-40' : ''}`}
                 >
                     {t('mediaPlayerPage.discardChanges')}
                 </TvButton>
@@ -1198,7 +1321,7 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
 
     // Touch screens: Save / Discard stay on screen at the bottom while you change things.
     const stickySaveBar = (
-        <StickySaveBar className="!bottom-5">
+        <StickySaveBar bare className="!bottom-5">
             {dirty ? (
                 <p className="px-2 text-xs font-bold text-muted">{t('mediaPlayerPage.unsavedSettings')}</p>
             ) : saveState === 'saved' ? (
@@ -1208,34 +1331,40 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
             ) : null}
             <button
                 type="button"
-                onClick={discardAll}
-                disabled={!dirty || saving}
-                className="inline-flex items-center justify-center rounded-xl bg-white/[0.06] px-3.5 py-2.5 text-sm font-bold text-text transition-colors hover:bg-white/10 disabled:opacity-40"
-            >
-                {t('mediaPlayerPage.discardChanges')}
-            </button>
-            <button
-                type="button"
                 onClick={() => { void handleSave(); }}
                 disabled={!dirty || saving}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-plex px-4 py-2.5 text-sm font-bold text-background shadow-lg shadow-plex/15 transition-colors hover:bg-plex-hover disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-[#1c1e24] px-5 py-2.5 text-sm font-bold text-text transition-colors hover:bg-white hover:text-[#111] focus:bg-white focus:text-[#111] focus:border-white focus-visible:bg-white focus-visible:text-[#111] disabled:text-white/40 disabled:hover:bg-[#1c1e24] disabled:hover:text-white/40"
             >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 {t('mediaPlayerPage.saveSettings')}
             </button>
+            <button
+                type="button"
+                onClick={discardAll}
+                disabled={!dirty || saving}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-[#1c1e24] px-5 py-2.5 text-sm font-bold text-text transition-colors hover:bg-white hover:text-[#111] focus:bg-white focus:text-[#111] focus:border-white focus-visible:bg-white focus-visible:text-[#111] disabled:text-white/40 disabled:hover:bg-[#1c1e24] disabled:hover:text-white/40"
+            >
+                {t('mediaPlayerPage.discardChanges')}
+            </button>
         </StickySaveBar>
     );
 
+    const displayInfo = (() => {
+        try { return String((window as unknown as { SmpDisplay?: { info?: () => string } }).SmpDisplay?.info?.() || '').trim(); } catch { return ''; }
+    })();
     const versionLabel = appVersion ? (
         <p className={tvShell ? 'mt-8 text-sm font-semibold text-muted/70' : 'px-1 text-xs font-bold text-muted/70'}>
             {t('mediaPlayerPage.appVersion', { version: appVersion })}
+            {/* The native settings screen reads this as one line: keep the two parts apart there. */}
+            {displayInfo ? <span className="sr-only"> · </span> : null}
+            {displayInfo ? <span style={{ display: 'block', marginTop: 4, fontWeight: 500, opacity: 0.8 }}>{displayInfo}</span> : null}
         </p>
     ) : null;
 
     if (tvLayout) {
         return (
             <div className={`flex w-full flex-col pb-16 ${tvShell ? 'gap-8' : 'gap-6 pb-28'}`} data-tv-settings="1">
-                {tvShell && readPerfFlags().nativeHome && isNativeHomeSupported() ? <NativeSettingsBridge /> : null}
+                {nativeSettingsOn ? <NativeSettingsBridge /> : null}
                 <div data-tv-page-top="1" className="h-0 w-full" aria-hidden />
                 <div>
                     {!tvShell ? (
@@ -1296,11 +1425,15 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                                 continueWatchingSort: value as PlayerContinueWatchingSort,
                             })}
                         />
-                        <TvToggleRow
-                            title={t('mediaPlayerPage.continueWatchingSeasonPoster')}
-                            description={t('mediaPlayerPage.continueWatchingSeasonPosterHint')}
-                            checked={cwSeasonPoster}
-                            onChange={setCwSeasonPoster}
+                        <TvChoiceRow
+                            title={t('mediaPlayerPage.continueWatchingPosterChoice')}
+                            description={t('mediaPlayerPage.posterChoiceHint')}
+                            value={cwSeasonPoster ? 'season' : 'series'}
+                            options={[
+                                { value: 'series', label: t('mediaPlayerPage.posterChoiceSeries') },
+                                { value: 'season', label: t('mediaPlayerPage.posterChoiceSeason') },
+                            ]}
+                            onChange={(value) => setCwSeasonPoster(value === 'season')}
                         />
                         <TvToggleRow
                             title={t('mediaPlayerPage.continueWatchingTapResumes')}
@@ -1310,6 +1443,14 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                         />
                     </TvSettingsSection>
                     <TvSettingsSection title={t('mediaPlayerPage.settingsSectionHomeRows')}>
+                        {tvShell ? (
+                            <TvToggleRow
+                                title={t('mediaPlayerPage.plexNavigation')}
+                                description={t('mediaPlayerPage.plexNavigationHint')}
+                                checked={settings.plexNavigation}
+                                onChange={(checked) => updateSettings({ plexNavigation: checked })}
+                            />
+                        ) : null}
                         <TvToggleRow
                             title={t('mediaPlayerPage.showWatchlist')}
                             description={t('mediaPlayerPage.showWatchlistHint')}
@@ -1334,11 +1475,15 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                             checked={settings.hideWatchedFromRecents}
                             onChange={(checked) => updateSettings({ hideWatchedFromRecents: checked })}
                         />
-                        <TvToggleRow
-                            title={t('mediaPlayerPage.recentlyAddedSeasonPoster')}
-                            description={t('mediaPlayerPage.recentlyAddedSeasonPosterHint')}
-                            checked={settings.recentlyAddedSeasonPoster}
-                            onChange={(checked) => updateSettings({ recentlyAddedSeasonPoster: checked })}
+                        <TvChoiceRow
+                            title={t('mediaPlayerPage.recentlyAddedPosterChoice')}
+                            description={t('mediaPlayerPage.posterChoiceHint')}
+                            value={settings.recentlyAddedSeasonPoster ? 'season' : 'series'}
+                            options={[
+                                { value: 'series', label: t('mediaPlayerPage.posterChoiceSeries') },
+                                { value: 'season', label: t('mediaPlayerPage.posterChoiceSeason') },
+                            ]}
+                            onChange={(value) => updateSettings({ recentlyAddedSeasonPoster: value === 'season' })}
                         />
                     </TvSettingsSection>
                 </section>
@@ -1413,6 +1558,62 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                                 : undefined}
                         />
                     </TvSettingsSection>
+                    <TvSettingsSection title={t('mediaPlayerPage.settingsSectionLibraryPages')}>
+                        <TvChoiceRow
+                            title={t('mediaPlayerPage.libraryStartTab')}
+                            description={t('mediaPlayerPage.libraryStartTabHint')}
+                            value={settings.libraryStartTab}
+                            options={[
+                                { value: 'remember', label: t('mediaPlayerPage.libraryRemember') },
+                                { value: 'recommended', label: t('mediaPlayerPage.libraryTabRecommended') },
+                                { value: 'browse', label: t('mediaPlayerPage.libraryTabBrowse') },
+                            ]}
+                            onChange={(value) => updateSettings({ libraryStartTab: value as typeof settings.libraryStartTab })}
+                        />
+                        <TvChoiceRow
+                            title={t('mediaPlayerPage.libraryDefaultSort')}
+                            description={t('mediaPlayerPage.libraryDefaultSortHint')}
+                            value={settings.libraryDefaultSort}
+                            options={[
+                                { value: 'remember', label: t('mediaPlayerPage.libraryRemember') },
+                                { value: 'addedAt:desc', label: t('mediaPlayerPage.sortAdded') },
+                                { value: 'titleSort', label: t('mediaPlayerPage.sortTitle') },
+                                { value: 'year:desc', label: t('mediaPlayerPage.sortYear') },
+                                { value: 'originallyAvailableAt:desc', label: t('mediaPlayerPage.sortReleased') },
+                                { value: 'audienceRating:desc', label: t('mediaPlayerPage.sortRating') },
+                                { value: 'lastViewedAt:desc', label: t('mediaPlayerPage.sortLastPlayed') },
+                            ]}
+                            onChange={(value) => updateSettings({ libraryDefaultSort: value })}
+                        />
+                        <TvToggleRow
+                            title={t('mediaPlayerPage.allowMenuDelete')}
+                            description={t('mediaPlayerPage.allowMenuDeleteHint')}
+                            checked={settings.allowMenuDelete}
+                            onChange={(checked) => updateSettings({ allowMenuDelete: checked })}
+                        />
+                    </TvSettingsSection>
+                    {libraries.length > 1 ? (
+                        <TvSettingsSection title={t('mediaPlayerPage.settingsSectionSearchLibraries')}>
+                            {libraries
+                                .filter((library) => library.type === 'movie' || library.type === 'show' || library.type === 'artist')
+                                .map((library) => {
+                                    const id = `${library.serverId || ''}:${library.key}`;
+                                    const many = new Set(libraries.map((row) => row.serverId || '')).size > 1;
+                                    return (
+                                        <TvToggleRow
+                                            key={id}
+                                            title={many && library.serverName ? `${library.title} · ${library.serverName}` : library.title}
+                                            checked={!settings.searchExcludedLibraries.includes(id)}
+                                            onChange={(checked) => updateSettings({
+                                                searchExcludedLibraries: checked
+                                                    ? settings.searchExcludedLibraries.filter((row) => row !== id)
+                                                    : [...settings.searchExcludedLibraries, id],
+                                            })}
+                                        />
+                                    );
+                                })}
+                        </TvSettingsSection>
+                    ) : null}
                     <div className="flex flex-col gap-2">
                         <h2 className="text-xs font-black uppercase tracking-widest text-muted">{t('mediaPlayerPage.homeLibraries')}</h2>
                         <p className="text-sm text-muted">{t('mediaPlayerPage.homeLibrariesHint')}</p>
@@ -1430,6 +1631,18 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                 {settingsTab === 'playback' ? (
                 <section className="flex flex-col gap-6">
                     <TvSettingsSection title={t('mediaPlayerPage.settingsSectionPlayer')}>
+                        <TvToggleRow
+                            title={t('mediaPlayerPage.playerInfoChips')}
+                            description={t('mediaPlayerPage.playerInfoChipsHint')}
+                            checked={settings.playerInfoChips}
+                            onChange={(checked) => updateSettings({ playerInfoChips: checked })}
+                        />
+                        <TvToggleRow
+                            title={t('mediaPlayerPage.skipResumePrompt')}
+                            description={t('mediaPlayerPage.skipResumePromptHint')}
+                            checked={settings.skipResumePrompt}
+                            onChange={(checked) => updateSettings({ skipResumePrompt: checked })}
+                        />
                         <TvChoiceRow
                             title={t('mediaPlayerPage.seekBackSec')}
                             description={t('mediaPlayerPage.seekBackSecHint')}
@@ -1551,11 +1764,19 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                             checked={settings.matchFrameRate}
                             onChange={(checked) => updateSettings({ matchFrameRate: checked })}
                         />
-                        <TvToggleRow
+                        <TvChoiceRow
                             title={t('mediaPlayerPage.whoIsOnScreen')}
                             description={t('mediaPlayerPage.whoIsOnScreenHint')}
-                            checked={settings.whoIsOnScreen}
-                            onChange={(checked) => updateSettings({ whoIsOnScreen: checked })}
+                            value={!settings.whoIsOnScreen ? 'off' : settings.whoIsOnScreenButton ? 'button' : 'auto'}
+                            options={[
+                                { value: 'off', label: t('mediaPlayerPage.whoIsOnScreenOff') },
+                                { value: 'auto', label: t('mediaPlayerPage.whoIsOnScreenAuto') },
+                                { value: 'button', label: t('mediaPlayerPage.whoIsOnScreenButton') },
+                            ]}
+                            onChange={(value) => updateSettings({
+                                whoIsOnScreen: value !== 'off',
+                                whoIsOnScreenButton: value === 'button',
+                            })}
                         />
                     </TvSettingsSection>
                 </section>
@@ -1579,6 +1800,18 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                             description={t('mediaPlayerPage.audioPassthroughHint')}
                             checked={settings.audioPassthrough}
                             onChange={(checked) => updateSettings({ audioPassthrough: checked })}
+                        />
+                        <TvToggleRow
+                            title={t('mediaPlayerPage.boostDialog')}
+                            description={t('mediaPlayerPage.boostDialogHint')}
+                            checked={settings.boostDialog}
+                            onChange={(checked) => updateSettings({ boostDialog: checked })}
+                        />
+                        <TvToggleRow
+                            title={t('mediaPlayerPage.normalizeLoudness')}
+                            description={t('mediaPlayerPage.normalizeLoudnessHint')}
+                            checked={settings.normalizeLoudness}
+                            onChange={(checked) => updateSettings({ normalizeLoudness: checked })}
                         />
                         <TvToggleRow
                             title={t('mediaPlayerPage.nightMode')}
@@ -1969,7 +2202,64 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                             onChange={(checked) => updateSettings({ screensaverShiftClock: checked })}
                         />
                     </TvSettingsSection>
+                    <TvSettingsSection title={t('mediaPlayerPage.settingsSectionScreensaverWeather')}>
+                        <TvChoiceRow
+                            title={t('mediaPlayerPage.screensaverWeather')}
+                            description={t('mediaPlayerPage.screensaverWeatherHint')}
+                            value={settings.screensaverWeather}
+                            options={screensaverWeatherOptions}
+                            onChange={(value) => updateSettings({ screensaverWeather: value as typeof settings.screensaverWeather })}
+                        />
+                        {settings.screensaverWeather !== 'off' ? (
+                            <label className="block space-y-2">
+                                <span className={`block font-bold text-text ${tvShell ? 'text-base' : 'text-sm'}`}>
+                                    {t('mediaPlayerPage.screensaverWeatherCity')}
+                                </span>
+                                <input
+                                    data-tv-item="1"
+                                    data-tv-action="1"
+                                    data-tv-key="settings-weather-city"
+                                    tabIndex={0}
+                                    className={
+                                        tvShell
+                                            ? 'w-full rounded-2xl border border-white/15 bg-black/40 px-5 py-4 text-base text-white outline-none focus:border-plex/70'
+                                            : 'w-full max-w-xl rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-text outline-none focus:border-plex/60'
+                                    }
+                                    value={settings.screensaverWeatherCity}
+                                    onChange={(e) => updateSettings({ screensaverWeatherCity: e.target.value.slice(0, 80) })}
+                                    placeholder={t('mediaPlayerPage.screensaverWeatherCityPlaceholder')}
+                                    autoCapitalize="words"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                    autoComplete="off"
+                                />
+                                <p className={`text-muted ${tvShell ? 'text-sm' : 'text-xs'}`}>{t('mediaPlayerPage.screensaverWeatherCityHint')}</p>
+                            </label>
+                        ) : null}
+                        {settings.screensaverWeather !== 'off' ? (
+                            <TvChoiceRow
+                                title={t('mediaPlayerPage.screensaverWeatherPos')}
+                                description={t('mediaPlayerPage.screensaverWeatherPosHint')}
+                                value={settings.screensaverWeatherPos}
+                                options={screensaverWeatherPosOptions}
+                                onChange={(value) => updateSettings({ screensaverWeatherPos: value as typeof settings.screensaverWeatherPos })}
+                            />
+                        ) : null}
+                        {settings.screensaverWeather !== 'off' ? (
+                            <TvChoiceRow
+                                title={t('mediaPlayerPage.screensaverWeatherUnit')}
+                                description={t('mediaPlayerPage.screensaverWeatherUnitHint')}
+                                value={settings.screensaverWeatherUnit}
+                                options={screensaverWeatherUnitOptions}
+                                onChange={(value) => updateSettings({ screensaverWeatherUnit: value as typeof settings.screensaverWeatherUnit })}
+                            />
+                        ) : null}
+                    </TvSettingsSection>
                 </section>
+                ) : null}
+
+                {settingsTab === 'logs' ? (
+                    <LogsPanel appVersion={appVersion} displayInfo={displayInfo} tvShell={tvShell} serverNames={servers.map((row) => row.name)} />
                 ) : null}
 
                 {settingsTab === 'account' ? (
@@ -1990,9 +2280,10 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                 </section>
                 ) : null}
                 </div>
-                {tvShell ? saveActions : null}
-                {versionLabel}
-                {!tvShell ? stickySaveBar : null}
+                {toastNode}
+                {tvShell && settingsTab !== 'logs' ? saveActions : null}
+                {settingsTab === 'logs' ? null : versionLabel}
+                {!tvShell && settingsTab !== 'logs' ? stickySaveBar : null}
             </div>
         );
     }
@@ -2447,6 +2738,12 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                             checked={settings.autoplayNext}
                             onChange={(checked) => updateSettings({ autoplayNext: checked })}
                         />
+                        <SettingsToggleRow
+                            title={t('mediaPlayerPage.skipResumePrompt')}
+                            description={t('mediaPlayerPage.skipResumePromptHint')}
+                            checked={settings.skipResumePrompt}
+                            onChange={(checked) => updateSettings({ skipResumePrompt: checked })}
+                        />
                     <div className="py-4">
                         <label className="mb-2 block text-sm font-bold text-text" htmlFor="media-player-still-watching">
                             {t('mediaPlayerPage.stillWatchingAfter')}
@@ -2637,6 +2934,18 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                             checked={settings.audioPassthrough}
                             onChange={(checked) => updateSettings({ audioPassthrough: checked })}
                         />
+                        <SettingsToggleRow
+                            title={t('mediaPlayerPage.boostDialog')}
+                            description={t('mediaPlayerPage.boostDialogHint')}
+                            checked={settings.boostDialog}
+                            onChange={(checked) => updateSettings({ boostDialog: checked })}
+                        />
+                        <SettingsToggleRow
+                            title={t('mediaPlayerPage.normalizeLoudness')}
+                            description={t('mediaPlayerPage.normalizeLoudnessHint')}
+                            checked={settings.normalizeLoudness}
+                            onChange={(checked) => updateSettings({ normalizeLoudness: checked })}
+                        />
                         <div className="flex flex-col gap-1 border-b border-border py-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0 sm:pr-4">
                                 <p className="text-sm font-semibold text-ink">{t('mediaPlayerPage.cinemaTrailers')}</p>
@@ -2697,8 +3006,9 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
             ) : null}
 
             {versionLabel}
+            {toastNode}
 
-            <StickySaveBar className="!bottom-5">
+            <StickySaveBar bare className="!bottom-5">
                 {dirty ? (
                     <p className="px-2 text-xs font-bold text-muted">{t('mediaPlayerPage.unsavedSettings')}</p>
                 ) : saveState === 'saved' ? (
@@ -2708,20 +3018,20 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                 ) : null}
                 <button
                     type="button"
-                    onClick={discardAll}
-                    disabled={!dirty || saving}
-                    className="inline-flex items-center justify-center rounded-xl bg-white/[0.06] px-3.5 py-2.5 text-sm font-bold text-text transition-colors hover:bg-white/10 disabled:opacity-40"
-                >
-                    {t('mediaPlayerPage.discardChanges')}
-                </button>
-                <button
-                    type="button"
                     onClick={() => { void handleSave(); }}
                     disabled={!dirty || saving}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-plex px-4 py-2.5 text-sm font-bold text-background shadow-lg shadow-plex/15 transition-colors hover:bg-plex-hover disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-[#1c1e24] px-5 py-2.5 text-sm font-bold text-text transition-colors hover:bg-white hover:text-[#111] focus:bg-white focus:text-[#111] focus:border-white focus-visible:bg-white focus-visible:text-[#111] disabled:text-white/40 disabled:hover:bg-[#1c1e24] disabled:hover:text-white/40"
                 >
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                     {t('mediaPlayerPage.saveSettings')}
+                </button>
+                <button
+                    type="button"
+                    onClick={discardAll}
+                    disabled={!dirty || saving}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-[#1c1e24] px-5 py-2.5 text-sm font-bold text-text transition-colors hover:bg-white hover:text-[#111] focus:bg-white focus:text-[#111] focus:border-white focus-visible:bg-white focus-visible:text-[#111] disabled:text-white/40 disabled:hover:bg-[#1c1e24] disabled:hover:text-white/40"
+                >
+                    {t('mediaPlayerPage.discardChanges')}
                 </button>
             </StickySaveBar>
         </div>

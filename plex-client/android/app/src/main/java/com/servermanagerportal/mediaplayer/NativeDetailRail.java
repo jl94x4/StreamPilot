@@ -82,7 +82,7 @@ final class NativeDetailRail extends FrameLayout {
     private static final long FOCUS_NOTIFY_MS = 110;
     private static final long HOLD_START_MS = 180;
     private static final long HOLD_STEP_MS = 55;
-    private static final int AMBER = Color.rgb(245, 158, 11);
+    private static final int AMBER = Color.rgb(247, 198, 0);
 
     private final NativeEpisodeRail.Listener listener;
     private final NativeHomeImages images;
@@ -478,7 +478,14 @@ final class NativeDetailRail extends FrameLayout {
             if (left || right) stopHold();
             return true;
         }
-        if (event.getRepeatCount() > 0) return true;
+        if (event.getRepeatCount() > 0) {
+            // The key is really held: step on quickly in the direction of the first press.
+            if (holdDir != 0 && !holdRunning && (left || right)) {
+                holdRunning = true;
+                handler.postDelayed(holdTick, HOLD_START_MS);
+            }
+            return true;
+        }
         long now = event.getEventTime();
         if (now - lastActivityAt > 250) {
             lastActivityAt = now;
@@ -510,16 +517,22 @@ final class NativeDetailRail extends FrameLayout {
         return true;
     }
 
+    /**
+     * Remember the direction; fast stepping starts only once the remote really repeats the key. A timer from
+     * the first press moved a second card whenever a cheap remote's key-up arrived late (one tap, two steps).
+     */
     private void armHold(int dir) {
         stopHold();
         holdDir = dir;
-        handler.postDelayed(holdTick, HOLD_START_MS);
     }
 
     private void stopHold() {
         holdDir = 0;
+        holdRunning = false;
         handler.removeCallbacks(holdTick);
     }
+
+    private boolean holdRunning;
 
     private void startMenuHold() {
         holdPending = true;
@@ -723,7 +736,7 @@ final class NativeDetailRail extends FrameLayout {
             barTrack.setBackgroundColor(Color.argb(179, 0, 0, 0));
             frame.addView(barTrack, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 8, Gravity.BOTTOM));
             barFill = new View(context);
-            barFill.setBackgroundColor(Color.rgb(229, 160, 13));
+            barFill.setBackgroundColor(Color.rgb(247, 198, 0));
             frame.addView(barFill, new LayoutParams(0, 8, Gravity.BOTTOM | Gravity.START));
             tick = new Tick(context);
             frame.addView(tick, new LayoutParams(30, 30));
@@ -782,7 +795,9 @@ final class NativeDetailRail extends FrameLayout {
             if (!focusedLook) return;
             float scale = NativeHomeView.ringScale;
             ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : AMBER);
-            float stroke = px(3f) * scale;
+            // The Home rows' visible ring: dp(3) centred on the poster edge with the outer half clipped, so ~1.5dp shows.
+            // Page pixels (px) made this one thicker on search and title-page rails.
+            float stroke = getResources().getDisplayMetrics().density * 1.5f * scale;
             ring.setStrokeWidth(stroke);
             // Grow inward once the ring would reach the next card: the gap (less the focus zoom) is the room outside.
             float room = (px(layout.gap) / 2f - (FOCUS_SCALE - 1f) * getWidth() / 2f) / FOCUS_SCALE;
@@ -847,7 +862,7 @@ final class NativeDetailRail extends FrameLayout {
 
         Tick(Context context) {
             super(context);
-            disc.setColor(Color.rgb(229, 160, 13));
+            disc.setColor(Color.rgb(247, 198, 0));
             check.setStyle(Paint.Style.STROKE);
             check.setStrokeCap(Paint.Cap.ROUND);
             check.setStrokeJoin(Paint.Join.ROUND);

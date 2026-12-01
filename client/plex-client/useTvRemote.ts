@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { readDocumentZoom } from '../shared/ui';
+import { readDocumentZoom, readRectZoom } from '../shared/ui';
 import { isAndroidTvUi } from './config';
 import {
     PLAYER_APP_BASE,
@@ -63,16 +63,20 @@ const isEditableTarget = (target: EventTarget | null) => {
  */
 const hasLayout = (el: HTMLElement) => el.getClientRects().length > 0;
 
-const focusableTvItems = (root: ParentNode = document) => (
-    Array.from(root.querySelectorAll<HTMLElement>(TV_ITEM)).filter((el) => {
+const focusableTvItems = (root: ParentNode = document) => {
+    // The now-playing widget is the LAST stop going Up on any page: it is only reached through nowPlayingStep,
+    // never as an ordinary spatial candidate (it sits top-right, so it kept winning Up from anywhere on the page).
+    const onWidget = Boolean(document.activeElement?.closest?.('[data-np-root="1"]'));
+    return Array.from(root.querySelectorAll<HTMLElement>(TV_ITEM)).filter((el) => {
+        if (!onWidget && el.closest('[data-np-root="1"]')) return false;
         if (el.hasAttribute('disabled')) return false;
         if (el.getAttribute('aria-hidden') === 'true') return false;
         if (el.closest('[inert]')) return false;
         if (el.closest(TV_NAV_ROOT)) return false;
         if (!hasLayout(el)) return false;
         return el.tabIndex !== -1;
-    })
-);
+    });
+};
 
 /** Ordered content rails (excludes side nav and hidden screens). */
 const visibleContentRails = () => {
@@ -158,7 +162,7 @@ const scrollOverlayOnly = (el: HTMLElement) => {
     // Rects are on-screen px but scrollTop is layout px: under the TV zoom (< 1) the raw
     // difference scrolled too little and left the focused row half cut off. Keep a margin
     // for the focus ring and a peek of the next row.
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const margin = Math.min(box.height / 3, row.height * 0.6 + 10);
     if (row.top - margin < box.top) scroller.scrollTop -= (box.top - row.top + margin) / zoom;
     else if (row.bottom + margin > box.bottom) scroller.scrollTop += (row.bottom + margin - box.bottom) / zoom;
@@ -172,7 +176,7 @@ const scrollOverlayOnly = (el: HTMLElement) => {
 const keepNavItemVisible = (scroller: HTMLElement, el: HTMLElement) => {
     const box = scroller.getBoundingClientRect();
     const row = el.getBoundingClientRect();
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const margin = Math.min(box.height / 4, row.height * 0.5);
     let delta = 0;
     if (row.top - margin < box.top) delta = (row.top - margin - box.top) / zoom;
@@ -202,7 +206,7 @@ const overflowXRailOf = (el: HTMLElement): HTMLElement | null => {
 
 /** Item position inside a rail in layout px (CSS zoom divides visual rects). */
 const offsetInScroller = (scroller: HTMLElement, node: HTMLElement) => {
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const s = scroller.getBoundingClientRect();
     const n = node.getBoundingClientRect();
     if (n.width > 1 || n.height > 1) {
@@ -587,7 +591,7 @@ const revealSeasonPill = (el: HTMLElement) => {
     const box = rail.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
     // Rects are visual px; scrollLeft is layout px (they differ under the TV zoom).
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const peek = 24 * zoom;
     if (rect.left < box.left + peek) rail.scrollLeft -= (box.left + peek - rect.left) / zoom;
     else if (rect.right > box.right - peek) rail.scrollLeft += (rect.right - box.right + peek) / zoom;
@@ -621,7 +625,7 @@ const applyPinTvDetailsTop = (): boolean => {
         return true;
     }
 
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const gap = () => marker.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 
     scroller.scrollTop = 0;
@@ -828,19 +832,28 @@ const scrollHomeRowWithPeek = (row: HTMLElement, _dir: 'up' | 'down') => {
 const scrollSearchBodyTo = (el: HTMLElement, body: HTMLElement) => {
     const card = (el.closest('[data-tv-poster-card="1"], [data-tv-poster-btn="1"]') as HTMLElement | null) || el;
     const pad = 16;
+    // The poster plus the title / year line under it: a card scrolled to the bottom edge used to hide its caption.
+    const cardRect = () => {
+        const box = card.getBoundingClientRect();
+        const caption = card.nextElementSibling as HTMLElement | null;
+        if (!caption) return box;
+        const cap = caption.getBoundingClientRect();
+        if (cap.height < 2) return box;
+        return { top: box.top, bottom: Math.max(box.bottom, cap.bottom), height: Math.max(box.bottom, cap.bottom) - box.top, width: box.width } as DOMRect;
+    };
     const fits = () => {
         const bodyBox = body.getBoundingClientRect();
-        const cardBox = card.getBoundingClientRect();
+        const cardBox = cardRect();
         if (cardBox.height < 2 && cardBox.width < 2) return true;
         return cardBox.top >= bodyBox.top + 2 && cardBox.bottom <= bodyBox.bottom - 2;
     };
     if (fits()) return;
     const bodyBox = body.getBoundingClientRect();
-    const cardBox = card.getBoundingClientRect();
+    const cardBox = cardRect();
     const delta = cardBox.top < bodyBox.top + pad
         ? cardBox.top - (bodyBox.top + pad)
         : cardBox.bottom - (bodyBox.bottom - pad);
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const max = Math.max(0, body.scrollHeight - body.clientHeight);
     const next = Math.max(0, Math.min(max, body.scrollTop + delta / zoom));
     const before = body.scrollTop;
@@ -861,7 +874,7 @@ const scrollSearchBodyTo = (el: HTMLElement, body: HTMLElement) => {
     if (page) page.style.overflowY = prevY;
     if (fits()) return;
     const again = body.getBoundingClientRect();
-    const cardAgain = card.getBoundingClientRect();
+    const cardAgain = cardRect();
     const fix = cardAgain.top < again.top + pad
         ? cardAgain.top - (again.top + pad)
         : cardAgain.bottom - (again.bottom - pad);
@@ -1849,10 +1862,29 @@ const listStep = (current: HTMLElement, dir: SpatialDir): HTMLElement | null => 
     if (dir !== 'up' && dir !== 'down') return null;
     const list = current.closest<HTMLElement>('[data-tv-list="1"]');
     if (!list) return null;
-    const items = focusableTvItems(list);
+    // Side buttons in a list row (a track's heart) are not list stops: Up / Down walks the rows themselves.
+    if (current.closest('[data-tv-list-skip="1"]')) return null;
+    const items = focusableTvItems(list).filter((el) => !el.closest('[data-tv-list-skip="1"]'));
     const idx = items.findIndex((el) => el === current || el.contains(current));
     if (idx < 0) return null;
     return (dir === 'down' ? items[idx + 1] : items[idx - 1]) || null;
+};
+
+/** Up with nothing above lands on the now-playing widget (music playing in the background), when there is one. */
+let beforeWidget: HTMLElement | null = null;
+const nowPlayingStep = (current: HTMLElement): HTMLElement | null => {
+    const root = document.querySelector<HTMLElement>('[data-np-root="1"]');
+    if (!root || root.contains(current)) return null;
+    const card = root.querySelector<HTMLElement>('[data-np="open"]');
+    if (card) beforeWidget = current;
+    return card;
+};
+
+/** Down from the now-playing widget: back where Up came from, else the page's first item. */
+const leaveWidgetDown = (): HTMLElement | null => {
+    if (beforeWidget?.isConnected && hasLayout(beforeWidget)) return beforeWidget;
+    const page = document.getElementById(PLAYER_SCROLL_ID);
+    return page ? focusableTvItems(page)[0] || null : null;
 };
 
 /** Settings tabs sit in a row. Down enters that section; Down from the last option lands on Save. */
@@ -1864,8 +1896,11 @@ const settingsStep = (current: HTMLElement, dir: SpatialDir): HTMLElement | null
     const panel = root.querySelector<HTMLElement>('[data-tv-settings-panel="1"]');
     const panelItems = panel ? focusableTvItems(panel) : [];
     if (onTab) {
-        if (dir !== 'down') return null;
-        return panelItems[0] || root.querySelector<HTMLElement>('[data-tv-settings-save="1"]');
+        // Up / Down walk the tab list (Right enters the page, handled by the spatial step).
+        const tabs = Array.from(root.querySelectorAll<HTMLElement>('[data-tv-settings-tabs="1"] [data-tv-item="1"]'));
+        const at = tabs.findIndex((el) => el === current || el.contains(current));
+        if (at < 0) return null;
+        return tabs[at + (dir === 'down' ? 1 : -1)] || null;
     }
     if (dir === 'up' && panelItems[0] && (current === panelItems[0] || panelItems[0].contains(current))) {
         const tabs = root.querySelector<HTMLElement>('[data-tv-settings-tabs="1"]');
@@ -2037,11 +2072,27 @@ let verticalUntil = 0;
 /** A native Up / Down is being answered by the page: its transient focus (the WebView focusing its first element) must not be handed back to native. */
 export const markNativeVertical = (ms = 700) => { verticalUntil = Date.now() + ms; };
 export const nativeVerticalActive = () => Date.now() < verticalUntil;
+/**
+ * Web focus can land on a hidden twin while a native Up / Down is still being answered; that focusin is (rightly) ignored, but
+ * if the focus is still sitting on that twin once the window is over, nothing native has it (an invisible button the next key
+ * has to climb out of). Run the handler again then.
+ */
+export const recheckTwinFocus = (target: HTMLElement | null, until: number, again: (event: FocusEvent) => void) => {
+    if (!target) return;
+    const wait = Math.max(0, Math.max(until, verticalUntil) - Date.now()) + 60;
+    window.setTimeout(() => {
+        if (!target.isConnected || document.activeElement !== target) return;
+        again({ target } as unknown as FocusEvent);
+    }, wait);
+};
 
 export type VerticalStep = { el: HTMLElement | null; native: boolean };
 export const nativeVerticalTarget = (from: HTMLElement, dir: string): VerticalStep | null => {
     if (dir !== 'up' && dir !== 'down') return null;
-    const details = from.closest<HTMLElement>('[data-tv-details="1"]');
+    // Title pages, and the search results (their rows are native rails too: stepping straight to the next row skips the
+    // slow page round trip that made Down feel laggy there).
+    const details = from.closest<HTMLElement>('[data-tv-details="1"]')
+        || from.closest<HTMLElement>('[data-tv-search-body="1"]');
     if (!details) return null;
     // Season / episode hubs: the page has explicit rules here (Watch sits under the episode rail by CSS order), so follow them.
     const kind = details.getAttribute('data-tv-kind') || '';
@@ -2117,8 +2168,18 @@ export const answerNativeVertical = (from: HTMLElement, dir: string, stay: () =>
     if (!step || tvOverlayRoot() || document.documentElement.getAttribute('data-tv-nav-open') === '1') return false;
     markNativeVertical();
     if (!step.el) {
-        // Nothing that way: stay put (Up from the buttons brings the page back to the top).
-        if (dir === 'up') scrollDetailsToTop(from);
+        if (dir === 'up') {
+            // Already at the top with music playing: the now-playing widget is the last stop going Up.
+            const top = pageTopFor(from);
+            const atTop = !top || top.getBoundingClientRect().top >= -4;
+            const widget = atTop ? nowPlayingStep(from) : null;
+            if (widget) {
+                void nativeHomeReleaseFocus().then(() => focusItem(widget, 'nearest', 'up'));
+                return true;
+            }
+            // Nothing that way: stay put (Up from the buttons brings the page back to the top).
+            scrollDetailsToTop(from);
+        }
         stay();
         return true;
     }
@@ -2890,6 +2951,16 @@ export const useTvRemote = (enabled = true) => {
             }
 
             let target: HTMLElement | null = null;
+            if (!menuRoot && current.closest('[data-np-root="1"]')) {
+                if (dir === 'up') return; // the widget is the top of every page
+                if (dir === 'down') {
+                    const back = leaveWidgetDown();
+                    if (back) {
+                        focusItem(back, 'nearest', dir);
+                        return;
+                    }
+                }
+            }
             if (!menuRoot && current.closest('[data-tv-home-hero="1"]')) {
                 if (dir === 'left' || dir === 'right') {
                     const heroIdx = Number(current.getAttribute('data-tv-hero-index') || 0);
@@ -3111,10 +3182,19 @@ export const useTvRemote = (enabled = true) => {
             if (!target && !menuRoot && dir === 'up') {
                 const top = pageTopFor(current);
                 if (top) {
+                    // Already at the top of the page: the now-playing widget is the last stop going Up.
+                    const atTop = top.getBoundingClientRect().top >= -4;
+                    const widget = atTop ? nowPlayingStep(current) : null;
+                    if (widget) {
+                        focusItem(widget, 'nearest', dir);
+                        return;
+                    }
                     scrollEl(top, 'start');
                     return;
                 }
             }
+            // Nothing else above (rows pages, library): the widget is the last stop.
+            if (!target && !menuRoot && dir === 'up') target = nowPlayingStep(current);
             if (target) {
                 if (dir === 'up' || dir === 'down') rewindUnfocusedPosterRail(current, target);
                 focusItem(target, 'nearest', dir);

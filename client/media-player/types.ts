@@ -451,6 +451,8 @@ export type PlayerPlaybackSource = {
 
 export type PlayerPlaySession = {
     sessionId: string;
+    /** Music: this track was lined up ahead and the player already moved on to it (gapless): no new stream. */
+    gaplessAdopted?: boolean;
     item: PlayerItem;
     src: string;
     offsetMs: number;

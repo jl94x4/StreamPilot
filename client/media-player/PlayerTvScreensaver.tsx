@@ -4,6 +4,9 @@ import { fetchMediaPlayerScreensaver, fetchMediaPlayerWatchlist } from './api';
 import { buildPlayDeck } from './screensaverDeck.js';
 import { formatPlayerDuration, isWeakTvDevice, plexImageUrl, plexLogoUrl, plexScreensaverBackdropUrl } from './playerUtils';
 import { PlayerClearLogo } from './PlayerClearLogo';
+import { PlayerScreensaverWeatherBlock } from './PlayerScreensaverWeather';
+import { cachedWeather, formatTemp, loadWeather, wantsFahrenheit, type WeatherNow } from './screensaverWeather';
+import { isNativeHomeSupported, nativeScreensaverHide, nativeScreensaverSet, onNativeHomeEvent } from '../plex-client/nativeHome';
 import { apiFetch } from '../shared/api';
 import type {
     PlayerScreensaverClockPos,
@@ -13,6 +16,9 @@ import type {
     PlayerScreensaverSource,
     PlayerScreensaverStyle,
     PlayerScreensaverTransition,
+    PlayerScreensaverWeather,
+    PlayerScreensaverWeatherUnit,
+    PlayerScreensaverWeatherPos,
 } from './playerSettings';
 import type { PlayerItem } from './types';
 
@@ -183,6 +189,10 @@ type Props = {
     info?: PlayerScreensaverInfo;
     clockPos?: PlayerScreensaverClockPos;
     clockSize?: PlayerScreensaverClockSize;
+    weather?: PlayerScreensaverWeather;
+    weatherUnit?: PlayerScreensaverWeatherUnit;
+    weatherCity?: string;
+    weatherPos?: PlayerScreensaverWeatherPos;
     dim?: PlayerScreensaverDim;
     transition?: PlayerScreensaverTransition;
     /** Show the picture source above the clock. */
@@ -215,6 +225,10 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
     info = 'title',
     clockPos = 'bottomLeft',
     clockSize = 'medium',
+    weather = 'off',
+    weatherUnit = 'auto',
+    weatherCity = '',
+    weatherPos = 'bottomRight',
     dim = 'medium',
     transition = 'fade',
     showSource = true,
@@ -456,7 +470,20 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
         };
         document.addEventListener('visibilitychange', onVisibility);
 
+        // TV app: the screensaver is drawn natively and takes the remote, so its keys arrive here as one event.
+        const offNative = isNativeHomeSupported()
+            ? onNativeHomeEvent('screensaverPick', (data) => {
+                if (cancelled || !activeRef.current) return;
+                const shown = slidesRef.current.find((row) => row.key === currentKeyRef.current);
+                const open = onOpenItemRef.current;
+                markClosed();
+                dismiss();
+                if (data?.key === 'up' && open && shown) window.setTimeout(() => open(shown.item), 0);
+            })
+            : null;
+
         return () => {
+            offNative?.();
             cancelled = true;
             clearIdle();
             window.removeEventListener('keydown', onKeyDown, true);
@@ -549,7 +576,7 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
     }, [active, frame, slides]);
 
     useEffect(() => {
-        if (!active) return undefined;
+        if (!active || isNativeHomeSupported()) return undefined;
         const tick = () => setClock(formatClock(new Date()));
         tick();
         const id = window.setInterval(tick, 1000);
@@ -570,7 +597,82 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
         return () => { cancelled = true; };
     }, [active, showFacts, factKey]);
 
+    // TV app: send the current frame to the native view.
+    const native = isNativeHomeSupported();
+    const [weatherNow, setWeatherNow] = useState<WeatherNow | null>(() => (native && weather !== 'off' ? cachedWeather(weatherCity) : null));
+    useEffect(() => {
+        if (!native || !active || weather === 'off') return undefined;
+        let cancelled = false;
+        const pull = () => { void loadWeather(weatherCity).then((next) => { if (!cancelled && next) setWeatherNow(next); }); };
+        pull();
+        const id = window.setInterval(pull, 10 * 60_000);
+        return () => { cancelled = true; window.clearInterval(id); };
+    }, [native, active, weather, weatherCity]);
+    useEffect(() => {
+        if (!native) return undefined;
+        if (!active || !frame?.current) {
+            nativeScreensaverHide();
+            return undefined;
+        }
+        const cur = frame.current;
+        const isClockLook = look === 'clock';
+        const isGal = look === 'gallery';
+        const isSpot = look === 'spotlight';
+        const isWallLook = look === 'posters';
+        const nativePos: PlayerScreensaverClockPos = isClockLook
+            ? (clockPos === 'topLeft' || clockPos === 'topRight' || clockPos === 'bottomRight' ? clockPos : 'bottomLeft')
+            : ((isGal || isSpot) && clockPos === 'bottomLeft' ? 'topRight' : clockPos);
+        const upcoming = deckRef.current[deckIndexRef.current + 1];
+        const nextArt = upcoming ? (slides.find((row) => row.key === upcoming.key)?.artUrl || upcoming.artUrl) : '';
+        const nudge = shiftClock ? CLOCK_NUDGES[Math.abs(frame.gen) % CLOCK_NUDGES.length] : null;
+        const f = wantsFahrenheit(weatherUnit);
+        const sameCorner = weather !== 'off' && ((weatherPos === 'bottomRight' && nativePos === 'bottomRight') || (weatherPos === 'bottomLeft' && nativePos === 'bottomLeft' && !isClockLook));
+        const weatherPayload = weather !== 'off' && weatherNow ? {
+            pos: weatherPos,
+            raised: sameCorner,
+            temp: formatTemp(weatherNow.tempC, f),
+            text: weather === 'minimal' || weather === 'badge' ? '' : weatherNow.text,
+            city: weather === 'glass' || weather === 'stacked' || weather === 'forecast' ? (weatherNow.city || '') : '',
+            days: weather === 'forecast'
+                ? weatherNow.days.map((day, i) => ({ l: day.label, hi: formatTemp(i === 0 ? weatherNow.tempC : day.hi, f), lo: formatTemp(day.lo, f) }))
+                : [],
+        } : null;
+        nativeScreensaverSet(JSON.stringify({
+            look,
+            dim,
+            size: clockSize,
+            transition,
+            slideMs,
+            gen: frame.gen,
+            art: cur.artUrl,
+            nextArt,
+            logo: cur.logoUrl,
+            title: cur.title,
+            meta: cur.meta,
+            summary: cur.summary,
+            details: info === 'details' || isSpot,
+            showTitle: !isClockLook && !isWallLook && info !== 'clock',
+            posters: isWallLook ? slides.filter((slide) => slide.posterUrl).map((slide) => slide.posterUrl) : [],
+            rows: isWallLook && isWeakTvDevice() ? 2 : 3,
+            clockPos: nativePos,
+            showClock: isClockLook || nativePos !== 'off',
+            watermark: showSource ? String(sourceLabel || '').trim() : '',
+            nudge,
+            fact,
+            canOpen: Boolean(onOpenItem),
+            weather: weatherPayload,
+        }));
+    }, [native, active, frame, look, dim, clockSize, transition, slideMs, info, clockPos, shiftClock, showSource, sourceLabel, fact, weather, weatherPos, weatherUnit, weatherNow, slides, onOpenItem]);
+    useEffect(() => {
+        if (!native) return undefined;
+        return () => nativeScreensaverHide();
+    }, [native]);
+
     if (!active || !frame?.current) return null;
+    if (native) {
+        // The page keeps a hidden marker: other code looks for it to know the screensaver is up.
+        return createPortal(<div data-tv-screensaver="1" aria-hidden className="invisible fixed left-0 top-0 h-px w-px" />, document.body);
+    }
 
     const { current, gen } = frame;
     // An instant swap has no outgoing picture to fade out.
@@ -584,13 +686,24 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
     const isSpotlight = look === 'spotlight';
     // Gallery and Spotlight keep the bottom-left for the picture's details: the clock goes top right.
     const pos: PlayerScreensaverClockPos = isClockStyle
-        ? 'bottomLeft'
+        ? (clockPos === 'topLeft' || clockPos === 'topRight' || clockPos === 'bottomRight' ? clockPos : 'bottomLeft')
         : ((isGallery || isSpotlight) && clockPos === 'bottomLeft' ? 'topRight' : clockPos);
     const showClock = isClockStyle || pos !== 'off';
     const clockInFooter = showClock && pos === 'bottomLeft';
     const clockFloats = showClock && pos !== 'bottomLeft' && pos !== 'off';
     const showTitle = !isClockStyle && !isWall && info !== 'clock';
     const showDetails = showTitle && (info === 'details' || isSpotlight);
+
+    // Weather and clock in the same bottom corner share a row: weather left of a right clock, right of a left one.
+    const weatherOn = weather !== 'off';
+    const weatherBeside = weatherOn && (
+        (clockFloats && pos === 'bottomRight' && weatherPos === 'bottomRight')
+        || (clockInFooter && weatherPos === 'bottomLeft')
+    );
+    const weatherAlone = weatherOn && !weatherBeside;
+    const weatherNode = (inline: boolean) => (
+        <PlayerScreensaverWeatherBlock style={weather as Exclude<PlayerScreensaverWeather, 'off'>} unit={weatherUnit} city={weatherCity} inline={inline} />
+    );
 
     const clockBlock = (
         <>
@@ -694,7 +807,11 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
                 </div>
             ) : null}
             {clockFloats ? (
-                <div className={`player-tv-screensaver-float player-tv-screensaver-float--${pos}`}>{clockBlock}</div>
+                <div className={`player-tv-screensaver-float player-tv-screensaver-float--${pos}`}>
+                    {weatherBeside && pos === 'bottomRight' ? (
+                        <div className="ss-clock-row">{weatherNode(true)}<div className="ss-clock-col">{clockBlock}</div></div>
+                    ) : clockBlock}
+                </div>
             ) : null}
             {fact && showTitle ? (
                 <p className="player-tv-screensaver-fact">
@@ -702,9 +819,16 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
                     {fact}
                 </p>
             ) : null}
+            {weatherAlone && weatherPos === 'bottomRight' ? weatherNode(false) : null}
             <div className="player-tv-screensaver-footer">
-                {clockInFooter ? clockBlock : null}
+                {clockInFooter ? (
+                    weatherBeside ? <div className="ss-clock-row">
+                        <div className="ss-clock-col">{clockBlock}</div>
+                        {weatherNode(true)}
+                    </div> : clockBlock
+                ) : null}
                 {infoBlock}
+                {weatherAlone && weatherPos === 'bottomLeft' ? weatherNode(true) : null}
             </div>
         </div>
     ), document.body);

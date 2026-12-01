@@ -344,6 +344,7 @@
                 <Button android:id="@+id/player_external" style="@style/PlayerChipButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/player_external" />
                 <Button android:id="@+id/player_chapters" style="@style/PlayerChipButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/player_chapters" />
                 <Button android:id="@+id/player_pip" style="@style/PlayerChipButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/player_pip" />
+                <Button android:id="@+id/player_faces_button" style="@style/PlayerChipButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/player_faces_button" android:visibility="gone" />
             </LinearLayout>
         </HorizontalScrollView>
 
@@ -729,6 +730,23 @@
                     android:textColor="@color/player_text_secondary"
                     android:textSize="11sp"
                     android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/player_audiofx_chip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/player_clock_pill"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.04"
+                    android:paddingStart="10dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="4dp"
+                    android:textAllCaps="true"
+                    android:textColor="@color/player_text_secondary"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <LinearLayout
@@ -779,6 +797,26 @@
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_player_chapters"
                     android:visibility="gone" />
+
+                <!-- Subtitles in one press from the play bar (they otherwise sat inside the settings menu). -->
+                <ImageButton
+                    android:id="@+id/player_subs_quick"
+                    android:layout_width="@dimen/player_transport_size"
+                    android:layout_height="@dimen/player_transport_size"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/player_control_icon_bg"
+                    android:stateListAnimator="@animator/player_focus_scale"
+                    android:tint="@color/player_transport_icon"
+                    android:contentDescription="@string/player_subs"
+                    android:defaultFocusHighlightEnabled="false"
+                    android:focusable="true"
+                    android:nextFocusRight="@id/player_settings"
+                    android:nextFocusUp="@id/player_seek"
+                    android:minWidth="@dimen/player_transport_size"
+                    android:minHeight="@dimen/player_transport_size"
+                    android:padding="@dimen/player_transport_padding"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_player_subtitles" />
 
                 <ImageButton
                     android:id="@+id/player_settings"

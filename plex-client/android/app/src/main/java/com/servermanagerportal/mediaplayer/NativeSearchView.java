@@ -39,6 +39,7 @@ final class NativeSearchView extends FrameLayout {
         String label = "";
         boolean action;
         boolean back;
+        boolean mic;
         int row;
         float x;
         float y;
@@ -50,10 +51,11 @@ final class NativeSearchView extends FrameLayout {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Key> keys = new ArrayList<>();
     private final Body body;
-    private int accent = Color.rgb(245, 158, 11);
+    private int accent = Color.rgb(247, 198, 0);
     private float k = 1f;
     private boolean rectKnown;
     private boolean suppressed;
+    private boolean okDownHere;
     private long lastActivityAt;
     private String sig = "";
     private int focusIdx = -1;
@@ -152,6 +154,7 @@ final class NativeSearchView extends FrameLayout {
                 kk.label = o.optString("l");
                 kk.action = o.optBoolean("a", false);
                 kk.back = "backspace".equals(kk.key);
+                kk.mic = "voice".equals(kk.key);
                 kk.row = o.optInt("r", 0);
                 kk.x = (float) o.optDouble("x", 0);
                 kk.y = (float) o.optDouble("y", 0);
@@ -281,7 +284,13 @@ final class NativeSearchView extends FrameLayout {
         if (!(left || right || up || down || ok)) return false;
         if (focusIdx < 0 || focusIdx >= keys.size()) return true;
         if (ok) {
-            if (event.getAction() == KeyEvent.ACTION_UP && event.getRepeatCount() == 0) listener.onOpen(PREFIX + keys.get(focusIdx).key);
+            // Only a press that started here: "Clear history" on the page acts on the press, removes itself and
+            // hands focus here, and its release used to type the first key ("a").
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) okDownHere = true;
+            if (event.getAction() == KeyEvent.ACTION_UP && event.getRepeatCount() == 0) {
+                if (okDownHere) listener.onOpen(PREFIX + keys.get(focusIdx).key);
+                okDownHere = false;
+            }
             return true;
         }
         if (event.getAction() == KeyEvent.ACTION_UP) return true;
@@ -396,16 +405,16 @@ final class NativeSearchView extends FrameLayout {
         protected void onDraw(Canvas c) {
             boolean held = isFocused();
             // Eyebrow.
-            text(c, eyebrow.toUpperCase(), (eyeX + 22) * k, (eyeY + eyeH / 2f) * k, eyeSize, 900, accent, 0.18f, false, 0);
+            text(c, eyebrow.toUpperCase(), (eyeX + 28) * k, (eyeY + eyeH / 2f) * k, eyeSize, 900, accent, 0.18f, false, 0);
             // Search glyph (a small ring and handle) before it.
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2f * k);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setColor(accent);
-            float gx = (eyeX + 9) * k;
-            float gy = (eyeY + eyeH / 2f - 1) * k;
-            c.drawCircle(gx, gy, 5.5f * k, paint);
-            c.drawLine(gx + 4f * k, gy + 4f * k, gx + 7.5f * k, gy + 7.5f * k, paint);
+            float gx = (eyeX + 13) * k;
+            float gy = (eyeY + eyeH / 2f + 1f) * k;
+            c.drawCircle(gx, gy, 4f * k, paint);
+            c.drawLine(gx + 3f * k, gy + 3f * k, gx + 6f * k, gy + 6f * k, paint);
             // Query line.
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Color.argb(36, 255, 255, 255));
@@ -448,10 +457,34 @@ final class NativeSearchView extends FrameLayout {
                 int ink = f ? Color.rgb(11, 11, 13) : Color.argb(230, 255, 255, 255);
                 if (kk.back) {
                     drawBackspace(c, cxk, cyk, 20f * k * s, ink);
+                } else if (kk.mic) {
+                    drawMic(c, cxk, cyk, 22f * k * s, ink);
                 } else {
                     text(c, kk.label, cxk, cyk, (kk.action ? actionSize : keySize) * s, 700, ink, kk.action ? 0.03f : 0f, true, 0);
                 }
             }
+        }
+
+        /** Voice search key: a microphone (capsule, cradle and stand), like other TV apps. */
+        private void drawMic(Canvas c, float cx, float cy, float size, int color) {
+            float stroke = Math.max(1.5f, size * 0.09f);
+            paint.setColor(color);
+            paint.setStrokeWidth(stroke);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStyle(Paint.Style.FILL);
+            float hw = size * 0.2f;
+            float top = cy - size * 0.5f;
+            float bottom = cy + size * 0.08f;
+            c.drawRoundRect(cx - hw, top, cx + hw, bottom, hw, hw, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            float cr = size * 0.32f;
+            android.graphics.RectF arc = new android.graphics.RectF(cx - cr, cy - size * 0.22f - cr, cx + cr, cy - size * 0.22f + cr);
+            c.drawArc(arc, 20f, 140f, false, paint);
+            float stemTop = cy - size * 0.22f + cr;
+            float stemBottom = cy + size * 0.45f;
+            c.drawLine(cx, stemTop, cx, stemBottom, paint);
+            c.drawLine(cx - size * 0.18f, stemBottom, cx + size * 0.18f, stemBottom, paint);
+            paint.setStyle(Paint.Style.FILL);
         }
 
         private void drawBackspace(Canvas c, float cx, float cy, float size, int color) {

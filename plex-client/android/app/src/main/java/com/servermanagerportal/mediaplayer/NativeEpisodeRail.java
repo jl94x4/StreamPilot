@@ -77,7 +77,7 @@ final class NativeEpisodeRail extends FrameLayout {
     private static final long FOCUS_NOTIFY_MS = 110;
     private static final long HOLD_START_MS = 180;
     private static final long HOLD_STEP_MS = 55;
-    private static final int AMBER = Color.rgb(245, 158, 11);
+    private static final int AMBER = Color.rgb(247, 198, 0);
 
     private final Listener listener;
     private final NativeHomeImages images;
@@ -442,7 +442,14 @@ final class NativeEpisodeRail extends FrameLayout {
             if (left || right) stopHold();
             return true;
         }
-        if (event.getRepeatCount() > 0) return true; // the hold timer drives held Left / Right
+        if (event.getRepeatCount() > 0) {
+            // The key is really held: step on quickly in the direction of the first press.
+            if (holdDir != 0 && !holdRunning && (left || right)) {
+                holdRunning = true;
+                handler.postDelayed(holdTick, HOLD_START_MS);
+            }
+            return true;
+        }
         long now = event.getEventTime();
         if (now - lastActivityAt > 250) {
             lastActivityAt = now;
@@ -472,16 +479,22 @@ final class NativeEpisodeRail extends FrameLayout {
         return true;
     }
 
+    /**
+     * Remember the direction; fast stepping starts only once the remote really repeats the key. A timer from
+     * the first press moved a second card whenever a cheap remote's key-up arrived late (one tap, two steps).
+     */
     private void armHold(int dir) {
         stopHold();
         holdDir = dir;
-        handler.postDelayed(holdTick, HOLD_START_MS);
     }
 
     private void stopHold() {
         holdDir = 0;
+        holdRunning = false;
         handler.removeCallbacks(holdTick);
     }
+
+    private boolean holdRunning;
 
     private void startMenuHold() {
         holdPending = true;
@@ -575,7 +588,7 @@ final class NativeEpisodeRail extends FrameLayout {
             barTrack.setBackgroundColor(Color.argb(128, 0, 0, 0));
             frame.addView(barTrack, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), Gravity.BOTTOM));
             barFill = new View(context);
-            barFill.setBackgroundColor(Color.rgb(229, 160, 13));
+            barFill.setBackgroundColor(Color.rgb(247, 198, 0));
             frame.addView(barFill, new LayoutParams(0, dp(8), Gravity.BOTTOM | Gravity.START));
 
             badge = new Badge(context);
@@ -740,7 +753,7 @@ final class NativeEpisodeRail extends FrameLayout {
 
         Tick(Context context) {
             super(context);
-            disc.setColor(Color.rgb(229, 160, 13));
+            disc.setColor(Color.rgb(247, 198, 0));
             check.setStyle(Paint.Style.STROKE);
             check.setStrokeCap(Paint.Cap.ROUND);
             check.setStrokeJoin(Paint.Join.ROUND);

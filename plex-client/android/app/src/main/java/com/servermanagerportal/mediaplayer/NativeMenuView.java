@@ -45,7 +45,7 @@ final class NativeMenuView extends FrameLayout {
         void onActivity();
     }
 
-    private static final int AMBER = Color.rgb(229, 160, 13);
+    private static final int AMBER = Color.rgb(247, 198, 0);
     /** All menu text (title, items, values, stars) is drawn 10% under its base size. */
     private static final float TEXT_SCALE = 0.90f;
 

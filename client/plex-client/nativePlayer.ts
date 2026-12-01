@@ -85,6 +85,14 @@ export type NativePlayerSessionPayload = {
     metaParts?: { code: string; name: string; details: string[] } | null;
     logoUrl?: string;
     posterUrl?: string;
+    /** Music: the artist picture printed on the spinning CD. */
+    discUrl?: string;
+    /** Music: "Track 4 · Disc 2" for the player's info line. */
+    trackLine?: string;
+    /** Music: the song is loved (Plex rating 10). */
+    loved?: boolean;
+    /** Music: the album, for its other artwork on the open sleeve. */
+    albumKey?: string;
     /** Android TV home "Continue Watching" row. Native downloads artUrl once and serves it token-free. */
     watchNext?: {
         serverId?: string;
@@ -105,6 +113,9 @@ export type NativePlayerSessionPayload = {
     frameRate?: number | null;
     nightMode?: boolean;
     whoIsOnScreen?: boolean;
+    whoIsOnScreenManual?: boolean;
+    /** Settings > Player info chips (Direct Play, resolution, codecs, buffered time). */
+    infoChips?: boolean;
     matchFrameRate?: boolean;
     showChapters?: boolean;
     subtitleStyle?: {
@@ -217,6 +228,7 @@ type CapNativeMediaPlayerPlugin = {
     setSpeed(opts: { speed: number }): Promise<{ ok: boolean }>;
     setPaused(opts: { paused: boolean }): Promise<{ ok: boolean }>;
     skipNext(): Promise<{ ok: boolean }>;
+    queueNext(opts: Record<string, unknown>): Promise<{ ok: boolean }>;
     show(): Promise<{ ok: boolean }>;
     close(): Promise<{ ok: boolean }>;
     addListener(event: string, cb: (data: Record<string, unknown>) => void): Promise<{ remove: () => void }> | { remove: () => void };
@@ -231,6 +243,7 @@ type NativeMediaPlayerBridge = {
     setSpeed: (speed: number) => Promise<boolean>;
     setPaused: (paused: boolean) => Promise<boolean>;
     skipNext: () => Promise<boolean>;
+    queueNext?: (opts: { url: string; headers?: Record<string, string>; session: NativePlayerSessionPayload }) => Promise<boolean>;
     show: () => Promise<boolean>;
     close: () => Promise<boolean>;
     addListener: CapNativeMediaPlayerPlugin['addListener'];
@@ -311,6 +324,18 @@ export const installNativeMediaPlayerBridge = () => {
                     watchedHandled: !!result?.watchedHandled,
                     openPerson: parseOpenPerson(result?.openPerson),
                 };
+            },
+            queueNext: async (opts) => {
+                try {
+                    const result = await CapNativeMediaPlayer.queueNext({
+                        url: opts.url,
+                        headers: opts.headers,
+                        sessionJson: JSON.stringify(opts.session),
+                    });
+                    return !!result?.ok;
+                } catch {
+                    return false;
+                }
             },
             updateSrc: async (opts) => {
                 try {
@@ -548,6 +573,13 @@ export const openNativePlayer = async (
     } finally {
         detach();
     }
+};
+
+/** Music, gapless: line up the next track in the player so it starts the moment this one ends. */
+export const queueNativePlayerNext = async (opts: { url: string; headers?: Record<string, string>; session: NativePlayerSessionPayload }): Promise<boolean> => {
+    const bridge = window.NativeMediaPlayer;
+    if (!bridge?.queueNext) return false;
+    return bridge.queueNext(opts);
 };
 
 export const updateNativePlayerSrc = async (opts: NativePlayerUpdateSrcOptions): Promise<boolean> => {

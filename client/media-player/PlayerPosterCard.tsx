@@ -4,7 +4,7 @@ import { DiscoverPosterCard, useDiscoverI18n } from './host';
 import { prefetchMediaPlayerItem } from './api';
 import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
 import { watchedTickPositionClass } from './playerSettings';
-import { applyRememberedProgress, formatEpisodeCode, formatRemainingWatchTime, heroRailCardImageUrl, heroRowSubtitle, newSeasonInfo, PLAYER_PROGRESS_EVENT, premiereLineText, playerItemBackdropUrl, plexBackdropUrl, PLAYER_POSTER_QUALITY, prefetchPlayerImages, progressPercent, remainingWatchMs, resizePlexArtUrl, resolvePlayerCardAspect, toPosterCardItem } from './playerUtils';
+import { applyRememberedProgress, isMusicPlayerItem, formatEpisodeCode, formatRemainingWatchTime, heroRailCardImageUrl, heroRowSubtitle, newSeasonInfo, PLAYER_PROGRESS_EVENT, premiereLineText, playerItemBackdropUrl, plexBackdropUrl, PLAYER_POSTER_QUALITY, prefetchPlayerImages, progressPercent, remainingWatchMs, resizePlexArtUrl, resolvePlayerCardAspect, toPosterCardItem } from './playerUtils';
 import { usePlayerSettings } from './usePlayerSettings';
 import { hideEpisodeSpoilers } from './spoilers';
 import { isLanHttpImage, loadLanImage } from './lanImage';
@@ -118,7 +118,9 @@ export const PlayerPosterCard = memo(function PlayerPosterCard({
         window.addEventListener(PLAYER_PROGRESS_EVENT, onProgress);
         return () => window.removeEventListener(PLAYER_PROGRESS_EVENT, onProgress);
     }, [item.ratingKey]);
-    const remembered = applyRememberedProgress(item);
+    const remembered = isMusicPlayerItem(item)
+        ? { ...item, watched: false, viewOffsetMs: 0 }
+        : applyRememberedProgress(item);
     const shownItem = remembered.watched
         ? { ...remembered, viewOffsetMs: 0, watched: true }
         : liveOffset == null
@@ -436,7 +438,7 @@ export const PlayerPosterCard = memo(function PlayerPosterCard({
                             ) : null
                         ) : null}
                         {/* Non-interactive watched tick only — never nest buttons inside the poster control on TV. */}
-                        {item.watched ? (
+                        {item.watched && !isMusicPlayerItem(item) ? (
                             <span title={t('mediaPlayerPage.watched')} className={`${tickClass} pointer-events-none`}>
                                 <Check className="h-3 w-3 stroke-[2.5]" />
                             </span>

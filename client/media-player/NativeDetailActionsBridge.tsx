@@ -8,11 +8,12 @@ import {
     nativeHomeReleaseFocus,
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
-import { answerNativeVertical, mirrorNativeCardFocus, nativeVerticalActive } from '../plex-client/useTvRemote';
+import { answerNativeVertical, mirrorNativeCardFocus, nativeVerticalActive, recheckTwinFocus } from '../plex-client/useTvRemote';
 import { PLAYER_SCROLL_ID } from './paths';
 import { PLAYER_SETTINGS_EVENT, readPlayerSettings } from './playerSettings';
 
 import { nativeOverlayOpen, watchNativeMenuFlag } from './nativeOverlay';
+import { nativeRectVw, rectZoomFix } from '../shared/ui';
 /**
  * Android TV details page: the action buttons (Play / Resume, restart, trailer, watched, watchlist, more ...) are
  * drawn by NativeDetailActions at the web row's rect. The web buttons stay in the page (invisible, laid out,
@@ -35,7 +36,7 @@ const icons = new Map<string, IconPair | 'pending'>();
 
 const rgbOf = (value: string) => {
     const m = String(value || '').match(/(\d+(?:\.\d+)?)[ ,]+(\d+(?:\.\d+)?)[ ,]+(\d+(?:\.\d+)?)/);
-    return m ? `rgb(${Math.round(Number(m[1]))},${Math.round(Number(m[2]))},${Math.round(Number(m[3]))})` : 'rgb(245,158,11)';
+    return m ? `rgb(${Math.round(Number(m[1]))},${Math.round(Number(m[2]))},${Math.round(Number(m[3]))})` : 'rgb(247,198,0)';
 };
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -142,7 +143,7 @@ export const NativeDetailActionsBridge: React.FC = () => {
             return row.querySelector<HTMLElement>(`[data-tv-key="${key.replace(/["\\]/g, '\\$&')}"]`);
         };
         const navOpen = () => root.getAttribute('data-tv-nav-open') === '1';
-        const zoomOf = () => num(getComputedStyle(root).zoom, 1) || 1;
+        const zoomOf = () => (num(getComputedStyle(root).zoom, 1) || 1) * rectZoomFix();
 
         const ensureIcon = (svg: SVGSVGElement, primary: boolean, accent: string): IconPair | null => {
             const key = `${svg.outerHTML}|${primary ? 1 : 0}|${accent}`;
@@ -269,7 +270,7 @@ export const NativeDetailActionsBridge: React.FC = () => {
             const sig = `${r.left}|${r.top}|${r.width}|${r.height}`;
             if (sig === lastRect) return;
             lastRect = sig;
-            nativeDetailActionsRect(r.left, r.top, r.width, r.height, window.innerWidth);
+            nativeDetailActionsRect(r.left, r.top, r.width, r.height, nativeRectVw());
         };
 
         let rectFrame = 0;
@@ -438,8 +439,12 @@ export const NativeDetailActionsBridge: React.FC = () => {
             void nativeHomeReleaseFocus().then(() => window.setTimeout(() => handoff(data), 60));
         });
         // Web focus landed on a hidden button (Up from the rail below, a dialog closing, the page opening): native takes over.
-        const onFocusIn = (event: FocusEvent) => {
-            if (!sentOnce || Date.now() < handoffUntil || nativeVerticalActive()) return;
+        const onFocusIn = (event: FocusEvent): void => {
+            if (sentOnce && (Date.now() < handoffUntil || nativeVerticalActive())) {
+                recheckTwinFocus(event.target as HTMLElement | null, handoffUntil, onFocusIn);
+                return;
+            }
+            if (!sentOnce) return;
             const target = event.target as HTMLElement | null;
             if (!target?.matches?.(BTN)) return;
             const row = rowEl();

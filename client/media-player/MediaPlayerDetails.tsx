@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createSheetSwipe } from './sheetSwipe';
-import { ArrowLeft, Bookmark, BookmarkCheck, Calendar, Captions, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Eye, EyeOff, Film, Info, ListPlus, Loader2, Play, RotateCcw, Shuffle, SkipForward, Star, Users, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookmarkCheck, Calendar, Captions, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Eye, EyeOff, Film, Info, ListPlus, Loader2, Play, Radio, RotateCcw, Shuffle, SkipForward, Star, Users, Volume2, X } from 'lucide-react';
 import { isWatchTogetherAvailable } from './watchTogetherClient';
+import { WatchTogetherChoice } from './WatchTogetherChoice';
+import { PLAYER_APP_BASE, PLAYER_NAVIGATE_EVENT } from './paths';
 import {
     Carousel,
     DiscoverHomeRowSkeleton,
@@ -14,7 +16,7 @@ import {
     useDiscoverI18n,
     type CombinedRatings,
 } from './host';
-import { addMediaPlayerPlaylistItem, createMediaPlayerPlaylist, fetchMediaPlayerItem, fetchMediaPlayerItemMore, fetchMediaPlayerNeighbors, fetchMediaPlayerPlaylists, fetchMediaPlayerWatchlist, pausePlayerBackgroundLoads, resumePlayerBackgroundLoads, setMediaPlayerRating, setMediaPlayerWatched, setMediaPlayerWatchlisted, setSeasonEpisodesWatched } from './api';
+import { addMediaPlayerPlaylistItem, createMediaPlayerPlaylist, fetchArtistFacts, fetchArtistPopularTracks, fetchMusicRadio, type ArtistFacts, fetchMediaPlayerItem, fetchMediaPlayerItemMore, fetchMediaPlayerNeighbors, fetchMediaPlayerPlaylists, fetchMediaPlayerWatchlist, pausePlayerBackgroundLoads, resumePlayerBackgroundLoads, setMediaPlayerRating, setMediaPlayerWatched, setMediaPlayerWatchlisted, setSeasonEpisodesWatched } from './api';
 import { MediaPlayerThemeTune } from './MediaPlayerThemeTune';
 import {
     OVERVIEW_FACT_WIDTH_CLASS,
@@ -24,6 +26,7 @@ import {
     OverviewGenres,
     OverviewLinks,
     OverviewSummary,
+    genreHue as genreHueOf,
 } from './MediaPlayerOverview';
 import { PlayerBackdropImage } from './PlayerBackdropImage';
 import { NativeDetailActionsBridge } from './NativeDetailActionsBridge';
@@ -82,8 +85,8 @@ import {
     withWatchedProgress,
 } from './playerUtils';
 import { isLanHttpImage, loadLanImage } from './lanImage';
-import { answerNativeVertical, focusSeasonEpisodeWhenReady, hasRememberedTvFocus, nativeVerticalActive, mirrorNativeEpisodeFocus, nativeEpisodeCardOf, pinTvDetailsTop, revealTvEpisodeCard } from '../plex-client/useTvRemote';
-import { readDocumentZoom } from '../shared/ui';
+import { answerNativeVertical, recheckTwinFocus, focusSeasonEpisodeWhenReady, hasRememberedTvFocus, nativeVerticalActive, mirrorNativeEpisodeFocus, nativeEpisodeCardOf, pinTvDetailsTop, revealTvEpisodeCard } from '../plex-client/useTvRemote';
+import { nativeRectVw, readRectZoom } from '../shared/ui';
 import { PLAYER_SCROLL_ID } from './paths';
 import {
     DEFAULT_BACKDROP_SURFACE_RGB,
@@ -152,7 +155,7 @@ const isPhoneDetailsUi = () => {
 /** Horizontal-only rail pan. scrollIntoView also moves the page under CSS zoom. */
 const panTvOverflowX = (scroller: HTMLElement, node: HTMLElement, mode: 'nearest' | 'center' = 'nearest') => {
     if (scroller.scrollWidth <= scroller.clientWidth + 8) return;
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const s = scroller.getBoundingClientRect();
     const n = node.getBoundingClientRect();
     const left = scroller.scrollLeft + (n.left - s.left) / zoom;
@@ -347,9 +350,10 @@ type Props = {
     playbackActive?: boolean;
 };
 
-const SectionHeading: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+const SectionHeading: React.FC<{ children: React.ReactNode; aside?: string }> = ({ children, aside }) => (
     <div className="flex items-center gap-3 mb-4 pr-16">
         <h3 className="text-xs font-black text-muted uppercase tracking-[0.2em]">{children}</h3>
+        {aside ? <span className="text-xs font-semibold text-muted/80 whitespace-nowrap">{aside}</span> : null}
         <div className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
     </div>
 );
@@ -742,6 +746,83 @@ const DetailsEpisodeCard = React.memo(({ row, isCurrent, isTvShell, playLabel, s
     && prev.actions === next.actions
     && sameFields(prev.row, next.row));
 
+/** Whole years between two YYYY[-MM[-DD]] dates (the end defaults to today). */
+const yearsBetween = (from: string, to?: string) => {
+    const a = new Date(from.length === 4 ? `${from}-07-01` : from);
+    const b = to ? new Date(to.length === 4 ? `${to}-07-01` : to) : new Date();
+    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null;
+    let years = b.getFullYear() - a.getFullYear();
+    if (b.getMonth() < a.getMonth() || (b.getMonth() === a.getMonth() && b.getDate() < a.getDate())) years -= 1;
+    return years >= 0 ? years : null;
+};
+const factDate = (value: string, locale: string) => {
+    if (/^\d{4}$/.test(value)) return value;
+    const d = new Date(value.length === 7 ? `${value}-01` : value);
+    if (Number.isNaN(d.getTime())) return value;
+    return value.length === 7
+        ? d.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+        : d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+};
+/** Born (age) / died, or formed / split, and active since, as detail chips on an artist page. */
+/**
+ * Album anniversaries: an album that is a round number of years old this year (10, 15, 20 …), e.g.
+ * "Camino Palmero turns 25 on 17 July". The biggest one wins. Album page: about itself, without the name.
+ */
+const anniversaryLabel = (albums: PlayerItem[], locale: string, own = false) => {
+    const now = new Date();
+    const thisYear = now.getFullYear();
+    let best: { age: number; title: string; date: Date | null } | null = null;
+    for (const album of albums) {
+        const raw = String(album.originallyAvailableAt || '');
+        const year = Number(raw.slice(0, 4)) || Number(album.year) || 0;
+        const age = thisYear - year;
+        if (!year || age < 10 || age % 5 !== 0) continue;
+        const date = /^\d{4}-\d{2}-\d{2}/.test(raw) ? new Date(`${thisYear}${raw.slice(4, 10)}T12:00:00`) : null;
+        if (!best || age > best.age) best = { age, title: String(album.title || ''), date };
+    }
+    if (!best) return null;
+    const subject = own ? 'Turns' : `${best.title} turns`;
+    if (!best.date) return `${own ? 'Turns' : subject} ${best.age} this year`;
+    const when = best.date.toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+    const passed = best.date.getTime() < now.getTime() - 86_400_000;
+    if (passed) return `${own ? 'Turned' : `${best.title} turned`} ${best.age} on ${when}`;
+    return `${subject} ${best.age} on ${when}`;
+};
+
+const artistFactChips = (facts: ArtistFacts, locale: string) => {
+    const chips: Array<{ icon: React.ReactNode; label: string; title?: string }> = [];
+    if (facts.kind === 'person' && facts.begin) {
+        const where = facts.beginArea ? ` in ${facts.beginArea}` : '';
+        if (facts.end) {
+            const age = yearsBetween(facts.begin, facts.end);
+            chips.push({ icon: null, label: `${factDate(facts.begin, locale)} – ${factDate(facts.end, locale)}${age != null ? ` (aged ${age})` : ''}` });
+        } else {
+            const age = yearsBetween(facts.begin);
+            chips.push({ icon: null, label: `Born ${factDate(facts.begin, locale)}${where}${age != null ? ` (${age})` : ''}` });
+        }
+    } else if (facts.kind === 'group' && facts.begin) {
+        const where = facts.beginArea ? ` in ${facts.beginArea}` : '';
+        chips.push({ icon: null, label: `Formed ${facts.begin.slice(0, 4)}${where}${facts.end ? ` · split ${facts.end.slice(0, 4)}` : ''}` });
+    }
+    // A band's "Formed" year already says when they started; "Active since" is for solo artists and unknowns.
+    if (facts.activeSince && !(facts.kind === 'group' && facts.begin)) {
+        chips.push({ icon: null, label: `Active since ${facts.activeSince}` });
+    }
+    return chips;
+};
+
+/** Artist / album bios can run to thousands of characters: keep the first few lines, ending on a sentence. */
+const MUSIC_SUMMARY_MAX = 520;
+const shortMusicSummary = (text: string) => {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (clean.length <= MUSIC_SUMMARY_MAX) return clean;
+    const head = clean.slice(0, MUSIC_SUMMARY_MAX);
+    const sentenceEnd = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+    if (sentenceEnd > MUSIC_SUMMARY_MAX * 0.5) return head.slice(0, sentenceEnd + 1);
+    const word = head.lastIndexOf(' ');
+    return `${head.slice(0, word > 0 ? word : MUSIC_SUMMARY_MAX).replace(/[,;:\s]+$/, '')}…`;
+};
+
 const NATIVE_RAIL_OVERLAY = '[data-tv-item-menu="1"], [data-tv-select-menu="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-whats-new="1"], [data-tv-home-switch="1"], [data-tv-library-manager="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [data-native-player-open="1"], [role="dialog"]';
 const NATIVE_RAIL_SELECTOR = '[data-tv-details="1"] .media-details-episodes [data-tv-poster-rail="1"]';
 
@@ -791,7 +872,7 @@ const NativeEpisodeRailBridge: React.FC<{
             const sig = `${r.left}|${r.top}|${r.width}|${r.height}`;
             if (sig === last) return;
             last = sig;
-            nativeRailRect(r.left, r.top, r.width, r.height, window.innerWidth);
+            nativeRailRect(r.left, r.top, r.width, r.height, nativeRectVw());
         };
         const queue = () => {
             if (!frame) frame = window.requestAnimationFrame(send);
@@ -926,9 +1007,13 @@ const NativeEpisodeRailBridge: React.FC<{
             void nativeHomeReleaseFocus().then(() => window.setTimeout(() => handoff(data), 60));
         });
         // Web focus landed on a hidden episode card (Up from Watch, the sidebar closing, the page opening): native takes over.
-        const onFocusIn = (event: FocusEvent) => {
+        const onFocusIn = (event: FocusEvent): void => {
             const card = (event.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-tv-details="1"] [data-tv-episode-btn="1"]');
-            if (!card || Date.now() < handoffUntil || nativeVerticalActive()) return;
+            if (!card) return;
+            if (Date.now() < handoffUntil || nativeVerticalActive()) {
+                recheckTwinFocus(event.target as HTMLElement, handoffUntil, onFocusIn);
+                return;
+            }
             if (document.querySelector(NATIVE_RAIL_OVERLAY)) return;
             if (document.documentElement.getAttribute('data-tv-nav-open') === '1') return;
             const key = card.getAttribute('data-tv-key') || '';
@@ -1259,6 +1344,29 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         window.addEventListener(MUSIC_NOW_PLAYING_EVENT, onNowPlaying);
         return () => window.removeEventListener(MUSIC_NOW_PLAYING_EVENT, onNowPlaying);
     }, []);
+
+    // Artist pages: the ten most popular tracks, listed under the description above the albums (as Plex does).
+    const [popularTracks, setPopularTracks] = useState<PlayerItem[]>([]);
+    const isArtistPage = item?.type === 'artist';
+    useEffect(() => {
+        setPopularTracks([]);
+        if (!isArtistPage) return undefined;
+        let cancelled = false;
+        void fetchArtistPopularTracks(ratingKey, serverId)
+            .then((rows) => { if (!cancelled) setPopularTracks(rows); })
+            .catch(() => { /* list stays hidden */ });
+        return () => { cancelled = true; };
+    }, [isArtistPage, ratingKey, serverId]);
+    const [artistFacts, setArtistFacts] = useState<ArtistFacts>({});
+    useEffect(() => {
+        setArtistFacts({});
+        if (!isArtistPage) return undefined;
+        let cancelled = false;
+        void fetchArtistFacts(ratingKey, serverId)
+            .then((facts) => { if (!cancelled) setArtistFacts(facts || {}); })
+            .catch(() => { /* nothing extra shown */ });
+        return () => { cancelled = true; };
+    }, [isArtistPage, ratingKey, serverId]);
 
     const paintWatched = (watched: boolean, season: boolean) => {
         setItem((prev) => {
@@ -2183,18 +2291,20 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             </span>
         </TvButton>
     ) : null;
+    const [wtChoiceOpen, setWtChoiceOpen] = useState(false);
     const watchTogetherChip = item
         && onWatchTogether
         && isWatchTogetherAvailable()
         && (item.type === 'movie' || item.type === 'episode')
         && !isMusicPlayerItem(item)
         ? (
+            <>
             <TvButton
                 type="button"
                 data-tv-item="1"
                 data-tv-action="1"
                 data-tv-key={`watch-together:${item.ratingKey}`}
-                onClick={() => onWatchTogether(item)}
+                onClick={() => setWtChoiceOpen(true)}
                 disabled={playing || playbackActive}
                 title={t('mediaPlayerPage.watchTogether')}
                 aria-label={t('mediaPlayerPage.watchTogether')}
@@ -2203,6 +2313,23 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 <Users className="h-4 w-4" />
                 <span className="media-details-action-label">{t('mediaPlayerPage.watchTogether')}</span>
             </TvButton>
+            {wtChoiceOpen ? (
+                <WatchTogetherChoice
+                    item={item}
+                    onClose={() => setWtChoiceOpen(false)}
+                    onHost={() => { setWtChoiceOpen(false); onWatchTogether(item); }}
+                    onJoin={() => {
+                        setWtChoiceOpen(false);
+                        try {
+                            window.history.pushState({}, '', `${PLAYER_APP_BASE}/watch-together/join`);
+                            window.dispatchEvent(new Event(PLAYER_NAVIGATE_EVENT));
+                        } catch {
+                            /* ignore */
+                        }
+                    }}
+                />
+            ) : null}
+            </>
         ) : null;
     const [rateOpen, setRateOpen] = useState(false);
     const rateStars = Math.max(0, Math.min(5, Math.round(Number(item?.userRating || 0) / 2)));
@@ -2295,6 +2422,41 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         </TvButton>
     ) : null;
 
+    // Music radio: a mix seeded by this artist, album or track (Plex's sonic analysis and similar artists).
+    const [radioBusy, setRadioBusy] = useState(false);
+    const onRadioPress = async () => {
+        if (!item?.ratingKey || radioBusy) return;
+        setRadioBusy(true);
+        try {
+            const queue = await fetchMusicRadio(item.ratingKey, item.serverId || serverId);
+            if (!queue.length) {
+                onToast?.(t('mediaPlayerPage.radioEmpty'), 'error');
+                return;
+            }
+            onPlay(queue[0], { queue, skipResume: true, offsetMs: 0 });
+        } catch {
+            onToast?.(t('mediaPlayerPage.radioEmpty'), 'error');
+        } finally {
+            setRadioBusy(false);
+        }
+    };
+    const radioChip = item && (item.type === 'artist' || item.type === 'album' || item.type === 'track') ? (
+        <TvButton
+            type="button"
+            data-tv-item="1"
+            data-tv-action="1"
+            data-tv-key={`radio:${item.ratingKey}`}
+            onClick={() => { void onRadioPress(); }}
+            disabled={playing || playbackActive || radioBusy}
+            title={t('mediaPlayerPage.radio')}
+            aria-label={t('mediaPlayerPage.radio')}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:border-plex/40 hover:bg-white/10 disabled:opacity-50"
+        >
+            {radioBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radio className="h-4 w-4" />}
+            <span className="media-details-action-label">{t('mediaPlayerPage.radio')}</span>
+        </TvButton>
+    ) : null;
+
     useEffect(() => {
         if (!versionPickerOpen) return undefined;
         const close = () => setVersionPickerOpen(false);
@@ -2337,7 +2499,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             const anchor = root?.querySelector<HTMLElement>('[data-tv-fade-anchor="1"]');
             const backdrop = root?.querySelector<HTMLElement>('.media-details-hero-backdrop');
             if (!root || !anchor || !backdrop) return;
-            const zoom = readDocumentZoom();
+            const zoom = readRectZoom();
             // Solid colour begins at the title so the synopsis sits on the page, not the still.
             const extra = isTvShell ? 0 : -8;
             const edgeTop = anchor.getBoundingClientRect().top;
@@ -2695,9 +2857,17 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             root?.querySelector<HTMLElement>('.media-details-hero-backdrop')?.style.setProperty('--tv-details-surface', rgb);
             document.getElementById(PLAYER_SCROLL_ID)?.style.setProperty('--tv-details-surface', rgb);
         });
+        // See through to the native picture from the first frame (the page used to paint its own colour first).
+        setNativeHomeStageClear(true, '[data-tv-details="1"]');
         void (async () => {
             const ok = await nativeDetailsEnter(nativeUrlRef.current, nativeSurface(), nativeTintRef.current, true, nativeCinematicRef.current);
-            if (cancelled || !ok) return;
+            if (cancelled) return;
+            if (!ok) {
+                setNativeHomeStageClear(false);
+                // No native picture after all: the page's own floor colour comes back under the hero.
+                delete document.documentElement.dataset.nativeFade;
+                return;
+            }
             nativeEnteredRef.current = true;
             setNativeHomeStageClear(true, '[data-tv-details="1"]');
             heroOf()?.style.setProperty('background', 'transparent', 'important');
@@ -2714,7 +2884,31 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             if (frame) window.cancelAnimationFrame(frame);
             scroller?.removeEventListener('scroll', onScroll);
             window.removeEventListener('scroll', onScroll);
-            nativeDetailsLeave(repaintTvDetailsSurface);
+            // Back to Home: keep the picture up until Home claims the native view (it cancels this), not 160 ms.
+            const here = String(window.location.pathname || '').replace(/\/+$/, '') || '/';
+            nativeDetailsLeave(repaintTvDetailsSurface, here === PLAYER_APP_BASE || here === '/' ? 1800 : 160);
+        };
+    }, [nativeOn]);
+    // Back from the player: the native view may have been hidden while it played. Put the picture back (no focus
+    // change, no intro) so the page is never left on its plain dark floor.
+    useEffect(() => {
+        if (!nativeOn) return undefined;
+        const timers: number[] = [];
+        const onReturned = () => {
+            timers.forEach((id) => window.clearTimeout(id));
+            timers.length = 0;
+            [120, 700, 1600].forEach((ms) => timers.push(window.setTimeout(() => {
+                if (!nativeUrlRef.current || !nativeEnteredRef.current) return;
+                if (document.documentElement.getAttribute('data-native-player-open') === '1') return;
+                void nativeDetailsEnter(nativeUrlRef.current, nativeSurface(), nativeTintRef.current, false).then((ok) => {
+                    if (ok) setNativeHomeStageClear(true, '[data-tv-details="1"]');
+                });
+            }, ms)));
+        };
+        window.addEventListener('smp-native-player-returned', onReturned);
+        return () => {
+            window.removeEventListener('smp-native-player-returned', onReturned);
+            timers.forEach((id) => window.clearTimeout(id));
         };
     }, [nativeOn]);
     // Another episode took the spotlight: the native picture cross-fades to its art.
@@ -2961,6 +3155,21 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         item.type === 'artist' && musicAlbums.length
             ? { icon: null, label: t(musicAlbums.length === 1 ? 'mediaPlayerPage.albumCount' : 'mediaPlayerPage.albumCount_plural', { count: musicAlbums.length }) }
             : null,
+        item.type === 'artist' && anniversaryLabel(musicAlbums, locale)
+            ? { icon: null, label: anniversaryLabel(musicAlbums, locale) as string }
+            : null,
+        item.type === 'album' && anniversaryLabel([item], locale, true)
+            ? { icon: null, label: anniversaryLabel([item], locale, true) as string }
+            : null,
+        // Active since: the year of the artist's earliest release in this library (Plex's own "first seen" date is when
+        // Plex added the artist, not when they started).
+        ...(item.type === 'artist' ? artistFactChips({
+            ...artistFacts,
+            activeSince: (() => {
+                const years = musicAlbums.map((row) => Number(row.year) || 0).filter((y) => y > 1900);
+                return years.length ? Math.min(...years) : undefined;
+            })(),
+        }, locale) : []),
         item.audienceRating ? { icon: <Star className="h-3.5 w-3.5 text-plex" />, label: String(item.audienceRating) } : null,
         item.commonSenseMedia?.ageLabel
             ? {
@@ -3085,6 +3294,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     ) : null;
     const guestNames = new Set((item.guestStars || []).map((row) => String(row.name || '').toLowerCase()));
     const cast = (item.cast || []).filter((row) => !guestNames.has(String(row.name || '').toLowerCase()));
+    const directedByLine = (item.directors || []).filter(Boolean).length ? t('mediaPlayerPage.directedByNames', { names: (item.directors || []).filter(Boolean).slice(0, 2).join(', ') }) : '';
     const factMediaType = item.type === 'movie'
         ? 'movie'
         : (item.type === 'show' || item.type === 'season' || item.type === 'episode' ? 'tv' : null);
@@ -3245,6 +3455,20 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 <p className="text-sm sm:text-base text-white/80 italic max-w-3xl drop-shadow-md">{item.tagline}</p>
             ) : null}
             {metaChipRow(metaChips)}
+            {item.type === 'artist' && ((artistFacts.styles?.length || 0) + (artistFacts.moods?.length || 0)) > 0 ? (
+                <div className="player-artist-tags flex flex-wrap items-center gap-2">
+                    {(artistFacts.styles || []).map((tag) => (
+                        <span key={`s:${tag}`} className="player-genre-pill rounded-lg border px-2.5 py-1 text-xs font-semibold" style={{ ['--genre-h' as string]: String(genreHueOf(tag)) } as React.CSSProperties}>
+                            {tag}
+                        </span>
+                    ))}
+                    {(artistFacts.moods || []).map((tag) => (
+                        <span key={`m:${tag}`} className="player-mood-pill rounded-lg border px-2.5 py-1 text-xs font-semibold italic">
+                            {tag}
+                        </span>
+                    ))}
+                </div>
+            ) : null}
             <MediaRatingPills
                 ratings={toCombinedRatings(item.ratings, settings.ratingSources)}
                 tmdbScore={settings.ratingSources.tmdb ? tmdbScore : null}
@@ -3818,7 +4042,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             <div className="media-details-panel flex w-full min-w-0 flex-col gap-5">
                                 <div className="media-details-synopsis">
                                 {hubSummary ? (
-                                    <OverviewSummary text={hubSummary} />
+                                    <OverviewSummary text={musicItem ? shortMusicSummary(hubSummary) : hubSummary} />
                                 ) : loading ? (
                                     <div className="space-y-2 max-w-xl" aria-hidden="true">
                                         <div className="h-4 w-full rounded bg-white/10 animate-pulse" />
@@ -3874,6 +4098,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                             <div className="media-details-action-chips">
                                             {phoneUi ? watchlistChip : null}
                                             {phoneUi ? null : shuffleChip}
+                                            {phoneUi ? null : radioChip}
                                             {!isTvShell && trailer ? (
                                                 <TvButton
                                                     type="button"
@@ -4109,6 +4334,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                     <div className="media-details-action-chips">
                                     {phoneUi ? watchlistChip : null}
                                     {phoneUi ? null : shuffleChip}
+                                            {phoneUi ? null : radioChip}
                                     {!isTvShell && trailer ? (
                                         <TvButton
                                             type="button"
@@ -4300,6 +4526,17 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             tracks={musicTracks}
                             activeKey={nowPlayingTrackKey || (item.type === 'track' ? item.ratingKey : null)}
                             onPlayTrack={(row) => onPlay(row, { playFromHere: true, skipResume: true, offsetMs: 0 })}
+                        />
+                    ) : null}
+
+                    {item.type === 'artist' && popularTracks.length ? (
+                        <MediaPlayerMusicTracks
+                            tracks={popularTracks}
+                            title={t('mediaPlayerPage.popularTracks')}
+                            ranked
+                            rowId={`popular:${item.ratingKey}`}
+                            activeKey={nowPlayingTrackKey}
+                            onPlayTrack={(row) => onPlay(row, { skipResume: true, offsetMs: 0 })}
                         />
                     ) : null}
 
@@ -4594,7 +4831,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
 
                 {cast.length && !(isTvShell && (item.type === 'episode' || item.type === 'season')) ? (
                     <section className="media-details-cast border-t border-border pt-8" data-tv-rail="1" data-tv-row="1" data-tv-row-id={`cast:${item.ratingKey}`}>
-                        <SectionHeading>{phoneUi ? t('mediaPlayerPage.castAndCrew') : t('media.topCast')}</SectionHeading>
+                        <SectionHeading aside={directedByLine || undefined}>{phoneUi ? t('mediaPlayerPage.castAndCrew') : t('media.topCast')}</SectionHeading>
                         <Carousel>
                             {cast.slice(0, 15).map((actor) => (
                                 <TvButton

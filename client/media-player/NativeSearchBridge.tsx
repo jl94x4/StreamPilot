@@ -8,6 +8,7 @@ import {
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
+import { nativeRectVh, nativeRectVw, rectZoomFix } from '../shared/ui';
 
 /**
  * Android TV search: the title, the typed text and the on-screen keyboard are drawn by NativeSearchView. The web
@@ -61,7 +62,7 @@ export const NativeSearchBridge: React.FC = () => {
         const scan = () => {
             const panel = panelEl();
             if (!panel) return null;
-            const zoom = num(getComputedStyle(root).zoom, 1) || 1;
+            const zoom = (num(getComputedStyle(root).zoom, 1) || 1) * rectZoomFix();
             const eyebrow = panel.querySelector<HTMLElement>('.player-tv-search-eyebrow');
             const query = panel.querySelector<HTMLElement>('[data-tv-search-query="1"]');
             const queryText = panel.querySelector<HTMLElement>('.player-tv-search-query-text');
@@ -98,7 +99,7 @@ export const NativeSearchBridge: React.FC = () => {
             keyOf = nextKeyOf;
             const sample = twins.find((el) => !el.classList.contains('is-action')) || twins[0];
             const action = twins.find((el) => el.classList.contains('is-action'));
-            const accent = getComputedStyle(root).getPropertyValue('--color-plex').trim() || '245 158 11';
+            const accent = getComputedStyle(root).getPropertyValue('--color-plex').trim() || '247 198 0';
             return {
                 accent,
                 eyebrow: clean(eyebrow.textContent),
@@ -126,11 +127,11 @@ export const NativeSearchBridge: React.FC = () => {
             if (!panel || !sentOnce || panelHidden) return;
             const r = panel.getBoundingClientRect();
             if (r.width < 2) return;
-            const h = Math.min(r.height, window.innerHeight - r.top);
-            const sig = `${r.left}|${r.top}|${r.width}|${h}|${window.innerWidth}`;
+            const h = Math.min(r.height, nativeRectVh() - r.top);
+            const sig = `${r.left}|${r.top}|${r.width}|${h}|${nativeRectVw()}`;
             if (sig === lastRect) return;
             lastRect = sig;
-            nativeSearchRect(r.left, r.top, r.width, Math.max(h, 100), window.innerWidth);
+            nativeSearchRect(r.left, r.top, r.width, Math.max(h, 100), nativeRectVw());
         };
 
         // Search stays mounted (hidden) under a title page opened from it: the native keyboard hides with it and is

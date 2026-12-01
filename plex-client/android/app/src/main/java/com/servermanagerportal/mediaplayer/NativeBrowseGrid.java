@@ -108,7 +108,7 @@ final class NativeBrowseGrid extends FrameLayout {
     }
 
     private static final float FOCUS_SCALE = 1.042f;
-    private static final int AMBER = Color.rgb(245, 158, 11);
+    private static final int AMBER = Color.rgb(247, 198, 0);
 
     private final Listener listener;
     private final NativeHomeImages images;
@@ -961,7 +961,7 @@ final class NativeBrowseGrid extends FrameLayout {
             barTrack.setBackgroundColor(Color.argb(179, 0, 0, 0));
             frame.addView(barTrack, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 8, Gravity.BOTTOM));
             barFill = new View(context);
-            barFill.setBackgroundColor(Color.rgb(229, 160, 13));
+            barFill.setBackgroundColor(Color.rgb(247, 198, 0));
             frame.addView(barFill, new LayoutParams(0, 8, Gravity.BOTTOM | Gravity.START));
             tick = new Tick(context);
             frame.addView(tick, new LayoutParams(30, 30));
@@ -988,11 +988,11 @@ final class NativeBrowseGrid extends FrameLayout {
             }
             if (item.watched) {
                 LayoutParams tlp = (LayoutParams) tick.getLayoutParams();
-                tlp.width = px(30f);
-                tlp.height = px(30f);
+                tlp.width = px(14f);
+                tlp.height = px(14f);
                 boolean top = item.tick.startsWith("top");
                 boolean left = item.tick.endsWith("left");
-                int edge = px(7.5f);
+                int edge = px(5f);
                 int bottom = px(item.progress > 0f ? 15f : 7.5f);
                 tlp.gravity = (top ? Gravity.TOP : Gravity.BOTTOM) | (left ? Gravity.START : Gravity.END);
                 tlp.leftMargin = left ? edge : 0;
@@ -1062,7 +1062,9 @@ final class NativeBrowseGrid extends FrameLayout {
             if (focusedLook) {
                 float scale = NativeHomeView.ringScale;
                 ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : AMBER);
-                float stroke = px(3f) * scale;
+                // The same thickness as the Home rows' ring: theirs is dp(3) centred on the poster edge with the outer half
+                // clipped by the row, so about 1.5dp shows. Using the page-pixel scale here made it thicker on Browse.
+                float stroke = getResources().getDisplayMetrics().density * 1.5f * scale;
                 ring.setStrokeWidth(stroke);
                 // Grow the ring inward once it would reach the neighbouring poster or title: the gap
                 // between cards (less what the focus zoom already takes) is all the room outside.
@@ -1099,7 +1101,7 @@ final class NativeBrowseGrid extends FrameLayout {
 
         Tick(Context context) {
             super(context);
-            disc.setColor(Color.rgb(229, 160, 13));
+            disc.setColor(Color.rgb(247, 198, 0));
             check.setStyle(Paint.Style.STROKE);
             check.setStrokeCap(Paint.Cap.ROUND);
             check.setStrokeJoin(Paint.Join.ROUND);
@@ -1111,9 +1113,9 @@ final class NativeBrowseGrid extends FrameLayout {
             float w = getWidth();
             float cx = w / 2f;
             float cy = getHeight() / 2f;
-            disc.setShadowLayer(px(3f), 0, px(1.5f), Color.argb(90, 0, 0, 0));
-            canvas.drawCircle(cx, cy, w / 2f - px(2f), disc);
-            float size = px(15f);
+            disc.setShadowLayer(px(2f), 0, px(1f), Color.argb(90, 0, 0, 0));
+            canvas.drawCircle(cx, cy, w / 2f - px(1f), disc);
+            float size = px(7f);
             float s = size / 24f;
             check.setStrokeWidth(2.5f * s);
             path.reset();

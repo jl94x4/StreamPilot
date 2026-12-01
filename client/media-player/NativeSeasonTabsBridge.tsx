@@ -9,6 +9,7 @@ import {
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
+import { nativeRectVw, rectZoomFix } from '../shared/ui';
 
 /**
  * Android TV episode / season page: the season bar ("Show  Season 1 ...") is drawn by NativeSeasonTabs at the web
@@ -45,7 +46,7 @@ export const NativeSeasonTabsBridge: React.FC = () => {
         const barEl = () => document.querySelector<HTMLElement>(BAR);
         const twinOf = (key: string) => barEl()?.querySelector<HTMLElement>(`[data-tv-key="${key.replace(/["\\]/g, '\\$&')}"]`) || null;
         const navOpen = () => root.getAttribute('data-tv-nav-open') === '1';
-        const zoomOf = () => num(getComputedStyle(root).zoom, 1) || 1;
+        const zoomOf = () => (num(getComputedStyle(root).zoom, 1) || 1) * rectZoomFix();
 
         const giveToNative = (key: string, tries = 12) => {
             if (!key) return;
@@ -128,11 +129,30 @@ export const NativeSeasonTabsBridge: React.FC = () => {
             const sig = `${r.left}|${r.top}|${r.width}|${r.height}`;
             if (sig === lastRect) return;
             lastRect = sig;
-            nativeSeasonTabsRect(r.left, r.top, r.width, r.height, window.innerWidth);
+            nativeSeasonTabsRect(r.left, r.top, r.width, r.height, nativeRectVw());
+        };
+
+        // Low-dp screens (Fire Stick): the title stack is taller than its box and rides up under the tab bar. Grow the box
+        // (and the content below it) by exactly the shortfall; 0 on normal screens.
+        const fitIdentity = () => {
+            const bar = barEl();
+            const ident = bar?.parentElement;
+            const host = document.querySelector<HTMLElement>('[data-tv-details="1"]');
+            if (!bar || !ident || !host) return;
+            const cur = parseFloat(host.style.getPropertyValue('--tv-ident-extra')) || 0;
+            let flow = 0;
+            Array.from(ident.children).forEach((c) => {
+                if (c !== bar) flow += (c as HTMLElement).offsetHeight;
+            });
+            const pb = parseFloat(getComputedStyle(ident).paddingBottom) || 0;
+            const need = bar.offsetHeight + 12 + flow + pb;
+            const next = Math.max(0, Math.ceil(need - (ident.offsetHeight - cur)));
+            if (Math.abs(next - cur) >= 2) host.style.setProperty('--tv-ident-extra', `${next}px`);
         };
 
         const tick = () => {
             frame = 0;
+            fitIdentity();
             syncPayload();
             syncRect();
         };

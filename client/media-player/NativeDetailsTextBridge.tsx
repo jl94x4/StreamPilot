@@ -6,6 +6,7 @@ import { nativeDetailRailSuppressed, nativeDetailsTextHide, nativeDetailsTextRec
 import { PLAYER_SCROLL_ID } from './paths';
 
 import { nativeOverlayOpen, watchNativeMenuFlag } from './nativeOverlay';
+import { nativeRectVw, rectZoomFix } from '../shared/ui';
 export type NativeDetailsTextContent = {
     identity?: { logo: string; title: string; svc: string; svcData: string; svcColor: boolean } | null;
     meta?: {
@@ -82,9 +83,9 @@ export const NativeDetailsTextBridge: React.FC<{ content: NativeDetailsTextConte
                 ey = Math.max(ey, r.bottom);
             });
             const payload: Record<string, unknown> = {
-                accent: getComputedStyle(root).getPropertyValue('--color-plex').trim() || '245 158 11',
+                accent: getComputedStyle(root).getPropertyValue('--color-plex').trim() || '247 198 0',
             };
-            const zoom = Number.parseFloat(getComputedStyle(root).zoom || '1') || 1;
+            const zoom = (Number.parseFloat(getComputedStyle(root).zoom || '1') || 1) * rectZoomFix();
             ids.forEach((id) => {
                 const r = rects[id]!;
                 const data = contentRef.current[id] as { ep?: boolean } | null | undefined;
@@ -123,7 +124,7 @@ export const NativeDetailsTextBridge: React.FC<{ content: NativeDetailsTextConte
             const rectSig = `${ox}|${oy}|${ex - ox}|${ey - oy}`;
             if (rectSig === lastRect) return;
             lastRect = rectSig;
-            nativeDetailsTextRect(ox, oy, ex - ox, ey - oy, window.innerWidth);
+            nativeDetailsTextRect(ox, oy, ex - ox, ey - oy, nativeRectVw());
         };
         const queue = () => {
             if (!frame) frame = window.requestAnimationFrame(send);
