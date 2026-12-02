@@ -60,7 +60,7 @@ const rel = (el: Element, pageTop: number): Rel => {
 };
 
 /** The rails of the lower page (cast, extras, related titles): header, item sizes, captions. Click order = index order. */
-const RAIL = '.media-details-lower .overflow-x-auto[data-tv-rail="1"]';
+const RAIL = ':is(.media-details-lower, .media-details-seasons) .overflow-x-auto[data-tv-rail="1"]';
 
 /** Any CSS colour (oklab, color-mix, rgb) as plain rgba(), via a 1x1 canvas. */
 const normColor = (c: string): string => {
@@ -152,17 +152,17 @@ const scrapeBlocks = async (root: HTMLElement, pageTop: number): Promise<Array<R
         const kids = Array.from(rail.children) as HTMLElement[];
         const items = await Promise.all(kids.map(async (child) => {
             const img = child.querySelector<HTMLImageElement>('img');
-            const frame0 = child.querySelector('[data-tv-poster], [data-tv-extra-art], [data-tv-cast-avatar]') || img;
+            const frame0 = child.querySelector('[data-tv-poster], [data-tv-extra-art], [data-tv-season-art], [data-tv-cast-avatar]') || img;
             const ir = (frame0 || child).getBoundingClientRect();
             const cr = child.getBoundingClientRect();
             const leaves = Array.from(child.querySelectorAll<HTMLElement>('*')).filter((el) => (
-                el.children.length === 0 && text(el) && !el.closest('[data-tv-poster], [data-tv-extra-art], [data-tv-cast-avatar], svg, .player-watch-bar')
+                el.children.length === 0 && text(el) && !el.closest('[data-tv-poster], [data-tv-extra-art], [data-tv-season-art], [data-tv-cast-avatar], svg, .player-watch-bar')
             ));
             const lines = leaves.map((el) => ({ t: text(el), fs: px(cs(el).fontSize), fw: Number.parseInt(cs(el).fontWeight, 10) || 400, col: cs(el).color }));
             const bar = child.querySelector<HTMLElement>('.player-watch-bar > div');
             const tick = child.querySelector<HTMLElement>('.player-watched-tick');
             const tr = tick?.getBoundingClientRect();
-            const frame = child.querySelector('[data-tv-poster], [data-tv-extra-art], [data-tv-cast-avatar]') || img;
+            const frame = child.querySelector('[data-tv-poster], [data-tv-extra-art], [data-tv-season-art], [data-tv-cast-avatar]') || img;
             const fr = (frame || child).getBoundingClientRect();
             return {
                 img: img ? (img.currentSrc || img.src) : '', w: ir.width, h: ir.height, cw: cr.width, fx: fr.left - cr.left, fy: fr.top - cr.top,
@@ -221,6 +221,13 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
     const play = playEl ? {
         label: text(playEl), disabled: playEl.disabled, icon: await svgToPng(playEl.querySelector('svg'), '#111111'),
     } : null;
+    const soEl = root.querySelector<HTMLButtonElement>('[data-tv-start-over="1"]');
+    const soStyle = soEl ? getComputedStyle(soEl) : null;
+    const startOver = soEl && visible(soEl) ? {
+        w: soEl.getBoundingClientRect().width, h: soEl.getBoundingClientRect().height, disabled: soEl.disabled,
+        bg: soStyle ? normColor(soStyle.backgroundColor) : '', bc: soStyle ? normColor(soStyle.borderTopColor) : '',
+        br: soStyle ? px(soStyle.borderTopLeftRadius) : 22, icon: await svgToPng(soEl.querySelector('svg'), '#ffffff'),
+    } : null;
     const chipEls = Array.from(root.querySelectorAll<HTMLElement>('.media-details-action-chips button[data-tv-key]')).filter(visible);
     const chips = await Promise.all(chipEls.map(async (el) => ({
         key: el.getAttribute('data-tv-key') || '',
@@ -236,10 +243,10 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
         logo: logoEl && logoEl.src ? { url: logoEl.currentSrc || logoEl.src, w: logoRect?.width || 171, h: logoRect?.height || 76, br: logoEl ? px(getComputedStyle(logoEl).borderTopLeftRadius) : 0 } : null,
         tagline: text(tagline), taglineColor: tagline ? cs(tagline).color : '',
         date: text(dateP), dateColor: dateP ? cs(dateP).color : '',
-        meta, pills, play, chips,
+        meta, pills, play, startOver, chips,
         summary: text(root.querySelector('.media-overview-summary')),
         directed: text(root.querySelector('.media-details-phone-directed')),
-        directedBottom: (() => { const d = root.querySelector('.media-details-phone-directed'); return d ? rel(d, root.getBoundingClientRect().top).top + d.getBoundingClientRect().height : 0; })(),
+        directedBottom: (() => { const d = root.querySelector('.media-details-phone-directed') || root.querySelector('.media-overview-summary'); return d ? rel(d, root.getBoundingClientRect().top).top + d.getBoundingClientRect().height : 0; })(),
         blocks: await scrapeBlocks(root, root.getBoundingClientRect().top),
     };
 };
@@ -301,6 +308,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             if (!root) return;
             let target: HTMLElement | null = null;
             if (id === 'back') target = root.querySelector('.media-details-phone-bar-btn');
+            else if (id === 'startover') target = root.querySelector('[data-tv-start-over="1"]');
             else if (id === 'play') target = root.querySelector('[data-tv-play="1"]');
             else if (id.startsWith('chip:')) target = root.querySelector(`[data-tv-key="${CSS.escape(id.slice(5))}"]`);
             else if (id.startsWith('item:')) {

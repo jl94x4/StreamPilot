@@ -429,7 +429,31 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 btn.addView(label, tp);
                 btn.setAlpha(play.optBoolean("disabled") ? 0.6f : 1f);
                 btn.setOnClickListener(v -> emit("play"));
-                body.addView(btn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(44 * sc()), 14));
+                JSONObject so = o.optJSONObject("startOver");
+                if (so == null) {
+                    body.addView(btn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(44 * sc()), 14));
+                } else {
+                    // Resume + "start from the beginning" round button beside it.
+                    LinearLayout line = new LinearLayout(getContext());
+                    line.addView(btn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                    FrameLayout again = new FrameLayout(getContext());
+                    GradientDrawable ab = new GradientDrawable();
+                    ab.setCornerRadius(dp((float) so.optDouble("br", 22)));
+                    ab.setColor(css(so.optString("bg"), 0x0DFFFFFF));
+                    ab.setStroke(dp(1), css(so.optString("bc"), 0x26FFFFFF));
+                    again.setBackground(ab);
+                    Bitmap sic = png(so.optString("icon"));
+                    if (sic != null) {
+                        ImageView siv = new ImageView(getContext());
+                        siv.setImageBitmap(sic);
+                        again.addView(siv, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+                    }
+                    again.setOnClickListener(v -> emit("startover"));
+                    LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp((float) so.optDouble("w", 44)), ViewGroup.LayoutParams.MATCH_PARENT);
+                    ap.leftMargin = dp(8);
+                    line.addView(again, ap);
+                    body.addView(line, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(44 * sc()), 14));
+                }
             }
             // Round action buttons with their labels.
             JSONArray chips = o.optJSONArray("chips");
