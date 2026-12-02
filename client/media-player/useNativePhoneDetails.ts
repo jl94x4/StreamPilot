@@ -168,7 +168,7 @@ const scrapeBlocks = async (root: HTMLElement, pageTop: number): Promise<Array<R
                 img: img ? (img.currentSrc || img.src) : '', w: ir.width, h: ir.height, cw: cr.width, fx: fr.left - cr.left, fy: fr.top - cr.top,
                 ph: !img && frame ? await svgToPng(frame.querySelector('svg'), (() => { const v = frame.querySelector('svg'); return v ? cs(v).color : 'rgba(255,255,255,0.35)'; })()) : '',
                 phSize: !img && frame ? (frame.querySelector('svg')?.getBoundingClientRect().width || 48) : 0,
-                round: Boolean(child.querySelector('[data-tv-cast-avatar]')), br: frame ? px(cs(frame).borderTopLeftRadius) : 8, lines,
+                spoiler: Boolean(img?.classList.contains('player-spoiler-img')), round: Boolean(child.querySelector('[data-tv-cast-avatar]')), br: frame ? px(cs(frame).borderTopLeftRadius) : 8, lines,
                 progress: bar ? px(bar.style.width) / 100 : 0,
                 tick: tick && tr ? {
                     x: tr.left - fr.left, y: tr.top - fr.top, s: tr.width, bg: cs(tick).backgroundColor,
@@ -190,7 +190,8 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
     const cs = (el: Element) => getComputedStyle(el);
     const surface = cs(root).getPropertyValue('--tv-details-surface').trim() || '7 8 12';
     const backdropImg = Array.from(root.querySelectorAll<HTMLImageElement>('.media-details-hero-backdrop img')).filter((img) => img.currentSrc || img.src).pop();
-    const logoEl = root.querySelector<HTMLImageElement>('img.media-details-clearlogo');
+    // "Show poster instead of logo" puts the poster in the same slot.
+    const logoEl = root.querySelector<HTMLImageElement>('img.media-details-clearlogo, img.media-details-billboard-poster');
     const logoRect = logoEl?.getBoundingClientRect();
     const tagline = root.querySelector('.media-details-tagline');
     const metaP = root.querySelector('.media-details-phone-meta');
@@ -232,7 +233,7 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
         title: text(root.querySelector('.media-details-phone-bar-title')),
         backIcon: await svgToPng(backSvg, '#ffffff'),
         backdrop: backdropImg ? (backdropImg.currentSrc || backdropImg.src) : '',
-        logo: logoEl && logoEl.src ? { url: logoEl.currentSrc || logoEl.src, w: logoRect?.width || 171, h: logoRect?.height || 76 } : null,
+        logo: logoEl && logoEl.src ? { url: logoEl.currentSrc || logoEl.src, w: logoRect?.width || 171, h: logoRect?.height || 76, br: logoEl ? px(getComputedStyle(logoEl).borderTopLeftRadius) : 0 } : null,
         tagline: text(tagline), taglineColor: tagline ? cs(tagline).color : '',
         date: text(dateP), dateColor: dateP ? cs(dateP).color : '',
         meta, pills, play, chips,
@@ -279,7 +280,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
         const observer = new MutationObserver(queue);
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
         // Look settings (corners, text size, accent, font) are root CSS variables / data attributes: scrape again when they change.
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-accent', 'data-app-font'] });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-accent', 'data-app-font', 'data-flat-ratings'] });
         queue();
         const late = window.setTimeout(queue, 600);
         return () => {

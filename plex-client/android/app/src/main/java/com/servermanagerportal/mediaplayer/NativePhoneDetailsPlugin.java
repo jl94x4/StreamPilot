@@ -317,7 +317,21 @@ public class NativePhoneDetailsPlugin extends Plugin {
             JSONObject logo = o.optJSONObject("logo");
             if (logo != null && !logo.optString("url").isEmpty()) {
                 ImageView li = new ImageView(getContext());
-                li.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                final float logoRadius = (float) logo.optDouble("br", 0);
+                if (logoRadius > 0) {
+                    // "Show poster instead of logo": a rounded poster with the page's shadow.
+                    li.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    li.setOutlineProvider(new ViewOutlineProvider() {
+                        @Override
+                        public void getOutline(View v, Outline out) {
+                            out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(logoRadius));
+                        }
+                    });
+                    li.setClipToOutline(true);
+                    li.setElevation(dp(8));
+                } else {
+                    li.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                }
                 body.addView(li, centered(dp((float) logo.optDouble("w", 171)), dp((float) logo.optDouble("h", 76)), 0));
                 images.load(logo.optString("url"), li, dp(320), dp(160));
             } else {
@@ -642,6 +656,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 img.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 frame.addView(img, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 String url = it.optString("img");
+                NativePhoneTheme.spoiler(img, it.optBoolean("spoiler", false));
                 if (!url.isEmpty()) images.load(url, img, dp(w) * 2, dp(h) * 2, () -> img.setTag(null));
                 Bitmap ph = png(it.optString("ph"));
                 if (url.isEmpty() && ph != null) {

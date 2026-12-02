@@ -175,6 +175,7 @@ public class NativePhoneHomePlugin extends Plugin {
         String title = "";
         String sub = "";
         boolean watched;
+        boolean spoiler;
         String tick = "";
     }
 
@@ -212,6 +213,7 @@ public class NativePhoneHomePlugin extends Plugin {
                     it.title = c.optString("title");
                     it.sub = c.optString("sub");
                     it.watched = c.optBoolean("watched", false);
+                    it.spoiler = c.optBoolean("spoiler", false);
                     it.tick = c.optString("tick", "");
                     row.items.add(it);
                 }
@@ -435,6 +437,7 @@ public class NativePhoneHomePlugin extends Plugin {
 
             void bind(final Item item, final String rowId, int w, int h, boolean captions, boolean round) {
                 frame.invalidateOutline();
+                NativePhoneTheme.spoiler(image, item.spoiler && !item.viewMore);
                 bar.setBackgroundColor(0xFFF7C600); // progress bars never follow the accent
                 title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13 * NativePhoneTheme.scale());
                 sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());

@@ -80,6 +80,29 @@ final class NativePhoneTheme {
         }
     }
 
+    /** Per-show spoiler hiding: the page's blur(18px) saturate(.6) brightness(.8) + scale 1.12 on an episode still. */
+    static void spoiler(android.widget.ImageView iv, boolean on) {
+        iv.setScaleX(on ? 1.12f : 1f);
+        iv.setScaleY(on ? 1.12f : 1f);
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            iv.setColorFilter(on ? 0xB0000000 : 0, android.graphics.PorterDuff.Mode.DARKEN);
+            iv.setAlpha(on ? 0.35f : 1f);
+            return;
+        }
+        if (!on) {
+            iv.setRenderEffect(null);
+            return;
+        }
+        float px = 18f * iv.getResources().getDisplayMetrics().density;
+        android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+        cm.setSaturation(0.6f);
+        android.graphics.ColorMatrix br = new android.graphics.ColorMatrix(new float[] {
+            0.8f, 0, 0, 0, 0, 0, 0.8f, 0, 0, 0, 0, 0, 0.8f, 0, 0, 0, 0, 0, 1, 0});
+        cm.postConcat(br);
+        android.graphics.RenderEffect color = android.graphics.RenderEffect.createColorFilterEffect(new android.graphics.ColorMatrixColorFilter(cm));
+        iv.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(px, px, color, android.graphics.Shader.TileMode.CLAMP));
+    }
+
     /** Row marker shape on a 24 grid (the same shapes as the page's RowHeaderMark). */
     static Path markerPath(String marker) {
         Path p = new Path();

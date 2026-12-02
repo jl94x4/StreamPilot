@@ -61,7 +61,7 @@ Audit (settings in `playerSettings.ts` that touch Home / Browse / Search / Title
 | `rowMarker` | Shape before row titles | ✔ Home / Search rows (native shapes) and Title rails |
 | `viewMoreStyle` | "View more" end card | ◐ Home |
 | `ratingSources`, `flatRatings` | Which rating pills, boxed or flat | ✔ Title (scraped from page); ☐ check flat style |
-| `phoneOverviewPoster` | Poster on the still instead of clear logo | ☐ Title (scrape only handles logo) |
+| `phoneOverviewPoster` | Poster on the still instead of clear logo | ✔ Title |
 | `showServiceBrandLogos`, `serviceLogoPlates` | Studio / network marks on title | ☐ |
 | `spoilerShows` / spoiler hiding | Blurred stills, hidden summaries | ☐ Search episode stills, Title |
 | `showNewSeasonBadge` | "New Season" ribbon on posters | ☐ Home / Browse / Search |
@@ -77,7 +77,9 @@ Audit (settings in `playerSettings.ts` that touch Home / Browse / Search / Title
 
 Mechanism built: `NativePhoneTheme` (statics + change listeners) fed by `nativeHomeSetLook` (now carries accent + tick position); Title page also re-scrapes when root style / data-accent / data-app-font change. Verified on emulator by changing settings live (square corners, blue accent, large text, diamond marker).
 
-Still ☐: night mode, reduce motion, spoiler blur on native stills, New Season badge, service logos, phoneOverviewPoster, flat ratings check, backdrop tint on Home / Browse / Search.
+Also done: spoiler blur on native episode stills (Home / Search / Title rails), `phoneOverviewPoster` (rounded poster in the logo slot, checked on emulator).
+
+Not applicable to native phone screens (checked in the web code): night mode (audio only), reduce motion and flat ratings (TV only), service / network logos (Overview screen, not the phone details page), backdrop tint (Home / Browse / Search have no tinted background on the web phone). Premiere dates (`showNewSeasonBadge`) come from the page's own caption text, so Browse / Collections already follow it.
 
 Each stage commit lists which of these it fixed.
 
