@@ -25,7 +25,7 @@ const isPhoneShell = () => {
 };
 
 /** Phone row subtitle, as Plex mobile shows it: the server the row comes from. */
-const rowServerName = (items: PlayerItem[]): string => {
+export const rowServerName = (items: PlayerItem[]): string => {
     try {
         const raw = localStorage.getItem(STORAGE_PLEX_SERVERS);
         if (!raw) return '';

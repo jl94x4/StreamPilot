@@ -2,6 +2,8 @@ import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { setNativeDetailActions, useNativePhoneDetails } from './useNativePhoneDetails';
 import { setNativeTitleData } from './nativeTitleData';
 import { ratingPillTexts } from '../discovery/MediaRatingPills';
+import { rowServerName } from './PlayerRail';
+import { phoneCaptionLines } from './PlayerPosterCard';
 import { nativePhoneDetailsSheet } from '../plex-client/nativePhoneDetails';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -3674,6 +3676,34 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 { key: `more:${item.ratingKey}`, label: t('mediaPlayerPage.actionMore') },
             ],
             info: streamRows.map((row) => ({ l: row.label, v: row.value })),
+            rails: [
+                ...(seasonChildren.length && !isEpisodeGrid && !phoneListEpisodes.length && !musicItem
+                    ? [{
+                        head: t('mediaPlayerPage.seasonCountHeading', { count: seasonChildren.length }),
+                        aside: '',
+                        items: seasonChildren.map((row) => [String(row.title || ''), ...(row.leafCount ? [t('common.episodeCount', { count: row.leafCount })] : [])]),
+                    }]
+                    : []),
+                ...(item.guestStars?.length ? [{
+                    head: t('mediaPlayerPage.guestStars'), aside: '',
+                    items: item.guestStars.slice(0, 15).map((a) => [String(a.name || ''), ...(a.role ? [String(a.role)] : [])]),
+                }] : []),
+                ...(cast.length ? [{
+                    head: t('mediaPlayerPage.castAndCrew'), aside: directedByLine || '',
+                    items: cast.slice(0, 15).map((a) => [String(a.name || ''), ...(a.role ? [String(a.role)] : [])]),
+                }] : []),
+                ...(extras.length ? [{
+                    head: t('mediaPlayerPage.extras'), aside: '',
+                    items: extras.map((x) => [
+                        String(x.title || ''),
+                        `${isPlayerTrailer(x) ? t('mediaPlayerPage.trailer') : (x.extraSubtype || x.type)}${x.durationMs ? ` · ${formatPlayerDuration(x.durationMs)}` : ''}`,
+                    ]),
+                }] : []),
+                ...related.filter((hub) => hub.items.length).map((hub) => ({
+                    head: hub.title, aside: rowServerName(hub.items),
+                    items: hub.items.map((row) => phoneCaptionLines(row).filter(Boolean)),
+                })),
+            ],
         });
     } else {
         setNativeTitleData(null);

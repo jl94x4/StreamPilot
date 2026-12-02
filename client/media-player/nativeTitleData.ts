@@ -21,6 +21,8 @@ export type NativeTitleText = {
     pills: Array<{ mark: string; text: string }>;
     chips: Array<{ key: string; label: string }>;
     info: Array<{ l: string; v: string }>;
+    /** Rails in page order: header, small text beside it, and each card's text lines. */
+    rails: Array<{ head: string; aside: string; items: string[][] }>;
 };
 
 let current: NativeTitleText | null = null;
@@ -43,7 +45,7 @@ type ScrapedText = {
     play?: { label?: unknown } | null;
     pills?: Array<{ mark?: unknown; text?: unknown }>;
     chips?: Array<{ key?: unknown; label?: unknown }>;
-    blocks?: Array<{ k?: string; rows?: Array<{ l?: unknown; v?: unknown }> }>;
+    blocks?: Array<{ k?: string; rows?: Array<{ l?: unknown; v?: unknown }>; header?: { t?: unknown; aside?: unknown } | null; items?: Array<{ lines?: Array<{ t?: unknown }> }> }>;
 };
 
 /** Differences between the item-derived text and what the page rendered (empty when they agree). */
@@ -74,6 +76,25 @@ export const diffNativeTitleData = (scraped: ScrapedText): string[] => {
     const si = join((kv?.rows || []) as Array<Record<string, unknown>>, (r) => `${clean(r.l)}=${clean(r.v)}`);
     const wi = join(want.info, (r) => `${clean(r.l)}=${clean(r.v)}`);
     if (si !== wi) out.push(`info: scrape "${si}" vs data "${wi}"`);
+    const sr = (scraped.blocks || []).filter((b) => b.k === 'rail');
+    const sRails = sr.map((b) => ({
+        head: clean(b.header?.t), aside: clean(b.header?.aside),
+        items: (b.items || []).map((i) => (i.lines || []).map((l) => clean(l.t))).filter((l) => l.length),
+    }));
+    if (sRails.length !== want.rails.length) {
+        out.push(`rails: scrape ${sRails.map((r) => r.head).join(' / ')} vs data ${want.rails.map((r) => r.head).join(' / ')}`);
+    } else {
+        sRails.forEach((r, i) => {
+            const w = want.rails[i];
+            if (r.head !== clean(w.head)) out.push(`rail ${i} head: "${r.head}" vs "${clean(w.head)}"`);
+            if (r.aside !== clean(w.aside)) out.push(`rail ${i} aside: "${r.aside}" vs "${clean(w.aside)}"`);
+            // Rails mount their cards lazily: the page may show only the first few.
+            r.items.forEach((it, j) => {
+                const wi = (w.items[j] || []).map(clean).join(' / ');
+                if (it.join(' / ') !== wi) out.push(`rail ${i} item ${j}: "${it.join(' / ')}" vs "${wi}"`);
+            });
+        });
+    }
     return out;
 };
 
