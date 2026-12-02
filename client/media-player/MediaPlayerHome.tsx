@@ -1860,7 +1860,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     // showing it waits, and is swapped in as you leave, so it is already new when you come back.
                     setTrailerItems((prev) => {
                         if (prev.length === next.length && prev.every((row, index) => row.ratingKey === next[index].ratingKey)) return prev;
-                        if (prev.length && trailerActiveRef.current) {
+                        if (prev.length && (trailerActiveRef.current || window.location.pathname === trailerHomePathRef.current || !trailerHomePathRef.current)) {
                             trailerPendingRef.current = next;
                             return prev;
                         }
@@ -2736,7 +2736,10 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             const idle = !focused || focused === document.body || focused === root
                 || !!focused.closest?.('.player-home-stage-rail [data-tv-poster-btn="1"]')
                 // The sidebar just closed: its item may still hold focus for a moment.
-                || !!focused.closest?.('[data-tv-nav-root="1"]');
+                || !!focused.closest?.('[data-tv-nav-root="1"]')
+                // Right from the sidebar can land on a plain, non-interactive wrapper (nothing to select there):
+                // that is as good as nothing focused, and left the Trailers row with no highlighted poster.
+                || !focused.matches?.('button, a, input, select, textarea, video, [tabindex], [role="button"], [contenteditable="true"]');
             if (!idle) return;
             void nativeHomeFocusRows();
         };
