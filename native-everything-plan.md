@@ -112,15 +112,15 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 | First-run setup | `FirstRunSetup` | W | W | web |
 | Side menu / navigation | `MediaPlayerNav` | W | N+W (`NativeChromeView`) | web |
 | Home | `MediaPlayerHome` | N+W | N+W (rows native) | web |
-| Home hero / billboard | `MediaPlayerHomeHero` | W | N+W (`NativeBillboardView`) | web |
+| Home hero / billboard | `MediaPlayerHomeHero` | W | N+W (`NativeBillboardView` draws artwork; hero logo and text are web; walked) | web |
 | Search | in `MediaPlayerHome` | N+W | N+W | web |
-| Library (Browse / Collections / Studios tabs, A-Z, filters) | `MediaPlayerLibrary` | N+W (Browse grid + header); Collections / Studios tabs W | N+W (grid, header) | web |
+| Library (Browse / Collections / Studios tabs, A-Z, filters) | `MediaPlayerLibrary` | N+W (Browse grid + header); Collections / Studios tabs W | N+W (library home rails, Browse grid + header native; A-Z letter rail web-only; walked) | web |
 | Library filter / options / manager sheets | `PlayerLibraryFilterSheet`, `LibraryOptionsSheet`, `PlayerLibraryManager` | W | W | web |
-| Title page: movie, show, season, episode | `MediaPlayerDetails` | N (built from item data; the item data itself still comes from the web) | N+W (text, actions, rails, season tabs bridges over a web page) | web |
+| Title page: movie, show, season, episode | `MediaPlayerDetails` | N (built from item data; the item data itself still comes from the web) | N+W (walked: movie = text, buttons, cast rail native, tech pills web; show = text + buttons native, season rail web; season / episode = tabs, text, buttons, episode rail native, logo + tech pills + cast web) | web |
 | Item menu (More) and sub-views (playlist, collection, Manage, file info, tracks, More details) | `PlayerItemMenu`, `PlayerManageDialog`, `PlayerFileInfo`, `PlayerMoreDetails` | N (main list) + W (sub-views) | N+W (native list; the web sheet is the source of truth) | web |
 | Dialogs: resume, version, season-watch confirm, Watch Together choice | `PlayerResumeDialog`, `PlayerVersionDialog`, `PlayerSeasonWatchDialog`, `WatchTogetherChoice` | N (resume, version, confirm); Watch Together choice via `useNativeDialog` | N via `useNativeDialog` | web |
 | Dialogs: exit, still watching, perf overlay, offline banner | `PlayerExitDialog`, `PlayerStillWatchingDialog`, `PlayerPerfOverlay`, `PlayerOfflineBanner` | W | W | web |
-| Person | `MediaPlayerPerson` | W | N+W (rails) | web + discovery API |
+| Person | `MediaPlayerPerson` | W | **W** (walked: blank with the web hidden, code said rails) | web + discovery API |
 | Studio | `MediaPlayerStudio` | W | N+W (browse grid) | web |
 | Collection | `MediaPlayerCollection` | W | N+W (browse grid) | web |
 | Playlists / Playlist | `MediaPlayerPlaylists`, `MediaPlayerPlaylist` | W | W | web |
@@ -160,6 +160,7 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Progress log
 
+- 2 Dec 2026: Phase 0.1b TV walk on `Television_1080p` (web layer hidden via CDP): Home, Watchlist, Settings, movie / show / season / episode Title pages, library home and Browse walked and the table corrected. Person is fully web on TV. Not yet walked (still from code): search, studio, collection, playlist, hub view-more, dialogs, screensaver.
 - 2 Dec 2026: Phase 0.1 audit done from the code (findings and screen inventory above). Main discoveries: TV is native views over web-laid-out pages; the native player and every native screen still take data from the web; auth keys are already mirrored to native prefs, all other user data is localStorage only.
 - 2 Dec 2026: plan created. Starting point recorded above. Phone Title page: built from item data, web page inert, default on (`7e78d2e5`, `253a1d52`).
 
