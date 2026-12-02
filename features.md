@@ -21,7 +21,7 @@ A Home row of "what is out or coming" trailers, like the TMDB site's **Trending*
 "Off" turns the whole feature off: nothing is fetched and nothing is drawn.
 
 ### What the row shows
-- A rail of landscape trailer cards (still, play icon, title, one-line tagline), same card look as the other Home rails.
+- A rail of **16:9** trailer cards (landscape still filling the tile, play icon, title, one-line tagline under it), sized like the other landscape rails on Home. Same on phone and TV.
 - Optional tab pills over the rail like the site (Popular / Streaming / On TV / For Rent / In Theatres). First version: no tabs, one list. Tabs later.
 - A second row "Trending" (Today / This Week) with posters is a possible follow-up; not part of v1.
 
@@ -31,16 +31,18 @@ A Home row of "what is out or coming" trailers, like the TMDB site's **Trending*
 - "Only release after today" compares the release date to the device date.
 - The feed is fetched only when the row is on, only when Home is shown, cached for a few hours, and never fetched during startup (the server is fragile: no floods).
 
-### Playing a trailer
-- Open question: the trailer is a YouTube video. Embedding YouTube in a WebView is what causes trouble on some phones and TVs. Options to decide before building:
-  1. Open the YouTube app / default player (works everywhere, leaves the app).
-  2. Native player view that plays the stream (needs a stream URL, not straightforward for YouTube).
-  3. WebView embed only as a fallback.
-  Start with option 1 on phone and TV (TV: hand off to the YouTube TV app if installed, otherwise show a "not available" message).
+### Playing a trailer (decided: in the app, not YouTube)
+- The trailer plays inside the app in the native player (same player as normal playback: full screen, remote / touch controls, Back to leave). No YouTube embed, no hand-off to another app.
+- That needs a direct video stream, so the open job is **where the stream comes from**. YouTube links cannot be used. Spike this first, before any row work:
+  1. Plex's own online catalogue (the Discover / metadata provider the Plex apps use) carries Extras with trailers hosted by Plex. If it exposes a playable URL for titles not in the library, this is the best source: it is Plex data, and it plays like any other stream.
+  2. The portal fetches and serves the stream itself (a server-side extraction proxied to the app). Works for any title but depends on a third party and may break or break terms: only if option 1 fails, and the owner decides.
+  3. Titles that are in the library already have a local trailer extra (used today by the Trailer preview setting): play that one directly.
+- If no stream is found for a title, its card is simply left out of the row (never a dead card).
+- Fetch the stream link only when a card is opened, not for the whole row.
 
 ### Screensaver
 - New screensaver option: use the row's trailer art (backdrops) as slides.
-- Pressing Down on the screensaver opens that title's trailer directly (same hand-off as above).
+- Pressing Down on the screensaver opens that title's trailer directly in the in-app player.
 - Follows the existing screensaver style and delay settings.
 
 ### Build order
@@ -48,7 +50,7 @@ A Home row of "what is out or coming" trailers, like the TMDB site's **Trending*
 2. Data hook with cache, the "not in library" and "after today" filters, and a single error path (row hidden on failure, never a broken row).
 3. TV row.
 4. Phone native row.
-5. Trailer hand-off (open question above).
+5. Trailer stream spike (do this first, before steps 3-4), then in-app playback in the native player.
 6. Screensaver art + Down-to-open.
 7. What's New notes, and a Settings parity check against the audit in `native-phone-plan.md`.
 
