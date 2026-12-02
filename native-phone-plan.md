@@ -89,7 +89,7 @@ Audit (settings in `playerSettings.ts` that touch Home / Browse / Search / Title
 | `nightMode`, `reduceMotion` | Dimming, fewer animations | ☐ |
 | `trailerPreview`, `playThemeTunes` | Trailer plays behind art, theme tune | ☐ Title (T5) |
 | `skipSingleSeason`, `showEpisodeFilePills` | Show / season pages | ☐ (T3) |
-| `allowMenuDelete`, long-press menus | Item menus on posters | ☐ long-press menu from native posters |
+| `allowMenuDelete`, long-press menus | Item menus on posters | ✔ Home rows and search rows (long press opens the web item menu over the native rows, which step aside while it or any dialog is open; trailer cards get Watch Trailer + Add to Watchlist). ☐ Library grid long press |
 
 Mechanism built: `NativePhoneTheme` (statics + change listeners) fed by `nativeHomeSetLook` (now carries accent + tick position); Title page also re-scrapes when root style / data-accent / data-app-font change. Verified on emulator by changing settings live (square corners, blue accent, large text, diamond marker).
 

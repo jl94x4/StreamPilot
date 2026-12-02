@@ -246,6 +246,13 @@ public class NativePhoneHomePlugin extends Plugin {
         notifyListeners("open", data);
     }
 
+    private void emitLongPress(String rowId, String key) {
+        JSObject data = new JSObject();
+        data.put("rowId", rowId);
+        data.put("key", key);
+        notifyListeners("longPress", data);
+    }
+
     private final class PhoneHomeView extends FrameLayout {
         private final float d;
         private final RecyclerView list;
@@ -507,6 +514,17 @@ public class NativePhoneHomePlugin extends Plugin {
                     bar.setVisibility(item.progress > 0.01f ? View.VISIBLE : View.GONE);
                 }
                 setOnClickListener(v -> emit(rowId, item.key));
+                // Same item menu the web poster opens on a long press (not on the row's "View more" card).
+                if (item.viewMore) {
+                    setOnLongClickListener(null);
+                    setLongClickable(false);
+                } else {
+                    setOnLongClickListener(v -> {
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                        emitLongPress(rowId, item.key);
+                        return true;
+                    });
+                }
             }
         }
     }

@@ -36,6 +36,7 @@ import {
 import { PLAYER_APP_BASE, PLAYER_HOME_LIVE_EVENT, PLAYER_SCROLL_ID, PLAYER_TV_HOME_READY_EVENT } from './paths';
 import { MediaPlayerHomeHero, type HomeHeroSlide } from './MediaPlayerHomeHero';
 import { PlayerPosterCard, phoneCaptionLines } from './PlayerPosterCard';
+import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
 import { PlayerRail, PlayerTvRowStack } from './PlayerRail';
 import { viewMoreShelfFromHub, type ViewMoreShelfSource } from './PlayerViewMoreCard';
 import {
@@ -2455,7 +2456,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     useEffect(() => {
         if (!nativePhoneOn) return undefined;
         const root = document.documentElement;
-        const read = () => setPhoneNavOpen(Boolean(document.querySelector('.player-phone-nav-panel')) || root.dataset.phoneNavOpen === '1');
+        const read = () => setPhoneNavOpen(Boolean(document.querySelector('.player-phone-nav-panel, [data-tv-item-menu="1"], [role="dialog"]')) || root.dataset.phoneNavOpen === '1');
         const observer = new MutationObserver(read);
         observer.observe(document.body, { childList: true, subtree: true });
         read();
@@ -2535,9 +2536,30 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             void nativePhoneHomeHide();
         };
     }, [nativePhoneOn]);
+    useEffect(() => {
+        if (!nativePhoneOn) return undefined;
+        return onNativePhoneHomeOpen((data) => {
+            const key = String(data.key || '');
+            if (!key || key.startsWith('view-more:')) return;
+            const rows = String(data.rowId || '').startsWith('search:') ? searchRowsRef.current : nativeRowsRef.current;
+            const row = rows.find((candidate) => candidate.id === data.rowId);
+            const item = row?.items.find((candidate) => String(candidate.ratingKey || '') === key);
+            if (!row || !item || item.type === 'collection' || item.type === 'artist' || item.type === 'album' || item.type === 'playlist' || item.type === 'person') return;
+            setPhoneMenu((prev) => ({ item, remove: Boolean((row as { showRemoveFromContinueWatching?: boolean }).showRemoveFromContinueWatching), seq: (prev?.seq || 0) + 1 }));
+        }, 'longPress');
+    }, [nativePhoneOn]);
     const nativeHomeShowing = nativeHomeOn && active && !searchActive && tvHomeRows.length > 0;
     const nativeRowsRef = useRef(tvHomeRows);
     nativeRowsRef.current = tvHomeRows;
+    // Long press on a native phone poster: the same item menu the web poster opens, hosted once here because the
+    // native rows have no web posters behind them.
+    const [phoneMenu, setPhoneMenu] = useState<{ item: PlayerItem; remove: boolean; seq: number } | null>(null);
+    const phoneMenuRef = useRef<PlayerItemMenuHandle | null>(null);
+    useEffect(() => {
+        if (!phoneMenu) return;
+        const id = window.setTimeout(() => phoneMenuRef.current?.openAt(), 0);
+        return () => window.clearTimeout(id);
+    }, [phoneMenu]);
     const nativeActionsRef = useRef({ openContinueItem, openItemOrTune });
     nativeActionsRef.current = { openContinueItem, openItemOrTune };
     const nativeShownRef = useRef(false);
@@ -3826,6 +3848,24 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 )
             ) : null}
 
+            {phoneMenu ? (
+                <PlayerItemMenu
+                    key={phoneMenu.seq}
+                    ref={phoneMenuRef}
+                    hideTrigger
+                    item={phoneMenu.item}
+                    isAdmin={isAdmin}
+                    playlistsEnabled={playlistsEnabled}
+                    onOpenItem={openItemOrTune}
+                    showRemoveFromContinueWatching={phoneMenu.remove}
+                    onPlay={onPlay}
+                    onPlayNext={onPlayNext}
+                    onWatchedChange={(row, watched) => patchWatched(row.ratingKey, watched)}
+                    onRemovedFromContinueWatching={removeFromContinueWatching}
+                    onDeleted={removeItemEverywhere}
+                    onToast={onToast}
+                />
+            ) : null}
             {isTvShell && home ? (
                 <PlayerTvScreensaver
                     // Any page, not just Home: it starts after the set idle time wherever you are (it is drawn natively
