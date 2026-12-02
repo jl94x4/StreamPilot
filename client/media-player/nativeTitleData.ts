@@ -1,3 +1,4 @@
+import { diffNativePayloadTop } from './nativePayload';
 import { getNativeFact } from '../discovery/nativeFact';
 /**
  * Stage 3 of the web-free Title page (see native-phone-plan.md): the text the native page shows, worked out from the
@@ -19,7 +20,14 @@ export type NativeTitleText = {
     summary: string;
     directed: string;
     playLabel: string;
-    pills: Array<{ mark: string; text: string }>;
+    pills: Array<{ mark: string; text: string; kind: 'rt-fresh' | 'rt-rotten' | 'imdb' | 'tmdb' | 'tvdb' }>;
+    /** The release date line is orange (still to come). */
+    dateFuture: boolean;
+    /** Watch button: null when the page has none. */
+    play: { label: string; disabled: boolean } | null;
+    startOver: boolean;
+    /** Season / episode picker label, null when the page shows none. */
+    picker: string | null;
     chips: Array<{ key: string; label: string }>;
     info: Array<{ l: string; v: string }>;
     /** Rails in page order: header, small text beside it, and each card's text lines. */
@@ -129,7 +137,7 @@ export const diffNativeTitleData = (scraped: ScrapedText): string[] => {
 
 /** Dev parity check run after each scrape: records differences on window.__nativeDataDiff. */
 export const checkNativeTitleData = (scraped: ScrapedText): void => {
-    const diff = diffNativeTitleData(scraped);
+    const diff = [...diffNativeTitleData(scraped), ...diffNativePayloadTop(scraped as Record<string, any>)];
     try {
         (window as unknown as { __nativeDataDiff?: string[] }).__nativeDataDiff = diff;
     } catch { /* not a browser */ }

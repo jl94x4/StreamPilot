@@ -3668,6 +3668,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 : (loading || musicItem || item.type === 'season' ? '' : t('media.noDescription')),
             directed: phoneDirectors.length ? `${t('mediaPlayerPage.directedBy')} ${phoneDirectors[0]}` : '',
             playLabel: actionPlayLabel,
+            dateFuture: !!phoneReleaseFuture,
+            play: canPlay ? { label: actionPlayLabel, disabled: !!(playing || playbackActive) } : null,
+            // The episode page draws no Start over button (the Watch button is its only play control there).
+            startOver: !!showStartFromBeginning && item.type !== 'episode',
+            picker: item.type === 'season' && seasonLabel ? String(seasonLabel) : (item.type === 'episode' && seasonKey ? String(item.title || '') : null),
             pills: item.type === 'season' ? [] : ratingPillTexts(toCombinedRatings(hubItem.ratings || item.ratings, settings.ratingSources), settings.ratingSources.tmdb ? tmdbScore : null, settings.ratingSources.tvdb ? tvdbScore : null),
             chips: [
                 ...(item.type === 'movie' || item.type === 'show' ? [{ key: `watchlist:${item.ratingKey}`, label: t('mediaPlayerPage.navWatchlist') }] : []),
