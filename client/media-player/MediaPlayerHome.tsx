@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { buildNativeHomePayload, nativeCardImage } from './nativeHomePayload';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
 import { isNativePhoneHomeSupported, nativePhoneHomeHide, nativePhoneHomeShow, onNativePhoneHomeOpen } from '../plex-client/nativePhoneHome';
+import { openNativePlayer } from '../plex-client/nativePlayer';
 import { nativeHomeOwner, nativeDetailsHandOverToHome, nativeHomeSetBlocked, nativeHomeSetShift, isNativeHomeSupported, nativeHomeExitApp, nativeExpectDetails, nativeHomeFocusRows, nativeHomeHide, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeHomeShow, HOME_SURFACE_EVENT, onNativeHomeEvent, setNativeHomeStageClear, nativeBillboardSet, nativeBillboardClear, NATIVE_HOME_FOCUS_EVENT, type NativeHomeEventData } from '../plex-client/nativeHome';
 import { Check, Film, Music, Search, Tv, Users } from 'lucide-react';
 import {
@@ -19,7 +20,7 @@ import {
     upgraderPosterGridStyle,
 } from './host';
 import { resolveLanImages } from './lanImage';
-import { PLAYER_WATCHLIST_EVENT, sameWatchlistEntry, type PlayerWatchlistChange, beginHomeRowPriority, endHomeRowPriority, fetchLiveTvOnNow, fetchMediaPlayerHome, fetchMediaPlayerHomeFull, fetchMediaPlayerHomeHero, fetchMediaPlayerHomeHeroRefresh, fetchMediaPlayerItem, fetchMediaPlayerLibrary, fetchMediaPlayerWatchlist, prefetchMediaPlayerItem, recordPopularSearch, searchMediaPlayer, setMediaPlayerWatched } from './api';
+import { PLAYER_WATCHLIST_EVENT, sameWatchlistEntry, type PlayerWatchlistChange, beginHomeRowPriority, endHomeRowPriority, fetchLiveTvOnNow, fetchMediaPlayerHome, fetchMediaPlayerHomeFull, fetchMediaPlayerHomeHero, fetchMediaPlayerHomeHeroRefresh, fetchMediaPlayerHomeTrailerStream, fetchMediaPlayerHomeTrailers, fetchMediaPlayerItem, fetchMediaPlayerLibrary, fetchMediaPlayerWatchlist, prefetchMediaPlayerItem, recordPopularSearch, searchMediaPlayer, setMediaPlayerWatched } from './api';
 import { whenRemoteQuiet } from '../shared/remoteActivity';
 import { isPhoneUi, isPlexDirectMode } from '../plex-client/config';
 import { PlayerPullToRefresh } from './PlayerPullToRefresh';
@@ -34,7 +35,7 @@ import {
 } from '../plex-client/useTvRemote';
 import { PLAYER_APP_BASE, PLAYER_HOME_LIVE_EVENT, PLAYER_SCROLL_ID, PLAYER_TV_HOME_READY_EVENT } from './paths';
 import { MediaPlayerHomeHero, type HomeHeroSlide } from './MediaPlayerHomeHero';
-import { PlayerPosterCard } from './PlayerPosterCard';
+import { PlayerPosterCard, phoneCaptionLines } from './PlayerPosterCard';
 import { PlayerRail, PlayerTvRowStack } from './PlayerRail';
 import { viewMoreShelfFromHub, type ViewMoreShelfSource } from './PlayerViewMoreCard';
 import {
@@ -218,6 +219,8 @@ type TvHomeRow = {
     showRemoveFromContinueWatching?: boolean;
     onViewAll?: () => void;
     viewMoreShelf?: ViewMoreShelfSource | null;
+    /** Native phone Home: a title and a line under each card. */
+    caption?: (item: PlayerItem) => { title: string; sub: string };
 };
 
 const posterButtonFromTarget = (target: EventTarget | null) => {
@@ -1074,6 +1077,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         return !hasRows;
     });
     const [watchlistItems, setWatchlistItems] = useState<PlayerItem[]>([]);
+    const [trailerItems, setTrailerItems] = useState<PlayerItem[]>([]);
     const [onNowItems, setOnNowItems] = useState<PlayerItem[]>([]);
     const [recentFillBySection, setRecentFillBySection] = useState<Record<string, PlayerItem[]>>({});
     const recentFillLoadedRef = useRef(new Set<string>());
@@ -1099,14 +1103,39 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     const nativePhoneOn = phoneHome && settings.nativePhoneUi && isNativePhoneHomeSupported();
     // TV Home is a stacked row that always uses onOpenItem. On Now cards must tune,
     // not open details (there is no library page for a live airing).
+    // A Trailers-row card plays its trailer in the app's own player (Plex hosts the stream; no YouTube).
+    const playingTrailerRef = useRef(false);
+    const playHomeTrailer = useCallback(async (item: PlayerItem) => {
+        const streamKey = item.trailer?.streamKey;
+        if (!streamKey || playingTrailerRef.current) return;
+        playingTrailerRef.current = true;
+        const root = document.documentElement;
+        try {
+            const { url } = await fetchMediaPlayerHomeTrailerStream(streamKey);
+            if (!url) return;
+            // Same flag the full player sets: the native rows, menu and billboard step aside while it is up.
+            root.dataset.nativePlayerOpen = '1';
+            await openNativePlayer({ url, title: item.title, autoplayNext: false });
+        } catch {
+            /* no stream: the card just does nothing */
+        } finally {
+            delete root.dataset.nativePlayerOpen;
+            playingTrailerRef.current = false;
+            window.setTimeout(() => restoreTvFocusWhenReady(), 120);
+        }
+    }, []);
     const openItemOrTune = useCallback((item: PlayerItem) => {
+        if (item.trailer) {
+            void playHomeTrailer(item);
+            return;
+        }
         if (item.type === 'liveAiring' || item.liveChannelId) {
             onPlay(item, { skipResume: true });
             return;
         }
         if (item.type === 'movie' || item.type === 'show' || item.type === 'episode') nativeExpectDetails();
         onOpenItem(item);
-    }, [onOpenItem, onPlay]);
+    }, [onOpenItem, onPlay, playHomeTrailer]);
 
     // Continue Watching: a tap on any playable item plays it (resuming if half-watched). Long-press
     // still offers Start over and the title page.
@@ -1762,6 +1791,35 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         return () => { cancelled = true; };
     }, [active, showWatchlistRail]);
 
+    // Trailers row (Plex Discover). Off = nothing is fetched. Loaded a moment after Home shows, never at startup.
+    const trailersOn = settings.homeTrailers !== 'off' && (isTvShell || nativePhoneOn);
+    useEffect(() => {
+        if (!trailersOn) {
+            setTrailerItems([]);
+            return undefined;
+        }
+        // Away on a title page: keep the row, so nothing below it moves.
+        if (!active) return undefined;
+        let cancelled = false;
+        const timer = window.setTimeout(() => {
+            fetchMediaPlayerHomeTrailers({
+                kind: settings.homeTrailers,
+                hideOwned: settings.homeTrailersHideOwned,
+                upcomingOnly: settings.homeTrailersUpcomingOnly,
+            })
+                .then((data) => {
+                    if (!cancelled) setTrailerItems(Array.isArray(data?.items) ? data.items : []);
+                })
+                .catch(() => {
+                    if (!cancelled) setTrailerItems([]);
+                });
+        }, 1500);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+        };
+    }, [active, trailersOn, settings.homeTrailers, settings.homeTrailersHideOwned, settings.homeTrailersUpcomingOnly]);
+
     // Add or remove from anywhere (the item menu, a title page): the row follows at once.
     useEffect(() => {
         if (!showWatchlistRail) return undefined;
@@ -1912,6 +1970,19 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     hubKey: '/library/onDeck',
                     items: cwItems,
                     title: t('mediaPlayerPage.continueWatching'),
+                }),
+            });
+        }
+        if (trailersOn && trailerItems.length) {
+            continueRows.push({
+                id: 'home.trailers',
+                title: t('mediaPlayerPage.homeTrailersTitle'),
+                items: trailerItems,
+                aspect: '16/9',
+                // The film or show under each picture, and its tagline (or the season) below that.
+                caption: (row: PlayerItem) => ({
+                    title: row.title || '',
+                    sub: row.trailer?.subtitle || '',
                 }),
             });
         }
@@ -2096,9 +2167,16 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             onNow: onNowRows,
             recents: rankedRecentRows,
         };
+        // Native phone Home: the name and "S1 • E1" / "rating • resolution" under each poster, like the web phone Home.
+        const phoneCaption = (item: PlayerItem) => {
+            if (item.heroCard) return { title: '', sub: '' };
+            const [title, sub] = phoneCaptionLines(item);
+            return { title: title || '', sub: sub || '' };
+        };
         return applyHomeRowOrder(['continueWatching', 'onNow', 'recents'], settings.homeRowOrder)
             .flatMap((id) => buckets[id] || [])
-            .filter((row) => row.items.length);
+            .filter((row) => row.items.length)
+            .map((row) => (nativePhoneOn && !isTvShell && !row.caption ? { ...row, caption: phoneCaption } : row));
     }, [
         home,
         isTvShell,
@@ -2119,6 +2197,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         showWatchlistRail,
         t,
         watchlistItems,
+        trailerItems,
+        trailersOn,
         onNowItems,
         settings.showOnNowHome,
         settings.homeRowOrder,

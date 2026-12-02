@@ -99,6 +99,8 @@ export const buildNativeHomePayload = (
                     backdrop: nativeAbsoluteUrl(playerItemBackdropUrl(item) || ''),
                     progress: isMusicPlayerItem(item) ? 0 : Math.round(progressPercent(item)) / 100,
                     watched: item.watched === true && !isMusicPlayerItem(item),
+                    // A trailer card gets a play badge over its picture.
+                    play: Boolean(item.trailer),
                     tick: item.type === 'episode' ? 'top-right' : tickPosition,
                     // Per-show spoiler hiding: a landscape episode still of an unwatched episode is drawn blurred.
                     spoiler: item.type === 'episode' && !item.heroCard

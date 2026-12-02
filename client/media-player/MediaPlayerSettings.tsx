@@ -1477,6 +1477,34 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                             checked={settings.showOnNowHome}
                             onChange={(checked) => updateSettings({ showOnNowHome: checked })}
                         />
+                        <TvChoiceRow
+                            title={t('mediaPlayerPage.homeTrailers')}
+                            description={t('mediaPlayerPage.homeTrailersHint')}
+                            value={settings.homeTrailers}
+                            options={[
+                                { value: 'off', label: t('mediaPlayerPage.homeTrailers_off') },
+                                { value: 'tv', label: t('mediaPlayerPage.homeTrailers_tv') },
+                                { value: 'movies', label: t('mediaPlayerPage.homeTrailers_movies') },
+                                { value: 'both', label: t('mediaPlayerPage.homeTrailers_both') },
+                            ]}
+                            onChange={(value) => updateSettings({ homeTrailers: value as typeof settings.homeTrailers })}
+                        />
+                        {settings.homeTrailers !== 'off' ? (
+                            <>
+                                <TvToggleRow
+                                    title={t('mediaPlayerPage.homeTrailersHideOwned')}
+                                    description={t('mediaPlayerPage.homeTrailersHideOwnedHint')}
+                                    checked={settings.homeTrailersHideOwned}
+                                    onChange={(checked) => updateSettings({ homeTrailersHideOwned: checked })}
+                                />
+                                <TvToggleRow
+                                    title={t('mediaPlayerPage.homeTrailersUpcomingOnly')}
+                                    description={t('mediaPlayerPage.homeTrailersUpcomingOnlyHint')}
+                                    checked={settings.homeTrailersUpcomingOnly}
+                                    onChange={(checked) => updateSettings({ homeTrailersUpcomingOnly: checked })}
+                                />
+                            </>
+                        ) : null}
                         <TvToggleRow
                             title={t('mediaPlayerPage.showBecauseYouWatched')}
                             description={t('mediaPlayerPage.showBecauseYouWatchedHint')}

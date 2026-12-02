@@ -1354,6 +1354,19 @@ export const fetchMediaPlayerWatchlist = (force = false) => {
     return watchlistCache;
 };
 
+/** Home Trailers row: Plex Discover trailer cards, already filtered by the user's settings. */
+export const fetchMediaPlayerHomeTrailers = (opts: { kind: string; hideOwned: boolean; upcomingOnly: boolean }) => {
+    const params = new URLSearchParams({ kind: opts.kind });
+    if (opts.hideOwned) params.set('hideOwned', '1');
+    if (opts.upcomingOnly) params.set('upcomingOnly', '1');
+    return apiFetch(`${PLAYER_API_ROOT}/home-trailers?${params}`) as Promise<{ items: PlayerItem[] }>;
+};
+
+/** The playable HLS address of one trailer ('' when it cannot be played). */
+export const fetchMediaPlayerHomeTrailerStream = (streamKey: string) => (
+    apiFetch(`${PLAYER_API_ROOT}/home-trailers/stream?key=${encodeURIComponent(streamKey)}`) as Promise<{ url: string }>
+);
+
 /** TV screensaver art pool for a chosen source (trending, popular, random, …). */
 export const fetchMediaPlayerScreensaver = (source: string) => (
     apiFetch(`${PLAYER_API_ROOT}/screensaver?source=${encodeURIComponent(source)}`) as Promise<{

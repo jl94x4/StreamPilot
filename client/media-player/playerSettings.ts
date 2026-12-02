@@ -38,6 +38,13 @@ export const isPlayerWatchedTickPosition = (value: unknown): value is PlayerWatc
     PLAYER_WATCHED_TICK_POSITIONS.includes(String(value || '') as PlayerWatchedTickPosition)
 );
 
+/** Home "Trailers" row: which trailers (Plex Discover) it shows. Off hides the whole feature. */
+export type PlayerHomeTrailers = 'off' | 'tv' | 'movies' | 'both';
+export const PLAYER_HOME_TRAILERS: PlayerHomeTrailers[] = ['off', 'tv', 'movies', 'both'];
+export const isPlayerHomeTrailers = (value: unknown): value is PlayerHomeTrailers => (
+    PLAYER_HOME_TRAILERS.includes(String(value || '') as PlayerHomeTrailers)
+);
+
 export type PlayerContinueWatchingLayout = 'poster' | 'title';
 
 export const PLAYER_CONTINUE_WATCHING_LAYOUTS: PlayerContinueWatchingLayout[] = ['poster', 'title'];
@@ -313,6 +320,7 @@ export type PlayerScreensaverSource =
     | 'recently_added'
     | 'most_watched'
     | 'unwatched'
+    | 'trailers'
     | 'random';
 
 export const PLAYER_SCREENSAVER_SOURCES: PlayerScreensaverSource[] = [
@@ -325,6 +333,7 @@ export const PLAYER_SCREENSAVER_SOURCES: PlayerScreensaverSource[] = [
     'recently_added',
     'most_watched',
     'unwatched',
+    'trailers',
     'random',
 ];
 
@@ -343,6 +352,7 @@ export const PLAYER_SCREENSAVER_SOURCE_LABEL_KEYS: Record<PlayerScreensaverSourc
     recently_added: 'mediaPlayerPage.screensaverSourceRecentlyAdded',
     most_watched: 'mediaPlayerPage.screensaverSourceMostWatched',
     unwatched: 'mediaPlayerPage.screensaverSourceUnwatched',
+    trailers: 'mediaPlayerPage.screensaverSourceTrailers',
     random: 'mediaPlayerPage.screensaverSourceRandom',
 };
 
@@ -626,6 +636,12 @@ export type PlayerSettings = {
     showWatchlist: boolean;
     /** Home rail of what's on Live TV right now. Off until a DVR exists and the user turns it on. */
     showOnNowHome: boolean;
+    /** Home row of trailers from Plex Discover, under Continue Watching. */
+    homeTrailers: PlayerHomeTrailers;
+    /** Trailers row: leave out titles that are already in a connected library. */
+    homeTrailersHideOwned: boolean;
+    /** Trailers row: only titles that release after today. */
+    homeTrailersUpcomingOnly: boolean;
     defaultQualityId: string;
     /** Quality away from home / on mobile data. '' = same as home. Direct app only. */
     remoteQualityId: string;
@@ -1119,6 +1135,9 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
     showBecauseYouWatched: true,
     showWatchlist: true,
     showOnNowHome: false,
+    homeTrailers: 'off',
+    homeTrailersHideOwned: false,
+    homeTrailersUpcomingOnly: false,
     defaultQualityId: 'auto',
     remoteQualityId: '',
     audioLanguage: '',
@@ -1253,6 +1272,9 @@ export const normalizePlayerSettings = (raw: Partial<PlayerSettings> | Record<st
         showBecauseYouWatched: raw?.showBecauseYouWatched !== false,
         showWatchlist: raw?.showWatchlist !== false,
         showOnNowHome: raw?.showOnNowHome === true,
+        homeTrailers: isPlayerHomeTrailers(raw?.homeTrailers) ? raw.homeTrailers : 'off',
+        homeTrailersHideOwned: raw?.homeTrailersHideOwned === true,
+        homeTrailersUpcomingOnly: raw?.homeTrailersUpcomingOnly === true,
         defaultQualityId: QUALITY_IDS.has(quality) ? quality : 'auto',
         remoteQualityId: QUALITY_IDS.has(String(raw?.remoteQualityId || '')) ? String(raw?.remoteQualityId) : '',
         audioLanguage: /^[a-z]{2}(?:-[a-z]{2})?$/.test(audioLanguage) ? audioLanguage : '',
@@ -1401,6 +1423,9 @@ export const playerSettingsEqual = (a: PlayerSettings, b: PlayerSettings) => (
     && a.showBecauseYouWatched === b.showBecauseYouWatched
     && a.showWatchlist === b.showWatchlist
     && a.showOnNowHome === b.showOnNowHome
+    && a.homeTrailers === b.homeTrailers
+    && a.homeTrailersHideOwned === b.homeTrailersHideOwned
+    && a.homeTrailersUpcomingOnly === b.homeTrailersUpcomingOnly
     && a.defaultQualityId === b.defaultQualityId
     && a.remoteQualityId === b.remoteQualityId
     && a.audioLanguage === b.audioLanguage

@@ -176,6 +176,7 @@ public class NativePhoneHomePlugin extends Plugin {
         String sub = "";
         boolean watched;
         boolean spoiler;
+        boolean play;
         String tick = "";
     }
 
@@ -214,6 +215,7 @@ public class NativePhoneHomePlugin extends Plugin {
                     it.sub = c.optString("sub");
                     it.watched = c.optBoolean("watched", false);
                     it.spoiler = c.optBoolean("spoiler", false);
+                    it.play = c.optBoolean("play", false);
                     it.tick = c.optString("tick", "");
                     row.items.add(it);
                 }
@@ -388,6 +390,7 @@ public class NativePhoneHomePlugin extends Plugin {
             private final ImageView image;
             private final View bar;
             private final TextView label;
+            private final View playBadge;
             private final TextView title;
             private final TextView sub;
             private boolean circle;
@@ -408,6 +411,28 @@ public class NativePhoneHomePlugin extends Plugin {
                 label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                 label.setTypeface(Typeface.DEFAULT_BOLD);
                 frame.addView(label, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+                // Trailer cards: a dark round badge with a white play triangle, centred on the picture.
+                playBadge = new View(context) {
+                    private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    private final android.graphics.Path tri = new android.graphics.Path();
+
+                    @Override
+                    protected void onDraw(android.graphics.Canvas c) {
+                        float w = getWidth();
+                        float h = getHeight();
+                        paint.setColor(0x99000000);
+                        c.drawCircle(w / 2f, h / 2f, Math.min(w, h) / 2f, paint);
+                        paint.setColor(Color.WHITE);
+                        tri.reset();
+                        tri.moveTo(w * 0.40f, h * 0.30f);
+                        tri.lineTo(w * 0.40f, h * 0.70f);
+                        tri.lineTo(w * 0.72f, h * 0.50f);
+                        tri.close();
+                        c.drawPath(tri, paint);
+                    }
+                };
+                playBadge.setVisibility(View.GONE);
+                frame.addView(playBadge, new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER));
                 frame.setClipToOutline(true);
                 frame.setOutlineProvider(new ViewOutlineProvider() {
                     @Override
@@ -462,7 +487,8 @@ public class NativePhoneHomePlugin extends Plugin {
                 android.widget.LinearLayout.LayoutParams fl = (android.widget.LinearLayout.LayoutParams) frame.getLayoutParams();
                 fl.height = h;
                 frame.setLayoutParams(fl);
-                title.setVisibility(captions && !item.viewMore ? View.VISIBLE : View.GONE);
+                playBadge.setVisibility(item.play && !item.viewMore ? View.VISIBLE : View.GONE);
+                title.setVisibility(captions && !item.viewMore && !item.title.isEmpty() ? View.VISIBLE : View.GONE);
                 sub.setVisibility(captions && !item.viewMore && !item.sub.isEmpty() ? View.VISIBLE : View.GONE);
                 title.setText(item.title);
                 sub.setText(item.sub);

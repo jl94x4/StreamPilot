@@ -39,7 +39,7 @@ const LONG_PRESS_MS = 700;
 const LONG_PRESS_MOVE_PX = 12;
 
 /** Phone caption, as Plex mobile writes it: [name, "S1 • E1" | "rating • resolution" | year]. */
-const phoneCaptionLines = (item: PlayerItem): [string, string] => {
+export const phoneCaptionLines = (item: PlayerItem): [string, string] => {
     if (item.type === 'episode') {
         const show = String(item.showTitle || '').trim();
         const season = Number(item.parentIndex);

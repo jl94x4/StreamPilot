@@ -102,6 +102,18 @@ export type PlayerItem = {
     cardAspect?: '2/3' | 'square' | '16/9';
     /** Home row uses the title background with a year or season count caption. */
     heroCard?: boolean;
+    /** A Plex Discover trailer card on Home (Trailers row): what to play and what it belongs to. */
+    trailer?: {
+        /** Part path of the HLS stream on Plex Discover. */
+        streamKey: string;
+        /** The film or show the trailer is for, plex://movie/<id> or plex://show/<id>. */
+        guid: string;
+        kind: 'movie' | 'show';
+        /** yyyy-mm-dd, '' when unknown. */
+        releaseDate: string;
+        /** One line under the title (tagline, or the season for a show). */
+        subtitle: string;
+    } | null;
     /** Plex coverArt, the designed 16:9 hero Replex uses. */
     heroArt?: string | null;
     /** Plex Square Art for the title, when it has one (phone cover background). */
