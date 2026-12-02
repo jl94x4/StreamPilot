@@ -1351,7 +1351,9 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     // Native draws this page from data when it has this screen's geometry: start without art so the hidden web page never loads it.
     const webless = useWeblessState(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && nativeDataEnabled() && hasNativeProfile());
     // Native phone title page (beta): movies for now; the web page below keeps running and feeds it.
-    useNativePhoneDetails(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && (item?.type === 'movie' || item?.type === 'show' || item?.type === 'episode' || item?.type === 'season'), item?.ratingKey);
+    const nativeTitleType = item?.type === 'movie' || item?.type === 'show' || item?.type === 'episode' || item?.type === 'season';
+    const nativeTitleOn = phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported();
+    useNativePhoneDetails(nativeTitleOn && nativeTitleType, item?.ratingKey, nativeTitleOn && !item);
     // The page started without art on the promise of a native page; if this item is not one native draws, give the art back.
     useEffect(() => {
         if (item && !(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && (item.type === 'movie' || item.type === 'show' || item.type === 'episode' || item.type === 'season'))) setWebless(false);

@@ -2,7 +2,7 @@ import { buildNativePayload, captureNativeProfile, hasNativeProfile } from './na
 import { isWebless, setWebless } from './nativeWebless';
 import { flowify, nativeDataEnabled, nativeFlowEnabled } from './nativeFlow';
 import { checkNativeTitleData } from './nativeTitleData';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { readPlayerSettings } from './playerSettings';
 import { PLAYER_SCROLL_ID } from './paths';
 import { nativePhoneDetailsHide, nativePhoneDetailsShow, onNativePhoneDetailsAction } from '../plex-client/nativePhoneDetails';
@@ -373,7 +373,13 @@ const directActionKind = (id: string): NativeDetailActionKind | null => {
  * Phone title page drawn natively (NativePhoneDetailsPlugin). The web page keeps running underneath: this reads what
  * it rendered, sends it over, and turns native taps into clicks on the page's own buttons.
  */
-export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void => {
+export const useNativePhoneDetails = (enabled: boolean, signal: unknown, pending = false): void => {
+    // Quiet the web page before the first paint (a layout effect), and while the item is still loading, so it never flashes before native is up.
+    useLayoutEffect(() => {
+        if (!pending && !enabled) return undefined;
+        setWebPageQuiet(true);
+        return () => setWebPageQuiet(false);
+    }, [pending, enabled]);
     const lastRef = useRef('');
     const lastSigRef = useRef('');
     const shownRef = useRef(false);
@@ -428,7 +434,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             // Compare with positions rounded to 4px: sub-pixel layout wobble must not rebuild the native page.
             const sig = built ? json : JSON.stringify(page, (_k, v) => (typeof v === 'number' ? Math.round(v / 4) * 4 : v));
             if (sig === lastSigRef.current && shownRef.current) return;
-            if (!shownRef.current) {
+            if (!shownRef.current && !built) {
                 // First show: wait until what the page rendered stops changing, so native opens once with the full page
                 // instead of an early partial one that is then rebuilt (that read as the page loading twice).
                 const now = Date.now();
