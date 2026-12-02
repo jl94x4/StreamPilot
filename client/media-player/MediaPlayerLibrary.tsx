@@ -34,6 +34,7 @@ import { keepCurrentContinueItems, readLibraryBrowseState, readLibraryHomeCache,
 import { PLAYER_HOME_LIVE_EVENT, PLAYER_SCROLL_ID } from './paths';
 import { PlayerLibraryFilterSheet, type LibraryFilterGroup, type LibraryFilterToggle } from './PlayerLibraryFilterSheet';
 import { PlayerPosterCard } from './PlayerPosterCard';
+import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
 import { PlayerStudioTiles, PlayerStudioTilesSkeleton } from './PlayerStudioTiles';
 import { studioTileKey } from './nativeStudiosPayload';
 import { PlayerRail } from './PlayerRail';
@@ -1587,6 +1588,15 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         onOpenItem: tab === 'collections' ? (item) => onOpenCollection(sectionKey, item) : onOpenItem,
     });
 
+    // Long press on a native grid cell: the same item menu a web poster opens, hosted once here.
+    const [phoneMenu, setPhoneMenu] = useState<{ item: PlayerItem; seq: number } | null>(null);
+    const phoneMenuRef = useRef<PlayerItemMenuHandle | null>(null);
+    useEffect(() => {
+        if (!phoneMenu) return undefined;
+        const id = window.setTimeout(() => phoneMenuRef.current?.openAt(), 0);
+        return () => window.clearTimeout(id);
+    }, [phoneMenu]);
+
     // Phone Library browse grid drawn natively (beta setting); the page keeps its own copy for paging and actions.
     useNativePhoneBrowseGrid({
         enabled: !tvShell && phoneGrid && settings.nativePhoneUi && isNativePhoneHomeSupported(),
@@ -1598,6 +1608,10 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         subtitle: (item) => [item.year ? String(item.year) : '', sortCaptionNote(sort, item, t) || ''].filter(Boolean).join(' · '),
         resetKey: `${sectionKey}:${sort}`,
         onOpenItem,
+        onLongPress: (item) => {
+            if (item.type === 'collection' || item.type === 'artist' || item.type === 'album' || item.type === 'playlist' || item.type === 'person') return;
+            setPhoneMenu((prev) => ({ item, seq: (prev?.seq || 0) + 1 }));
+        },
     });
 
     if (tvShell && tab === 'home') {
@@ -1628,6 +1642,17 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
 
     return (
         <div className="flex flex-col gap-5 pb-8" data-tv-library="1" data-tv-library-pinned={tvShell ? '1' : undefined}>
+            {phoneMenu ? (
+                <PlayerItemMenu
+                    key={phoneMenu.seq}
+                    ref={phoneMenuRef}
+                    hideTrigger
+                    item={phoneMenu.item}
+                    onOpenItem={onOpenItem}
+                    onPlay={onPlay}
+                    {...menuProps}
+                />
+            ) : null}
             {tvShell ? (
                 <div className="player-library-sticky flex flex-col gap-5" data-tv-sticky-header="1">
                     {libraryChrome}

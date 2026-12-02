@@ -105,6 +105,13 @@ public class NativePhoneHomePlugin extends Plugin {
                         }
 
                         @Override
+                        public void onLongPress(String key) {
+                            JSObject data = new JSObject();
+                            data.put("key", key);
+                            notifyListeners("gridLongPress", data);
+                        }
+
+                        @Override
                         public void onNearEnd() {
                             notifyListeners("gridEnd", new JSObject());
                         }

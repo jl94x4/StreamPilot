@@ -4,7 +4,7 @@ type PhoneHomePlugin = {
     hide: () => Promise<void>;
     showGrid: (opts: { items: string; top: number; right: number; collapse: number; reset: boolean }) => Promise<void>;
     hideGrid: () => Promise<void>;
-    addListener: (event: 'open' | 'longPress' | 'gridOpen' | 'gridEnd' | 'gridScroll', cb: (data: { rowId?: string; key?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
+    addListener: (event: 'open' | 'longPress' | 'gridOpen' | 'gridLongPress' | 'gridEnd' | 'gridScroll', cb: (data: { rowId?: string; key?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
 };
 
 // Wrapped in an object: a Capacitor plugin proxy must never be returned from a promise (JS would call .then on it).
@@ -81,7 +81,7 @@ export const nativePhoneGridHide = async (): Promise<void> => {
     }
 };
 
-export const onNativePhoneGridEvent = (event: 'gridOpen' | 'gridEnd' | 'gridScroll', cb: (data: { key?: string }) => void): (() => void) => {
+export const onNativePhoneGridEvent = (event: 'gridOpen' | 'gridLongPress' | 'gridEnd' | 'gridScroll', cb: (data: { key?: string }) => void): (() => void) => {
     let removed = false;
     let handle: { remove: () => Promise<void> } | null = null;
     void load().then(async ({ plugin }) => {

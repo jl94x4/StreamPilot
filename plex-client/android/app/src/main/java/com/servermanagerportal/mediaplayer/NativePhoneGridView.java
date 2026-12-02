@@ -29,6 +29,7 @@ final class NativePhoneGridView extends FrameLayout {
 
     interface Listener {
         void onOpen(String key);
+        void onLongPress(String key);
         void onNearEnd();
         /** How far the grid has scrolled (px, capped at the collapse distance): the page's header slides away by the same amount. */
         void onScrollOffset(int px);
@@ -254,6 +255,11 @@ final class NativePhoneGridView extends FrameLayout {
             bar.setLayoutParams(bl);
             bar.setVisibility(item.progress > 0.01f ? View.VISIBLE : View.GONE);
             setOnClickListener(v -> listener.onOpen(item.key));
+            setOnLongClickListener(v -> {
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                listener.onLongPress(item.key);
+                return true;
+            });
         }
     }
 }

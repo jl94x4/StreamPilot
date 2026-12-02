@@ -18,6 +18,8 @@ type Options = {
     /** Changes when a different library / sort starts: the grid goes back to the top. */
     resetKey: string;
     onOpenItem: (item: PlayerItem) => void;
+    /** Long press on a native cell: the page opens its item menu (the native grid has no web posters in front of it). */
+    onLongPress?: (item: PlayerItem) => void;
 };
 
 const GRID = '[data-tv-browse-grid="1"]';
@@ -74,11 +76,11 @@ const slideHeader = (cssPx: number) => {
  * Phone Library browse grid drawn natively (NativePhoneGridView) below the page's header. The page keeps its own
  * hidden copy and still does the paging: the native grid only reports that the end is near.
  */
-export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, items, square, subtitle, resetKey, onOpenItem }: Options): boolean => {
+export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, items, square, subtitle, resetKey, onOpenItem, onLongPress }: Options): boolean => {
     const [navOpen, setNavOpen] = useState(false);
     useEffect(() => {
         if (!enabled) return undefined;
-        const read = () => setNavOpen(Boolean(document.querySelector('.player-phone-nav-panel')));
+        const read = () => setNavOpen(Boolean(document.querySelector('.player-phone-nav-panel, [data-tv-item-menu="1"], [role="dialog"]')));
         const observer = new MutationObserver(read);
         observer.observe(document.body, { childList: true, subtree: true });
         read();
@@ -89,6 +91,8 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
     itemsRef.current = items;
     const openRef = useRef(onOpenItem);
     openRef.current = onOpenItem;
+    const longRef = useRef(onLongPress);
+    longRef.current = onLongPress;
     const subRef = useRef(subtitle);
     subRef.current = subtitle;
     const lastKeyRef = useRef('');
@@ -156,6 +160,10 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
             const item = itemsRef.current.find((candidate) => String(candidate.ratingKey || '') === data.key);
             if (item) openRef.current(item);
         });
+        const offLong = onNativePhoneGridEvent('gridLongPress', (data) => {
+            const item = itemsRef.current.find((candidate) => String(candidate.ratingKey || '') === data.key);
+            if (item) longRef.current?.(item);
+        });
         const offEnd = onNativePhoneGridEvent('gridEnd', () => {
             window.dispatchEvent(new CustomEvent('smp-browse-need-more'));
         });
@@ -164,6 +172,7 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
         });
         return () => {
             offOpen();
+            offLong();
             offEnd();
             offScroll();
             slideHeader(0);
