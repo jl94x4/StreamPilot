@@ -1818,6 +1818,9 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     const [trailerVisit, setTrailerVisit] = useState(0);
     const trailerHomePathRef = useRef('');
     const trailerLeftRef = useRef(false);
+    const trailerActiveRef = useRef(active);
+    const trailerPendingRef = useRef<PlayerItem[] | null>(null);
+    useEffect(() => { trailerActiveRef.current = active; }, [active]);
     useEffect(() => {
         const here = window.location.pathname;
         if (active) {
@@ -1828,6 +1831,12 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             trailerHomePathRef.current = here;
         } else if (trailerHomePathRef.current && here !== trailerHomePathRef.current) {
             trailerLeftRef.current = true;
+            // Really left Home (not just the side menu): the waiting shuffle goes in now, out of sight.
+            if (trailerPendingRef.current) {
+                const pending = trailerPendingRef.current;
+                trailerPendingRef.current = null;
+                setTrailerItems(pending);
+            }
         }
     }, [active]);
     useEffect(() => {
@@ -1847,11 +1856,17 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     if (cancelled) return;
                     const next = Array.isArray(data?.items) ? data.items : [];
                     // Same trailers as before: keep the very same array, so the native row is not rebuilt and focus stays put.
-                    setTrailerItems((prev) => (
-                        prev.length === next.length && prev.every((row, index) => row.ratingKey === next[index].ratingKey)
-                            ? prev
-                            : next
-                    ));
+                    // A new shuffle never replaces a row you are looking at (it jumped mid-scroll): while Home is
+                    // showing it waits, and is swapped in as you leave, so it is already new when you come back.
+                    setTrailerItems((prev) => {
+                        if (prev.length === next.length && prev.every((row, index) => row.ratingKey === next[index].ratingKey)) return prev;
+                        if (prev.length && trailerActiveRef.current) {
+                            trailerPendingRef.current = next;
+                            return prev;
+                        }
+                        trailerPendingRef.current = null;
+                        return next;
+                    });
                 })
                 .catch(() => {
                     if (!cancelled) setTrailerItems([]);
