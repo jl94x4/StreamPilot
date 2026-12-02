@@ -1492,6 +1492,16 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                         />
                         {settings.homeTrailers !== 'off' ? (
                             <>
+                                <TvChoiceRow
+                                    title={t('mediaPlayerPage.homeTrailersArt')}
+                                    description={t('mediaPlayerPage.homeTrailersArtHint')}
+                                    value={settings.homeTrailersArt}
+                                    options={[
+                                        { value: 'tmdb', label: t('mediaPlayerPage.homeTrailersArt_tmdb') },
+                                        { value: 'plex', label: t('mediaPlayerPage.homeTrailersArt_plex') },
+                                    ]}
+                                    onChange={(value) => updateSettings({ homeTrailersArt: value === 'plex' ? 'plex' : 'tmdb' })}
+                                />
                                 {PLAYER_HOME_TRAILER_SOURCES.map((source) => (
                                     <TvToggleRow
                                         key={source}

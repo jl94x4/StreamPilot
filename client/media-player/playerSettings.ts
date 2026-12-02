@@ -47,6 +47,9 @@ export const isPlayerHomeTrailers = (value: unknown): value is PlayerHomeTrailer
 
 /** Where the Trailers row draws from: Plex Discover trailer lists. */
 export type PlayerHomeTrailerSource = 'trending' | 'new' | 'blockbuster' | 'watchlist' | 'soon';
+/** Trailers row pictures: TMDB's (titled covers, HD backgrounds) first, or Plex's own only. */
+export type PlayerHomeTrailersArt = 'tmdb' | 'plex';
+export const PLAYER_HOME_TRAILERS_ART: PlayerHomeTrailersArt[] = ['tmdb', 'plex'];
 export const PLAYER_HOME_TRAILER_SOURCES: PlayerHomeTrailerSource[] = ['trending', 'new', 'blockbuster', 'watchlist', 'soon'];
 export const DEFAULT_HOME_TRAILER_SOURCES: PlayerHomeTrailerSource[] = ['trending', 'new', 'blockbuster'];
 
@@ -645,6 +648,7 @@ export type PlayerSettings = {
     homeTrailers: PlayerHomeTrailers;
     /** Trailers row: leave out titles that are already in a connected library. */
     homeTrailersHideOwned: boolean;
+    homeTrailersArt: PlayerHomeTrailersArt;
     /** Trailers row: which Plex trailer lists feed it (mixed, shuffled each visit). */
     homeTrailersSources: PlayerHomeTrailerSource[];
     /** Trailers row: only titles that release after today. */
@@ -1144,6 +1148,7 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
     showOnNowHome: false,
     homeTrailers: 'off',
     homeTrailersHideOwned: false,
+    homeTrailersArt: 'tmdb',
     homeTrailersSources: DEFAULT_HOME_TRAILER_SOURCES,
     homeTrailersUpcomingOnly: false,
     defaultQualityId: 'auto',
@@ -1282,6 +1287,7 @@ export const normalizePlayerSettings = (raw: Partial<PlayerSettings> | Record<st
         showOnNowHome: raw?.showOnNowHome === true,
         homeTrailers: isPlayerHomeTrailers(raw?.homeTrailers) ? raw.homeTrailers : 'off',
         homeTrailersHideOwned: raw?.homeTrailersHideOwned === true,
+        homeTrailersArt: raw?.homeTrailersArt === 'plex' ? 'plex' : 'tmdb',
         homeTrailersSources: (() => {
             const list = (Array.isArray(raw?.homeTrailersSources) ? raw.homeTrailersSources : [])
                 .filter((value: unknown): value is PlayerHomeTrailerSource => PLAYER_HOME_TRAILER_SOURCES.includes(value as PlayerHomeTrailerSource));
@@ -1438,6 +1444,7 @@ export const playerSettingsEqual = (a: PlayerSettings, b: PlayerSettings) => (
     && a.showOnNowHome === b.showOnNowHome
     && a.homeTrailers === b.homeTrailers
     && a.homeTrailersHideOwned === b.homeTrailersHideOwned
+    && a.homeTrailersArt === b.homeTrailersArt
     && a.homeTrailersSources.join() === b.homeTrailersSources.join()
     && a.homeTrailersUpcomingOnly === b.homeTrailersUpcomingOnly
     && a.defaultQualityId === b.defaultQualityId

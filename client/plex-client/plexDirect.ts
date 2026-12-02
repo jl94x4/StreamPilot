@@ -6198,7 +6198,7 @@ const trailerOwnedOnServer = async (card: TrailerCard, server: PlexServer) => {
     return owned;
 };
 
-const trailerDetailCache = new Map<string, { logo: string; summary: string; cover: string; service: string }>();
+const trailerDetailCache = new Map<string, { logo: string; summary: string; cover: string; service: string; art: string; tmdbCover: string; tmdbArt: string; tagline: string; directors: string[]; cast: string[] }>();
 
 /**
  * Description, clear logo and cover for a trailer card. Plex first (the film's own Discover record);
@@ -6207,7 +6207,7 @@ const trailerDetailCache = new Map<string, { logo: string; summary: string; cove
 const enrichTrailerCard = async (card: TrailerCard, token: string) => {
     let detail = trailerDetailCache.get(card.guid);
     if (!detail) {
-        detail = { logo: card.logo, summary: card.summary, cover: card.cover, service: '' };
+        detail = { logo: card.logo, summary: card.summary, cover: card.cover, service: '', art: '', tmdbCover: '', tmdbArt: '', tagline: String(card.subtitle || '').trim(), directors: [], cast: [] };
         const id = card.guid.split('/').pop() || '';
         // Plex knows which streaming service has it (in this country). Named plainly, ad tiers folded in.
         if (/^[\w]+$/.test(id)) {
@@ -6220,13 +6220,17 @@ const enrichTrailerCard = async (card: TrailerCard, token: string) => {
         }
         const tmdbKey = readTmdbApiKey();
         const knowsTmdb = card.guids.some((g) => g.startsWith('tmdb://'));
-        if ((!detail.logo || !detail.summary || !detail.cover || (tmdbKey && !knowsTmdb)) && /^[\w]+$/.test(id)) {
+        if (/^[\w]+$/.test(id)) {
             const data = await plexFetch(`${DISCOVER_BASE}/library/metadata/${id}?includeGuids=1`, token).catch(() => null);
             const meta = asList<PlexMeta>(containerOf(data).Metadata)[0];
             if (meta) {
                 detail.logo = detail.logo || String(clearLogo(meta) || '').trim();
                 detail.summary = String(meta.summary || '').replace(/\s+/g, ' ').trim() || detail.summary;
                 detail.cover = detail.cover || coverArtUrl(meta);
+                // Same people lines as a title on the server: the director(s) and the first cast.
+                detail.directors = asList<PlexMeta>(meta.Director).map((row) => String(row.tag || '').trim()).filter(Boolean).slice(0, 2);
+                detail.cast = asList<PlexMeta>(meta.Role).map((row) => String(row.tag || '').trim()).filter(Boolean).slice(0, 6);
+                detail.tagline = String(meta.tagline || '').trim() || detail.tagline;
                 for (const row of asList<PlexMeta>(meta.Guid)) {
                     const gid = String(row.id || row.tag || '');
                     if (gid.startsWith('tmdb://') && !card.guids.includes(gid)) card.guids.push(gid);
@@ -6238,17 +6242,30 @@ const enrichTrailerCard = async (card: TrailerCard, token: string) => {
         if (key && tmdbId) {
             const path = card.kind === 'movie' ? 'movie' : 'tv';
             const res = await fetch(
-                `https://api.themoviedb.org/3/${path}/${tmdbId}?api_key=${encodeURIComponent(key)}&append_to_response=images&include_image_language=en,null`,
+                `https://api.themoviedb.org/3/${path}/${tmdbId}?api_key=${encodeURIComponent(key)}&append_to_response=images,credits&include_image_language=en,null`,
             ).catch(() => null);
             const json: any = res && res.ok ? await res.json().catch(() => null) : null;
             if (json) {
                 if (!detail.summary) detail.summary = String(json.overview || '').trim();
+                // TMDB's one-liner ("The All-Star returns.") is the one people know; Plex's is the fallback.
+                if (String(json.tagline || '').trim()) detail.tagline = String(json.tagline).trim();
+                if (!detail.directors.length) {
+                    detail.directors = card.kind === 'movie'
+                        ? asList<PlexMeta>(json.credits?.crew).filter((row) => row.job === 'Director').map((row) => String(row.name || '')).filter(Boolean).slice(0, 2)
+                        : asList<PlexMeta>(json.created_by).map((row) => String(row.name || '')).filter(Boolean).slice(0, 2);
+                }
+                if (!detail.cast.length) detail.cast = asList<PlexMeta>(json.credits?.cast).map((row) => String(row.name || '')).filter(Boolean).slice(0, 6);
                 // Plex's cover is sometimes a plain still. TMDB tags artwork that carries the title as English:
                 // when there is a wide one, it makes the card read like a poster.
                 const titled = asList<PlexMeta>(json.images?.backdrops)
                     .filter((row) => String(row.iso_639_1 || '') === 'en' && Number(row.width) >= 1280 && Number(row.width) / Math.max(1, Number(row.height)) >= 1.7)
                     .sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0))[0];
-                if (titled?.file_path) detail.cover = `https://image.tmdb.org/t/p/w1280${titled.file_path}`;
+                // The big background: TMDB's textless backdrop, full HD or better (Plex's is often a small crop).
+                const wide = asList<PlexMeta>(json.images?.backdrops)
+                    .filter((row) => !row.iso_639_1 && Number(row.width) >= 1920 && Number(row.width) / Math.max(1, Number(row.height)) >= 1.7)
+                    .sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0))[0];
+                if (wide?.file_path) detail.tmdbArt = `https://image.tmdb.org/t/p/w1920${wide.file_path}`;
+                if (titled?.file_path) detail.tmdbCover = `https://image.tmdb.org/t/p/w1280${titled.file_path}`;
                 const logoPath = asList<PlexMeta>(json.images?.logos)[0]?.file_path;
                 if (!detail.logo && logoPath) detail.logo = `https://image.tmdb.org/t/p/w500${logoPath}`;
             }
@@ -6294,6 +6311,8 @@ const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomi
         cards = scan.filter((_, index) => !owned[index]);
     }
     const row = cards.slice(0, TRAILER_MAX_ROW);
+    // Settings: TMDB artwork first (default), or Plex's own only.
+    const tmdbArt = readPlayerSettings().homeTrailersArt !== 'plex';
     const cinemaSince = new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10);
     const token = accountToken() || readOwnerToken() || '';
     const details = await mapPool(row, 4, (card) => enrichTrailerCard(card, token).catch(() => null));
@@ -6306,10 +6325,13 @@ const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomi
         plexGuid: card.guid,
         discoverRatingKey: card.guid.split('/').pop() || null,
         summary: details[index]?.summary || card.summary,
+        tagline: details[index]?.tagline || '',
+        directors: details[index]?.directors || [],
+        cast: (details[index]?.cast || []).map((name, i) => ({ id: `${card.clipKey}:${i}`, name, role: '' })),
         // Plex's designed 16:9 cover for the card, like the heroes row; the background is the fallback.
-        thumb: details[index]?.cover || card.cover || card.art,
-        art: card.art || details[index]?.cover || '',
-        heroArt: details[index]?.cover || card.cover || null,
+        thumb: (tmdbArt && details[index]?.tmdbCover) || details[index]?.cover || card.cover || (tmdbArt && details[index]?.tmdbArt) || card.art,
+        art: (tmdbArt && details[index]?.tmdbArt) || card.art || details[index]?.cover || '',
+        heroArt: (tmdbArt && details[index]?.tmdbCover) || details[index]?.cover || card.cover || null,
         logo: details[index]?.logo || card.logo || null,
         cardAspect: '16/9' as const,
         trailer: {
