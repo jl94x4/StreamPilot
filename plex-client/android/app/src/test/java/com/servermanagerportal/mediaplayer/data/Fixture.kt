@@ -24,9 +24,13 @@ class Fixture(name: String) {
         (0 until a.length()).associate { a.getJSONObject(it).getString("url") to a.getJSONObject(it).getString("body") }
     }
 
+    private val ids: List<String> = json.optJSONArray("enabledIds")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+
     val state = object : PlexState {
         override fun clientId() = "fixture"
-        override fun enabledServers() = servers
+        override fun enabledServers() = enabledOf(servers, ids)
+        override fun allServers() = servers
+        override fun enabledIds() = ids
     }
 
     /** Replays the recorded responses; a request the JS client never made fails the test. */

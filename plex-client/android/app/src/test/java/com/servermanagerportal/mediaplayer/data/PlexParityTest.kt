@@ -10,6 +10,16 @@ class PlexParityTest {
         check("libraries differ from the JS client", Fixture.same(actual, f.expected))
     }
 
+    @Test fun servers() {
+        val f = Fixture("servers")
+        check("servers differ from the JS client", Fixture.same(PlexClient(f.state, f.transport).servers(), f.expected))
+    }
+
+    @Test fun serversStatus() {
+        val f = Fixture("servers_status")
+        check("servers/status differ from the JS client", Fixture.same(PlexClient(f.state, f.transport).serversStatus(), f.expected))
+    }
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)

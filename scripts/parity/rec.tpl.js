@@ -2,6 +2,7 @@
   const ROUTE = '__ROUTE__';
   const raw = localStorage.getItem('plexClient.plexServers') || '';
   const list = (() => { try { return JSON.parse(raw).servers || []; } catch { return []; } })();
+  const enabledIds = (() => { try { return JSON.parse(raw).enabledIds || []; } catch { return []; } })();
   const tokens = list.map((s) => s.accessToken).filter(Boolean);
   const mask = (t) => tokens.reduce((acc, tok) => acc.split(tok).join('TOKEN'), String(t));
   const log = [];
@@ -20,6 +21,7 @@
   window.fetch = orig;
   return JSON.stringify({
     route: ROUTE,
+    enabledIds,
     servers: list.map((s) => ({ id: s.id, name: s.name, uri: s.uri, local: s.local })),
     requests: log.filter((r) => /^https?:/.test(r.url)),
     result: JSON.parse(mask(JSON.stringify(result === undefined ? null : result))),

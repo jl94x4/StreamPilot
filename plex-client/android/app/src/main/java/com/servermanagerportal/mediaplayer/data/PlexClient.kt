@@ -10,6 +10,21 @@ interface PlexState {
 
     /** Enabled servers in order (the first is the primary). */
     fun enabledServers(): List<PlexServer>
+
+    /** Every saved server, enabled or not. */
+    fun allServers(): List<PlexServer> = enabledServers()
+
+    /** Ids the user switched on; empty means all. */
+    fun enabledIds(): List<String> = emptyList()
+
+    fun setEnabledIds(ids: List<String>) {}
+}
+
+/** `enabledServers()` in plexDirect.ts: the picked servers, or all of them when none match. */
+fun enabledOf(all: List<PlexServer>, enabledIds: List<String>): List<PlexServer> {
+    if (enabledIds.isEmpty()) return all
+    val picked = all.filter { it.id in enabledIds }
+    return if (picked.isEmpty()) all else picked
 }
 
 /** Kotlin port of the `/api/media-player` routes in plexDirect.ts, one family at a time. */
@@ -51,6 +66,46 @@ class PlexClient(private val state: PlexState, private val transport: PlexTransp
             )
         }
         return JSONObject().put("libraries", out)
+    }
+
+    /** `GET` / `POST /api/media-player/servers`: the saved servers and which are on. POST first sets the enabled ids. */
+    fun servers(setEnabledIds: List<String>? = null): JSONObject {
+        if (setEnabledIds != null) {
+            val known = state.allServers().map { it.id }
+            state.setEnabledIds(setEnabledIds.filter { it in known })
+        }
+        val ids = state.enabledIds()
+        val out = JSONArray()
+        state.allServers().forEach { s ->
+            out.put(JSONObject().put("id", s.id).put("name", s.name).put("enabled", ids.isEmpty() || s.id in ids))
+        }
+        return JSONObject().put("servers", out)
+    }
+
+    /** `probe()`: is the server answering? Two tries, the second more patient (PMS often wakes on the second). */
+    fun probe(server: PlexServer): Boolean = probeOnce(server, 4500) || probeOnce(server, 6000)
+
+    private fun probeOnce(server: PlexServer, timeoutMs: Int): Boolean = try {
+        transport.get("${server.uri.trimEnd('/')}/identity", PlexHeaders.build(state.clientId(), server.accessToken), timeoutMs)
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    /** `GET /api/media-player/servers/status`: each enabled server and whether it is online (probed in parallel). */
+    fun serversStatus(): JSONObject {
+        val servers = state.enabledServers()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(Math.max(1, servers.size))
+        try {
+            val results = servers.map { s -> pool.submit<Boolean> { probe(s) } }
+            val out = JSONArray()
+            servers.forEachIndexed { i, s ->
+                out.put(JSONObject().put("id", s.id).put("name", s.name).put("online", results[i].get()))
+            }
+            return JSONObject().put("servers", out)
+        } finally {
+            pool.shutdown()
+        }
     }
 
     data class Section(val key: String, val title: String, val type: String, val agent: String)

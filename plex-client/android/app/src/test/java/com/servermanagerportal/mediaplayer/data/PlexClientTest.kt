@@ -69,4 +69,42 @@ class PlexClientTest {
         assertEquals("nope", plexErrorMessage(401, body))
         assertEquals("Plex request failed (500)", plexErrorMessage(500, ""))
     }
+
+    private class Store(val all: List<PlexServer>, var ids: List<String> = emptyList()) : PlexState {
+        override fun clientId() = "cid"
+        override fun enabledServers() = enabledOf(all, ids)
+        override fun allServers() = all
+        override fun enabledIds() = ids
+        override fun setEnabledIds(ids: List<String>) { this.ids = ids }
+    }
+
+    @Test fun serversListAndToggle() {
+        val store = Store(listOf(a, b))
+        val c = PlexClient(store) { _, _, _ -> null }
+        val all = c.servers().getJSONArray("servers")
+        assertEquals(true, all.getJSONObject(0).getBoolean("enabled"))
+        assertEquals(true, all.getJSONObject(1).getBoolean("enabled"))
+        val after = c.servers(listOf("b", "ghost")).getJSONArray("servers")
+        assertEquals(false, after.getJSONObject(0).getBoolean("enabled"))
+        assertEquals(true, after.getJSONObject(1).getBoolean("enabled"))
+        assertEquals(listOf("b"), store.ids)
+        assertEquals(listOf(b), store.enabledServers())
+    }
+
+    @Test fun enabledFallsBackToAllWhenNoneMatch() {
+        assertEquals(listOf(a, b), enabledOf(listOf(a, b), listOf("ghost")))
+    }
+
+    @Test fun serversStatusProbesIdentityTwiceBeforeGivingUp() {
+        val calls = java.util.concurrent.ConcurrentHashMap<String, Int>()
+        val c = PlexClient(Store(listOf(a, b))) { url, _, _ ->
+            calls.merge(url, 1) { x, y -> x + y }
+            if (url.startsWith("http://10.0.0.2")) "{}" else throw PlexHttpException(503, "down")
+        }
+        val out = c.serversStatus().getJSONArray("servers")
+        assertEquals(true, out.getJSONObject(0).getBoolean("online"))
+        assertEquals(false, out.getJSONObject(1).getBoolean("online"))
+        assertEquals(1, calls["http://10.0.0.2:32400/identity"])
+        assertEquals(2, calls["http://10.0.0.3:32400/identity"])
+    }
 }
