@@ -37,7 +37,7 @@ const setWebPageQuiet = (quiet: boolean): void => {
 const pngCache = new Map<string, string>();
 
 /** A page icon drawn to a PNG (3x) in the given colour, so native shows the very same glyph. */
-const svgToPng = (svg: SVGElement | null, color: string): Promise<string> => {
+export const svgToPng = (svg: SVGElement | null, color: string): Promise<string> => {
     if (!svg) return Promise.resolve('');
     const rect = svg.getBoundingClientRect();
     const size = Math.max(8, Math.round(rect.width || 24));

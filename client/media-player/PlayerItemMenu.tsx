@@ -72,6 +72,9 @@ import type { ManageView } from './PlayerManageDialog';
 import { PlayerSeasonWatchDialog } from './PlayerSeasonWatchDialog';
 import { noteFinishedPlayback, playerHasSeveralServers, playerServerNameFor, readPlayerItemCache } from './playerMemory';
 import { readPlayerSettings } from './playerSettings';
+import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
+import { nativePhoneDetailsDismissSheet, nativePhoneDetailsSheet, onNativePhoneDetailsAction } from '../plex-client/nativePhoneDetails';
+import { scrapeMenuSheet } from './phoneMenuScrape';
 import { isSpoilerShow, spoilerShowKey, toggleSpoilerShow } from './spoilers';
 import { applyRememberedProgress, isMusicPlayerItem, plexLogoUrl, shouldOfferResume, withShowPoster } from './playerUtils';
 import {
@@ -597,6 +600,45 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
         return () => scroller.removeEventListener('scroll', hold);
     }, [open]);
 
+    // Phone with native screens on: the sheet is drawn natively over the native title page, mirroring the rows this
+    // (hidden) menu renders; a tap clicks the same web row. 'failed' (native could not open it) shows the web sheet.
+    const nativeMenuWanted = useMobileModal && isNativePhoneHomeSupported() && readPlayerSettings().nativePhoneUi === true;
+    const menuOnMain = open && mode === 'main' && nativeMenuWanted;
+    const [nativeMenu, setNativeMenu] = useState<'idle' | 'failed'>('idle');
+    const hideWebMenu = menuOnMain && nativeMenu !== 'failed';
+    useEffect(() => {
+        if (!open) setNativeMenu('idle');
+    }, [open]);
+    useEffect(() => {
+        if (!menuOnMain) return undefined;
+        let cancelled = false;
+        let scraped: Awaited<ReturnType<typeof scrapeMenuSheet>> = null;
+        const off = onNativePhoneDetailsAction((id) => {
+            if (id === 'sheet:close') {
+                close();
+                return;
+            }
+            const row = /^sheet:menu:(\d+)$/.exec(id);
+            if (row) scraped?.items[Number(row[1])]?.click();
+            const star = /^sheet:menustar:(\d)$/.exec(id);
+            if (star) (Number(star[1]) === 0 ? scraped?.clear : scraped?.stars[Number(star[1]) - 1])?.click();
+        });
+        void (async () => {
+            await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+            const root = menuRef.current;
+            scraped = root ? await scrapeMenuSheet(root).catch(() => null) : null;
+            if (cancelled) return;
+            const ok = scraped ? await nativePhoneDetailsSheet(scraped.spec) : false;
+            if (!cancelled && !ok) setNativeMenu('failed');
+        })();
+        return () => {
+            cancelled = true;
+            off();
+            void nativePhoneDetailsDismissSheet();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [menuOnMain]);
+
     const loadPlaylists = async () => {
         try {
             const data = await fetchMediaPlayerPlaylists();
@@ -844,7 +886,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
 
     // TV sheet: Rate sits directly under Resume / Play; elsewhere it stays in the list.
     const rateRow = canRate ? (
-        <div className="px-4 py-1.5" data-tv-rail="1">
+        <div className="px-4 py-1.5" data-tv-rail="1" data-menu-rate="1">
             <p className="px-2.5 pb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-white/45">
                 {t('mediaPlayerPage.rate')}
             </p>
@@ -853,6 +895,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                     <TvButton
                         key={star}
                         type="button"
+                        data-menu-star={star}
                         data-tv-item="1"
                         data-tv-menu-item="1"
                         title={t('mediaPlayerPage.rate')}
@@ -872,6 +915,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                 {ratingStars > 0 ? (
                     <TvButton
                         type="button"
+                        data-menu-clear="1"
                         data-tv-item="1"
                         data-tv-menu-item="1"
                         className="ml-1 px-2 text-xs font-semibold text-white/55 hover:text-white"
@@ -1781,16 +1825,18 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
             </div>
         ) : useMobileModal ? (
             <div
-                className="fixed inset-0 z-[3500] flex items-end bg-black/60"
-                data-player-mobile-context="1"
+                // While the native list is up this copy is only a data source: hidden, and without the markers that
+                // make the native title page step aside for an open web menu.
+                className={hideWebMenu ? 'pointer-events-none invisible fixed inset-0 z-40 flex items-end' : 'fixed inset-0 z-[3500] flex items-end bg-black/60'}
+                data-player-mobile-context={hideWebMenu ? undefined : '1'}
                 onClick={(event) => {
                     if (event.target === event.currentTarget) close();
                 }}
             >
                 <div
                     ref={menuRef}
-                    role="menu"
-                    data-tv-item-menu="1"
+                    role={hideWebMenu ? undefined : 'menu'}
+                    data-tv-item-menu={hideWebMenu ? undefined : '1'}
                     className="player-mobile-context-modal flex max-h-[62dvh] w-full flex-col overflow-hidden rounded-t-[1.75rem] bg-black pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-12px_60px_rgba(0,0,0,0.7)]"
                     {...stopBubble}
                     {...createSheetSwipe(close)}
@@ -1803,7 +1849,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                     >
                         <span className="h-1 w-11 rounded-full bg-white/35" />
                     </button>
-                    <div className="shrink-0 px-6 pb-4 text-center">
+                    <div className="shrink-0 px-6 pb-4 text-center" data-menu-head="1">
                         <p className="truncate text-[1.1rem] font-bold leading-tight text-white">
                             {(item.type === 'episode' ? (item.showTitle || item.title) : item.title) || t('mediaPlayerPage.unknownTitle')}
                         </p>

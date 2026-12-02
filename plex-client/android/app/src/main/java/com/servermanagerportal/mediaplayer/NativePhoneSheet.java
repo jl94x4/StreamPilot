@@ -37,6 +37,7 @@ final class NativePhoneSheet extends FrameLayout {
     /** The view that slides / fades in: the bottom panel, or the centred card of the resume dialog. */
     private View animated;
     private boolean centred;
+    private int padH = 24;
     private boolean closing;
     private float dragStartY;
     private boolean dragging;
@@ -76,7 +77,7 @@ final class NativePhoneSheet extends FrameLayout {
         panel.setPadding(dp(24), dp(12), dp(24), dp(20));
         panel.setOnApplyWindowInsetsListener((v, insets) -> {
             int bottom = insets.getSystemWindowInsetBottom();
-            panel.setPadding(dp(24), dp(12), dp(24), Math.max(dp(20), bottom));
+            panel.setPadding(dp(padH), dp(12), dp(padH), Math.max(dp(20), bottom));
             return insets;
         });
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
@@ -102,6 +103,133 @@ final class NativePhoneSheet extends FrameLayout {
         }
 
         if ("stars".equals(spec.optString("kind"))) buildStars(context, spec, sc);
+        else if ("menu".equals(spec.optString("kind"))) buildMenu(context, spec, sc);
+    }
+
+    /** The "More" sheet: title, then every row the web menu rendered (items with icon + optional chevron, the star row, hairlines). */
+    private void buildMenu(Context context, JSONObject spec, float sc) {
+        padH = 0;
+        panel.setPadding(0, dp(12), 0, dp(20));
+        String subtitle = spec.optString("subtitle");
+        if (!subtitle.isEmpty()) {
+            TextView st = text(subtitle, 14f * sc, 0x99FFFFFF, 400);
+            st.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sp.topMargin = dp(2);
+            panel.addView(st, sp);
+        }
+        final int maxPx = (int) (getResources().getDisplayMetrics().heightPixels * 0.5f);
+        android.widget.ScrollView sv = new android.widget.ScrollView(context) {
+            @Override
+            protected void onMeasure(int w, int h) {
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxPx, MeasureSpec.AT_MOST));
+            }
+        };
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams svp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        svp.topMargin = dp(12);
+        panel.addView(sv, svp);
+
+        org.json.JSONArray rows = spec.optJSONArray("rows");
+        if (rows == null) return;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            String k = r.optString("k");
+            if ("line".equals(k)) {
+                View ln = new View(context);
+                ln.setBackgroundColor(0x1AFFFFFF);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+                lp.topMargin = dp(6);
+                lp.bottomMargin = dp(6);
+                list.addView(ln, lp);
+            } else if ("rate".equals(k)) {
+                list.addView(menuRate(context, r, sc));
+            } else {
+                list.addView(menuItem(context, r, sc));
+            }
+        }
+    }
+
+    private View menuItem(Context context, JSONObject r, float sc) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(20), dp(12), dp(20), dp(12));
+        row.setMinimumHeight(dp(52));
+        boolean disabled = r.optBoolean("disabled");
+        if (disabled) row.setAlpha(0.5f);
+        else {
+            row.setClickable(true);
+            row.setForeground(pressed());
+            final String id = "sheet:menu:" + r.optInt("id");
+            row.setOnClickListener(v -> close(id));
+        }
+        android.widget.ImageView icon = new android.widget.ImageView(context);
+        android.graphics.Bitmap bm = decode(r.optString("icon"));
+        if (bm != null) icon.setImageBitmap(bm);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        TextView label = text(r.optString("label"), 14.7f * sc, Color.WHITE, 500);
+        label.setMaxLines(2);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.leftMargin = dp(16);
+        row.addView(label, lp);
+        if (r.optBoolean("chevron")) {
+            row.addView(new IconView(context, new String[] {"m9 18 6-6-6-6"}, false, 0x99FFFFFF), new LinearLayout.LayoutParams(dp(16), dp(16)));
+        }
+        return row;
+    }
+
+    /** "Rate" caption, five stars and (when rated) Clear. A star tap reports "sheet:menustar:N", Clear "sheet:menustar:0". */
+    private View menuRate(Context context, JSONObject r, float sc) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), dp(8));
+        TextView cap = text(r.optString("label").toUpperCase(), 11f * sc, 0x73FFFFFF, 700);
+        cap.setLetterSpacing(0.16f);
+        box.addView(cap);
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int stars = r.optInt("stars");
+        for (int i = 1; i <= 5; i++) {
+            final int n = i;
+            StarView sv = new StarView(context, stars >= i);
+            sv.setPadding(dp(8), dp(8), dp(8), dp(8));
+            sv.setOnClickListener(v -> close("sheet:menustar:" + n));
+            row.addView(sv, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        }
+        String clear = r.optString("clearLabel");
+        if (stars > 0 && !clear.isEmpty()) {
+            TextView c = text(clear, 12.5f * sc, 0x8CFFFFFF, 700);
+            c.setPadding(dp(10), dp(8), dp(10), dp(8));
+            c.setOnClickListener(v -> close("sheet:menustar:0"));
+            row.addView(c);
+        }
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rp.topMargin = dp(4);
+        box.addView(row, rp);
+        return box;
+    }
+
+    private android.graphics.drawable.Drawable pressed() {
+        return new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x22FFFFFF), null, new android.graphics.drawable.ColorDrawable(Color.WHITE));
+    }
+
+    private static android.graphics.Bitmap decode(String b64) {
+        if (b64 == null || b64.isEmpty()) return null;
+        try {
+            byte[] raw = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+            return android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private void buildStars(Context context, JSONObject spec, float sc) {
