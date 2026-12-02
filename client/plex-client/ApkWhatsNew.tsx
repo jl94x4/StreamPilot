@@ -74,6 +74,24 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.881': [
+        {
+            title: 'Phone',
+            items: [
+                'Native Title page: opens once in its final colour (taken from the artwork) instead of loading twice and changing colour, with a longer, smoother fade, the backdrop no longer cut off at the top, and the title and details sitting a little lower',
+                'Native Title page: rows such as Cast, Extras and Related run to the edge of the screen instead of ending in a hard line',
+                'Native Home and Library: long-press a poster for the item menu (Watch, Play next, Watchlist, Mark watched, and more)',
+                'Native Home and Library: the New Season premiere line shows under posters when Settings > New season badge is on',
+            ],
+        },
+        {
+            title: 'TV',
+            items: [
+                'Trailers row cards now use textless TMDB pictures; the clear logo stays on the billboard',
+                'Trailers row no longer refreshes while you scroll it, and focus returns to the row after opening the menu and coming back',
+            ],
+        },
+    ],
     '1.0.880': [
         {
             title: 'New',
