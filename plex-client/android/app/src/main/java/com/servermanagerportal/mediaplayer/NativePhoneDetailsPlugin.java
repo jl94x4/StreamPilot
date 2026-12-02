@@ -339,6 +339,24 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 lineHeight(title, 31.1f);
                 body.addView(title, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 28));
             }
+            JSONObject picker = o.optJSONObject("picker");
+            if (picker != null && !picker.optString("label").isEmpty()) {
+                LinearLayout pk = new LinearLayout(getContext());
+                pk.setGravity(Gravity.CENTER);
+                TextView pt = text(picker.optString("label"), 18f * sc(), 0xE6FFFFFF, Typeface.BOLD, Gravity.CENTER);
+                pt.setTypeface(NativePhoneTheme.face(getContext(), 700));
+                pk.addView(pt);
+                Bitmap pic = png(picker.optString("icon"));
+                if (pic != null) {
+                    ImageView piv = new ImageView(getContext());
+                    piv.setImageBitmap(pic);
+                    LinearLayout.LayoutParams pip = new LinearLayout.LayoutParams(dp(20), dp(20));
+                    pip.leftMargin = dp(4);
+                    pk.addView(piv, pip);
+                }
+                pk.setOnClickListener(v -> emit("picker"));
+                body.addView(pk, centered(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 4));
+            }
             if (!o.optString("tagline").isEmpty()) {
                 TextView tg = text(o.optString("tagline"), 15.2f * sc(), css(o.optString("taglineColor"), 0xD9FFFFFF), Typeface.ITALIC, Gravity.CENTER);
                 lineHeight(tg, 20.9f);
@@ -529,6 +547,8 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 double h = b.optDouble("h", 0);
                 if ("dyk".equals(k)) list.add(new Placed(top, h, dykView(b), 0));
                 else if ("kv".equals(k)) list.add(new Placed(top, h, kvView(b), 0));
+                else if ("epshead".equals(k)) list.add(new Placed(top, h, headerView(b), 0));
+                else if ("eps".equals(k)) list.add(new Placed(top, h, epsView(b), 0));
                 else if ("line".equals(k)) {
                     View line = new View(getContext());
                     line.setBackgroundColor(css(b.optString("col"), 0x1FFFFFFF));
@@ -552,6 +572,114 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 body.addView(p.v, lp);
                 prev = p.top + p.h;
             }
+        }
+
+        /** Episode list of a season page: thumbnail with badge/tick, title, date and a two-line summary per row. */
+        private View epsView(JSONObject b) {
+            LinearLayout col = new LinearLayout(getContext());
+            col.setOrientation(LinearLayout.VERTICAL);
+            JSONArray rows = b.optJSONArray("rows");
+            if (rows == null) return col;
+            double prev = 0;
+            for (int i = 0; i < rows.length(); i++) {
+                final JSONObject r = rows.optJSONObject(i);
+                if (r == null) continue;
+                final int idx = i;
+                FrameLayout row = new FrameLayout(getContext());
+                row.setOnClickListener(v -> emit("ep:" + idx));
+                if (r.optDouble("bt", 0) > 0) {
+                    View ln = new View(getContext());
+                    ln.setBackgroundColor(css(r.optString("bc"), 0x1AFFFFFF));
+                    row.addView(ln, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp((float) r.optDouble("bt", 1)))));
+                }
+                final float aw = (float) r.optDouble("aw", 125);
+                final float ah = (float) r.optDouble("ah", 70);
+                final float abr = (float) r.optDouble("abr", 7);
+                FrameLayout art = new FrameLayout(getContext());
+                art.setBackgroundColor(css(r.optString("abg"), 0x59000000));
+                art.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View v, android.graphics.Outline out) {
+                        out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(abr));
+                    }
+                });
+                art.setClipToOutline(true);
+                ImageView img = new ImageView(getContext());
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                art.addView(img, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                NativePhoneTheme.spoiler(img, r.optBoolean("spoiler", false));
+                String url = r.optString("img");
+                if (!url.isEmpty()) images.load(url, img, dp(aw) * 2, dp(ah) * 2);
+                final float ax = (float) r.optDouble("ax", 0);
+                final float ay = (float) r.optDouble("ay", 0);
+                JSONObject bd = r.optJSONObject("badge");
+                if (bd != null) {
+                    TextView bt = text(bd.optString("t"), (float) bd.optDouble("fs", 12), css(bd.optString("col"), Color.WHITE), Typeface.BOLD, Gravity.CENTER);
+                    bt.setTypeface(NativePhoneTheme.face(getContext(), 500));
+                    GradientDrawable bbg = new GradientDrawable();
+                    bbg.setColor(css(bd.optString("bg"), 0xB8000000));
+                    float cr = dp(abr);
+                    bbg.setCornerRadii(new float[] {0, 0, 0, 0, 0, 0, cr, cr});
+                    bt.setBackground(bbg);
+                    FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp((float) bd.optDouble("w", 28)), dp((float) bd.optDouble("h", 19)));
+                    bp.leftMargin = dp((float) (bd.optDouble("x", 0) - ax));
+                    bp.topMargin = dp((float) (bd.optDouble("y", 0) - ay));
+                    art.addView(bt, bp);
+                }
+                double prog = r.optDouble("progress", 0);
+                if (prog > 0) {
+                    View bar = new View(getContext());
+                    bar.setBackgroundColor(0xFFF7C600);
+                    FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(Math.round(dp(aw) * (float) Math.min(1, prog)), dp(3), Gravity.BOTTOM | Gravity.START);
+                    art.addView(bar, pp);
+                }
+                JSONObject tk = r.optJSONObject("tick");
+                if (tk != null) {
+                    NativePhoneTheme.Tick tick = new NativePhoneTheme.Tick(getContext());
+                    FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(dp((float) tk.optDouble("s", 16)), dp((float) tk.optDouble("s", 16)));
+                    tp.leftMargin = dp((float) (tk.optDouble("x", 0) - ax));
+                    tp.topMargin = dp((float) (tk.optDouble("y", 0) - ay));
+                    art.addView(tick, tp);
+                }
+                FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(dp(aw), dp(ah));
+                ap.leftMargin = dp(ax);
+                ap.topMargin = dp(ay);
+                row.addView(art, ap);
+
+                LinearLayout tx = new LinearLayout(getContext());
+                tx.setOrientation(LinearLayout.VERTICAL);
+                TextView title = text(r.optString("title"), (float) r.optDouble("tfs", 15) * sc(), css(r.optString("tcol"), Color.WHITE), Typeface.NORMAL, Gravity.START);
+                title.setTypeface(NativePhoneTheme.face(getContext(), r.optInt("tfw", 500)));
+                title.setMaxLines(1);
+                title.setEllipsize(TextUtils.TruncateAt.END);
+                lineHeight(title, (float) r.optDouble("tlh", 19.5));
+                tx.addView(title, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+                if (!r.optString("date").isEmpty()) {
+                    TextView dt = text(r.optString("date"), (float) r.optDouble("dfs", 13) * sc(), css(r.optString("dcol"), 0x99FFFFFF), Typeface.NORMAL, Gravity.START);
+                    dt.setMaxLines(1);
+                    lineHeight(dt, (float) r.optDouble("dlh", 16.9));
+                    tx.addView(dt, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+                }
+                if (!r.optString("summary").isEmpty()) {
+                    TextView sm = text(r.optString("summary"), (float) r.optDouble("sfs", 13) * sc(), css(r.optString("scol"), 0x99FFFFFF), Typeface.NORMAL, Gravity.START);
+                    sm.setMaxLines(r.optInt("sclamp", 2));
+                    sm.setEllipsize(TextUtils.TruncateAt.END);
+                    lineHeight(sm, (float) r.optDouble("slh", 16.9));
+                    tx.addView(sm, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, (int) Math.round(r.optDouble("smt", 1))));
+                }
+                FrameLayout.LayoutParams xp = new FrameLayout.LayoutParams(dp((float) r.optDouble("tw", 270)), ViewGroup.LayoutParams.WRAP_CONTENT);
+                xp.leftMargin = dp((float) r.optDouble("tx", 138));
+                xp.topMargin = dp(ay);
+                row.addView(tx, xp);
+
+                double top = r.optDouble("top", 0);
+                double h = r.optDouble("h", 95);
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp((float) h));
+                rp.topMargin = dp((float) Math.max(0, top - prev));
+                col.addView(row, rp);
+                prev = top + h;
+            }
+            return col;
         }
 
         private View dykView(JSONObject b) {

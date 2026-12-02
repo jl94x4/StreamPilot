@@ -122,6 +122,52 @@ const scrapeBlocks = async (root: HTMLElement, pageTop: number): Promise<Array<R
             colGap: grid ? px(cs(grid).columnGap) : 24, rowGap: grid ? px(cs(grid).rowGap) : 6,
         });
     }
+    const epSec = root.querySelector<HTMLElement>('.media-details-episodes');
+    const epEls = epSec ? Array.from(epSec.querySelectorAll<HTMLElement>('.phone-episode-row')).filter(visible) : [];
+    if (epSec && epEls.length) {
+        const h3 = epSec.querySelector('h3');
+        if (h3) {
+            blocks.push({
+                k: 'epshead', ...rel(h3, pageTop), t: text(h3), fs: px(cs(h3).fontSize), fw: Number.parseInt(cs(h3).fontWeight, 10) || 700,
+                col: cs(h3).color, ls: px(cs(h3).letterSpacing),
+            });
+        }
+        const r0 = epEls[0].getBoundingClientRect();
+        const rows = await Promise.all(epEls.map(async (row) => {
+            const rr = row.getBoundingClientRect();
+            const art = row.querySelector<HTMLElement>('.phone-episode-row-art');
+            const img = row.querySelector<HTMLImageElement>('img');
+            const badge = row.querySelector<HTMLElement>('.phone-episode-row-badge');
+            const tick = row.querySelector<HTMLElement>('.phone-episode-row-tick');
+            const textBox = row.querySelector<HTMLElement>('.phone-episode-row-text');
+            const ttl = row.querySelector<HTMLElement>('.phone-episode-row-title');
+            const dat = row.querySelector<HTMLElement>('.phone-episode-row-date');
+            const sum = row.querySelector<HTMLElement>('.phone-episode-row-summary');
+            const ar = art?.getBoundingClientRect();
+            const tr = tick?.getBoundingClientRect();
+            const br2 = badge?.getBoundingClientRect();
+            const bar = row.querySelector<HTMLElement>('.player-watch-bar > div');
+            const tx = textBox?.getBoundingClientRect();
+            return {
+                top: rr.top - r0.top, h: rr.height,
+                bt: px(cs(row).borderTopWidth), bc: normColor(cs(row).borderTopColor),
+                img: img ? (img.currentSrc || img.src) : '', spoiler: Boolean(img?.classList.contains('player-spoiler-img')),
+                ax: ar ? ar.left - rr.left : 0, ay: ar ? ar.top - rr.top : 0, aw: ar?.width || 125, ah: ar?.height || 70,
+                abr: art ? px(cs(art).borderTopLeftRadius) : 7, abg: art ? normColor(cs(art).backgroundColor) : '',
+                badge: badge && br2 ? { t: text(badge), fs: px(cs(badge).fontSize), fw: Number.parseInt(cs(badge).fontWeight, 10) || 500, col: cs(badge).color, bg: normColor(cs(badge).backgroundColor), w: br2.width, h: br2.height, x: br2.left - rr.left, y: br2.top - rr.top, br: cs(badge).borderRadius } : null,
+                tick: tick && tr ? { x: tr.left - rr.left, y: tr.top - rr.top, s: tr.width, bg: normColor(cs(tick).backgroundColor), icon: await svgToPng(tick.querySelector('svg'), cs(tick).color) } : null,
+                progress: bar ? px(bar.style.width) / 100 : 0,
+                tx: tx ? tx.left - rr.left : 138, tw: tx?.width || 270,
+                title: text(ttl), tfs: ttl ? px(cs(ttl).fontSize) : 15, tfw: ttl ? Number.parseInt(cs(ttl).fontWeight, 10) || 500 : 500, tcol: ttl ? cs(ttl).color : '', tlh: ttl ? px(cs(ttl).lineHeight) : 19.5,
+                date: text(dat), dfs: dat ? px(cs(dat).fontSize) : 13, dcol: dat ? cs(dat).color : '', dlh: dat ? px(cs(dat).lineHeight) : 16.9,
+                summary: text(sum), sfs: sum ? px(cs(sum).fontSize) : 13, scol: sum ? cs(sum).color : '', slh: sum ? px(cs(sum).lineHeight) : 16.9, smt: sum ? px(cs(sum).marginTop) : 0,
+                sclamp: sum ? Number.parseInt(cs(sum).webkitLineClamp || '2', 10) || 2 : 2,
+                label: row.getAttribute('aria-label') || '',
+            };
+        }));
+        const last = epEls[epEls.length - 1].getBoundingClientRect();
+        blocks.push({ k: 'eps', top: r0.top - pageTop, h: last.bottom - r0.top, rows });
+    }
     const lower = root.querySelector('.media-details-lower');
     const seenSections = new Set<Element>();
     const rails = Array.from(root.querySelectorAll<HTMLElement>(RAIL));
@@ -228,6 +274,8 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
         bg: soStyle ? normColor(soStyle.backgroundColor) : '', bc: soStyle ? normColor(soStyle.borderTopColor) : '',
         br: soStyle ? px(soStyle.borderTopLeftRadius) : 22, icon: await svgToPng(soEl.querySelector('svg'), '#ffffff'),
     } : null;
+    const pkEl = root.querySelector<HTMLElement>('.media-details-phone-picker');
+    const picker = pkEl && visible(pkEl) ? { label: text(pkEl.querySelector('.truncate') || pkEl), icon: await svgToPng(pkEl.querySelector('svg'), '#ffffff') } : null;
     const chipEls = Array.from(root.querySelectorAll<HTMLElement>('.media-details-action-chips button[data-tv-key]')).filter(visible);
     const chips = await Promise.all(chipEls.map(async (el) => ({
         key: el.getAttribute('data-tv-key') || '',
@@ -243,10 +291,10 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
         logo: logoEl && logoEl.src ? { url: logoEl.currentSrc || logoEl.src, w: logoRect?.width || 171, h: logoRect?.height || 76, br: logoEl ? px(getComputedStyle(logoEl).borderTopLeftRadius) : 0 } : null,
         tagline: text(tagline), taglineColor: tagline ? cs(tagline).color : '',
         date: text(dateP), dateColor: dateP ? cs(dateP).color : '',
-        meta, pills, play, startOver, chips,
+        meta, pills, play, startOver, picker, chips,
         summary: text(root.querySelector('.media-overview-summary')),
         directed: text(root.querySelector('.media-details-phone-directed')),
-        directedBottom: (() => { const d = root.querySelector('.media-details-phone-directed') || root.querySelector('.media-overview-summary'); return d ? rel(d, root.getBoundingClientRect().top).top + d.getBoundingClientRect().height : 0; })(),
+        directedBottom: (() => { const d = root.querySelector('.media-details-phone-directed') || root.querySelector('.media-overview-summary') || root.querySelector('.media-details-action-chips'); return d ? rel(d, root.getBoundingClientRect().top).top + d.getBoundingClientRect().height : 0; })(),
         blocks: await scrapeBlocks(root, root.getBoundingClientRect().top),
     };
 };
@@ -308,6 +356,8 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             if (!root) return;
             let target: HTMLElement | null = null;
             if (id === 'back') target = root.querySelector('.media-details-phone-bar-btn');
+            else if (id.startsWith('ep:')) target = (Array.from(root.querySelectorAll<HTMLElement>('.media-details-episodes .phone-episode-row')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; }))[Number(id.slice(3))] || null;
+            else if (id === 'picker') target = root.querySelector('.media-details-phone-picker');
             else if (id === 'startover') target = root.querySelector('[data-tv-start-over="1"]');
             else if (id === 'play') target = root.querySelector('[data-tv-play="1"]');
             else if (id.startsWith('chip:')) target = root.querySelector(`[data-tv-key="${CSS.escape(id.slice(5))}"]`);

@@ -39,7 +39,7 @@ Measured web layout (css px, Otto, 448 wide): hero 323 high; logo y233 (171×76)
 | T1 | Movie: hero backdrop + scrim, back button + solid bar with title on scroll, logo / title, tagline, date, meta chips, rating pills, Watch, action chips, summary, Directed by | ✔ built and checked on emulator: matches the web page; Rate / More sheets open from the web on top of the native page (native steps aside). Still to check: Watch → resume dialog, Watchlist / Mark watched refresh, back, `phoneOverviewPoster` mode |
 | T2 | Did you know?, Media info table, Cast & Crew (round), More Like This, Extras | ✔ built, checked on emulator (movies): all sections render and items tap through to the web page. Still to tune: Media info label caps/weight, poster/extra radius from settings |
 | T3 | Show page: hero, Resume + start-over, seasons rail, cast, related | done (season/episode pages = T4) |
-| T4 | Season and episode pages, episode swipe | not started |
+| T4 | Season + episode pages: episode list rows, tappable season/episode picker | done (swipe between episodes not done) |
 | T5 | Polish: trailer preview, theme tunes, resume / versions / audio / subtitle pickers over native, pixel comparison against the web page | not started |
 
 ## Settings parity (high priority — every native screen must honour the user's settings)
