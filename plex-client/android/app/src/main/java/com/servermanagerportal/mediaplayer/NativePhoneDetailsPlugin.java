@@ -628,6 +628,13 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 frame.addView(img, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 String url = it.optString("img");
                 if (!url.isEmpty()) images.load(url, img, dp(w) * 2, dp(h) * 2, () -> img.setTag(null));
+                Bitmap ph = png(it.optString("ph"));
+                if (url.isEmpty() && ph != null) {
+                    ImageView pv = new ImageView(getContext());
+                    pv.setImageBitmap(ph);
+                    int ps = dp((float) it.optDouble("phSize", 48));
+                    frame.addView(pv, new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER));
+                }
                 double progress = it.optDouble("progress", 0);
                 if (progress > 0) {
                     View track = new View(getContext());

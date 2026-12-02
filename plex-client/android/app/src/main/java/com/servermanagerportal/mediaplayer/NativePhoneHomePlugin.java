@@ -387,7 +387,7 @@ public class NativePhoneHomePlugin extends Plugin {
                 frame.addView(image, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
                 bar = new View(context);
                 bar.setBackgroundColor(0xFFF7C600);
-                frame.addView(bar, new LayoutParams(0, dp(3), Gravity.BOTTOM | Gravity.START));
+                frame.addView(bar, new FrameLayout.LayoutParams(0, dp(3), Gravity.BOTTOM | Gravity.START));
                 label = new TextView(context);
                 label.setTextColor(Color.WHITE);
                 label.setGravity(Gravity.CENTER);

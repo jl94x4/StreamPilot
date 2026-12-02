@@ -166,6 +166,8 @@ const scrapeBlocks = async (root: HTMLElement, pageTop: number): Promise<Array<R
             const fr = (frame || child).getBoundingClientRect();
             return {
                 img: img ? (img.currentSrc || img.src) : '', w: ir.width, h: ir.height, cw: cr.width, fx: fr.left - cr.left, fy: fr.top - cr.top,
+                ph: !img && frame ? await svgToPng(frame.querySelector('svg'), (() => { const v = frame.querySelector('svg'); return v ? cs(v).color : 'rgba(255,255,255,0.35)'; })()) : '',
+                phSize: !img && frame ? (frame.querySelector('svg')?.getBoundingClientRect().width || 48) : 0,
                 round: Boolean(child.querySelector('[data-tv-cast-avatar]')), br: frame ? px(cs(frame).borderTopLeftRadius) : 8, lines,
                 progress: bar ? px(bar.style.width) / 100 : 0,
                 tick: tick && tr ? {
