@@ -15,6 +15,10 @@ class PlexQuery(private val pairs: MutableList<Pair<String, String>> = mutableLi
         while (j > i) { if (pairs[j].first == name) pairs.removeAt(j); j-- }
     }
 
+    fun remove(name: String) { pairs.removeAll { it.first == name } }
+
+    val isEmpty: Boolean get() = pairs.isEmpty()
+
     override fun toString(): String = pairs.joinToString("&") { "${enc(it.first)}=${enc(it.second)}" }
 
     companion object {

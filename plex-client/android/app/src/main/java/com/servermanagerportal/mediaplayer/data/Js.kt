@@ -56,4 +56,26 @@ object Js {
         is JSONObject -> if (v == JSONObject.NULL) emptyList() else listOf(v)
         else -> emptyList()
     }
+
+    /** A number as JSON would carry it: whole numbers stay integers, NaN / Infinity become null. */
+    fun json(d: Double): Any = when {
+        d.isNaN() || d.isInfinite() -> JSONObject.NULL
+        d == Math.rint(d) && Math.abs(d) < 1e15 -> d.toLong()
+        else -> d
+    }
+
+    /** First truthy value (JS `a || b || c`), or null. */
+    fun first(vararg v: Any?): Any? = v.firstOrNull { truthy(it) }
+
+    /** `x || null`. */
+    fun orNull(v: Any?): Any = if (truthy(v)) v!! else JSONObject.NULL
+
+    /** `x ? Number(x) : null`. */
+    fun numIfTruthy(v: Any?): Any = if (truthy(v)) json(number(v)) else JSONObject.NULL
+
+    /** `x != null ? Number(x) : null`. */
+    fun numIfPresent(v: Any?): Any = if (!isNullish(v)) json(number(v)) else JSONObject.NULL
+
+    /** `Number(x) || 0`. */
+    fun numOr0(v: Any?): Double = number(v).let { if (it.isNaN()) 0.0 else it }
 }
