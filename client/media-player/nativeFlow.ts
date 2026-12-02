@@ -25,6 +25,15 @@ export const nativeFlowEnabled = (): boolean => {
     }
 };
 
+/** Dev flag: send the payload built from item data (nativeBuild) instead of the scrape when the geometry profile allows. */
+export const nativeDataEnabled = (): boolean => {
+    try {
+        return localStorage.getItem('smpNativeData') === '1';
+    } catch {
+        return false;
+    }
+};
+
 export const flowify = (page: Record<string, any>): Record<string, any> => {
     const blocks: Block[] = Array.isArray(page.blocks) ? page.blocks : [];
     const out: Block[] = [];

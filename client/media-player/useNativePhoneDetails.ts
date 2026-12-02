@@ -1,4 +1,5 @@
-import { flowify, nativeFlowEnabled } from './nativeFlow';
+import { buildNativePayload, captureNativeProfile } from './nativeBuild';
+import { flowify, nativeDataEnabled, nativeFlowEnabled } from './nativeFlow';
 import { checkNativeTitleData } from './nativeTitleData';
 import { useEffect, useRef } from 'react';
 import { readPlayerSettings } from './playerSettings';
@@ -404,7 +405,17 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             const page = await scrape();
             if (cancelled || !page) return;
             checkNativeTitleData(page as Parameters<typeof checkNativeTitleData>[0]);
-            const json = JSON.stringify(nativeFlowEnabled() ? flowify(page) : page);
+            captureNativeProfile(page);
+            let built: Record<string, any> | null = null;
+            if (nativeDataEnabled()) {
+                try {
+                    built = await buildNativePayload();
+                } catch {
+                    built = null;
+                }
+            }
+            if (cancelled) return;
+            const json = JSON.stringify(built || (nativeFlowEnabled() ? flowify(page) : page));
             // Compare with positions rounded to 4px: sub-pixel layout wobble must not rebuild the native page.
             const sig = JSON.stringify(page, (_k, v) => (typeof v === 'number' ? Math.round(v / 4) * 4 : v));
             if (sig === lastSigRef.current && shownRef.current) return;

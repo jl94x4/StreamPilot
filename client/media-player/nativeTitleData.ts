@@ -21,7 +21,7 @@ export type NativeTitleText = {
     summary: string;
     directed: string;
     playLabel: string;
-    pills: Array<{ mark: string; text: string; kind: 'rt-fresh' | 'rt-rotten' | 'imdb' | 'tmdb' | 'tvdb' }>;
+    pills: Array<{ mark: string; text: string; kind: 'rt-fresh' | 'rt-rotten' | 'imdb' | 'tmdb' | 'tvdb'; audience?: boolean }>;
     /** The release date line is orange (still to come). */
     dateFuture: boolean;
     /** Watch button: null when the page has none. */
@@ -29,12 +29,14 @@ export type NativeTitleText = {
     startOver: boolean;
     /** Season / episode picker label, null when the page shows none. */
     picker: string | null;
+    /** Image URLs (absolute, LAN-aware) the native page loads itself. */
+    urls: { backdrop: string; logo: string; posterMode: boolean };
     chips: Array<{ key: string; label: string }>;
     info: Array<{ l: string; v: string }>;
     /** Rails in page order: header, small text beside it, and each card's text lines. */
-    rails: Array<{ kind: 'seasons' | 'cast' | 'extras' | 'related'; head: string; aside: string; items: string[][]; state: Array<{ img: boolean; watched: boolean; progress: number }> }>;
+    rails: Array<{ kind: 'seasons' | 'cast' | 'extras' | 'related'; head: string; aside: string; items: string[][]; state: Array<{ img: boolean; watched: boolean; progress: number }>; imgs: string[] }>;
     /** Phone episode list (shows / seasons): heading and one entry per row; null when the page draws none. */
-    episodes: { head: string; rows: Array<{ badge: string; title: string; date: string; summary: string; watched: boolean; progress: number; spoiler: boolean }> } | null;
+    episodes: { head: string; rows: Array<{ img: string; badge: string; title: string; date: string; summary: string; watched: boolean; progress: number; spoiler: boolean }> } | null;
 };
 
 let current: NativeTitleText | null = null;

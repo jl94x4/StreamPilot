@@ -3669,6 +3669,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 : (loading || musicItem || item.type === 'season' ? '' : t('media.noDescription')),
             directed: phoneDirectors.length ? `${t('mediaPlayerPage.directedBy')} ${phoneDirectors[0]}` : '',
             playLabel: actionPlayLabel,
+            urls: {
+                backdrop: backdropUrl ? nativeAbsoluteUrl(backdropUrl) : '',
+                logo: logoUrl && !logoFailed ? nativeAbsoluteUrl(logoUrl) : '',
+                posterMode: !!(settings.phoneOverviewPoster && (item.type === 'episode' && item.grandparentRatingKey ? true : item.thumb || item.parentRatingKey)),
+            },
             dateFuture: !!phoneReleaseFuture,
             play: canPlay ? { label: actionPlayLabel, disabled: !!(playing || playbackActive), ring: resumeFraction } : null,
             // The episode page draws no Start over button (the Watch button is its only play control there).
@@ -3688,6 +3693,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     const row = applyRememberedProgress(raw);
                     const spoiler = !!hideEpisodeSpoilers(settings, row);
                     return {
+                        img: row.thumb ? nativeAbsoluteUrl(plexImageUrl(row.thumb, 320, 180, { quality: PLAYER_POSTER_QUALITY })) : '',
                         badge: row.index != null ? `E${row.index}` : '',
                         title: String(row.title || ''),
                         date: formatPlayerDate(row.originallyAvailableAt, locale) || '',
@@ -3705,6 +3711,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         head: t('mediaPlayerPage.seasonCountHeading', { count: seasonChildren.length }),
                         aside: '',
                         items: seasonChildren.map((row) => [String(row.title || ''), ...(row.leafCount ? [t('common.episodeCount', { count: row.leafCount })] : [])]),
+                        imgs: seasonChildren.map((row) => (row.thumb || item.thumb ? nativeAbsoluteUrl(plexImageUrl(row.thumb || item.thumb, 300, 450, { quality: PLAYER_POSTER_QUALITY })) : '')),
                         state: seasonChildren.map((row) => ({ img: !!(row.thumb || item.thumb), watched: Boolean(row.watched) || (Number(row.leafCount || 0) > 0 && Number(row.viewedLeafCount || 0) >= Number(row.leafCount || 0)), progress: 0 })),
                     }]
                     : []),
@@ -3712,12 +3719,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     kind: 'cast' as const,
                     head: t('mediaPlayerPage.guestStars'), aside: '',
                     items: item.guestStars.slice(0, 15).map((a) => [String(a.name || ''), ...(a.role ? [String(a.role)] : [])]),
+                    imgs: item.guestStars.slice(0, 15).map((a) => (a.thumb ? nativeAbsoluteUrl(plexImageUrl(a.thumb, 240, 240, { quality: 60 })) : '')),
                     state: item.guestStars.slice(0, 15).map((a) => ({ img: !!a.thumb, watched: false, progress: 0 })),
                 }] : []),
                 ...(cast.length ? [{
                     kind: 'cast' as const,
                     head: t('mediaPlayerPage.castAndCrew'), aside: directedByLine || '',
                     items: cast.slice(0, 15).map((a) => [String(a.name || ''), ...(a.role ? [String(a.role)] : [])]),
+                    imgs: cast.slice(0, 15).map((a) => (a.thumb ? nativeAbsoluteUrl(plexImageUrl(a.thumb, 240, 240, { quality: 60 })) : '')),
                     state: cast.slice(0, 15).map((a) => ({ img: !!a.thumb, watched: false, progress: 0 })),
                 }] : []),
                 ...(extras.length ? [{
@@ -3727,12 +3736,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         String(x.title || ''),
                         `${isPlayerTrailer(x) ? t('mediaPlayerPage.trailer') : (x.extraSubtype || x.type)}${x.durationMs ? ` · ${formatPlayerDuration(x.durationMs)}` : ''}`,
                     ]),
+                    imgs: extras.map((x) => (x.thumb ? nativeAbsoluteUrl(plexImageUrl(x.thumb, 426, 240, { quality: PLAYER_POSTER_QUALITY })) : '')),
                     state: extras.map((x) => ({ img: !!x.thumb, watched: false, progress: 0 })),
                 }] : []),
                 ...related.filter((hub) => hub.items.length).map((hub) => ({
                     kind: 'related' as const,
                     head: hub.title, aside: rowServerName(hub.items),
                     items: hub.items.map((row) => phoneCaptionLines(row).filter(Boolean)),
+                    imgs: hub.items.map((row) => nativeCardImage(row, '2/3')),
                     state: hub.items.map((raw) => {
                         const shown = isMusicPlayerItem(raw) ? { ...raw, watched: false, viewOffsetMs: 0 } : applyRememberedProgress(raw);
                         const watched = !!shown.watched;
