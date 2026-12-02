@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: rec.sh <device> <name> <route>   -> scratchpad/rec/<name>.json (token masked)
 export MSYS_NO_PATHCONV=1
-SP="$(cd "$(dirname "$0")" && pwd)"
+SP="$(cd "$(dirname "$0")" && pwd -W 2>/dev/null || pwd)"
 export WSMOD="$SP/../../node_modules/ws"
 A="adb -s $1"
 mkdir -p "$SP/out"
