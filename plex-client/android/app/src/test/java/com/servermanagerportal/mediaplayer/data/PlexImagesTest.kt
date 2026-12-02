@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlexImagesTest {
-    private val server = PlexServer("http://192.168.1.5:32400/", "tok en")
+    private val server = PlexServer("s1", "Home", "http://192.168.1.5:32400/", "tok en")
 
     @Test fun libraryPathStripsHostQueryAndHash() {
         assertEquals("/library/metadata/5/thumb/9", PlexImages.libraryImagePath("http://127.0.0.1:32400/library/metadata/5/thumb/9?x=1#f"))

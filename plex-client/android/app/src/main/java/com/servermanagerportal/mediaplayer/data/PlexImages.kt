@@ -3,9 +3,6 @@ package com.servermanagerportal.mediaplayer.data
 import java.net.URI
 import java.net.URLEncoder
 
-/** A Plex server the app talks to: base URI (may carry a path) and the access token. */
-data class PlexServer(val uri: String, val accessToken: String)
-
 /**
  * Kotlin port of `libraryImagePath` and `imageUrl` in client/plex-client/plexDirect.ts.
  * Output must stay byte-identical to the JS (parameter order and encoding included).

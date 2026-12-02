@@ -131,6 +131,7 @@ dependencies {
     implementation "com.google.ai.edge.litert:litert:1.4.0"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:20240303"
     // Real android.net.Uri / org.json on the JVM for the player helper tests (.\gradlew.bat test).
     testImplementation "org.robolectric:robolectric:4.16.1"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
