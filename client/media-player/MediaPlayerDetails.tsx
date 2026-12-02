@@ -3547,7 +3547,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         className="self-start appearance-none border-0 bg-transparent p-0 text-left shadow-none disabled:cursor-default"
                     >
                         <PlayerClearLogo
-                            src={logoUrl}
+                            src={webless ? '' : logoUrl}
                             alt={showName}
                             boostTopMark
                             className={item.type === 'season'
@@ -3584,7 +3584,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             ) : showLogo && !showName ? (
                 <>
                     <PlayerClearLogo
-                        src={logoUrl}
+                        src={webless ? '' : logoUrl}
                         alt={item.title}
                         boostTopMark
                         className="h-14 sm:h-20 lg:h-[6.5rem] w-auto max-w-[min(100%,32rem)] self-start object-contain object-left-top"
