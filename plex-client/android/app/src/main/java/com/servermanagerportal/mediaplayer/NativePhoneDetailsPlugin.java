@@ -447,7 +447,231 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 TextView dr = text(o.optString("directed"), 13f, 0x99FFFFFF, Typeface.NORMAL, Gravity.START);
                 body.addView(dr, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 5));
             }
+            addBlocks(body, o);
             if (keepScroll > 0) scroll.post(() -> scroll.scrollTo(0, keepScroll));
+        }
+
+        private final class Placed {
+            final double top;
+            final double h;
+            final View v;
+            final int leftBleed;
+
+            Placed(double top, double h, View v, int leftBleed) {
+                this.top = top;
+                this.h = h;
+                this.v = v;
+                this.leftBleed = leftBleed;
+            }
+        }
+
+        /** Everything under "Directed by": Did you know, Media info, cast / extras / related rails, laid out at the web page's own offsets. */
+        private void addBlocks(LinearLayout body, JSONObject o) throws Exception {
+            JSONArray blocks = o.optJSONArray("blocks");
+            if (blocks == null) return;
+            java.util.ArrayList<Placed> list = new java.util.ArrayList<>();
+            for (int i = 0; i < blocks.length(); i++) {
+                JSONObject b = blocks.getJSONObject(i);
+                String k = b.optString("k");
+                double top = b.optDouble("top", 0);
+                double h = b.optDouble("h", 0);
+                if ("dyk".equals(k)) list.add(new Placed(top, h, dykView(b), 0));
+                else if ("kv".equals(k)) list.add(new Placed(top, h, kvView(b), 0));
+                else if ("line".equals(k)) {
+                    View line = new View(getContext());
+                    line.setBackgroundColor(css(b.optString("col"), 0x1FFFFFFF));
+                    list.add(new Placed(top, 1, line, -1));
+                } else if ("rail".equals(k)) {
+                    JSONObject head = b.optJSONObject("header");
+                    if (head != null) list.add(new Placed(head.optDouble("top", 0), head.optDouble("h", 0), headerView(head), 0));
+                    list.add(new Placed(top, h, railView(b), (int) Math.round(b.optDouble("left", 16))));
+                }
+            }
+            java.util.Collections.sort(list, (a, c) -> Double.compare(a.top, c.top));
+            double prev = o.optDouble("directedBottom", 0);
+            for (Placed p : list) {
+                // leftBleed: -1 = full-bleed line at the page edge, >= 0 = rail whose own padding starts at that offset.
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, p.h <= 0 ? ViewGroup.LayoutParams.WRAP_CONTENT : dp((float) p.h));
+                lp.topMargin = dp((float) Math.max(0, p.top - prev));
+                if (p.leftBleed != 0) {
+                    lp.leftMargin = -dp(16);
+                    lp.rightMargin = -dp(16);
+                }
+                body.addView(p.v, lp);
+                prev = p.top + p.h;
+            }
+        }
+
+        private View dykView(JSONObject b) {
+            LinearLayout card = new LinearLayout(getContext());
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp((float) b.optDouble("br", 16)));
+            bg.setColor(css(b.optString("bg"), 0x0DFFFFFF));
+            bg.setStroke(dp(1), css(b.optString("bc"), 0x14FFFFFF));
+            card.setBackground(bg);
+            card.setPadding(dp(14), dp(12), dp(14), dp(12));
+            Bitmap ic = png(b.optString("icon"));
+            if (ic != null) {
+                ImageView iv = new ImageView(getContext());
+                iv.setImageBitmap(ic);
+                LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(20), dp(20));
+                ip.rightMargin = dp(12);
+                card.addView(iv, ip);
+            }
+            LinearLayout col = new LinearLayout(getContext());
+            col.setOrientation(LinearLayout.VERTICAL);
+            TextView label = text(b.optString("label").toUpperCase(), 11f, css(b.optString("labelCol"), 0xFFF7C600), Typeface.BOLD, Gravity.START);
+            label.setLetterSpacing(0.08f);
+            col.addView(label);
+            TextView tx = text(b.optString("text"), 14f, css(b.optString("textCol"), 0xE6FFFFFF), Typeface.NORMAL, Gravity.START);
+            lineHeight(tx, 19f);
+            col.addView(tx, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 3));
+            card.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            return card;
+        }
+
+        private View kvView(JSONObject b) throws Exception {
+            LinearLayout box = new LinearLayout(getContext());
+            box.setOrientation(LinearLayout.VERTICAL);
+            if (!b.optString("title").isEmpty()) {
+                float tfs = (float) b.optDouble("tfs", 12);
+                TextView ti = text(b.optString("title").toUpperCase(), tfs, css(b.optString("tcol"), 0x99FFFFFF), Typeface.BOLD, Gravity.START);
+                if (b.optDouble("tls", 0) > 0) ti.setLetterSpacing((float) b.optDouble("tls") / tfs);
+                box.addView(ti, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+            }
+            JSONArray rows = b.optJSONArray("rows");
+            if (rows == null) return box;
+            float lfs = (float) b.optDouble("lfs", 12);
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject r = rows.getJSONObject(i);
+                LinearLayout row = new LinearLayout(getContext());
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                String lt = b.optBoolean("lup") ? r.optString("l").toUpperCase() : r.optString("l");
+                TextView l = text(lt, lfs, css(b.optString("lcol"), 0x99FFFFFF), b.optInt("lfw", 400) >= 600 ? Typeface.BOLD : Typeface.NORMAL, Gravity.START);
+                if (b.optDouble("lls", 0) > 0) l.setLetterSpacing((float) b.optDouble("lls") / lfs);
+                TextView v = text(r.optString("v"), (float) b.optDouble("vfs", 14), css(b.optString("vcol"), 0xFFF4F4F5), b.optInt("vfw", 400) >= 600 ? Typeface.BOLD : Typeface.NORMAL, Gravity.START);
+                LinearLayout.LayoutParams lpL = new LinearLayout.LayoutParams(dp((float) (b.optDouble("lw", 90) + b.optDouble("colGap", 24))), ViewGroup.LayoutParams.WRAP_CONTENT);
+                lpL.topMargin = dp(2);
+                row.addView(l, lpL);
+                row.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                box.addView(row, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, i == 0 ? 12 : (int) b.optDouble("rowGap", 6)));
+            }
+            return box;
+        }
+
+        private View headerView(JSONObject head) {
+            LinearLayout row = new LinearLayout(getContext());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            Bitmap mk = png(head.optString("mark"));
+            if (mk != null) {
+                ImageView iv = new ImageView(getContext());
+                iv.setImageBitmap(mk);
+                int s = dp((float) Math.max(8, head.optDouble("markSize", 12)));
+                LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(s, s);
+                ip.rightMargin = dp(8);
+                row.addView(iv, ip);
+            }
+            String t = head.optString("t");
+            if (head.optBoolean("upper")) t = t.toUpperCase();
+            TextView title = text(t, (float) head.optDouble("fs", 16), css(head.optString("col"), Color.WHITE),
+                head.optInt("fw", 700) >= 600 ? Typeface.BOLD : Typeface.NORMAL, Gravity.START);
+            float ls = (float) head.optDouble("ls", 0);
+            if (ls > 0 && head.optDouble("fs", 16) > 0) title.setLetterSpacing(ls / (float) head.optDouble("fs", 16));
+            row.addView(title);
+            String aside = head.optString("aside");
+            if (!aside.isEmpty()) {
+                TextView as = text(aside, (float) head.optDouble("asideFs", 12), css(head.optString("asideCol"), 0x99FFFFFF), Typeface.NORMAL, Gravity.START);
+                row.addView(as, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+                ((LinearLayout.LayoutParams) as.getLayoutParams()).leftMargin = dp(10);
+            }
+            row.setPadding(dp(0), 0, 0, 0);
+            return row;
+        }
+
+        private View railView(JSONObject b) throws Exception {
+            final int railIdx = b.optInt("idx");
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            LinearLayout strip = new LinearLayout(getContext());
+            strip.setOrientation(LinearLayout.HORIZONTAL);
+            strip.setPadding(dp((float) b.optDouble("left", 16)), 0, dp(16), 0);
+            hs.addView(strip, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            JSONArray items = b.optJSONArray("items");
+            if (items == null) return hs;
+            float gap = (float) b.optDouble("gap", 12);
+            for (int i = 0; i < items.length(); i++) {
+                final int idx = i;
+                JSONObject it = items.getJSONObject(i);
+                float w = (float) it.optDouble("w", 100);
+                float h = (float) it.optDouble("h", 150);
+                float cw = (float) Math.max(w, it.optDouble("cw", w));
+                LinearLayout cell = new LinearLayout(getContext());
+                cell.setOrientation(LinearLayout.VERTICAL);
+                FrameLayout frame = new FrameLayout(getContext());
+                final boolean round = it.optBoolean("round");
+                final float radius = (float) it.optDouble("br", 8);
+                frame.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View v, Outline out) {
+                        if (round) out.setOval(0, 0, v.getWidth(), v.getHeight());
+                        else out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(radius));
+                    }
+                });
+                frame.setClipToOutline(true);
+                frame.setBackgroundColor(0x14FFFFFF);
+                ImageView img = new ImageView(getContext());
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                frame.addView(img, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                String url = it.optString("img");
+                if (!url.isEmpty()) images.load(url, img, dp(w) * 2, dp(h) * 2, () -> img.setTag(null));
+                double progress = it.optDouble("progress", 0);
+                if (progress > 0) {
+                    View track = new View(getContext());
+                    track.setBackgroundColor(0x66000000);
+                    frame.addView(track, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.BOTTOM));
+                    View fill = new View(getContext());
+                    fill.setBackgroundColor(0xFFF5C518);
+                    frame.addView(fill, new FrameLayout.LayoutParams(Math.round(dp(w) * (float) Math.min(1, progress)), dp(3), Gravity.BOTTOM));
+                }
+                JSONObject tick = it.optJSONObject("tick");
+                if (tick != null) {
+                    ImageView tv = new ImageView(getContext());
+                    GradientDrawable tb = new GradientDrawable();
+                    tb.setShape(GradientDrawable.OVAL);
+                    tb.setColor(css(tick.optString("bg"), 0xCC000000));
+                    tv.setBackground(tb);
+                    Bitmap ic = png(tick.optString("icon"));
+                    if (ic != null) tv.setImageBitmap(ic);
+                    tv.setPadding(dp(3), dp(3), dp(3), dp(3));
+                    FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(dp((float) tick.optDouble("s", 20)), dp((float) tick.optDouble("s", 20)));
+                    tp.leftMargin = dp((float) tick.optDouble("x", 0));
+                    tp.topMargin = dp((float) tick.optDouble("y", 0));
+                    frame.addView(tv, tp);
+                }
+                LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(dp(w), dp(h));
+                fp.leftMargin = dp((float) it.optDouble("fx", 0));
+                cell.addView(frame, fp);
+                JSONArray lines = it.optJSONArray("lines");
+                if (lines != null) {
+                    for (int j = 0; j < lines.length(); j++) {
+                        JSONObject ln = lines.getJSONObject(j);
+                        TextView lt = text(ln.optString("t"), (float) ln.optDouble("fs", 12), css(ln.optString("col"), 0xCCFFFFFF),
+                            ln.optInt("fw", 400) >= 600 ? Typeface.BOLD : Typeface.NORMAL, round ? Gravity.CENTER_HORIZONTAL : Gravity.START);
+                        lt.setMaxLines(2);
+                        lt.setEllipsize(TextUtils.TruncateAt.END);
+                        cell.addView(lt, lp(dp(cw) == 0 ? ViewGroup.LayoutParams.WRAP_CONTENT : dp(cw), ViewGroup.LayoutParams.WRAP_CONTENT, j == 0 ? 6 : 2));
+                    }
+                }
+                cell.setOnClickListener(v -> emit("item:" + railIdx + ":" + idx));
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(cw), ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i > 0) cp.leftMargin = dp(gap);
+                strip.addView(cell, cp);
+            }
+            return hs;
         }
     }
 }

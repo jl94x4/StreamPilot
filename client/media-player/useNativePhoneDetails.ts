@@ -51,6 +51,136 @@ const visible = (el: Element) => {
     return r.width > 1 && r.height > 1;
 };
 
+type Rel = { top: number; h: number };
+
+/** A block's place on the page (css px from the page top). */
+const rel = (el: Element, pageTop: number): Rel => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top - pageTop, h: r.height };
+};
+
+/** The rails of the lower page (cast, extras, related titles): header, item sizes, captions. Click order = index order. */
+const RAIL = '.media-details-lower .overflow-x-auto[data-tv-rail="1"]';
+
+/** Any CSS colour (oklab, color-mix, rgb) as plain rgba(), via a 1x1 canvas. */
+const normColor = (c: string): string => {
+    try {
+        const cv = document.createElement('canvas');
+        cv.width = 1;
+        cv.height = 1;
+        const g = cv.getContext('2d', { willReadFrequently: true })!;
+        g.clearRect(0, 0, 1, 1);
+        g.fillStyle = '#000';
+        g.fillStyle = c;
+        g.fillRect(0, 0, 1, 1);
+        const [r, gg, b, a] = g.getImageData(0, 0, 1, 1).data;
+        return `rgba(${r}, ${gg}, ${b}, ${(a / 255).toFixed(3)})`;
+    } catch {
+        return c;
+    }
+};
+
+const railTargets = (root: ParentNode): HTMLElement[][] => Array.from(root.querySelectorAll<HTMLElement>(RAIL)).map((rail) => (
+    Array.from(rail.children).map((child) => (
+        (child.matches('button, a') ? child : child.querySelector<HTMLElement>('button[data-tv-item], a, [data-tv-item]') || child) as HTMLElement
+    ))
+));
+
+const scrapeBlocks = async (root: HTMLElement, pageTop: number): Promise<Array<Record<string, unknown>>> => {
+    const cs = (el: Element) => getComputedStyle(el);
+    const blocks: Array<Record<string, unknown>> = [];
+    const dyk = root.querySelector('.media-details-did-you-know');
+    if (dyk && visible(dyk)) {
+        const card = dyk.firstElementChild || dyk;
+        const labelEl = dyk.querySelector('span');
+        const body = dyk.querySelector('p');
+        const iconSvg = dyk.querySelector<SVGElement>('svg');
+        blocks.push({
+            k: 'dyk', ...rel(dyk, pageTop), label: text(labelEl), labelCol: labelEl ? cs(labelEl).color : '',
+            text: text(body), textCol: body ? cs(body).color : '',
+            bg: normColor(cs(card).backgroundImage !== 'none' ? 'rgba(247, 198, 0, 0.08)' : cs(card).backgroundColor), bc: normColor(cs(card).borderTopColor), br: px(cs(card).borderTopLeftRadius),
+            icon: await svgToPng(iconSvg, iconSvg ? cs(iconSvg).color : '#f7c600'),
+            iconBg: iconSvg?.parentElement ? normColor(cs(iconSvg.parentElement).backgroundColor) : '',
+        });
+    }
+    const info = root.querySelector('.media-details-media-info');
+    if (info && visible(info)) {
+        const grid = info.querySelector('.grid');
+        const cells = Array.from(grid?.children || []);
+        const rows: Array<{ l: string; v: string }> = [];
+        for (let i = 0; i + 1 < cells.length; i += 2) rows.push({ l: text(cells[i]), v: text(cells[i + 1]) });
+        const l0 = cells[0];
+        const v0 = cells[1];
+        const h3 = info.querySelector('h3');
+        blocks.push({
+            k: 'kv', ...rel(info, pageTop), rows,
+            title: text(h3), tfs: h3 ? px(cs(h3).fontSize) : 12, tcol: h3 ? cs(h3).color : '', tls: h3 ? px(cs(h3).letterSpacing) : 0,
+            lw: l0 ? l0.getBoundingClientRect().width : 90, lup: l0 ? cs(l0).textTransform === 'uppercase' : false,
+            lfw: l0 ? Number.parseInt(cs(l0).fontWeight, 10) || 400 : 400, lls: l0 ? px(cs(l0).letterSpacing) : 0,
+            vfw: v0 ? Number.parseInt(cs(v0).fontWeight, 10) || 400 : 400,
+            lfs: l0 ? px(cs(l0).fontSize) : 12, lcol: l0 ? cs(l0).color : '', vfs: v0 ? px(cs(v0).fontSize) : 14, vcol: v0 ? cs(v0).color : '',
+            colGap: grid ? px(cs(grid).columnGap) : 24, rowGap: grid ? px(cs(grid).rowGap) : 6,
+        });
+    }
+    const lower = root.querySelector('.media-details-lower');
+    const seenSections = new Set<Element>();
+    const rails = Array.from(root.querySelectorAll<HTMLElement>(RAIL));
+    for (let ri = 0; ri < rails.length; ri += 1) {
+        const rail = rails[ri];
+        const section = rail.closest('section');
+        if (section && lower?.contains(section) && !seenSections.has(section) && String(section.className).includes('border-t') && px(cs(section).borderTopWidth) > 0) {
+            seenSections.add(section);
+            blocks.push({ k: 'line', ...rel(section, pageTop), h: 1, col: normColor(cs(section).borderTopColor) });
+        }
+        const headRow = rail.parentElement?.parentElement?.previousElementSibling || null;
+        const head = headRow?.querySelector('h2, h3') || null;
+        let header: Record<string, unknown> | null = null;
+        if (head) {
+            const row = headRow as Element;
+            const aside = Array.from(row.querySelectorAll('p, span')).find((e) => !head.contains(e) && !e.contains(head) && text(e) && !e.querySelector('svg')) || null;
+            const markSvg = row.querySelector<SVGElement>('svg.player-row-header-mark');
+            const fill = markSvg ? cs(markSvg).fill : '';
+            header = {
+                ...rel(row, pageTop), t: text(head), fs: px(cs(head).fontSize), fw: Number.parseInt(cs(head).fontWeight, 10) || 700,
+                col: cs(head).color, ls: px(cs(head).letterSpacing), upper: cs(head).textTransform === 'uppercase',
+                aside: aside && aside !== head && !head.contains(aside) ? text(aside) : '',
+                asideCol: aside ? cs(aside).color : '', asideFs: aside ? px(cs(aside).fontSize) : 12,
+                mark: markSvg ? await svgToPng(markSvg, fill && fill !== 'none' ? fill : '#f59e0b') : '',
+                markSize: markSvg ? markSvg.getBoundingClientRect().width : 0,
+            };
+        }
+        const kids = Array.from(rail.children) as HTMLElement[];
+        const items = await Promise.all(kids.map(async (child) => {
+            const img = child.querySelector<HTMLImageElement>('img');
+            const frame0 = child.querySelector('[data-tv-poster], [data-tv-extra-art], [data-tv-cast-avatar]') || img;
+            const ir = (frame0 || child).getBoundingClientRect();
+            const cr = child.getBoundingClientRect();
+            const leaves = Array.from(child.querySelectorAll<HTMLElement>('*')).filter((el) => (
+                el.children.length === 0 && text(el) && !el.closest('[data-tv-poster], [data-tv-extra-art], [data-tv-cast-avatar], svg, .player-watch-bar')
+            ));
+            const lines = leaves.map((el) => ({ t: text(el), fs: px(cs(el).fontSize), fw: Number.parseInt(cs(el).fontWeight, 10) || 400, col: cs(el).color }));
+            const bar = child.querySelector<HTMLElement>('.player-watch-bar > div');
+            const tick = child.querySelector<HTMLElement>('.player-watched-tick');
+            const tr = tick?.getBoundingClientRect();
+            const frame = child.querySelector('[data-tv-poster], [data-tv-extra-art], [data-tv-cast-avatar]') || img;
+            const fr = (frame || child).getBoundingClientRect();
+            return {
+                img: img ? (img.currentSrc || img.src) : '', w: ir.width, h: ir.height, cw: cr.width, fx: fr.left - cr.left, fy: fr.top - cr.top,
+                round: Boolean(child.querySelector('[data-tv-cast-avatar]')), br: frame ? px(cs(frame).borderTopLeftRadius) : 8, lines,
+                progress: bar ? px(bar.style.width) / 100 : 0,
+                tick: tick && tr ? {
+                    x: tr.left - fr.left, y: tr.top - fr.top, s: tr.width, bg: cs(tick).backgroundColor,
+                    icon: await svgToPng(tick.querySelector('svg'), cs(tick).color),
+                } : null,
+            };
+        }));
+        const gap = kids.length > 1 ? kids[1].getBoundingClientRect().left - kids[0].getBoundingClientRect().right : 16;
+        const rr = rail.getBoundingClientRect();
+        blocks.push({ k: 'rail', ...rel(rail, pageTop), header, items, gap, left: rr.left, idx: ri });
+    }
+    return blocks;
+};
+
 /** What the title page shows right now, as the native page needs it. Null until the page is on screen. */
 const scrape = async (): Promise<Record<string, unknown> | null> => {
     const root = document.querySelector<HTMLElement>(PAGE);
@@ -106,6 +236,8 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
         meta, pills, play, chips,
         summary: text(root.querySelector('.media-overview-summary')),
         directed: text(root.querySelector('.media-details-phone-directed')),
+        directedBottom: (() => { const d = root.querySelector('.media-details-phone-directed'); return d ? rel(d, root.getBoundingClientRect().top).top + d.getBoundingClientRect().height : 0; })(),
+        blocks: await scrapeBlocks(root, root.getBoundingClientRect().top),
     };
 };
 
@@ -166,6 +298,10 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             if (id === 'back') target = root.querySelector('.media-details-phone-bar-btn');
             else if (id === 'play') target = root.querySelector('[data-tv-play="1"]');
             else if (id.startsWith('chip:')) target = root.querySelector(`[data-tv-key="${CSS.escape(id.slice(5))}"]`);
+            else if (id.startsWith('item:')) {
+                const [, rail, item] = id.split(':');
+                target = railTargets(root)[Number(rail)]?.[Number(item)] || null;
+            }
             target?.click();
         });
     }, [enabled]);
