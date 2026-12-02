@@ -6332,7 +6332,8 @@ const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomi
         thumb: (tmdbArt && details[index]?.tmdbCover) || details[index]?.cover || card.cover || (tmdbArt && details[index]?.tmdbArt) || card.art,
         art: (tmdbArt && details[index]?.tmdbArt) || card.art || details[index]?.cover || '',
         heroArt: (tmdbArt && details[index]?.tmdbCover) || details[index]?.cover || card.cover || null,
-        logo: details[index]?.logo || card.logo || null,
+        // TMDB pictures are titled, so no clear logo over them (the billboard falls back to the title text).
+        logo: (tmdbArt && details[index]?.tmdbCover) ? null : (details[index]?.logo || card.logo || null),
         cardAspect: '16/9' as const,
         trailer: {
             where: (details[index]?.service ? 'streaming' : (
