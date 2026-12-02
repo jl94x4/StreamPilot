@@ -380,6 +380,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown, pending
         setWebPageQuiet(true);
         return () => setWebPageQuiet(false);
     }, [pending, enabled]);
+    const mountedAt = useRef(typeof performance !== 'undefined' ? performance.now() : 0);
     const lastRef = useRef('');
     const lastSigRef = useRef('');
     const shownRef = useRef(false);
@@ -389,6 +390,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown, pending
         let timer = 0;
         let cancelled = false;
         const startedAt = Date.now();
+        const enabledAt = performance.now();
         let pendingJson = '';
         let pendingSince = 0;
         // Native draws this page: never let the web version paint before native is up. If native has not shown anything
@@ -415,22 +417,33 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown, pending
                 }
                 return;
             }
-            const page = await scrape();
-            if (cancelled || !page) return;
-            checkNativeTitleData(page as Parameters<typeof checkNativeTitleData>[0]);
-            // A page drawn without art has different sizes: only learn the geometry from a page that has its images.
-            if (!isWebless()) captureNativeProfile(page);
+            // Webless (art already skipped, geometry known): build straight from item data, no read of the hidden page.
+            let page: Record<string, any> | null = null;
             let built: Record<string, any> | null = null;
-            if (nativeDataEnabled()) {
+            if (nativeDataEnabled() && isWebless()) {
                 try {
                     built = await buildNativePayload();
                 } catch {
                     built = null;
                 }
             }
+            if (!built) {
+                page = await scrape();
+                if (cancelled || !page) return;
+                checkNativeTitleData(page as Parameters<typeof checkNativeTitleData>[0]);
+                // A page drawn without art has different sizes: only learn the geometry from a page that has its images.
+                if (!isWebless()) captureNativeProfile(page);
+                if (nativeDataEnabled()) {
+                    try {
+                        built = await buildNativePayload();
+                    } catch {
+                        built = null;
+                    }
+                }
+            }
             if (cancelled) return;
             setWebless(!!built);
-            const json = JSON.stringify(built || (nativeFlowEnabled() ? flowify(page) : page));
+            const json = JSON.stringify(built || (nativeFlowEnabled() ? flowify(page as Record<string, any>) : page));
             // Compare with positions rounded to 4px: sub-pixel layout wobble must not rebuild the native page.
             const sig = built ? json : JSON.stringify(page, (_k, v) => (typeof v === 'number' ? Math.round(v / 4) * 4 : v));
             if (sig === lastSigRef.current && shownRef.current) return;
@@ -447,6 +460,10 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown, pending
                     timer = window.setTimeout(() => void run(), 620 - (now - pendingSince));
                     return;
                 }
+            }
+            if (!shownRef.current) {
+                // Dev timing: how long from page mount / item ready to the first native show (window.__nativeTiming).
+                try { (window as unknown as { __nativeTiming?: unknown }).__nativeTiming = { data: !!built, sinceMount: Math.round(performance.now() - mountedAt.current), sinceEnabled: Math.round(performance.now() - enabledAt) }; } catch { /* ignore */ }
             }
             lastRef.current = json;
             lastSigRef.current = sig;
