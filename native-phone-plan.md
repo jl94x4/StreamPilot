@@ -81,7 +81,7 @@ Audit (settings in `playerSettings.ts` that touch Home / Browse / Search / Title
 | `showServiceBrandLogos`, `serviceLogoPlates` | Studio / network marks on title | ☐ |
 | `spoilerShows` / spoiler hiding | Blurred stills, hidden summaries | ☐ Search episode stills, Title |
 | `showNewSeasonBadge` | "New Season" ribbon on posters | ✔ Home rows and Library grid (accent premiere line under the caption; verified on Home with a forced line); ☐ Search rows |
-| `continueWatchingLayout`, `continueWatchingTapResumes`, `continueWatchingSort` | Continue Watching cards / tap behaviour | ◐ Home (rows come from the page); ☐ verify tap-resume |
+| `continueWatchingLayout`, `continueWatchingTapResumes`, `continueWatchingSort` | Continue Watching cards / tap behaviour | ✔ Home (tap-resume on: tapping a native Continue Watching card starts playback from where it stopped; off: opens the title) |
 | `hideWatchedFromRecents`, `recentlyAddedSeasonPoster` | Recently Added rows | ✔ data comes from page; ☐ verify |
 | `showContinueWatching`, `showWatchlist`, `showBecauseYouWatched`, `homeRowOrder`, `homeLibraries`, `hiddenNavItems` | Which Home rows / order | ✔ rows come from the page |
 | `searchExcludedLibraries` | Libraries left out of search | ✔ data comes from page |
