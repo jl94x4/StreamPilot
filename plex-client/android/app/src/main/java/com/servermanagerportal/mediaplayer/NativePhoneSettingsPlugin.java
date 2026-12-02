@@ -298,7 +298,19 @@ public class NativePhoneSettingsPlugin extends Plugin {
             return g;
         }
 
+        private String pendingJson;
+
+        private boolean typing() {
+            View f = findFocus();
+            return f instanceof android.widget.EditText;
+        }
+
         void bind(JSONObject o) throws Exception {
+            // Keep the text box (and keyboard) alive while typing: draw the newest page when it loses focus.
+            if (typing()) {
+                pendingJson = o.toString();
+                return;
+            }
             lastJson = o.toString();
             JSONObject st = o.optJSONObject("style");
             if (st != null) {
@@ -376,6 +388,12 @@ public class NativePhoneSettingsPlugin extends Plugin {
                     break;
                 case "btn":
                     addButton(r);
+                    break;
+                case "reorder":
+                    addReorder(r);
+                    break;
+                case "input":
+                    addInput(r);
                     break;
                 default:
                     break;
@@ -459,6 +477,84 @@ public class NativePhoneSettingsPlugin extends Plugin {
             cp.leftMargin = dp(6);
             chip.addView(cv, cp);
             card(r, chip, r.optString("key"), false);
+        }
+
+        private View arrowButton(boolean up, boolean disabled, final String key) {
+            FrameLayout f = new FrameLayout(getContext());
+            f.setBackground(pill(0x1AFFFFFF, 0, 18));
+            Chevron cv = new Chevron(getContext(), 0xE6FFFFFF, dp(1.8f));
+            cv.setRotation(up ? -90f : 90f);
+            f.addView(cv, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+            f.setAlpha(disabled ? 0.3f : 1f);
+            if (!disabled) f.setOnClickListener(v -> emit(key));
+            return f;
+        }
+
+        private void addReorder(JSONObject r) {
+            LinearLayout card = new LinearLayout(getContext());
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setBackground(pill(cardBg, cardBorder, cardRadius));
+            card.setPadding(dp(14.4f), dp(8), dp(10), dp(8));
+            TextView n = text(String.valueOf(r.optInt("n")), 13f, descCol, 900);
+            card.addView(n, new LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView t = text(r.optString("t"), 15.2f, titleCol, 700);
+            card.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp(36), dp(36));
+            ap.leftMargin = dp(6);
+            card.addView(arrowButton(true, r.optBoolean("upDis"), r.optString("up")), ap);
+            card.addView(arrowButton(false, r.optBoolean("downDis"), r.optString("down")), ap);
+            column.addView(card, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 8));
+        }
+
+        private void addInput(JSONObject r) {
+            LinearLayout box = new LinearLayout(getContext());
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setBackground(pill(cardBg, cardBorder, cardRadius));
+            box.setPadding(dp(14.4f), dp(11.2f), dp(14.4f), dp(11.2f));
+            box.addView(text(r.optString("t"), 15.2f, titleCol, 700));
+            final android.widget.EditText et = new android.widget.EditText(getContext());
+            et.setText(r.optString("v"));
+            et.setHint(r.optString("ph"));
+            et.setHintTextColor(0x66FFFFFF & descCol | 0x66000000);
+            et.setTextColor(0xFFF4F4F5);
+            et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * sc());
+            et.setTypeface(NativePhoneTheme.face(getContext(), 400));
+            et.setSingleLine(true);
+            et.setBackground(pill(0x14FFFFFF, 0, 12));
+            et.setPadding(dp(12), dp(10), dp(12), dp(10));
+            int type = r.optBoolean("num") ? android.text.InputType.TYPE_CLASS_NUMBER
+                : android.text.InputType.TYPE_CLASS_TEXT | (r.optBoolean("url") ? android.text.InputType.TYPE_TEXT_VARIATION_URI : 0);
+            et.setInputType(type | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            et.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            final String key = r.optString("key");
+            final String start = r.optString("v");
+            final Runnable commit = () -> {
+                String now = et.getText().toString();
+                if (!now.equals(start)) emit("set\u0001" + key + "\u0001" + now);
+                if (pendingJson != null) {
+                    final String p = pendingJson;
+                    pendingJson = null;
+                    post(() -> {
+                        try {
+                            bind(new JSONObject(p));
+                        } catch (Exception ignored) {
+                            android.util.Log.w("SPSwallowed", "NativePhoneSettings:pending");
+                        }
+                    });
+                }
+            };
+            et.setOnEditorActionListener((v, actionId, ev) -> {
+                et.clearFocus();
+                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.hideSoftInputFromWindow(et.getWindowToken(), 0);
+                return true;
+            });
+            et.setOnFocusChangeListener((v, has) -> {
+                if (!has) commit.run();
+            });
+            LinearLayout.LayoutParams ep = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 8);
+            box.addView(et, ep);
+            column.addView(box, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12));
         }
 
         private void addButton(JSONObject r) {

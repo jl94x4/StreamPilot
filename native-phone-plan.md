@@ -53,7 +53,7 @@ Measured web layout (css px, Otto, 448 wide): hero 323 high; logo y233 (171×76)
 ### Stages still to do after the title pages
 | Stage | Scope | State |
 |---|---|---|
-| S5 | Native **Settings** screens: header, 8 tabs, section headings, switches, option rows (open the web sheet), buttons, floating Save / Discard. A tab with text boxes or reorder lists stays on the web page until native draws those. | Home tab done and checked (toggle, Save bar, Discard, option sheet); other tabs not checked one by one |
+| S5 | Native **Settings** screens: header, 8 tabs, section headings, switches, option rows (open the web sheet), buttons, floating Save / Discard. Text boxes and reorder lists are drawn natively too; a tab with a row the scan cannot draw falls back to the web page. | All 8 tabs viewed on the emulator and draw; Home, Menu (reorder), Account (server toggles, typed Portal URL reaches the page and marks it unsaved) checked. Logs tab reports unsupported rows, so it shows the web page. Save persistence not tested (would change the account), keyboard resize not checked |
 | S6 | Native bottom **tab bar** replacing the web side menu on phone | not started, not decided |
 | S7 | Player touch-controls check (player is already native) | not started |
 | S8 | Remove each screen's old phone web code once its native version is proven | not started; nothing removed yet |

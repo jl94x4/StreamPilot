@@ -10,7 +10,7 @@ const clean = (value: string | null | undefined) => String(value || '').replace(
 const shown = (el: Element) => getComputedStyle(el).display !== 'none';
 const px = (value: string) => Number.parseFloat(value) || 0;
 
-type Kind = 'toggle' | 'choice' | 'heart' | 'btn' | 'tab' | 'save';
+type Kind = 'toggle' | 'choice' | 'heart' | 'btn' | 'tab' | 'save' | 'input';
 
 /**
  * Phone Settings drawn natively (NativePhoneSettingsPlugin). The web page stays the source of truth: it is scanned into
@@ -54,7 +54,18 @@ export const useNativePhoneSettings = (enabled: boolean): void => {
             };
 
             const emitItem = (el: HTMLElement) => {
-                if (el instanceof HTMLInputElement || el.querySelector('input') || el.hasAttribute('data-ns-reorder')) {
+                if (el instanceof HTMLInputElement) {
+                    if (!['text', 'url', 'search', 'email', 'number', ''].includes(el.type)) {
+                        unsupported += 1;
+                        return;
+                    }
+                    const label = clean(el.closest('label')?.querySelector('span')?.textContent);
+                    const key = mk('input', label);
+                    reg(key, el, 'input');
+                    rows.push({ k: 'input', t: label, v: el.value, ph: el.placeholder || '', key, url: el.inputMode === 'url', num: el.type === 'number' || el.inputMode === 'numeric' });
+                    return;
+                }
+                if (el.querySelector('input') || el.hasAttribute('data-ns-reorder')) {
                     unsupported += 1;
                     return;
                 }
@@ -89,11 +100,34 @@ export const useNativePhoneSettings = (enabled: boolean): void => {
                 if (!shown(node)) return;
                 const el = node as HTMLElement;
                 if (el.hasAttribute('data-ns-reorder')) {
-                    unsupported += 1;
+                    const up = el.querySelector<HTMLElement>('[data-ns-up]');
+                    const down = el.querySelector<HTMLElement>('[data-ns-down]');
+                    if (!up || !down) {
+                        unsupported += 1;
+                        return;
+                    }
+                    const label = clean(el.querySelector('p')?.textContent);
+                    const base = mk('reorder', label);
+                    reg(`${base}~up`, up, 'btn');
+                    reg(`${base}~down`, down, 'btn');
+                    rows.push({
+                        k: 'reorder', t: label, n: Number.parseInt(clean(el.querySelector('span')?.textContent), 10) || 0,
+                        up: `${base}~up`, down: `${base}~down`, upDis: up.hasAttribute('disabled'), downDis: down.hasAttribute('disabled'),
+                    });
                     return;
                 }
                 if (el.matches('[data-tv-item="1"]')) {
                     emitItem(el);
+                    return;
+                }
+                // A server row: its name and a checkbox in a label.
+                const box = el.querySelector<HTMLInputElement>(':scope > label > input[type="checkbox"]');
+                const name = el.querySelector('h4');
+                if (box && name) {
+                    const t = clean(name.textContent);
+                    const key = mk('toggle', t);
+                    reg(key, box.closest('label') as HTMLElement, 'toggle');
+                    rows.push({ k: 'toggle', t, d: '', on: box.checked, key });
                     return;
                 }
                 const tag = el.tagName;
@@ -217,6 +251,18 @@ export const useNativePhoneSettings = (enabled: boolean): void => {
         queue();
         const late = window.setTimeout(queue, 500);
         const off = onNativePhoneSettingsAction((id) => {
+            // A typed value: set<U+0001><key><U+0001><text> writes it into the page's own text box the way a keystroke would.
+            if (id.startsWith('set\u0001')) {
+                const cut = id.indexOf('\u0001', 4);
+                const input = refsRef.current.get(id.slice(4, cut));
+                if (input instanceof HTMLInputElement) {
+                    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+                    setter?.call(input, id.slice(cut + 1));
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    queue();
+                }
+                return;
+            }
             const el = refsRef.current.get(id);
             if (!el) return;
             el.click();
