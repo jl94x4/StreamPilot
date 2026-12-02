@@ -63,9 +63,9 @@ Measured web layout (css px, Otto, 448 wide): hero 323 high; logo y233 (171×76)
 Today the Title page is **drawn** natively but still **fed** by the web page: the web title page loads invisibly, native scrapes its DOM, and taps are sent back as clicks on web buttons. That hidden web page is why the first show waits for the page to settle. To remove it entirely, native needs its own data and actions.
 
 Stages (each one commit, phone keeps working after every stage):
-1. Instant first paint from the item the user tapped (title, artwork, logo, year, summary, art colour): no wait for the web page.
-2. Native Plex metadata fetch (details, media info, cast, extras, related) and native ratings pills; the web page stops mounting for movies.
-3. Native actions: play/resume (with its dialogs), watched, rate, watchlist, version / audio / subtitle pickers, More sheet.
+1. ✔ Instant first paint from the item the user tapped: native starts while the web page is still loading (`1d211625`, release 1.0.882).
+2. **Native actions first** (was stage 3): play/resume (with its dialogs), watched, rate, watchlist, version / audio / subtitle pickers, More sheet, trailer, open person / item. Reason found while sizing the old stage 2: every tap today is a click on a real web button, and the dialogs (resume, rate, More, versions) are web sheets. The web page cannot stop mounting until native owns these, so removing the DOM first would break the page.
+3. Native data: build the page payload from Plex data (item, ratings, cast, extras, related, media info, "Did you know?") instead of scraping the DOM. The scrape currently gets dozens of conditionals right for free (play label, resume %, tech pills, trailer chip, premiere / future-release date, Directed by, rating sources). These must be re-implemented one by one with the same output, movies first. Only after this and stage 2 can the web page stop mounting for movies.
 4. Shows, seasons, episodes (picker, episode list, spoiler hiding, swipe between episodes).
 5. Delete the Title scrape (`useNativePhoneDetails.ts`) and the web phone Title layout once every type is proven.
 
