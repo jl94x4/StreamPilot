@@ -1,0 +1,69 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.fail
+
+/**
+ * A recording taken from the JS client on a device (see scratchpad/rec.sh): the PMS responses it saw and the JSON it
+ * returned for one route. Server hosts and ids are anonymised; the token is "TOKEN".
+ */
+class Fixture(name: String) {
+    private val json = JSONObject(
+        Fixture::class.java.getResourceAsStream("/fixtures/$name.json")!!.bufferedReader().use { it.readText() },
+    )
+    val route: String = json.getString("route")
+    val expected: JSONObject = json.getJSONObject("result")
+    val servers: List<PlexServer> = json.getJSONArray("servers").let { a ->
+        (0 until a.length()).map {
+            val s = a.getJSONObject(it)
+            PlexServer(s.getString("id"), s.getString("name"), s.getString("uri"), "TOKEN", if (s.isNull("local")) null else s.getBoolean("local"))
+        }
+    }
+    private val recorded: Map<String, String> = json.getJSONArray("requests").let { a ->
+        (0 until a.length()).associate { a.getJSONObject(it).getString("url") to a.getJSONObject(it).getString("body") }
+    }
+
+    val state = object : PlexState {
+        override fun clientId() = "fixture"
+        override fun enabledServers() = servers
+    }
+
+    /** Replays the recorded responses; a request the JS client never made fails the test. */
+    val transport = PlexTransport { url, _, _ ->
+        recorded[url] ?: fail("Kotlin requested a URL the JS client did not: $url\nRecorded:\n${recorded.keys.joinToString("\n")}").let { null }
+    }
+
+    companion object {
+        /** JSON equality that ignores key order and treats 1 and 1.0 as equal. */
+        fun same(a: Any?, b: Any?, path: String = "$"): String? = when {
+            a is JSONObject && b is JSONObject -> {
+                val keys = (a.keys().asSequence() + b.keys().asSequence()).toSet()
+                keys.firstNotNullOfOrNull { k ->
+                    when {
+                        !a.has(k) -> "$path.$k missing in Kotlin output"
+                        !b.has(k) -> "$path.$k extra in Kotlin output"
+                        else -> same(a.get(k), b.get(k), "$path.$k")
+                    }
+                }
+            }
+            a is JSONArray && b is JSONArray -> if (a.length() != b.length()) "$path length ${a.length()} vs ${b.length()}"
+            else (0 until a.length()).firstNotNullOfOrNull { same(a.get(it), b.get(it), "$path[$it]") }
+            a is Number && b is Number -> if (a.toDouble() == b.toDouble()) null else "$path $a vs $b"
+            a == b || (a == JSONObject.NULL && b == JSONObject.NULL) -> null
+            else -> "$path ${a} vs ${b}"
+        }
+    }
+}
+
+/** A recorded raw Plex metadata row and what the JS `mapItem` made of it. */
+class ItemFixture(name: String) {
+    private val json = JSONObject(
+        ItemFixture::class.java.getResourceAsStream("/fixtures/$name.json")!!.bufferedReader().use { it.readText() },
+    )
+    val meta: JSONObject = json.getJSONObject("meta")
+    val expected: JSONObject = json.getJSONObject("result")
+    val server: PlexServer = json.getJSONObject("server").let {
+        PlexServer(it.getString("id"), it.getString("name"), it.getString("uri"), "TOKEN", if (it.isNull("local")) null else it.getBoolean("local"))
+    }
+}

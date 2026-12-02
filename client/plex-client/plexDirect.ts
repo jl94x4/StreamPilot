@@ -9956,3 +9956,10 @@ export const handlePlexDirectRequest = async (url: string, options: RequestInit 
     if (path.startsWith('/api/notifications')) return { notifications: [] };
     return method === 'GET' ? {} : { ok: true };
 };
+
+/** Parity recorder hook (read-only use from DevTools): replays any /api route through this client. */
+if (typeof window !== 'undefined') {
+    const hook = window as unknown as { __plexDirectRequest?: typeof handlePlexDirectRequest; __plexDirectInternals?: Record<string, unknown> };
+    hook.__plexDirectRequest = handlePlexDirectRequest;
+    hook.__plexDirectInternals = { mapItem, metadata, readServer };
+}

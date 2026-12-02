@@ -1,0 +1,25 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.junit.Test
+
+/** Replays real recordings of the JS client and requires the Kotlin client to return identical JSON. */
+class PlexParityTest {
+    @Test fun libraries() {
+        val f = Fixture("libraries")
+        val actual = PlexClient(f.state, f.transport).libraries()
+        check("libraries differ from the JS client", Fixture.same(actual, f.expected))
+    }
+
+    private fun mapItemParity(name: String) {
+        val f = ItemFixture(name)
+        val actual = PlexItemMapper(f.server).mapItem(f.meta)
+        check("$name mapItem differs from the JS client", Fixture.same(actual, f.expected))
+    }
+
+    @Test fun mapItemMovie() = mapItemParity("item_movie")
+    @Test fun mapItemShow() = mapItemParity("item_show")
+    @Test fun mapItemSeason() = mapItemParity("item_season")
+    @Test fun mapItemEpisode() = mapItemParity("item_episode")
+
+    private fun check(message: String, diff: String?) = org.junit.Assert.assertNull("$message: $diff", diff)
+}
