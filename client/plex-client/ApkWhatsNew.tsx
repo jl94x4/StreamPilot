@@ -74,6 +74,16 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.883': [
+        {
+            title: 'Phone',
+            items: [
+                'Native Title page: the Rate stars, the Resume playback card, the Select version list and the More menu are now drawn natively over the page instead of opening web sheets',
+                'Native Title page: Watch, Start over, Watchlist, Mark watched, Rate and Trailer now act directly, with no hidden web button behind them',
+                'Native Title page: starts from the poster you tapped while the rest of the page is still loading',
+            ],
+        },
+    ],
     '1.0.882': [
         {
             title: 'Phone',
