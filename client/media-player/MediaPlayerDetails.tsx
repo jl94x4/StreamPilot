@@ -3700,6 +3700,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             rails: [
                 ...(seasonChildren.length && !isEpisodeGrid && !phoneListEpisodes.length && !musicItem
                     ? [{
+                        kind: 'seasons' as const,
                         head: t('mediaPlayerPage.seasonCountHeading', { count: seasonChildren.length }),
                         aside: '',
                         items: seasonChildren.map((row) => [String(row.title || ''), ...(row.leafCount ? [t('common.episodeCount', { count: row.leafCount })] : [])]),
@@ -3707,16 +3708,19 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     }]
                     : []),
                 ...(item.guestStars?.length ? [{
+                    kind: 'cast' as const,
                     head: t('mediaPlayerPage.guestStars'), aside: '',
                     items: item.guestStars.slice(0, 15).map((a) => [String(a.name || ''), ...(a.role ? [String(a.role)] : [])]),
                     state: item.guestStars.slice(0, 15).map((a) => ({ img: !!a.thumb, watched: false, progress: 0 })),
                 }] : []),
                 ...(cast.length ? [{
+                    kind: 'cast' as const,
                     head: t('mediaPlayerPage.castAndCrew'), aside: directedByLine || '',
                     items: cast.slice(0, 15).map((a) => [String(a.name || ''), ...(a.role ? [String(a.role)] : [])]),
                     state: cast.slice(0, 15).map((a) => ({ img: !!a.thumb, watched: false, progress: 0 })),
                 }] : []),
                 ...(extras.length ? [{
+                    kind: 'extras' as const,
                     head: t('mediaPlayerPage.extras'), aside: '',
                     items: extras.map((x) => [
                         String(x.title || ''),
@@ -3725,6 +3729,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     state: extras.map((x) => ({ img: !!x.thumb, watched: false, progress: 0 })),
                 }] : []),
                 ...related.filter((hub) => hub.items.length).map((hub) => ({
+                    kind: 'related' as const,
                     head: hub.title, aside: rowServerName(hub.items),
                     items: hub.items.map((row) => phoneCaptionLines(row).filter(Boolean)),
                     state: hub.items.map((raw) => {

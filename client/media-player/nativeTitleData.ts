@@ -1,4 +1,4 @@
-import { diffNativePayloadTop } from './nativePayload';
+import { diffNativeBlocks, diffNativePayloadTop } from './nativePayload';
 import { getNativeFact } from '../discovery/nativeFact';
 /**
  * Stage 3 of the web-free Title page (see native-phone-plan.md): the text the native page shows, worked out from the
@@ -31,7 +31,7 @@ export type NativeTitleText = {
     chips: Array<{ key: string; label: string }>;
     info: Array<{ l: string; v: string }>;
     /** Rails in page order: header, small text beside it, and each card's text lines. */
-    rails: Array<{ head: string; aside: string; items: string[][]; state: Array<{ img: boolean; watched: boolean; progress: number }> }>;
+    rails: Array<{ kind: 'seasons' | 'cast' | 'extras' | 'related'; head: string; aside: string; items: string[][]; state: Array<{ img: boolean; watched: boolean; progress: number }> }>;
     /** Phone episode list (shows / seasons): heading and one entry per row; null when the page draws none. */
     episodes: { head: string; rows: Array<{ badge: string; title: string; date: string; summary: string; watched: boolean; progress: number; spoiler: boolean }> } | null;
 };
@@ -137,7 +137,7 @@ export const diffNativeTitleData = (scraped: ScrapedText): string[] => {
 
 /** Dev parity check run after each scrape: records differences on window.__nativeDataDiff. */
 export const checkNativeTitleData = (scraped: ScrapedText): void => {
-    const diff = [...diffNativeTitleData(scraped), ...diffNativePayloadTop(scraped as Record<string, any>)];
+    const diff = [...diffNativeTitleData(scraped), ...diffNativePayloadTop(scraped as Record<string, any>), ...diffNativeBlocks(scraped as Record<string, any>)];
     try {
         (window as unknown as { __nativeDataDiff?: string[] }).__nativeDataDiff = diff;
     } catch { /* not a browser */ }
