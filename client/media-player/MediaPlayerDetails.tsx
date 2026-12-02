@@ -1,5 +1,5 @@
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
-import { useNativePhoneDetails } from './useNativePhoneDetails';
+import { setNativeDetailActions, useNativePhoneDetails } from './useNativePhoneDetails';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createSheetSwipe } from './sheetSwipe';
@@ -1338,6 +1338,9 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const phoneUi = !isTvShell && isPhoneDetailsUi();
     // Native phone title page (beta): movies for now; the web page below keeps running and feeds it.
     useNativePhoneDetails(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && (item?.type === 'movie' || item?.type === 'show' || item?.type === 'episode' || item?.type === 'season'), item?.ratingKey);
+    // Native taps call this page's handlers directly. Cleared each render, re-registered below once they exist.
+    setNativeDetailActions(null);
+    useEffect(() => () => setNativeDetailActions(null), []);
     const openItemRef = useRef(onOpenItem);
     openItemRef.current = onOpenItem;
     const episodeTypeRef = useRef(false);
@@ -3107,6 +3110,18 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             {isTvShell || phoneUi ? null : t('mediaPlayerPage.startFromBeginning')}
         </TvButton>
     ) : null;
+    if (phoneUi) {
+        const busy = playing || playbackActive;
+        const isMedia = item.type === 'movie' || item.type === 'episode' || item.type === 'show' || item.type === 'season';
+        setNativeDetailActions({
+            play: canPlay && !busy ? onPlayPress : undefined,
+            startover: showStartFromBeginning && !busy ? onStartFromBeginning : undefined,
+            watchlist: item.type === 'movie' || item.type === 'show' ? () => { void onWatchlistPress(); } : undefined,
+            watched: isMedia ? onWatchedPress : undefined,
+            rate: isMedia ? () => setRateOpen(true) : undefined,
+            trailer: !isTvShell && trailer && !busy ? openTrailer : undefined,
+        });
+    }
     // The button says how much is left ("Resume • 23m left"), on phones, desktop and TV. On TV the
     // target follows the focused episode, same as the Resume decision above.
     const phonePlayTarget = isTvShell && (item.type === 'episode' || item.type === 'season')

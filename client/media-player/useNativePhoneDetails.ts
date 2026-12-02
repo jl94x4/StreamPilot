@@ -343,6 +343,24 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
 };
 
 /**
+ * The title page's own handlers, registered by MediaPlayerDetails on every render. Native taps call these directly
+ * instead of clicking the matching web button, so they no longer depend on that button being in the page.
+ * A handler is only present while its button would be enabled; anything not registered still falls back to a click.
+ */
+export type NativeDetailActionKind = 'play' | 'startover' | 'watchlist' | 'watched' | 'rate' | 'trailer';
+export type NativeDetailActions = Partial<Record<NativeDetailActionKind, () => void>>;
+let registeredActions: NativeDetailActions | null = null;
+export const setNativeDetailActions = (actions: NativeDetailActions | null): void => {
+    registeredActions = actions;
+};
+const directActionKind = (id: string): NativeDetailActionKind | null => {
+    if (id === 'play' || id === 'startover') return id;
+    if (!id.startsWith('chip:')) return null;
+    const kind = id.slice(5).split(':')[0];
+    return kind === 'watchlist' || kind === 'watched' || kind === 'rate' || kind === 'trailer' ? kind : null;
+};
+
+/**
  * Phone title page drawn natively (NativePhoneDetailsPlugin). The web page keeps running underneath: this reads what
  * it rendered, sends it over, and turns native taps into clicks on the page's own buttons.
  */
@@ -429,6 +447,12 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
     useEffect(() => {
         if (!enabled) return undefined;
         return onNativePhoneDetailsAction((id) => {
+            const direct = directActionKind(id);
+            const handler = direct ? registeredActions?.[direct] : undefined;
+            if (handler) {
+                handler();
+                return;
+            }
             const root = document.querySelector<HTMLElement>(PAGE);
             if (!root) return;
             let target: HTMLElement | null = null;
