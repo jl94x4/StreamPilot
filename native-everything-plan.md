@@ -161,12 +161,14 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## How we keep this current
 
+- **Every commit that changes native work carries its plan update in the same commit** (State, Progress log line, new findings). No batching. A commit without the plan edit is incomplete; check `git show --stat` includes `native-everything-plan.md` before moving on.
 - After every stage: set its State, add one line to the Progress log (what changed, commit), and note anything newly discovered (new screens, new dependencies).
 - Detailed per-screen history stays in `native-phone-plan.md` (phone) and new `native-tv-plan.md` when TV work starts.
 - Release steps (version bump, ApkWhatsNew note) are logged here when a native milestone ships.
 
 ## Progress log
 
+- 2 Dec 2026: rule added: plan updated in the same commit as every change.
 - 2 Dec 2026: Phase 2: parity recorder built; `/libraries` and `mapItem` verified identical to JS on real server data.
 - 2 Dec 2026: Phase 2: `mapItem` and subtitle labels ported (`PlexItemMapper`, `SubtitleLabel`).
 - 2 Dec 2026: Phase 2: pure mapping helpers ported (`Js`, `PlexMapping`).
