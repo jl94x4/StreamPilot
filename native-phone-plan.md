@@ -1,0 +1,93 @@
+# Native phone app — plan and progress
+
+Goal: the **phone** app runs natively (Java views), screen by screen, with the **exact look and features** of the web UI. The web phone UI stays as the fallback behind the off-by-default setting **"Native phone screens (beta)"** until each native screen is proven. Only then is the old web phone code stripped.
+
+Rules we work by
+- One stage = one commit. The phone keeps working after every stage.
+- The web page stays the **data and logic layer**. Native views draw; taps go back to the page, which runs the existing web logic (play, resume dialogs, pickers, rating). Features stay identical because nothing is rewritten.
+- Test on the emulator (emulator-5554 / 5556, debug APK), not the Fire TV stick. No `npm test`; type-check, build, commit.
+- No Claude co-author trailers on commits or PRs in this repo.
+- Add an ApkWhatsNew note for every shipped version.
+- Never fake image fill (no blur/stretch). Phone native views are touch-only (the TV native views are D-pad specific).
+
+Technique notes
+- Native views sit **above the WebView** (parent is a CoordinatorLayout: use `ViewGroup.MarginLayoutParams`). Plugins are registered in `MainActivity`.
+- Never return a Capacitor plugin proxy from an async function (wrap it in `{ plugin }`).
+- Images: `NativeHomeImages.load(url, view, w, h, missing)`; a failed load clears the tag so the next bind retries.
+- Exact look: measure the live web page over CDP (adb forward `webview_devtools_remote_<pid>`, script `scratchpad/cdp/ev.cjs`), copy sizes / colours / fonts. 1 dp = 1 CSS px on the emulator (density 3, 448 css px wide).
+- For the title page: **scrape the rendered DOM** (text, computed colours, icons rasterised to PNG) and send it to native, so content and icons match the web exactly.
+
+---
+
+## Done
+
+| Stage | What | Commit |
+|---|---|---|
+| 0 | Baseline + off-by-default "Native phone screens (beta)" setting | `61a527d4` |
+| 1 | Native phone **Home** poster rows | `4e59cb05` |
+| 2 | Native **Library Browse** grid (touch scroll, A–Z strip kept live, header slides away, paging) | `c32243ec`, fixes `7c4bfe87` (stale posters, header remnants, paging jump) |
+| 3 | Native **Search** results: poster rows with title + year, round cast photos | `7e1e2733` |
+
+## In progress — Title page (movies + TV, exact look and features)
+
+Approach: one native scrolling page (`NativePhoneDetailsPlugin`, `DetailsView`); page scraped from the web DOM; actions sent back as `action` events and turned into clicks on the web buttons (`[data-tv-play]`, `[data-tv-key="watchlist:…"]` etc.). Native hides while any web dialog / menu is open so it shows on top.
+
+Measured web layout (css px, Otto, 448 wide): hero 323 high; logo y233 (171×76); tagline y317 (15.2px italic, 85% white); date line (15.2px semibold); meta y375 (14px) with boxed rating / resolution; rating pills y406 h26; Watch y446 h44 (white, radius full); round action chips y508 (50.4 circle, 83 wide cells, 12px labels); summary y599 (15px, 3 lines); Directed by y667 (13px, 60% white); Did-you-know y699 h84; Media info y800. Page colour = tinted artwork surface (`--tv-details-surface`).
+
+| Stage | Scope | State |
+|---|---|---|
+| T1 | Movie: hero backdrop + scrim, back button + solid bar with title on scroll, logo / title, tagline, date, meta chips, rating pills, Watch, action chips, summary, Directed by | ✔ built and checked on emulator: matches the web page; Rate / More sheets open from the web on top of the native page (native steps aside). Still to check: Watch → resume dialog, Watchlist / Mark watched refresh, back, `phoneOverviewPoster` mode |
+| T2 | Did you know?, Media info table, Cast & Crew (round), More Like This, Extras | not started |
+| T3 | Show page: season picker, episode rows | not started |
+| T4 | Season and episode pages, episode swipe | not started |
+| T5 | Polish: trailer preview, theme tunes, resume / versions / audio / subtitle pickers over native, pixel comparison against the web page | not started |
+
+## Settings parity (high priority — every native screen must honour the user's settings)
+
+Problem found: native screens ignored settings that the web UI honours (e.g. "pages match the colour of the backdrop" is on but native pages stay one fixed dark colour). Rule from now on: **a native screen is not done until the relevant settings work in it.**
+
+Mechanism: every `show` call also sends a **theme** block read from the live page (computed CSS vars + settings), so native follows the web exactly: accent colour, page surface / artwork tint, poster corner radius, text size scale, font, watched-tick position, night mode, reduce motion, rating style.
+
+Audit (settings in `playerSettings.ts` that touch Home / Browse / Search / Title pages on phone). State: ☐ todo, ◐ partly, ✔ done.
+
+| Setting | Effect on web | Native state |
+|---|---|---|
+| `detailsArtworkTint` ("pages match the backdrop colour") | Title page surface = backdrop's bottom-edge colour | ✔ Title (reads `--tv-details-surface`); ☐ Home / Browse / Search backgrounds |
+| `accentColor` | Highlight colour (progress bars, active chips, ticks) | ☐ (native progress bars hard-coded gold) |
+| `posterCorners` | Poster corner radius | ☐ (hard-coded 8dp) |
+| `textSize` | App text scale | ☐ |
+| `appFont` | Typeface | ☐ |
+| `watchedTickPosition` | Where watched ticks sit | ✔ Home rows; ☐ Browse grid, Search, Title |
+| `rowMarker` | Shape before row titles | ☐ |
+| `viewMoreStyle` | "View more" end card | ◐ Home |
+| `ratingSources`, `flatRatings` | Which rating pills, boxed or flat | ✔ Title (scraped from page); ☐ check flat style |
+| `phoneOverviewPoster` | Poster on the still instead of clear logo | ☐ Title (scrape only handles logo) |
+| `showServiceBrandLogos`, `serviceLogoPlates` | Studio / network marks on title | ☐ |
+| `spoilerShows` / spoiler hiding | Blurred stills, hidden summaries | ☐ Search episode stills, Title |
+| `showNewSeasonBadge` | "New Season" ribbon on posters | ☐ Home / Browse / Search |
+| `continueWatchingLayout`, `continueWatchingTapResumes`, `continueWatchingSort` | Continue Watching cards / tap behaviour | ◐ Home (rows come from the page); ☐ verify tap-resume |
+| `hideWatchedFromRecents`, `recentlyAddedSeasonPoster` | Recently Added rows | ✔ data comes from page; ☐ verify |
+| `showContinueWatching`, `showWatchlist`, `showBecauseYouWatched`, `homeRowOrder`, `homeLibraries`, `hiddenNavItems` | Which Home rows / order | ✔ rows come from the page |
+| `searchExcludedLibraries` | Libraries left out of search | ✔ data comes from page |
+| `libraryStartTab`, `libraryDefaultSort` | Library opens on tab / sort | ✔ page decides |
+| `nightMode`, `reduceMotion` | Dimming, fewer animations | ☐ |
+| `trailerPreview`, `playThemeTunes` | Trailer plays behind art, theme tune | ☐ Title (T5) |
+| `skipSingleSeason`, `showEpisodeFilePills` | Show / season pages | ☐ (T3) |
+| `allowMenuDelete`, long-press menus | Item menus on posters | ☐ long-press menu from native posters |
+
+Each stage commit lists which of these it fixed.
+
+## Later
+
+- Native **Collections** and **Studios** tabs (still web inside Library).
+- Native **Settings**.
+- Native **Watchlist**, **Downloads**, **Live TV**, **Insights**, **Music**.
+- Strip the old web phone UI code once every screen is native and proven.
+- ApkWhatsNew line per shipped version.
+
+## Known gaps / notes
+
+- Android Back from Search leaves Search for Home (existing app behaviour, not changed).
+- `npx tsc --noEmit` runs out of memory here; verify with `npm run build:plex-client` instead.
+- `npx cap sync` rewrites `capacitor.build.gradle` and `capacitor.settings.gradle`: do not commit those.
+- Live TV plan lives in `plan.md` (separate, untouched).

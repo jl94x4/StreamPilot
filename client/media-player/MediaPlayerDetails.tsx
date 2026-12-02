@@ -1,3 +1,5 @@
+import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
+import { useNativePhoneDetails } from './useNativePhoneDetails';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createSheetSwipe } from './sheetSwipe';
@@ -1334,6 +1336,8 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     );
     const handoffSurface = isTvShell && settings.detailsArtworkTint ? homeHandoff?.surface || null : null;
     const phoneUi = !isTvShell && isPhoneDetailsUi();
+    // Native phone title page (beta): movies for now; the web page below keeps running and feeds it.
+    useNativePhoneDetails(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && !loading && item?.type === 'movie', item?.ratingKey);
 
     useEffect(() => {
         const onNowPlaying = (event: Event) => {
