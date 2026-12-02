@@ -40,6 +40,7 @@ final class NativePhoneGridView extends FrameLayout {
         String img = "";
         String title = "";
         String sub = "";
+        String note = "";
         float progress;
         boolean watched;
         String tick = "";
@@ -122,6 +123,7 @@ final class NativePhoneGridView extends FrameLayout {
                 it.img = o.optString("img");
                 it.title = o.optString("title");
                 it.sub = o.optString("sub");
+                it.note = o.optString("note");
                 it.progress = (float) o.optDouble("progress", 0);
                 it.watched = o.optBoolean("watched", false);
                 it.tick = o.optString("tick", "");
@@ -182,6 +184,7 @@ final class NativePhoneGridView extends FrameLayout {
         private final View bar;
         private final TextView title;
         private final TextView sub;
+        private final TextView note;
 
         Cell(Context context) {
             super(context);
@@ -220,6 +223,12 @@ final class NativePhoneGridView extends FrameLayout {
             sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
             sub.setPadding(dp(2), 0, dp(2), 0);
             addView(sub);
+            note = new TextView(context);
+            note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            note.setSingleLine(true);
+            note.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            note.setPadding(dp(2), 0, dp(2), 0);
+            addView(note);
         }
 
         private View tickView;
@@ -229,6 +238,9 @@ final class NativePhoneGridView extends FrameLayout {
             bar.setBackgroundColor(0xFFF7C600); // progress bars never follow the accent
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13 * NativePhoneTheme.scale());
             sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());
+            note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());
+            note.setTextColor(NativePhoneTheme.accent);
+            note.setTypeface(NativePhoneTheme.face(getContext(), 700));
             title.setTypeface(NativePhoneTheme.face(getContext(), 700));
             sub.setTypeface(NativePhoneTheme.face(getContext(), 400));
             if (tickView != null) {
@@ -242,6 +254,8 @@ final class NativePhoneGridView extends FrameLayout {
             title.setText(item.title);
             sub.setText(item.sub);
             sub.setVisibility(item.sub.isEmpty() ? View.GONE : View.VISIBLE);
+            note.setText(item.note);
+            note.setVisibility(item.note.isEmpty() ? View.GONE : View.VISIBLE);
             // Cell width = (grid width - padding) / cols; poster height follows the aspect.
             int cellW = Math.max(dp(60), (NativePhoneGridView.this.getWidth() - dp(20)) / Math.max(1, cols) - dp(8));
             int h = square ? cellW : Math.round(cellW * 1.5f);

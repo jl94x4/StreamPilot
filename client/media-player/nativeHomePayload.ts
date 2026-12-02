@@ -23,7 +23,7 @@ export type NativeHomeSourceRow = {
     /** Phone search: a title and a line under each poster. */
     /** Cast / people: round photos with the name centred under them. */
     round?: boolean;
-    caption?: (item: PlayerItem) => { title: string; sub: string };
+    caption?: (item: PlayerItem) => { title: string; sub: string; note?: string };
 };
 
 const MAX_ITEMS_PER_ROW = 40;

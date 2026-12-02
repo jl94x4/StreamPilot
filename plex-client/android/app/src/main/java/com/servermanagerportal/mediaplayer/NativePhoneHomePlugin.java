@@ -181,6 +181,7 @@ public class NativePhoneHomePlugin extends Plugin {
         String label = "";
         String title = "";
         String sub = "";
+        String note = "";
         boolean watched;
         boolean spoiler;
         boolean play;
@@ -220,6 +221,7 @@ public class NativePhoneHomePlugin extends Plugin {
                     it.label = c.optString("label");
                     it.title = c.optString("title");
                     it.sub = c.optString("sub");
+                    it.note = c.optString("note");
                     it.watched = c.optBoolean("watched", false);
                     it.spoiler = c.optBoolean("spoiler", false);
                     it.play = c.optBoolean("play", false);
@@ -407,6 +409,7 @@ public class NativePhoneHomePlugin extends Plugin {
             private final View playBadge;
             private final TextView title;
             private final TextView sub;
+            private final TextView note;
             private boolean circle;
 
             CardView(Context context) {
@@ -470,6 +473,13 @@ public class NativePhoneHomePlugin extends Plugin {
                 sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 sub.setPadding(dp(2), 0, dp(2), 0);
                 addView(sub);
+                // New Season / premiere line, bold in the accent colour like the web phone poster.
+                note = new TextView(context);
+                note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                note.setSingleLine(true);
+                note.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                note.setPadding(dp(2), 0, dp(2), 0);
+                addView(note);
             }
 
             private View tickView;
@@ -480,6 +490,9 @@ public class NativePhoneHomePlugin extends Plugin {
                 bar.setBackgroundColor(0xFFF7C600); // progress bars never follow the accent
                 title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13 * NativePhoneTheme.scale());
                 sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());
+                note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());
+                note.setTextColor(NativePhoneTheme.accent);
+                note.setTypeface(NativePhoneTheme.face(getContext(), 700));
                 title.setTypeface(NativePhoneTheme.face(getContext(), 700));
                 sub.setTypeface(NativePhoneTheme.face(getContext(), 400));
                 if (tickView != null) {
@@ -506,6 +519,8 @@ public class NativePhoneHomePlugin extends Plugin {
                 sub.setVisibility(captions && !item.viewMore && !item.sub.isEmpty() ? View.VISIBLE : View.GONE);
                 title.setText(item.title);
                 sub.setText(item.sub);
+                note.setText(item.note);
+                note.setVisibility(captions && !item.viewMore && !item.note.isEmpty() ? View.VISIBLE : View.GONE);
                 if (item.viewMore) {
                     image.setTag(null);
                     image.setImageDrawable(null);

@@ -95,7 +95,7 @@ import { NativeDetailRail, type DetailRailItem } from './NativeDetailRail';
 import { nativeAbsoluteUrl } from './nativeHomePayload';
 import { PlayerTvSearch, PlayerTvSearchHistory, PlayerTvSearchNotice, TV_SEARCH_FIRST_KEY } from './PlayerTvSearch';
 import { itemHasBillboardBrandMeta } from './studioLogo.js';
-import { applyRememberedProgress, plexImageUrl, asRecentlyAddedPlayerItem, rememberBillboardBackdrop, formatPlayerDate, formatPlayerDuration, isFuturePlayerDate, heroRowCardItem, hideWatchedPlayerItems, isMusicPlayerItem, isPlayerBackdropReady, isWeakTvDevice, shouldOfferResume, keepContinueWatchingPoster, mapContinueWatchingItemsForLayout, pickRicherSummary, pinTvNeighborBackdrops, playerItemBackdropUrl, plexBackdropUrl, plexLogoUrl, PLAYER_PROGRESS_EVENT, prefetchContinueWatchingImages, prefetchHomeRowPosters, primeNearbyTvBillboard, replaceFamilyContinueSlot, restoreContinueSlot, shufflePlayerItems, continueWatchingRowFocused, stampFamilyLastViewed, warmPlayerBackdrop, watchTargetTouches, withShowPoster } from './playerUtils';
+import { applyRememberedProgress, newSeasonInfo, premiereLineText, plexImageUrl, asRecentlyAddedPlayerItem, rememberBillboardBackdrop, formatPlayerDate, formatPlayerDuration, isFuturePlayerDate, heroRowCardItem, hideWatchedPlayerItems, isMusicPlayerItem, isPlayerBackdropReady, isWeakTvDevice, shouldOfferResume, keepContinueWatchingPoster, mapContinueWatchingItemsForLayout, pickRicherSummary, pinTvNeighborBackdrops, playerItemBackdropUrl, plexBackdropUrl, plexLogoUrl, PLAYER_PROGRESS_EVENT, prefetchContinueWatchingImages, prefetchHomeRowPosters, primeNearbyTvBillboard, replaceFamilyContinueSlot, restoreContinueSlot, shufflePlayerItems, continueWatchingRowFocused, stampFamilyLastViewed, warmPlayerBackdrop, watchTargetTouches, withShowPoster } from './playerUtils';
 import { usePlayerSettings } from './usePlayerSettings';
 import { ratingPills } from './ratingPills';
 import { peekSurfaceColor, sampleBackdropSurfaceColor } from '../shared/imageFocalPoint';
@@ -2231,7 +2231,9 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         const phoneCaption = (item: PlayerItem) => {
             if (item.heroCard) return { title: '', sub: '' };
             const [title, sub] = phoneCaptionLines(item);
-            return { title: title || '', sub: sub || '' };
+            // "Premieres Today" etc. in the accent colour, when the New Season setting is on (posters only, like the web).
+            const note = settings.showNewSeasonBadge ? premiereLineText(newSeasonInfo(item), t) : '';
+            return { title: title || '', sub: sub || '', note };
         };
         return applyHomeRowOrder(['continueWatching', 'onNow', 'recents'], settings.homeRowOrder)
             .flatMap((id) => buckets[id] || [])
@@ -2241,6 +2243,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         home,
         isTvShell,
         nativePhoneOn,
+        settings.showNewSeasonBadge,
+        t,
         onOpenHub,
         onOpenWatchlist,
         onOpenLiveTv,

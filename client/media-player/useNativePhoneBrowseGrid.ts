@@ -15,6 +15,8 @@ type Options = {
     items: PlayerItem[];
     square: boolean;
     subtitle: (item: PlayerItem) => string;
+    /** The accent-coloured premiere line under a poster (New Season setting). */
+    note?: (item: PlayerItem) => string;
     /** Changes when a different library / sort starts: the grid goes back to the top. */
     resetKey: string;
     onOpenItem: (item: PlayerItem) => void;
@@ -76,7 +78,7 @@ const slideHeader = (cssPx: number) => {
  * Phone Library browse grid drawn natively (NativePhoneGridView) below the page's header. The page keeps its own
  * hidden copy and still does the paging: the native grid only reports that the end is near.
  */
-export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, items, square, subtitle, resetKey, onOpenItem, onLongPress }: Options): boolean => {
+export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, items, square, subtitle, resetKey, onOpenItem, onLongPress, note }: Options): boolean => {
     const [navOpen, setNavOpen] = useState(false);
     useEffect(() => {
         if (!enabled) return undefined;
@@ -93,6 +95,8 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
     openRef.current = onOpenItem;
     const longRef = useRef(onLongPress);
     longRef.current = onLongPress;
+    const noteRef = useRef(note);
+    noteRef.current = note;
     const subRef = useRef(subtitle);
     subRef.current = subtitle;
     const lastKeyRef = useRef('');
@@ -138,6 +142,7 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
                     key: String(item.ratingKey || ''),
                     img: nativeCardImage(item, square ? 'square' : '2/3'),
                     title: item.title || '',
+                    note: noteRef.current?.(item) || '',
                     sub: subRef.current(item),
                     progress: isMusicPlayerItem(item) ? 0 : Math.round(progressPercent(item)) / 100,
                     watched: item.watched === true && !isMusicPlayerItem(item),

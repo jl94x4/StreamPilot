@@ -1607,6 +1607,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         square: musicLibrary,
         subtitle: (item) => [item.year ? String(item.year) : '', sortCaptionNote(sort, item, t) || ''].filter(Boolean).join(' · '),
         resetKey: `${sectionKey}:${sort}`,
+        note: (item) => (settings.showNewSeasonBadge && !item.heroCard && !musicLibrary ? premiereLineText(newSeasonInfo(item), t) || '' : ''),
         onOpenItem,
         onLongPress: (item) => {
             if (item.type === 'collection' || item.type === 'artist' || item.type === 'album' || item.type === 'playlist' || item.type === 'person') return;
