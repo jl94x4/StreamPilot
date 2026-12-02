@@ -6313,6 +6313,7 @@ const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomi
     const row = cards.slice(0, TRAILER_MAX_ROW);
     // Settings: TMDB artwork first (default), or Plex's own only.
     const tmdbArt = readPlayerSettings().homeTrailersArt !== 'plex';
+    const blankCard = (url: string) => String(url || '').replace('/t/p/w1920/', '/t/p/w780/');
     const cinemaSince = new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10);
     const token = accountToken() || readOwnerToken() || '';
     const details = await mapPool(row, 4, (card) => enrichTrailerCard(card, token).catch(() => null));
@@ -6329,11 +6330,11 @@ const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomi
         directors: details[index]?.directors || [],
         cast: (details[index]?.cast || []).map((name, i) => ({ id: `${card.clipKey}:${i}`, name, role: '' })),
         // Plex's designed 16:9 cover for the card, like the heroes row; the background is the fallback.
-        thumb: (tmdbArt && details[index]?.tmdbCover) || details[index]?.cover || card.cover || (tmdbArt && details[index]?.tmdbArt) || card.art,
+        // TMDB mode: blank (textless) pictures on the cards; the clear logo stays on the billboard.
+        thumb: tmdbArt ? blankCard(details[index]?.tmdbArt || card.art) : (details[index]?.cover || card.cover || card.art),
         art: (tmdbArt && details[index]?.tmdbArt) || card.art || details[index]?.cover || '',
-        heroArt: (tmdbArt && details[index]?.tmdbCover) || details[index]?.cover || card.cover || null,
-        // TMDB pictures are titled, so no clear logo over them (the billboard falls back to the title text).
-        logo: tmdbArt ? null : (details[index]?.logo || card.logo || null),
+        heroArt: tmdbArt ? blankCard(details[index]?.tmdbArt || card.art) : (details[index]?.cover || card.cover || null),
+        logo: details[index]?.logo || card.logo || null,
         cardAspect: '16/9' as const,
         trailer: {
             where: (details[index]?.service ? 'streaming' : (
