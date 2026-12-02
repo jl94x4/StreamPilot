@@ -60,7 +60,7 @@ final class NativePhoneSheet extends FrameLayout {
 
         panel = new LinearLayout(context);
         animated = panel;
-        if ("resume".equals(spec.optString("kind"))) {
+        if ("resume".equals(spec.optString("kind")) || "versions".equals(spec.optString("kind"))) {
             centred = true;
             buildResume(context, spec);
             return;
@@ -279,6 +279,16 @@ final class NativePhoneSheet extends FrameLayout {
             col.addView(sm, stack(12));
         }
 
+        final boolean versions = "versions".equals(spec.optString("kind"));
+        org.json.JSONArray rows = spec.optJSONArray("rows");
+        if (versions && rows != null) {
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject r = rows.optJSONObject(i);
+                if (r == null) continue;
+                col.addView(versionRow(context, r, sc), stack(i == 0 ? 18 : 8));
+            }
+        }
+
         double pct = spec.optDouble("pct", 0);
         if (pct > 0) {
             final float frac = (float) Math.min(1.0, pct / 100.0);
@@ -311,6 +321,16 @@ final class NativePhoneSheet extends FrameLayout {
             col.addView(times, stack(10));
         }
 
+        if (versions) {
+            col.addView(pill(context, spec.optString("closeLabel"), "M18 6 6 18|m6 6 12 12", false, false, "sheet:close"),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+            ((LinearLayout.LayoutParams) col.getChildAt(col.getChildCount() - 1).getLayoutParams()).topMargin = dp(16);
+            FrameLayout.LayoutParams vp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+            vp.leftMargin = dp(20);
+            vp.rightMargin = dp(20);
+            addView(card, vp);
+            return;
+        }
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -328,6 +348,44 @@ final class NativePhoneSheet extends FrameLayout {
         cp.leftMargin = dp(20);
         cp.rightMargin = dp(20);
         addView(card, cp);
+    }
+
+    /** One file of a title: resolution, codec / HDR / audio line, bitrate and a "Current" tag for the remembered one. */
+    private View versionRow(Context context, JSONObject r, float sc) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(12), dp(16), dp(12));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(16));
+        bg.setColor(r.optBoolean("current") ? 0x1FFFFFFF : 0x0DFFFFFF);
+        bg.setStroke(Math.max(1, dp(1)), r.optBoolean("current") ? 0x59FFFFFF : 0x1AFFFFFF);
+        row.setBackground(bg);
+        row.setClickable(true);
+        final String id = "sheet:version:" + r.optString("id");
+        row.setOnClickListener(v -> close(id));
+        TextView res = text(r.optString("res"), 17f * sc, Color.WHITE, 700);
+        row.addView(res, new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView detail = text(r.optString("detail"), 13f * sc, 0xB3FFFFFF, 400);
+        detail.setMaxLines(2);
+        detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(detail, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        String rate = r.optString("rate");
+        if (!rate.isEmpty()) {
+            TextView rt = text(rate, 13f * sc, 0xE6FFFFFF, 700);
+            rt.setSingleLine(true);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rp.leftMargin = dp(10);
+            row.addView(rt, rp);
+        }
+        if (r.optBoolean("current")) {
+            TextView cur = text(r.optString("currentLabel"), 12f * sc, NativePhoneTheme.accent, 700);
+            cur.setSingleLine(true);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cp.leftMargin = dp(10);
+            row.addView(cur, cp);
+        }
+        return row;
     }
 
     private LinearLayout.LayoutParams stack(int topDp) {

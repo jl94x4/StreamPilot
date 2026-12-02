@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Play, RotateCcw, X } from 'lucide-react';
 import { useDiscoverI18n } from './host';
 import {
@@ -10,10 +10,8 @@ import {
     plexLogoUrl,
     progressPercent,
 } from './playerUtils';
-import { nativeDialogsSupported, useNativeDialog } from '../plex-client/useNativeDialog';
-import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
-import { nativePhoneDetailsDismissSheet, nativePhoneDetailsSheet, onNativePhoneDetailsAction } from '../plex-client/nativePhoneDetails';
-import { readPlayerSettings } from './playerSettings';
+import { useNativeDialog } from '../plex-client/useNativeDialog';
+import { usePhoneNativeSheet } from './usePhoneNativeSheet';
 import type { PlayerItem } from './types';
 
 type Props = {
@@ -107,14 +105,8 @@ export const PlayerResumeDialog: React.FC<Props> = ({
         },
     );
 
-    // Phone with native screens on: the card is drawn natively over the native title page. The web card stays as the
-    // fallback and is kept invisible until we know whether native could open it.
-    const phoneNativeWanted = !tvShell && !nativeDialogsSupported() && isNativePhoneHomeSupported() && readPlayerSettings().nativePhoneUi === true;
-    const [phoneSheet, setPhoneSheet] = useState<'pending' | 'native' | 'web'>(phoneNativeWanted ? 'pending' : 'web');
-    const handlersRef = useRef({ onResume, onStartOver, onClose });
-    handlersRef.current = { onResume, onStartOver, onClose };
-    const specRef = useRef<Record<string, unknown>>({});
-    specRef.current = {
+    // Phone with native screens on: drawn natively over the native title page (see usePhoneNativeSheet).
+    const phoneSheet = usePhoneNativeSheet({
         kind: 'resume',
         eyebrow: dialogPayload.eyebrow,
         art: dialogPayload.art,
@@ -128,25 +120,11 @@ export const PlayerResumeDialog: React.FC<Props> = ({
         right: dialogPayload.progress.r,
         resumeLabel: t('mediaPlayerPage.resume'),
         startLabel: t('mediaPlayerPage.startOver'),
-    };
-    useEffect(() => {
-        if (!phoneNativeWanted) return undefined;
-        let cancelled = false;
-        const off = onNativePhoneDetailsAction((id) => {
-            if (id === 'sheet:resume:resume') handlersRef.current.onResume();
-            else if (id === 'sheet:resume:start') handlersRef.current.onStartOver();
-            else if (id === 'sheet:close') handlersRef.current.onClose();
-        });
-        void nativePhoneDetailsSheet(specRef.current).then((ok) => {
-            if (!cancelled) setPhoneSheet(ok ? 'native' : 'web');
-        });
-        return () => {
-            cancelled = true;
-            off();
-            void nativePhoneDetailsDismissSheet();
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [phoneNativeWanted]);
+    }, (id) => {
+        if (id === 'sheet:resume:resume') onResume();
+        else if (id === 'sheet:resume:start') onStartOver();
+        else if (id === 'sheet:close') onClose();
+    }, !tvShell);
 
     return (
         <div

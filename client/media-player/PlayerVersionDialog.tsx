@@ -12,6 +12,7 @@ import {
     plexLogoUrl,
 } from './playerUtils';
 import { useNativeDialog } from '../plex-client/useNativeDialog';
+import { usePhoneNativeSheet } from './usePhoneNativeSheet';
 import type { PlayerItem, PlayerVersion } from './types';
 
 type Props = {
@@ -92,14 +93,40 @@ export const PlayerVersionDialog: React.FC<Props> = ({ item, tvShell = false, cu
         },
     );
 
+    // Phone with native screens on: drawn natively over the native title page (see usePhoneNativeSheet).
+    const phoneSheet = usePhoneNativeSheet({
+        kind: 'versions',
+        eyebrow: t('mediaPlayerPage.selectVersion'),
+        art: abs(plexImageUrl(stillPath || item.art || item.heroArt || item.thumb, 960, 540, { quality: 80 })),
+        logo: abs(logoUrl || ''),
+        title: heading,
+        closeLabel: t('common.close'),
+        rows: choices.map((row) => {
+            const p = parts(row);
+            return {
+                id: String(row.mediaIndex),
+                res: p.resolution || row.label,
+                detail: p.detail || row.label,
+                rate: p.bitrate,
+                current: currentIndex === row.mediaIndex,
+                currentLabel: t('mediaPlayerPage.currentVersion'),
+            };
+        }),
+    }, (id) => {
+        const match = /^sheet:version:(\d+)$/.exec(id);
+        if (match) onPick(Number(match[1]));
+        else if (id === 'sheet:close') onClose();
+    }, !tvShell);
+
     if (typeof document === 'undefined') return null;
     return createPortal(
         <div
-            className={`smp-resume smp-version-dialog${tvShell ? ' is-tv' : ''}${native ? ' invisible' : ''}`}
-            role="dialog"
-            aria-modal="true"
+            className={`smp-resume smp-version-dialog${tvShell ? ' is-tv' : ''}${native || phoneSheet !== 'web' ? ' invisible' : ''}`}
+            // Without these the hidden copy would count as an open web dialog and hide the native title page.
+            role={phoneSheet === 'web' ? 'dialog' : undefined}
+            aria-modal={phoneSheet === 'web' ? 'true' : undefined}
             aria-labelledby="player-version-title"
-            data-tv-version-dialog="1"
+            data-tv-version-dialog={phoneSheet === 'web' ? '1' : undefined}
         >
             <div className="smp-resume-scrim" aria-hidden onClick={onClose} />
             <div className="smp-resume-card player-resume-dialog-enter">

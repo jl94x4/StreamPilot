@@ -42,6 +42,7 @@ import { NativeDetailRail, type DetailRailItem } from './NativeDetailRail';
 import { readPerfFlags } from './PlayerPerfOverlay';
 import { PlayerClearLogo } from './PlayerClearLogo';
 import { PlayerFileInfo } from './PlayerFileInfo';
+import { PlayerVersionDialog } from './PlayerVersionDialog';
 import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
 import { PlayerSeasonWatchDialog } from './PlayerSeasonWatchDialog';
 import { CommonSenseMediaIcon } from './CommonSenseMediaIcon';
@@ -5068,7 +5069,16 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     onClose={() => setFileInfoOpen(false)}
                 />
             ) : null}
-            {versionPickerOpen && typeof document !== 'undefined' ? createPortal(
+            {versionPickerOpen && phoneUi && item ? (
+                // Phone: the same dialog the rest of the app uses, so it can be drawn natively over the native page.
+                <PlayerVersionDialog
+                    item={{ ...(onDeck || item), versions: versionChoices }}
+                    currentIndex={readVersionChoice(item)}
+                    onPick={(index) => startPlay(index)}
+                    onClose={() => setVersionPickerOpen(false)}
+                />
+            ) : null}
+            {versionPickerOpen && !phoneUi && typeof document !== 'undefined' ? createPortal(
                 <div
                     className={`smp-resume smp-version-dialog${isTvShell ? ' is-tv' : ''}`}
                     role="dialog"
