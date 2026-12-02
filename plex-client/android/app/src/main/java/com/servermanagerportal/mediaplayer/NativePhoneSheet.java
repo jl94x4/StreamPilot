@@ -61,6 +61,11 @@ final class NativePhoneSheet extends FrameLayout {
 
         panel = new LinearLayout(context);
         animated = panel;
+        if ("confirm".equals(spec.optString("kind"))) {
+            centred = true;
+            buildConfirm(context, spec);
+            return;
+        }
         if ("resume".equals(spec.optString("kind")) || "versions".equals(spec.optString("kind"))) {
             centred = true;
             buildResume(context, spec);
@@ -334,6 +339,61 @@ final class NativePhoneSheet extends FrameLayout {
             }
         }
         return super.dispatchTouchEvent(ev);
+    }
+
+    /** A small centred confirm: title, body, Cancel and the main button (in the accent colour). */
+    private void buildConfirm(Context context, JSONObject spec) {
+        final float sc = NativePhoneTheme.scale();
+        LinearLayout card = new LinearLayout(context);
+        animated = card;
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setClickable(true);
+        card.setPadding(dp(24), dp(24), dp(24), dp(24));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF121216);
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(Math.max(1, dp(1)), 0x1AFFFFFF);
+        card.setBackground(bg);
+        card.addView(text(spec.optString("title"), 18f * sc, Color.WHITE, 700));
+        String body = spec.optString("body");
+        if (!body.isEmpty()) {
+            TextView b = text(body, 14f * sc, 0xD9FFFFFF, 400);
+            b.setLineSpacing(0, 1.25f);
+            card.addView(b, stack(12));
+        }
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.END);
+        row.addView(confirmButton(context, spec.optString("cancelLabel"), false, "sheet:close"));
+        View yes = confirmButton(context, spec.optString("confirmLabel"), true, "sheet:confirm:yes");
+        LinearLayout.LayoutParams yp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        yp.leftMargin = dp(12);
+        row.addView(yes, yp);
+        card.addView(row, stack(24));
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        cp.leftMargin = dp(20);
+        cp.rightMargin = dp(20);
+        addView(card, cp);
+    }
+
+    private View confirmButton(Context context, String label, boolean primary, String result) {
+        TextView t = text(label, 14f * NativePhoneTheme.scale(), Color.WHITE, 700);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setMinHeight(dp(44));
+        t.setPadding(dp(20), 0, dp(20), 0);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(12));
+        if (primary) {
+            bg.setColor(NativePhoneTheme.accent);
+        } else {
+            bg.setColor(0x1AFFFFFF);
+            bg.setStroke(Math.max(1, dp(1)), 0x26FFFFFF);
+        }
+        t.setBackground(bg);
+        t.setClickable(true);
+        t.setOnClickListener(v -> close(result));
+        return t;
     }
 
     /** "Resume playback?" as one centred card: the title's art fading into it, logo / title, meta, summary, progress, one row of buttons. */

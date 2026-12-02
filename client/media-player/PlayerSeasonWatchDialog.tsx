@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDiscoverI18n } from './host';
 import { useNativeDialog } from '../plex-client/useNativeDialog';
+import { usePhoneNativeSheet } from './usePhoneNativeSheet';
 
 type Props = {
     episodeCount?: number;
@@ -57,13 +58,28 @@ export const PlayerSeasonWatchDialog: React.FC<Props> = ({
         },
     );
 
+    // Phone with native screens on: drawn natively over the native title page (see usePhoneNativeSheet).
+    const phoneSheet = usePhoneNativeSheet({
+        kind: 'confirm',
+        title: t('mediaPlayerPage.markSeasonWatchedTitle'),
+        body,
+        confirmLabel: t('mediaPlayerPage.markWatched'),
+        cancelLabel: t('mediaPlayerPage.cancel'),
+    }, (id) => {
+        if (busy) return;
+        if (id === 'sheet:confirm:yes') onConfirm();
+        else if (id === 'sheet:close') onClose();
+    }, !tvShell);
+    const webOwned = phoneSheet === 'web';
+
     return createPortal(
         <div
-            className={`fixed inset-0 z-[3600] flex items-center justify-center p-5 sm:p-8${native ? ' invisible' : ''}`}
-            role="dialog"
-            aria-modal="true"
+            className={`fixed inset-0 ${webOwned ? 'z-[3600]' : 'z-40 pointer-events-none'} flex items-center justify-center p-5 sm:p-8${native || !webOwned ? ' invisible' : ''}`}
+            // Without these the hidden copy would count as an open web dialog and hide the native title page.
+            role={webOwned ? 'dialog' : undefined}
+            aria-modal={webOwned ? 'true' : undefined}
             aria-labelledby="player-season-watch-title"
-            data-tv-season-watch-dialog="1"
+            data-tv-season-watch-dialog={webOwned ? '1' : undefined}
         >
             <button
                 type="button"
