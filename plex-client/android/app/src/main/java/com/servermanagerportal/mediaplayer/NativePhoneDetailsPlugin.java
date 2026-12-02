@@ -736,7 +736,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 lpL.topMargin = dp(2);
                 row.addView(l, lpL);
                 row.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                box.addView(row, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, i == 0 ? 12 : (int) b.optDouble("rowGap", 6)));
+                box.addView(row, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, i == 0 ? (b.optString("title").isEmpty() ? 0 : 12) : (int) b.optDouble("rowGap", 6)));
             }
             return box;
         }

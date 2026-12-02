@@ -114,7 +114,7 @@ const scrapeBlocks = async (root: HTMLElement, pageTop: number): Promise<Array<R
         const h3 = info.querySelector('h3');
         blocks.push({
             k: 'kv', ...rel(info, pageTop), rows,
-            title: text(h3), tfs: h3 ? px(cs(h3).fontSize) : 12, tcol: h3 ? cs(h3).color : '', tls: h3 ? px(cs(h3).letterSpacing) : 0,
+            title: h3 && visible(h3) ? text(h3) : '', tfs: h3 ? px(cs(h3).fontSize) : 12, tcol: h3 ? cs(h3).color : '', tls: h3 ? px(cs(h3).letterSpacing) : 0,
             lw: l0 ? l0.getBoundingClientRect().width : 90, lup: l0 ? cs(l0).textTransform === 'uppercase' : false,
             lfw: l0 ? Number.parseInt(cs(l0).fontWeight, 10) || 400 : 400, lls: l0 ? px(cs(l0).letterSpacing) : 0,
             vfw: v0 ? Number.parseInt(cs(v0).fontWeight, 10) || 400 : 400,
