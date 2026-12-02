@@ -74,6 +74,16 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.880': [
+        {
+            title: 'New',
+            items: [
+                'Trailers row on Home (Settings > Home > Trailers row, off by default): trailers from Plex under Continue Watching, on phone and TV. Choose TV, movies or both, hide titles already in your library, or show only upcoming releases. Trailers play inside the app',
+                'TV: the Trailers row uses Plex's 16:9 cover art and the billboard shows the description and clear logo',
+                'Phone: poster rows on the native Home show titles under the posters again',
+            ],
+        },
+    ],
     '1.0.879': [
         {
             title: 'Phone',

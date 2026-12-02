@@ -815,6 +815,8 @@ const TvHomeBillboard: React.FC<{
         const key = String(spotItem?.ratingKey || '');
         if (!enabled || !key) return undefined;
         if (spotItem?.type === 'liveAiring' || spotItem?.liveChannelId) return undefined;
+        // A trailer card carries its own summary and logo: there is no library item to look up.
+        if (spotItem?.trailer) return undefined;
         const serverId = spotItem?.serverId || null;
         const extraKey = spotExtraKey(serverId, key);
         const cached = readPlayerItemCache(key, serverId);

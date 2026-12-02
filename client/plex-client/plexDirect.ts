@@ -6059,6 +6059,10 @@ type TrailerCard = {
     year: number | null;
     releaseDate: string;
     art: string;
+    /** Plex's designed 16:9 cover, when it has one. */
+    cover: string;
+    logo: string;
+    summary: string;
     streamKey: string;
 };
 
@@ -6088,6 +6092,7 @@ const mapTrailerClip = (meta: PlexMeta): TrailerCard | null => {
     const art = discoverImage(meta, 'background')
         || String(meta.art || meta.parentArt || '').trim()
         || String(meta.thumb || meta.parentThumb || '').trim();
+    const cover = coverArtUrl(meta);
     const guids = [guid, ...asList<PlexMeta>(meta.Guid).map((row) => String(row.id || row.tag || '').trim())].filter(Boolean);
     return {
         clipKey: String(meta.ratingKey || ''),
@@ -6099,6 +6104,9 @@ const mapTrailerClip = (meta: PlexMeta): TrailerCard | null => {
         year: Number(meta.year) || null,
         releaseDate: String(meta.originallyAvailableAt || meta.nextEpisodeOriginallyAvailableAt || '').slice(0, 10),
         art: /^https?:\/\//i.test(art) ? art : '',
+        cover,
+        logo: String(clearLogo(meta) || '').trim(),
+        summary: String(meta.parentSummary || meta.summary || '').replace(/\s+/g, ' ').trim(),
         streamKey,
     };
 };
@@ -6146,6 +6154,49 @@ const trailerOwnedOnServer = async (card: TrailerCard, server: PlexServer) => {
     return owned;
 };
 
+const trailerDetailCache = new Map<string, { logo: string; summary: string; cover: string }>();
+
+/**
+ * Description, clear logo and cover for a trailer card. Plex first (the film's own Discover record);
+ * TMDB only fills what Plex does not have yet, and only when a TMDB key is set.
+ */
+const enrichTrailerCard = async (card: TrailerCard, token: string) => {
+    let detail = trailerDetailCache.get(card.guid);
+    if (!detail) {
+        detail = { logo: card.logo, summary: card.summary, cover: card.cover };
+        const id = card.guid.split('/').pop() || '';
+        if ((!detail.logo || !detail.summary || !detail.cover) && /^[\w]+$/.test(id)) {
+            const data = await plexFetch(`${DISCOVER_BASE}/library/metadata/${id}?includeGuids=1`, token).catch(() => null);
+            const meta = asList<PlexMeta>(containerOf(data).Metadata)[0];
+            if (meta) {
+                detail.logo = detail.logo || String(clearLogo(meta) || '').trim();
+                detail.summary = String(meta.summary || '').replace(/\s+/g, ' ').trim() || detail.summary;
+                detail.cover = detail.cover || coverArtUrl(meta);
+                for (const row of asList<PlexMeta>(meta.Guid)) {
+                    const gid = String(row.id || row.tag || '');
+                    if (gid.startsWith('tmdb://') && !card.guids.includes(gid)) card.guids.push(gid);
+                }
+            }
+        }
+        const key = readTmdbApiKey();
+        const tmdbId = card.guids.map((g) => g.match(/^tmdb:\/\/(\d+)/)?.[1]).find(Boolean);
+        if (key && tmdbId && (!detail.logo || !detail.summary)) {
+            const path = card.kind === 'movie' ? 'movie' : 'tv';
+            const res = await fetch(
+                `https://api.themoviedb.org/3/${path}/${tmdbId}?api_key=${encodeURIComponent(key)}&append_to_response=images&include_image_language=en,null`,
+            ).catch(() => null);
+            const json: any = res && res.ok ? await res.json().catch(() => null) : null;
+            if (json) {
+                if (!detail.summary) detail.summary = String(json.overview || '').trim();
+                const logoPath = asList<PlexMeta>(json.images?.logos)[0]?.file_path;
+                if (!detail.logo && logoPath) detail.logo = `https://image.tmdb.org/t/p/w500${logoPath}`;
+            }
+        }
+        trailerDetailCache.set(card.guid, detail);
+    }
+    return detail;
+};
+
 const todayIso = () => {
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -6175,13 +6226,20 @@ const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomi
             : scan.map(() => false);
         cards = scan.filter((_, index) => !owned[index]);
     }
-    const items = cards.slice(0, TRAILER_MAX_ROW).map((card) => ({
+    const row = cards.slice(0, TRAILER_MAX_ROW);
+    const token = accountToken() || readOwnerToken() || '';
+    const details = await mapPool(row, 4, (card) => enrichTrailerCard(card, token).catch(() => null));
+    const items = row.map((card, index) => ({
         ratingKey: `trailer:${card.clipKey}`,
         title: card.title,
         type: card.kind,
         year: card.year,
-        thumb: card.art,
-        art: card.art,
+        summary: details[index]?.summary || card.summary,
+        // Plex's designed 16:9 cover for the card, like the heroes row; the background is the fallback.
+        thumb: details[index]?.cover || card.cover || card.art,
+        art: card.art || details[index]?.cover || '',
+        heroArt: details[index]?.cover || card.cover || null,
+        logo: details[index]?.logo || card.logo || null,
         cardAspect: '16/9' as const,
         trailer: {
             streamKey: card.streamKey,
