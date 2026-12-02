@@ -26,20 +26,24 @@ A Home row of "what is out or coming" trailers, like the TMDB site's **Trending*
 - Optional tab pills over the rail like the site (Popular / Streaming / On TV / For Rent / In Theatres). First version: no tabs, one list. Tabs later.
 - A second row "Trending" (Today / This Week) with posters is a possible follow-up; not part of v1.
 
-### Data
-- Source: the portal's discovery proxy that the web Discover pages already use (`/api/discovery/proxy/discover/trending`, `.../movies/upcoming`, availability flags in `discoverAvailability.ts`). This is an **outside source** (TMDB behind the portal). It is the owner's decision for this feature, an exception to the usual "Plex data only" rule.
-- "Hide movies in my library" uses the availability state already attached to each item (`isMediaAvailableInLibrary`, `shouldHideAvailableItem`), so no second lookup.
-- "Only release after today" compares the release date to the device date.
-- The feed is fetched only when the row is on, only when Home is shown, cached for a few hours, and never fetched during startup (the server is fragile: no floods).
+### Data (spike done: Plex's own Discover feed, no TMDB, no portal, no YouTube)
+Checked on the emulator account (2026-12-02). Plex Discover (`discover.provider.plex.tv`, the same service the Home hero's "Most Watchlisted" already uses with the signed-in Plex token) has trailer hubs:
+- `/hubs/sections/home/trending-trailers` ("Trending Trailers", ~58 clips)
+- `/hubs/sections/home/recently-released-trailers` ("New Trailers", ~115)
+- `/hubs/sections/home/blockbuster-trailers` ("Upcoming Blockbusters", ~24)
+- `/hubs/sections/home/new-trailers` ("New Trailers from Your Watchlist"), `/hubs/sections/home/coming-soon`
+
+Each item is a `clip` with the film or show it belongs to (`title`, `year`, `tagline`, `originallyAvailableAt`, `primaryGuid` like `plex://movie/<id>`, 16:9 `art` / `Image` type `background`, `parentTitle` / `parentType` for shows) and a playable **HLS stream hosted by Plex** (`Media[0].Part[0].key` = `/library/metadata/<id>/extras/<id>/parts/hls.m3u8`, h264/aac, up to 1080p). Fetching `https://discover.provider.plex.tv<key>?X-Plex-Token=...` returns an HLS master playlist (variants at `vod-content.plexvideos.com`). So trailers play in the native player with no YouTube.
+
+Settings map to hubs: TV trailers = items whose film/show type is show; Movie trailers = type movie; both = all. Source for v1 is "Trending Trailers" first, then "New Trailers" to fill, de-duplicated by `primaryGuid`.
+- **Hide movies already in my library:** one `/library/all?guid=<primaryGuid>` call per card on each enabled server (the app already does this in `matchLibraryByGuids`), lazily for the first ~24 cards, cached per session. Never run when the setting is off.
+- **Only titles releasing after today:** compare `originallyAvailableAt` to the device date.
+- Fetch only when the row is on and Home is shown, cache a few hours, never during startup (server is fragile; Discover is Plex's cloud, not the user's PMS).
+- If Discover returns nothing or errors, the row is hidden, never broken.
 
 ### Playing a trailer (decided: in the app, not YouTube)
-- The trailer plays inside the app in the native player (same player as normal playback: full screen, remote / touch controls, Back to leave). No YouTube embed, no hand-off to another app.
-- That needs a direct video stream, so the open job is **where the stream comes from**. YouTube links cannot be used. Spike this first, before any row work:
-  1. Plex's own online catalogue (the Discover / metadata provider the Plex apps use) carries Extras with trailers hosted by Plex. If it exposes a playable URL for titles not in the library, this is the best source: it is Plex data, and it plays like any other stream.
-  2. The portal fetches and serves the stream itself (a server-side extraction proxied to the app). Works for any title but depends on a third party and may break or break terms: only if option 1 fails, and the owner decides.
-  3. Titles that are in the library already have a local trailer extra (used today by the Trailer preview setting): play that one directly.
-- If no stream is found for a title, its card is simply left out of the row (never a dead card).
-- Fetch the stream link only when a card is opened, not for the whole row.
+- Plays in the native player, full screen, with the usual controls; Back leaves. HLS is supported by the app's player (media3 HLS).
+- The stream URL is resolved when the card is opened (token appended), not for the whole row.
 
 ### Screensaver
 - New screensaver option: use the row's trailer art (backdrops) as slides.
@@ -51,13 +55,13 @@ A Home row of "what is out or coming" trailers, like the TMDB site's **Trending*
 2. Data hook with cache, the "not in library" and "after today" filters, and a single error path (row hidden on failure, never a broken row).
 3. TV row (placed under Continue Watching).
 4. Phone native row (placed under Continue Watching).
-5. Trailer stream spike (do this first, before steps 3-4), then in-app playback in the native player.
+5. In-app playback of the HLS trailer in the native player (spike done, see Data).
 6. Screensaver art + Down-to-open.
 7. What's New notes, and a Settings parity check against the audit in `native-phone-plan.md`.
 
 ### Check first
-- Which Discover endpoint gives trailer links (the detail call carries related videos) and what it costs per title: one call per card would be too many, so fetch the link only when a card is opened.
-- Whether users without the portal's discovery service get a clean "not available" instead of a dead setting (hide the setting when the service is not reachable).
+- No Plex account token (e.g. local-only login): the setting is shown but the row stays hidden, with a one-line hint.
+- Whether the native player (phone and TV) can open an HLS master playlist with only a token query parameter; if it needs headers, add them in the native launch call.
 
 ---
 
