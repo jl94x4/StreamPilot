@@ -23,7 +23,7 @@ export type NativeTitleText = {
     chips: Array<{ key: string; label: string }>;
     info: Array<{ l: string; v: string }>;
     /** Rails in page order: header, small text beside it, and each card's text lines. */
-    rails: Array<{ head: string; aside: string; items: string[][] }>;
+    rails: Array<{ head: string; aside: string; items: string[][]; state: Array<{ img: boolean; watched: boolean; progress: number }> }>;
     /** Phone episode list (shows / seasons): heading and one entry per row; null when the page draws none. */
     episodes: { head: string; rows: Array<{ badge: string; title: string; date: string; summary: string; watched: boolean; progress: number; spoiler: boolean }> } | null;
 };
@@ -48,7 +48,7 @@ type ScrapedText = {
     play?: { label?: unknown } | null;
     pills?: Array<{ mark?: unknown; text?: unknown }>;
     chips?: Array<{ key?: unknown; label?: unknown }>;
-    blocks?: Array<{ k?: string; rows?: Array<any>; header?: { t?: unknown; aside?: unknown } | null; items?: Array<{ lines?: Array<{ t?: unknown }> }>; t?: unknown; }>;
+    blocks?: Array<{ k?: string; rows?: Array<any>; header?: { t?: unknown; aside?: unknown } | null; items?: Array<{ img?: unknown; progress?: unknown; tick?: unknown; lines?: Array<{ t?: unknown }> }>; t?: unknown; }>;
 };
 
 /** Differences between the item-derived text and what the page rendered (empty when they agree). */
@@ -85,10 +85,14 @@ export const diffNativeTitleData = (scraped: ScrapedText): string[] => {
     const wi = join(want.info, (r) => `${clean(r.l)}=${clean(r.v)}`);
     if (si !== wi) out.push(`info: scrape "${si}" vs data "${wi}"`);
     const sr = (scraped.blocks || []).filter((b) => b.k === 'rail');
-    const sRails = sr.map((b) => ({
-        head: clean(b.header?.t), aside: clean(b.header?.aside),
-        items: (b.items || []).map((i) => (i.lines || []).map((l) => clean(l.t))).filter((l) => l.length),
-    }));
+    const sRails = sr.map((b) => {
+        const cards = (b.items || []).filter((i) => (i.lines || []).length);
+        return {
+            head: clean(b.header?.t), aside: clean(b.header?.aside),
+            items: cards.map((i) => (i.lines || []).map((l) => clean(l.t))),
+            state: cards.map((i) => ({ img: Boolean(i.img), watched: Boolean(i.tick), progress: Math.round(Number(i.progress || 0) * 100) })),
+        };
+    });
     if (sRails.length !== want.rails.length) {
         out.push(`rails: scrape ${sRails.map((r) => r.head).join(' / ')} vs data ${want.rails.map((r) => r.head).join(' / ')}`);
     } else {
@@ -100,6 +104,9 @@ export const diffNativeTitleData = (scraped: ScrapedText): string[] => {
             r.items.forEach((it, j) => {
                 const wi = (w.items[j] || []).map(clean).join(' / ');
                 if (it.join(' / ') !== wi) out.push(`rail ${i} item ${j}: "${it.join(' / ')}" vs "${wi}"`);
+                const st = r.state[j];
+                const ws = w.state[j];
+                if (st && ws && (st.img !== ws.img || st.watched !== ws.watched || st.progress !== Math.round(ws.progress))) out.push(`rail ${i} item ${j} state: ${JSON.stringify(st)} vs ${JSON.stringify(ws)}`);
             });
         });
     }

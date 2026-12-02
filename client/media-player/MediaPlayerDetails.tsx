@@ -3698,15 +3698,18 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         head: t('mediaPlayerPage.seasonCountHeading', { count: seasonChildren.length }),
                         aside: '',
                         items: seasonChildren.map((row) => [String(row.title || ''), ...(row.leafCount ? [t('common.episodeCount', { count: row.leafCount })] : [])]),
+                        state: seasonChildren.map((row) => ({ img: !!(row.thumb || item.thumb), watched: Boolean(row.watched) || (Number(row.leafCount || 0) > 0 && Number(row.viewedLeafCount || 0) >= Number(row.leafCount || 0)), progress: 0 })),
                     }]
                     : []),
                 ...(item.guestStars?.length ? [{
                     head: t('mediaPlayerPage.guestStars'), aside: '',
                     items: item.guestStars.slice(0, 15).map((a) => [String(a.name || ''), ...(a.role ? [String(a.role)] : [])]),
+                    state: item.guestStars.slice(0, 15).map((a) => ({ img: !!a.thumb, watched: false, progress: 0 })),
                 }] : []),
                 ...(cast.length ? [{
                     head: t('mediaPlayerPage.castAndCrew'), aside: directedByLine || '',
                     items: cast.slice(0, 15).map((a) => [String(a.name || ''), ...(a.role ? [String(a.role)] : [])]),
+                    state: cast.slice(0, 15).map((a) => ({ img: !!a.thumb, watched: false, progress: 0 })),
                 }] : []),
                 ...(extras.length ? [{
                     head: t('mediaPlayerPage.extras'), aside: '',
@@ -3714,10 +3717,16 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         String(x.title || ''),
                         `${isPlayerTrailer(x) ? t('mediaPlayerPage.trailer') : (x.extraSubtype || x.type)}${x.durationMs ? ` · ${formatPlayerDuration(x.durationMs)}` : ''}`,
                     ]),
+                    state: extras.map((x) => ({ img: !!x.thumb, watched: false, progress: 0 })),
                 }] : []),
                 ...related.filter((hub) => hub.items.length).map((hub) => ({
                     head: hub.title, aside: rowServerName(hub.items),
                     items: hub.items.map((row) => phoneCaptionLines(row).filter(Boolean)),
+                    state: hub.items.map((raw) => {
+                        const shown = isMusicPlayerItem(raw) ? { ...raw, watched: false, viewOffsetMs: 0 } : applyRememberedProgress(raw);
+                        const watched = !!shown.watched;
+                        return { img: !!(raw.thumb || raw.episodeThumb), watched, progress: watched ? 0 : progressPercent(shown) / 100 };
+                    }),
                 })),
             ],
         });
