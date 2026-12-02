@@ -348,6 +348,7 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
  */
 export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void => {
     const lastRef = useRef('');
+    const lastSigRef = useRef('');
     const shownRef = useRef(false);
 
     useEffect(() => {
@@ -362,13 +363,14 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
         setWebPageQuiet(true);
         const safety = window.setTimeout(() => {
             if (!shownRef.current) setWebPageQuiet(false);
-        }, 3000);
+        }, 4500);
         const run = async () => {
             if (document.querySelector(OVERLAY) !== null) {
                 setWebPageQuiet(false);
                 if (shownRef.current) {
                     shownRef.current = false;
                     lastRef.current = '';
+                    lastSigRef.current = '';
                     setWebPageQuiet(false);
                     void nativePhoneDetailsHide();
                 }
@@ -377,22 +379,25 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             const page = await scrape();
             if (cancelled || !page) return;
             const json = JSON.stringify(page);
-            if (json === lastRef.current && shownRef.current) return;
+            // Compare with positions rounded to 4px: sub-pixel layout wobble must not rebuild the native page.
+            const sig = JSON.stringify(page, (_k, v) => (typeof v === 'number' ? Math.round(v / 4) * 4 : v));
+            if (sig === lastSigRef.current && shownRef.current) return;
             if (!shownRef.current) {
                 // First show: wait until what the page rendered stops changing, so native opens once with the full page
                 // instead of an early partial one that is then rebuilt (that read as the page loading twice).
                 const now = Date.now();
-                if (json !== pendingJson) {
-                    pendingJson = json;
+                if (sig !== pendingJson) {
+                    pendingJson = sig;
                     pendingSince = now;
                 }
-                if (now - pendingSince < 350 && now - startedAt < 1500) {
+                if (now - pendingSince < 600 && now - startedAt < 3000) {
                     window.clearTimeout(timer);
-                    timer = window.setTimeout(() => void run(), 370 - (now - pendingSince));
+                    timer = window.setTimeout(() => void run(), 620 - (now - pendingSince));
                     return;
                 }
             }
             lastRef.current = json;
+            lastSigRef.current = sig;
             shownRef.current = true;
             setWebPageQuiet(true);
             void nativePhoneDetailsShow(json);
@@ -414,6 +419,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             window.clearTimeout(late);
             window.clearTimeout(safety);
             lastRef.current = '';
+            lastSigRef.current = '';
             shownRef.current = false;
             setWebPageQuiet(false);
             void nativePhoneDetailsHide();

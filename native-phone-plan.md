@@ -58,6 +58,17 @@ Measured web layout (css px, Otto, 448 wide): hero 323 high; logo y233 (171×76)
 | S6 | Native bottom **tab bar** replacing the web side menu on phone | not started, not decided |
 | S7 | Player touch-controls check (player is already native) | not started |
 | S8 | Remove each screen's old phone web code once its native version is proven | not started; nothing removed yet |
+## Title pages with no web page at all (not started)
+
+Today the Title page is **drawn** natively but still **fed** by the web page: the web title page loads invisibly, native scrapes its DOM, and taps are sent back as clicks on web buttons. That hidden web page is why the first show waits for the page to settle. To remove it entirely, native needs its own data and actions.
+
+Stages (each one commit, phone keeps working after every stage):
+1. Instant first paint from the item the user tapped (title, artwork, logo, year, summary, art colour): no wait for the web page.
+2. Native Plex metadata fetch (details, media info, cast, extras, related) and native ratings pills; the web page stops mounting for movies.
+3. Native actions: play/resume (with its dialogs), watched, rate, watchlist, version / audio / subtitle pickers, More sheet.
+4. Shows, seasons, episodes (picker, episode list, spoiler hiding, swipe between episodes).
+5. Delete the Title scrape (`useNativePhoneDetails.ts`) and the web phone Title layout once every type is proven.
+
 ## Settings parity (high priority — every native screen must honour the user's settings)
 
 Problem found: native screens ignored settings that the web UI honours (e.g. "pages match the colour of the backdrop" is on but native pages stay one fixed dark colour). Rule from now on: **a native screen is not done until the relevant settings work in it.**
