@@ -23,6 +23,8 @@ export type NativeTitleText = {
     info: Array<{ l: string; v: string }>;
     /** Rails in page order: header, small text beside it, and each card's text lines. */
     rails: Array<{ head: string; aside: string; items: string[][] }>;
+    /** Phone episode list (shows / seasons): heading and one entry per row; null when the page draws none. */
+    episodes: { head: string; rows: Array<{ badge: string; title: string; date: string; summary: string; watched: boolean; progress: number; spoiler: boolean }> } | null;
 };
 
 let current: NativeTitleText | null = null;
@@ -45,7 +47,7 @@ type ScrapedText = {
     play?: { label?: unknown } | null;
     pills?: Array<{ mark?: unknown; text?: unknown }>;
     chips?: Array<{ key?: unknown; label?: unknown }>;
-    blocks?: Array<{ k?: string; rows?: Array<{ l?: unknown; v?: unknown }>; header?: { t?: unknown; aside?: unknown } | null; items?: Array<{ lines?: Array<{ t?: unknown }> }> }>;
+    blocks?: Array<{ k?: string; rows?: Array<any>; header?: { t?: unknown; aside?: unknown } | null; items?: Array<{ lines?: Array<{ t?: unknown }> }>; t?: unknown; }>;
 };
 
 /** Differences between the item-derived text and what the page rendered (empty when they agree). */
@@ -95,6 +97,20 @@ export const diffNativeTitleData = (scraped: ScrapedText): string[] => {
             });
         });
     }
+    const eh = (scraped.blocks || []).find((b) => b.k === 'epshead');
+    const eb = (scraped.blocks || []).find((b) => b.k === 'eps');
+    const sRows = ((eb?.rows || []) as Array<Record<string, any>>);
+    const wRows = want.episodes?.rows || [];
+    if (clean(eh?.t) !== clean(want.episodes?.head)) out.push(`episodes head: "${clean(eh?.t)}" vs "${clean(want.episodes?.head)}"`);
+    if (sRows.length !== wRows.length) out.push(`episodes: scrape ${sRows.length} rows vs data ${wRows.length}`);
+    sRows.forEach((r, i) => {
+        const w = wRows[i];
+        if (!w) return;
+        const sig = (x: Record<string, unknown>) => [x.badge, x.title, x.date, x.summary, x.watched, Math.round(Number(x.progress || 0) * 100), x.spoiler].map((v) => clean(v)).join(' | ');
+        const a1 = sig({ badge: r.badge?.t || '', title: r.title, date: r.date, summary: r.summary, watched: Boolean(r.tick), progress: r.progress, spoiler: r.spoiler });
+        const b1 = sig(w);
+        if (a1 !== b1) out.push(`episode ${i}: "${a1}" vs "${b1}"`);
+    });
     return out;
 };
 

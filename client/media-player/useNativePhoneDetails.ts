@@ -189,7 +189,7 @@ const scrapeBlocks = async (root: HTMLElement, pageTop: number): Promise<Array<R
             const ar = art?.getBoundingClientRect();
             const tr = tick?.getBoundingClientRect();
             const br2 = badge?.getBoundingClientRect();
-            const bar = row.querySelector<HTMLElement>('.player-watch-bar > div');
+            const bar = row.querySelector<HTMLElement>('.player-watch-bar > div, .phone-episode-row-progress > span');
             const tx = textBox?.getBoundingClientRect();
             return {
                 top: rr.top - r0.top, h: rr.height,

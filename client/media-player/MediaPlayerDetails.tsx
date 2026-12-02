@@ -3676,6 +3676,22 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 { key: `more:${item.ratingKey}`, label: t('mediaPlayerPage.actionMore') },
             ],
             info: streamRows.map((row) => ({ l: row.label, v: row.value })),
+            episodes: phoneListEpisodes.length ? {
+                head: t('mediaPlayerPage.episodeCountHeading', { count: phoneListEpisodes.length }),
+                rows: phoneListEpisodes.map((raw) => {
+                    const row = applyRememberedProgress(raw);
+                    const spoiler = !!hideEpisodeSpoilers(settings, row);
+                    return {
+                        badge: row.index != null ? `E${row.index}` : '',
+                        title: String(row.title || ''),
+                        date: formatPlayerDate(row.originallyAvailableAt, locale) || '',
+                        summary: row.summary && !spoiler ? String(row.summary) : '',
+                        watched: !!row.watched,
+                        progress: progressPercent(row) > 0 ? progressPercent(row) / 100 : 0,
+                        spoiler,
+                    };
+                }),
+            } : null,
             rails: [
                 ...(seasonChildren.length && !isEpisodeGrid && !phoneListEpisodes.length && !musicItem
                     ? [{
