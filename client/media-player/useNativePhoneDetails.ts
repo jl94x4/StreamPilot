@@ -7,6 +7,29 @@ const OVERLAY = '[data-tv-item-menu="1"], [data-tv-select-menu="1"], [data-tv-re
 
 const PAGE = '.media-details-page';
 
+const FLAG = 'data-native-phone-details';
+const STYLE_ID = 'native-phone-details-style';
+
+/**
+ * While native draws the title page, the web page underneath is only a data source: keep it laid out (the scrape reads
+ * its text and boxes) but do not paint, animate or let it take touches.
+ */
+const setWebPageQuiet = (quiet: boolean): void => {
+    try {
+        if (quiet && !document.getElementById(STYLE_ID)) {
+            const style = document.createElement('style');
+            style.id = STYLE_ID;
+            style.textContent = `html[${FLAG}="1"] .media-details-page{opacity:0!important;pointer-events:none!important}`
+                + `html[${FLAG}="1"] .media-details-page *{animation:none!important;transition:none!important}`;
+            document.head.appendChild(style);
+        }
+        if (quiet) document.documentElement.setAttribute(FLAG, '1');
+        else document.documentElement.removeAttribute(FLAG);
+    } catch {
+        /* the page just stays visible under native */
+    }
+};
+
 const pngCache = new Map<string, string>();
 
 /** A page icon drawn to a PNG (3x) in the given colour, so native shows the very same glyph. */
@@ -321,6 +344,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
                 if (shownRef.current) {
                     shownRef.current = false;
                     lastRef.current = '';
+                    setWebPageQuiet(false);
                     void nativePhoneDetailsHide();
                 }
                 return;
@@ -345,6 +369,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             }
             lastRef.current = json;
             shownRef.current = true;
+            setWebPageQuiet(true);
             void nativePhoneDetailsShow(json);
         };
         const queue = () => {
@@ -364,6 +389,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             window.clearTimeout(late);
             lastRef.current = '';
             shownRef.current = false;
+            setWebPageQuiet(false);
             void nativePhoneDetailsHide();
         };
     }, [enabled, signal]);
