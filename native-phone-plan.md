@@ -79,7 +79,7 @@ Audit (settings in `playerSettings.ts` that touch Home / Browse / Search / Title
 | `ratingSources`, `flatRatings` | Which rating pills, boxed or flat | ✔ Title (scraped from page); ☐ check flat style |
 | `phoneOverviewPoster` | Poster on the still instead of clear logo | ✔ Title |
 | `showServiceBrandLogos`, `serviceLogoPlates` | Studio / network marks on title | ☐ |
-| `spoilerShows` / spoiler hiding | Blurred stills, hidden summaries | ☐ Search episode stills, Title |
+| `spoilerShows` / spoiler hiding | Blurred stills, hidden summaries | ✔ Title season list (blurred stills, no summaries) and episode page ("Summary hidden to avoid spoilers", show backdrop hero) verified on emulator; ☐ Search episode stills |
 | `showNewSeasonBadge` | "New Season" ribbon on posters | ✔ Home rows and Library grid (accent premiere line under the caption; verified on Home with a forced line); ☐ Search rows |
 | `continueWatchingLayout`, `continueWatchingTapResumes`, `continueWatchingSort` | Continue Watching cards / tap behaviour | ✔ Home (tap-resume on: tapping a native Continue Watching card starts playback from where it stopped; off: opens the title) |
 | `hideWatchedFromRecents`, `recentlyAddedSeasonPoster` | Recently Added rows | ✔ data comes from page; ☐ verify |
