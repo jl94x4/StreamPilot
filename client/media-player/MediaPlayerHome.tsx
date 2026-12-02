@@ -2325,7 +2325,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     const nativePhoneShowing = nativePhoneOn && active && !searchActive && !phoneNavOpen && tvHomeRows.length > 0;
     useEffect(() => {
         if (!nativePhoneShowing) {
-            if (nativePhoneOn) void nativePhoneHomeHide();
+            // While searching, the search results below own the native view.
+            if (nativePhoneOn && !searchActive) void nativePhoneHomeHide();
             return undefined;
         }
         const payload = buildNativeHomePayload(tvHomeRows, TV_FLOOR_RGB, '247 198 0', t('common.viewMore'), settings.watchedTickPosition);
@@ -2333,10 +2334,52 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         void nativePhoneHomeShow(payload);
         const timer = window.setTimeout(() => void nativePhoneHomeShow(payload), 300);
         return () => window.clearTimeout(timer);
-    }, [nativePhoneShowing, nativePhoneOn, tvHomeRows, t, settings.watchedTickPosition]);
+    }, [nativePhoneShowing, nativePhoneOn, searchActive, tvHomeRows, t, settings.watchedTickPosition]);
+    // Native phone search: the results rows (posters with a title) under the page's own search box.
+    const searchRowsRef = useRef<Array<{ id: string; items: PlayerItem[] }>>([]);
+    const openFromSearchRef = useRef<(item: PlayerItem) => void>(() => undefined);
+    const nativeSearchShowing = nativePhoneOn && active && searchActive && !phoneNavOpen && query.trim().length >= 2 && searchGroups.length > 0;
+    useEffect(() => {
+        if (!nativePhoneOn || !searchActive) return undefined;
+        if (!nativeSearchShowing) {
+            void nativePhoneHomeHide();
+            return undefined;
+        }
+        const rows = searchGroups.map((group) => ({
+            id: `search:${group.id}`,
+            title: group.title,
+            items: group.items,
+            aspect: group.aspect,
+            round: group.id === 'person',
+            caption: (row: PlayerItem) => ({
+                title: row.title || '',
+                sub: group.id === 'person' ? '' : row.type === 'track'
+                    ? [row.showTitle, row.seasonTitle].filter(Boolean).join(' · ')
+                    : row.type === 'album'
+                        ? [row.showTitle, row.year ? String(row.year) : ''].filter(Boolean).join(' · ')
+                        : [row.year ? String(row.year) : '', searchQualityNote(row)].filter(Boolean).join(' · '),
+            }),
+        }));
+        searchRowsRef.current = rows;
+        const payload = buildNativeHomePayload(rows, TV_FLOOR_RGB, '247 198 0', t('common.viewMore'), settings.watchedTickPosition);
+        const draw = () => {
+            const input = document.getElementById(PLAYER_SEARCH_INPUT_ID);
+            const bottom = input ? (input.parentElement || input).getBoundingClientRect().bottom + 10 : 0;
+            void nativePhoneHomeShow(payload, Math.round(bottom * (window.devicePixelRatio || 1)));
+        };
+        draw();
+        const timer = window.setTimeout(draw, 300);
+        return () => window.clearTimeout(timer);
+    }, [nativeSearchShowing, nativePhoneOn, searchActive, searchGroups, t, settings.watchedTickPosition]);
     useEffect(() => {
         if (!nativePhoneOn) return undefined;
         const off = onNativePhoneHomeOpen((data) => {
+            if (String(data.rowId || '').startsWith('search:')) {
+                const hit = searchRowsRef.current.find((candidate) => candidate.id === data.rowId)
+                    ?.items.find((candidate) => String(candidate.ratingKey || '') === data.key);
+                if (hit) openFromSearchRef.current(hit);
+                return;
+            }
             const row = nativeRowsRef.current.find((candidate) => candidate.id === data.rowId);
             if (String(data.key || '').startsWith('view-more:')) {
                 row?.onViewAll?.();
@@ -3276,6 +3319,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         }
         onOpenItem(item);
     };
+    openFromSearchRef.current = openFromSearch;
 
     const searchResultsNode = query.trim().length >= 2 ? (
         <div

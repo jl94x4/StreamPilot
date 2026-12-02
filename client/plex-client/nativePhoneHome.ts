@@ -41,11 +41,11 @@ export const phoneHomeTop = (): number => {
     return Math.round(bottom * (window.devicePixelRatio || 1));
 };
 
-export const nativePhoneHomeShow = async (rowsJson: string): Promise<boolean> => {
+export const nativePhoneHomeShow = async (rowsJson: string, top?: number): Promise<boolean> => {
     const { plugin } = await load();
     if (!plugin) return false;
     try {
-        await plugin.show({ rows: rowsJson, top: phoneHomeTop() });
+        await plugin.show({ rows: rowsJson, top: top ?? phoneHomeTop() });
         return true;
     } catch {
         return false;

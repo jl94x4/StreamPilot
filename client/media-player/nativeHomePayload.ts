@@ -20,6 +20,10 @@ export type NativeHomeSourceRow = {
     items: PlayerItem[];
     aspect: '2/3' | '16/9' | 'square';
     onViewAll?: unknown;
+    /** Phone search: a title and a line under each poster. */
+    /** Cast / people: round photos with the name centred under them. */
+    round?: boolean;
+    caption?: (item: PlayerItem) => { title: string; sub: string };
 };
 
 const MAX_ITEMS_PER_ROW = 40;
@@ -85,10 +89,13 @@ export const buildNativeHomePayload = (
             title: row.title,
             // An all-music row (albums, artists) is square even when the hub asks for posters, like the web rail.
             aspect: row.items.length > 0 && row.items.every((item) => isMusicPlayerItem(item)) ? 'square' : row.aspect,
+            captions: Boolean(row.caption),
+            round: Boolean(row.round),
             items: [
                 ...row.items.slice(0, MAX_ITEMS_PER_ROW).map((item) => ({
                     key: String(item.ratingKey || ''),
                     img: nativeCardImage(item, row.aspect),
+                    ...(row.caption ? row.caption(item) : {}),
                     backdrop: nativeAbsoluteUrl(playerItemBackdropUrl(item) || ''),
                     progress: isMusicPlayerItem(item) ? 0 : Math.round(progressPercent(item)) / 100,
                     watched: item.watched === true && !isMusicPlayerItem(item),

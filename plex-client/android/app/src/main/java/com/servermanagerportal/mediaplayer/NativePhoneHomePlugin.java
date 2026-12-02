@@ -172,12 +172,16 @@ public class NativePhoneHomePlugin extends Plugin {
         float progress;
         boolean viewMore;
         String label = "";
+        String title = "";
+        String sub = "";
     }
 
     private static final class RowData {
         String id = "";
         String title = "";
         String aspect = "2/3";
+        boolean captions;
+        boolean round;
         final List<Item> items = new ArrayList<>();
     }
 
@@ -191,6 +195,8 @@ public class NativePhoneHomePlugin extends Plugin {
             row.id = r.optString("id");
             row.title = r.optString("title");
             row.aspect = r.optString("aspect", "2/3");
+            row.captions = r.optBoolean("captions", false);
+            row.round = r.optBoolean("round", false);
             JSONArray items = r.optJSONArray("items");
             if (items != null) {
                 for (int j = 0; j < items.length(); j++) {
@@ -201,6 +207,8 @@ public class NativePhoneHomePlugin extends Plugin {
                     it.progress = (float) c.optDouble("progress", 0);
                     it.viewMore = c.optBoolean("viewMore", false);
                     it.label = c.optString("label");
+                    it.title = c.optString("title");
+                    it.sub = c.optString("sub");
                     row.items.add(it);
                 }
             }
@@ -319,12 +327,14 @@ public class NativePhoneHomePlugin extends Plugin {
             }
 
             private int cardW() {
+                if (data.round) return dp(104);
                 if ("16/9".equals(data.aspect)) return dp(220);
                 if ("square".equals(data.aspect)) return dp(140);
                 return dp(120);
             }
 
             private int cardH() {
+                if (data.round) return dp(104);
                 if ("16/9".equals(data.aspect)) return dp(124);
                 if ("square".equals(data.aspect)) return dp(140);
                 return dp(180);
@@ -339,7 +349,7 @@ public class NativePhoneHomePlugin extends Plugin {
 
                 @Override
                 public void onBindViewHolder(@NonNull CardHolder holder, int position) {
-                    holder.card.bind(data.items.get(position), data.id, cardW(), cardH());
+                    holder.card.bind(data.items.get(position), data.id, cardW(), cardH(), data.captions, data.round);
                 }
 
                 @Override
@@ -358,47 +368,82 @@ public class NativePhoneHomePlugin extends Plugin {
             }
         }
 
-        private final class CardView extends FrameLayout {
+        private final class CardView extends android.widget.LinearLayout {
+            private final FrameLayout frame;
             private final ImageView image;
             private final View bar;
             private final TextView label;
+            private final TextView title;
+            private final TextView sub;
+            private boolean circle;
 
             CardView(Context context) {
                 super(context);
+                setOrientation(VERTICAL);
+                frame = new FrameLayout(context);
                 image = new ImageView(context);
                 image.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 image.setBackgroundColor(0xFF161B24);
-                addView(image, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+                frame.addView(image, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
                 bar = new View(context);
                 bar.setBackgroundColor(0xFFF7C600);
-                addView(bar, new LayoutParams(0, dp(3), Gravity.BOTTOM | Gravity.START));
+                frame.addView(bar, new LayoutParams(0, dp(3), Gravity.BOTTOM | Gravity.START));
                 label = new TextView(context);
                 label.setTextColor(Color.WHITE);
                 label.setGravity(Gravity.CENTER);
                 label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                 label.setTypeface(Typeface.DEFAULT_BOLD);
-                addView(label, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-                setClipToOutline(true);
-                setOutlineProvider(new ViewOutlineProvider() {
+                frame.addView(label, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+                frame.setClipToOutline(true);
+                frame.setOutlineProvider(new ViewOutlineProvider() {
                     @Override
                     public void getOutline(View v, Outline outline) {
-                        outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(8));
+                        outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), circle ? Math.min(v.getWidth(), v.getHeight()) / 2f : dp(8));
                     }
                 });
+                addView(frame, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+                title = new TextView(context);
+                title.setTextColor(Color.WHITE);
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                title.setTypeface(Typeface.DEFAULT_BOLD);
+                title.setSingleLine(true);
+                title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                title.setPadding(dp(2), dp(6), dp(2), 0);
+                addView(title);
+                sub = new TextView(context);
+                sub.setTextColor(0xFF8D96A5);
+                sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                sub.setSingleLine(true);
+                sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                sub.setPadding(dp(2), 0, dp(2), 0);
+                addView(sub);
             }
 
-            void bind(final Item item, final String rowId, int w, int h) {
-                RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(w, h);
+            void bind(final Item item, final String rowId, int w, int h, boolean captions, boolean round) {
+                if (circle != round) {
+                    circle = round;
+                    frame.invalidateOutline();
+                    title.setGravity(round ? Gravity.CENTER_HORIZONTAL : Gravity.START);
+                }
+                RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.setMargins(0, 0, dp(10), 0);
                 setLayoutParams(lp);
+                android.widget.LinearLayout.LayoutParams fl = (android.widget.LinearLayout.LayoutParams) frame.getLayoutParams();
+                fl.height = h;
+                frame.setLayoutParams(fl);
+                title.setVisibility(captions && !item.viewMore ? View.VISIBLE : View.GONE);
+                sub.setVisibility(captions && !item.viewMore && !item.sub.isEmpty() ? View.VISIBLE : View.GONE);
+                title.setText(item.title);
+                sub.setText(item.sub);
                 if (item.viewMore) {
+                    image.setTag(null);
                     image.setImageDrawable(null);
                     label.setText(item.label);
                     label.setVisibility(View.VISIBLE);
                     bar.setVisibility(View.GONE);
                 } else {
                     label.setVisibility(View.GONE);
-                    images.load(item.img, image, w, h);
+                    images.load(item.img, image, w, h, () -> image.setTag(null));
                     FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bar.getLayoutParams();
                     bl.width = Math.round(w * Math.max(0f, Math.min(1f, item.progress)));
                     bar.setLayoutParams(bl);
