@@ -48,7 +48,7 @@ Status: ☐ not started · ◐ partly · ✔ done. Phone / TV columns are about 
 ### Phase 0 — Foundations and audit
 | # | Task | State |
 |---|---|---|
-| 0.1 | Full audit of every reachable screen and dialog, phone and TV (what is web, what is native, what depends on web data). Put the result in the screen inventory below | ☐ |
+| 0.1 | Full audit of every reachable screen and dialog, phone and TV (what is web, what is native, what depends on web data). Result: "Audit findings" and "Screen inventory" below | ✔ (2 Dec; TV rows are from code, not yet walked on a TV emulator) |
 | 0.2 | Add Kotlin to the Android module; unit-test setup for the data layer (JVM tests, no emulator needed) | ☐ |
 | 0.3 | Decide how native reads today's JS-held state during the transition (plugin bridge) and how it is retired | ☐ |
 | 0.4 | Migration plan for existing user data (localStorage settings / memory / auth) into native storage; test with a real upgraded install before any WebView removal | ☐ |
@@ -92,9 +92,56 @@ Same screen list with D-pad focus. Native pieces exist for Home, menu chrome, br
 ### Phase 8 — Remove the WebView
 Delete Capacitor, web build, `dist`, `plex-client` web sources, and the web phone / TV UI code (the old S8 stage). Audit the APK for any remaining `WebView`. Upgrade-path test from the last WebView release. State: ☐
 
-## Screen inventory (fill in during Phase 0.1)
+## Audit findings (2 Dec 2026, from the code)
 
-One row per screen and dialog: phone state, TV state, data source (web / native), owner file. Start from the table in Phase 5 and add every TV screen and every dialog found.
+1. **TV is a hybrid, not native screens.** The TV "native" pieces (`NativeChromeBridge`, `NativeDetailRail`, `NativeDetailActionsBridge`, `NativeDetailsTextBridge`, `NativeSeasonTabsBridge`, `NativeSearchBridge`, `NativeSettingsBridge`, `NativeLibHeaderBridge`) draw **over web-laid-out pages**: the web page lays out the screen, reports rectangles (`nativeDetailRailRect`, `nativeSearchRect` ...), and native views are placed on those rectangles. Only the Home rows, Browse grid, menu and context menu are standalone native views. So TV needs real screens built, not just more bridges. D-pad key routing is in JS (`useTvRemote.ts`, 3.3k lines) plus native key events handed back and forth (`railHandoff`, `edgeLeft` ...).
+2. **Phone is nearer.** Phone native screens (Home rows, Browse grid, Search, Title, Settings, sheets) are real native views, but every one is fed by the web page (data) and sends taps back as web clicks or handler calls. The Title page is the only one that now builds from item data.
+3. **The native player is fed by the web.** `PlayerActivity` plays natively but takes a session payload built in JS (`NativePlayerSessionPayload`: stream choices, audio / subtitle tracks, versions, resume position, next-up). Stream URL building, track choice, version choice, OpenSubtitles download and the next-episode / credits logic need a native source. The web `<video>` + HLS path (`MediaPlayerVideo`) is only a fallback on Android.
+4. **Two backends.** `plexDirect.ts` (about 10k lines) talks to Plex directly; the Portal server is also called (`/api/player/*`: home, hero, insights, settings, watchlist, playlists, search/popular; `/api/discovery/*`: facts, ratings, search; `/api/auth/*`). Both clients must exist natively.
+5. **User data is in WebView `localStorage`**, except sign-in: the auth keys (`plexClient.sessionToken`, portal URL, Plex servers / owner token / Home user, client id, auth mode, Home auto-sign-in) are already mirrored to Capacitor Preferences (native `SharedPreferences`), so sign-in survives. Everything else must be exported and imported: player settings (`portal-media-player-settings`), watch memory / finished marks (`playerMemory`), home / hero / libraries caches, last library path, scroll positions, recent searches, long-press hint, What's New seen version, first-run setup flag, UI locale, collections / library prefs. Caches can be dropped; settings, memory and the seen-flags cannot.
+6. **Shared web UI pieces the APK still pulls in:** `TvButton`, `ui`, `toast`, `PlexHomeSwitchModal`, `StickySaveBar`, skeletons, `MediaRatingPills`, `DiscoveryFactWidget`, `PersonProfileHeader`, `Carousel`, grid-size select, locale select. Each needs a native equivalent or to be dropped with its screen.
+7. **Text, locale and release notes:** all UI strings come from the web i18n (`discovery/i18n`, about 7k lines for two locales); `ApkWhatsNew.tsx` (6.4k lines) is the release notes screen. Native needs a string source (Android resources) and a way to carry the What's New notes.
+
+## Screen inventory
+
+Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn but the web page still lays out / feeds it, **W** = web only, **-** = not reachable on that device. Data = who supplies the data today.
+
+| Screen / dialog | Web owner | Phone | TV | Data today |
+|---|---|---|---|---|
+| Boot splash, sign-in (Plex PIN), Home profile switch | `AuthScreen`, `PlexHomeSwitchModal`, `useNativeAuth` | N+W (sign-in drawn native; profile switch web) | N+W (native auth view) | web |
+| First-run setup | `FirstRunSetup` | W | W | web |
+| Side menu / navigation | `MediaPlayerNav` | W | N+W (`NativeChromeView`) | web |
+| Home | `MediaPlayerHome` | N+W | N+W (rows native) | web |
+| Home hero / billboard | `MediaPlayerHomeHero` | W | N+W (`NativeBillboardView`) | web |
+| Search | in `MediaPlayerHome` | N+W | N+W | web |
+| Library (Browse / Collections / Studios tabs, A-Z, filters) | `MediaPlayerLibrary` | N+W (Browse grid + header); Collections / Studios tabs W | N+W (grid, header) | web |
+| Library filter / options / manager sheets | `PlayerLibraryFilterSheet`, `LibraryOptionsSheet`, `PlayerLibraryManager` | W | W | web |
+| Title page: movie, show, season, episode | `MediaPlayerDetails` | N (built from item data; the item data itself still comes from the web) | N+W (text, actions, rails, season tabs bridges over a web page) | web |
+| Item menu (More) and sub-views (playlist, collection, Manage, file info, tracks, More details) | `PlayerItemMenu`, `PlayerManageDialog`, `PlayerFileInfo`, `PlayerMoreDetails` | N (main list) + W (sub-views) | N+W (native list; the web sheet is the source of truth) | web |
+| Dialogs: resume, version, season-watch confirm, Watch Together choice | `PlayerResumeDialog`, `PlayerVersionDialog`, `PlayerSeasonWatchDialog`, `WatchTogetherChoice` | N (resume, version, confirm); Watch Together choice via `useNativeDialog` | N via `useNativeDialog` | web |
+| Dialogs: exit, still watching, perf overlay, offline banner | `PlayerExitDialog`, `PlayerStillWatchingDialog`, `PlayerPerfOverlay`, `PlayerOfflineBanner` | W | W | web |
+| Person | `MediaPlayerPerson` | W | N+W (rails) | web + discovery API |
+| Studio | `MediaPlayerStudio` | W | N+W (browse grid) | web |
+| Collection | `MediaPlayerCollection` | W | N+W (browse grid) | web |
+| Playlists / Playlist | `MediaPlayerPlaylists`, `MediaPlayerPlaylist` | W | W | web |
+| Hub "view more" | `MediaPlayerHub` | W | N+W (`PlayerTvHubStage`) | web |
+| Watchlist | `MediaPlayerWatchlist` | W | N+W (browse grid) | web |
+| History | `MediaPlayerHistory` | W | W | web |
+| Downloads | `MediaPlayerDownloads` (service + plugin are native) | W | - (confirm) | native store, web screen |
+| Insights | `MediaPlayerInsights` | W | W | Portal API |
+| Live TV | `PlayerLiveTv` | W | W | web (`plan.md`) |
+| Settings (8 tabs, Logs, Save / Discard) | `MediaPlayerSettings` | N+W (scan-drawn; Logs tab W) | N+W (`NativeSettingsBridge`) | web (`localStorage`) |
+| Watch Together lobby / invite | `WatchTogetherLobby`, `watchTogetherClient` | W | W | web + native host plugin |
+| Screensaver | `PlayerTvScreensaver` | - | N+W (`NativeScreensaverView`) | web |
+| What's New | `ApkWhatsNew` | W | W | web (bundled notes) |
+| Video player | `MediaPlayerVideo` | N (`PlayerActivity`, payload from web) | N (same) | web builds the payload |
+| Now-playing chip, pull-to-refresh, long-press hint | `MediaPlayerNowPlayingChip`, `PlayerPullToRefresh` | W | - | web |
+
+## Next audit steps (before any logic moves)
+
+- Walk each TV row on a TV emulator profile and correct the TV column where the code and the screen disagree.
+- List every string the native views already carry vs. read from i18n (for the native string source).
+- Write the localStorage export format for settings and memory (0.4) from the key list in finding 5.
 
 ## Risks
 
@@ -113,10 +160,11 @@ One row per screen and dialog: phone state, TV state, data source (web / native)
 
 ## Progress log
 
+- 2 Dec 2026: Phase 0.1 audit done from the code (findings and screen inventory above). Main discoveries: TV is native views over web-laid-out pages; the native player and every native screen still take data from the web; auth keys are already mirrored to native prefs, all other user data is localStorage only.
 - 2 Dec 2026: plan created. Starting point recorded above. Phone Title page: built from item data, web page inert, default on (`7e78d2e5`, `253a1d52`).
 
 ## Next three steps (proposed)
 
-1. Phase 0.1 audit: walk every screen and dialog, phone and TV, fill the inventory.
-2. Phase 0.4: write the user-data migration design (what is stored where today) before any logic moves.
+1. Phase 0.1b: walk the TV rows on a TV emulator and fix the inventory's TV column.
+2. Phase 0.4: write the user-data export / import design (keys in audit finding 5) before any logic moves.
 3. Start Phase 2 with the Plex client for the endpoints the Title page and Home need most, with parity checks.
