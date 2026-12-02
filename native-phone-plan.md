@@ -44,11 +44,19 @@ Measured web layout (css px, Otto, 448 wide): hero 323 high; logo y233 (171×76)
 
 
 ### T5 polish — what is left
-- Swipe between episodes: built (native fling on the page body, not on rails, to `sp-episode-swipe`, web opens the neighbour); NOT yet verified on the emulator
+- Swipe between episodes: done and verified on the emulator (left swipe S9E3 to S9E4; rails excluded)
 - Done: Media Info no longer clips rows when the web heading is hidden; back and Mark watched checked
 - To build: trailer preview, theme tunes, version / audio / subtitle pickers
 - To check: Watch → resume dialog, Watchlist refresh, `phoneOverviewPoster` mode, Media Info label caps/weight, pixel comparison against the web page
 - Not native yet: Live TV, Settings screens
+
+### Stages still to do after the title pages
+| Stage | Scope | State |
+|---|---|---|
+| S5 | Native **Settings** screens (touch, phone layout; TV has `NativeSettingsView`, D-pad only) | not started |
+| S6 | Native bottom **tab bar** replacing the web side menu on phone | not started, not decided |
+| S7 | Player touch-controls check (player is already native) | not started |
+| S8 | Remove each screen's old phone web code once its native version is proven | not started; nothing removed yet |
 ## Settings parity (high priority — every native screen must honour the user's settings)
 
 Problem found: native screens ignored settings that the web UI honours (e.g. "pages match the colour of the backdrop" is on but native pages stay one fixed dark colour). Rule from now on: **a native screen is not done until the relevant settings work in it.**

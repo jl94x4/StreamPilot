@@ -17,6 +17,7 @@ import android.text.TextUtils;
 import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -193,6 +194,42 @@ public class NativePhoneDetailsPlugin extends Plugin {
         private final TextView barTitle;
         private final ImageView backIcon;
         private int surface = 0xFF07080C;
+
+        private float swipeX;
+        private float swipeY;
+        private boolean swipeOk;
+
+        private boolean insideRail(View root, float x, float y) {
+            if (root instanceof android.widget.HorizontalScrollView) {
+                int[] loc = new int[2];
+                root.getLocationOnScreen(loc);
+                if (x >= loc[0] && x <= loc[0] + root.getWidth() && y >= loc[1] && y <= loc[1] + root.getHeight()) return true;
+            }
+            if (root instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) root;
+                for (int i = 0; i < g.getChildCount(); i++) if (insideRail(g.getChildAt(i), x, y)) return true;
+            }
+            return false;
+        }
+
+        /** Horizontal swipe on the page body (not on a rail) steps to the next / previous episode. */
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            int act = ev.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                swipeX = ev.getRawX();
+                swipeY = ev.getRawY();
+                swipeOk = !insideRail(this, ev.getRawX(), ev.getRawY());
+            } else if (act == MotionEvent.ACTION_UP && swipeOk) {
+                float dx = ev.getRawX() - swipeX;
+                float dy = ev.getRawY() - swipeY;
+                if (Math.abs(dx) >= 56 * d && Math.abs(dx) >= Math.abs(dy) * 1.2f) emit(dx < 0 ? "swipe:next" : "swipe:prev");
+                swipeOk = false;
+            } else if (act == MotionEvent.ACTION_CANCEL) {
+                swipeOk = false;
+            }
+            return super.dispatchTouchEvent(ev);
+        }
 
         DetailsView(Context context) {
             super(context);

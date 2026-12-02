@@ -1338,6 +1338,20 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const phoneUi = !isTvShell && isPhoneDetailsUi();
     // Native phone title page (beta): movies for now; the web page below keeps running and feeds it.
     useNativePhoneDetails(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && !loading && (item?.type === 'movie' || item?.type === 'show' || item?.type === 'episode' || item?.type === 'season'), item?.ratingKey);
+    const openItemRef = useRef(onOpenItem);
+    openItemRef.current = onOpenItem;
+    const episodeTypeRef = useRef(false);
+    episodeTypeRef.current = item?.type === 'episode' && !playing && !playbackActive;
+    useEffect(() => {
+        const onSwipe = (e: Event) => {
+            if (!episodeTypeRef.current) return;
+            const dir = (e as CustomEvent<string>).detail;
+            const target = dir === 'next' ? neighborsRef.current.next : neighborsRef.current.previous;
+            if (target?.ratingKey) openItemRef.current(target);
+        };
+        window.addEventListener('sp-episode-swipe', onSwipe);
+        return () => window.removeEventListener('sp-episode-swipe', onSwipe);
+    }, []);
 
     useEffect(() => {
         const onNowPlaying = (event: Event) => {

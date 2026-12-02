@@ -357,6 +357,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             let target: HTMLElement | null = null;
             if (id === 'back') target = root.querySelector('.media-details-phone-bar-btn');
             else if (id.startsWith('ep:')) target = (Array.from(root.querySelectorAll<HTMLElement>('.media-details-episodes .phone-episode-row')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; }))[Number(id.slice(3))] || null;
+            else if (id === 'swipe:next' || id === 'swipe:prev') { window.dispatchEvent(new CustomEvent('sp-episode-swipe', { detail: id.slice(6) })); return; }
             else if (id === 'picker') target = root.querySelector('.media-details-phone-picker');
             else if (id === 'startover') target = root.querySelector('[data-tv-start-over="1"]');
             else if (id === 'play') target = root.querySelector('[data-tv-play="1"]');
