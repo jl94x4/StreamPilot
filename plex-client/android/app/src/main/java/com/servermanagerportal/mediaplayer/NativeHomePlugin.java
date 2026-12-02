@@ -636,6 +636,10 @@ public class NativeHomePlugin extends Plugin {
         NativeHomeView.textScale = (float) Math.max(0.5, Math.min(2.0, call.getDouble("textScale", 1.0)));
         NativeHomeView.viewMoreStyle = call.getString("viewMore", "backdrop");
         NativeHomeView.plexNav = call.getBoolean("plexNav", false);
+        NativePhoneTheme.setAccent(call.getString("accent", ""));
+        NativePhoneTheme.tickPosition = call.getString("tick", "bottom-left");
+        final Activity themeActivity = getActivity();
+        if (themeActivity != null) themeActivity.runOnUiThread(NativePhoneTheme::changed);
         final Activity activity = getActivity();
         final NativeHomeView home = view;
         if (activity == null || home == null) {

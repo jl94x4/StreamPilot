@@ -230,7 +230,20 @@ public class NativePhoneDetailsPlugin extends Plugin {
             bar.addView(backIcon, bl);
             addView(bar, new LayoutParams(LayoutParams.MATCH_PARENT, dp(107), Gravity.TOP));
             scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> applyBar(y));
+            NativePhoneTheme.addListener(() -> {
+                try {
+                    if (!lastJson.isEmpty() && getVisibility() == View.VISIBLE) bind(new JSONObject(lastJson));
+                } catch (Exception ignored) {
+                    android.util.Log.w("SPSwallowed", "NativePhoneDetails:theme");
+                }
+            });
         }
+
+        private float sc() {
+            return NativePhoneTheme.scale();
+        }
+
+        private String lastJson = "";
 
         int dp(float v) {
             return Math.round(v * d);
@@ -252,7 +265,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
             tv.setText(s);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp);
             tv.setTextColor(color);
-            tv.setTypeface(Typeface.DEFAULT, style);
+            tv.setTypeface(NativePhoneTheme.face(getContext(), (style & Typeface.BOLD) != 0 ? 700 : 400), (style & Typeface.ITALIC) != 0 ? Typeface.ITALIC : Typeface.NORMAL);
             tv.setGravity(gravity);
             tv.setIncludeFontPadding(false);
             return tv;
@@ -271,6 +284,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
         }
 
         void bind(JSONObject o) throws Exception {
+            lastJson = o.toString();
             surface = css(o.optString("surface"), 0xFF07080C) | 0xFF000000;
             setBackgroundColor(surface);
             int keepScroll = scroll.getScrollY();
@@ -307,17 +321,17 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 body.addView(li, centered(dp((float) logo.optDouble("w", 171)), dp((float) logo.optDouble("h", 76)), 0));
                 images.load(logo.optString("url"), li, dp(320), dp(160));
             } else {
-                TextView title = text(o.optString("title"), 29.6f, Color.WHITE, Typeface.BOLD, Gravity.CENTER);
+                TextView title = text(o.optString("title"), 29.6f * sc(), Color.WHITE, Typeface.BOLD, Gravity.CENTER);
                 lineHeight(title, 31.1f);
                 body.addView(title, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 28));
             }
             if (!o.optString("tagline").isEmpty()) {
-                TextView tg = text(o.optString("tagline"), 15.2f, css(o.optString("taglineColor"), 0xD9FFFFFF), Typeface.ITALIC, Gravity.CENTER);
+                TextView tg = text(o.optString("tagline"), 15.2f * sc(), css(o.optString("taglineColor"), 0xD9FFFFFF), Typeface.ITALIC, Gravity.CENTER);
                 lineHeight(tg, 20.9f);
                 body.addView(tg, centered(dp(317), ViewGroup.LayoutParams.WRAP_CONTENT, 8));
             }
             if (!o.optString("date").isEmpty()) {
-                TextView dt = text(o.optString("date"), 15.2f, css(o.optString("dateColor"), 0xD9FFFFFF), Typeface.BOLD, Gravity.CENTER);
+                TextView dt = text(o.optString("date"), 15.2f * sc(), css(o.optString("dateColor"), 0xD9FFFFFF), Typeface.BOLD, Gravity.CENTER);
                 body.addView(dt, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 7));
             }
             JSONArray meta = o.optJSONArray("meta");
@@ -394,14 +408,14 @@ public class NativePhoneDetailsPlugin extends Plugin {
                     iv.setImageBitmap(ic);
                     btn.addView(iv, new LinearLayout.LayoutParams(dp(16), dp(16)));
                 }
-                TextView label = text(play.optString("label"), 16f, 0xFF111111, Typeface.BOLD, Gravity.CENTER);
-                label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                TextView label = text(play.optString("label"), 16f * sc(), 0xFF111111, Typeface.BOLD, Gravity.CENTER);
+                label.setTypeface(NativePhoneTheme.face(getContext(), 600));
                 LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 tp.leftMargin = dp(8);
                 btn.addView(label, tp);
                 btn.setAlpha(play.optBoolean("disabled") ? 0.6f : 1f);
                 btn.setOnClickListener(v -> emit("play"));
-                body.addView(btn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(44), 14));
+                body.addView(btn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(44 * sc()), 14));
             }
             // Round action buttons with their labels.
             JSONArray chips = o.optJSONArray("chips");
@@ -427,7 +441,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                         circle.addView(iv, ip);
                     }
                     cell.addView(circle, new LinearLayout.LayoutParams(dp(50.4f), dp(50.4f)));
-                    TextView lb = text(c.optString("label"), 12f, 0xB8FFFFFF, Typeface.NORMAL, Gravity.CENTER_HORIZONTAL);
+                    TextView lb = text(c.optString("label"), 12f * sc(), 0xB8FFFFFF, Typeface.NORMAL, Gravity.CENTER_HORIZONTAL);
                     lineHeight(lb, 15f);
                     cell.addView(lb, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 4));
                     cell.setOnClickListener(v -> emit("chip:" + c.optString("key")));
@@ -437,14 +451,14 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 body.addView(row, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 14));
             }
             if (!o.optString("summary").isEmpty()) {
-                TextView sm = text(o.optString("summary"), 15f, css(o.optString("summaryColor"), 0xFFF4F4F5), Typeface.NORMAL, Gravity.START);
+                TextView sm = text(o.optString("summary"), 15f * sc(), css(o.optString("summaryColor"), 0xFFF4F4F5), Typeface.NORMAL, Gravity.START);
                 lineHeight(sm, 21.75f);
                 sm.setMaxLines(3);
                 sm.setEllipsize(TextUtils.TruncateAt.END);
                 body.addView(sm, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 28));
             }
             if (!o.optString("directed").isEmpty()) {
-                TextView dr = text(o.optString("directed"), 13f, 0x99FFFFFF, Typeface.NORMAL, Gravity.START);
+                TextView dr = text(o.optString("directed"), 13f * sc(), 0x99FFFFFF, Typeface.NORMAL, Gravity.START);
                 body.addView(dr, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 5));
             }
             addBlocks(body, o);
@@ -522,10 +536,10 @@ public class NativePhoneDetailsPlugin extends Plugin {
             }
             LinearLayout col = new LinearLayout(getContext());
             col.setOrientation(LinearLayout.VERTICAL);
-            TextView label = text(b.optString("label").toUpperCase(), 11f, css(b.optString("labelCol"), 0xFFF7C600), Typeface.BOLD, Gravity.START);
+            TextView label = text(b.optString("label").toUpperCase(), 11f * sc(), css(b.optString("labelCol"), 0xFFF7C600), Typeface.BOLD, Gravity.START);
             label.setLetterSpacing(0.08f);
             col.addView(label);
-            TextView tx = text(b.optString("text"), 14f, css(b.optString("textCol"), 0xE6FFFFFF), Typeface.NORMAL, Gravity.START);
+            TextView tx = text(b.optString("text"), 14f * sc(), css(b.optString("textCol"), 0xE6FFFFFF), Typeface.NORMAL, Gravity.START);
             lineHeight(tx, 19f);
             col.addView(tx, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 3));
             card.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -565,10 +579,11 @@ public class NativePhoneDetailsPlugin extends Plugin {
             LinearLayout row = new LinearLayout(getContext());
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            Bitmap mk = png(head.optString("mark"));
+            android.graphics.drawable.Drawable mk = head.optDouble("markSize", 0) > 0
+                ? NativePhoneTheme.markerDrawable(NativePhoneTheme.marker(), dp((float) Math.max(8, head.optDouble("markSize", 12)))) : null;
             if (mk != null) {
                 ImageView iv = new ImageView(getContext());
-                iv.setImageBitmap(mk);
+                iv.setImageDrawable(mk);
                 int s = dp((float) Math.max(8, head.optDouble("markSize", 12)));
                 LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(s, s);
                 ip.rightMargin = dp(8);
@@ -641,7 +656,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                     track.setBackgroundColor(0x66000000);
                     frame.addView(track, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.BOTTOM));
                     View fill = new View(getContext());
-                    fill.setBackgroundColor(0xFFF5C518);
+                    fill.setBackgroundColor(0xFFF7C600);
                     frame.addView(fill, new FrameLayout.LayoutParams(Math.round(dp(w) * (float) Math.min(1, progress)), dp(3), Gravity.BOTTOM));
                 }
                 JSONObject tick = it.optJSONObject("tick");

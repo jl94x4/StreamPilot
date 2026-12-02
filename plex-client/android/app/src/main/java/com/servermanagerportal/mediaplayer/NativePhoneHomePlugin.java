@@ -174,6 +174,8 @@ public class NativePhoneHomePlugin extends Plugin {
         String label = "";
         String title = "";
         String sub = "";
+        boolean watched;
+        String tick = "";
     }
 
     private static final class RowData {
@@ -209,6 +211,8 @@ public class NativePhoneHomePlugin extends Plugin {
                     it.label = c.optString("label");
                     it.title = c.optString("title");
                     it.sub = c.optString("sub");
+                    it.watched = c.optBoolean("watched", false);
+                    it.tick = c.optString("tick", "");
                     row.items.add(it);
                 }
             }
@@ -255,6 +259,7 @@ public class NativePhoneHomePlugin extends Plugin {
             list.setPadding(0, 0, 0, dp(24));
             list.setOverScrollMode(View.OVER_SCROLL_NEVER);
             addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+            NativePhoneTheme.addListener(() -> list.getAdapter().notifyDataSetChanged());
         }
 
         int dp(float v) {
@@ -307,6 +312,7 @@ public class NativePhoneHomePlugin extends Plugin {
                 title.setTextColor(Color.WHITE);
                 title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
                 title.setTypeface(Typeface.DEFAULT_BOLD);
+                title.setGravity(Gravity.CENTER_VERTICAL);
                 title.setPadding(dp(16), dp(16), dp(16), dp(10));
                 addView(title);
                 cards = new RecyclerView(context);
@@ -322,6 +328,13 @@ public class NativePhoneHomePlugin extends Plugin {
             void bind(RowData row) {
                 data = row;
                 title.setText(row.title);
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18 * NativePhoneTheme.scale());
+                title.setTypeface(NativePhoneTheme.face(getContext(), 700));
+                float ms = dp(16 * NativePhoneTheme.scale());
+                android.graphics.drawable.Drawable mk = NativePhoneTheme.markerDrawable(NativePhoneTheme.marker(), ms);
+                if (mk != null) mk.setBounds(0, 0, mk.getIntrinsicWidth(), mk.getIntrinsicHeight());
+                title.setCompoundDrawablesRelative(mk, null, null, null);
+                title.setCompoundDrawablePadding(mk == null ? 0 : dp(10));
                 cards.getAdapter().notifyDataSetChanged();
                 cards.scrollToPosition(0);
             }
@@ -386,7 +399,6 @@ public class NativePhoneHomePlugin extends Plugin {
                 image.setBackgroundColor(0xFF161B24);
                 frame.addView(image, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
                 bar = new View(context);
-                bar.setBackgroundColor(0xFFF7C600);
                 frame.addView(bar, new FrameLayout.LayoutParams(0, dp(3), Gravity.BOTTOM | Gravity.START));
                 label = new TextView(context);
                 label.setTextColor(Color.WHITE);
@@ -398,7 +410,7 @@ public class NativePhoneHomePlugin extends Plugin {
                 frame.setOutlineProvider(new ViewOutlineProvider() {
                     @Override
                     public void getOutline(View v, Outline outline) {
-                        outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), circle ? Math.min(v.getWidth(), v.getHeight()) / 2f : dp(8));
+                        outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), circle ? Math.min(v.getWidth(), v.getHeight()) / 2f : dp(NativePhoneTheme.radius()));
                     }
                 });
                 addView(frame, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
@@ -419,7 +431,23 @@ public class NativePhoneHomePlugin extends Plugin {
                 addView(sub);
             }
 
+            private View tickView;
+
             void bind(final Item item, final String rowId, int w, int h, boolean captions, boolean round) {
+                frame.invalidateOutline();
+                bar.setBackgroundColor(0xFFF7C600); // progress bars never follow the accent
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13 * NativePhoneTheme.scale());
+                sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());
+                title.setTypeface(NativePhoneTheme.face(getContext(), 700));
+                sub.setTypeface(NativePhoneTheme.face(getContext(), 400));
+                if (tickView != null) {
+                    frame.removeView(tickView);
+                    tickView = null;
+                }
+                if (item.watched && !item.viewMore) {
+                    NativePhoneTheme.addTick(frame, item.tick.isEmpty() ? NativePhoneTheme.tickPosition : item.tick, item.progress > 0.01f, d);
+                    tickView = frame.getChildAt(frame.getChildCount() - 1);
+                }
                 if (circle != round) {
                     circle = round;
                     frame.invalidateOutline();

@@ -53,12 +53,12 @@ Audit (settings in `playerSettings.ts` that touch Home / Browse / Search / Title
 | Setting | Effect on web | Native state |
 |---|---|---|
 | `detailsArtworkTint` ("pages match the backdrop colour") | Title page surface = backdrop's bottom-edge colour | ✔ Title (reads `--tv-details-surface`); ☐ Home / Browse / Search backgrounds |
-| `accentColor` | Highlight colour (progress bars, active chips, ticks) | ☐ (native progress bars hard-coded gold) |
-| `posterCorners` | Poster corner radius | ☐ (hard-coded 8dp) |
-| `textSize` | App text scale | ☐ |
-| `appFont` | Typeface | ☐ |
-| `watchedTickPosition` | Where watched ticks sit | ✔ Home rows; ☐ Browse grid, Search, Title |
-| `rowMarker` | Shape before row titles | ☐ |
+| `accentColor` | Highlight colour (ticks, markers, labels; progress bars stay gold by design) | ✔ Home / Grid / Search / Title |
+| `posterCorners` | Poster corner radius (phone 0 / 5 / 12 px) | ✔ Home / Grid / Search / Title rails (Title follows the page's computed radius) |
+| `textSize` | App text scale | ✔ Home / Grid / Search captions + Title (hard-coded sizes scaled, scraped ones follow the page) |
+| `appFont` | Typeface | ✔ all native phone text via NativeFonts (page reload on change rebuilds) |
+| `watchedTickPosition` | Where watched ticks sit | ✔ Home rows, Grid, Search (native tick view); Title rails (scraped) |
+| `rowMarker` | Shape before row titles | ✔ Home / Search rows (native shapes) and Title rails |
 | `viewMoreStyle` | "View more" end card | ◐ Home |
 | `ratingSources`, `flatRatings` | Which rating pills, boxed or flat | ✔ Title (scraped from page); ☐ check flat style |
 | `phoneOverviewPoster` | Poster on the still instead of clear logo | ☐ Title (scrape only handles logo) |
@@ -74,6 +74,10 @@ Audit (settings in `playerSettings.ts` that touch Home / Browse / Search / Title
 | `trailerPreview`, `playThemeTunes` | Trailer plays behind art, theme tune | ☐ Title (T5) |
 | `skipSingleSeason`, `showEpisodeFilePills` | Show / season pages | ☐ (T3) |
 | `allowMenuDelete`, long-press menus | Item menus on posters | ☐ long-press menu from native posters |
+
+Mechanism built: `NativePhoneTheme` (statics + change listeners) fed by `nativeHomeSetLook` (now carries accent + tick position); Title page also re-scrapes when root style / data-accent / data-app-font change. Verified on emulator by changing settings live (square corners, blue accent, large text, diamond marker).
+
+Still ☐: night mode, reduce motion, spoiler blur on native stills, New Season badge, service logos, phoneOverviewPoster, flat ratings check, backdrop tint on Home / Browse / Search.
 
 Each stage commit lists which of these it fixed.
 

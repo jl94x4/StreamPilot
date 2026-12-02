@@ -101,7 +101,7 @@ export const applyPlayerLook = (corners: PlayerPosterCorners, textSize: PlayerTe
     else if (phone) root.style.fontSize = scale === 1 ? '' : `${PHONE_ROOT_FONT_PX * scale}px`;
 };
 
-const applyAll = (settings: Pick<PlayerSettings, 'accentColor' | 'focusRingWidth' | 'posterCorners' | 'textSize'> & { appFont?: PlayerSettings['appFont']; rowMarker?: PlayerSettings['rowMarker']; viewMoreStyle?: PlayerSettings['viewMoreStyle']; plexNavigation?: boolean }, draft = false) => {
+const applyAll = (settings: Pick<PlayerSettings, 'accentColor' | 'focusRingWidth' | 'posterCorners' | 'textSize'> & { watchedTickPosition?: PlayerSettings['watchedTickPosition']; appFont?: PlayerSettings['appFont']; rowMarker?: PlayerSettings['rowMarker']; viewMoreStyle?: PlayerSettings['viewMoreStyle']; plexNavigation?: boolean }, draft = false) => {
     applyPlayerAccent(settings.accentColor);
     applyFocusRingWidth(settings.focusRingWidth);
     // The native Home / episode rail draw their own rings: same colour (non-default accents) and thickness.
@@ -131,6 +131,8 @@ const applyAll = (settings: Pick<PlayerSettings, 'accentColor' | 'focusRingWidth
         textScale: TEXT_SCALE[settings.textSize] || 1,
         viewMore: settings.viewMoreStyle || 'backdrop',
         plexNav: settings.plexNavigation === true,
+        accent: entry.rgb.join(' '),
+        tick: settings.watchedTickPosition || 'bottom-left',
     });
 };
 

@@ -40,6 +40,8 @@ final class NativePhoneGridView extends FrameLayout {
         String title = "";
         String sub = "";
         float progress;
+        boolean watched;
+        String tick = "";
     }
 
     private final Listener listener;
@@ -66,6 +68,7 @@ final class NativePhoneGridView extends FrameLayout {
         list = new RecyclerView(context);
         list.setLayoutManager(lm);
         list.setAdapter(adapter);
+        NativePhoneTheme.addListener(() -> adapter.notifyDataSetChanged());
         list.setHasFixedSize(false);
         list.setClipToPadding(false);
         list.setPadding(dp(10), dp(4), dp(10), dp(24));
@@ -119,6 +122,8 @@ final class NativePhoneGridView extends FrameLayout {
                 it.title = o.optString("title");
                 it.sub = o.optString("sub");
                 it.progress = (float) o.optDouble("progress", 0);
+                it.watched = o.optBoolean("watched", false);
+                it.tick = o.optString("tick", "");
                 next.add(it);
             }
         }
@@ -190,13 +195,12 @@ final class NativePhoneGridView extends FrameLayout {
             frame.addView(image, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             bar = new View(context);
-            bar.setBackgroundColor(0xFFF7C600);
-            frame.addView(bar, new FrameLayout.LayoutParams(0, dp(3), Gravity.BOTTOM | Gravity.START));
+                        frame.addView(bar, new FrameLayout.LayoutParams(0, dp(3), Gravity.BOTTOM | Gravity.START));
             frame.setClipToOutline(true);
             frame.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View v, Outline outline) {
-                    outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(8));
+                    outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(NativePhoneTheme.radius()));
                 }
             });
             addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
@@ -217,7 +221,23 @@ final class NativePhoneGridView extends FrameLayout {
             addView(sub);
         }
 
+        private View tickView;
+
         void bind(final Item item) {
+            frame.invalidateOutline();
+            bar.setBackgroundColor(0xFFF7C600); // progress bars never follow the accent
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13 * NativePhoneTheme.scale());
+            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());
+            title.setTypeface(NativePhoneTheme.face(getContext(), 700));
+            sub.setTypeface(NativePhoneTheme.face(getContext(), 400));
+            if (tickView != null) {
+                frame.removeView(tickView);
+                tickView = null;
+            }
+            if (item.watched) {
+                NativePhoneTheme.addTick(frame, item.tick.isEmpty() ? NativePhoneTheme.tickPosition : item.tick, item.progress > 0.01f, d);
+                tickView = frame.getChildAt(frame.getChildCount() - 1);
+            }
             title.setText(item.title);
             sub.setText(item.sub);
             sub.setVisibility(item.sub.isEmpty() ? View.GONE : View.VISIBLE);

@@ -278,6 +278,8 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
         };
         const observer = new MutationObserver(queue);
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+        // Look settings (corners, text size, accent, font) are root CSS variables / data attributes: scrape again when they change.
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-accent', 'data-app-font'] });
         queue();
         const late = window.setTimeout(queue, 600);
         return () => {

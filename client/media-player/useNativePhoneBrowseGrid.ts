@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { nativePhoneGridHide, nativePhoneGridShow, onNativePhoneGridEvent } from '../plex-client/nativePhoneHome';
 import { nativeCardImage } from './nativeHomePayload';
 import { isMusicPlayerItem, progressPercent } from './playerUtils';
+import { readPlayerSettings } from './playerSettings';
 import type { PlayerItem } from './types';
 
 type Options = {
@@ -135,6 +136,8 @@ export const useNativePhoneBrowseGrid = ({ enabled, active, loading, error, item
                     title: item.title || '',
                     sub: subRef.current(item),
                     progress: isMusicPlayerItem(item) ? 0 : Math.round(progressPercent(item)) / 100,
+                    watched: item.watched === true && !isMusicPlayerItem(item),
+                    tick: item.type === 'episode' ? 'top-right' : readPlayerSettings().watchedTickPosition,
                 })),
             });
             const reset = lastKeyRef.current !== resetKey;

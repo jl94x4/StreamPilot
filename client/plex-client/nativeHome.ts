@@ -30,7 +30,7 @@ type CapNativeHome = {
     focusBrowse: (opts: { key: string }) => Promise<void>;
     setRing: (opts: { rgb: string; scale: number }) => Promise<void>;
     setFont: (opts: { key: string }) => Promise<{ reset?: boolean } | void>;
-    setLook: (opts: { radius: number; marker: string; textScale: number; viewMore: string; plexNav: boolean }) => Promise<void>;
+    setLook: (opts: { radius: number; marker: string; textScale: number; viewMore: string; plexNav: boolean; accent?: string; tick?: string }) => Promise<void>;
     setSurface: (opts: { rgb: string }) => Promise<void>;
     enterDetails: (opts: { url: string; rgb: string; tint?: boolean; focus?: boolean; cinematic?: boolean }) => Promise<void>;
     setDetailsScroll: (opts: { y: number; h?: number; vw?: number; sy?: number }) => Promise<void>;
@@ -209,12 +209,12 @@ let lastRing: { rgb: string; scale: number } | null = null;
 let lastFont = '';
 
 /** Settings → Display: poster corner radius, row marker, text scale and View more card for the native screens. */
-export type NativeLook = { radius: number; marker: string; textScale: number; viewMore: string; plexNav: boolean };
+export type NativeLook = { radius: number; marker: string; textScale: number; viewMore: string; plexNav: boolean; accent?: string; tick?: string };
 let lastLook: NativeLook | null = null;
 
 export const nativeHomeSetLook = async (look: NativeLook): Promise<void> => {
     if (lastLook && lastLook.radius === look.radius && lastLook.marker === look.marker
-        && lastLook.textScale === look.textScale && lastLook.viewMore === look.viewMore && lastLook.plexNav === look.plexNav) return;
+        && lastLook.textScale === look.textScale && lastLook.viewMore === look.viewMore && lastLook.plexNav === look.plexNav && lastLook.accent === look.accent && lastLook.tick === look.tick) return;
     lastLook = look;
     const { plugin } = await loadHolder();
     try {
