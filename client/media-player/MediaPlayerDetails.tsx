@@ -5,7 +5,7 @@ import { ratingPillTexts } from '../discovery/MediaRatingPills';
 import { rowServerName } from './PlayerRail';
 import { phoneCaptionLines } from './PlayerPosterCard';
 import { nativePhoneDetailsSheet } from '../plex-client/nativePhoneDetails';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createSheetSwipe } from './sheetSwipe';
 import { ArrowLeft, Bookmark, BookmarkCheck, Calendar, Captions, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Eye, EyeOff, Film, Info, ListPlus, Loader2, Play, Radio, RotateCcw, Shuffle, SkipForward, Star, Users, Volume2, X } from 'lucide-react';
@@ -93,6 +93,9 @@ import {
     withWatchedProgress,
 } from './playerUtils';
 import { isLanHttpImage, loadLanImage } from './lanImage';
+import { WeblessContext, setWebless, useWeblessState } from './nativeWebless';
+import { nativeDataEnabled } from './nativeFlow';
+import { hasNativeProfile } from './nativeBuild';
 import { answerNativeVertical, recheckTwinFocus, focusSeasonEpisodeWhenReady, hasRememberedTvFocus, nativeVerticalActive, mirrorNativeEpisodeFocus, nativeEpisodeCardOf, pinTvDetailsTop, revealTvEpisodeCard } from '../plex-client/useTvRemote';
 import { nativeRectVw, readRectZoom } from '../shared/ui';
 import { PLAYER_SCROLL_ID } from './paths';
@@ -372,6 +375,7 @@ const SectionHeading: React.FC<{ children: React.ReactNode; aside?: string }> = 
  * shows on the first paint (the ref sees `complete` during commit), so nothing flashes.
  */
 const FadeImg: React.FC<React.ImgHTMLAttributes<HTMLImageElement>> = ({ className = '', onLoad, src, ...rest }) => {
+    const webless = useContext(WeblessContext);
     const [loadedSrc, setLoadedSrc] = useState('');
     const key = String(src || '');
     const ref = useCallback((node: HTMLImageElement | null) => {
@@ -381,7 +385,7 @@ const FadeImg: React.FC<React.ImgHTMLAttributes<HTMLImageElement>> = ({ classNam
         <img
             {...rest}
             ref={ref}
-            src={src}
+            src={webless ? undefined : src}
             decoding="async"
             className={`${className} player-fade-img${loadedSrc === key ? ' is-loaded' : ''}`}
             onLoad={(event) => {
@@ -399,7 +403,8 @@ const CastAvatar: React.FC<{ name: string; thumb?: string | null }> = ({ name, t
         setFailed(false);
         setLanSrc(null);
     }, [thumb]);
-    const resolved = thumb && !failed ? plexImageUrl(thumb, 240, 240, { quality: 60 }) : '';
+    const webless = useContext(WeblessContext);
+    const resolved = thumb && !failed && !webless ? plexImageUrl(thumb, 240, 240, { quality: 60 }) : '';
     useEffect(() => {
         const raw = String(resolved || '').trim();
         if (!isLanHttpImage(raw)) {
@@ -1343,8 +1348,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     );
     const handoffSurface = isTvShell && settings.detailsArtworkTint ? homeHandoff?.surface || null : null;
     const phoneUi = !isTvShell && isPhoneDetailsUi();
+    // Native draws this page from data when it has this screen's geometry: start without art so the hidden web page never loads it.
+    const webless = useWeblessState(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && nativeDataEnabled() && hasNativeProfile());
     // Native phone title page (beta): movies for now; the web page below keeps running and feeds it.
     useNativePhoneDetails(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && (item?.type === 'movie' || item?.type === 'show' || item?.type === 'episode' || item?.type === 'season'), item?.ratingKey);
+    // The page started without art on the promise of a native page; if this item is not one native draws, give the art back.
+    useEffect(() => {
+        if (item && !(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && (item.type === 'movie' || item.type === 'show' || item.type === 'episode' || item.type === 'season'))) setWebless(false);
+    }, [item?.type, phoneUi, settings.nativePhoneUi]); // eslint-disable-line react-hooks/exhaustive-deps
     // Native taps call this page's handlers directly. Cleared each render, re-registered below once they exist.
     setNativeDetailActions(null);
     useEffect(() => () => setNativeDetailActions(null), []);
@@ -3768,14 +3779,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     ) : null;
     const mobileClearTitleNode = phonePosterUrl && !phonePosterFailed ? (
         <img
-            src={phonePosterUrl}
+            src={webless ? undefined : phonePosterUrl}
             alt={mobileBillboardTitle}
             className="media-details-billboard-poster"
             onError={() => setPhonePosterFailed(true)}
         />
     ) : showLogo ? (
         <PlayerClearLogo
-            src={logoUrl}
+            src={webless ? '' : logoUrl}
             alt={mobileBillboardTitle}
             fillSlot={isTvShell}
             className="media-details-clearlogo h-[4.75rem] w-auto max-w-[min(92%,20rem)] object-contain object-center"
@@ -3915,6 +3926,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     ) : null;
 
     return (
+        <WeblessContext.Provider value={webless}>
         <div
             key={ratingKey}
             data-tv-details="1"
@@ -3949,7 +3961,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         <>
                             {hubArtBack ? (
                                 <img
-                                    src={hubArtBack}
+                                    src={webless ? undefined : hubArtBack}
                                     alt=""
                                     className={`media-details-hub-art absolute inset-0 w-full h-full object-cover ${hubArtFrontOn ? 'is-behind' : 'is-front'}`}
                                     decoding="async"
@@ -3957,7 +3969,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             ) : null}
                             {hubArtFront ? (
                                 <img
-                                    src={hubArtFront}
+                                    src={webless ? undefined : hubArtFront}
                                     alt=""
                                     className={`media-details-hub-art absolute inset-0 w-full h-full object-cover ${hubArtFrontOn ? 'is-front' : 'is-behind'}`}
                                     decoding="async"
@@ -3967,7 +3979,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         </>
                     ) : backdropUrl && !backdropFailed ? (
                         <PlayerBackdropImage
-                            src={backdropUrl}
+                            src={webless ? '' : backdropUrl}
                             holdPrevious
                             className="absolute inset-0 w-full h-full object-cover"
                             fetchPriority="high"
@@ -4124,7 +4136,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                     {posterUrl && !posterFailed ? (
                                         <img
                                             key={posterUrl}
-                                            src={posterUrl}
+                                            src={webless ? undefined : posterUrl}
                                             alt=""
                                             className={`absolute inset-0 z-0 h-full w-full object-cover transition-opacity duration-500 ease-out ${
                                                 posterReady ? 'opacity-100' : 'opacity-0'
@@ -5307,5 +5319,6 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 />
             ) : null}
         </div>
+        </WeblessContext.Provider>
     );
 };

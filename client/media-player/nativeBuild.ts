@@ -52,6 +52,12 @@ const saveProfile = (p: NativeProfile): void => {
 
 const ITEM_GEO = ['w', 'h', 'cw', 'fx', 'fy', 'phSize'];
 
+/** True when a profile is stored for this screen size / text size / build. */
+export const hasNativeProfile = (): boolean => {
+    const p = readProfile();
+    return !!p.logo || Object.keys(p.rails).length > 0 || !!p.eps;
+};
+
 /** Remember the geometry this scrape shows, for the kinds it contains. */
 export const captureNativeProfile = (page: Record<string, any>): void => {
     const data = getNativeTitleData();

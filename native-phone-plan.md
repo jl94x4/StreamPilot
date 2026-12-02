@@ -124,3 +124,6 @@ Each stage commit lists which of these it fixed.
 - `npx tsc --noEmit` runs out of memory here; verify with `npm run build:plex-client` instead.
 - `npx cap sync` rewrites `capacitor.build.gradle` and `capacitor.settings.gradle`: do not commit those.
 - Live TV plan lives in `plan.md` (separate, untouched).
+
+### Stage 3j part 2 — web page inert (done, behind `smpNativeData`)
+With data mode on and a stored geometry profile for this screen, the hidden web Title page starts "webless": `nativeWebless.ts` flag primed on first render, read through `WeblessContext` by FadeImg, CastAvatar, PlayerPosterCard, backdrop, logo, poster. Result on the emulator (movie): 0 `img[src]` in the web page, native page identical, Rate sheet and More menu still work. The flag clears on overlays, fallback (`buildNativePayload()` null), unsupported item types and unmount; geometry is only captured from a page that has its images. Still open: related-rail placeholders, phone poster mode, header service marks, season/episode/RT-icon checks in data mode, then make data mode the default (stage 4/5).

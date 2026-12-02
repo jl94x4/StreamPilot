@@ -1,4 +1,5 @@
-import React, { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useContext, useEffect, useRef, useState } from 'react';
+import { WeblessContext } from './nativeWebless';
 import { Check, Eye, Play } from 'lucide-react';
 import { DiscoverPosterCard, useDiscoverI18n } from './host';
 import { prefetchMediaPlayerItem } from './api';
@@ -159,6 +160,7 @@ export const PlayerPosterCard = memo(function PlayerPosterCard({
                     : resizePlexArtUrl(cardSource, artWidth, artHeight, PLAYER_POSTER_QUALITY)),
         }
         : posterItem;
+    const webless = useContext(WeblessContext);
     const heroLine = item.heroCard ? heroRowSubtitle(item) : '';
     const episodeCode = formatEpisodeCode(item);
     // Optional (Settings): a show's newest season just started. Portrait posters only.
@@ -334,7 +336,7 @@ export const PlayerPosterCard = memo(function PlayerPosterCard({
         >
             <DiscoverPosterCard
                 className={className}
-                item={toPosterCardItem(sizedItem)}
+                item={webless ? { ...toPosterCardItem(sizedItem), thumb: undefined, thumbUrl: undefined, posterFallbackUrl: undefined } : toPosterCardItem(sizedItem)}
                 aspect={resolvedAspect}
                 posterWidth={item.heroCard ? 854 : (resolvedAspect === '16/9' ? 426 : 300)}
                 posterQuality={PLAYER_POSTER_QUALITY}

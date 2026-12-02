@@ -1,4 +1,5 @@
-import { buildNativePayload, captureNativeProfile } from './nativeBuild';
+import { buildNativePayload, captureNativeProfile, hasNativeProfile } from './nativeBuild';
+import { isWebless, setWebless } from './nativeWebless';
 import { flowify, nativeDataEnabled, nativeFlowEnabled } from './nativeFlow';
 import { checkNativeTitleData } from './nativeTitleData';
 import { useEffect, useRef } from 'react';
@@ -387,12 +388,18 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
         // Native draws this page: never let the web version paint before native is up. If native has not shown anything
         // after 3s (plugin missing, scrape failing), give the web page back so the screen is never blank.
         setWebPageQuiet(true);
+        // With a stored geometry profile for this screen, native can draw from data alone: keep the hidden web page from loading art.
+        setWebless(nativeDataEnabled() && hasNativeProfile());
         const safety = window.setTimeout(() => {
-            if (!shownRef.current) setWebPageQuiet(false);
+            if (!shownRef.current) {
+                setWebPageQuiet(false);
+                setWebless(false);
+            }
         }, 4500);
         const run = async () => {
             if (document.querySelector(OVERLAY) !== null) {
                 setWebPageQuiet(false);
+                setWebless(false);
                 if (shownRef.current) {
                     shownRef.current = false;
                     lastRef.current = '';
@@ -405,7 +412,8 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             const page = await scrape();
             if (cancelled || !page) return;
             checkNativeTitleData(page as Parameters<typeof checkNativeTitleData>[0]);
-            captureNativeProfile(page);
+            // A page drawn without art has different sizes: only learn the geometry from a page that has its images.
+            if (!isWebless()) captureNativeProfile(page);
             let built: Record<string, any> | null = null;
             if (nativeDataEnabled()) {
                 try {
@@ -415,9 +423,10 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
                 }
             }
             if (cancelled) return;
+            setWebless(!!built);
             const json = JSON.stringify(built || (nativeFlowEnabled() ? flowify(page) : page));
             // Compare with positions rounded to 4px: sub-pixel layout wobble must not rebuild the native page.
-            const sig = JSON.stringify(page, (_k, v) => (typeof v === 'number' ? Math.round(v / 4) * 4 : v));
+            const sig = built ? json : JSON.stringify(page, (_k, v) => (typeof v === 'number' ? Math.round(v / 4) * 4 : v));
             if (sig === lastSigRef.current && shownRef.current) return;
             if (!shownRef.current) {
                 // First show: wait until what the page rendered stops changing, so native opens once with the full page
@@ -459,6 +468,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             lastSigRef.current = '';
             shownRef.current = false;
             setWebPageQuiet(false);
+            setWebless(false);
             void nativePhoneDetailsHide();
         };
     }, [enabled, signal]);
