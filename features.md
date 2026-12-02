@@ -21,6 +21,7 @@ A Home row of "what is out or coming" trailers, like the TMDB site's **Trending*
 "Off" turns the whole feature off: nothing is fetched and nothing is drawn.
 
 ### What the row shows
+- **Position: directly below Continue Watching** on Home, on phone and TV. It does not move with the row-order setting unless the user reorders it; if Continue Watching is hidden or empty, it takes the top spot.
 - A rail of **16:9** trailer cards (landscape still filling the tile, play icon, title, one-line tagline under it), sized like the other landscape rails on Home. Same on phone and TV.
 - Optional tab pills over the rail like the site (Popular / Streaming / On TV / For Rent / In Theatres). First version: no tabs, one list. Tabs later.
 - A second row "Trending" (Today / This Week) with posters is a possible follow-up; not part of v1.
@@ -48,8 +49,8 @@ A Home row of "what is out or coming" trailers, like the TMDB site's **Trending*
 ### Build order
 1. Settings keys in `playerSettings.ts` + the four controls on the Home tab (phone native Settings and TV Settings both read the same keys).
 2. Data hook with cache, the "not in library" and "after today" filters, and a single error path (row hidden on failure, never a broken row).
-3. TV row.
-4. Phone native row.
+3. TV row (placed under Continue Watching).
+4. Phone native row (placed under Continue Watching).
 5. Trailer stream spike (do this first, before steps 3-4), then in-app playback in the native player.
 6. Screensaver art + Down-to-open.
 7. What's New notes, and a Settings parity check against the audit in `native-phone-plan.md`.
