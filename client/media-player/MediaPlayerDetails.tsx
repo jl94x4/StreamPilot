@@ -1337,7 +1337,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const handoffSurface = isTvShell && settings.detailsArtworkTint ? homeHandoff?.surface || null : null;
     const phoneUi = !isTvShell && isPhoneDetailsUi();
     // Native phone title page (beta): movies for now; the web page below keeps running and feeds it.
-    useNativePhoneDetails(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && !loading && (item?.type === 'movie' || item?.type === 'show' || item?.type === 'episode' || item?.type === 'season'), item?.ratingKey);
+    useNativePhoneDetails(phoneUi && settings.nativePhoneUi && isNativePhoneHomeSupported() && (item?.type === 'movie' || item?.type === 'show' || item?.type === 'episode' || item?.type === 'season'), item?.ratingKey);
     const openItemRef = useRef(onOpenItem);
     openItemRef.current = onOpenItem;
     const episodeTypeRef = useRef(false);
