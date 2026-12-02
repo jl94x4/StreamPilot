@@ -168,6 +168,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
             try {
                 // The picture's prominent colour: bucket every visible pixel, favour colourful buckets
                 // over near-black / near-white ones, and take that bucket's average.
+                // Everything that is visible.
                 int srcTop = Math.max(0, Math.round(-dy / s));
                 int srcH = Math.max(2, Math.min(bm.getHeight() - srcTop, Math.round(getHeight() / s)));
                 Bitmap slice = Bitmap.createBitmap(bm, 0, srcTop, bm.getWidth(), srcH);
@@ -185,7 +186,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                         if (hsv[2] < 0.12f) continue;
                         if (hsv[1] < 0.10f && hsv[2] > 0.85f) continue;
                         int key = ((pr >> 5) << 6) | ((pg >> 5) << 3) | (pb >> 5);
-                        score[key] += 0.25 + hsv[1];
+                        score[key] += 0.05 + 2.0 * hsv[1] * hsv[1];
                         sr[key] += pr;
                         sg[key] += pg;
                         sb[key] += pb;
@@ -198,13 +199,15 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 }
                 if (best < 0) return;
                 double fr = sr[best] / (double) cnt[best], fg = sg[best] / (double) cnt[best], fb = sb[best] / (double) cnt[best];
-                double y = 0.2126 * fr + 0.7152 * fg + 0.0722 * fb;
-                if (y > 82 && y > 0) {
-                    double k = 82 / y;
-                    fr *= k;
-                    fg *= k;
-                    fb *= k;
-                }
+                // Darken by value only, so the hue and richness of the artwork stay (no muddy brown).
+                float[] pick = new float[3];
+                Color.RGBToHSV((int) Math.round(fr), (int) Math.round(fg), (int) Math.round(fb), pick);
+                pick[1] = Math.min(0.92f, pick[1]);
+                pick[2] = Math.min(0.36f, pick[2] * 0.62f);
+                int dark = Color.HSVToColor(pick);
+                fr = Color.red(dark);
+                fg = Color.green(dark);
+                fb = Color.blue(dark);
                 int rgb = 0xFF000000 | (Math.round((float) fr) << 16) | (Math.round((float) fg) << 8) | Math.round((float) fb);
                 if (rgb == reported) return;
                 reported = rgb;
@@ -340,6 +343,18 @@ public class NativePhoneDetailsPlugin extends Plugin {
         }
 
         private String lastJson = "";
+        private int tintSurface;
+        private String tintKey = "";
+        private final Runnable revealRunnable = this::reveal;
+
+        private boolean revealPending;
+
+        private void reveal() {
+            revealPending = false;
+            removeCallbacks(revealRunnable);
+            scroll.setAlpha(1f);
+            bar.setAlpha(1f);
+        }
 
         int dp(float v) {
             return Math.round(v * d);
@@ -382,7 +397,29 @@ public class NativePhoneDetailsPlugin extends Plugin {
         void bind(JSONObject o) throws Exception {
             lastJson = o.toString();
             surface = css(o.optString("surface"), 0xFF07080C) | 0xFF000000;
+            // The page rebuilds this view on every refresh: keep the colour sampled from the picture so it never
+            // falls back to the page's own colour and back (that was the flicker).
+            final boolean tintOn = o.optBoolean("tint", true);
+            // Keyed by the backdrop picture: the page first sends an early picture and swaps it as data loads.
+            final String pageKey = o.optString("backdrop");
+            if (!pageKey.equals(tintKey)) {
+                tintKey = pageKey;
+                tintSurface = 0;
+                revealPending = false;
+            }
+            if (tintOn && tintSurface != 0) surface = tintSurface;
+            // No colour yet: show nothing (dark) until the picture is sampled, so the page opens in its final
+            // colour instead of one colour that then changes. A short timeout shows it anyway.
+            final boolean waitForTint = tintOn && tintSurface == 0;
+            if (waitForTint) surface = 0xFF07080C;
             setBackgroundColor(surface);
+            final boolean hold = waitForTint || revealPending;
+            scroll.setAlpha(hold ? 0f : 1f);
+            bar.setAlpha(hold ? 0f : 1f);
+            if (waitForTint) {
+                removeCallbacks(revealRunnable);
+                postDelayed(revealRunnable, 1200);
+            }
             int keepScroll = scroll.getScrollY();
             column.removeAllViews();
             Bitmap back = png(o.optString("backIcon"));
@@ -400,10 +437,17 @@ public class NativePhoneDetailsPlugin extends Plugin {
             // the page sends a flat floor colour otherwise, and the floor must stay).
             if (o.optBoolean("tint", true)) {
                 art.onSurface = (rgb) -> post(() -> {
+                    // The first sample is the colour for this title; it never changes afterwards.
+                    if (tintSurface != 0) return;
+                    tintSurface = rgb;
                     surface = rgb;
                     setBackgroundColor(surface);
                     scrim.setSurface(surface);
                     applyBar(scroll.getScrollY());
+                    // Show only once the picture has stayed the same for a moment, so no later swap can change the colour.
+                    revealPending = true;
+                    removeCallbacks(revealRunnable);
+                    postDelayed(revealRunnable, 450);
                 });
             }
             hero.addView(scrim, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -415,6 +459,9 @@ public class NativePhoneDetailsPlugin extends Plugin {
             LinearLayout body = new LinearLayout(getContext());
             body.setOrientation(LinearLayout.VERTICAL);
             body.setPadding(dp(16), 0, dp(16), dp(110));
+            // Rails run past the 16dp page margin to the screen edge: do not clip them to the padding (that was the hard line on the right).
+            body.setClipToPadding(false);
+            body.setClipChildren(false);
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             // Title, logo and everything under it sit 5% of the screen height lower than the page puts them;
             // the backdrop stays where it is.

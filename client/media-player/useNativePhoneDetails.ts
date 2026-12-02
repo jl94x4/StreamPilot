@@ -313,6 +313,9 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
         if (!enabled) return undefined;
         let timer = 0;
         let cancelled = false;
+        const startedAt = Date.now();
+        let pendingJson = '';
+        let pendingSince = 0;
         const run = async () => {
             if (document.querySelector(OVERLAY) !== null) {
                 if (shownRef.current) {
@@ -326,6 +329,20 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             if (cancelled || !page) return;
             const json = JSON.stringify(page);
             if (json === lastRef.current && shownRef.current) return;
+            if (!shownRef.current) {
+                // First show: wait until what the page rendered stops changing, so native opens once with the full page
+                // instead of an early partial one that is then rebuilt (that read as the page loading twice).
+                const now = Date.now();
+                if (json !== pendingJson) {
+                    pendingJson = json;
+                    pendingSince = now;
+                }
+                if (now - pendingSince < 500 && now - startedAt < 2000) {
+                    window.clearTimeout(timer);
+                    timer = window.setTimeout(() => void run(), 520 - (now - pendingSince));
+                    return;
+                }
+            }
             lastRef.current = json;
             shownRef.current = true;
             void nativePhoneDetailsShow(json);
