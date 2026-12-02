@@ -61,6 +61,8 @@ final class NativeScreensaverView extends FrameLayout {
     private String artKey = "";
     private String sig = "";
     private boolean canOpen;
+    /** The slide on screen is a trailer: Down plays it too (Up opens a library title). */
+    private boolean trailer;
     private TextView clockView;
     private ImageView preload;
     private final Runnable tick = new Runnable() {
@@ -167,6 +169,7 @@ final class NativeScreensaverView extends FrameLayout {
         sig = next;
         String look = o.optString("look", "slideshow");
         canOpen = o.optBoolean("canOpen", false);
+        trailer = o.optBoolean("trailer", false);
         arrow.run(canOpen && !"clock".equals(look));
         boolean wasShowing = isShowing();
         setVisibility(VISIBLE);
@@ -656,7 +659,9 @@ final class NativeScreensaverView extends FrameLayout {
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (!isShowing()) return super.dispatchKeyEvent(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-            pick.onPick(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP && canOpen ? "up" : "dismiss");
+            boolean open = canOpen && (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP
+                    || (trailer && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN));
+            pick.onPick(open ? "up" : "dismiss");
         }
         return true;
     }

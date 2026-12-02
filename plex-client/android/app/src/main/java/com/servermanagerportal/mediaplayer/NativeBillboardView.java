@@ -160,6 +160,8 @@ final class NativeBillboardView extends FrameLayout {
         watched.addView(checkIcon, cip);
         TextView watchedText = text(context, 17f, 500, 1f, 0xFF111111);
         watchedText.setText("Watched");
+        // Dark text on a light pill: no shadow (the copy shadow only helps white text over the picture).
+        PageShade.clear(watchedText);
         watched.addView(watchedText, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         metaRow.addView(watched, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
         meta = text(context, 21f, 500, 1f, Color.argb(209, 255, 255, 255));

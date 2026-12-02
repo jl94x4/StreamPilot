@@ -415,8 +415,11 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
         const onKeyDown = (event: KeyboardEvent) => {
             if (cancelled || document.visibilityState === 'hidden') return;
             if (activeRef.current) {
-                if ((event.key === 'ArrowUp' || event.keyCode === 38) && onOpenItemRef.current) {
-                    const shown = slidesRef.current.find((row) => row.key === currentKeyRef.current);
+                const shownNow = slidesRef.current.find((row) => row.key === currentKeyRef.current);
+                // A trailer slide also opens on Down (Up opens a library title, Down plays the trailer).
+                const downOnTrailer = (event.key === 'ArrowDown' || event.keyCode === 40) && Boolean(shownNow?.item?.trailer);
+                if (((event.key === 'ArrowUp' || event.keyCode === 38) || downOnTrailer) && onOpenItemRef.current) {
+                    const shown = shownNow;
                     if (shown) {
                         const open = onOpenItemRef.current;
                         event.preventDefault();
@@ -660,6 +663,7 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
             nudge,
             fact,
             canOpen: Boolean(onOpenItem),
+            trailer: Boolean(cur.item?.trailer),
             weather: weatherPayload,
         }));
     }, [native, active, frame, look, dim, clockSize, transition, slideMs, info, clockPos, shiftClock, showSource, sourceLabel, fact, weather, weatherPos, weatherUnit, weatherNow, slides, onOpenItem]);

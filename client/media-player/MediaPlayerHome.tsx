@@ -3840,7 +3840,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     transition={settings.screensaverTransition}
                     showSource={settings.screensaverShowSource}
                     showFacts={settings.screensaverShowFacts}
-                    onOpenItem={onOpenItem}
+                    onOpenItem={openItemOrTune}
                 />
             ) : null}
         </div>

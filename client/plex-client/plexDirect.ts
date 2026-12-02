@@ -5663,6 +5663,19 @@ const refreshScreensaverArt = async <T extends {
 
 const buildScreensaverPool = async (source: string) => {
     await ensureServers();
+    if (String(source || '').trim().toLowerCase() === 'trailers') {
+        // The Trailers row's own picks (its sources and filters), backgrounds full screen. Select-less: Down plays one.
+        const settings = readPlayerSettings();
+        const sources: string[] = settings.homeTrailersSources;
+        const kind = settings.homeTrailers === 'off' ? 'both' : settings.homeTrailers;
+        const { items } = await loadHomeTrailers({
+            kind,
+            hideOwned: settings.homeTrailersHideOwned === true,
+            upcomingOnly: settings.homeTrailersUpcomingOnly === true,
+            sources,
+        }).catch(() => ({ items: [] as any[] }));
+        return { source: 'trailers', items };
+    }
     const effective = screensaverHeroMode(source);
     let items: Array<HeroMappedItem | ReturnType<typeof mapItem>> = [];
     try {
@@ -6205,7 +6218,9 @@ const enrichTrailerCard = async (card: TrailerCard, token: string) => {
             const best = offers.find((row) => !/with ads/i.test(String(row.title || ''))) || offers[0];
             detail.service = String(best?.title || '').replace(/\s+(basic\s+)?with\s+ads$/i, '').trim();
         }
-        if ((!detail.logo || !detail.summary || !detail.cover) && /^[\w]+$/.test(id)) {
+        const tmdbKey = readTmdbApiKey();
+        const knowsTmdb = card.guids.some((g) => g.startsWith('tmdb://'));
+        if ((!detail.logo || !detail.summary || !detail.cover || (tmdbKey && !knowsTmdb)) && /^[\w]+$/.test(id)) {
             const data = await plexFetch(`${DISCOVER_BASE}/library/metadata/${id}?includeGuids=1`, token).catch(() => null);
             const meta = asList<PlexMeta>(containerOf(data).Metadata)[0];
             if (meta) {
@@ -6218,9 +6233,9 @@ const enrichTrailerCard = async (card: TrailerCard, token: string) => {
                 }
             }
         }
-        const key = readTmdbApiKey();
+        const key = tmdbKey;
         const tmdbId = card.guids.map((g) => g.match(/^tmdb:\/\/(\d+)/)?.[1]).find(Boolean);
-        if (key && tmdbId && (!detail.logo || !detail.summary)) {
+        if (key && tmdbId) {
             const path = card.kind === 'movie' ? 'movie' : 'tv';
             const res = await fetch(
                 `https://api.themoviedb.org/3/${path}/${tmdbId}?api_key=${encodeURIComponent(key)}&append_to_response=images&include_image_language=en,null`,
@@ -6228,6 +6243,12 @@ const enrichTrailerCard = async (card: TrailerCard, token: string) => {
             const json: any = res && res.ok ? await res.json().catch(() => null) : null;
             if (json) {
                 if (!detail.summary) detail.summary = String(json.overview || '').trim();
+                // Plex's cover is sometimes a plain still. TMDB tags artwork that carries the title as English:
+                // when there is a wide one, it makes the card read like a poster.
+                const titled = asList<PlexMeta>(json.images?.backdrops)
+                    .filter((row) => String(row.iso_639_1 || '') === 'en' && Number(row.width) >= 1280 && Number(row.width) / Math.max(1, Number(row.height)) >= 1.7)
+                    .sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0))[0];
+                if (titled?.file_path) detail.cover = `https://image.tmdb.org/t/p/w1280${titled.file_path}`;
                 const logoPath = asList<PlexMeta>(json.images?.logos)[0]?.file_path;
                 if (!detail.logo && logoPath) detail.logo = `https://image.tmdb.org/t/p/w500${logoPath}`;
             }

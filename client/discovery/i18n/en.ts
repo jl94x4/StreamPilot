@@ -562,7 +562,7 @@ export const en = {
         homeTrailersTitle: 'Trailers',
         watchTrailer: 'Watch Trailer',
         trailerMovie: 'Movie',
-        trailerShow: 'TV show',
+        trailerShow: 'TV Show',
         trailerInTheatres: 'In theatres',
         trailerOnlyOn: 'Only on {service}',
         homeTrailersSources: 'Trailers are mixed from the lists you leave on.',
