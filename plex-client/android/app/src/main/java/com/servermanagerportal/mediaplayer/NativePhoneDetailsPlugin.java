@@ -154,6 +154,52 @@ public class NativePhoneDetailsPlugin extends Plugin {
             m.setScale(s, s);
             m.postTranslate(dx, dy);
             setImageMatrix(m);
+            reportSurface(s, dy);
+        }
+
+        /** Called with the page colour read from the pixels at the bottom of what is drawn. */
+        java.util.function.IntConsumer onSurface;
+        private int reported;
+
+        private void reportSurface(float s, float dy) {
+            if (onSurface == null || !(getDrawable() instanceof android.graphics.drawable.BitmapDrawable)) return;
+            Bitmap bm = ((android.graphics.drawable.BitmapDrawable) getDrawable()).getBitmap();
+            if (bm == null || bm.isRecycled() || s <= 0f) return;
+            try {
+                // The strip along the bottom 4% of the visible picture, in bitmap pixels.
+                float bottom = Math.min(bm.getHeight(), (getHeight() - dy) / s);
+                float strip = Math.max(2f, getHeight() * 0.04f / s);
+                int top = Math.max(0, Math.min(bm.getHeight() - 2, Math.round(bottom - strip)));
+                int h = Math.max(2, Math.min(bm.getHeight() - top, Math.round(strip)));
+                Bitmap slice = Bitmap.createBitmap(bm, 0, top, bm.getWidth(), h);
+                Bitmap tiny = Bitmap.createScaledBitmap(slice, 48, 4, true);
+                long r = 0, g = 0, b = 0;
+                int n = 0;
+                for (int y = 0; y < 4; y++) {
+                    for (int x = 0; x < 48; x++) {
+                        int p = tiny.getPixel(x, y);
+                        if (Color.alpha(p) < 20) continue;
+                        r += Color.red(p);
+                        g += Color.green(p);
+                        b += Color.blue(p);
+                        n++;
+                    }
+                }
+                if (n == 0) return;
+                double fr = r / (double) n, fg = g / (double) n, fb = b / (double) n;
+                double y = 0.2126 * fr + 0.7152 * fg + 0.0722 * fb;
+                if (y > 82 && y > 0) {
+                    double k = 82 / y;
+                    fr *= k;
+                    fg *= k;
+                    fb *= k;
+                }
+                int rgb = 0xFF000000 | (Math.round((float) fr) << 16) | (Math.round((float) fg) << 8) | Math.round((float) fb);
+                if (rgb == reported) return;
+                reported = rgb;
+                onSurface.accept(rgb);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -176,10 +222,12 @@ public class NativePhoneDetailsPlugin extends Plugin {
         protected void onDraw(Canvas canvas) {
             if (paint.getShader() == null) {
                 int rgb = surface & 0x00FFFFFF;
+                // A long eased fade: starts high up the picture and eases in so there is no visible edge.
                 int[] colors = {
-                    0x38000000, 0x00000000, (0x0F << 24) | rgb, (0x61 << 24) | rgb, (0xD1 << 24) | rgb, 0xFF000000 | rgb,
+                    0x38000000, 0x00000000, (0x08 << 24) | rgb, (0x1C << 24) | rgb, (0x3C << 24) | rgb,
+                    (0x66 << 24) | rgb, (0x98 << 24) | rgb, (0xC8 << 24) | rgb, (0xEC << 24) | rgb, 0xFF000000 | rgb,
                 };
-                float[] pos = {0f, 0.32f, 0.62f, 0.80f, 0.93f, 1f};
+                float[] pos = {0f, 0.22f, 0.34f, 0.46f, 0.58f, 0.69f, 0.79f, 0.88f, 0.95f, 1f};
                 paint.setShader(new LinearGradient(0, 0, 0, getHeight(), colors, pos, Shader.TileMode.CLAMP));
             }
             canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
@@ -337,6 +385,16 @@ public class NativePhoneDetailsPlugin extends Plugin {
             hero.addView(art, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
             Scrim scrim = new Scrim(getContext());
             scrim.setSurface(surface);
+            // Tint from the pixels actually drawn at the hero's lower edge (only when the page asks for the tint:
+            // the page sends a flat floor colour otherwise, and the floor must stay).
+            if (o.optBoolean("tint", true)) {
+                art.onSurface = (rgb) -> post(() -> {
+                    surface = rgb;
+                    setBackgroundColor(surface);
+                    scrim.setSurface(surface);
+                    applyBar(scroll.getScrollY());
+                });
+            }
             hero.addView(scrim, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
             column.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(o.optInt("heroH", 323))));
             String backdrop = o.optString("backdrop");

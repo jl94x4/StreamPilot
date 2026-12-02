@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { readPlayerSettings } from './playerSettings';
 import { nativePhoneDetailsHide, nativePhoneDetailsShow, onNativePhoneDetailsAction } from '../plex-client/nativePhoneDetails';
 
 /** Anything the web page opens on top (menus, pickers, dialogs): the native page steps aside so it shows. */
@@ -285,6 +286,7 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
     const backSvg = root.querySelector<SVGElement>('.media-details-phone-bar-btn svg');
     return {
         surface,
+        tint: readPlayerSettings().detailsArtworkTint !== false,
         title: text(root.querySelector('.media-details-phone-bar-title')),
         backIcon: await svgToPng(backSvg, '#ffffff'),
         backdrop: backdropImg ? (backdropImg.currentSrc || backdropImg.src) : '',

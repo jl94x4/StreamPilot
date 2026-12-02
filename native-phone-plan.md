@@ -68,7 +68,7 @@ Audit (settings in `playerSettings.ts` that touch Home / Browse / Search / Title
 
 | Setting | Effect on web | Native state |
 |---|---|---|
-| `detailsArtworkTint` ("pages match the backdrop colour") | Title page surface = backdrop's bottom-edge colour | ✔ Title (reads `--tv-details-surface`); ☐ Home / Browse / Search backgrounds |
+| `detailsArtworkTint` ("pages match the backdrop colour") | Title page surface = backdrop's bottom-edge colour | ✔ Title (native samples the drawn picture's bottom edge; longer eased fade); ☐ Home / Browse / Search backgrounds |
 | `accentColor` | Highlight colour (ticks, markers, labels; progress bars stay gold by design) | ✔ Home / Grid / Search / Title |
 | `posterCorners` | Poster corner radius (phone 0 / 5 / 12 px) | ✔ Home / Grid / Search / Title rails (Title follows the page's computed radius) |
 | `textSize` | App text scale | ✔ Home / Grid / Search captions + Title (hard-coded sizes scaled, scraped ones follow the page) |
