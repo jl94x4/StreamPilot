@@ -69,7 +69,7 @@ export const diffNativePayloadTop = (scraped: Record<string, any>): string[] => 
     chk('meta', scraped.meta, built.meta);
     const trim = (rows: Array<Record<string, any>>) => (rows || []).map((r) => ({ text: r.text, fs: r.fs, col: r.col, is: r.is, mark: r.mark, mfs: r.mfs, mfg: r.mfg, mbg: r.mbg, mbr: r.mbr }));
     chk('pills', trim(scraped.pills), trim(built.pills as Array<Record<string, any>>));
-    chk('play', scraped.play ? { label: scraped.play.label, disabled: scraped.play.disabled } : null, built.play);
+    chk('play', scraped.play ? { label: scraped.play.label, disabled: scraped.play.disabled } : null, built.play ? { label: built.play.label, disabled: built.play.disabled } : null);
     chk('startOver', scraped.startOver ? { ...scraped.startOver, icon: undefined } : null, built.startOver);
     chk('picker', scraped.picker ? { label: scraped.picker.label } : null, built.picker);
     chk('chips', (scraped.chips || []).map((c: any) => ({ key: c.key, label: c.label })), built.chips);

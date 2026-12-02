@@ -1,3 +1,4 @@
+import { checkNativeIcons } from './nativeIcons';
 import { diffNativeBlocks, diffNativePayloadTop } from './nativePayload';
 import { getNativeFact } from '../discovery/nativeFact';
 /**
@@ -24,7 +25,7 @@ export type NativeTitleText = {
     /** The release date line is orange (still to come). */
     dateFuture: boolean;
     /** Watch button: null when the page has none. */
-    play: { label: string; disabled: boolean } | null;
+    play: { label: string; disabled: boolean; ring: number } | null;
     startOver: boolean;
     /** Season / episode picker label, null when the page shows none. */
     picker: string | null;
@@ -37,6 +38,13 @@ export type NativeTitleText = {
 };
 
 let current: NativeTitleText | null = null;
+let surface = '';
+
+/** The page colour picked from the artwork ("r g b"), as the page's own code settles on it. */
+export const setNativeSurface = (rgb: string): void => {
+    surface = String(rgb || '').trim();
+};
+export const getNativeSurface = (): string => surface;
 
 export const setNativeTitleData = (data: NativeTitleText | null): void => {
     current = data;
@@ -68,6 +76,7 @@ export const diffNativeTitleData = (scraped: ScrapedText): string[] => {
         if (clean(a) !== clean(b)) out.push(`${name}: scrape "${clean(a)}" vs data "${clean(b)}"`);
     };
     cmp('title', scraped.title, want.title);
+    if (getNativeSurface() && clean((scraped as { surface?: unknown }).surface) !== clean(getNativeSurface())) out.push(`surface: scrape "${clean((scraped as { surface?: unknown }).surface)}" vs data "${getNativeSurface()}"`);
     cmp('tagline', scraped.tagline, want.tagline);
     cmp('date', scraped.date, want.date);
     cmp('summary', scraped.summary, want.summary);
@@ -142,4 +151,5 @@ export const checkNativeTitleData = (scraped: ScrapedText): void => {
         (window as unknown as { __nativeDataDiff?: string[] }).__nativeDataDiff = diff;
     } catch { /* not a browser */ }
     if (diff.length) console.warn('[native-data] differs from the page:', diff);
+    void checkNativeIcons(scraped as Record<string, any>, ((scraped as { chips?: Array<{ key: string }> }).chips || []).map((c) => ({ key: String(c.key) })));
 };

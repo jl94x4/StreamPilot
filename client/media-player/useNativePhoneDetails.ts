@@ -50,6 +50,11 @@ export const svgToPng = (svg: SVGElement | null, color: string): Promise<string>
     clone.removeAttribute('style');
     if (!clone.getAttribute('xmlns')) clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     const markup = new XMLSerializer().serializeToString(clone).replace(/currentColor/g, color);
+    return markupToPng(markup, size, color);
+};
+
+/** SVG markup (already sized size*3, colour applied) drawn to a PNG, cached. */
+export const markupToPng = (markup: string, size: number, color: string): Promise<string> => {
     const key = `${color}|${size}|${markup}`;
     const hit = pngCache.get(key);
     if (hit !== undefined) return Promise.resolve(hit);

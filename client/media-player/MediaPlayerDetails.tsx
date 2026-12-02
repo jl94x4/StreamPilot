@@ -1,6 +1,6 @@
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { setNativeDetailActions, useNativePhoneDetails } from './useNativePhoneDetails';
-import { setNativeTitleData } from './nativeTitleData';
+import { setNativeSurface, setNativeTitleData } from './nativeTitleData';
 import { ratingPillTexts } from '../discovery/MediaRatingPills';
 import { rowServerName } from './PlayerRail';
 import { phoneCaptionLines } from './PlayerPosterCard';
@@ -302,6 +302,7 @@ const applyTvDetailsSurface = (rgb: string, tvTint = false) => {
     );
     const tvSurface = tvTint ? tvTintSurfaceRgb(rgb) : TV_FLOOR_RGB;
     const softened = isPhoneDetailsUi() ? rgb : (tv ? tvSurface : softenSurfaceRgb(rgb));
+    setNativeSurface(softened);
     const paint = `rgb(${softened})`;
     const root = document.querySelector<HTMLElement>('[data-tv-details="1"]');
     // The native view is drawing the picture and the page colour underneath: keep the page see-through
@@ -3669,7 +3670,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             directed: phoneDirectors.length ? `${t('mediaPlayerPage.directedBy')} ${phoneDirectors[0]}` : '',
             playLabel: actionPlayLabel,
             dateFuture: !!phoneReleaseFuture,
-            play: canPlay ? { label: actionPlayLabel, disabled: !!(playing || playbackActive) } : null,
+            play: canPlay ? { label: actionPlayLabel, disabled: !!(playing || playbackActive), ring: resumeFraction } : null,
             // The episode page draws no Start over button (the Watch button is its only play control there).
             startOver: !!showStartFromBeginning && item.type !== 'episode',
             picker: item.type === 'season' && seasonLabel ? String(seasonLabel) : (item.type === 'episode' && seasonKey ? String(item.title || '') : null),
