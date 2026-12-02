@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { setNativeFact } from './nativeFact';
 import { Lightbulb, RefreshCw } from 'lucide-react';
 import { apiFetch } from '../shared/api';
 import { usePoll } from '../shared/usePoll';
@@ -149,6 +150,13 @@ export const DiscoveryFactWidget: React.FC<{
             return next;
         });
     }, [facts.length]);
+
+    const shownFact = facts.length ? cleanWikiText(facts[index % facts.length] || facts[0]) : '';
+    const factLabel = t('facts.didYouKnow');
+    useEffect(() => {
+        setNativeFact(shownFact ? { label: factLabel, text: shownFact } : null);
+        return () => setNativeFact(null);
+    }, [shownFact, factLabel]);
 
     if (loading && !facts.length) {
         return (

@@ -1,3 +1,4 @@
+import { getNativeFact } from '../discovery/nativeFact';
 /**
  * Stage 3 of the web-free Title page (see native-phone-plan.md): the text the native page shows, worked out from the
  * Plex item the page already holds instead of read back from the DOM.
@@ -64,6 +65,11 @@ export const diffNativeTitleData = (scraped: ScrapedText): string[] => {
     cmp('summary', scraped.summary, want.summary);
     cmp('directed', scraped.directed, want.directed);
     cmp('play', scraped.play?.label ?? '', want.playLabel);
+    // The fact itself rotates (native keeps the first one it saw), so only whether the card exists and its label are compared.
+    const dyk = (scraped.blocks || []).find((b) => b.k === 'dyk') as { label?: unknown } | undefined;
+    const fact = getNativeFact();
+    if (Boolean(dyk) !== Boolean(fact)) out.push(`did-you-know: scrape ${dyk ? 'has' : 'no'} card vs data ${fact ? 'has' : 'no'} fact`);
+    else if (dyk && fact && clean(dyk.label).toLowerCase() !== clean(fact.label).toLowerCase()) out.push(`did-you-know label: "${clean(dyk.label)}" vs "${clean(fact.label)}"`);
     const sm = (scraped.meta || []).map((m) => `${m.box ? '[' : ''}${clean(m.t)}${m.box ? ']' : ''}`).join('|');
     const wm = want.meta.map((m) => `${m.box ? '[' : ''}${clean(m.t)}${m.box ? ']' : ''}`).join('|');
     if (sm !== wm) out.push(`meta: scrape "${sm}" vs data "${wm}"`);
