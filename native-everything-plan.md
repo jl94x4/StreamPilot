@@ -65,7 +65,7 @@ Port by endpoint family, each with recorded-response parity checks against the J
 
 Note: `plexDirect.ts` is a Portal-API emulator (`handlePlayer`, about 55 `/api/media-player/*` routes over Plex). The Kotlin `PlexClient` exposes the same routes with the same JSON, so native screens and the JS fallback read identical data. Port order: plumbing, libraries, home / hubs, library browse, item + children, search, person / studio / collection, then writes (watched, rate, timeline, playlists, collections), then Live TV.
 
-Progress (2 Dec): plumbing + `/libraries` done in `data/` (`PlexServer`, `PlexHeaders`, `PlexQuery`, `PlexRequests.guardSectionAll`, `PlexTransport`, `PlexClient.pms` / `libraries` / `mapSections`, `PlexImages`), 11 JVM tests. Next: `/servers`, `/servers/status`, `/home`, `/home-hero`.
+Progress (2 Dec): plumbing + `/libraries` done in `data/` (`PlexServer`, `PlexHeaders`, `PlexQuery`, `PlexRequests.guardSectionAll`, `PlexTransport`, `PlexClient.pms` / `libraries` / `mapSections`, `PlexImages`), 11 JVM tests. Also done: `Js` (JS number / string coercion rules) and `PlexMapping` (stamped art / thumb paths, hero backdrop, clear logo, cover art, external ids, ratings, Common Sense Media), 8 more tests. Next: the big item mapper `mapItem` (lines 1209-1467 of `plexDirect.ts`) with `mapStreams` and `mapMarkers`, because Home, Browse, Title, Search all depend on it; then `/servers`, `/home`, `/home-hero`. Parity test method: capture the JS `mapItem` output for a set of recorded PMS responses and assert Kotlin matches.
 ### Phase 3 — Portal client in Kotlin
 `/api/player/*` (home, hero, insights, settings sync, watchlist, playlists, search/popular), `/api/discovery/*` (facts, ratings, search, requests as used by the app), `/api/auth/*`. State: ☐
 
@@ -167,6 +167,7 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Progress log
 
+- 2 Dec 2026: Phase 2: pure mapping helpers ported (`Js`, `PlexMapping`).
 - 2 Dec 2026: Phase 2 started: Kotlin `PlexClient` plumbing and `/libraries` ported with tests. Clarified that on TV the native views are drawn over a web page that still lays out, feeds data and routes keys.
 - 2 Dec 2026: Phase 0.2 done: Kotlin in the module, first data-layer port (`PlexImages.imageUrl`, byte-identical to the JS, 4 tests), full unit suite green, debug APK builds. Direction set: TV first, pixel parity.
 - 2 Dec 2026: Phase 0.1b TV walk on `Television_1080p` (web layer hidden via CDP): Home, Watchlist, Settings, movie / show / season / episode Title pages, library home and Browse walked and the table corrected. Person is fully web on TV. Not yet walked (still from code): search, studio, collection, playlist, hub view-more, dialogs, screensaver.
