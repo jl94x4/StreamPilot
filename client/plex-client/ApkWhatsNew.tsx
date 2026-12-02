@@ -74,6 +74,15 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.882': [
+        {
+            title: 'Phone',
+            items: [
+                'Native Title page: opens straight from the poster you tapped, shows once, and keeps one colour with no second load',
+                'Native Title page: the web page behind it is silent (no flashing colours or edge glow) and the page waits until the layout has settled before showing',
+            ],
+        },
+    ],
     '1.0.881': [
         {
             title: 'Phone',
