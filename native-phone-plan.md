@@ -46,7 +46,8 @@ Measured web layout (css px, Otto, 448 wide): hero 323 high; logo y233 (171×76)
 ### T5 polish — what is left
 - Swipe between episodes: done and verified on the emulator (left swipe S9E3 to S9E4; rails excluded)
 - Done: Media Info no longer clips rows when the web heading is hidden; back and Mark watched checked
-- To build: trailer preview, theme tunes, version / audio / subtitle pickers
+- Checked, nothing to build: version / audio / subtitle choices (web version dialog shows over the native page; Audio and Subtitles rows are plain text on the web too), theme tunes (web audio keeps playing), Watch → resume dialog, Watchlist toggle refresh
+- To decide: trailer preview (web video plays under the native hero, so it is not seen);  mode, Media Info label caps/weight, pixel comparison
 - To check: Watch → resume dialog, Watchlist refresh, `phoneOverviewPoster` mode, Media Info label caps/weight, pixel comparison against the web page
 - Not native yet: Live TV, Settings screens
 

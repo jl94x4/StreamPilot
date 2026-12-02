@@ -74,6 +74,16 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.879': [
+        {
+            title: 'Phone',
+            items: [
+                'Native phone screens (beta) now cover TV show, season and episode pages: episode list, season and episode pickers, start over, and swipe left or right on an episode to go to the next or previous one',
+                'Native phone Settings (beta): all tabs, switches, option rows, the library order list and the Portal URL box, with the same Save and Discard bar',
+                'Media Info on episode pages no longer cuts off its first row',
+            ],
+        },
+    ],
     '1.0.878': [
         {
             title: 'Fixes',
