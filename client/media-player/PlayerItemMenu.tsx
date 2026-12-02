@@ -908,7 +908,25 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
         </TvButton>
     ) : null;
 
-    const actionRows = mode === 'main' ? (
+    // A Trailers-row card is not a library item: its menu is just Watch Trailer and the watchlist.
+    const trailerRows = item.trailer ? (
+        <>
+            <TvButton
+                type="button"
+                role="menuitem"
+                data-tv-item="1"
+                data-tv-menu-item="1"
+                className={itemClass}
+                onClick={() => choose(() => onOpenItem?.(item))}
+            >
+                <Play className={iconClass} />
+                {t('mediaPlayerPage.watchTrailer')}
+            </TvButton>
+            {watchlistBtn}
+        </>
+    ) : null;
+
+    const actionRows = trailerRows && mode === 'main' ? trailerRows : mode === 'main' ? (
         <>
             {useContextSheet ? removeCwBtn : null}
             {!useContextSheet && isTv ? watchToggle : null}

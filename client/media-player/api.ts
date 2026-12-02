@@ -1355,8 +1355,9 @@ export const fetchMediaPlayerWatchlist = (force = false) => {
 };
 
 /** Home Trailers row: Plex Discover trailer cards, already filtered by the user's settings. */
-export const fetchMediaPlayerHomeTrailers = (opts: { kind: string; hideOwned: boolean; upcomingOnly: boolean }) => {
+export const fetchMediaPlayerHomeTrailers = (opts: { kind: string; hideOwned: boolean; upcomingOnly: boolean; sources?: string[] }) => {
     const params = new URLSearchParams({ kind: opts.kind });
+    if (opts.sources?.length) params.set('sources', opts.sources.join(','));
     if (opts.hideOwned) params.set('hideOwned', '1');
     if (opts.upcomingOnly) params.set('upcomingOnly', '1');
     return apiFetch(`${PLAYER_API_ROOT}/home-trailers?${params}`) as Promise<{ items: PlayerItem[] }>;

@@ -113,6 +113,9 @@ export type PlayerItem = {
         releaseDate: string;
         /** One line under the title (tagline, or the season for a show). */
         subtitle: string;
+        /** Where to watch it: 'streaming' (service named), 'theatres', or '' when unknown. */
+        where?: 'streaming' | 'theatres' | '';
+        service?: string;
     } | null;
     /** Plex coverArt, the designed 16:9 hero Replex uses. */
     heroArt?: string | null;

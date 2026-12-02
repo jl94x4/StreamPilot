@@ -59,6 +59,7 @@ import {
     type PlayerNavItem,
     readPlayerSettings,
     writePlayerSettings,
+    PLAYER_HOME_TRAILER_SOURCES,
 } from './playerSettings';
 import { usePlayerSettings } from './usePlayerSettings';
 import { formatPlayerDate } from './playerUtils';
@@ -1491,6 +1492,21 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                         />
                         {settings.homeTrailers !== 'off' ? (
                             <>
+                                {PLAYER_HOME_TRAILER_SOURCES.map((source) => (
+                                    <TvToggleRow
+                                        key={source}
+                                        title={t(`mediaPlayerPage.homeTrailerSource_${source}`)}
+                                        description={source === PLAYER_HOME_TRAILER_SOURCES[0] ? t('mediaPlayerPage.homeTrailersSources') : undefined}
+                                        checked={settings.homeTrailersSources.includes(source)}
+                                        onChange={(checked) => {
+                                            const next = PLAYER_HOME_TRAILER_SOURCES.filter((value) => (
+                                                value === source ? checked : settings.homeTrailersSources.includes(value)
+                                            ));
+                                            // At least one list stays on.
+                                            if (next.length) updateSettings({ homeTrailersSources: next });
+                                        }}
+                                    />
+                                ))}
                                 <TvToggleRow
                                     title={t('mediaPlayerPage.homeTrailersHideOwned')}
                                     description={t('mediaPlayerPage.homeTrailersHideOwnedHint')}

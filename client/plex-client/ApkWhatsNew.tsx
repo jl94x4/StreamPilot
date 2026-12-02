@@ -79,7 +79,8 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             title: 'New',
             items: [
                 'Trailers row on Home (Settings > Home > Trailers row, off by default): trailers from Plex under Continue Watching, on phone and TV. Choose TV, movies or both, hide titles already in your library, or show only upcoming releases. Trailers play inside the app',
-                'TV: the Trailers row uses Plex's 16:9 cover art and the billboard shows the description and clear logo',
+                'TV: the Trailers row uses Plex’s 16:9 cover art, and the billboard shows the clear logo, description, Movie or TV show, release date, and whether it is in theatres or only on a streaming service (for example Only on Netflix)',
+                'Trailers row: choose which Plex lists feed it (Trending, New, Upcoming Blockbusters, From Your Watchlist, Coming Soon). The row is shuffled each time you come back to Home, and long-press on a trailer now offers just Watch Trailer and Add to Watchlist',
                 'Phone: poster rows on the native Home show titles under the posters again',
             ],
         },

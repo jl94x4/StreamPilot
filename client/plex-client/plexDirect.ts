@@ -6066,8 +6066,6 @@ type TrailerCard = {
     streamKey: string;
 };
 
-let trailerPoolCache: { at: number; token: string; cards: TrailerCard[] } | null = null;
-let trailerPoolInflight: Promise<TrailerCard[]> | null = null;
 const trailerOwnedCache = new Map<string, boolean>();
 
 const discoverImage = (meta: PlexMeta, type: string) => {
@@ -6111,34 +6109,67 @@ const mapTrailerClip = (meta: PlexMeta): TrailerCard | null => {
     };
 };
 
-const loadTrailerPool = async (): Promise<TrailerCard[]> => {
+const TRAILER_SOURCE_HUBS: Record<string, string> = {
+    trending: 'trending-trailers',
+    new: 'recently-released-trailers',
+    blockbuster: 'blockbuster-trailers',
+    watchlist: 'new-trailers',
+    soon: 'coming-soon',
+};
+const trailerHubCache = new Map<string, { at: number; token: string; cards: TrailerCard[] }>();
+const trailerHubInflight = new Map<string, Promise<TrailerCard[]>>();
+
+/** A hub entry that is the film or show itself, not a clip: its trailer is the title's primary extra. */
+const resolveTitleTrailer = async (meta: PlexMeta, token: string): Promise<TrailerCard | null> => {
+    const id = String(meta.guid || '').split('/').pop() || '';
+    if (!/^\w+$/.test(id)) return null;
+    let extraKey = String(meta.primaryExtraKey || '').trim();
+    if (!extraKey) {
+        const detail = await plexFetch(`${DISCOVER_BASE}/library/metadata/${id}`, token).catch(() => null);
+        extraKey = String(asList<PlexMeta>(containerOf(detail).Metadata)[0]?.primaryExtraKey || '').trim();
+    }
+    if (!extraKey.startsWith('/library/metadata/')) return null;
+    const clip = await plexFetch(`${DISCOVER_BASE}${extraKey}?includeGuids=1`, token).catch(() => null);
+    const clipMeta = asList<PlexMeta>(containerOf(clip).Metadata)[0];
+    if (!clipMeta) return null;
+    return mapTrailerClip({ ...clipMeta, primaryGuid: clipMeta.primaryGuid || meta.guid });
+};
+
+const loadTrailerHub = async (hub: string, token: string): Promise<TrailerCard[]> => {
+    const cached = trailerHubCache.get(hub);
+    if (cached && cached.token === token && Date.now() - cached.at < TRAILER_POOL_TTL_MS) return cached.cards;
+    const running = trailerHubInflight.get(hub);
+    if (running) return running;
+    const job = (async () => {
+        const data = await plexFetch(`${DISCOVER_BASE}/hubs/sections/home/${hub}?count=60&includeMeta=1&includeGuids=1`, token).catch(() => null);
+        if (!data) return [];
+        const metas = collectDiscoverHubMetas(data);
+        const clips = metas.filter((meta) => asList<PlexMeta>(asList<PlexMeta>(meta.Media)[0]?.Part).length > 0);
+        const titles = metas.filter((meta) => !clips.includes(meta) && /^plex:\/\/(movie|show)\//.test(String(meta.guid || ''))).slice(0, 40);
+        const cards: TrailerCard[] = [];
+        const seen = new Set<string>();
+        const add = (card: TrailerCard | null) => {
+            if (!card || !card.art || seen.has(card.guid)) return;
+            seen.add(card.guid);
+            cards.push(card);
+        };
+        clips.forEach((meta) => add(mapTrailerClip(meta)));
+        if (titles.length) (await mapPool(titles, 4, (meta) => resolveTitleTrailer(meta, token).catch(() => null))).forEach(add);
+        // Only remember a real answer: an empty one (offline, no token) must be retried next time.
+        if (cards.length) trailerHubCache.set(hub, { at: Date.now(), token, cards });
+        return cards;
+    })().finally(() => { trailerHubInflight.delete(hub); });
+    trailerHubInflight.set(hub, job);
+    return job;
+};
+
+const loadTrailerPool = async (sources: string[]): Promise<TrailerCard[]> => {
     const token = accountToken() || readOwnerToken();
     if (!token) return [];
-    if (trailerPoolCache && trailerPoolCache.token === token && Date.now() - trailerPoolCache.at < TRAILER_POOL_TTL_MS) {
-        return trailerPoolCache.cards;
-    }
-    if (trailerPoolInflight) return trailerPoolInflight;
-    trailerPoolInflight = (async () => {
-        const seen = new Set<string>();
-        const cards: TrailerCard[] = [];
-        for (const hub of TRAILER_HUBS) {
-            const data = await plexFetch(
-                `${DISCOVER_BASE}/hubs/sections/home/${hub}?count=60&includeMeta=1&includeGuids=1`,
-                token,
-            ).catch(() => null);
-            if (!data) continue;
-            for (const meta of collectDiscoverHubMetas(data)) {
-                const card = mapTrailerClip(meta);
-                if (!card || !card.art || seen.has(card.guid)) continue;
-                seen.add(card.guid);
-                cards.push(card);
-            }
-        }
-        // Only remember a real answer: an empty one (offline, no token) must be retried next time.
-        if (cards.length) trailerPoolCache = { at: Date.now(), token, cards };
-        return cards;
-    })().finally(() => { trailerPoolInflight = null; });
-    return trailerPoolInflight;
+    const hubs = sources.map((key) => TRAILER_SOURCE_HUBS[key]).filter(Boolean);
+    const lists = await Promise.all((hubs.length ? hubs : TRAILER_HUBS).map((hub) => loadTrailerHub(hub, token)));
+    const seen = new Set<string>();
+    return lists.flat().filter((card) => (seen.has(card.guid) ? false : (seen.add(card.guid), true)));
 };
 
 const trailerOwnedOnServer = async (card: TrailerCard, server: PlexServer) => {
@@ -6154,7 +6185,7 @@ const trailerOwnedOnServer = async (card: TrailerCard, server: PlexServer) => {
     return owned;
 };
 
-const trailerDetailCache = new Map<string, { logo: string; summary: string; cover: string }>();
+const trailerDetailCache = new Map<string, { logo: string; summary: string; cover: string; service: string }>();
 
 /**
  * Description, clear logo and cover for a trailer card. Plex first (the film's own Discover record);
@@ -6163,8 +6194,17 @@ const trailerDetailCache = new Map<string, { logo: string; summary: string; cove
 const enrichTrailerCard = async (card: TrailerCard, token: string) => {
     let detail = trailerDetailCache.get(card.guid);
     if (!detail) {
-        detail = { logo: card.logo, summary: card.summary, cover: card.cover };
+        detail = { logo: card.logo, summary: card.summary, cover: card.cover, service: '' };
         const id = card.guid.split('/').pop() || '';
+        // Plex knows which streaming service has it (in this country). Named plainly, ad tiers folded in.
+        if (/^[\w]+$/.test(id)) {
+            const av = await plexFetch(`${DISCOVER_BASE}/library/metadata/${id}/availabilities`, token).catch(() => null);
+            const offers = asList<PlexMeta>(containerOf(av).Availability).filter((row) => (
+                ['subscription', 'free', 'ads'].includes(String(row.offerType || '').toLowerCase())
+            ));
+            const best = offers.find((row) => !/with ads/i.test(String(row.title || ''))) || offers[0];
+            detail.service = String(best?.title || '').replace(/\s+(basic\s+)?with\s+ads$/i, '').trim();
+        }
         if ((!detail.logo || !detail.summary || !detail.cover) && /^[\w]+$/.test(id)) {
             const data = await plexFetch(`${DISCOVER_BASE}/library/metadata/${id}?includeGuids=1`, token).catch(() => null);
             const meta = asList<PlexMeta>(containerOf(data).Metadata)[0];
@@ -6204,11 +6244,17 @@ const todayIso = () => {
 };
 
 /** The Home Trailers row: PlayerItem cards, newest-first by hub order, filtered by the user's settings. */
-const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomingOnly: boolean }) => {
+const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomingOnly: boolean; sources: string[] }) => {
     const kind = opts.kind === 'tv' ? 'show' : opts.kind === 'movies' ? 'movie' : '';
     await ensureServers();
     const today = todayIso();
-    let cards = (await loadTrailerPool()).filter((card) => (
+    // A fresh shuffle on every call: Home asks again each time you come back to it.
+    const shuffled = (await loadTrailerPool(opts.sources)).slice();
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    let cards = shuffled.filter((card) => (
         (!kind || card.kind === kind)
         // After today only; a title with no date is left out when this is on.
         && (!opts.upcomingOnly || (card.releaseDate !== '' && card.releaseDate > today))
@@ -6227,6 +6273,7 @@ const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomi
         cards = scan.filter((_, index) => !owned[index]);
     }
     const row = cards.slice(0, TRAILER_MAX_ROW);
+    const cinemaSince = new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10);
     const token = accountToken() || readOwnerToken() || '';
     const details = await mapPool(row, 4, (card) => enrichTrailerCard(card, token).catch(() => null));
     const items = row.map((card, index) => ({
@@ -6234,6 +6281,9 @@ const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomi
         title: card.title,
         type: card.kind,
         year: card.year,
+        // So the long-press menu's Add to Watchlist can find the title on Plex.
+        plexGuid: card.guid,
+        discoverRatingKey: card.guid.split('/').pop() || null,
         summary: details[index]?.summary || card.summary,
         // Plex's designed 16:9 cover for the card, like the heroes row; the background is the fallback.
         thumb: details[index]?.cover || card.cover || card.art,
@@ -6242,6 +6292,11 @@ const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomi
         logo: details[index]?.logo || card.logo || null,
         cardAspect: '16/9' as const,
         trailer: {
+            where: (details[index]?.service ? 'streaming' : (
+                // No streaming service: a film out within the last few months, or still to come, is in cinemas.
+                card.kind === 'movie' && card.releaseDate && card.releaseDate > cinemaSince ? 'theatres' : ''
+            )) as 'streaming' | 'theatres' | '',
+            service: details[index]?.service || '',
             streamKey: card.streamKey,
             guid: card.guid,
             kind: card.kind,
@@ -6581,6 +6636,7 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             kind: String(query.get('kind') || 'both'),
             hideOwned: query.get('hideOwned') === '1',
             upcomingOnly: query.get('upcomingOnly') === '1',
+            sources: String(query.get('sources') || '').split(',').filter(Boolean),
         });
     }
     if (path === '/api/media-player/home-trailers/stream' && method === 'GET') {

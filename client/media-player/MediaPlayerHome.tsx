@@ -585,9 +585,25 @@ const NativeBillboardBridge: React.FC<{ item: PlayerItem | null; rowId: string; 
         const year = item.type === 'episode' ? '' : (item.year ? String(item.year) : '');
         const when = date || year;
         const parts: Array<{ t: string; k?: string }> = [];
+        if (item.trailer) {
+            // A trailer card: Movie / TV show, the year, the release date, then where it can be seen.
+            parts.push({ t: t(item.trailer.kind === 'show' ? 'mediaPlayerPage.trailerShow' : 'mediaPlayerPage.trailerMovie') });
+            if (year) parts.push({ t: year });
+            const rel = formatPlayerDate(item.trailer.releaseDate);
+            if (rel) {
+                const relFuture = isFuturePlayerDate(item.trailer.releaseDate);
+                parts.push({ t: relFuture ? t('mediaPlayerPage.releasingOn', { date: rel }) : rel, k: relFuture ? 'future' : '' });
+            }
+            if (item.trailer.where === 'streaming' && item.trailer.service) {
+                parts.push({ t: t('mediaPlayerPage.trailerOnlyOn', { service: item.trailer.service }) });
+            } else if (item.trailer.where === 'theatres') {
+                parts.push({ t: t('mediaPlayerPage.trailerInTheatres') });
+            }
+        } else {
         if (epCode) parts.push({ t: epCode });
         if (episodeTitle) parts.push({ t: episodeTitle, k: 'title' });
         if (when) parts.push({ t: when, k: future && when === date ? 'future' : '' });
+        }
         const duration = formatPlayerDuration(item.durationMs);
         if (duration) parts.push({ t: duration });
         const rating = String(item.contentRating || '').trim();
@@ -1793,24 +1809,49 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         return () => { cancelled = true; };
     }, [active, showWatchlistRail]);
 
+    // Joined, so a re-read of the settings (a new array, same lists) does not refetch and reshuffle the row.
+    const trailerSourcesKey = settings.homeTrailersSources.join(',');
     // Trailers row (Plex Discover). Off = nothing is fetched. Loaded a moment after Home shows, never at startup.
     const trailersOn = settings.homeTrailers !== 'off' && (isTvShell || nativePhoneOn);
+    // A new shuffle only when you come back from another screen (a title, a library, Settings), never when the
+    // side menu opens and closes: a reshuffle there rebuilt the row and dropped your place in it.
+    const [trailerVisit, setTrailerVisit] = useState(0);
+    const trailerHomePathRef = useRef('');
+    const trailerLeftRef = useRef(false);
+    useEffect(() => {
+        const here = window.location.pathname;
+        if (active) {
+            if (trailerLeftRef.current) {
+                trailerLeftRef.current = false;
+                setTrailerVisit((n) => n + 1);
+            }
+            trailerHomePathRef.current = here;
+        } else if (trailerHomePathRef.current && here !== trailerHomePathRef.current) {
+            trailerLeftRef.current = true;
+        }
+    }, [active]);
     useEffect(() => {
         if (!trailersOn) {
             setTrailerItems([]);
             return undefined;
         }
-        // Away on a title page: keep the row, so nothing below it moves.
-        if (!active) return undefined;
         let cancelled = false;
         const timer = window.setTimeout(() => {
             fetchMediaPlayerHomeTrailers({
                 kind: settings.homeTrailers,
                 hideOwned: settings.homeTrailersHideOwned,
                 upcomingOnly: settings.homeTrailersUpcomingOnly,
+                sources: trailerSourcesKey.split(','),
             })
                 .then((data) => {
-                    if (!cancelled) setTrailerItems(Array.isArray(data?.items) ? data.items : []);
+                    if (cancelled) return;
+                    const next = Array.isArray(data?.items) ? data.items : [];
+                    // Same trailers as before: keep the very same array, so the native row is not rebuilt and focus stays put.
+                    setTrailerItems((prev) => (
+                        prev.length === next.length && prev.every((row, index) => row.ratingKey === next[index].ratingKey)
+                            ? prev
+                            : next
+                    ));
                 })
                 .catch(() => {
                     if (!cancelled) setTrailerItems([]);
@@ -1820,7 +1861,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             cancelled = true;
             window.clearTimeout(timer);
         };
-    }, [active, trailersOn, settings.homeTrailers, settings.homeTrailersHideOwned, settings.homeTrailersUpcomingOnly]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [trailersOn, trailerVisit, settings.homeTrailers, settings.homeTrailersHideOwned, settings.homeTrailersUpcomingOnly, trailerSourcesKey]);
 
     // Add or remove from anywhere (the item menu, a title page): the row follows at once.
     useEffect(() => {
