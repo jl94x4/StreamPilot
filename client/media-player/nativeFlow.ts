@@ -19,18 +19,18 @@ const GAP = {
 
 export const nativeFlowEnabled = (): boolean => {
     try {
-        return localStorage.getItem('smpNativeFlow') === '1';
+        return localStorage.getItem('smpNativeFlow') !== '0';
     } catch {
-        return false;
+        return true;
     }
 };
 
-/** Dev flag: send the payload built from item data (nativeBuild) instead of the scrape when the geometry profile allows. */
+/** On by default; localStorage smpNativeData=0 turns it off (back to the scrape). Send the payload built from item data (nativeBuild) instead of the scrape when the geometry profile allows. */
 export const nativeDataEnabled = (): boolean => {
     try {
-        return localStorage.getItem('smpNativeData') === '1';
+        return localStorage.getItem('smpNativeData') !== '0';
     } catch {
-        return false;
+        return true;
     }
 };
 

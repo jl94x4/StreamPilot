@@ -127,3 +127,6 @@ Each stage commit lists which of these it fixed.
 
 ### Stage 3j part 2 — web page inert (done, behind `smpNativeData`)
 With data mode on and a stored geometry profile for this screen, the hidden web Title page starts "webless": `nativeWebless.ts` flag primed on first render, read through `WeblessContext` by FadeImg, CastAvatar, PlayerPosterCard, backdrop, logo, poster. Result on the emulator (movie): 0 `img[src]` in the web page, native page identical, Rate sheet and More menu still work. The flag clears on overlays, fallback (`buildNativePayload()` null), unsupported item types and unmount; geometry is only captured from a page that has its images. Still open: related-rail placeholders, phone poster mode, header service marks, season/episode/RT-icon checks in data mode, then make data mode the default (stage 4/5).
+
+### Data mode is now the default
+`smpNativeData` and `smpNativeFlow` are on unless set to `0` in localStorage (opt-out back to the scrape). A device with no stored geometry profile for its screen/text size/build still shows the first Title page from the scrape, which captures the profile; later pages are built from data. Not yet checked in data mode: related-rail placeholders for posterless items, phone poster mode (falls back to the scrape), RT pill icons.
