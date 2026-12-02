@@ -39,9 +39,16 @@ Measured web layout (css px, Otto, 448 wide): hero 323 high; logo y233 (171×76)
 | T1 | Movie: hero backdrop + scrim, back button + solid bar with title on scroll, logo / title, tagline, date, meta chips, rating pills, Watch, action chips, summary, Directed by | ✔ built and checked on emulator: matches the web page; Rate / More sheets open from the web on top of the native page (native steps aside). Still to check: Watch → resume dialog, Watchlist / Mark watched refresh, back, `phoneOverviewPoster` mode |
 | T2 | Did you know?, Media info table, Cast & Crew (round), More Like This, Extras | ✔ built, checked on emulator (movies): all sections render and items tap through to the web page. Still to tune: Media info label caps/weight, poster/extra radius from settings |
 | T3 | Show page: hero, Resume + start-over, seasons rail, cast, related | done (season/episode pages = T4) |
-| T4 | Season + episode pages: episode list rows, tappable season/episode picker | done (swipe between episodes not done) |
-| T5 | Polish: Media Info fix done; trailer, theme tunes, version/audio/subtitle pickers, swipe between episodes | partly done |
+| T4 | Season + episode pages: episode list rows, tappable season/episode picker | done |
+| T5 | Polish (see list below) | in progress |
 
+
+### T5 polish — what is left
+- Swipe between episodes: built (native fling on the page body, not on rails, to `sp-episode-swipe`, web opens the neighbour); NOT yet verified on the emulator
+- Done: Media Info no longer clips rows when the web heading is hidden; back and Mark watched checked
+- To build: trailer preview, theme tunes, version / audio / subtitle pickers
+- To check: Watch → resume dialog, Watchlist refresh, `phoneOverviewPoster` mode, Media Info label caps/weight, pixel comparison against the web page
+- Not native yet: Live TV, Settings screens
 ## Settings parity (high priority — every native screen must honour the user's settings)
 
 Problem found: native screens ignored settings that the web UI honours (e.g. "pages match the colour of the backdrop" is on but native pages stay one fixed dark colour). Rule from now on: **a native screen is not done until the relevant settings work in it.**
