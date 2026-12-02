@@ -416,7 +416,10 @@ public class NativePhoneDetailsPlugin extends Plugin {
             body.setOrientation(LinearLayout.VERTICAL);
             body.setPadding(dp(16), 0, dp(16), dp(110));
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            bp.topMargin = -dp(o.optInt("overlap", 90));
+            // Title, logo and everything under it sit 5% of the screen height lower than the page puts them;
+            // the backdrop stays where it is.
+            float shiftDp = getResources().getDisplayMetrics().heightPixels * 0.05f / d;
+            bp.topMargin = -Math.max(0, dp(o.optInt("overlap", 90)) - Math.round(shiftDp * d));
             column.addView(body, bp);
 
             // Logo (or the title as text).
