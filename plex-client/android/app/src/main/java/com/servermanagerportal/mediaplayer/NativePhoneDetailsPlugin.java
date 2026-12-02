@@ -879,7 +879,8 @@ public class NativePhoneDetailsPlugin extends Plugin {
 
                 double top = r.optDouble("top", 0);
                 double h = r.optDouble("h", 95);
-                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp((float) h));
+                // h <= 0 (flow layout): the row sizes itself from its content.
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h > 0 ? dp((float) h) : ViewGroup.LayoutParams.WRAP_CONTENT);
                 rp.topMargin = dp((float) Math.max(0, top - prev));
                 col.addView(row, rp);
                 prev = top + h;
@@ -897,6 +898,8 @@ public class NativePhoneDetailsPlugin extends Plugin {
             bg.setStroke(dp(1), css(b.optString("bc"), 0x14FFFFFF));
             card.setBackground(bg);
             card.setPadding(dp(14), dp(12), dp(14), dp(12));
+            // Flow layout: the web card was one or two lines of text tall; keep that much room.
+            if (b.optDouble("minH", 0) > 0) card.setMinimumHeight(dp((float) b.optDouble("minH")));
             Bitmap ic = png(b.optString("icon"));
             if (ic != null) {
                 ImageView iv = new ImageView(getContext());
