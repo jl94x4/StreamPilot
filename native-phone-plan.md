@@ -53,7 +53,7 @@ Measured web layout (css px, Otto, 448 wide): hero 323 high; logo y233 (171×76)
 ### Stages still to do after the title pages
 | Stage | Scope | State |
 |---|---|---|
-| S5 | Native **Settings** screens. Survey: 8 tabs (Home, Menu & libraries, Playback, Audio & Subtitles, Title pages, Appearance, Account, Logs), about 290 buttons, switches / option pickers / one slider, sticky Save / Discard bar. Plan: scrape rows (title, description, control, state) and forward taps to the web controls. TV has `NativeSettingsView` (D-pad only) | surveyed, not started |
+| S5 | Native **Settings** screens: header, 8 tabs, section headings, switches, option rows (open the web sheet), buttons, floating Save / Discard. A tab with text boxes or reorder lists stays on the web page until native draws those. | Home tab done and checked (toggle, Save bar, Discard, option sheet); other tabs not checked one by one |
 | S6 | Native bottom **tab bar** replacing the web side menu on phone | not started, not decided |
 | S7 | Player touch-controls check (player is already native) | not started |
 | S8 | Remove each screen's old phone web code once its native version is proven | not started; nothing removed yet |

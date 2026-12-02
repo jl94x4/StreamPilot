@@ -80,6 +80,8 @@ import { PLAYER_APP_BASE, PLAYER_NAVIGATE_EVENT } from './paths';
 import { isWatchTogetherAvailable } from './watchTogetherClient';
 import { readPerfFlags, writePerfFlags } from './PlayerPerfOverlay';
 import { NativeSettingsBridge } from './NativeSettingsBridge';
+import { useNativePhoneSettings } from './useNativePhoneSettings';
+import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { readDocumentZoom, readRectZoom } from '../shared/ui';
 import { isNativeHomeSupported, nativeToast } from '../plex-client/nativeHome';
 import { playerAccentCss } from './playerAppearance';
@@ -610,6 +612,8 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
     const canEditHero = isAdmin || (typeof window !== 'undefined' && Boolean(window.__PLEX_CLIENT__));
     // Phone Home has no hero: its options move out, keeping the Continue Watching poster toggle.
     const phoneUi = !tvShell && isPhoneUi();
+    // Native phone Settings (beta): the page below keeps running and feeds it.
+    useNativePhoneSettings(phoneUi && readPlayerSettings().nativePhoneUi === true && isNativePhoneHomeSupported());
     // The phone app uses the TV app's tabs and sections, in the same places (touch works on them).
     // TV-only rows (screensaver, focus ring, nav style...) are left out on the phone.
     const tvLayout = tvShell || (phoneUi && isPlexDirectMode());
@@ -1323,14 +1327,15 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
     const stickySaveBar = (
         <StickySaveBar bare className="!bottom-5">
             {dirty ? (
-                <p className="px-2 text-xs font-bold text-muted">{t('mediaPlayerPage.unsavedSettings')}</p>
+                <p className="px-2 text-xs font-bold text-muted" data-sp-status="1">{t('mediaPlayerPage.unsavedSettings')}</p>
             ) : saveState === 'saved' ? (
-                <p className="px-2 text-xs font-bold text-muted">{t('mediaPlayerPage.settingsSaved')}</p>
+                <p className="px-2 text-xs font-bold text-muted" data-sp-status="1">{t('mediaPlayerPage.settingsSaved')}</p>
             ) : saveState === 'error' ? (
-                <p className="px-2 text-xs font-bold text-red-400">{t('mediaPlayerPage.settingsSaveError')}</p>
+                <p className="px-2 text-xs font-bold text-red-400" data-sp-status="1">{t('mediaPlayerPage.settingsSaveError')}</p>
             ) : null}
             <button
                 type="button"
+                data-sp-save="1"
                 onClick={() => { void handleSave(); }}
                 disabled={!dirty || saving}
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-[#1c1e24] px-5 py-2.5 text-sm font-bold text-text transition-colors hover:bg-white hover:text-[#111] focus:bg-white focus:text-[#111] focus:border-white focus-visible:bg-white focus-visible:text-[#111] disabled:text-white/40 disabled:hover:bg-[#1c1e24] disabled:hover:text-white/40"
@@ -1340,6 +1345,7 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
             </button>
             <button
                 type="button"
+                data-sp-discard="1"
                 onClick={discardAll}
                 disabled={!dirty || saving}
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-[#1c1e24] px-5 py-2.5 text-sm font-bold text-text transition-colors hover:bg-white hover:text-[#111] focus:bg-white focus:text-[#111] focus:border-white focus-visible:bg-white focus-visible:text-[#111] disabled:text-white/40 disabled:hover:bg-[#1c1e24] disabled:hover:text-white/40"
