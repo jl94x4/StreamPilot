@@ -33,13 +33,18 @@ final class NativePhoneSheet extends FrameLayout {
     private final float d;
     private final LinearLayout panel;
     private final Listener listener;
+    private final NativeHomeImages images;
+    /** The view that slides / fades in: the bottom panel, or the centred card of the resume dialog. */
+    private View animated;
+    private boolean centred;
     private boolean closing;
     private float dragStartY;
     private boolean dragging;
 
-    NativePhoneSheet(Context context, JSONObject spec, Listener listener) {
+    NativePhoneSheet(Context context, JSONObject spec, NativeHomeImages images, Listener listener) {
         super(context);
         this.listener = listener;
+        this.images = images;
         d = context.getResources().getDisplayMetrics().density;
         setBackgroundColor(0x99000000);
         setClickable(true);
@@ -54,6 +59,12 @@ final class NativePhoneSheet extends FrameLayout {
         });
 
         panel = new LinearLayout(context);
+        animated = panel;
+        if ("resume".equals(spec.optString("kind"))) {
+            centred = true;
+            buildResume(context, spec);
+            return;
+        }
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
         panel.setClickable(true);
@@ -139,6 +150,13 @@ final class NativePhoneSheet extends FrameLayout {
     void open() {
         requestFocus();
         requestApplyInsets();
+        if (centred) {
+            animated.setAlpha(0f);
+            animated.setScaleX(0.96f);
+            animated.setScaleY(0.96f);
+            animated.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
+            return;
+        }
         panel.setTranslationY(dp(400));
         post(() -> {
             panel.setTranslationY(panel.getHeight() > 0 ? panel.getHeight() : dp(400));
@@ -149,7 +167,14 @@ final class NativePhoneSheet extends FrameLayout {
     void close(String result) {
         if (closing) return;
         closing = true;
-        ObjectAnimator a = ObjectAnimator.ofFloat(panel, "translationY", panel.getTranslationY(), panel.getHeight());
+        if (centred) {
+            animated.animate().alpha(0f).setDuration(140).withEndAction(() -> {
+                if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(NativePhoneSheet.this);
+                if (listener != null) listener.onResult(result);
+            }).start();
+            return;
+        }
+        ObjectAnimator a =ObjectAnimator.ofFloat(panel, "translationY", panel.getTranslationY(), panel.getHeight());
         a.setDuration(160);
         a.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
@@ -168,7 +193,7 @@ final class NativePhoneSheet extends FrameLayout {
         if (act == MotionEvent.ACTION_DOWN) {
             dragStartY = ev.getRawY();
             dragging = false;
-        } else if (act == MotionEvent.ACTION_MOVE && !closing) {
+        } else if (act == MotionEvent.ACTION_MOVE && !closing && !centred) {
             float dy = ev.getRawY() - dragStartY;
             if (dy > dp(8) && ev.getY() >= panel.getTop()) dragging = true;
             if (dragging) panel.setTranslationY(Math.max(0f, dy));
@@ -181,6 +206,192 @@ final class NativePhoneSheet extends FrameLayout {
             }
         }
         return super.dispatchTouchEvent(ev);
+    }
+
+    /** "Resume playback?" as one centred card: the title's art fading into it, logo / title, meta, summary, progress, one row of buttons. */
+    private void buildResume(Context context, JSONObject spec) {
+        final float sc = NativePhoneTheme.scale();
+        final int cardBg = 0xFF0B0B0E;
+        FrameLayout card = new FrameLayout(context);
+        animated = card;
+        card.setClickable(true);
+        GradientDrawable border = new GradientDrawable();
+        border.setColor(cardBg);
+        border.setCornerRadius(dp(24));
+        border.setStroke(Math.max(1, dp(1)), 0x1AFFFFFF);
+        card.setBackground(border);
+        card.setClipToOutline(true);
+        card.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline out) {
+                out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(24));
+            }
+        });
+
+        String art = spec.optString("art");
+        if (!art.isEmpty() && images != null) {
+            android.widget.ImageView iv = new android.widget.ImageView(context);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            card.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230), Gravity.TOP));
+            images.load(art, iv, dp(480), dp(270));
+            View fade = new View(context);
+            fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x66000000, 0xB30B0B0E, cardBg}));
+            card.addView(fade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230), Gravity.TOP));
+        }
+
+        LinearLayout col = new LinearLayout(context);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(22), dp(24), dp(22), dp(22));
+        card.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView eyebrow = text(spec.optString("eyebrow").toUpperCase(), 12f * sc, NativePhoneTheme.accent, 700);
+        eyebrow.setLetterSpacing(0.12f);
+        col.addView(eyebrow);
+
+        String logo = spec.optString("logo");
+        if (!logo.isEmpty() && images != null) {
+            android.widget.ImageView li = new android.widget.ImageView(context);
+            li.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(200), dp(64));
+            lp.topMargin = dp(14);
+            col.addView(li, lp);
+            images.load(logo, li, dp(400), dp(128));
+        } else {
+            TextView title = text(spec.optString("title"), 28f * sc, Color.WHITE, 700);
+            title.setMaxLines(2);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            col.addView(title, stack(14));
+        }
+        String sub = spec.optString("subtitle");
+        if (!sub.isEmpty()) {
+            TextView st = text(sub, 15f * sc, 0xE6FFFFFF, 700);
+            st.setMaxLines(2);
+            col.addView(st, stack(8));
+        }
+        String meta = spec.optString("meta");
+        if (!meta.isEmpty()) col.addView(text(meta, 14f * sc, 0xB3FFFFFF, 500), stack(10));
+        String summary = spec.optString("summary");
+        if (!summary.isEmpty()) {
+            TextView sm = text(summary, 15f * sc, 0xD9FFFFFF, 400);
+            sm.setMaxLines(3);
+            sm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            sm.setLineSpacing(0, 1.28f);
+            col.addView(sm, stack(12));
+        }
+
+        double pct = spec.optDouble("pct", 0);
+        if (pct > 0) {
+            final float frac = (float) Math.min(1.0, pct / 100.0);
+            View bar = new View(context) {
+                private final Paint pa = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+                @Override
+                protected void onDraw(Canvas c) {
+                    float h = getHeight();
+                    pa.setColor(0x33FFFFFF);
+                    c.drawRoundRect(0, 0, getWidth(), h, h / 2f, h / 2f, pa);
+                    pa.setColor(0xFFF7C600);
+                    c.drawRoundRect(0, 0, getWidth() * frac, h, h / 2f, h / 2f, pa);
+                }
+            };
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5));
+            bp.topMargin = dp(20);
+            col.addView(bar, bp);
+        }
+        String left = spec.optString("left");
+        String right = spec.optString("right");
+        if (!left.isEmpty() || !right.isEmpty()) {
+            LinearLayout times = new LinearLayout(context);
+            times.setOrientation(LinearLayout.HORIZONTAL);
+            TextView l = text(left, 14f * sc, Color.WHITE, 700);
+            TextView r = text(right, 13f * sc, 0xB3FFFFFF, 400);
+            r.setGravity(Gravity.END);
+            times.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            times.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            col.addView(times, stack(10));
+        }
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(pill(context, spec.optString("resumeLabel"), "M6 3 20 12 6 21 6 3", true, true, "sheet:resume:resume"),
+            new LinearLayout.LayoutParams(0, dp(48), 1f));
+        LinearLayout.LayoutParams so = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        so.leftMargin = dp(10);
+        row.addView(pill(context, spec.optString("startLabel"), "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8|M3 3v5h5", false, false, "sheet:resume:start"), so);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(48), dp(48));
+        cl.leftMargin = dp(10);
+        row.addView(pill(context, "", "M18 6 6 18|m6 6 12 12", false, false, "sheet:close"), cl);
+        col.addView(row, stack(22));
+
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        cp.leftMargin = dp(20);
+        cp.rightMargin = dp(20);
+        addView(card, cp);
+    }
+
+    private LinearLayout.LayoutParams stack(int topDp) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = dp(topDp);
+        return p;
+    }
+
+    /** A pill button with a lucide icon (paths separated by "|") and an optional label. */
+    private View pill(Context context, String label, String paths, boolean fillIcon, boolean primary, String result) {
+        int fg = primary ? 0xFF111111 : Color.WHITE;
+        LinearLayout b = new LinearLayout(context);
+        b.setOrientation(LinearLayout.HORIZONTAL);
+        b.setGravity(Gravity.CENTER);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(24));
+        if (primary) {
+            bg.setColor(Color.WHITE);
+        } else {
+            bg.setColor(0x0DFFFFFF);
+            bg.setStroke(Math.max(1, dp(1)), 0x26FFFFFF);
+        }
+        b.setBackground(bg);
+        b.setClickable(true);
+        b.setOnClickListener(v -> close(result));
+        int icon = label.isEmpty() ? 20 : 18;
+        b.addView(new IconView(context, paths.split("\\|"), fillIcon, fg), new LinearLayout.LayoutParams(dp(icon), dp(icon)));
+        if (!label.isEmpty()) {
+            TextView t = text(label, 15f * NativePhoneTheme.scale(), fg, 700);
+            t.setSingleLine(true);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tp.leftMargin = dp(8);
+            b.addView(t, tp);
+        }
+        return b;
+    }
+
+    /** Lucide icons from their SVG path data (24 x 24 box, 2 wide round stroke). */
+    private static final class IconView extends View {
+        private final Path[] paths;
+        private final boolean fill;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        IconView(Context context, String[] data, boolean fill, int color) {
+            super(context);
+            this.fill = fill;
+            paths = new Path[data.length];
+            for (int i = 0; i < data.length; i++) paths[i] = androidx.core.graphics.PathParser.createPathFromPathData(data[i]);
+            paint.setColor(color);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(2f);
+            paint.setStyle(fill ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float s = Math.min(getWidth(), getHeight()) / 24f;
+            canvas.save();
+            canvas.translate((getWidth() - 24f * s) / 2f, (getHeight() - 24f * s) / 2f);
+            canvas.scale(s, s);
+            for (Path p : paths) if (p != null) canvas.drawPath(p, paint);
+            canvas.restore();
+        }
     }
 
     /** Lucide's star: outline, filled with the accent colour when it is part of the current rating. */

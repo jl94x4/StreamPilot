@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, RotateCcw, X } from 'lucide-react';
 import { useDiscoverI18n } from './host';
 import {
@@ -10,7 +10,10 @@ import {
     plexLogoUrl,
     progressPercent,
 } from './playerUtils';
-import { useNativeDialog } from '../plex-client/useNativeDialog';
+import { nativeDialogsSupported, useNativeDialog } from '../plex-client/useNativeDialog';
+import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
+import { nativePhoneDetailsDismissSheet, nativePhoneDetailsSheet, onNativePhoneDetailsAction } from '../plex-client/nativePhoneDetails';
+import { readPlayerSettings } from './playerSettings';
 import type { PlayerItem } from './types';
 
 type Props = {
@@ -74,8 +77,7 @@ export const PlayerResumeDialog: React.FC<Props> = ({
     const summary = String(item.summary || '').trim();
 
     const abs = (url: string) => (/^https?:\/\//.test(url) ? url : '');
-    const native = useNativeDialog(
-        {
+    const dialogPayload = {
             eyebrow: t('mediaPlayerPage.resumeTitle'),
             art: abs(plexImageUrl(stillPath || item.art || item.heroArt || item.thumb, 960, 540, { quality: 80 })),
             logo: abs(logoUrl || ''),
@@ -95,7 +97,9 @@ export const PlayerResumeDialog: React.FC<Props> = ({
                 { k: 'start', l: t('mediaPlayerPage.startOver') },
                 { k: 'back', l: t('common.close') },
             ],
-        },
+    };
+    const native = useNativeDialog(
+        dialogPayload,
         (key) => {
             if (key === 'resume') onResume();
             else if (key === 'start') onStartOver();
@@ -103,13 +107,55 @@ export const PlayerResumeDialog: React.FC<Props> = ({
         },
     );
 
+    // Phone with native screens on: the card is drawn natively over the native title page. The web card stays as the
+    // fallback and is kept invisible until we know whether native could open it.
+    const phoneNativeWanted = !tvShell && !nativeDialogsSupported() && isNativePhoneHomeSupported() && readPlayerSettings().nativePhoneUi === true;
+    const [phoneSheet, setPhoneSheet] = useState<'pending' | 'native' | 'web'>(phoneNativeWanted ? 'pending' : 'web');
+    const handlersRef = useRef({ onResume, onStartOver, onClose });
+    handlersRef.current = { onResume, onStartOver, onClose };
+    const specRef = useRef<Record<string, unknown>>({});
+    specRef.current = {
+        kind: 'resume',
+        eyebrow: dialogPayload.eyebrow,
+        art: dialogPayload.art,
+        logo: dialogPayload.logo,
+        title: dialogPayload.title,
+        subtitle: dialogPayload.subtitle,
+        meta: dialogPayload.meta,
+        summary: dialogPayload.summary,
+        pct: dialogPayload.progress.pct,
+        left: dialogPayload.progress.l,
+        right: dialogPayload.progress.r,
+        resumeLabel: t('mediaPlayerPage.resume'),
+        startLabel: t('mediaPlayerPage.startOver'),
+    };
+    useEffect(() => {
+        if (!phoneNativeWanted) return undefined;
+        let cancelled = false;
+        const off = onNativePhoneDetailsAction((id) => {
+            if (id === 'sheet:resume:resume') handlersRef.current.onResume();
+            else if (id === 'sheet:resume:start') handlersRef.current.onStartOver();
+            else if (id === 'sheet:close') handlersRef.current.onClose();
+        });
+        void nativePhoneDetailsSheet(specRef.current).then((ok) => {
+            if (!cancelled) setPhoneSheet(ok ? 'native' : 'web');
+        });
+        return () => {
+            cancelled = true;
+            off();
+            void nativePhoneDetailsDismissSheet();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [phoneNativeWanted]);
+
     return (
         <div
-            className={`smp-resume${tvShell ? ' is-tv' : ''}${native ? ' invisible' : ''}`}
-            role="dialog"
-            aria-modal="true"
+            className={`smp-resume${tvShell ? ' is-tv' : ''}${native || phoneSheet !== 'web' ? ' invisible' : ''}`}
+            // Without these the hidden copy would count as an open web dialog and hide the native title page.
+            role={phoneSheet === 'web' ? 'dialog' : undefined}
+            aria-modal={phoneSheet === 'web' ? 'true' : undefined}
             aria-labelledby="player-resume-title"
-            data-tv-resume-dialog="1"
+            data-tv-resume-dialog={phoneSheet === 'web' ? '1' : undefined}
         >
             <div className="smp-resume-scrim" aria-hidden />
             <div className="smp-resume-card player-resume-dialog-enter">

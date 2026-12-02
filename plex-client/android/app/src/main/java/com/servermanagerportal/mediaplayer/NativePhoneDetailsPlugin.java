@@ -80,6 +80,14 @@ public class NativePhoneDetailsPlugin extends Plugin {
 
     private NativePhoneSheet sheet;
 
+    /** Closes the sheet without reporting a result (the page that opened it is already gone). */
+    @PluginMethod
+    public void dismissSheet(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null) activity.runOnUiThread(this::closeSheet);
+        call.resolve();
+    }
+
     private void closeSheet() {
         if (sheet != null && sheet.getParent() instanceof ViewGroup) ((ViewGroup) sheet.getParent()).removeView(sheet);
         sheet = null;
@@ -97,7 +105,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
         activity.runOnUiThread(() -> {
             try {
                 closeSheet();
-                final NativePhoneSheet s = new NativePhoneSheet(activity, new JSONObject(json), id -> {
+                final NativePhoneSheet s = new NativePhoneSheet(activity, new JSONObject(json), images, id -> {
                     if (sheet != null) sheet = null;
                     emit(id);
                 });

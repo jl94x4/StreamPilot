@@ -3,6 +3,7 @@ type DetailsPlugin = {
     show: (opts: { page: string }) => Promise<void>;
     hide: () => Promise<void>;
     sheet: (opts: { spec: string }) => Promise<void>;
+    dismissSheet: () => Promise<void>;
     addListener: (event: 'action', cb: (data: { id?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
 };
 
@@ -68,4 +69,14 @@ export const onNativePhoneDetailsAction = (cb: (id: string) => void): (() => voi
         removed = true;
         if (handle) void handle.remove();
     };
+};
+
+/** Closes an open native sheet without a result (its owner went away). */
+export const nativePhoneDetailsDismissSheet = async (): Promise<void> => {
+    const { plugin } = await load();
+    try {
+        await plugin?.dismissSheet();
+    } catch {
+        /* plugin gone */
+    }
 };
