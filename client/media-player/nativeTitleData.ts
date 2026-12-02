@@ -18,6 +18,9 @@ export type NativeTitleText = {
     summary: string;
     directed: string;
     playLabel: string;
+    pills: Array<{ mark: string; text: string }>;
+    chips: Array<{ key: string; label: string }>;
+    info: Array<{ l: string; v: string }>;
 };
 
 let current: NativeTitleText | null = null;
@@ -38,6 +41,9 @@ type ScrapedText = {
     summary?: unknown;
     directed?: unknown;
     play?: { label?: unknown } | null;
+    pills?: Array<{ mark?: unknown; text?: unknown }>;
+    chips?: Array<{ key?: unknown; label?: unknown }>;
+    blocks?: Array<{ k?: string; rows?: Array<{ l?: unknown; v?: unknown }> }>;
 };
 
 /** Differences between the item-derived text and what the page rendered (empty when they agree). */
@@ -57,6 +63,17 @@ export const diffNativeTitleData = (scraped: ScrapedText): string[] => {
     const sm = (scraped.meta || []).map((m) => `${m.box ? '[' : ''}${clean(m.t)}${m.box ? ']' : ''}`).join('|');
     const wm = want.meta.map((m) => `${m.box ? '[' : ''}${clean(m.t)}${m.box ? ']' : ''}`).join('|');
     if (sm !== wm) out.push(`meta: scrape "${sm}" vs data "${wm}"`);
+    const join = (rows: Array<Record<string, unknown>>, f: (r: Record<string, unknown>) => string) => rows.map(f).join(' | ');
+    const sp = join((scraped.pills || []) as Array<Record<string, unknown>>, (r) => `${clean(r.mark)} ${clean(r.text)}`);
+    const wp = join(want.pills, (r) => `${clean(r.mark)} ${clean(r.text)}`);
+    if (sp !== wp) out.push(`pills: scrape "${sp}" vs data "${wp}"`);
+    const sc = join((scraped.chips || []) as Array<Record<string, unknown>>, (r) => `${clean(r.key)}=${clean(r.label)}`);
+    const wc = join(want.chips, (r) => `${clean(r.key)}=${clean(r.label)}`);
+    if (sc !== wc) out.push(`chips: scrape "${sc}" vs data "${wc}"`);
+    const kv = (scraped.blocks || []).find((b) => b.k === 'kv');
+    const si = join((kv?.rows || []) as Array<Record<string, unknown>>, (r) => `${clean(r.l)}=${clean(r.v)}`);
+    const wi = join(want.info, (r) => `${clean(r.l)}=${clean(r.v)}`);
+    if (si !== wi) out.push(`info: scrape "${si}" vs data "${wi}"`);
     return out;
 };
 

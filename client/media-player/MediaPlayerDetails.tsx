@@ -1,6 +1,7 @@
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { setNativeDetailActions, useNativePhoneDetails } from './useNativePhoneDetails';
 import { setNativeTitleData } from './nativeTitleData';
+import { ratingPillTexts } from '../discovery/MediaRatingPills';
 import { nativePhoneDetailsSheet } from '../plex-client/nativePhoneDetails';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -3665,6 +3666,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 : (loading || musicItem || item.type === 'season' ? '' : t('media.noDescription')),
             directed: phoneDirectors.length ? `${t('mediaPlayerPage.directedBy')} ${phoneDirectors[0]}` : '',
             playLabel: actionPlayLabel,
+            pills: item.type === 'season' ? [] : ratingPillTexts(toCombinedRatings(hubItem.ratings || item.ratings, settings.ratingSources), settings.ratingSources.tmdb ? tmdbScore : null, settings.ratingSources.tvdb ? tvdbScore : null),
+            chips: [
+                ...(item.type === 'movie' || item.type === 'show' ? [{ key: `watchlist:${item.ratingKey}`, label: t('mediaPlayerPage.navWatchlist') }] : []),
+                ...(trailer ? [{ key: `trailer:${item.ratingKey}`, label: t('mediaPlayerPage.trailer') }] : []),
+                ...(item.type === 'movie' || item.type === 'show' || item.type === 'episode' || item.type === 'season' ? [{ key: `rate:${item.ratingKey}`, label: t('mediaPlayerPage.rate') }, { key: `watched:${item.ratingKey}`, label: actionWatchedLabel }] : []),
+                { key: `more:${item.ratingKey}`, label: t('mediaPlayerPage.actionMore') },
+            ],
+            info: streamRows.map((row) => ({ l: row.label, v: row.value })),
         });
     } else {
         setNativeTitleData(null);

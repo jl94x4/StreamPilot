@@ -39,6 +39,25 @@ const TvdbMark: React.FC = () => (
     </span>
 );
 
+/** The text of each pill MediaRatingPills draws (mark = the small brand label, text = the score), in order. For the native Title page. */
+export const ratingPillTexts = (ratings?: CombinedRatings | null, tmdbScore?: string | null, tvdbScore?: string | null): Array<{ mark: string; text: string }> => {
+    const out: Array<{ mark: string; text: string }> = [];
+    const rtCritics = Number(ratings?.rt?.criticsScore);
+    const rtAudience = Number(ratings?.rt?.audienceScore);
+    const imdbScore = ratings?.imdb?.criticsScore;
+    const imdbLabel = imdbScore == null || String(imdbScore) === ''
+        ? null
+        : typeof imdbScore === 'number'
+            ? (Number.isInteger(imdbScore) ? String(imdbScore) : imdbScore.toFixed(1))
+            : String(imdbScore);
+    if (Number.isFinite(rtCritics)) out.push({ mark: '', text: `${rtCritics}%` });
+    if (Number.isFinite(rtAudience)) out.push({ mark: '', text: `${rtAudience}%` });
+    if (imdbLabel) out.push({ mark: 'IMDb', text: imdbLabel });
+    if (tmdbScore) out.push({ mark: 'TMDB', text: tmdbScore });
+    if (tvdbScore) out.push({ mark: 'TVDB', text: tvdbScore });
+    return out;
+};
+
 type MediaRatingPillsProps = {
     ratings?: CombinedRatings | null;
     tmdbScore?: string | null;
