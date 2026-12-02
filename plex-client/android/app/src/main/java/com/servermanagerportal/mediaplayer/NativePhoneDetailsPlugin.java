@@ -123,7 +123,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
         }
     }
 
-    /** Backdrop drawn like object-fit: cover with object-position 50% 18%. */
+    /** Backdrop drawn like object-fit: cover, top-aligned so heads are never cut off. */
     private static final class Backdrop extends ImageView {
         Backdrop(Context c) {
             super(c);
@@ -149,7 +149,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
             if (dw <= 0 || dh <= 0) return;
             float s = Math.max(getWidth() / dw, getHeight() / dh);
             float dx = (getWidth() - dw * s) * 0.5f;
-            float dy = (getHeight() - dh * s) * 0.18f;
+            float dy = (getHeight() - dh * s) * 0.0f;
             Matrix m = new Matrix();
             m.setScale(s, s);
             m.postTranslate(dx, dy);
@@ -157,7 +157,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
             reportSurface(s, dy);
         }
 
-        /** Called with the page colour read from the pixels at the bottom of what is drawn. */
+        /** Called with the page colour: the prominent colour of what is drawn. */
         java.util.function.IntConsumer onSurface;
         private int reported;
 
@@ -166,27 +166,38 @@ public class NativePhoneDetailsPlugin extends Plugin {
             Bitmap bm = ((android.graphics.drawable.BitmapDrawable) getDrawable()).getBitmap();
             if (bm == null || bm.isRecycled() || s <= 0f) return;
             try {
-                // The strip along the bottom 4% of the visible picture, in bitmap pixels.
-                float bottom = Math.min(bm.getHeight(), (getHeight() - dy) / s);
-                float strip = Math.max(2f, getHeight() * 0.04f / s);
-                int top = Math.max(0, Math.min(bm.getHeight() - 2, Math.round(bottom - strip)));
-                int h = Math.max(2, Math.min(bm.getHeight() - top, Math.round(strip)));
-                Bitmap slice = Bitmap.createBitmap(bm, 0, top, bm.getWidth(), h);
-                Bitmap tiny = Bitmap.createScaledBitmap(slice, 48, 4, true);
-                long r = 0, g = 0, b = 0;
-                int n = 0;
-                for (int y = 0; y < 4; y++) {
+                // The picture's prominent colour: bucket every visible pixel, favour colourful buckets
+                // over near-black / near-white ones, and take that bucket's average.
+                int srcTop = Math.max(0, Math.round(-dy / s));
+                int srcH = Math.max(2, Math.min(bm.getHeight() - srcTop, Math.round(getHeight() / s)));
+                Bitmap slice = Bitmap.createBitmap(bm, 0, srcTop, bm.getWidth(), srcH);
+                Bitmap tiny = Bitmap.createScaledBitmap(slice, 48, 48, true);
+                double[] score = new double[512];
+                long[] sr = new long[512], sg = new long[512], sb = new long[512];
+                int[] cnt = new int[512];
+                float[] hsv = new float[3];
+                for (int y2 = 0; y2 < 48; y2++) {
                     for (int x = 0; x < 48; x++) {
-                        int p = tiny.getPixel(x, y);
+                        int p = tiny.getPixel(x, y2);
                         if (Color.alpha(p) < 20) continue;
-                        r += Color.red(p);
-                        g += Color.green(p);
-                        b += Color.blue(p);
-                        n++;
+                        int pr = Color.red(p), pg = Color.green(p), pb = Color.blue(p);
+                        Color.RGBToHSV(pr, pg, pb, hsv);
+                        if (hsv[2] < 0.12f) continue;
+                        if (hsv[1] < 0.10f && hsv[2] > 0.85f) continue;
+                        int key = ((pr >> 5) << 6) | ((pg >> 5) << 3) | (pb >> 5);
+                        score[key] += 0.25 + hsv[1];
+                        sr[key] += pr;
+                        sg[key] += pg;
+                        sb[key] += pb;
+                        cnt[key]++;
                     }
                 }
-                if (n == 0) return;
-                double fr = r / (double) n, fg = g / (double) n, fb = b / (double) n;
+                int best = -1;
+                for (int k = 0; k < 512; k++) {
+                    if (cnt[k] > 0 && (best < 0 || score[k] > score[best])) best = k;
+                }
+                if (best < 0) return;
+                double fr = sr[best] / (double) cnt[best], fg = sg[best] / (double) cnt[best], fb = sb[best] / (double) cnt[best];
                 double y = 0.2126 * fr + 0.7152 * fg + 0.0722 * fb;
                 if (y > 82 && y > 0) {
                     double k = 82 / y;
