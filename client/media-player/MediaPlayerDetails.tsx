@@ -1,5 +1,6 @@
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { setNativeDetailActions, useNativePhoneDetails } from './useNativePhoneDetails';
+import { setNativeTitleData } from './nativeTitleData';
 import { nativePhoneDetailsSheet } from '../plex-client/nativePhoneDetails';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -3641,6 +3642,33 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         </p>
         </>
     ) : null;
+    if (phoneUi && preplayUi) {
+        // The same values the markup above uses, handed to the native Title page (stage 3: data instead of scrape).
+        setNativeTitleData({
+            title: String(mobileBillboardTitle || ''),
+            tagline: (item.type === 'movie' || item.type === 'show') && item.tagline ? String(item.tagline) : '',
+            date: phoneReleaseDate && item.type !== 'season' ? (phoneReleaseFuture ? t('mediaPlayerPage.releasingOn', { date: phoneReleaseDate }) : phoneReleaseDate) : '',
+            // A phone season page draws no date / meta line (the pills block is skipped for seasons).
+            meta: item.type === 'season' ? [] : [
+                ...(item.type === 'episode' && item.parentIndex != null && item.index != null ? [{ t: `S${item.parentIndex} • E${item.index}`, box: false }] : []),
+                ...(item.type === 'episode'
+                    ? (phoneAired ? [{ t: String(phoneAired), box: false }] : [])
+                    : (!phoneReleaseDate && item.year ? [{ t: String(item.year), box: false }] : [])),
+                ...(item.durationMs ? [{ t: formatPlayerDuration(item.durationMs), box: false }] : []),
+                ...(item.type !== 'episode' && genres.length ? [{ t: genres.slice(0, 2).join(', '), box: false }] : []),
+                ...((item.type === 'show' || item.type === 'season') && totalLeaves > 0 ? [{ t: t('common.episodeCount', { count: totalLeaves }), box: false }] : []),
+                ...(item.contentRating ? [{ t: String(item.contentRating), box: true }] : []),
+                ...(phoneResolution && (item.type === 'movie' || item.type === 'episode') ? [{ t: phoneResolution, box: true }] : []),
+            ],
+            summary: hubSummary
+                ? (musicItem ? shortMusicSummary(hubSummary) : String(hubSummary))
+                : (loading || musicItem || item.type === 'season' ? '' : t('media.noDescription')),
+            directed: phoneDirectors.length ? `${t('mediaPlayerPage.directedBy')} ${phoneDirectors[0]}` : '',
+            playLabel: actionPlayLabel,
+        });
+    } else {
+        setNativeTitleData(null);
+    }
     const phonePosterPath = item.type === 'episode' && item.grandparentRatingKey
         ? `/library/metadata/${item.grandparentRatingKey}/thumb`
         : item.type === 'season' && item.parentRatingKey

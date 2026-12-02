@@ -1,3 +1,4 @@
+import { checkNativeTitleData } from './nativeTitleData';
 import { useEffect, useRef } from 'react';
 import { readPlayerSettings } from './playerSettings';
 import { PLAYER_SCROLL_ID } from './paths';
@@ -396,6 +397,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             }
             const page = await scrape();
             if (cancelled || !page) return;
+            checkNativeTitleData(page as Parameters<typeof checkNativeTitleData>[0]);
             const json = JSON.stringify(page);
             // Compare with positions rounded to 4px: sub-pixel layout wobble must not rebuild the native page.
             const sig = JSON.stringify(page, (_k, v) => (typeof v === 'number' ? Math.round(v / 4) * 4 : v));
