@@ -23,6 +23,9 @@ The real work is not drawing screens (much of that exists). It is **moving the d
 
 ## Principles
 
+- **TV first (decided 2 Dec).** The whole TV app goes fully native before the phone. The phone follows with the same data layer.
+- **Pixel parity is the acceptance test.** Every native TV screen must look exactly like today's: same layout, sizes, fonts, focus rings, motion. A screen is finished only when a before/after screenshot pair on the TV emulator shows no difference, and the D-pad behaves the same.
+
 - One stage = one commit; the app keeps working after every stage (phone and TV).
 - **Strangler approach**: the WebView stays until the very last screen is native. Each native piece ships behind a switch with the web path as fallback, until proven; only then is the web code deleted.
 - **Logic before screens**: build the native data layer first (Plex client, Portal client, auth, settings, memory), then screens read from it. Screens drawn on top of web data are a stepping stone, not the end state.
@@ -49,7 +52,7 @@ Status: ☐ not started · ◐ partly · ✔ done. Phone / TV columns are about 
 | # | Task | State |
 |---|---|---|
 | 0.1 | Full audit of every reachable screen and dialog, phone and TV (what is web, what is native, what depends on web data). Result: "Audit findings" and "Screen inventory" below | ✔ (2 Dec; TV rows are from code, not yet walked on a TV emulator) |
-| 0.2 | Add Kotlin to the Android module; unit-test setup for the data layer (JVM tests, no emulator needed) | ☐ |
+| 0.2 | Add Kotlin to the Android module; unit-test setup for the data layer (JVM tests, no emulator needed) | ✔ (2 Dec: Kotlin 2.2.0, jvmTarget 17, `data/PlexImages.kt` + JVM test; also repaired the stale `PlayerKeyHandlerTest` fake so the whole suite runs) |
 | 0.3 | Decide how native reads today's JS-held state during the transition (plugin bridge) and how it is retired | ☐ |
 | 0.4 | Migration plan for existing user data (localStorage settings / memory / auth) into native storage; test with a real upgraded install before any WebView removal | ☐ |
 
@@ -160,6 +163,7 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Progress log
 
+- 2 Dec 2026: Phase 0.2 done: Kotlin in the module, first data-layer port (`PlexImages.imageUrl`, byte-identical to the JS, 4 tests), full unit suite green, debug APK builds. Direction set: TV first, pixel parity.
 - 2 Dec 2026: Phase 0.1b TV walk on `Television_1080p` (web layer hidden via CDP): Home, Watchlist, Settings, movie / show / season / episode Title pages, library home and Browse walked and the table corrected. Person is fully web on TV. Not yet walked (still from code): search, studio, collection, playlist, hub view-more, dialogs, screensaver.
 - 2 Dec 2026: Phase 0.1 audit done from the code (findings and screen inventory above). Main discoveries: TV is native views over web-laid-out pages; the native player and every native screen still take data from the web; auth keys are already mirrored to native prefs, all other user data is localStorage only.
 - 2 Dec 2026: plan created. Starting point recorded above. Phone Title page: built from item data, web page inert, default on (`7e78d2e5`, `253a1d52`).

@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
 
 // Release signing key. keystore.properties (gitignored) sits next to settings.gradle;
 // see keystore.properties.example. Without it, assembleRelease builds unsigned.
@@ -78,6 +79,9 @@ android {
         jniLibs {
             useLegacyPackaging true
         }
+    }
+    kotlinOptions {
+        jvmTarget = '17'
     }
     testOptions {
         // Robolectric tests inflate the player menu row layouts.

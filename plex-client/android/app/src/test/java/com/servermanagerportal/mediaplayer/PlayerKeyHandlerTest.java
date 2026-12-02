@@ -19,6 +19,20 @@ public class PlayerKeyHandlerTest {
 
     /** Player state the test sets, plus a log of what the handler asked for. */
     private static final class FakeHost implements PlayerKeyHandler.Host {
+        @Override public boolean liveMode() { return false; }
+        @Override public void liveChannelStep(int direction) { calls.add("liveChannelStep"); }
+        @Override public boolean ensureControlFocus() { return false; }
+        @Override public boolean facesVisible() { return false; }
+        @Override public boolean facesNamed() { return false; }
+        @Override public void stepFace(int direction) { calls.add("stepFace"); }
+        @Override public boolean openPickedFace() { return false; }
+        @Override public boolean tagPickedFace() { return false; }
+        @Override public void clearFaces() { calls.add("clearFaces"); }
+        @Override public boolean castStripVisible() { return false; }
+        @Override public boolean castStripFocused() { return false; }
+        @Override public boolean canOpenCastStrip() { return false; }
+        @Override public void showCastStrip() { calls.add("showCastStrip"); }
+        @Override public void hideCastStrip() { calls.add("hideCastStrip"); }
         final List<String> calls = new ArrayList<>();
         boolean menuOpen;
         boolean statsVisible;
