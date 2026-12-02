@@ -348,7 +348,7 @@ const scrape = async (): Promise<Record<string, unknown> | null> => {
  * A handler is only present while its button would be enabled; anything not registered still falls back to a click.
  */
 export type NativeDetailActionKind = 'play' | 'startover' | 'watchlist' | 'watched' | 'rate' | 'trailer';
-export type NativeDetailActions = Partial<Record<NativeDetailActionKind, () => void>>;
+export type NativeDetailActions = Partial<Record<NativeDetailActionKind, () => void>> & { rateSet?: (stars: number) => void };
 let registeredActions: NativeDetailActions | null = null;
 export const setNativeDetailActions = (actions: NativeDetailActions | null): void => {
     registeredActions = actions;
@@ -447,6 +447,11 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
     useEffect(() => {
         if (!enabled) return undefined;
         return onNativePhoneDetailsAction((id) => {
+            if (id.startsWith('sheet:')) {
+                // A native sheet (rating stars) reports back; closing it needs nothing.
+                if (id.startsWith('sheet:rate:')) registeredActions?.rateSet?.(Number(id.slice(11)) || 0);
+                return;
+            }
             const direct = directActionKind(id);
             const handler = direct ? registeredActions?.[direct] : undefined;
             if (handler) {

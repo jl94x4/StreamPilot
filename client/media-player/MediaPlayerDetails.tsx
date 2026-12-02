@@ -1,5 +1,6 @@
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { setNativeDetailActions, useNativePhoneDetails } from './useNativePhoneDetails';
+import { nativePhoneDetailsSheet } from '../plex-client/nativePhoneDetails';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createSheetSwipe } from './sheetSwipe';
@@ -3118,7 +3119,12 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             startover: showStartFromBeginning && !busy ? onStartFromBeginning : undefined,
             watchlist: item.type === 'movie' || item.type === 'show' ? () => { void onWatchlistPress(); } : undefined,
             watched: isMedia ? onWatchedPress : undefined,
-            rate: isMedia ? () => setRateOpen(true) : undefined,
+            // The stars sheet is drawn natively over the native page; the web one is the fallback if native cannot open it.
+            rate: isMedia ? () => {
+                void nativePhoneDetailsSheet({ kind: 'stars', title: item.title, stars: rateStars, clearLabel: t('mediaPlayerPage.clearRating') })
+                    .then((ok) => { if (!ok) setRateOpen(true); });
+            } : undefined,
+            rateSet: (stars: number) => { void rateItem(stars); },
             trailer: !isTvShell && trailer && !busy ? openTrailer : undefined,
         });
     }

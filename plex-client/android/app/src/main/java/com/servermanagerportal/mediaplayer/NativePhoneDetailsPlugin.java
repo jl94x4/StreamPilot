@@ -72,9 +72,44 @@ public class NativePhoneDetailsPlugin extends Plugin {
         if (activity != null) {
             activity.runOnUiThread(() -> {
                 if (view != null) view.setVisibility(View.GONE);
+                closeSheet();
             });
         }
         call.resolve();
+    }
+
+    private NativePhoneSheet sheet;
+
+    private void closeSheet() {
+        if (sheet != null && sheet.getParent() instanceof ViewGroup) ((ViewGroup) sheet.getParent()).removeView(sheet);
+        sheet = null;
+    }
+
+    /** Opens a native bottom sheet over the title page. Its result comes back as an `action` event ("sheet:..."). */
+    @PluginMethod
+    public void sheet(PluginCall call) {
+        final String json = call.getString("spec", "");
+        final Activity activity = getActivity();
+        if (activity == null || view == null || view.getVisibility() != View.VISIBLE) {
+            call.reject("not showing");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                closeSheet();
+                final NativePhoneSheet s = new NativePhoneSheet(activity, new JSONObject(json), id -> {
+                    if (sheet != null) sheet = null;
+                    emit(id);
+                });
+                sheet = s;
+                ViewGroup parent = (ViewGroup) view.getParent();
+                parent.addView(s, new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                s.open();
+                call.resolve();
+            } catch (Throwable t) {
+                call.reject(String.valueOf(t));
+            }
+        });
     }
 
     private void ensureView(Activity activity) {

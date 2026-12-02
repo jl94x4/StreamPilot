@@ -2,6 +2,7 @@
 type DetailsPlugin = {
     show: (opts: { page: string }) => Promise<void>;
     hide: () => Promise<void>;
+    sheet: (opts: { spec: string }) => Promise<void>;
     addListener: (event: 'action', cb: (data: { id?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
 };
 
@@ -28,6 +29,18 @@ export const nativePhoneDetailsShow = async (pageJson: string): Promise<boolean>
     if (!plugin) return false;
     try {
         await plugin.show({ page: pageJson });
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+/** Opens a native bottom sheet (e.g. the rating stars) over the native title page. False when it could not open. */
+export const nativePhoneDetailsSheet = async (spec: Record<string, unknown>): Promise<boolean> => {
+    const { plugin } = await load();
+    if (!plugin) return false;
+    try {
+        await plugin.sheet({ spec: JSON.stringify(spec) });
         return true;
     } catch {
         return false;
