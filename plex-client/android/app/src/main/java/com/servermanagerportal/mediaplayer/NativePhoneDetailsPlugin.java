@@ -349,7 +349,11 @@ public class NativePhoneDetailsPlugin extends Plugin {
 
         private boolean revealPending;
 
+        private boolean revealed;
+
         private void reveal() {
+            revealed = true;
+            setBackgroundColor(surface);
             revealPending = false;
             removeCallbacks(revealRunnable);
             scroll.setAlpha(1f);
@@ -401,24 +405,26 @@ public class NativePhoneDetailsPlugin extends Plugin {
             // falls back to the page's own colour and back (that was the flicker).
             final boolean tintOn = o.optBoolean("tint", true);
             // Keyed by the backdrop picture: the page first sends an early picture and swaps it as data loads.
-            final String pageKey = o.optString("backdrop");
+            final String pageKey = o.optString("title");
             if (!pageKey.equals(tintKey)) {
                 tintKey = pageKey;
                 tintSurface = 0;
                 revealPending = false;
+                revealed = false;
             }
             if (tintOn && tintSurface != 0) surface = tintSurface;
             // No colour yet: show nothing (dark) until the picture is sampled, so the page opens in its final
             // colour instead of one colour that then changes. A short timeout shows it anyway.
             final boolean waitForTint = tintOn && tintSurface == 0;
             if (waitForTint) surface = 0xFF07080C;
-            setBackgroundColor(surface);
-            final boolean hold = waitForTint || revealPending;
+            setBackgroundColor(revealed ? surface : 0xFF07080C);
+            final boolean hold = !revealed;
             scroll.setAlpha(hold ? 0f : 1f);
             bar.setAlpha(hold ? 0f : 1f);
             if (waitForTint) {
+                // Safety: show the page anyway if the picture never gives a colour.
                 removeCallbacks(revealRunnable);
-                postDelayed(revealRunnable, 1200);
+                postDelayed(revealRunnable, 1500);
             }
             int keepScroll = scroll.getScrollY();
             column.removeAllViews();
@@ -437,17 +443,17 @@ public class NativePhoneDetailsPlugin extends Plugin {
             // the page sends a flat floor colour otherwise, and the floor must stay).
             if (o.optBoolean("tint", true)) {
                 art.onSurface = (rgb) -> post(() -> {
-                    // The first sample is the colour for this title; it never changes afterwards.
-                    if (tintSurface != 0) return;
+                    // While hidden the colour follows the picture (the page swaps an early backdrop for the final one);
+                    // once the page has been shown the colour is frozen for this title.
+                    if (revealed) return;
                     tintSurface = rgb;
                     surface = rgb;
-                    setBackgroundColor(surface);
                     scrim.setSurface(surface);
                     applyBar(scroll.getScrollY());
                     // Show only once the picture has stayed the same for a moment, so no later swap can change the colour.
                     revealPending = true;
                     removeCallbacks(revealRunnable);
-                    postDelayed(revealRunnable, 450);
+                    postDelayed(revealRunnable, 700);
                 });
             }
             hero.addView(scrim, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));

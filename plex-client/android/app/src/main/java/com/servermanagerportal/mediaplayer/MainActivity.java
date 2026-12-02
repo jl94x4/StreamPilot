@@ -338,6 +338,8 @@ public class MainActivity extends BridgeActivity {
                 webView.setHorizontalScrollbarThumbDrawable(null);
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:333" + " " + ignored.getClass().getSimpleName()); }
         }
+        // No edge glow on any device (on phones it drew a glow down the right edge during sideways swipes).
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         if (isTelevisionDevice(this)) {
             webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

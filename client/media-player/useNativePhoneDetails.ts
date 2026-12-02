@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { readPlayerSettings } from './playerSettings';
+import { PLAYER_SCROLL_ID } from './paths';
 import { nativePhoneDetailsHide, nativePhoneDetailsShow, onNativePhoneDetailsAction } from '../plex-client/nativePhoneDetails';
 
 /** Anything the web page opens on top (menus, pickers, dialogs): the native page steps aside so it shows. */
@@ -19,7 +20,10 @@ const setWebPageQuiet = (quiet: boolean): void => {
         if (quiet && !document.getElementById(STYLE_ID)) {
             const style = document.createElement('style');
             style.id = STYLE_ID;
-            style.textContent = `html[${FLAG}="1"] .media-details-page{opacity:0!important;pointer-events:none!important}`
+            // The page and its scroller paint a colour of their own (the web tint): hold them at the same dark as native's
+            // loading state, so the only colour change a viewer sees is dark -> the final page colour, once.
+            style.textContent = `html[${FLAG}="1"] #${PLAYER_SCROLL_ID},html[${FLAG}="1"] [data-tv-details="1"]{background:#07080c!important}`
+                + `html[${FLAG}="1"] .media-details-page{opacity:0!important;pointer-events:none!important}`
                 + `html[${FLAG}="1"] .media-details-page *{animation:none!important;transition:none!important}`;
             document.head.appendChild(style);
         }
@@ -110,6 +114,12 @@ const railTargets = (root: ParentNode): HTMLElement[][] => Array.from(root.query
     ))
 ));
 
+/**
+ * The "Did you know?" fact rotates every few seconds and changes the card's height. Native keeps the first fact it saw
+ * for a title: every change rebuilt the whole native page, which read as the page reloading over and over.
+ */
+let dykFrozen: { key: string; text: string; h: number } | null = null;
+
 const scrapeBlocks = async (root: HTMLElement, pageTop: number): Promise<Array<Record<string, unknown>>> => {
     const cs = (el: Element) => getComputedStyle(el);
     const blocks: Array<Record<string, unknown>> = [];
@@ -119,9 +129,17 @@ const scrapeBlocks = async (root: HTMLElement, pageTop: number): Promise<Array<R
         const labelEl = dyk.querySelector('span');
         const body = dyk.querySelector('p');
         const iconSvg = dyk.querySelector<SVGElement>('svg');
+        const dykKey = text(root.querySelector('.media-details-phone-bar-title')) || String(root.getAttribute('data-rating-key') || '');
+        const dykRect = rel(dyk, pageTop);
+        let dykText = text(body);
+        if (dykText) {
+            if (!dykFrozen || dykFrozen.key !== dykKey) dykFrozen = { key: dykKey, text: dykText, h: dykRect.h };
+            dykText = dykFrozen.text;
+            dykRect.h = dykFrozen.h;
+        }
         blocks.push({
-            k: 'dyk', ...rel(dyk, pageTop), label: text(labelEl), labelCol: labelEl ? cs(labelEl).color : '',
-            text: text(body), textCol: body ? cs(body).color : '',
+            k: 'dyk', ...dykRect, label: text(labelEl), labelCol: labelEl ? cs(labelEl).color : '',
+            text: dykText, textCol: body ? cs(body).color : '',
             bg: normColor(cs(card).backgroundImage !== 'none' ? 'rgba(247, 198, 0, 0.08)' : cs(card).backgroundColor), bc: normColor(cs(card).borderTopColor), br: px(cs(card).borderTopLeftRadius),
             icon: await svgToPng(iconSvg, iconSvg ? cs(iconSvg).color : '#f7c600'),
             iconBg: iconSvg?.parentElement ? normColor(cs(iconSvg.parentElement).backgroundColor) : '',
@@ -339,8 +357,15 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
         const startedAt = Date.now();
         let pendingJson = '';
         let pendingSince = 0;
+        // Native draws this page: never let the web version paint before native is up. If native has not shown anything
+        // after 3s (plugin missing, scrape failing), give the web page back so the screen is never blank.
+        setWebPageQuiet(true);
+        const safety = window.setTimeout(() => {
+            if (!shownRef.current) setWebPageQuiet(false);
+        }, 3000);
         const run = async () => {
             if (document.querySelector(OVERLAY) !== null) {
+                setWebPageQuiet(false);
                 if (shownRef.current) {
                     shownRef.current = false;
                     lastRef.current = '';
@@ -361,9 +386,9 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
                     pendingJson = json;
                     pendingSince = now;
                 }
-                if (now - pendingSince < 500 && now - startedAt < 2000) {
+                if (now - pendingSince < 350 && now - startedAt < 1500) {
                     window.clearTimeout(timer);
-                    timer = window.setTimeout(() => void run(), 520 - (now - pendingSince));
+                    timer = window.setTimeout(() => void run(), 370 - (now - pendingSince));
                     return;
                 }
             }
@@ -387,6 +412,7 @@ export const useNativePhoneDetails = (enabled: boolean, signal: unknown): void =
             observer.disconnect();
             window.clearTimeout(timer);
             window.clearTimeout(late);
+            window.clearTimeout(safety);
             lastRef.current = '';
             shownRef.current = false;
             setWebPageQuiet(false);
