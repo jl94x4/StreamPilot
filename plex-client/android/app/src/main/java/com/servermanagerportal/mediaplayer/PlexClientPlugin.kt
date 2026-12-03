@@ -63,6 +63,17 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
+    /** {} -> what importing the exported user data would do right now ({ran, reason, imported[], kept[]}); writes nothing. */
+    @PluginMethod
+    fun importUserDataDryRun(call: PluginCall) {
+        try {
+            call.resolve(JSObject(com.servermanagerportal.mediaplayer.data.NativeUserData.toJson(
+                com.servermanagerportal.mediaplayer.data.NativeUserData.dryRun(CapacitorPrefs(context))).toString()))
+        } catch (e: Exception) {
+            call.reject(e.message ?: "dry run failed")
+        }
+    }
+
     /** {menuOpen?: bool, title?: string} -> {json: "{count, cards, layout, vw}"}: the native Watchlist screen's cards and layout, from Plex and the native settings only. */
     @PluginMethod
     fun watchlistCards(call: PluginCall) {

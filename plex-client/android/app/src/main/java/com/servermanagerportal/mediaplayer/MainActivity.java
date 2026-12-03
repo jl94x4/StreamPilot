@@ -58,6 +58,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativePhoneDetailsPlugin.class);
         registerPlugin(NativePhoneSettingsPlugin.class);
         super.onCreate(savedInstanceState);
+        // Exported user data becomes the native copy only in a build without the WebView (off until then).
+        try {
+            com.servermanagerportal.mediaplayer.data.NativeUserData.INSTANCE.onLaunch(new com.servermanagerportal.mediaplayer.data.CapacitorPrefs(this), com.servermanagerportal.mediaplayer.data.NativeUserData.NATIVE_ONLY);
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:importUserData " + ignored.getClass().getSimpleName()); }
         // A cold start shows the app's own loading screen at once, natively: the WebView behind it takes seconds.
         if (savedInstanceState == null) NativeBootSplash.show(this, appVersionName());
         PlaybackCover.setHost(this);
