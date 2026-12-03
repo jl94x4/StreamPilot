@@ -50,3 +50,21 @@ export const shadowCompareHome = async (
         (window as unknown as { __nativeHomeShadow?: unknown }).__nativeHomeShadow = { at: Date.now(), error: String(error) };
     }
 };
+
+/** localStorage `smpNativeHomeSource` = 'kotlin': Home comes from the Kotlin client (experimental; no hero art or because-you-watched rows yet). */
+export const nativeHomeSourceKotlin = () => {
+    try { return localStorage.getItem('smpNativeHomeSource') === 'kotlin'; } catch { return false; }
+};
+
+/** The Kotlin Home payload, or null when the plugin is missing or fails (the caller then uses the JS client). */
+export const loadKotlinHome = async (options: { full: boolean; sort: string; picks: Record<string, boolean>; seasonPoster: boolean; phone: boolean; libraryNavOrder: string[] }) => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').home(options);
+        const payload = JSON.parse(answer.json) as HomePayload & Record<string, unknown>;
+        return Array.isArray(payload.hubs) ? payload : null;
+    } catch {
+        return null;
+    }
+};

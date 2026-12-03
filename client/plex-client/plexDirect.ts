@@ -2,7 +2,7 @@
  * Plex client that talks to plex.tv and the user's Plex Media Server directly.
  * Native CapacitorHttp patches fetch so the WebView is not blocked by CORS.
  */
-import { nativeHomeShadowEnabled, shadowCompareHome } from './nativePlexClient';
+import { loadKotlinHome, nativeHomeShadowEnabled, nativeHomeSourceKotlin, shadowCompareHome } from './nativePlexClient';
 import { mirrorAuthToNativeStorage } from './authPersistence';
 import { getPortalBaseUrl, getSessionToken, readHomeAutoSignIn, readStoredPortalBaseUrl, writeStoredSessionToken } from './config';
 import { STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_HOME_USER, STORAGE_PLEX_OWNER_TOKEN, STORAGE_PLEX_SERVER, STORAGE_PLEX_SERVERS } from './configStorageKeys';
@@ -6812,6 +6812,19 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         const servers = enabledServers();
         const many = servers.length > 1;
         const full = query.get('full') === '1';
+        if (nativeHomeSourceKotlin()) {
+            let navOrder: string[] = [];
+            try { navOrder = normalizeLibraryNavOrder(readPlayerSetting<unknown>('libraryNavOrder', [])); } catch { /* none */ }
+            const fromKotlin = await loadKotlinHome({
+                full,
+                sort: String(readPlayerSetting('continueWatchingSort', 'plex')),
+                picks: normalizeHomeLibraryPicks(readPlayerSetting('homeLibraries', {})),
+                seasonPoster: !!readHeroConfig().continueWatchingSeasonPoster,
+                phone: typeof document !== 'undefined' && document.documentElement?.dataset?.phone === '1',
+                libraryNavOrder: navOrder,
+            });
+            if (fromKotlin) return fromKotlin;
+        }
         const started = servers.map((server) => loadServerHome(server, many, full).catch(() => null));
         // Answers that arrive after Home went out still become each server's last good rows.
         started.forEach((pending, index) => {

@@ -194,7 +194,9 @@ The Kotlin client is now reachable from the app without changing what the user s
 
 First real run (TV emulator, two servers, full pass, 28 hubs on both sides): same hubs, same 73 Continue Watching items in the same order, same item counts per row. Differences, all understood: (1) hub order, because `applyLibraryNavOrderToHubs` was not ported yet (fixed the same day: `LibraryNavOrder`, rows now in the same relative order); (2) five rows whose items differ because the Plex request is `sort=random` (JS and Kotlin each get a different random 24 / 59). Fast pass: the Kotlin continue and on-deck requests timed out because the JS and Kotlin loads hit the slow server at the same moment, which is a shadow-mode artefact (do not leave it on for normal use; SubZero is fragile).
 
-To use: set the flag over CDP (wait about 20 s before restarting so localStorage flushes), relaunch, read `window.__nativeHomeShadow` after Home finishes.
+**Kotlin as the Home source (experimental, hidden).** localStorage `smpNativeHomeSource` = `'kotlin'` makes the `/home` handler return the Kotlin payload instead of loading Home in JS (falls back to the JS client if the plugin is missing or fails). Checked on the TV emulator: Home draws with the billboard, Continue Watching with progress bars and Trailers, and the log shows the plugin being called for every Home load. Not equal to the JS Home yet: no hero cover art, no hero-row flags, no because-you-watched rows (layer 5 enrichment), and no 45 s response cache. Off by default; switched off again on the test device. Phone uses the same handler, so it is covered by the same flag but was not looked at.
+
+To use the shadow compare: set the flag over CDP (wait about 20 s before restarting so localStorage flushes), relaunch, read `window.__nativeHomeShadow` after Home finishes.
 
 ## Next audit steps
 
@@ -220,7 +222,8 @@ To use: set the flag over CDP (wait about 20 s before restarting so localStorage
 
 ## Progress log
 
-- 3 Dec 2026: `LibraryNavOrder` ported (Settings library order for Home rows); shadow run shows the same row order as the JS. Plugin and shadow call now pass `libraryNavOrder`.
+- 3 Dec 2026: Home can be served by the Kotlin client behind hidden flag `smpNativeHomeSource=kotlin` (JS fallback on failure); TV emulator Home draws from it. Enrichment rows missing.
+- 3 Dec 2026 (`f8d460e5`): `LibraryNavOrder` ported (Settings library order for Home rows); shadow run shows the same row order as the JS. Plugin and shadow call now pass `libraryNavOrder`.
 - 3 Dec 2026 (`c06c84fd`): Kotlin Home reachable in the app in shadow mode (`PlexClientPlugin`, `nativePlexClient.ts`, flag `smpNativeHomeShadow`); first real two-server comparison matches except hub order and random rows.
 - 3 Dec 2026 (`f1377159`): Phase 0.3 / 0.4 decided: native reads the mirrored auth keys in place (`MirroredPlexState`, read-only until the WebView goes); other user data is exported by the last WebView release and imported natively (`UserDataManifest`). 9 unit tests.
 - 3 Dec 2026 (`d193d013`): Phase 2: `HomeService` (multi-server `/home` merge, late-server handling, last-good rows) with 6 unit tests, and `PlexParityTest.homeFastPass`: `HomeLoader` fast pass identical to the JS on a real recording. Fixture transport now honours recorded HTTP errors. New recorder `rechome.sh`; debug hook also exposes `loadServerHome`, `homePinCache`, `onDeckWeeksCache`.
@@ -243,5 +246,5 @@ To use: set the flag over CDP (wait about 20 s before restarting so localStorage
 ## Next three steps (proposed)
 
 1. Finish Home: library nav order, the 45 s `/home` cache, a recording where the pin lists answer, then enrichment (layer 5) after the hero decision.
-2. Let TV Home use the Kotlin payload behind a setting (the shadow run has no unexplained differences left); write the 0.4 exporter / importer.
+2. Close the gap between Kotlin Home and JS Home (enrichment: hero cover art, hero flags, because-you-watched; 45 s cache), then make Kotlin the default; write the 0.4 exporter / importer.
 3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.
