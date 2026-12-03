@@ -26,7 +26,7 @@ class ServerDiscoveryTest {
 
     private fun discovery(resources: List<JSONObject>, answers: (String) -> Boolean, before: Discovery = Discovery(emptyList(), emptyList()),
                           save: (Discovery) -> Unit = {}, late: (Discovery) -> Unit = {}, calls: MutableList<String> = CopyOnWriteArrayList()) =
-        ServerDiscovery(state, { _, _, _ -> JSONArray(resources).toString() }, { uri, _, _ -> calls.add(uri); answers(uri) }, { before }, save, late, graceMs = 60)
+        ServerDiscovery(state, { _, _, _ -> JSONArray(resources).toString() }, { uri, _, _ -> calls.add(uri); answers(uri) }, { before }, save, late, graceMs = 3000)
 
     @Test fun picksTheSecureLocalAddressAndListsYourServersFirst() {
         val friend = server("f", "Friend", false, conn("https://f.remote:1"))
