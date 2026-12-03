@@ -24,7 +24,6 @@ export const MIGRATE_KEYS = [
     'plexClient.homeHeroConfig',
     'discoverUiLocale',
     'portal-last-seen-version',
-    'portal.companion.watchlist.v1',
     'portal-media-player-local-playback',
     'plexClient.tmdbApiKey',
 ] as const;

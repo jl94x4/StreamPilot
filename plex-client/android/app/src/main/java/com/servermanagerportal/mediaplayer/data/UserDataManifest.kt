@@ -28,7 +28,6 @@ object UserDataManifest {
         "plexClient.homeHeroConfig",
         "discoverUiLocale",
         "portal-last-seen-version",
-        "portal.companion.watchlist.v1",
         // Volume, mute and speed of the in-page player: a user choice (small), so it is carried over.
         "portal-media-player-local-playback",
         // The person's own TMDB key (optional metadata source): found by scanning the code for storage keys on 3 Dec.
@@ -64,6 +63,9 @@ object UserDataManifest {
         "portal-media-player-library-state-v2",
         "smp-ss-place-v1",
         "portal.home.nowPlayingCompanion.v1",
+        // The Portal dashboard's now-playing companion panel (`NowPlayingCompanionPanel`, only reached from `screens.tsx`,
+        // not from the player app): its local watchlist is not player data. Re-check if that panel is ever shown in the app.
+        "portal.companion.watchlist.v1",
         // Found by the 3 Dec scan: measured logo insets (rebuilt), the in-app log buffer, the 30 min weather cache.
         "smp-logo-insets-v1",
         "smp-app-logs-v1",

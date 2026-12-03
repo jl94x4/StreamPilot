@@ -30,6 +30,8 @@ class PlayerMemory(
         const val UI_LOCALE = "discoverUiLocale"
         const val LAST_SEEN_VERSION = "portal-last-seen-version"
         const val LAST_LIBRARY_PATH = "portal-media-player-last-library-path"
+        const val LOCAL_PLAYBACK = "portal-media-player-local-playback"
+        const val TMDB_API_KEY = "plexClient.tmdbApiKey"
         private val heroModes = setOf(
             "off", "trending_week", "continue_watching", "seasonal_halloween", "seasonal_christmas", "seasonal_nye", "seasonal_easter",
             "seasonal_thanksgiving", "recently_added", "most_watched", "unwatched_picks", "new_releases", "random_spotlight",
@@ -266,4 +268,21 @@ class PlayerMemory(
     fun uiLocale(): String = store.get(key(UI_LOCALE)).orEmpty()
     fun lastSeenVersion(): String = store.get(key(LAST_SEEN_VERSION)).orEmpty()
     fun lastLibraryPath(): String = store.get(key(LAST_LIBRARY_PATH)).orEmpty()
+
+    /** `readLocalPlaybackPrefs`: volume 0..1 (default 1), muted, speed 0.25..3 (default 1); unreadable values read as the defaults. */
+    class LocalPlayback(val volume: Double, val muted: Boolean, val speed: Double)
+
+    fun localPlayback(): LocalPlayback {
+        val raw = readObject(LOCAL_PLAYBACK)
+        val volume = Js.number(raw?.opt("volume"))
+        val speed = Js.number(raw?.opt("speed"))
+        return LocalPlayback(
+            if (volume.isFinite()) Math.min(1.0, Math.max(0.0, volume)) else 1.0,
+            raw?.opt("muted") == true,
+            if (speed.isFinite() && speed > 0) Math.min(3.0, Math.max(0.25, speed)) else 1.0,
+        )
+    }
+
+    /** `readTmdbApiKey` (the stored part): the person's own TMDB key; empty when unset or only the masked placeholder. */
+    fun tmdbApiKey(): String = store.get(key(TMDB_API_KEY)).orEmpty().trim().let { if (it == "********") "" else it }
 }
