@@ -201,3 +201,20 @@ class PlexAuthService(
         fail(if (pinRejected || target.protected) "Enter the PIN for this profile." else "Could not switch to that Plex Home profile.")
     }
 }
+
+/**
+ * `POST /servers` of plexDirect.ts: choose which saved servers are on. Unknown ids are dropped, an empty list means all
+ * of them, and the primary server key follows the first enabled one. Answers like `GET /servers`. Not routed while the
+ * WebView owns these keys; [onChanged] is where the caller empties its caches (the JS clears its GET cache here).
+ */
+class ServerSelection(private val store: KeyValueWriter, private val onChanged: () -> Unit = {}) {
+    fun save(body: JSONObject): JSONObject {
+        val state = MirroredPlexState(store)
+        val saved = state.allServers()
+        val ids = (body.optJSONArray("enabledIds")?.let { a -> (0 until a.length()).map { Js.str(a.opt(it)) } } ?: emptyList())
+            .filter { id -> saved.any { it.id == id } }
+        onChanged()
+        ServerStore(store).write(saved, ids)
+        return AccountService(state, { _, _, _ -> null }, { "" }, { "" }, { "" }).servers()
+    }
+}
