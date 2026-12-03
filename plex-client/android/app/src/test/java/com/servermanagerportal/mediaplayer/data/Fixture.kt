@@ -98,12 +98,17 @@ class FillFixture(name: String) {
     /** The whole `result`, for recordings whose result is an object. */
     val result: JSONObject? = json.optJSONObject("result")
     val many: Boolean = json.getBoolean("many")
+    /** When the JS ran (epoch ms), for time-dependent rules. */
+    val at: Long = json.optLong("at", 0L)
     val seasonPoster: Boolean = json.getBoolean("seasonPoster")
     val server: PlexServer = json.getJSONObject("server").let {
         PlexServer(it.getString("id"), it.getString("name"), it.getString("uri"), "TOKEN", if (it.isNull("local")) null else it.getBoolean("local"))
     }
     private val recorded: Map<String, String> = json.getJSONArray("requests").let { a ->
         (0 until a.length()).associate { a.getJSONObject(it).getString("url") to a.getJSONObject(it).getString("body") }
+    }
+    private val statuses: Map<String, Int> = json.getJSONArray("requests").let { a ->
+        (0 until a.length()).associate { a.getJSONObject(it).getString("url") to a.getJSONObject(it).optInt("status", 200) }
     }
     val asked = java.util.concurrent.ConcurrentLinkedQueue<String>()
 
@@ -113,6 +118,8 @@ class FillFixture(name: String) {
     }
     private val transport = PlexTransport { url, _, _ ->
         asked.add(url)
+        val status = statuses[url] ?: 404
+        if (status >= 400) throw PlexHttpException(status, "recorded status $status: $url")
         recorded[url] ?: throw PlexHttpException(404, "not recorded: $url")
     }
     val filler = HomeHubFiller(PlexClient(state, transport), server, many, seasonPoster) { it }

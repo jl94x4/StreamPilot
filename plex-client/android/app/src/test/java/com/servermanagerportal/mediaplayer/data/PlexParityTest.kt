@@ -50,6 +50,20 @@ class PlexParityTest {
         check("Kotlin skipped requests the JS made", f.unasked().takeIf { it.isNotEmpty() }?.joinToString())
     }
 
+    @Test fun homeFastPass() {
+        HomeLoader.clearCaches()
+        ContinueWatching.clearCaches()
+        val f = FillFixture("home")
+        val expected = f.result!!
+        val loader = HomeLoader(f.client, f.server, f.many, HomeSettings(continueWatchingSeasonPoster = f.seasonPoster), now = { f.at }, shuffler = { it })
+        val actual = loader.load(full = false)
+        check("loadServerHome hubs differ from the JS client", Fixture.same(org.json.JSONArray(actual.hubs), expected.getJSONArray("hubs")))
+        check("loadServerHome onDeck differs from the JS client", Fixture.same(org.json.JSONArray(actual.onDeck), expected.getJSONArray("onDeck")))
+        check("loadServerHome sections differ from the JS client", Fixture.same(org.json.JSONArray(actual.sections), expected.getJSONArray("sections")))
+        org.junit.Assert.assertEquals(expected.getBoolean("partial"), actual.partial)
+        check("Kotlin skipped requests the JS made", f.unasked().takeIf { it.isNotEmpty() }?.joinToString())
+    }
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)
