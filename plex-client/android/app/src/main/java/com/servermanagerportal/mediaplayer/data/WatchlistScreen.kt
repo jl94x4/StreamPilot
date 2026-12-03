@@ -1,0 +1,25 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * What a native Watchlist screen needs, from native data only: the cards (artwork, captions, progress, tick) built from
+ * the Watchlist items and the user's settings (watched-tick corner, new-season notice). The web page's items and
+ * measuring are not involved.
+ */
+class WatchlistScreen(
+    private val watchlist: () -> JSONObject,
+    private val settings: () -> JSONObject,
+    private val now: () -> Long = { System.currentTimeMillis() },
+) {
+    /** `{count, cards: [...]}`; an empty Watchlist is `count` 0 (the screen then shows its empty state). */
+    fun load(): JSONObject {
+        val items = Js.list(watchlist().opt("items"))
+        val s = settings()
+        val cards = BrowseCards.cards(items, square = false,
+            captions = BrowseCards.watchlistCaptions(s.optBoolean("showNewSeasonBadge", false), now()),
+            tickPosition = Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
+        return JSONObject().put("count", cards.length()).put("cards", cards)
+    }
+}

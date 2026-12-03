@@ -63,6 +63,23 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
+    /** {} -> {json: "{count, cards}"}: the native Watchlist screen's cards, from Plex and the native settings only. */
+    @PluginMethod
+    fun watchlistCards(call: PluginCall) {
+        Thread {
+            try {
+                val state = MirroredPlexState(CapacitorPrefs(context))
+                val transport = HttpUrlTransport()
+                val activity = com.servermanagerportal.mediaplayer.data.ActivityPages(PlexClient(state, transport), state, transport,
+                    accountToken = { state.sessionToken().ifEmpty { state.ownerToken() } })
+                val settings = NativeSettings(CapacitorPrefs(context))
+                call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.WatchlistScreen(activity::watchlist, settings::player).load().toString()))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "watchlist failed")
+            }
+        }.start()
+    }
+
     /**
      * {path, method?, query?, body?, groups?: string[], searchExcluded?: string[]} -> {handled:true, json} when Kotlin
      * owns the route, {handled:false} when the caller should use its own client (route not ported, or its group is off).
