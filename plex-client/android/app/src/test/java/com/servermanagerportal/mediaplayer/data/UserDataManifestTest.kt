@@ -23,4 +23,21 @@ class UserDataManifestTest {
         assertEquals("unknown", UserDataManifest.classify("something-new"))
         assertEquals("smp.export.v1.portal-media-player-settings", UserDataManifest.exportKey("portal-media-player-settings"))
     }
+
+    @Test fun nothingIsLeftToReview() {
+        assertTrue(UserDataManifest.REVIEW.isEmpty())
+        assertEquals("migrate", UserDataManifest.classify("portal-media-player-local-playback"))
+        assertEquals("drop", UserDataManifest.classify("smp-ss-place-v1"))
+        assertEquals("migrate", UserDataManifest.classify("plexClient.tmdbApiKey"))
+        assertEquals("drop", UserDataManifest.classify("smp-app-logs-v1"))
+    }
+
+    /** The exporter in the web layer and this manifest must list the same keys (the file is outside the Android module). */
+    @Test fun theWebExporterListsTheSameMigrateKeys() {
+        val file = listOf("../../client/plex-client/userDataExport.ts", "../../../client/plex-client/userDataExport.ts", "client/plex-client/userDataExport.ts")
+            .map { java.io.File(it) }.firstOrNull { it.exists() } ?: return
+        val body = file.readText().substringAfter("MIGRATE_KEYS = [").substringBefore("] as const")
+        val web = Regex("'([^']+)'").findAll(body).map { it.groupValues[1] }.toList()
+        assertEquals(UserDataManifest.MIGRATE, web)
+    }
 }

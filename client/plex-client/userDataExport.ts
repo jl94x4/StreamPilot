@@ -25,6 +25,8 @@ export const MIGRATE_KEYS = [
     'discoverUiLocale',
     'portal-last-seen-version',
     'portal.companion.watchlist.v1',
+    'portal-media-player-local-playback',
+    'plexClient.tmdbApiKey',
 ] as const;
 
 type PreferencesPlugin = (typeof import('@capacitor/preferences'))['Preferences'];

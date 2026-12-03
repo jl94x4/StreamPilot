@@ -29,16 +29,14 @@ object UserDataManifest {
         "discoverUiLocale",
         "portal-last-seen-version",
         "portal.companion.watchlist.v1",
+        // Volume, mute and speed of the in-page player: a user choice (small), so it is carried over.
+        "portal-media-player-local-playback",
+        // The person's own TMDB key (optional metadata source): found by scanning the code for storage keys on 3 Dec.
+        "plexClient.tmdbApiKey",
     )
 
-    /** Not yet classified: check what each holds before the exporter ships. */
-    val REVIEW = listOf(
-        "portal-media-player-local-playback",
-        "portal-media-player-library-home-v1",
-        "portal-media-player-library-state-v2",
-        "smp-ss-place-v1",
-        "portal.home.nowPlayingCompanion.v1",
-    )
+    /** Keys still to classify before the exporter ships: none (all five were checked on 3 Dec, see [DROP]). */
+    val REVIEW = emptyList<String>()
 
     /** Rebuilt from Plex on demand: dropped. */
     val DROP = listOf(
@@ -59,6 +57,17 @@ object UserDataManifest {
         "portal-media-player-search-query",
         "portal-media-player-nav-expanded",
         "portal-media-player-mini-width",
+        // Checked 3 Dec: saved copy of library home rows (a cache, expires in 3 days); library browse state is written to
+        // sessionStorage (gone on close); the screensaver place is a 24 h weather lookup cache; the now-playing companion
+        // switch is a Portal home-screen setting (per-subject keys), not player data.
+        "portal-media-player-library-home-v1",
+        "portal-media-player-library-state-v2",
+        "smp-ss-place-v1",
+        "portal.home.nowPlayingCompanion.v1",
+        // Found by the 3 Dec scan: measured logo insets (rebuilt), the in-app log buffer, the 30 min weather cache.
+        "smp-logo-insets-v1",
+        "smp-app-logs-v1",
+        "smp-ss-weather-v1",
     )
 
     /** Preference file the exporter writes into, next to the auth mirror, so native reads it with [CapacitorPrefs]. */
