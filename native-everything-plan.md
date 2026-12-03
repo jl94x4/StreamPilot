@@ -51,7 +51,7 @@ Status: ☐ not started · ◐ partly · ✔ done. Phone / TV columns are about 
 ### Phase 0 — Foundations and audit
 | # | Task | State |
 |---|---|---|
-| 0.1 | Full audit of every reachable screen and dialog, phone and TV (what is web, what is native, what depends on web data). Result: "Audit findings" and "Screen inventory" below | ✔ (2 Dec; TV rows are from code, not yet walked on a TV emulator) |
+| 0.1 | Full audit of every reachable screen and dialog, phone and TV (what is web, what is native, what depends on web data). Result: "Audit findings" and "Screen inventory" below | ✔ (2 Dec). TV rows walked on the TV emulator for Home, Watchlist, Settings, movie / show / season / episode, library home and Browse (person is web on TV); search, studio, collection, playlist, hub view-more, dialogs and screensaver are still from the code |
 | 0.2 | Add Kotlin to the Android module; unit-test setup for the data layer (JVM tests, no emulator needed) | ✔ (2 Dec: Kotlin 2.2.0, jvmTarget 17, `data/PlexImages.kt` + JVM test; also repaired the stale `PlayerKeyHandlerTest` fake so the whole suite runs) |
 | 0.3 | Decide how native reads today's JS-held state during the transition (plugin bridge) and how it is retired | ☐ |
 | 0.4 | Migration plan for existing user data (localStorage settings / memory / auth) into native storage; test with a real upgraded install before any WebView removal | ☐ |
@@ -60,19 +60,37 @@ Status: ☐ not started · ◐ partly · ✔ done. Phone / TV columns are about 
 Plex sign-in (PIN), Plex Home profile switch, server list and connection choice (LAN / relay / plex.direct), Portal URL, first-run setup, boot flow. `NativeAuthView` and the boot splash already exist; the logic behind them is still web. State: ◐
 
 ### Phase 2 — Plex client in Kotlin (replaces `plexDirect.ts`)
-Port by endpoint family, each with recorded-response parity checks against the JS client: libraries and sections, hubs and home rows, metadata and children, search, images, watchlist, ratings, collections, playlists, mark watched / unwatched, timeline, play queue. State: ☐
+State: ◐ (started 2 Dec; libraries, servers, item mapper and the first layers of Home done and verified)
 
+`plexDirect.ts` is a Portal-API emulator (`handlePlayer`, about 55 `/api/media-player/*` routes over Plex). The Kotlin `PlexClient` exposes the same routes with the same JSON, so native screens and the JS fallback read identical data. Code lives in `plex-client/android/app/src/main/java/com/servermanagerportal/mediaplayer/data/`, tests in the matching `src/test` folder (JVM, no emulator).
 
-Note: `plexDirect.ts` is a Portal-API emulator (`handlePlayer`, about 55 `/api/media-player/*` routes over Plex). The Kotlin `PlexClient` exposes the same routes with the same JSON, so native screens and the JS fallback read identical data. Port order: plumbing, libraries, home / hubs, library browse, item + children, search, person / studio / collection, then writes (watched, rate, timeline, playlists, collections), then Live TV.
+**Rule: a route is done only when a recording of the real JS client matches the Kotlin output** (`scripts/parity/`, `PlexParityTest`). Hand-written unit tests cover what a recording cannot (shuffles, clocks, rare quirks).
 
-Progress (2 Dec): plumbing + `/libraries` done in `data/` (`PlexServer`, `PlexHeaders`, `PlexQuery`, `PlexRequests.guardSectionAll`, `PlexTransport`, `PlexClient.pms` / `libraries` / `mapSections`, `PlexImages`), 11 JVM tests. Also done: `Js` (JS number / string coercion rules) and `PlexMapping` (stamped art / thumb paths, hero backdrop, clear logo, cover art, external ids, ratings, Common Sense Media), 8 more tests. Also done: `PlexItemMapper` (`mapItem`, `mapStreams`, `mapMarkers`, `mapTheme`, `personThumb`, `mapList`, type normalisation) and `SubtitleLabel` (port of `lib/media-player/subtitleLabel.js`), 20 more tests. Not yet ported from the mapper area: provider enrichment (Common Sense Media / ratings from `metadata.provider.plex.tv`), `mapExtrasList`, `mapFirstCharacters`, `mapFilterFacet`. Also done: `/servers` (list, enable / disable) and `/servers/status` (identity probe, two tries, parallel), verified against recordings. Home port breakdown (`loadServerHome` 5178-5375 + `/home` 6809-6886 in `plexDirect.ts`, about 2,000 lines of helpers; port in layers, each with tests):
-  1. ✔ Hub identity and merge helpers (`HomeHubs`: continue / because / playlist / content / pinned tests, shell keys, `uniquifyHubs`, `mergeHomeHubs`, `dropRepeatTitles`, `mergeSameTitleHubs`, `mergeSameLabelHubs`). Shuffle is injectable so tests are deterministic.
-  2. ◐ Hub fetch and fill. Done (`HomeHubBuilder`): `hubsFrom`, `plexListPath`, `isRandomOrderSource`, `withPlexSortParam`, `collapseRecentShows`, `asRecentlyAddedItem`, `stampMappedHubSection` and the section-id helpers; `hubsFrom` is identical to the JS on a real `/hubs/promoted` recording (9 hubs incl. Continue Watching, On Deck, collections, music). Left: `fillPlexHomeHub`, `pinnedHubs`, `mapPool`, `loadCollapsedRecentlyAdded`, `topUpRecentShows`, `expandRecentSections`, `loadRecentFallbackHubs` (these page Plex and need a network-order replay).
-  3. ◐ Continue Watching (`asContinueWatchingItem` done for the no-refreshed-meta case, covered by the `hubsFrom` recording; left: `plexContinueWatchingItems`, `onDeckWeeks` / `withinOnDeckWeeks`, `stampShowLatestAired`, `refreshContinueEpisodeThumbs`).
-  4. ☐ Home settings it reads (`readHeroConfig`, home library picks, library nav order) from the native settings store, so Phase 4 (settings) has to land first or alongside.
-  5. ☐ Enrichment (`enrichThinRecentHubs`, `stampHeroRows`, `attachHeroCoverArt`, `attachBecauseYouWatched`, `hydrateHubsBrandMeta`): these also feed the hero, so they follow the hero decision.
-  6. ☐ `loadServerHome` itself, the multi-server merge in `/home` (own server first, 1.5s / 4s grace for others, last-good rows kept), and the 45s cache.
-Parity caveat: shuffled rows and `Date.now()` caches cannot match a recording exactly; those pieces are tested with injected randomness and clocks, and the recording compares everything else.
+**Verified against real recordings (two-server account, TV emulator):**
+
+| Piece | Kotlin | Check |
+|---|---|---|
+| `GET /libraries` (multi-server keys, duplicate-title names) | `PlexClient.libraries`, `mapSections` | identical to JS |
+| `GET/POST /servers`, `GET /servers/status` | `PlexClient.servers`, `serversStatus`, `enabledOf` | identical to JS |
+| `mapItem` (movie, show, season, episode) | `PlexItemMapper` | identical to JS |
+| `hubsFrom` on `/hubs/promoted` (9 hubs: Continue Watching, On Deck, Recently Added, collections, music) | `HomeHubBuilder.hubsFrom` | identical to JS |
+
+**Ported with unit tests only (no recording yet):** plumbing (`PlexServer`, `PlexHeaders`, `PlexQuery` with URLSearchParams semantics, `PlexRequests.guardSectionAll` server-crash guard, `PlexTransport`, `plexErrorMessage`), `PlexImages` (image URLs, byte-identical), `Js` (JS `Number` / `String` rules), `PlexMapping` (art / thumb stamping, hero backdrop, clear logo, cover art, external ids, ratings, Common Sense Media), `SubtitleLabel`, `HomeHubs` (hub identity, dedupe, same-title / same-label merge), `HomeHubBuilder` helpers (`plexListPath`, random-order detection, `withPlexSortParam`, `collapseRecentShows`, `asRecentlyAddedItem`, `asContinueWatchingItem`, section stamping). 54 JVM tests in `data/` (counted 3 Dec), 8 of them real-data parity tests.
+
+**Home (`loadServerHome` 5178-5375 and `/home` 6809-6886, about 2,000 lines of helpers), by layer:**
+1. ✔ Hub identity and merge helpers (`HomeHubs`).
+2. ◐ Hub fetch and fill: `hubsFrom` and helpers done. Left: `fillPlexHomeHub`, `pinnedHubs`, `mapPool`, `loadCollapsedRecentlyAdded`, `topUpRecentShows`, `expandRecentSections`, `loadRecentFallbackHubs` (they page Plex, so they need a recording of the request sequence).
+3. ◐ Continue Watching: `asContinueWatchingItem` done. Left: `plexContinueWatchingItems`, `onDeckWeeks` / `withinOnDeckWeeks`, `stampShowLatestAired`, `refreshContinueEpisodeThumbs`.
+4. ☐ Home settings it reads (`readHeroConfig`, home library picks, library nav order): needs the native settings store (Phase 4) first or alongside.
+5. ☐ Enrichment (`enrichThinRecentHubs`, `stampHeroRows`, `attachHeroCoverArt`, `attachBecauseYouWatched`, `hydrateHubsBrandMeta`): also feeds the hero, so it follows the hero decision (the phone has no native hero; the TV billboard draws artwork only).
+6. ☐ `loadServerHome` itself, the multi-server merge in `/home` (own server first, 1.5 s / 4 s grace for others, last-good rows kept) and the 45 s cache.
+
+**Not started:** provider enrichment from `metadata.provider.plex.tv`, `mapExtrasList`, `mapFirstCharacters`, `mapFilterFacet`, library browse and filters, the full `/item` route (children, extras, on-deck), search, person / studio / collection, watchlist, history, insights, writes (watched, rate, timeline, playlists, collections), Live TV, server discovery from plex.tv.
+
+**Recorder tooling:** `window.__plexDirectRequest` and `__plexDirectInternals` (debug hook at the end of `plexDirect.ts`), `scripts/parity/{rec,recitem,rechubs}.sh`, `fixture.py` (masks hosts and ids, token is `TOKEN`). Fixtures hold real library titles: keep them out of any public push. Record only once Home has finished loading, or the JS global `mapServer` skews the result.
+
+**Parity caveats:** shuffled rows and `Date.now()` caches cannot match a recording exactly; they are tested with injected randomness and clocks. `/hubs/home` returns 404 on SubZero (the JS tolerates it; so does the Kotlin).
+
 ### Phase 3 — Portal client in Kotlin
 `/api/player/*` (home, hero, insights, settings sync, watchlist, playlists, search/popular), `/api/discovery/*` (facts, ratings, search, requests as used by the app), `/api/auth/*`. State: ☐
 
@@ -151,9 +169,9 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 | Video player | `MediaPlayerVideo` | N (`PlayerActivity`, payload from web) | N (same) | web builds the payload |
 | Now-playing chip, pull-to-refresh, long-press hint | `MediaPlayerNowPlayingChip`, `PlayerPullToRefresh` | W | - | web |
 
-## Next audit steps (before any logic moves)
+## Next audit steps
 
-- Walk each TV row on a TV emulator profile and correct the TV column where the code and the screen disagree.
+- Walk the TV rows not yet walked: search, studio, collection, playlist, hub view-more, dialogs, screensaver.
 - List every string the native views already carry vs. read from i18n (for the native string source).
 - Write the localStorage export format for settings and memory (0.4) from the key list in finding 5.
 
@@ -175,21 +193,21 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Progress log
 
-- 3 Dec 2026: Phase 2: Home layer 2 started: `HomeHubBuilder` (`hubsFrom` + helpers) identical to JS on real hub data; 6 unit tests. Recorder gained `rechubs.sh`; debug hook now exposes `pms`, `hubsFrom`, `readHeroConfig`, `enabledServers`. `/hubs/home` returns 404 on SubZero (JS already tolerates it).
-- 2 Dec 2026: Phase 2: Home layer 1 ported (`HomeHubs`, 8 tests); Home broken into 6 layers in the Phase 2 notes.
-- 2 Dec 2026: Phase 2: `/servers` and `/servers/status` ported; both identical to JS on recordings (`PlexClient.servers` / `serversStatus`, `enabledOf`). Recorder now also captures `enabledIds`.
-- 2 Dec 2026: rule added: plan updated in the same commit as every change.
-- 2 Dec 2026: Phase 2: parity recorder built; `/libraries` and `mapItem` verified identical to JS on real server data.
-- 2 Dec 2026: Phase 2: `mapItem` and subtitle labels ported (`PlexItemMapper`, `SubtitleLabel`).
-- 2 Dec 2026: Phase 2: pure mapping helpers ported (`Js`, `PlexMapping`).
-- 2 Dec 2026: Phase 2 started: Kotlin `PlexClient` plumbing and `/libraries` ported with tests. Clarified that on TV the native views are drawn over a web page that still lays out, feeds data and routes keys.
-- 2 Dec 2026: Phase 0.2 done: Kotlin in the module, first data-layer port (`PlexImages.imageUrl`, byte-identical to the JS, 4 tests), full unit suite green, debug APK builds. Direction set: TV first, pixel parity.
-- 2 Dec 2026: Phase 0.1b TV walk on `Television_1080p` (web layer hidden via CDP): Home, Watchlist, Settings, movie / show / season / episode Title pages, library home and Browse walked and the table corrected. Person is fully web on TV. Not yet walked (still from code): search, studio, collection, playlist, hub view-more, dialogs, screensaver.
-- 2 Dec 2026: Phase 0.1 audit done from the code (findings and screen inventory above). Main discoveries: TV is native views over web-laid-out pages; the native player and every native screen still take data from the web; auth keys are already mirrored to native prefs, all other user data is localStorage only.
+- 3 Dec 2026 (`0f51edfd`): Phase 2: Home layer 2 started: `HomeHubBuilder` (`hubsFrom` + helpers) identical to JS on real hub data; 6 unit tests. Recorder gained `rechubs.sh`; debug hook now exposes `pms`, `hubsFrom`, `readHeroConfig`, `enabledServers`. `/hubs/home` returns 404 on SubZero (JS already tolerates it).
+- 2 Dec 2026 (`7bbae404`): Phase 2: Home layer 1 ported (`HomeHubs`, 8 tests); Home broken into 6 layers in the Phase 2 notes.
+- 2 Dec 2026 (`2f6d8863`): Phase 2: `/servers` and `/servers/status` ported; both identical to JS on recordings (`PlexClient.servers` / `serversStatus`, `enabledOf`). Recorder now also captures `enabledIds`.
+- 2 Dec 2026 (`2c331050`): rule added: plan updated in the same commit as every change.
+- 2 Dec 2026 (`8be26b51`, `615a5d4b`): Phase 2: parity recorder built; `/libraries` and `mapItem` verified identical to JS on real server data.
+- 2 Dec 2026 (`4dc1eafd`): Phase 2: `mapItem` and subtitle labels ported (`PlexItemMapper`, `SubtitleLabel`).
+- 2 Dec 2026 (`bad1bfa0`): Phase 2: pure mapping helpers ported (`Js`, `PlexMapping`).
+- 2 Dec 2026 (`ccdda8bc`): Phase 2 started: Kotlin `PlexClient` plumbing and `/libraries` ported with tests. Clarified that on TV the native views are drawn over a web page that still lays out, feeds data and routes keys.
+- 2 Dec 2026 (`275a0e81`): Phase 0.2 done: Kotlin in the module, first data-layer port (`PlexImages.imageUrl`, byte-identical to the JS, 4 tests), full unit suite green, debug APK builds. Direction set: TV first, pixel parity.
+- 2 Dec 2026 (`c2dde66b`): Phase 0.1b TV walk on `Television_1080p` (web layer hidden via CDP): Home, Watchlist, Settings, movie / show / season / episode Title pages, library home and Browse walked and the table corrected. Person is fully web on TV. Not yet walked (still from code): search, studio, collection, playlist, hub view-more, dialogs, screensaver.
+- 2 Dec 2026 (`67a46e00`): Phase 0.1 audit done from the code (findings and screen inventory above). Main discoveries: TV is native views over web-laid-out pages; the native player and every native screen still take data from the web; auth keys are already mirrored to native prefs, all other user data is localStorage only.
 - 2 Dec 2026: plan created. Starting point recorded above. Phone Title page: built from item data, web page inert, default on (`7e78d2e5`, `253a1d52`).
 
 ## Next three steps (proposed)
 
-1. Phase 0.1b: walk the TV rows on a TV emulator and fix the inventory's TV column.
-2. Phase 0.4: write the user-data export / import design (keys in audit finding 5) before any logic moves.
-3. Start Phase 2 with the Plex client for the endpoints the Title page and Home need most, with parity checks.
+1. Finish Home layers 2 and 3: record the request sequence the JS makes while filling rows and paging Recently Added, then port `fillPlexHomeHub`, `pinnedHubs`, the recently-added paging and the rest of Continue Watching.
+2. Phase 0.3 and 0.4: decide how the Kotlin client reads the JS-held server list and tokens during the transition, and write the localStorage export / import design. Both block wiring the Kotlin client into any screen.
+3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.
