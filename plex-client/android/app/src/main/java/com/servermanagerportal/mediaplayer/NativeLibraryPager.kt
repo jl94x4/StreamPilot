@@ -19,7 +19,7 @@ import org.json.JSONObject
 object NativeLibraryPager {
     /** `queryJson` is the library's browse state (sort, filters, switches, media) the page sent; [start] / [size] name the window. Returns the [LibraryScreen.page] JSON, or null on a failure. */
     @JvmStatic
-    fun fetch(context: Context, libraryKey: String, queryJson: String, stringsJson: String, start: Int, size: Int): String? = try {
+    fun fetch(context: Context, libraryKey: String, queryJson: String, stringsJson: String, start: Int, size: Int, letter: String = ""): String? = try {
         val state = MirroredPlexState(CapacitorPrefs(context))
         val browse = LibraryBrowse(PlexClient(state, HttpUrlTransport()), state)
         val strings = JSONObject(stringsJson.ifEmpty { "{}" })
@@ -32,6 +32,7 @@ object NativeLibraryPager {
         query["start"] = start.toString()
         query["size"] = size.toString()
         query.remove("letter") // a letter jump is the first window only; paging continues from where it landed
+        if (letter.isNotEmpty()) query["letter"] = letter
         screen.page(libraryKey, query).toString()
     } catch (_: Exception) {
         null

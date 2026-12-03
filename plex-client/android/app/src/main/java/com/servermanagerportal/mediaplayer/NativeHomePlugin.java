@@ -1638,8 +1638,8 @@ public class NativeHomePlugin extends Plugin {
             }
         });
         final Activity pagerActivity = activity;
-        browse.setPagerSource((libraryKey, queryJson, stringsJson, start, size) ->
-            NativeLibraryPager.fetch(pagerActivity.getApplicationContext(), libraryKey, queryJson, stringsJson, start, size));
+        browse.setPagerSource((libraryKey, queryJson, stringsJson, start, size, letter) ->
+            NativeLibraryPager.fetch(pagerActivity.getApplicationContext(), libraryKey, queryJson, stringsJson, start, size, letter));
         view.attachBrowse(browse);
         return browse;
     }

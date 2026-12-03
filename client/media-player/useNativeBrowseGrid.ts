@@ -102,6 +102,21 @@ export const setNativeBrowseJumpKey = (key: string) => {
     jumpFocusKey = key;
 };
 
+/** The page's A-Z bar as the numbers the native bar draws from (layout units), or null when there is none (not sorted by Title). */
+const measureAlpha = () => {
+    const btns = Array.from(document.querySelectorAll<HTMLElement>('[data-tv-alpha="1"] [data-tv-alpha-btn]')).filter((el) => el.getClientRects().length > 0);
+    if (btns.length < 3) return null;
+    const r0 = btns[0].getBoundingClientRect();
+    const r1 = btns[1].getBoundingClientRect();
+    const f = (n: number) => Math.round(n * 100) / 100;
+    const size = Number.parseFloat(getComputedStyle(btns[0]).fontSize) || 18;
+    const zoom = Number.parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    return {
+        cx: f(r0.left + r0.width / 2), top: f(r0.top), pitch: f(r1.top - r0.top), w: f(r0.width), h: f(r0.height), size: f(size * zoom),
+        letters: btns.map((el) => ({ key: el.dataset.alphaKey === '__all' ? '' : String(el.dataset.alphaKey || ''), title: (el.textContent || '').trim() })),
+    };
+};
+
 // Instances that currently have the native grid up: a page's delayed clean-up must not undo a newer one's set-up.
 const drawing = new Set<object>();
 
@@ -209,6 +224,7 @@ export const useNativeBrowseGrid = ({
         }
         const clearDom = () => {
             delete document.documentElement.dataset.nativeBrowse;
+        delete document.documentElement.dataset.nativeAlpha;
             moveHeader(0);
         };
         if (!showing) {
@@ -314,15 +330,21 @@ export const useNativeBrowseGrid = ({
                 if (gen2 !== drawGenRef.current) return;
                 if (data && data.cards.length === items.length && items.length > 0) {
                     (data.items || []).forEach((row) => pagedItemsRef.current.set(String((row as { ratingKey?: string }).ratingKey || ''), row as unknown as PlayerItem));
+                    // The A-Z bar (sort by Title): measured off the page's own bar, then drawn and run by the native grid; the web one is hidden.
+                    const alpha = measureAlpha();
+                    if (alpha) document.documentElement.dataset.nativeAlpha = '1';
+                    else delete document.documentElement.dataset.nativeAlpha;
                     const payload = JSON.stringify({
                         items: data.cards,
                         layout: measured.layout,
                         pager: { ...win.pager, offset: data.offset, total: data.total },
+                        ...(alpha ? { alpha } : {}),
                     });
                     draw(payload, measured.vw);
                     pagerCbRef.current?.(true);
                 } else {
                     pagerCbRef.current?.(false);
+                    delete document.documentElement.dataset.nativeAlpha;
                     draw(jsJson(), measured.vw); // Kotlin has no answer (or a different list): the page's own build and paging
                 }
             });
@@ -383,6 +405,7 @@ export const useNativeBrowseGrid = ({
         drawing.delete(tokenRef.current);
         if (drawing.size > 0) return; // another page (the one underneath) draws the grid now: leave it up
         delete document.documentElement.dataset.nativeBrowse;
+        delete document.documentElement.dataset.nativeAlpha;
         moveHeader(0);
         void nativeHomeHide(OWNER).then((hidden) => {
             if (hidden && drawing.size === 0) setNativeHomeStageClear(false);

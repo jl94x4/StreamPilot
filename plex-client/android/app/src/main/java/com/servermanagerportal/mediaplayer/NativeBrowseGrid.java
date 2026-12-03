@@ -66,7 +66,7 @@ final class NativeBrowseGrid extends FrameLayout {
 
     /** Where the grid gets its next window from (the Kotlin Plex client); runs on a background thread. Returns the page JSON or null. */
     interface PagerSource {
-        String fetch(String libraryKey, String queryJson, String stringsJson, int start, int size);
+        String fetch(String libraryKey, String queryJson, String stringsJson, int start, int size, String letter);
     }
 
     private PagerSource pagerSource;
@@ -88,6 +88,62 @@ final class NativeBrowseGrid extends FrameLayout {
         return pagerSource != null && !pagerKey.isEmpty();
     }
 
+    private AlphaView alpha;
+    private String alphaLetter = "";
+
+    /** The A-Z bar's letter jump: the first window from that letter (key "" = All), replacing the list; the grid puts the remote on the first title of that letter. */
+    private void jumpLetter(String key) {
+        if (!paging() || pagerBusy) return;
+        final String letterKey = key.equals(alphaLetter) ? "" : key; // the same letter again = back to All, as on the page
+        final int gen = ++pagerGen;
+        final String lib = pagerKey, query = pagerQuery, strings = pagerStrings;
+        final int size = 80;
+        pagerBusy = true;
+        new Thread(() -> {
+            String answer = null;
+            try {
+                answer = pagerSource.fetch(lib, query, strings, 0, size, letterKey);
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:jump " + ignored.getClass().getSimpleName()); }
+            final String json = answer;
+            handler.post(() -> {
+                pagerBusy = false;
+                if (json == null || gen != pagerGen) return;
+                try {
+                    JSONObject root = new JSONObject(json);
+                    List<Item> batch = parseItems(new JSONObject().put("items", root.optJSONArray("cards")));
+                    if (batch.isEmpty()) return;
+                    pagerOffset = Math.max(0, root.optInt("offset", 0));
+                    pagerTotal = Math.max(batch.size(), root.optInt("total", batch.size()));
+                    alphaLetter = letterKey;
+                    int target = 0;
+                    if (!letterKey.isEmpty() && alpha != null) {
+                        String want = alpha.titleOf(letterKey);
+                        for (int i = 0; i < batch.size(); i++) {
+                            if (want.equals(com.servermanagerportal.mediaplayer.data.LibraryLetters.INSTANCE.letterOf(batch.get(i).title))) { target = i; break; }
+                        }
+                    }
+                    idx = target;
+                    idxKey = batch.get(target).key;
+                    lastScrollY = -1f;
+                    rv.stopScroll();
+                    lm.scrollToPositionWithOffset(0, 0);
+                    apply(batch, true);
+                    JSONArray raw = root.optJSONArray("items");
+                    if (raw != null) listener.onWindow(raw.toString());
+                    if (alpha != null) alpha.mark(alpha.titleOf(letterKey.isEmpty() ? "" : letterKey));
+                    handler.post(() -> focusIndex(idx, true));
+                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:jumpApply " + ignored.getClass().getSimpleName()); }
+            });
+        }, "native-grid-letter").start();
+    }
+
+    /** Right from the last column: the A-Z bar, on the letter of this title (the grid keeps its place). */
+    private boolean enterAlpha(Item at) {
+        if (alpha == null || !alpha.shown()) return false;
+        alpha.focusLetter(com.servermanagerportal.mediaplayer.data.LibraryLetters.INSTANCE.letterOf(at.title));
+        return true;
+    }
+
     /** The focused card is near an end of what is loaded: fetch the next (or previous) window and add it, no page involved. */
     private void maybePage(int at) {
         if (!paging() || pagerBusy || items.isEmpty()) return;
@@ -103,7 +159,7 @@ final class NativeBrowseGrid extends FrameLayout {
         new Thread(() -> {
             String answer = null;
             try {
-                answer = pagerSource.fetch(key, query, strings, start, size);
+                answer = pagerSource.fetch(key, query, strings, start, size, "");
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:pager " + ignored.getClass().getSimpleName()); }
             final String json = answer;
             handler.post(() -> {
@@ -200,6 +256,7 @@ final class NativeBrowseGrid extends FrameLayout {
     private List<Item> items = new ArrayList<>();
     private Layout layout = new Layout();
     private float k = 1f; // page layout px -> screen px
+    private float parent0() { View p = (View) getParent(); return p != null ? p.getWidth() : 0; }
     private int idx;
     private String idxKey = "";
     private long lastActivityAt;
@@ -253,9 +310,136 @@ final class NativeBrowseGrid extends FrameLayout {
         statusView = new StatusView(context);
         statusView.setVisibility(GONE);
         addView(statusView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        alpha = new AlphaView(context);
+        alpha.setVisibility(GONE);
+        addView(alpha, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         skeletonView = new SkeletonView(context);
         skeletonView.setVisibility(GONE);
         addView(skeletonView, 1, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** The A-Z bar (sort by Title): All, #, A-Z down the right edge. One focusable view; the focused letter is a white pill. */
+    private final class AlphaView extends View {
+        private final List<String> keys = new ArrayList<>();
+        private final List<String> titles = new ArrayList<>();
+        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.text.TextPaint text = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF pill = new android.graphics.RectF();
+        private float cx, top, pitch, bw, bh, size, kk = 1f;
+        private int cur = -1;
+        private String marked = "";
+
+        AlphaView(Context context) {
+            super(context);
+            setFocusable(true);
+            setFocusableInTouchMode(false);
+            setDefaultFocusHighlightEnabled(false);
+            text.setTypeface(face);
+            text.setTextAlign(android.graphics.Paint.Align.CENTER);
+        }
+
+        boolean shown() {
+            return getVisibility() == VISIBLE && !keys.isEmpty();
+        }
+
+        void bind(JSONObject a, float scale) {
+            keys.clear();
+            titles.clear();
+            if (a == null) {
+                setVisibility(GONE);
+                return;
+            }
+            kk = scale > 0 ? scale : kk;
+            cx = (float) a.optDouble("cx", 0);
+            top = (float) a.optDouble("top", 0);
+            pitch = (float) a.optDouble("pitch", 18);
+            bw = (float) a.optDouble("w", 19);
+            bh = (float) a.optDouble("h", 13.5);
+            size = (float) a.optDouble("size", 9);
+            JSONArray rows = a.optJSONArray("letters");
+            if (rows != null) {
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONObject r = rows.optJSONObject(i);
+                    if (r == null) continue;
+                    keys.add(r.optString("key"));
+                    titles.add(r.optString("title"));
+                }
+            }
+            setVisibility(keys.isEmpty() ? GONE : VISIBLE);
+            if (cur >= keys.size()) cur = keys.size() - 1;
+            invalidate();
+        }
+
+        /** The bar's title ("A", "#", "All") for a key; "" key = All. */
+        String titleOf(String key) {
+            if (key.isEmpty()) return "";
+            int i = keys.indexOf(key);
+            return i >= 0 ? titles.get(i).toUpperCase() : key.toUpperCase();
+        }
+
+        void mark(String title) {
+            marked = title == null ? "" : title;
+        }
+
+        void focusLetter(String title) {
+            int at = -1;
+            for (int i = 1; i < titles.size(); i++) if (titles.get(i).equalsIgnoreCase(title)) { at = i; break; }
+            cur = at >= 0 ? at : Math.min(1, keys.size() - 1);
+            requestFocus();
+            invalidate();
+        }
+
+        @Override
+        protected void onFocusChanged(boolean gained, int direction, android.graphics.Rect previously) {
+            super.onFocusChanged(gained, direction, previously);
+            invalidate();
+        }
+
+        boolean handleKey(KeyEvent event) {
+            int code = event.getKeyCode();
+            boolean confirm = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_BUTTON_A;
+            boolean up = code == KeyEvent.KEYCODE_DPAD_UP, down = code == KeyEvent.KEYCODE_DPAD_DOWN;
+            boolean left = code == KeyEvent.KEYCODE_DPAD_LEFT, right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
+            if (!(confirm || up || down || left || right)) return false;
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+            if (event.getEventTime() - lastActivityAt > 250) {
+                lastActivityAt = event.getEventTime();
+                listener.onActivity();
+            }
+            if (right) return true;
+            if (left) {
+                focusIndex(Math.min(idx, items.size() - 1), true);
+                return true;
+            }
+            if (confirm) {
+                if (event.getRepeatCount() == 0 && cur >= 0 && cur < keys.size()) jumpLetter(cur == 0 ? "" : keys.get(cur));
+                return true;
+            }
+            cur = Math.max(0, Math.min(keys.size() - 1, cur + (down ? 1 : -1)));
+            invalidate();
+            return true;
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (keys.isEmpty()) return;
+            float sz = size * kk;
+            text.setTextSize(sz);
+            boolean focused = hasFocus();
+            for (int i = 0; i < titles.size(); i++) {
+                float mid = (top + i * pitch + bh / 2f) * kk;
+                boolean on = focused && i == cur;
+                if (on) {
+                    float w = bw * kk * 1.08f, h = bh * kk * 1.08f;
+                    pill.set(cx * kk - w / 2f, mid - h / 2f, cx * kk + w / 2f, mid + h / 2f);
+                    fill.setColor(Color.WHITE);
+                    canvas.drawRoundRect(pill, 3.6f * kk, 3.6f * kk, fill);
+                }
+                text.setColor(on ? Color.rgb(24, 24, 27) : Color.rgb(244, 244, 245));
+                canvas.drawText(titles.get(i), cx * kk, mid - (text.descent() + text.ascent()) / 2f, text);
+            }
+        }
     }
 
     private final SkeletonView skeletonView;
@@ -635,6 +819,7 @@ final class NativeBrowseGrid extends FrameLayout {
             titleView.bind(root.optJSONObject("title"));
             statusView.bind(root.optJSONObject("status"));
             skeletonView.bind(root.optJSONObject("skeleton"));
+            { JSONObject a = root.optJSONObject("alpha"); if (a == null) { if (alpha != null) alpha.bind(null, k); } else if (alpha != null) { alpha.bind(a, parent0() > 0 && vw > 0 ? parent0() / vw : k); } }
             hasExtras = root.optJSONObject("title") != null || root.optJSONObject("status") != null || root.optJSONObject("skeleton") != null;
             View parent = (View) getParent();
             if (parent != null && vw > 0 && parent.getWidth() > 0) k = parent.getWidth() / vw;
@@ -901,6 +1086,7 @@ final class NativeBrowseGrid extends FrameLayout {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (inputBlocked) return false;
+        if (getVisibility() == VISIBLE && alpha != null && alpha.hasFocus() && alpha.handleKey(event)) return true;
         if (getVisibility() == VISIBLE && findFocus() != null && handleKey(event)) return true;
         return super.dispatchKeyEvent(event);
     }
@@ -952,7 +1138,7 @@ final class NativeBrowseGrid extends FrameLayout {
         }
         if (right) {
             if (at % cols == cols - 1 || at == items.size() - 1) {
-                if (!repeat) listener.onHandoff("right", items.get(at).key);
+                if (!repeat && !enterAlpha(items.get(at))) listener.onHandoff("right", items.get(at).key);
                 return true;
             }
             focusIndex(at + 1, repeat);
@@ -1260,6 +1446,7 @@ final class NativeBrowseGrid extends FrameLayout {
                     idxKey = data.key;
                     listener.onFocus(data.key, at);
                     maybePage(at);
+                    if (alpha != null && alpha.shown()) alpha.mark(com.servermanagerportal.mediaplayer.data.LibraryLetters.INSTANCE.letterOf(data.title));
                 }
             }
         }
