@@ -23,6 +23,8 @@ class ActivityPages(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
+        private val watchlistMemo = Memo()
+        fun clearWatchlist() = watchlistMemo.clear()
         const val HISTORY_PER_SECTION = 60
         const val HISTORY_MAX = 240
         const val INSIGHTS_PAGE = 80
@@ -145,9 +147,14 @@ class ActivityPages(
         return out
     }
 
+    /** The Watchlist, kept 45 s and shared (see [Memo]); a Watchlist or watched write empties it ([clearWatchlist]). */
     fun watchlist(): JSONObject {
         val token = accountToken().trim()
         if (token.isEmpty()) return JSONObject().put("items", JSONArray())
+        return watchlistMemo.get(token + "|" + state.enabledServers().joinToString(",") { it.id }) { buildWatchlist(token) }
+    }
+
+    private fun buildWatchlist(token: String): JSONObject {
         val data = discover("$DISCOVER_BASE/library/sections/watchlist/all?includeGuids=1&X-Plex-Container-Size=100", token)
         val rows = Js.list(PlexClient.containerOf(data).opt("Metadata"))
         val servers = state.enabledServers()
