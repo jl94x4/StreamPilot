@@ -6,7 +6,7 @@ import java.net.URLDecoder
 /**
  * Maps media-player API requests onto the Kotlin services, so the web layer (while it exists) and later the native
  * screens read the same answers. [handle] returns null for a route the Kotlin side does not own (the caller then falls
- * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (server changes and discovery, settings, backdrop).
+ * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (server changes, settings).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
  * livetv, writes, manage, play, account (me, saved servers, server status), discovery (Portal find / service logos). `all` turns every group on.
@@ -37,6 +37,7 @@ class PlexRoutes(
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
     private val people by lazy { PersonProfiles(transport, state::clientId, tokens.session) }
     private val portalClient by lazy { PortalClient(tokens.portal, tokens.session, transport) }
+    private val backdrops by lazy { LiveBackdrop(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }, portalClient) }
     private val account by lazy { AccountService(state, transport, tokens.session, tokens.owner, tokens.homeUser) }
 
     /** The plugin builds a router per call, so the 45 s cache has to outlive it. */
@@ -150,6 +151,7 @@ class PlexRoutes(
                 get && seg.getOrNull(1) == "sources" -> return live.sources()
                 get && seg.getOrNull(1) == "guide" -> return live.guide(q)
                 get && seg.getOrNull(1) == "onnow" -> return live.onNow(q)
+                get && seg.getOrNull(1) == "backdrop" -> return backdrops.backdrop(q)
                 m == "POST" && seg.getOrNull(1) == "tune" -> return LiveTvTune(client, state, transport, poster).tune(body, server)
                 m == "POST" && seg.getOrNull(1) == "stop" -> return LiveTvTune(client, state, transport, poster).stop(body, server)
             }
