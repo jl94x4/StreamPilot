@@ -1065,7 +1065,9 @@ final class NativeBrowseGrid extends FrameLayout {
                 ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : RING_WHITE);
                 // The same thickness as the Home rows' ring: theirs is dp(3) centred on the poster edge with the outer half
                 // clipped by the row, so about 1.5dp shows. Using the page-pixel scale here made it thicker on Browse.
-                float stroke = getResources().getDisplayMetrics().density * 1.5f * scale;
+                // Measured on the TV emulator (screenshots, 'thin' and 1.0 scales): this drew about 1px less than the Home ring
+                // at the same setting (the card's outermost pixel row does not show), so one pixel is added to match it.
+                float stroke = getResources().getDisplayMetrics().density * 1.5f * scale + 1f;
                 ring.setStrokeWidth(stroke);
                 // Grow the ring inward once it would reach the neighbouring poster or title: the gap
                 // between cards (less what the focus zoom already takes) is all the room outside.
