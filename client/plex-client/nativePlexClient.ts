@@ -74,7 +74,7 @@ export const loadKotlinHome = async (options: { full: boolean; sort: string; pic
 
 /**
  * localStorage `smpNativeRoutes`: comma-separated route groups the Kotlin client answers instead of this file's JS
- * client (browse, item, search, pages, activity, playlists, livetv, writes, manage, play, account; `all` for every group). Empty / unset
+ * client (browse, item, search, pages, activity, playlists, livetv, writes, manage, play, account, discovery (Portal find / service logos); `all` for every group). Empty / unset
  * = nothing changes. Experimental: the JS-side caches (home pins, player GET cache, item owners) are not touched by
  * Kotlin-handled routes.
  */

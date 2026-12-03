@@ -9899,6 +9899,8 @@ export const handlePlexDirectRequest = async (url: string, options: RequestInit 
         const empty = { movie_results: [], tv_results: [], person_results: [] };
         if (!externalId) return empty;
         const source = String(parsed.searchParams.get('external_source') || 'imdb_id').trim() || 'imdb_id';
+        const native = await loadKotlinRoute(path, 'GET', parsed.searchParams, null, []).catch(() => ({ handled: false as const }));
+        if (native.handled) return native.value;
         const portal = String(readStoredPortalBaseUrl() || '').replace(/\/+$/, '');
         const token = String(getSessionToken() || '').trim();
         if (portal) {
@@ -9932,6 +9934,8 @@ export const handlePlexDirectRequest = async (url: string, options: RequestInit 
         const mediaType = discoveryDetail[1] as 'movie' | 'tv';
         const tmdbId = discoveryDetail[2];
         const empty = { networks: [], productionCompanies: [], watchProviders: [] };
+        const native = await loadKotlinRoute(path, 'GET', parsed.searchParams, null, []).catch(() => ({ handled: false as const }));
+        if (native.handled) return native.value;
         // Prefer the user's StreamPilot portal when configured (even in plex-direct auth).
         const portal = String(readStoredPortalBaseUrl() || '').replace(/\/+$/, '');
         const token = String(getSessionToken() || '').trim();

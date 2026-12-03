@@ -7,8 +7,8 @@ import org.junit.Test
 
 /** The router hands each route to the right service: same answers as the recordings, and null when it should fall back. */
 class PlexRoutesTest {
-    private fun routes(f: Fixture) = PlexRoutes(PlexClient(f.state, f.transport), f.state, f.transport, { _, _, _, _ -> }, { _, _, _, _, _ -> }, { _, _, _ -> null },
-        PlexRoutes.PlexTokens({ "TOKEN" }, { "TOKEN" }))
+    private fun routes(f: Fixture) = PlexRoutes.also { it.clearCaches() }.let { PlexRoutes(PlexClient(f.state, f.transport), f.state, f.transport, { _, _, _, _ -> }, { _, _, _, _, _ -> }, { _, _, _ -> null },
+        PlexRoutes.PlexTokens({ "TOKEN" }, { "TOKEN" })) }
 
     private fun call(f: Fixture, groups: Set<String>, body: JSONObject = JSONObject()): JSONObject? {
         val path = f.route.substringBefore('?')

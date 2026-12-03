@@ -39,7 +39,11 @@ class PlexRoutes(
     private val portalClient by lazy { PortalClient(tokens.portal, tokens.session, transport) }
     private val account by lazy { AccountService(state, transport, tokens.session, tokens.owner, tokens.homeUser) }
 
-    private val getCache = PlayerGetCache()
+    /** The plugin builds a router per call, so the 45 s cache has to outlive it. */
+    companion object {
+        private val getCache = PlayerGetCache()
+        fun clearCaches() = getCache.clear()
+    }
 
     /**
      * The Portal-backed discovery routes: external id to TMDB ids, and a title's service logos. Null when the Portal
