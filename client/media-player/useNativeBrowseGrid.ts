@@ -51,6 +51,8 @@ type Options = {
     kotlinWatchlist?: boolean;
     /** With kotlinWatchlist: the screen heading (translated); Kotlin draws it and the page hides its own. */
     kotlinTitle?: string;
+    /** Collection: the cards, heading and layout come from Kotlin through this (null = the page's own build). Like kotlinWatchlist but no skeleton / panels. */
+    kotlinCards?: () => Promise<KotlinWatchlistScreen | null>;
     /** Whether the native grid is up with its own heading (the page can then hide its copy). */
     onTitleDrawn?: (drawn: boolean) => void;
     /** With kotlinWatchlist: the empty / failed panel is drawn natively (message, Retry label, what Retry does). */
@@ -104,6 +106,7 @@ export const useNativeBrowseGrid = ({
     onOpenItem,
     kotlinWatchlist = false,
     kotlinTitle,
+    kotlinCards,
     onTitleDrawn,
     statusMessage,
     retryLabel,
@@ -210,8 +213,8 @@ export const useNativeBrowseGrid = ({
             return;
         }
         // No copy of the grid on the page (Kotlin Watchlist, native actions): nothing to measure, only whether the page is on screen.
-        const noCopy = Boolean(longCbRef.current) && kotlinWatchlist && !studios;
-        const pageUp = noCopy && Array.from(document.querySelectorAll<HTMLElement>('[data-tv-watchlist="1"]')).some((el) => el.getClientRects().length > 0);
+        const noCopy = Boolean(longCbRef.current) && (kotlinWatchlist || Boolean(kotlinCards)) && !studios;
+        const pageUp = noCopy && Array.from(document.querySelectorAll<HTMLElement>('[data-tv-watchlist="1"], [data-tv-browse-root="1"]')).some((el) => el.getClientRects().length > 0);
         const measured = noCopy ? (pageUp ? { layout: {}, vw: 960 } : null) : studios ? measureStudiosLayout() : measureBrowseLayout();
         if (!measured) {
             // Not on screen (a detail page is over this one) or not laid out yet: forget what was drawn and look again shortly,
@@ -284,7 +287,7 @@ export const useNativeBrowseGrid = ({
                 }
             });
         };
-        if (kotlinWatchlist && !studios) {
+        if ((kotlinWatchlist || kotlinCards) && !studios) {
             const menuOpen = document.documentElement.dataset.tvNavOpen === '1';
             const build = (data: KotlinWatchlistScreen) => {
                 const layout = menuOpen ? data.layouts.open : data.layouts.closed;
@@ -295,7 +298,7 @@ export const useNativeBrowseGrid = ({
             if (have && have.items === items && have.data) {
                 build(have.data);
             } else {
-                void loadKotlinWatchlistScreen(kotlinTitle).then((data) => {
+                void (kotlinCards ? kotlinCards() : loadKotlinWatchlistScreen(kotlinTitle)).then((data) => {
                     kotlinRef.current = { items, data };
                     if (data && data.cards.length === items.length) build(data);
                     else draw(jsJson(), measured.vw); // Kotlin has no answer (or a different list): the page's own build

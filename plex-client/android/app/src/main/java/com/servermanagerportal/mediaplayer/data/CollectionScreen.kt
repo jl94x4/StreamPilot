@@ -1,0 +1,31 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * What a native Collection page needs from native data only: the title (from the collection itself) and the cards, laid out
+ * like the Watchlist grid under a taller heading (the small "COLLECTIONS" line, then the collection's name).
+ * Portrait posters only: a 16:9 hero grid or a music (square) collection stays with the web page.
+ */
+class CollectionScreen(
+    private val collection: (ratingKey: String, query: Map<String, String>) -> JSONObject,
+    private val settings: () -> JSONObject,
+    private val now: () -> Long = { System.currentTimeMillis() },
+) {
+    /** `{count, cards, title, layout, layouts, vw}`; `count` 0 = empty (the web page keeps its own panel for that). */
+    fun load(ratingKey: String, sectionKey: String, menuOpen: Boolean = false, eyebrow: String = "Collections", fallbackTitle: String = "Collections"): JSONObject {
+        val data = collection(ratingKey, if (sectionKey.isEmpty()) emptyMap() else mapOf("section" to sectionKey))
+        val items = Js.list(data.opt("children"))
+        val name = Js.str(data.optJSONObject("item")?.opt("title")).ifEmpty { fallbackTitle }
+        val s = settings()
+        val music = items.any { BrowseCards.isMusic(it) }
+        val cards = BrowseCards.cards(items, square = false,
+            captions = BrowseCards.watchlistCaptions(s.optBoolean("showNewSeasonBadge", false), now()),
+            tickPosition = Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
+        return JSONObject().put("count", cards.length()).put("cards", cards).put("music", music)
+            .put("title", BrowseLayout.tvCollectionTitle(name, eyebrow, menuOpen))
+            .put("layout", BrowseLayout.tvCollection(menuOpen).toJson()).put("vw", BrowseLayout.TV_VW)
+            .put("layouts", JSONObject().put("closed", BrowseLayout.tvCollection(false).toJson()).put("open", BrowseLayout.tvCollection(true).toJson()))
+    }
+}

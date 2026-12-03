@@ -52,6 +52,17 @@ data class BrowseLayout(
             .put("x", Js.json(if (menuOpen) 166.5 else 60.75)).put("y", Js.json(12.15)).put("size", Js.json(13.5)).put("weight", 900)
             .put("line", 18).put("spacing", Js.json(-0.3))
 
+        /**
+         * The Collection page's heading: a small yellow letter-spaced line ("COLLECTIONS": 10 CSS px, 900, 2.5 spacing, at zoom 0.5 = 5 / 1.25,
+         * top 12.15) and the collection's name under it (13.5 / 900 like the Watchlist heading, top 19.65). Measured from the live page.
+         */
+        fun tvCollectionTitle(text: String, eyebrow: String, menuOpen: Boolean): JSONObject = tvTitle(text, menuOpen).put("y", Js.json(19.15)).put("spacing", Js.json(-0.4))
+            .put("eyebrow", JSONObject().put("text", eyebrow.uppercase()).put("x", Js.json((if (menuOpen) 166.5 else 60.75) - 0.5)).put("y", Js.json(11.65)).put("size", 5).put("line", Js.json(7.5))
+                .put("spacing", Js.json(1.25)).put("weight", 900).put("color", "#F7C600"))
+
+        /** The Collection grid: the Watchlist's columns and card sizes, starting lower (48.9) because of the two-line heading. */
+        fun tvCollection(menuOpen: Boolean): BrowseLayout = tvWatchlist(menuOpen).copy(padT = 48.9)
+
         /** Layout units across the screen on a TV (the web page is 960 CSS px wide at the TV's density). */
         const val TV_VW = 960.0
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
     DiscoverGridSizeSelect,
@@ -12,6 +12,8 @@ import {
 import { fetchMediaPlayerCollection, setMediaPlayerWatched } from './api';
 import { heroGridStyle, heroTile, isHeroGrid, useHeroArt } from './MediaPlayerHub';
 import { PlayerPosterCard } from './PlayerPosterCard';
+import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
+import { loadKotlinCollectionScreen, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
 import { usePlayerSettings } from './usePlayerSettings';
@@ -47,8 +49,29 @@ export const MediaPlayerCollection: React.FC<Props> = ({ ratingKey, sectionKey =
         [heroGrid, heroArt, items],
     );
 
-    // The poster grid is drawn by the native view on Android TV (Native Home on); the page keeps its own copy for actions.
+    // The poster grid is drawn by the native view on Android TV (Native Home on); the page keeps its own copy for actions,
+    // unless smpNativeScreens has 'collection': then Kotlin builds the heading, cards and layout and the page keeps no cards.
+    const kotlinScreen = nativeScreenOn('collection') && !heroGrid;
+    const [nativeDrawn, setNativeDrawn] = useState(false);
+    const noCopy = kotlinScreen && nativeDrawn;
+    const [menuItem, setMenuItem] = useState<PlayerItem | null>(null);
+    const menuRef = useRef<PlayerItemMenuHandle | null>(null);
+    useEffect(() => {
+        if (!menuItem) return undefined;
+        const id = window.setTimeout(() => menuRef.current?.openAt(), 0);
+        return () => window.clearTimeout(id);
+    }, [menuItem]);
+    useEffect(() => {
+        if (!noCopy) setMenuItem(null);
+    }, [noCopy]);
+    const kotlinCards = useCallback(
+        () => loadKotlinCollectionScreen(ratingKey, sectionKey, t('mediaPlayerPage.collections'), t('mediaPlayerPage.collections')),
+        [ratingKey, sectionKey, t],
+    );
     useNativeBrowseGrid({
+        kotlinCards: kotlinScreen ? kotlinCards : undefined,
+        onTitleDrawn: setNativeDrawn,
+        onLongPressItem: noCopy ? setMenuItem : undefined,
         active: tvShell,
         loading,
         error: Boolean(error),
@@ -108,8 +131,8 @@ export const MediaPlayerCollection: React.FC<Props> = ({ ratingKey, sectionKey =
                         <ArrowLeft className="h-4 w-4" />
                         {t('mediaPlayerPage.back')}
                     </button>
-                    <p className={discoveryTheme.personalEyebrow}>{t('mediaPlayerPage.collections')}</p>
-                    <h1 className={discoveryTheme.heading}>{title}</h1>
+                    <p className={discoveryTheme.personalEyebrow} style={noCopy ? { visibility: 'hidden' } : undefined}>{t('mediaPlayerPage.collections')}</p>
+                    <h1 className={discoveryTheme.heading} style={noCopy ? { visibility: 'hidden' } : undefined}>{title}</h1>
                 </div>
                 <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
             </div>
@@ -140,7 +163,7 @@ export const MediaPlayerCollection: React.FC<Props> = ({ ratingKey, sectionKey =
                     data-tv-rail={tvShell ? '1' : undefined}
                     data-tv-poster-grid={tvShell ? '1' : undefined}
                 >
-                    {items.map((item, index) => (
+                    {noCopy ? null : items.map((item, index) => (
                         <PlayerPosterCard
                             key={item.ratingKey}
                             browseIndex={tvShell ? index : undefined}
@@ -151,6 +174,16 @@ export const MediaPlayerCollection: React.FC<Props> = ({ ratingKey, sectionKey =
                             onToggleWatched={toggleWatched}
                         />
                     ))}
+                    {noCopy && menuItem ? (
+                        <PlayerItemMenu
+                            key={String(menuItem.ratingKey)}
+                            ref={menuRef}
+                            hideTrigger
+                            item={menuItem}
+                            onOpenItem={onOpenItem}
+                            onPlay={onPlay}
+                        />
+                    ) : null}
                 </div>
             )}
         </div>

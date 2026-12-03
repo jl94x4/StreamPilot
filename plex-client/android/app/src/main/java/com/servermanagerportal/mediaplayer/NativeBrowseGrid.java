@@ -346,6 +346,10 @@ final class NativeBrowseGrid extends FrameLayout {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         String text = "";
         float x, y, size, line, spacing;
+        /** Optional small line above the heading (Collection: "COLLECTIONS"): own top, size, spacing and colour. */
+        String eyebrow = "";
+        float eyeX, eyeY, eyeSize, eyeLine, eyeSpacing;
+        final Paint eyePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         TitleView(Context context) {
             super(context);
@@ -365,6 +369,17 @@ final class NativeBrowseGrid extends FrameLayout {
             size = (float) o.optDouble("size", 27);
             line = (float) o.optDouble("line", size * 1.3);
             spacing = (float) o.optDouble("spacing", 0);
+            JSONObject e = o.optJSONObject("eyebrow");
+            eyebrow = e == null ? "" : e.optString("text");
+            if (e != null) {
+                eyeX = (float) e.optDouble("x", x);
+                eyeY = (float) e.optDouble("y", 0);
+                eyeSize = (float) e.optDouble("size", 5);
+                eyeLine = (float) e.optDouble("line", eyeSize * 1.5);
+                eyeSpacing = (float) e.optDouble("spacing", 0);
+                try { eyePaint.setColor(Color.parseColor(e.optString("color", "#F7C600"))); } catch (Throwable t) { eyePaint.setColor(Color.WHITE); }
+                eyePaint.setTypeface(NativeHomeView.font(getContext(), (int) e.optDouble("weight", 900)));
+            }
             paint.setTypeface(NativeHomeView.font(getContext(), (int) o.optDouble("weight", 900)));
             setVisibility(VISIBLE);
             requestLayout();
@@ -385,6 +400,13 @@ final class NativeBrowseGrid extends FrameLayout {
             float baseline = top + (line * k - (fm.descent - fm.ascent)) / 2f - fm.ascent;
             // Measured against the web heading: Android centres this font a hair lower (one layout unit).
             canvas.drawText(text, x * k, baseline - k, paint);
+            if (!eyebrow.isEmpty()) {
+                eyePaint.setTextSize(px(eyeSize));
+                eyePaint.setLetterSpacing(eyeSize > 0 ? eyeSpacing / eyeSize : 0f);
+                Paint.FontMetrics em = eyePaint.getFontMetrics();
+                float eb = eyeY * k + (eyeLine * k - (em.descent - em.ascent)) / 2f - em.ascent;
+                canvas.drawText(eyebrow, eyeX * k, eb, eyePaint);
+            }
         }
     }
 

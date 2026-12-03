@@ -21,7 +21,7 @@ object BrowseCards {
     private const val POSTER_QUALITY = 90
     private val musicTypes = setOf("artist", "album", "track")
 
-    private fun isMusic(item: JSONObject) = Js.str(item.opt("type")).lowercase() in musicTypes
+    fun isMusic(item: JSONObject) = Js.str(item.opt("type")).lowercase() in musicTypes
 
     // ---- artwork ----
 

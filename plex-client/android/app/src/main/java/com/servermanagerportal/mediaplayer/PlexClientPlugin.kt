@@ -102,6 +102,25 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
+    /** {ratingKey, sectionKey?, menuOpen?, eyebrow?, title?} -> {json: "{count, cards, title, layout, layouts, vw}"}: the native Collection page's heading, cards and layout. */
+    @PluginMethod
+    fun collectionCards(call: PluginCall) {
+        Thread {
+            try {
+                val state = MirroredPlexState(CapacitorPrefs(context))
+                val transport = HttpUrlTransport()
+                val pages = com.servermanagerportal.mediaplayer.data.LibraryPages(PlexClient(state, transport), state)
+                val settings = NativeSettings(CapacitorPrefs(context))
+                val screen = com.servermanagerportal.mediaplayer.data.CollectionScreen(pages::collection, settings::player)
+                val out = screen.load(call.getString("ratingKey") ?: "", call.getString("sectionKey") ?: "", call.getBoolean("menuOpen", false) == true,
+                    call.getString("eyebrow") ?: "Collections", call.getString("title") ?: "Collections")
+                call.resolve(JSObject().put("json", out.toString()))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "collection failed")
+            }
+        }.start()
+    }
+
     /**
      * {path, method?, query?, body?, groups?: string[], searchExcluded?: string[]} -> {handled:true, json} when Kotlin
      * owns the route, {handled:false} when the caller should use its own client (route not ported, or its group is off).
