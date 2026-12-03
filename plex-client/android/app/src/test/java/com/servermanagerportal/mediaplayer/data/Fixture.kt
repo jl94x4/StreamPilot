@@ -78,7 +78,9 @@ class HubsFixture(name: String) {
         HubsFixture::class.java.getResourceAsStream("/fixtures/$name.json")!!.bufferedReader().use { it.readText() },
     )
     val data: JSONObject = json.getJSONObject("data")
-    val expected: JSONArray = json.getJSONArray("result")
+    val expected: JSONArray = json.optJSONArray("result") ?: JSONArray()
+    /** The whole `result`, for recordings whose result is an object. */
+    val result: JSONObject? = json.optJSONObject("result")
     val many: Boolean = json.getBoolean("many")
     val seasonPoster: Boolean = json.getBoolean("seasonPoster")
     val server: PlexServer = json.getJSONObject("server").let {
@@ -92,7 +94,9 @@ class FillFixture(name: String) {
         FillFixture::class.java.getResourceAsStream("/fixtures/$name.json")!!.bufferedReader().use { it.readText() },
     )
     val input: JSONObject = json.getJSONObject("input")
-    val expected: JSONArray = json.getJSONArray("result")
+    val expected: JSONArray = json.optJSONArray("result") ?: JSONArray()
+    /** The whole `result`, for recordings whose result is an object. */
+    val result: JSONObject? = json.optJSONObject("result")
     val many: Boolean = json.getBoolean("many")
     val seasonPoster: Boolean = json.getBoolean("seasonPoster")
     val server: PlexServer = json.getJSONObject("server").let {
@@ -113,6 +117,7 @@ class FillFixture(name: String) {
     }
     val filler = HomeHubFiller(PlexClient(state, transport), server, many, seasonPoster) { it }
     val client = PlexClient(state, transport)
+    val continueWatching = ContinueWatching(client, server, many, seasonPoster)
 
     /** Requests the JS made that Kotlin did not. */
     fun unasked(): List<String> = recorded.keys.filter { it !in asked }

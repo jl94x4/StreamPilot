@@ -82,7 +82,7 @@ State: ◐ (started 2 Dec; libraries, servers, item mapper and the first layers 
 **Home (`loadServerHome` 5178-5375 and `/home` 6809-6886, about 2,000 lines of helpers), by layer:**
 1. ✔ Hub identity and merge helpers (`HomeHubs`).
 2. ✔ Hub fetch and fill (`HomeHubBuilder`, `HomeHubFiller`): `hubsFrom`, `fillPlexHomeHub`, `pinnedHubs`, `sectionPinnedHubs`, `mapPool`, `loadCollapsedRecentlyAdded`, `topUpRecentShows`, `expandRecentSections`, `enrichThinRecentHubs`, `loadRecentFallbackHubs`. The paging edge cases (list that repeats, one-show bulk add, top-up) are covered by unit tests with a fake server, since the recordings only hit the early exit.
-3. ◐ Continue Watching: `asContinueWatchingItem` done. Left: `plexContinueWatchingItems`, `onDeckWeeks` / `withinOnDeckWeeks`, `stampShowLatestAired`, `refreshContinueEpisodeThumbs`.
+3. ✔ Continue Watching (`ContinueWatching`): `plexContinueWatchingItems` and `refreshContinueEpisodeThumbs` (with the fresh-meta `asContinueWatchingItem`) identical to JS on a real recording with the same Plex requests; `onDeckWeeks` / `withinOnDeckWeeks` and `stampShowLatestAired` unit-tested with an injected clock (the recording ran inside the 1.5 s weeks window and got no answer, so the weeks setting has no recording).
 4. ☐ Home settings it reads (`readHeroConfig`, home library picks, library nav order): needs the native settings store (Phase 4) first or alongside.
 5. ☐ Enrichment (`enrichThinRecentHubs`, `stampHeroRows`, `attachHeroCoverArt`, `attachBecauseYouWatched`, `hydrateHubsBrandMeta`): also feeds the hero, so it follows the hero decision (the phone has no native hero; the TV billboard draws artwork only).
 6. ☐ `loadServerHome` itself, the multi-server merge in `/home` (own server first, 1.5 s / 4 s grace for others, last-good rows kept) and the 45 s cache.
@@ -197,7 +197,8 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Progress log
 
-- 3 Dec 2026: Phase 2: Home layer 2 finished: `HomeHubFiller` (`fillPlexHomeHub`, `pinnedHubs`, recently-added paging, fallback hubs) identical to JS on two real recordings with the same Plex requests; 7 unit tests for paging edge cases. Found that the JS fill path can fetch a whole library in one request (see Phase 2 finding). Debug hook now also exposes `pinnedHubs`, `loadRecentFallbackHubs`, `fillPlexHomeHub`; new recorder `recfill.sh`.
+- 3 Dec 2026: Phase 2: Home layer 3 done: `ContinueWatching.kt` (Plex continue hub with sort-only viewed times, weeks-to-consider cut-off, latest-aired stamp, fresh artwork refresh); `PlexParityTest.continueWatching` matches the JS on a real recording; 8 unit tests. Debug hook also exposes `plexContinueWatchingItems`, `refreshContinueEpisodeThumbs`, `onDeckWeeks`, `withinOnDeckWeeks`; new recorder `reccont.sh`.
+- 3 Dec 2026 (`a92a812f`): Phase 2: Home layer 2 finished: `HomeHubFiller` (`fillPlexHomeHub`, `pinnedHubs`, recently-added paging, fallback hubs) identical to JS on two real recordings with the same Plex requests; 7 unit tests for paging edge cases. Found that the JS fill path can fetch a whole library in one request (see Phase 2 finding). Debug hook now also exposes `pinnedHubs`, `loadRecentFallbackHubs`, `fillPlexHomeHub`; new recorder `recfill.sh`.
 - 3 Dec 2026 (`0f51edfd`): Phase 2: Home layer 2 started: `HomeHubBuilder` (`hubsFrom` + helpers) identical to JS on real hub data; 6 unit tests. Recorder gained `rechubs.sh`; debug hook now exposes `pms`, `hubsFrom`, `readHeroConfig`, `enabledServers`. `/hubs/home` returns 404 on SubZero (JS already tolerates it).
 - 2 Dec 2026 (`7bbae404`): Phase 2: Home layer 1 ported (`HomeHubs`, 8 tests); Home broken into 6 layers in the Phase 2 notes.
 - 2 Dec 2026 (`2f6d8863`): Phase 2: `/servers` and `/servers/status` ported; both identical to JS on recordings (`PlexClient.servers` / `serversStatus`, `enabledOf`). Recorder now also captures `enabledIds`.
@@ -213,6 +214,6 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Next three steps (proposed)
 
-1. Finish Home layer 3 (rest of Continue Watching: `plexContinueWatchingItems`, `onDeckWeeks`, `stampShowLatestAired`, `refreshContinueEpisodeThumbs`), then layers 4-6 once settings exist.
+1. Home layers 4-6 once settings exist (hero config, home library picks, enrichment, `loadServerHome`, multi-server `/home` merge and cache).
 2. Phase 0.3 and 0.4: decide how the Kotlin client reads the JS-held server list and tokens during the transition, and write the localStorage export / import design. Both block wiring the Kotlin client into any screen.
 3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.

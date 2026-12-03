@@ -188,23 +188,27 @@ class HomeHubBuilder(
      * `asContinueWatchingItem` (without the refreshed-meta variant): Continue cards use the show (or season)
      * poster, never the episode still, and keep stamped thumb paths so poster swaps show up.
      */
-    fun asContinueWatchingItem(item: JSONObject, preferSeasonPoster: Boolean): JSONObject {
+    fun asContinueWatchingItem(item: JSONObject, preferSeasonPoster: Boolean, meta: JSONObject? = null): JSONObject {
         if (Js.str(item.opt("type")) != "episode") {
             return if (preferSeasonPoster) copy(item).put("preferSeasonPoster", true) else item
         }
         val episodeKey = Js.str(item.opt("ratingKey")).replace(Regex("\\D"), "")
         val seasonKey = Js.str(item.opt("parentRatingKey")).replace(Regex("\\D"), "")
         val showKey = Js.str(item.opt("grandparentRatingKey")).replace(Regex("\\D"), "")
-        val episodeThumbPath = PlexImages.libraryImagePath(Js.str(item.opt("episodeThumb"))).ifEmpty {
+        val episodeThumbPath = if (meta != null) {
+            PlexMapping.stampedThumbPath(Js.str(meta.opt("ratingKey")), meta.opt("thumb"), meta.opt("updatedAt"))
+        } else PlexImages.libraryImagePath(Js.str(item.opt("episodeThumb"))).ifEmpty {
             PlexImages.libraryImagePath(Js.str(item.opt("thumbPath"))).ifEmpty { PlexMapping.stampedThumbPath(episodeKey, null) }
         }
-        val seasonPath = if (seasonKey.isNotEmpty()) "/library/metadata/$seasonKey/thumb" else ""
-        val showPath = if (showKey.isNotEmpty()) "/library/metadata/$showKey/thumb" else ""
+        val seasonPath = if (meta != null) PlexImages.libraryImagePath(Js.str(meta.opt("parentThumb")))
+            else if (seasonKey.isNotEmpty()) "/library/metadata/$seasonKey/thumb" else ""
+        val showPath = if (meta != null) PlexImages.libraryImagePath(Js.str(meta.opt("grandparentThumb")))
+            else if (showKey.isNotEmpty()) "/library/metadata/$showKey/thumb" else ""
         val posterKey = if (preferSeasonPoster && (seasonPath.isNotEmpty() || seasonKey.isNotEmpty())) seasonKey else showKey.ifEmpty { seasonKey }
         val posterPath = if (preferSeasonPoster) seasonPath.ifEmpty { showPath } else showPath.ifEmpty { seasonPath }
         val stampedPoster = posterPath.ifEmpty { PlexMapping.stampedThumbPath(posterKey, null) }
-        val showTitle = Js.str(Js.first(item.opt("showTitle"))).trim()
-        val episodeTitle = Js.str(Js.first(item.opt("episodeTitle"), item.opt("title"))).trim()
+        val showTitle = Js.str(Js.first(meta?.opt("grandparentTitle"), item.opt("showTitle"))).trim()
+        val episodeTitle = Js.str(Js.first(meta?.opt("title"), item.opt("episodeTitle"), item.opt("title"))).trim()
         val stamp = Regex("/thumb/(\\d+)").find(stampedPoster)?.groupValues?.get(1)
         val out = copy(item)
         if (preferSeasonPoster) out.put("preferSeasonPoster", true) else out.remove("preferSeasonPoster")
