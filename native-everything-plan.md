@@ -74,12 +74,14 @@ State: ◐ (started 2 Dec; libraries, servers, item mapper and the first layers 
 | `GET/POST /servers`, `GET /servers/status` | `PlexClient.servers`, `serversStatus`, `enabledOf` | identical to JS |
 | `mapItem` (movie, show, season, episode) | `PlexItemMapper` | identical to JS |
 | `hubsFrom` on `/hubs/promoted` (9 hubs: Continue Watching, On Deck, Recently Added, collections, music) | `HomeHubBuilder.hubsFrom` | identical to JS |
+| `pinnedHubs` filling 6 empty pinned shells (6 Plex requests replayed: Continue Watching, On Deck, 4 collections) | `HomeHubFiller.pinnedHubs`, `fillPlexHomeHub` | identical to JS, same requests |
+| `loadRecentFallbackHubs` (2 libraries, Recently Added paged and collapsed) | `HomeHubFiller.loadRecentFallbackHubs`, `loadCollapsedRecentlyAdded` | identical to JS, same requests |
 
 **Ported with unit tests only (no recording yet):** plumbing (`PlexServer`, `PlexHeaders`, `PlexQuery` with URLSearchParams semantics, `PlexRequests.guardSectionAll` server-crash guard, `PlexTransport`, `plexErrorMessage`), `PlexImages` (image URLs, byte-identical), `Js` (JS `Number` / `String` rules), `PlexMapping` (art / thumb stamping, hero backdrop, clear logo, cover art, external ids, ratings, Common Sense Media), `SubtitleLabel`, `HomeHubs` (hub identity, dedupe, same-title / same-label merge), `HomeHubBuilder` helpers (`plexListPath`, random-order detection, `withPlexSortParam`, `collapseRecentShows`, `asRecentlyAddedItem`, `asContinueWatchingItem`, section stamping). 54 JVM tests in `data/` (counted 3 Dec), 8 of them real-data parity tests.
 
 **Home (`loadServerHome` 5178-5375 and `/home` 6809-6886, about 2,000 lines of helpers), by layer:**
 1. ✔ Hub identity and merge helpers (`HomeHubs`).
-2. ◐ Hub fetch and fill: `hubsFrom` and helpers done. Left: `fillPlexHomeHub`, `pinnedHubs`, `mapPool`, `loadCollapsedRecentlyAdded`, `topUpRecentShows`, `expandRecentSections`, `loadRecentFallbackHubs` (they page Plex, so they need a recording of the request sequence).
+2. ✔ Hub fetch and fill (`HomeHubBuilder`, `HomeHubFiller`): `hubsFrom`, `fillPlexHomeHub`, `pinnedHubs`, `sectionPinnedHubs`, `mapPool`, `loadCollapsedRecentlyAdded`, `topUpRecentShows`, `expandRecentSections`, `enrichThinRecentHubs`, `loadRecentFallbackHubs`. The paging edge cases (list that repeats, one-show bulk add, top-up) are covered by unit tests with a fake server, since the recordings only hit the early exit.
 3. ◐ Continue Watching: `asContinueWatchingItem` done. Left: `plexContinueWatchingItems`, `onDeckWeeks` / `withinOnDeckWeeks`, `stampShowLatestAired`, `refreshContinueEpisodeThumbs`.
 4. ☐ Home settings it reads (`readHeroConfig`, home library picks, library nav order): needs the native settings store (Phase 4) first or alongside.
 5. ☐ Enrichment (`enrichThinRecentHubs`, `stampHeroRows`, `attachHeroCoverArt`, `attachBecauseYouWatched`, `hydrateHubsBrandMeta`): also feeds the hero, so it follows the hero decision (the phone has no native hero; the TV billboard draws artwork only).
@@ -87,7 +89,9 @@ State: ◐ (started 2 Dec; libraries, servers, item mapper and the first layers 
 
 **Not started:** provider enrichment from `metadata.provider.plex.tv`, `mapExtrasList`, `mapFirstCharacters`, `mapFilterFacet`, library browse and filters, the full `/item` route (children, extras, on-deck), search, person / studio / collection, watchlist, history, insights, writes (watched, rate, timeline, playlists, collections), Live TV, server discovery from plex.tv.
 
-**Recorder tooling:** `window.__plexDirectRequest` and `__plexDirectInternals` (debug hook at the end of `plexDirect.ts`), `scripts/parity/{rec,recitem,rechubs}.sh`, `fixture.py` (masks hosts and ids, token is `TOKEN`). Fixtures hold real library titles: keep them out of any public push. Record only once Home has finished loading, or the JS global `mapServer` skews the result.
+**Recorder tooling:** `window.__plexDirectRequest` and `__plexDirectInternals` (debug hook at the end of `plexDirect.ts`), `scripts/parity/{rec,recitem,rechubs,recfill}.sh`, `fixture.py` (masks hosts and ids, token is `TOKEN`). Fixtures hold real library titles: keep them out of any public push. Record only once Home has finished loading, or the JS global `mapServer` skews the result.
+
+**Finding (3 Dec): the JS fill path can download a whole library.** For a pinned Recently Added row that arrives without inline items, `fillPlexHomeHub` asks `/library/sections/6/all?sort=addedAt:desc&X-Plex-Container-Size=36&count=36&type=1` with no `X-Plex-Container-Start`. Plex then ignores the size and returned all 8,908 movies (20 MB, one request). The Kotlin port copies this for parity; the native client should add `X-Plex-Container-Start=0` once parity is recorded. Worth fixing in the JS too.
 
 **Parity caveats:** shuffled rows and `Date.now()` caches cannot match a recording exactly; they are tested with injected randomness and clocks. `/hubs/home` returns 404 on SubZero (the JS tolerates it; so does the Kotlin).
 
@@ -193,6 +197,7 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Progress log
 
+- 3 Dec 2026: Phase 2: Home layer 2 finished: `HomeHubFiller` (`fillPlexHomeHub`, `pinnedHubs`, recently-added paging, fallback hubs) identical to JS on two real recordings with the same Plex requests; 7 unit tests for paging edge cases. Found that the JS fill path can fetch a whole library in one request (see Phase 2 finding). Debug hook now also exposes `pinnedHubs`, `loadRecentFallbackHubs`, `fillPlexHomeHub`; new recorder `recfill.sh`.
 - 3 Dec 2026 (`0f51edfd`): Phase 2: Home layer 2 started: `HomeHubBuilder` (`hubsFrom` + helpers) identical to JS on real hub data; 6 unit tests. Recorder gained `rechubs.sh`; debug hook now exposes `pms`, `hubsFrom`, `readHeroConfig`, `enabledServers`. `/hubs/home` returns 404 on SubZero (JS already tolerates it).
 - 2 Dec 2026 (`7bbae404`): Phase 2: Home layer 1 ported (`HomeHubs`, 8 tests); Home broken into 6 layers in the Phase 2 notes.
 - 2 Dec 2026 (`2f6d8863`): Phase 2: `/servers` and `/servers/status` ported; both identical to JS on recordings (`PlexClient.servers` / `serversStatus`, `enabledOf`). Recorder now also captures `enabledIds`.
@@ -208,6 +213,6 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Next three steps (proposed)
 
-1. Finish Home layers 2 and 3: record the request sequence the JS makes while filling rows and paging Recently Added, then port `fillPlexHomeHub`, `pinnedHubs`, the recently-added paging and the rest of Continue Watching.
+1. Finish Home layer 3 (rest of Continue Watching: `plexContinueWatchingItems`, `onDeckWeeks`, `stampShowLatestAired`, `refreshContinueEpisodeThumbs`), then layers 4-6 once settings exist.
 2. Phase 0.3 and 0.4: decide how the Kotlin client reads the JS-held server list and tokens during the transition, and write the localStorage export / import design. Both block wiring the Kotlin client into any screen.
 3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.

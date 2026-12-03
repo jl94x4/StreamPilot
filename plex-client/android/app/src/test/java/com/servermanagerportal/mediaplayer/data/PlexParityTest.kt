@@ -26,6 +26,20 @@ class PlexParityTest {
         check("hubsFrom differs from the JS client", Fixture.same(org.json.JSONArray(rows), f.expected))
     }
 
+    @Test fun pinnedHubsFillEmptyShells() {
+        val f = FillFixture("fill_pinned")
+        val rows = f.filler.pinnedHubs(f.input)
+        check("pinnedHubs differs from the JS client", Fixture.same(org.json.JSONArray(rows), f.expected))
+        check("Kotlin skipped requests the JS made", f.unasked().takeIf { it.isNotEmpty() }?.joinToString())
+    }
+
+    @Test fun recentFallbackHubs() {
+        val f = FillFixture("fill_fallback")
+        val rows = f.filler.loadRecentFallbackHubs(f.input)
+        check("loadRecentFallbackHubs differs from the JS client", Fixture.same(org.json.JSONArray(rows), f.expected))
+        check("Kotlin skipped requests the JS made", f.unasked().takeIf { it.isNotEmpty() }?.joinToString())
+    }
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)

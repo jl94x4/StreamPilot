@@ -85,3 +85,35 @@ class HubsFixture(name: String) {
         PlexServer(it.getString("id"), it.getString("name"), it.getString("uri"), "TOKEN", if (it.isNull("local")) null else it.getBoolean("local"))
     }
 }
+
+/** A recorded fill: the input hubs / sections, every Plex request the JS client then made, and its resulting rows. */
+class FillFixture(name: String) {
+    private val json = JSONObject(
+        FillFixture::class.java.getResourceAsStream("/fixtures/$name.json")!!.bufferedReader().use { it.readText() },
+    )
+    val input: JSONObject = json.getJSONObject("input")
+    val expected: JSONArray = json.getJSONArray("result")
+    val many: Boolean = json.getBoolean("many")
+    val seasonPoster: Boolean = json.getBoolean("seasonPoster")
+    val server: PlexServer = json.getJSONObject("server").let {
+        PlexServer(it.getString("id"), it.getString("name"), it.getString("uri"), "TOKEN", if (it.isNull("local")) null else it.getBoolean("local"))
+    }
+    private val recorded: Map<String, String> = json.getJSONArray("requests").let { a ->
+        (0 until a.length()).associate { a.getJSONObject(it).getString("url") to a.getJSONObject(it).getString("body") }
+    }
+    val asked = java.util.concurrent.ConcurrentLinkedQueue<String>()
+
+    private val state = object : PlexState {
+        override fun clientId() = "fixture"
+        override fun enabledServers() = listOf(server)
+    }
+    private val transport = PlexTransport { url, _, _ ->
+        asked.add(url)
+        recorded[url] ?: throw PlexHttpException(404, "not recorded: $url")
+    }
+    val filler = HomeHubFiller(PlexClient(state, transport), server, many, seasonPoster) { it }
+    val client = PlexClient(state, transport)
+
+    /** Requests the JS made that Kotlin did not. */
+    fun unasked(): List<String> = recorded.keys.filter { it !in asked }
+}
