@@ -49,6 +49,10 @@ type Options = {
     onOpenItem: (item: PlayerItem) => void;
     /** Watchlist with `smpNativeScreens=watchlist`: cards and layout come from the Kotlin client, not the page. */
     kotlinWatchlist?: boolean;
+    /** With kotlinWatchlist: the screen heading (translated); Kotlin draws it and the page hides its own. */
+    kotlinTitle?: string;
+    /** Whether the native grid is up with its own heading (the page can then hide its copy). */
+    onTitleDrawn?: (drawn: boolean) => void;
 };
 
 const headerNodes = () => {
@@ -93,6 +97,8 @@ export const useNativeBrowseGrid = ({
     resetKey,
     onOpenItem,
     kotlinWatchlist = false,
+    kotlinTitle,
+    onTitleDrawn,
 }: Options): boolean => {
     const [flag, setFlag] = useState(() => readPerfFlags().nativeHome);
     // Bumped when the sidebar opens or closes: the page re-flows its grid (fewer columns), so the native one re-measures.
@@ -130,6 +136,8 @@ export const useNativeBrowseGrid = ({
     // Kotlin-built Watchlist cards: fetched once per list of items (the layout for the open and closed menu comes with them).
     const kotlinRef = useRef<{ items: PlayerItem[]; data: KotlinWatchlistScreen | null } | null>(null);
     const drawGenRef = useRef(0);
+    const titleCbRef = useRef(onTitleDrawn);
+    titleCbRef.current = onTitleDrawn;
     // A draw superseded while Kotlin was still answering must not lose the 'first show' / 'fresh list' of the one that came before.
     const pendingFirstRef = useRef(false);
     const pendingFreshRef = useRef(false);
@@ -141,6 +149,7 @@ export const useNativeBrowseGrid = ({
             moveHeader(0);
         };
         if (!showing) {
+            titleCbRef.current?.(false);
             if (shownRef.current) {
                 shownRef.current = false;
                 drawing.delete(tokenRef.current);
@@ -197,7 +206,9 @@ export const useNativeBrowseGrid = ({
             payloadRef.current = json;
             const back = studios && firstShow ? studioReturnKey : '';
             if (studios) studioReturnKey = '';
-            void nativeBrowseSet(json, vw, fresh, TV_FLOOR_RGB, firstShow).then(() => {
+            const hasTitle = json.includes('"title":{');
+            void nativeBrowseSet(json, vw, fresh, TV_FLOOR_RGB, firstShow).then((ok) => {
+                titleCbRef.current?.(ok && hasTitle);
                 if (jumpFocusKey) {
                     const want = jumpFocusKey;
                     if (itemsRef.current.some((row) => String(row.ratingKey || '') === want)) {
@@ -231,12 +242,16 @@ export const useNativeBrowseGrid = ({
         };
         if (kotlinWatchlist && !studios) {
             const menuOpen = document.documentElement.dataset.tvNavOpen === '1';
-            const build = (data: KotlinWatchlistScreen) => draw(JSON.stringify({ items: data.cards, layout: menuOpen ? data.layouts.open : data.layouts.closed }), data.vw || measured.vw);
+            const build = (data: KotlinWatchlistScreen) => {
+                const layout = menuOpen ? data.layouts.open : data.layouts.closed;
+                const title = data.title ? { ...data.title, x: (layout as { padL?: number }).padL ?? data.title.x } : undefined;
+                draw(JSON.stringify({ items: data.cards, layout, title }), data.vw || measured.vw);
+            }
             const have = kotlinRef.current;
             if (have && have.items === items && have.data) {
                 build(have.data);
             } else {
-                void loadKotlinWatchlistScreen().then((data) => {
+                void loadKotlinWatchlistScreen(kotlinTitle).then((data) => {
                     kotlinRef.current = { items, data };
                     if (data && data.cards.length === items.length) build(data);
                     else draw(jsJson(), measured.vw); // Kotlin has no answer (or a different list): the page's own build

@@ -6,7 +6,7 @@ type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; item
 
 type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
-    watchlistCards: (options: { menuOpen?: boolean }) => Promise<{ json: string }>;
+    watchlistCards: (options: { menuOpen?: boolean; title?: string }) => Promise<{ json: string }>;
     home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
 };
 
@@ -123,14 +123,14 @@ export const nativeScreenOn = (name: string): boolean => {
     try { return (localStorage.getItem('smpNativeScreens') || '').split(',').map((part) => part.trim()).includes(name); } catch { return false; }
 };
 
-export type KotlinWatchlistScreen = { count: number; cards: unknown[]; layouts: { closed: Record<string, unknown>; open: Record<string, unknown> }; vw: number };
+export type KotlinWatchlistScreen = { count: number; cards: unknown[]; title?: Record<string, unknown>; layouts: { closed: Record<string, unknown>; open: Record<string, unknown> }; vw: number };
 
 /** The Watchlist grid's cards and both layouts from the Kotlin client, or null (plugin missing or failed: the caller keeps its own). */
-export const loadKotlinWatchlistScreen = async (): Promise<KotlinWatchlistScreen | null> => {
+export const loadKotlinWatchlistScreen = async (title?: string): Promise<KotlinWatchlistScreen | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
-        const answer = await registerPlugin<CapPlexClient>('PlexClient').watchlistCards({ menuOpen: false });
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').watchlistCards({ menuOpen: false, title });
         const out = JSON.parse(answer.json) as KotlinWatchlistScreen;
         return Array.isArray(out.cards) && out.layouts ? out : null;
     } catch {

@@ -63,7 +63,7 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
-    /** {menuOpen?: bool} -> {json: "{count, cards, layout, vw}"}: the native Watchlist screen's cards and layout, from Plex and the native settings only. */
+    /** {menuOpen?: bool, title?: string} -> {json: "{count, cards, layout, vw}"}: the native Watchlist screen's cards and layout, from Plex and the native settings only. */
     @PluginMethod
     fun watchlistCards(call: PluginCall) {
         Thread {
@@ -73,7 +73,7 @@ class PlexClientPlugin : Plugin() {
                 val activity = com.servermanagerportal.mediaplayer.data.ActivityPages(PlexClient(state, transport), state, transport,
                     accountToken = { state.sessionToken().ifEmpty { state.ownerToken() } })
                 val settings = NativeSettings(CapacitorPrefs(context))
-                call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.WatchlistScreen(activity::watchlist, settings::player).load(call.getBoolean("menuOpen", false) == true).toString()))
+                call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.WatchlistScreen(activity::watchlist, settings::player).load(call.getBoolean("menuOpen", false) == true, call.getString("title") ?: "Watchlist").toString()))
             } catch (e: Exception) {
                 call.reject(e.message ?: "watchlist failed")
             }

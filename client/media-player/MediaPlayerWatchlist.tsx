@@ -58,6 +58,8 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
     const [settings] = usePlayerSettings();
 
     // The poster grid is drawn by the native view on Android TV (Native Home on); the page keeps its own copy for actions.
+    const kotlinScreen = nativeScreenOn('watchlist');
+    const [nativeDrawn, setNativeDrawn] = useState(false);
     useNativeBrowseGrid({
         active: tvShell,
         loading,
@@ -70,7 +72,9 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
         tickPosition: settings.watchedTickPosition,
         resetKey: 'watchlist',
         onOpenItem,
-        kotlinWatchlist: nativeScreenOn('watchlist'),
+        kotlinWatchlist: kotlinScreen,
+        kotlinTitle: t('mediaPlayerPage.navWatchlist'),
+        onTitleDrawn: setNativeDrawn,
     });
 
     const load = () => {
@@ -175,7 +179,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
                             {t('mediaPlayerPage.back')}
                         </button>
                     ) : null}
-                    <h1 className={discoveryTheme.heading}>{t('mediaPlayerPage.navWatchlist')}</h1>
+                    <h1 className={discoveryTheme.heading} style={kotlinScreen && nativeDrawn ? { visibility: 'hidden' } : undefined}>{t('mediaPlayerPage.navWatchlist')}</h1>
                 </div>
                 {!tvShell ? (
                     <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
