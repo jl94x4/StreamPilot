@@ -13,6 +13,7 @@ import {
     setNativeHomeStageClear,
 } from '../plex-client/nativeHome';
 import { openTvSideNav, rememberTvFocusKey, restoreTvFocusWhenReady, setTvBrowseReturnPoster } from '../plex-client/useTvRemote';
+import { loadKotlinWatchlistScreen, type KotlinWatchlistScreen } from '../plex-client/nativePlexClient';
 import { buildNativeBrowsePayload, measureBrowseLayout, type BrowseCaptions, type BrowseLayoutMeasure } from './nativeBrowsePayload';
 import { measureStudiosLayout, buildStudiosPayload, type StudioSection } from './nativeStudiosPayload';
 import { whiteLogoDataUrl } from './PlayerWhiteLogo';
@@ -46,6 +47,8 @@ type Options = {
     /** Changes when a different library starts. */
     resetKey: string;
     onOpenItem: (item: PlayerItem) => void;
+    /** Watchlist with `smpNativeScreens=watchlist`: cards and layout come from the Kotlin client, not the page. */
+    kotlinWatchlist?: boolean;
 };
 
 const headerNodes = () => {
@@ -89,6 +92,7 @@ export const useNativeBrowseGrid = ({
     tickPosition,
     resetKey,
     onOpenItem,
+    kotlinWatchlist = false,
 }: Options): boolean => {
     const [flag, setFlag] = useState(() => readPerfFlags().nativeHome);
     // Bumped when the sidebar opens or closes: the page re-flows its grid (fewer columns), so the native one re-measures.
@@ -123,6 +127,12 @@ export const useNativeBrowseGrid = ({
     const handoffUntilRef = useRef(0);
     const retryRef = useRef(0);
     const tokenRef = useRef<object>({});
+    // Kotlin-built Watchlist cards: fetched once per list of items (the layout for the open and closed menu comes with them).
+    const kotlinRef = useRef<{ items: PlayerItem[]; data: KotlinWatchlistScreen | null } | null>(null);
+    const drawGenRef = useRef(0);
+    // A draw superseded while Kotlin was still answering must not lose the 'first show' / 'fresh list' of the one that came before.
+    const pendingFirstRef = useRef(false);
+    const pendingFreshRef = useRef(false);
 
     useEffect(() => {
         window.clearTimeout(retryRef.current);
@@ -171,44 +181,70 @@ export const useNativeBrowseGrid = ({
         if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
         const fresh = lastDrawnKey !== resetKey;
         lastDrawnKey = resetKey;
-        const json = studios
+        const jsJson = () => (studios
             ? buildStudiosPayload(studios, measured.layout as Record<string, unknown>, logosRef.current)
-            : buildNativeBrowsePayload(items, measured.layout as BrowseLayoutMeasure, captionsRef.current, tickPosition);
-        if (!firstShow && !fresh && json === payloadRef.current) return;
-        payloadRef.current = json;
-        const back = studios && firstShow ? studioReturnKey : '';
-        if (studios) studioReturnKey = '';
-        void nativeBrowseSet(json, measured.vw, fresh, TV_FLOOR_RGB, firstShow).then(() => {
-            if (jumpFocusKey) {
-                const want = jumpFocusKey;
-                if (itemsRef.current.some((row) => String(row.ratingKey || '') === want)) {
-                    jumpFocusKey = '';
-                    void nativeBrowseFocus(want);
+            : buildNativeBrowsePayload(items, measured.layout as BrowseLayoutMeasure, captionsRef.current, tickPosition));
+        const gen = ++drawGenRef.current;
+        if (firstShow) pendingFirstRef.current = true;
+        if (fresh) pendingFreshRef.current = true;
+        const draw = (json: string, vw: number) => {
+            if (gen !== drawGenRef.current || !showingRef.current) return;
+            const firstShow = pendingFirstRef.current;
+            const fresh = pendingFreshRef.current;
+            if (!firstShow && !fresh && json === payloadRef.current) return;
+            pendingFirstRef.current = false;
+            pendingFreshRef.current = false;
+            payloadRef.current = json;
+            const back = studios && firstShow ? studioReturnKey : '';
+            if (studios) studioReturnKey = '';
+            void nativeBrowseSet(json, vw, fresh, TV_FLOOR_RGB, firstShow).then(() => {
+                if (jumpFocusKey) {
+                    const want = jumpFocusKey;
+                    if (itemsRef.current.some((row) => String(row.ratingKey || '') === want)) {
+                        jumpFocusKey = '';
+                        void nativeBrowseFocus(want);
+                        return;
+                    }
+                }
+                if (back) {
+                    void nativeBrowseFocus(back); // Back from a studio lands on the tile you opened
                     return;
                 }
-            }
-            if (back) {
-                void nativeBrowseFocus(back); // Back from a studio lands on the tile you opened
-                return;
-            }
-            // Collection / Studio pages have no tabs to hold the focus: the grid takes it when nothing else has.
-            if (firstShow && document.querySelector('[data-tv-browse-root="1"]')) {
-                const focused = document.activeElement as HTMLElement | null;
-                const idle = !focused || focused === document.body || focused === document.documentElement || focused.id === 'root';
-                const first = studios ? '' : String((items as Array<{ ratingKey?: string }>)[0]?.ratingKey || '');
-                if (idle && first) {
-                    const take = () => {
-                        const now = document.activeElement as HTMLElement | null;
-                        const still = !now || now === document.body || now === document.documentElement || now.id === 'root';
-                        if (still && !document.querySelector(TV_OVERLAY_OPEN) && document.documentElement.getAttribute('data-tv-nav-open') !== '1') {
-                            void nativeBrowseFocus(first);
-                        }
-                    };
-                    window.setTimeout(take, 350);
-                    window.setTimeout(take, 900);
+                // Collection / Studio pages have no tabs to hold the focus: the grid takes it when nothing else has.
+                if (firstShow && document.querySelector('[data-tv-browse-root="1"]')) {
+                    const focused = document.activeElement as HTMLElement | null;
+                    const idle = !focused || focused === document.body || focused === document.documentElement || focused.id === 'root';
+                    const first = studios ? '' : String((items as Array<{ ratingKey?: string }>)[0]?.ratingKey || '');
+                    if (idle && first) {
+                        const take = () => {
+                            const now = document.activeElement as HTMLElement | null;
+                            const still = !now || now === document.body || now === document.documentElement || now.id === 'root';
+                            if (still && !document.querySelector(TV_OVERLAY_OPEN) && document.documentElement.getAttribute('data-tv-nav-open') !== '1') {
+                                void nativeBrowseFocus(first);
+                            }
+                        };
+                        window.setTimeout(take, 350);
+                        window.setTimeout(take, 900);
+                    }
                 }
+            });
+        };
+        if (kotlinWatchlist && !studios) {
+            const menuOpen = document.documentElement.dataset.tvNavOpen === '1';
+            const build = (data: KotlinWatchlistScreen) => draw(JSON.stringify({ items: data.cards, layout: menuOpen ? data.layouts.open : data.layouts.closed }), data.vw || measured.vw);
+            const have = kotlinRef.current;
+            if (have && have.items === items && have.data) {
+                build(have.data);
+            } else {
+                void loadKotlinWatchlistScreen().then((data) => {
+                    kotlinRef.current = { items, data };
+                    if (data && data.cards.length === items.length) build(data);
+                    else draw(jsJson(), measured.vw); // Kotlin has no answer (or a different list): the page's own build
+                });
             }
-        });
+            return;
+        }
+        draw(jsJson(), measured.vw);
     }, [showing, items, studios, resetKey, tickPosition, layoutTick, logoTick]);
 
     // Studios: make the white logos once, then redraw (batched, so a few updates at most).

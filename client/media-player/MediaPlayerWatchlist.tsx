@@ -10,6 +10,7 @@ import {
     useDiscoverI18n,
 } from './host';
 import { fetchMediaPlayerWatchlist, PLAYER_WATCHLIST_EVENT, sameWatchlistEntry, setMediaPlayerWatched, type PlayerWatchlistChange } from './api';
+import { nativeScreenOn } from '../plex-client/nativePlexClient';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
@@ -69,6 +70,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
         tickPosition: settings.watchedTickPosition,
         resetKey: 'watchlist',
         onOpenItem,
+        kotlinWatchlist: nativeScreenOn('watchlist'),
     });
 
     const load = () => {

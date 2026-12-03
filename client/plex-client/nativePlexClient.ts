@@ -6,6 +6,7 @@ type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; item
 
 type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
+    watchlistCards: (options: { menuOpen?: boolean }) => Promise<{ json: string }>;
     home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
 };
 
@@ -112,4 +113,27 @@ export const loadKotlinRoute = async (
     const answer = await plugin.route({ path, method, query: query.toString(), body: body ?? undefined, groups, searchExcluded, context });
     if (!answer.handled || !answer.json) return { handled: false };
     return { handled: true, value: JSON.parse(answer.json) };
+};
+
+/**
+ * localStorage `smpNativeScreens` (comma-separated, e.g. 'watchlist'): the screens whose native TV grid is fed by Kotlin
+ * (cards and layout built natively) instead of being measured and built from the web page. Experimental, off by default.
+ */
+export const nativeScreenOn = (name: string): boolean => {
+    try { return (localStorage.getItem('smpNativeScreens') || '').split(',').map((part) => part.trim()).includes(name); } catch { return false; }
+};
+
+export type KotlinWatchlistScreen = { count: number; cards: unknown[]; layouts: { closed: Record<string, unknown>; open: Record<string, unknown> }; vw: number };
+
+/** The Watchlist grid's cards and both layouts from the Kotlin client, or null (plugin missing or failed: the caller keeps its own). */
+export const loadKotlinWatchlistScreen = async (): Promise<KotlinWatchlistScreen | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').watchlistCards({ menuOpen: false });
+        const out = JSON.parse(answer.json) as KotlinWatchlistScreen;
+        return Array.isArray(out.cards) && out.layouts ? out : null;
+    } catch {
+        return null;
+    }
 };

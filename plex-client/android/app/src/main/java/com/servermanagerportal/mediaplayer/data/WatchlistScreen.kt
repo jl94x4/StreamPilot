@@ -22,6 +22,7 @@ class WatchlistScreen(
             tickPosition = Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
         val out = JSONObject().put("count", cards.length()).put("cards", cards)
             .put("title", BrowseLayout.tvTitle(title, menuOpen)).put("layout", BrowseLayout.tvWatchlist(menuOpen).toJson()).put("vw", BrowseLayout.TV_VW)
+            .put("layouts", JSONObject().put("closed", BrowseLayout.tvWatchlist(false).toJson()).put("open", BrowseLayout.tvWatchlist(true).toJson()))
         if (cards.length() == 0) out.put("status", BrowseLayout.tvStatus(emptyMessage, null, menuOpen))
         return out
     }
