@@ -14,6 +14,7 @@ import { installNavigationSounds } from '../media-player/navSounds';
 import { PlexClientAuthScreen, PlexClientBootSplash } from './AuthScreen';
 import { firstRunSetupPending, markFirstRunSetup, PlexClientFirstRunSetup } from './FirstRunSetup';
 import { hydratePlexClientAuthStorage } from './authPersistence';
+import { startUserDataExport } from './userDataExport';
 import { withBootTimeout } from './bootTimeout';
 import { nativeBootDone } from './nativeHome';
 import { nativeAuthSupported, useNativeAuth } from './useNativeAuth';
@@ -79,6 +80,7 @@ const PlexClientApp: React.FC = () => {
             setTvReady(tvNow);
             installNativeMediaPlayerBridge();
             installMediaDownloadsBridge();
+            startUserDataExport();
             setReady(true);
             const token = getSessionToken();
             if (!token) {

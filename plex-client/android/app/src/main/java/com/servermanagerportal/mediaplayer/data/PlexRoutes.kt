@@ -21,6 +21,8 @@ class PlexRoutes(
     private val poster: PlexPoster,
     private val tokens: PlexTokens,
     private val searchExcluded: () -> Set<String> = { emptySet() },
+    /** The settings exported from the WebView (see [NativeSettings]); the web layer's own `context.settings` wins when present. */
+    private val nativeSettings: NativeSettings? = null,
 ) {
     /** The two account-level tokens the services need (both empty when signed out). */
     class PlexTokens(val session: () -> String, val owner: () -> String)
@@ -48,7 +50,7 @@ class PlexRoutes(
 
     private fun decode(s: String) = URLDecoder.decode(s.replace("+", "%2B"), "UTF-8")
 
-    /** [context] carries what only the web layer knows today: `settings` (player settings) and `mobileData`. */
+    /** [context] carries what the web layer knows first-hand: `settings` (player settings, else the exported ones) and `mobileData`. */
     fun handle(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject = JSONObject()): JSONObject? {
         val on = { g: String -> "all" in groups || g in groups }
         val prefix = "/api/media-player"
@@ -86,7 +88,7 @@ class PlexRoutes(
             return null
         }
         if (on("play") && get && seg[0] == "play" && seg.size == 2) {
-            val settings = PlaySettings.from(context.optJSONObject("settings"))
+            val settings = PlaySettings.from(context.optJSONObject("settings") ?: nativeSettings?.forPlay())
             return PlayService(client, state, items, transport, sender, settings, context.optBoolean("mobileData", false)).play(key(1), q)
         }
         if (on("search") && get && rest == "/search") return SearchService(client, state, searchExcluded).search(q["q"].orEmpty())

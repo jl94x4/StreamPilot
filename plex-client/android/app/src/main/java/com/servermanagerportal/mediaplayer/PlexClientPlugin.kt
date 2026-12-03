@@ -18,6 +18,7 @@ import com.servermanagerportal.mediaplayer.data.HttpUrlBodySender
 import com.servermanagerportal.mediaplayer.data.HttpUrlPoster
 import com.servermanagerportal.mediaplayer.data.HttpUrlSender
 import com.servermanagerportal.mediaplayer.data.PlexClient
+import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.PlexRoutes
 import org.json.JSONObject
 
@@ -76,7 +77,7 @@ class PlexClientPlugin : Plugin() {
                 val groups = call.getArray("groups")?.toList<Any?>()?.map { it.toString() }?.toSet() ?: emptySet()
                 val excluded = call.getArray("searchExcluded")?.toList<Any?>()?.map { it.toString() }?.toSet() ?: emptySet()
                 val routes = PlexRoutes(PlexClient(state, transport), state, transport, HttpUrlSender(), HttpUrlBodySender(), HttpUrlPoster(),
-                    PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken)) { excluded }
+                    PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken), { excluded }, NativeSettings(CapacitorPrefs(context)))
                 val body = call.getObject("body")?.let { JSONObject(it.toString()) } ?: JSONObject()
                 val result = routes.handle(call.getString("path", "") ?: "", call.getString("method", "GET") ?: "GET", call.getString("query", "") ?: "", body, groups,
                     call.getObject("context")?.let { JSONObject(it.toString()) } ?: JSONObject())

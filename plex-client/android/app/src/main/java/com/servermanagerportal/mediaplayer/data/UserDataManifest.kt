@@ -15,6 +15,7 @@ object UserDataManifest {
     /** User choices and memory. Losing these is a visible regression, so they are exported and imported. */
     val MIGRATE = listOf(
         "portal-media-player-settings",
+        "plexClient.directSettings",
         "portal-media-player-finished",
         "portal-media-player-av-choices",
         "portal-media-player-library-prefs-v1",
