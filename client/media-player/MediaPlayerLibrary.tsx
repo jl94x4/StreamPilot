@@ -25,7 +25,6 @@ import {
     fetchMediaPlayerLibraryFilters,
     fetchMediaPlayerLibraryHome,
     fetchMediaPlayerLibraryStudios,
-    libraryQueryParams,
     setMediaPlayerWatched,
 } from './api';
 import { loadKotlinLibraryPage, nativeScreenOn } from '../plex-client/nativePlexClient';
@@ -1589,11 +1588,11 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
     const libraryNativeOn = nativeScreenOn('library') && tvShell && tab === 'browse';
     const kotlinWindow = React.useMemo(() => {
         if (!libraryNativeOn) return undefined;
-        const query: Record<string, string> = {};
-        libraryQueryParams({
+        // The browse state itself: Kotlin builds the Plex query from it (LibraryQueryState), the page no longer does for this grid.
+        const state = {
             sort, genre, decade, year, contentRating, resolution, studio, network, country, collection, audioLanguage, subtitleLanguage,
             actor, director, writer, producer, label, unwatched, inProgress, hdr, duplicate, media: mediaFilters,
-        }).forEach((value, key) => { query[key] = value; });
+        };
         const strings = {
             playOne: t('mediaPlayerPage.playCountCaption', { count: 1 }).replace('1', '{count}'),
             playMany: t('mediaPlayerPage.playCountCaption', { count: 2 }).replace('2', '{count}'),
@@ -1603,7 +1602,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             load: async (start: number, size: number) => {
                 let merged: Awaited<ReturnType<typeof loadKotlinLibraryPage>> = null;
                 for (let at = 0; at < size; at += BROWSE_MAX_PAGE) {
-                    const part = await loadKotlinLibraryPage(sectionKey, { ...query, start: String(start + at), size: String(Math.min(BROWSE_MAX_PAGE, size - at)) }, strings);
+                    const part = await loadKotlinLibraryPage(sectionKey, { start: String(start + at), size: String(Math.min(BROWSE_MAX_PAGE, size - at)) }, strings, state);
                     if (!part) return null;
                     merged = merged ? { ...merged, count: merged.count + part.count, cards: [...merged.cards, ...part.cards], items: [...(merged.items || []), ...(part.items || [])] } : part;
                     if (part.count < Math.min(BROWSE_MAX_PAGE, size - at)) break;
@@ -1611,7 +1610,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 return merged;
             },
             start: browseAbsStart,
-            pager: { key: sectionKey, query: JSON.stringify(query), size: browsePageSize(), lead: 4, strings: JSON.stringify(strings) },
+            pager: { key: sectionKey, query: JSON.stringify(state), size: browsePageSize(), lead: 4, strings: JSON.stringify(strings) },
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [libraryNativeOn, sectionKey, sort, genre, decade, year, contentRating, resolution, studio, network, country, collection, audioLanguage, subtitleLanguage,

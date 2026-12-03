@@ -141,7 +141,7 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
-    /** {libraryKey, query: {start, size, sort, genre, ..., letter}, playOne?, playMany?} -> {json: "{title, type, total, offset, count, square, cards}"}: one window of a library's Browse grid as native cards (stage 1 of the native Library). */
+    /** {libraryKey, query: {start, size, ...}, state?: browse state, letter?, playOne?, playMany?} -> {json: "{title, type, total, offset, count, square, cards}"}: one window of a library's Browse grid as native cards (stage 1 of the native Library). */
     @PluginMethod
     fun libraryCards(call: PluginCall) {
         Thread {
@@ -156,6 +156,8 @@ class PlexClientPlugin : Plugin() {
                     playCount = { n -> (if (n == 1) one else many).replace("{count}", n.toString()) })
                 val q = call.getObject("query") ?: JSObject()
                 val query = HashMap<String, String>()
+                // {state} = the page's browse state, turned into the query here; {query} is the old ready-made form.
+                call.getObject("state")?.let { query.putAll(com.servermanagerportal.mediaplayer.data.LibraryQueryState.query(it, call.getString("letter") ?: "")) }
                 for (k in q.keys()) query[k] = q.optString(k)
                 call.resolve(JSObject().put("json", screen.page(call.getString("libraryKey") ?: "", query).toString()))
             } catch (e: Exception) {

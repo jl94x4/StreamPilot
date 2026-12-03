@@ -4,6 +4,7 @@ import android.content.Context
 import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.LibraryBrowse
+import com.servermanagerportal.mediaplayer.data.LibraryQueryState
 import com.servermanagerportal.mediaplayer.data.LibraryScreen
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
 import com.servermanagerportal.mediaplayer.data.NativeSettings
@@ -15,7 +16,7 @@ import org.json.JSONObject
  * cards, straight from the Kotlin Plex client without going through the web page. Called from the grid's background thread.
  */
 object NativeLibraryPager {
-    /** `queryJson` is the filter / sort object the page sent; [start] / [size] name the window. Returns the [LibraryScreen.page] JSON, or null on a failure. */
+    /** `queryJson` is the library's browse state (sort, filters, switches, media) the page sent; [start] / [size] name the window. Returns the [LibraryScreen.page] JSON, or null on a failure. */
     @JvmStatic
     fun fetch(context: Context, libraryKey: String, queryJson: String, stringsJson: String, start: Int, size: Int): String? = try {
         val state = MirroredPlexState(CapacitorPrefs(context))
@@ -25,9 +26,8 @@ object NativeLibraryPager {
         val many = strings.optString("playMany", "{count} plays")
         val screen = LibraryScreen(browse::browse, NativeSettings(CapacitorPrefs(context))::player,
             playCount = { n -> (if (n == 1) one else many).replace("{count}", n.toString()) })
-        val q = JSONObject(queryJson.ifEmpty { "{}" })
-        val query = HashMap<String, String>()
-        for (k in q.keys()) query[k] = q.optString(k)
+        // The page sends the library's browse state; the query for it is built here (LibraryQueryState), never in the page.
+        val query = HashMap(LibraryQueryState.query(JSONObject(queryJson.ifEmpty { "{}" })))
         query["start"] = start.toString()
         query["size"] = size.toString()
         query.remove("letter") // a letter jump is the first window only; paging continues from where it landed

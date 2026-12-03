@@ -207,11 +207,13 @@ export const loadKotlinLibraryPage = async (
     libraryKey: string,
     query: Record<string, string>,
     strings: { playOne?: string; playMany?: string } = {},
+    /** The library's browse state (sort, filters, switches, media): Kotlin builds the query from it, `query` then only adds to it (start / size). */
+    state?: Record<string, unknown>,
 ): Promise<KotlinLibraryPage | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
-        const out = JSON.parse((await registerPlugin<CapPlexClient>('PlexClient').libraryCards({ libraryKey, query, ...strings })).json) as KotlinLibraryPage;
+        const out = JSON.parse((await registerPlugin<CapPlexClient>('PlexClient').libraryCards({ libraryKey, query, ...(state ? { state } : {}), ...strings })).json) as KotlinLibraryPage;
         return Array.isArray(out.cards) ? out : null;
     } catch {
         return null;
