@@ -148,6 +148,38 @@ class PlexParityTest {
         check("/livetv/sources differs from the JS client", Fixture.same(LiveTvService(PlexClient(f.state, f.transport), f.state).sources(), f.expected))
     }
 
+    private fun subRoutes(f: Fixture, shuffler: (List<org.json.JSONObject>) -> List<org.json.JSONObject> = { it }): ItemSubRoutes {
+        ItemService.clearCaches()
+        val items = ItemService(PlexClient(f.state, f.transport), f.state, f.transport, { listOf("TOKEN") }, accountToken = { "TOKEN" })
+        return ItemSubRoutes(PlexClient(f.state, f.transport), f.state, items, shuffler)
+    }
+    private fun subKey(f: Fixture) = routeKey(f.route.substringBefore('?').substringBeforeLast('/'))
+    private fun subServer(f: Fixture) = routeQuery(f.route)["server"]
+
+    private fun subParity(name: String, run: (ItemSubRoutes, String, String?) -> org.json.JSONObject) {
+        val f = Fixture(name)
+        check("$name differs from the JS client", Fixture.same(run(subRoutes(f), subKey(f), subServer(f)), f.expected))
+    }
+
+    @Test fun moreMovie() = subParity("sub_more_movie") { r, k, s -> r.more(k, s) }
+    @Test fun moreShow() = subParity("sub_more_show") { r, k, s -> r.more(k, s) }
+    @Test fun castRoute() = subParity("sub_cast_movie") { r, k, s -> r.cast(k, s) }
+    @Test fun voiceActivityRoute() = subParity("sub_voice_movie") { r, k, s -> r.voiceActivity(k, s) }
+    @Test fun subtitleSearchRoute() = subParity("sub_subs_movie") { r, k, s -> r.subtitleSearch(k, s, "en") }
+    @Test fun popularTracksRoute() = subParity("sub_pop_artist") { r, k, s -> r.popularTracks(k, s) }
+
+    /** Radio shuffles (Math.random in the JS), so the head track and the set of tracks must agree, not the order. */
+    @Test fun radioRoute() {
+        val f = Fixture("sub_radio_artist")
+        val actual = subRoutes(f).radio(subKey(f), subServer(f)).getJSONArray("items")
+        val want = f.expected.let { (it as org.json.JSONObject).getJSONArray("items") }
+        // The same song twice keeps whichever copy the shuffle put first, so compare songs, not copies.
+        fun songs(a: org.json.JSONArray) = (0 until a.length()).map { a.getJSONObject(it) }
+            .map { "${it.optString("showTitle").lowercase()}|${it.getString("title").lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()}" }
+        org.junit.Assert.assertEquals(want.getJSONObject(0).getString("ratingKey"), actual.getJSONObject(0).getString("ratingKey"))
+        org.junit.Assert.assertEquals(songs(want).sorted(), songs(actual).sorted())
+    }
+
     @Test fun playlistList() {
         val f = Fixture("pl_list")
         check("/playlists differs from the JS client", Fixture.same(Playlists(PlexClient(f.state, f.transport), f.state).list(), f.expected))

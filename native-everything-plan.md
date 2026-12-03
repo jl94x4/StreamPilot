@@ -105,6 +105,8 @@ State: ◐ (started 2 Dec; libraries, servers, item mapper and the first layers 
 
 14. ✔ Playlists (`Playlists`): the video playlist list and a playlist's items on the primary server, identical to the JS on real recordings (`pl_list`, `pl_items`, 77 items). Playlist create / edit is not a route in the JS client either.
 
+15. ✔ Item sub-routes (`ItemSubRoutes`): cast, popular tracks, radio, voice activity, subtitle search and `/more` (extras, related rails, on deck, genre rails with the facet lookup). Identical to the JS on real recordings (`sub_more_movie`, `sub_more_show`, `sub_cast_movie`, `sub_voice_movie`, `sub_subs_movie`, `sub_pop_artist`, `sub_radio_artist`); radio shuffles in both, so its test compares the first track and the set of songs. The voice-activity binary probe goes through a seam (not exercised: the recording needed none). Not ported: artist facts (MusicBrainz) and the subtitle download (a PUT plus a wait loop).
+
 **Recorder tooling:** `window.__plexDirectRequest` and `__plexDirectInternals` (debug hook at the end of `plexDirect.ts`), `scripts/parity/{rec,recitem,rechubs,recfill}.sh`, `fixture.py` (masks hosts and ids, token is `TOKEN`). Fixtures hold real library titles: keep them out of any public push. Record only once Home has finished loading, or the JS global `mapServer` skews the result.
 
 **Finding (3 Dec): the JS fill path can download a whole library.** For a pinned Recently Added row that arrives without inline items, `fillPlexHomeHub` asks `/library/sections/6/all?sort=addedAt:desc&X-Plex-Container-Size=36&count=36&type=1` with no `X-Plex-Container-Start`. Plex then ignores the size and returned all 8,908 movies (20 MB, one request). The Kotlin port copies this for parity; the native client should add `X-Plex-Container-Start=0` once parity is recorded. Worth fixing in the JS too.
@@ -277,3 +279,4 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 - 3 Dec 2026: Live TV reads (sources, guide, on-now) Kotlin port with parity on real recordings; grid queries with `<`/`>` are percent-encoded before resolving; next: playlists, Manage dialogs, item sub-routes.
 - 3 Dec 2026: `Playlists` Kotlin port with parity on real recordings; next: Manage dialogs, item sub-routes.
+- 3 Dec 2026: `ItemSubRoutes` Kotlin port (cast, popular, radio, voice activity, subtitle search, more) with parity on real recordings; next: artist facts, subtitle download, Manage dialogs.

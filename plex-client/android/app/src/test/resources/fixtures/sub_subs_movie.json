@@ -1,0 +1,55 @@
+{
+ "route": "/api/media-player/item/740885/subtitles?server=id-1",
+ "at": 1796262261752,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/metadata/740885/subtitles?language=en&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":3,\"identifier\":\"com.plexapp.plugins.library\",\"Stream\":[{\"id\":4883264,\"key\":\"/library/streams/4883264\",\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"language\":\"English\",\"languageTag\":\"eng\",\"languageCode\":\"eng\",\"format\":\"srt\",\"providerTitle\":\"OpenSubtitles\",\"score\":\"5892\",\"sourceKey\":\"/library/streams/1190579\",\"title\":\"1.Night.2016.720p.WEBRip.x264-.YTS.AM\",\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"1.Night.2016.720p.WEBRip.x264-.YTS.AM (English SRT OpenSubtitles)\"},{\"id\":4883265,\"key\":\"/library/streams/4883265\",\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"language\":\"English\",\"languageTag\":\"eng\",\"languageCode\":\"eng\",\"format\":\"srt\",\"hearingImpaired\":true,\"providerTitle\":\"OpenSubtitles\",\"score\":\"1121\",\"sourceKey\":\"/library/streams/1190285\",\"title\":\"1.Night.2016.1080p.NF.WEB-DL.DD5.1.x264-NTG_HI\",\"displayTitle\":\"English SDH\",\"extendedDisplayTitle\":\"1.Night.2016.1080p.NF.WEB-DL.DD5.1.x264-NTG_HI (English SDH SRT OpenSubtitles)\"},{\"id\":4883266,\"key\":\"/library/streams/4883266\",\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"language\":\"English\",\"languageTag\":\"eng\",\"languageCode\":\"eng\",\"format\":\"srt\",\"providerTitle\":\"OpenSubtitles\",\"score\":\"5308\",\"sourceKey\":\"/library/streams/1190001\",\"title\":\"One.Night.2016.1080p.WEB-DL.DD5.1\",\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"One.Night.2016.1080p.WEB-DL.DD5.1 (English SRT OpenSubtitles)\"}]}}"
+  }
+ ],
+ "result": {
+  "items": [
+   {
+    "id": "os:4883264",
+    "label": "1.Night.2016.720p.WEBRip.x264-.YTS.AM · eng · OpenSubtitles",
+    "url": "",
+    "downloadKey": "/library/streams/4883264",
+    "codec": "srt"
+   },
+   {
+    "id": "os:4883265",
+    "label": "1.Night.2016.1080p.NF.WEB-DL.DD5.1.x264-NTG_HI · eng · OpenSubtitles",
+    "url": "",
+    "downloadKey": "/library/streams/4883265",
+    "codec": "srt"
+   },
+   {
+    "id": "os:4883266",
+    "label": "One.Night.2016.1080p.WEB-DL.DD5.1 · eng · OpenSubtitles",
+    "url": "",
+    "downloadKey": "/library/streams/4883266",
+    "codec": "srt"
+   }
+  ]
+ },
+ "error": null
+}
