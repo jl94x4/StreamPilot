@@ -1,0 +1,2324 @@
+{
+ "route": "/api/media-player/item/175046?server=id-1",
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/metadata/175046?includeGuids=1&includeImages=1&includeMarkers=1&includeChapters=1&includeOnDeck=1&includeUserState=1&includeBandwidths=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"allowSync\":true,\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"Metadata\":[{\"ratingKey\":\"175046\",\"key\":\"/library/metadata/175046/children\",\"parentRatingKey\":\"175014\",\"guid\":\"plex://season/602e59e366dfdb002c0890e5\",\"parentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"parentSlug\":\"the-big-c\",\"parentStudio\":\"Perkins Street Productions\",\"type\":\"season\",\"title\":\"Season 1\",\"parentKey\":\"/library/metadata/175014\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"parentTitle\":\"The Big C\",\"summary\":\"\",\"index\":1,\"parentIndex\":1,\"year\":2010,\"thumb\":\"/library/metadata/175046/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"parentTheme\":\"/library/metadata/175014/theme/1795381372\",\"leafCount\":13,\"viewedLeafCount\":0,\"addedAt\":1667912794,\"updatedAt\":1795381373,\"Image\":[{\"alt\":\"Season 1\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175046/thumb/1795381373\"},{\"alt\":\"Season 1\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Season 1\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Season 1\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"441918\",\"topRight\":\"15030b\",\"bottomRight\":\"3a1414\",\"bottomLeft\":\"2f0e10\"},\"Guid\":[{\"id\":\"tmdb://43755\"},{\"id\":\"tvdb://288311\"}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"}],\"OnDeck\":{\"Metadata\":{\"ratingKey\":\"175047\",\"key\":\"/library/metadata/175047\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b982df347001e3cfb78\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Pilot\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"After being diagnosed with melanoma, Cathy decides to build a pool in her backyard, much to the chagrin of her older curmudgeonly neighbor, Marlene. Cathy's son, Adam, plays pranks on her while her husband Paul tries to get back in her good graces. Cathy also tries to reconnect with her willfully homeless brother Sean, and devises a weight-loss plan for Andrea, one of her summer school students.\",\"index\":1,\"parentIndex\":1,\"audienceRating\":7.6,\"year\":2010,\"thumb\":\"/library/metadata/175047/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1737403,\"originallyAvailableAt\":\"2010-08-16\",\"addedAt\":1667912794,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989238,\"duration\":1737403,\"bitrate\":10158,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994008,\"key\":\"/library/parts/994008/1745431704/file.mkv\",\"duration\":1737403,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E01 - Pilot - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2206147321,\"container\":\"mkv\",\"videoProfile\":\"high\",\"Stream\":[{\"id\":3958000,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":9518,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"bitDepth\":8,\"chromaLocation\":\"left\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":1088,\"codedWidth\":1920,\"colorPrimaries\":\"bt709\",\"colorRange\":\"tv\",\"colorSpace\":\"bt709\",\"colorTrc\":\"bt709\",\"frameRate\":23.976,\"hasScalingMatrix\":false,\"height\":1080,\"level\":40,\"original\":true,\"profile\":\"high\",\"refFrames\":4,\"scanType\":\"progressive\",\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":3958001,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"default\":true,\"codec\":\"eac3\",\"index\":1,\"channels\":6,\"bitrate\":640,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"5.1(side)\",\"original\":true,\"samplingRate\":48000,\"displayTitle\":\"English (EAC3 5.1)\",\"extendedDisplayTitle\":\"English (EAC3 5.1)\"},{\"id\":3958002,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":2,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"original\":true,\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"English (SRT)\"},{\"id\":3958003,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":3,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"hearingImpaired\":true,\"original\":true,\"title\":\"SDH\",\"displayTitle\":\"English SDH\",\"extendedDisplayTitle\":\"SDH (English SRT)\"}]}]}],\"Image\":[{\"alt\":\"Pilot\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175047/thumb/1795381373\"},{\"alt\":\"Pilot\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"293213\",\"topRight\":\"53602b\",\"bottomRight\":\"653203\",\"bottomLeft\":\"57642d\"},\"Guid\":[{\"id\":\"imdb://tt1633070\"},{\"id\":\"tmdb://766361\"},{\"id\":\"tvdb://2554741\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":7.8,\"type\":\"audience\"},{\"image\":\"themoviedb://image.rating\",\"value\":7.6,\"type\":\"audience\"}],\"Director\":[{\"id\":84593,\"filter\":\"director=84593\",\"tag\":\"Bill Condon\",\"tagKey\":\"5d7768294de0ee001fcc92da\",\"thumb\":\"https://metadata-static.plex.tv/0/people/057562e099a6919582658fefdeb61e98.jpg\"}],\"Writer\":[{\"id\":166161,\"filter\":\"writer=166161\",\"tag\":\"Darlene Hunt\",\"tagKey\":\"5d776831103a2d001f566cb4\",\"thumb\":\"https://image.tmdb.org/t/p/original/5d1SzkMsfpfw88Va7PsMdB8yQih.jpg\"}],\"Role\":[{\"id\":5041,\"filter\":\"actor=5041\",\"tag\":\"Laura Linney\",\"tagKey\":\"5d7768254de0ee001fcc8198\",\"role\":\"Cathy Jamison\",\"thumb\":\"https://metadata-static.plex.tv/5/people/571e083c8f922743a6b1590e18c68c03.jpg\"},{\"id\":82409,\"filter\":\"actor=82409\",\"tag\":\"John Benjamin Hickey\",\"tagKey\":\"5d77682b8718ba001e31280e\",\"role\":\"Sean Tolkey\",\"thumb\":\"https://metadata-static.plex.tv/f/people/fc30c3b7c56354087b0c09c4da8e9134.jpg\"},{\"id\":3746,\"filter\":\"actor=3746\",\"tag\":\"Oliver Platt\",\"tagKey\":\"5d776829103a2d001f564eed\",\"role\":\"Paul Jamison\",\"thumb\":\"https://metadata-static.plex.tv/4/people/426ed5572b7465239d36b5f53ab00f45.jpg\"},{\"id\":96733,\"filter\":\"actor=96733\",\"tag\":\"Phyllis Somerville\",\"tagKey\":\"5d77682a54c0f0001f302285\",\"role\":\"Marlene\",\"thumb\":\"https://metadata-static.plex.tv/a/people/aa587840832da35505f3a5fda9344b0c.jpg\"},{\"id\":82373,\"filter\":\"actor=82373\",\"tag\":\"Gabriel Basso\",\"tagKey\":\"5d77686b6f4521001eaa63df\",\"role\":\"Adam Jamison\",\"thumb\":\"https://metadata-static.plex.tv/3/people/372001611f35a362c6c847acf776217b.jpg\"},{\"id\":12464,\"filter\":\"actor=12464\",\"tag\":\"Phill Lewis\",\"tagKey\":\"5d77682a2e80df001ebdd375\",\"role\":\"Cool pool boss\",\"thumb\":\"https://metadata-static.plex.tv/9/people/987620fbd83d4ca2dc0d993e7de1777a.jpg\"}],\"Producer\":[{\"id\":396525,\"filter\":\"producer=396525\",\"tag\":\"Lou Fusaro\",\"tagKey\":\"5dcd384c2c0777001e941751\"}],\"Chapter\":[{\"id\":61673,\"filter\":\"thumb=61673\",\"tag\":\"Scene 1\",\"index\":1,\"startTimeOffset\":0,\"endTimeOffset\":1699000},{\"id\":473,\"filter\":\"thumb=473\",\"tag\":\"End Credits\",\"index\":2,\"startTimeOffset\":1699000,\"endTimeOffset\":1737400}]}}}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/175046/allLeaves?unwatched=1&includeUserState=1&X-Plex-Container-Start=0&X-Plex-Container-Size=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"grandparentTitle\":\"The Big C\",\"identifier\":\"com.plexapp.plugins.library\",\"key\":\"175046\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"mixedParents\":true,\"nocache\":true,\"parentIndex\":1,\"parentTitle\":\"Season 1\",\"parentYear\":2010,\"theme\":\"/library/metadata/175014/theme/1795381372\",\"title1\":\"The Big C\",\"title2\":\"Season 1\",\"viewGroup\":\"episode\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/175046/allLeaves?includeUserState=1&X-Plex-Container-Start=0&X-Plex-Container-Size=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"grandparentTitle\":\"The Big C\",\"identifier\":\"com.plexapp.plugins.library\",\"key\":\"175046\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"mixedParents\":true,\"nocache\":true,\"parentIndex\":1,\"parentTitle\":\"Season 1\",\"parentYear\":2010,\"theme\":\"/library/metadata/175014/theme/1795381372\",\"title1\":\"The Big C\",\"title2\":\"Season 1\",\"viewGroup\":\"episode\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/175046/children?includeUserState=1&X-Plex-Container-Size=500&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":13,\"allowSync\":true,\"art\":\"/library/metadata/175014/art/1795381372\",\"grandparentContentRating\":\"gb/15\",\"grandparentRatingKey\":175014,\"grandparentStudio\":\"Perkins Street Productions\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentTitle\":\"The Big C\",\"identifier\":\"com.plexapp.plugins.library\",\"key\":\"175046\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"nocache\":true,\"parentIndex\":1,\"parentTitle\":\"Season 1\",\"parentYear\":2010,\"theme\":\"/library/metadata/175014/theme/1795381372\",\"thumb\":\"/library/metadata/175046/thumb/1795381373\",\"title1\":\"The Big C\",\"title2\":\"Season 1\",\"viewGroup\":\"episode\",\"viewMode\":65592,\"Metadata\":[{\"ratingKey\":\"175047\",\"key\":\"/library/metadata/175047\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b982df347001e3cfb78\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Pilot\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"After being diagnosed with melanoma, Cathy decides to build a pool in her backyard, much to the chagrin of her older curmudgeonly neighbor, Marlene. Cathy's son, Adam, plays pranks on her while her husband Paul tries to get back in her good graces. Cathy also tries to reconnect with her willfully homeless brother Sean, and devises a weight-loss plan for Andrea, one of her summer school students.\",\"index\":1,\"parentIndex\":1,\"audienceRating\":7.6,\"year\":2010,\"thumb\":\"/library/metadata/175047/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1737403,\"originallyAvailableAt\":\"2010-08-16\",\"addedAt\":1667912794,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989238,\"duration\":1737403,\"bitrate\":10158,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994008,\"key\":\"/library/parts/994008/1745431704/file.mkv\",\"duration\":1737403,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E01 - Pilot - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2206147321,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Pilot\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175047/thumb/1795381373\"},{\"alt\":\"Pilot\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"293213\",\"topRight\":\"53602b\",\"bottomRight\":\"653203\",\"bottomLeft\":\"57642d\"},\"Director\":[{\"tag\":\"Bill Condon\"}],\"Writer\":[{\"tag\":\"Darlene Hunt\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"175048\",\"key\":\"/library/metadata/175048\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5faf97\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Summer Time\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"Cathy learns from Dr. Todd just how little time she has left, and for the first time in her life, starts to appreciate her body. Paul tries to make sense of his wife's request to live apart for the summer by signing up for couples therapy. Adam, desperate to get away from his \\\"crazy\\\" mom, attempts to sneak off to soccer camp without her knowing.\",\"index\":2,\"parentIndex\":1,\"audienceRating\":6.6,\"year\":2010,\"thumb\":\"/library/metadata/175048/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1724390,\"originallyAvailableAt\":\"2010-08-23\",\"addedAt\":1667912798,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989239,\"duration\":1724390,\"bitrate\":10250,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994009,\"key\":\"/library/parts/994009/1745431704/file.mkv\",\"duration\":1724390,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E02 - Summer Time - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2209449540,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Summer Time\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Summer Time\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175048/thumb/1795381373\"},{\"alt\":\"Summer Time\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Summer Time\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Summer Time\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"0b3148\",\"topRight\":\"844e2b\",\"bottomRight\":\"344d8b\",\"bottomLeft\":\"573819\"},\"Director\":[{\"tag\":\"Michael Engler\"}],\"Writer\":[{\"tag\":\"Darlene Hunt\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"458213\",\"key\":\"/library/metadata/458213\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b982df347001e3cfb6f\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"There's No C in Team\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"When Cathy's attempt to connect to the people closest to her fails, she signs up for a well-meaning but overbearing cancer support group. Adam rebuffs Cathy's attempts to connect with him, so she decides to put together a dinner party with Andrea, Sean and Daphne. Meanwhile, Paul tries to win back his wife's love with an elaborately romantic gesture. Marlene discovers Cathy's cancer secret in a most unusual way.\",\"index\":3,\"parentIndex\":1,\"audienceRating\":8.6,\"year\":2010,\"thumb\":\"/library/metadata/458213/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1709041,\"originallyAvailableAt\":\"2010-08-30\",\"addedAt\":1686438931,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989240,\"duration\":1709041,\"bitrate\":10262,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994010,\"key\":\"/library/parts/994010/1745431704/file.mkv\",\"duration\":1709041,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E03 - There's No C in Team - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2192244490,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"There's No C in Team\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"There's No C in Team\",\"type\":\"snapshot\",\"url\":\"/library/metadata/458213/thumb/1795381373\"},{\"alt\":\"There's No C in Team\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"There's No C in Team\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"There's No C in Team\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"4a1f14\",\"topRight\":\"1b2a11\",\"bottomRight\":\"5c2e1c\",\"bottomLeft\":\"431b15\"},\"Director\":[{\"tag\":\"Michael Engler\"}],\"Writer\":[{\"tag\":\"Jenny Bicks\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"175050\",\"key\":\"/library/metadata/175050\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5fafa3\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Playing the Cancer Car\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"Cathy, eager to try on a carefree, impulsive persona, drains her 401K, buys a convertible and imagines what life would be like if she were Dr. Todd's girlfriend. At his therapist's urging, Paul reignites his passion for rugby. Sean goes to great lengths to knock out a tooth without the help of a dentist. Meanwhile, Adam gets caught stealing and is surprised when Marlene comes to his rescue, until he finds out there are strings attached.\",\"index\":4,\"parentIndex\":1,\"audienceRating\":8.4,\"year\":2010,\"thumb\":\"/library/metadata/175050/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1695945,\"originallyAvailableAt\":\"2010-09-13\",\"addedAt\":1667912806,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989241,\"duration\":1695945,\"bitrate\":10289,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994011,\"key\":\"/library/parts/994011/1745431705/file.mkv\",\"duration\":1695945,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E04 - Playing the Cancer Car - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2181189602,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Playing the Cancer Car\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Playing the Cancer Car\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175050/thumb/1795381373\"},{\"alt\":\"Playing the Cancer Car\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Playing the Cancer Car\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Playing the Cancer Car\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"4c1d1d\",\"topRight\":\"854f11\",\"bottomRight\":\"844f16\",\"bottomLeft\":\"815120\"},\"Director\":[{\"tag\":\"Craig Zisk\"}],\"Writer\":[{\"tag\":\"Mark Kunerth\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"175051\",\"key\":\"/library/metadata/175051\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5faf94\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Blue-Eyed Iris\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"Adam is not talking to his mother again since she caught him watching porn, which was bad enough, but what made it worse was that she continued to watch it with him and analyzed why it wasn't realistic from a female's point of view. And the building in which Sean is living is scheduled for demolition.\",\"index\":5,\"parentIndex\":1,\"audienceRating\":8.2,\"year\":2010,\"thumb\":\"/library/metadata/175051/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1687019,\"originallyAvailableAt\":\"2010-09-20\",\"addedAt\":1667912820,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989242,\"duration\":1687019,\"bitrate\":10276,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994012,\"key\":\"/library/parts/994012/1745431703/file.mkv\",\"duration\":1687019,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E05 - Blue-Eyed Iris - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2166905899,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Blue-Eyed Iris\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Blue-Eyed Iris\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175051/thumb/1795381373\"},{\"alt\":\"Blue-Eyed Iris\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Blue-Eyed Iris\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Blue-Eyed Iris\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"133046\",\"topRight\":\"9b3a07\",\"bottomRight\":\"0b233f\",\"bottomLeft\":\"08477b\"},\"Director\":[{\"tag\":\"Craig Zisk\"}],\"Writer\":[{\"tag\":\"Cara DiPaolo\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"175052\",\"key\":\"/library/metadata/175052\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5faf88\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Taking Lumps\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"During the course of their continuing sexual relationship where they do it anywhere they can on unofficial breaks during the school day, Lenny notices a lump on Cathy's lower back side. Dr. Todd's diagnosis is that the cancer is showing itself, but that it does not necessarily mean that the cancer is getting worse.\",\"index\":6,\"parentIndex\":1,\"audienceRating\":7.6,\"year\":2010,\"thumb\":\"/library/metadata/175052/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1511052,\"originallyAvailableAt\":\"2010-09-27\",\"addedAt\":1667912822,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989243,\"duration\":1511052,\"bitrate\":10249,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994013,\"key\":\"/library/parts/994013/1745431703/file.mkv\",\"duration\":1511052,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E06 - Taking Lumps - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":1935849722,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Taking Lumps\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Taking Lumps\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175052/thumb/1795381373\"},{\"alt\":\"Taking Lumps\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Taking Lumps\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Taking Lumps\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"472213\",\"topRight\":\"36373b\",\"bottomRight\":\"5b2918\",\"bottomLeft\":\"a22d36\"},\"Director\":[{\"tag\":\"Alan Poul\"}],\"Writer\":[{\"tag\":\"Toni Kalem\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"458215\",\"key\":\"/library/metadata/458215\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b98705e7a001e705d71\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Two for the Road\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"Cathy and Sean hit the open road to visit their dad. During the trip, Cathy tells Sean she has cancer. Sean falls apart at the news, so Cathy pretends it was a big joke. Adam gets drunk while under the supervision of Paul. Marlene finds Adam on the front lawn puking. Marlene will keep it a secret, but Adam is in further servitude to her.\",\"index\":7,\"parentIndex\":1,\"audienceRating\":8.4,\"year\":2010,\"thumb\":\"/library/metadata/458215/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1652693,\"originallyAvailableAt\":\"2010-10-04\",\"addedAt\":1686439589,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989244,\"duration\":1652693,\"bitrate\":10272,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994014,\"key\":\"/library/parts/994014/1745431703/file.mkv\",\"duration\":1652693,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E07 - Two For the Road - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2122116362,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Two for the Road\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Two for the Road\",\"type\":\"snapshot\",\"url\":\"/library/metadata/458215/thumb/1795381373\"},{\"alt\":\"Two for the Road\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Two for the Road\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Two for the Road\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"501814\",\"topRight\":\"100c02\",\"bottomRight\":\"4c464b\",\"bottomLeft\":\"8e4629\"},\"Director\":[{\"tag\":\"Alan Poul\"}],\"Writer\":[{\"tag\":\"Hilly Hicks Jr.\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"175054\",\"key\":\"/library/metadata/175054\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5faf91\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Happy Birthday, Cancer\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"For her birthday, Paul surprises Cathy with a party just when Lenny has invited her to an art opening on the Bahamas. At the party, Cathy's brother begins a fling with Cathy's eccentric college friend Rebecca. Meanwhile, picks up Marlene who is wandering around in the backyard.\",\"index\":8,\"parentIndex\":1,\"audienceRating\":8.6,\"year\":2010,\"thumb\":\"/library/metadata/175054/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1693859,\"originallyAvailableAt\":\"2010-10-11\",\"addedAt\":1667912826,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989245,\"duration\":1693859,\"bitrate\":10324,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994015,\"key\":\"/library/parts/994015/1745431703/file.mkv\",\"duration\":1693859,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E08 - Happy Birthday, Cancer - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2185964195,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Happy Birthday, Cancer\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Happy Birthday, Cancer\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175054/thumb/1795381373\"},{\"alt\":\"Happy Birthday, Cancer\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Happy Birthday, Cancer\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Happy Birthday, Cancer\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"4f191b\",\"topRight\":\"784291\",\"bottomRight\":\"260c27\",\"bottomLeft\":\"082029\"},\"Director\":[{\"tag\":\"Tricia Brock\"}],\"Writer\":[{\"tag\":\"Darlene Hunt\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"458216\",\"key\":\"/library/metadata/458216\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5faf9a\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"The Ecstasy and the Agony\",\"titleSort\":\"Ecstasy and the Agony\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"Dr. Todd tells Cathy that she's been rejected from the clinical trial. Sean sets up Marlene on a date. At a party, Adam gets into a fight with Andrea. Cathy and Lenny take ecstasy together. Paul catches Cathy and Lenny having sex. Paul gets too drunk at the dinner to celebrate his promotion, forcing Adam to drive home. Paul tells Cathy he wants a divorce.\",\"index\":9,\"parentIndex\":1,\"audienceRating\":6.4,\"year\":2010,\"thumb\":\"/library/metadata/458216/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1693234,\"originallyAvailableAt\":\"2010-10-18\",\"addedAt\":1686439591,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989246,\"duration\":1693234,\"bitrate\":10310,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994016,\"key\":\"/library/parts/994016/1745431703/file.mkv\",\"duration\":1693234,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E09 - The Ecstasy and the Agony - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2182058783,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"The Ecstasy and the Agony\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"The Ecstasy and the Agony\",\"type\":\"snapshot\",\"url\":\"/library/metadata/458216/thumb/1795381373\"},{\"alt\":\"The Ecstasy and the Agony\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"The Ecstasy and the Agony\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"The Ecstasy and the Agony\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"4e162f\",\"topRight\":\"933e49\",\"bottomRight\":\"1a6684\",\"bottomLeft\":\"14383f\"},\"Director\":[{\"tag\":\"Tricia Brock\"}],\"Writer\":[{\"tag\":\"Hilly Hicks Jr.\"},{\"tag\":\"Jenny Bicks\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"175056\",\"key\":\"/library/metadata/175056\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5fafa0\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Divine Intervention\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"Cathy's unexpected visit to Andrea's home yields many surprises. Later, Cathy seeks spiritual advice at church and while helping around the house. Rebecca calls it quits with Sean in order to reconcile her friendship with Cathy. Adam apologizes to Andrea. Paul sleeps with Tina. Cathy reveals to Paul she has cancer.\",\"index\":10,\"parentIndex\":1,\"audienceRating\":8.4,\"year\":2010,\"thumb\":\"/library/metadata/175056/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1681013,\"originallyAvailableAt\":\"2010-10-25\",\"addedAt\":1667912836,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989247,\"duration\":1681013,\"bitrate\":10259,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994017,\"key\":\"/library/parts/994017/1745431702/file.mkv\",\"duration\":1681013,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E10 - Divine Intervention - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2155768926,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Divine Intervention\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Divine Intervention\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175056/thumb/1795381373\"},{\"alt\":\"Divine Intervention\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Divine Intervention\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Divine Intervention\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"11323d\",\"topRight\":\"78571e\",\"bottomRight\":\"931527\",\"bottomLeft\":\"491c1a\"},\"Director\":[{\"tag\":\"Michael Lehmann\"}],\"Writer\":[{\"tag\":\"Mark Kunerth\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"175057\",\"key\":\"/library/metadata/175057\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5faf8e\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"New Beginnings\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"Paul seeks support from people at his work place, but gets more than he bargained for. Sean pulls away from Rebecca when it appears she's getting too serious. Cathy, Marlene and Rebecca have a girl's lunch at a strip joint -- which unexpectedly influences Cathy's thoughts about her cancer. Adam meets a girl, Mia, at the bus stop.\",\"index\":11,\"parentIndex\":1,\"audienceRating\":8.8,\"year\":2010,\"thumb\":\"/library/metadata/175057/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1699365,\"originallyAvailableAt\":\"2010-11-01\",\"addedAt\":1667912838,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989248,\"duration\":1699365,\"bitrate\":10289,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994018,\"key\":\"/library/parts/994018/1745431703/file.mkv\",\"duration\":1699365,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E11 - New Beginnings - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2185589943,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"New Beginnings\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"New Beginnings\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175057/thumb/1795381373\"},{\"alt\":\"New Beginnings\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"New Beginnings\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"New Beginnings\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"3e1d10\",\"topRight\":\"4f2b16\",\"bottomRight\":\"111715\",\"bottomLeft\":\"1f221f\"},\"Director\":[{\"tag\":\"Michael Lehmann\"}],\"Writer\":[{\"tag\":\"Cara DiPaolo\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"175058\",\"key\":\"/library/metadata/175058\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5faf8b\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Everything That Rises\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"In an effort to be supportive of Cathy's decision and to find out more about it, Dr. Todd accompanies Cathy to Canada for her bee sting therapy. As open as he tries to be, Dr. Todd just can't get around how quackish the whole therapy seems.\",\"index\":12,\"parentIndex\":1,\"audienceRating\":8.2,\"year\":2010,\"thumb\":\"/library/metadata/175058/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1689146,\"originallyAvailableAt\":\"2010-11-08\",\"addedAt\":1667912847,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989249,\"duration\":1689146,\"bitrate\":10304,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994019,\"key\":\"/library/parts/994019/1745431702/file.mkv\",\"duration\":1689146,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E12 - Everything That Rises Must Converge - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2175576233,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Everything That Rises\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Everything That Rises\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175058/thumb/1795381373\"},{\"alt\":\"Everything That Rises\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Everything That Rises\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Everything That Rises\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"1d1413\",\"topRight\":\"0e020c\",\"bottomRight\":\"522020\",\"bottomLeft\":\"150e0f\"},\"Director\":[{\"tag\":\"Michael Engler\"}],\"Writer\":[{\"tag\":\"Jenny Bicks\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]},{\"ratingKey\":\"175059\",\"key\":\"/library/metadata/175059\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b984eefaa001f5faf9d\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Taking the Plunge\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"Rebecca reveals a secret to Sean that reconnects them. Dr. Todd tells Paul and Cathy that the bee therapy did not work. Cathy reconsiders her options. Adam finally shows his softer side in an unexpected way.\",\"index\":13,\"parentIndex\":1,\"audienceRating\":9.4,\"year\":2010,\"thumb\":\"/library/metadata/175059/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1708165,\"originallyAvailableAt\":\"2010-11-15\",\"addedAt\":1667912851,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989250,\"duration\":1708165,\"bitrate\":10281,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994020,\"key\":\"/library/parts/994020/1745431704/file.mkv\",\"duration\":1708165,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E13 - Taking the Plunge - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2195311654,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Taking the Plunge\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Taking the Plunge\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175059/thumb/1795381373\"},{\"alt\":\"Taking the Plunge\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Taking the Plunge\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Taking the Plunge\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"153527\",\"topRight\":\"6f3725\",\"bottomRight\":\"214c6a\",\"bottomLeft\":\"6e3e1e\"},\"Director\":[{\"tag\":\"Michael Engler\"}],\"Writer\":[{\"tag\":\"Darlene Hunt\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/175014?includeGuids=1&includeImages=1&includeMarkers=1&includeChapters=1&includeOnDeck=1&includeUserState=1&includeBandwidths=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"allowSync\":true,\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"Metadata\":[{\"ratingKey\":\"175014\",\"key\":\"/library/metadata/175014/children\",\"guid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"slug\":\"the-big-c\",\"studio\":\"Perkins Street Productions\",\"type\":\"show\",\"title\":\"The Big C\",\"titleSort\":\"Big C\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"contentRating\":\"gb/15\",\"contentRatingAge\":15,\"summary\":\"A suburban mother faces her cancer diagnosis while trying to find humor and happiness as well.\",\"index\":1,\"audienceRating\":7.4,\"year\":2010,\"tagline\":\"Time to grab life by the balls.\",\"thumb\":\"/library/metadata/175014/thumb/1795381372\",\"art\":\"/library/metadata/175014/art/1795381372\",\"theme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1620000,\"originallyAvailableAt\":\"2010-08-16\",\"leafCount\":40,\"viewedLeafCount\":0,\"childCount\":4,\"addedAt\":1667912702,\"updatedAt\":1795381372,\"audienceRatingImage\":\"themoviedb://image.rating\",\"Image\":[{\"alt\":\"The Big C\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"The Big C\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"The Big C\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"The Big C\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"441918\",\"topRight\":\"15030b\",\"bottomRight\":\"3a1414\",\"bottomLeft\":\"2f0e10\"},\"Genre\":[{\"id\":6,\"filter\":\"genre=6\",\"tag\":\"Comedy\"},{\"id\":1591,\"filter\":\"genre=1591\",\"tag\":\"Drama\"}],\"Country\":[{\"id\":21,\"filter\":\"country=21\",\"tag\":\"United States of America\"}],\"Guid\":[{\"id\":\"imdb://tt1515193\"},{\"id\":\"tmdb://32406\"},{\"id\":\"tvdb://161501\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":8.1,\"type\":\"audience\"},{\"image\":\"rottentomatoes://image.rating.rotten\",\"value\":5.5,\"type\":\"critic\"},{\"image\":\"rottentomatoes://image.rating.upright\",\"value\":7.7,\"type\":\"audience\"},{\"image\":\"themoviedb://image.rating\",\"value\":7.4,\"type\":\"audience\"}],\"Collection\":[{\"id\":2154067,\"filter\":\"collection=2154067\",\"tag\":\"Top 10\",\"guid\":\"collection://9cef0755-35a2-439e-864b-9266f65ece19\"}],\"Role\":[{\"id\":5041,\"filter\":\"actor=5041\",\"tag\":\"Laura Linney\",\"tagKey\":\"5d7768254de0ee001fcc8198\",\"role\":\"Cathy Jamison\",\"thumb\":\"https://metadata-static.plex.tv/5/people/571e083c8f922743a6b1590e18c68c03.jpg\"},{\"id\":82409,\"filter\":\"actor=82409\",\"tag\":\"John Benjamin Hickey\",\"tagKey\":\"5d77682b8718ba001e31280e\",\"role\":\"Sean Tolkey\",\"thumb\":\"https://metadata-static.plex.tv/f/people/fc30c3b7c56354087b0c09c4da8e9134.jpg\"},{\"id\":3746,\"filter\":\"actor=3746\",\"tag\":\"Oliver Platt\",\"tagKey\":\"5d776829103a2d001f564eed\",\"role\":\"Paul Jamison\",\"thumb\":\"https://metadata-static.plex.tv/4/people/426ed5572b7465239d36b5f53ab00f45.jpg\"},{\"id\":82373,\"filter\":\"actor=82373\",\"tag\":\"Gabriel Basso\",\"tagKey\":\"5d77686b6f4521001eaa63df\",\"role\":\"Adam Jamison\",\"thumb\":\"https://metadata-static.plex.tv/3/people/372001611f35a362c6c847acf776217b.jpg\"},{\"id\":96733,\"filter\":\"actor=96733\",\"tag\":\"Phyllis Somerville\",\"tagKey\":\"5d77682a54c0f0001f302285\",\"role\":\"Marlene\",\"thumb\":\"https://metadata-static.plex.tv/a/people/aa587840832da35505f3a5fda9344b0c.jpg\"},{\"id\":76217,\"filter\":\"actor=76217\",\"tag\":\"Gabourey Sidibe\",\"tagKey\":\"5d776850103a2d001f56d254\",\"role\":\"Andrea Jackson\",\"thumb\":\"https://metadata-static.plex.tv/5/people/542333b4155b6af74e41a15fd6c4a6ca.jpg\"},{\"id\":12464,\"filter\":\"actor=12464\",\"tag\":\"Phill Lewis\",\"tagKey\":\"5d77682a2e80df001ebdd375\",\"role\":\"Cool pool boss\",\"thumb\":\"https://metadata-static.plex.tv/9/people/987620fbd83d4ca2dc0d993e7de1777a.jpg\"},{\"id\":30079,\"filter\":\"actor=30079\",\"tag\":\"Michael Chernus\",\"tagKey\":\"5d77683c151a60001f24f3c6\",\"role\":\"Pastor Rick\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b2c3fce3d2f634425af4126ae1261035.jpg\"},{\"id\":14049,\"filter\":\"actor=14049\",\"tag\":\"Idris Elba\",\"tagKey\":\"5d77682a3c3c2a001fbcbd6d\",\"role\":\"Lenny\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8f6a65d28bea3e9fef180a43e1e3c729.jpg\"},{\"id\":156777,\"filter\":\"actor=156777\",\"tag\":\"Emily Kinney\",\"tagKey\":\"5d7769cd96b655001fdd9bf5\",\"role\":\"Emily\",\"thumb\":\"https://metadata-static.plex.tv/9/people/94e1a34f33e23d4dae2c4434df3a8c02.jpg\"},{\"id\":7522,\"filter\":\"actor=7522\",\"tag\":\"Brian d'Arcy James\",\"tagKey\":\"5d7768612e80df001ebe2a3b\",\"role\":\"Tim\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768612e80df001ebe2a3b.jpg\"},{\"id\":173169,\"filter\":\"actor=173169\",\"tag\":\"Liz Holtan\",\"tagKey\":\"5d776889ebdf2200209c1c36\",\"role\":\"Amber\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c9bac227c4958a14ea9b66f91c56b6d9.jpg\"},{\"id\":1456,\"filter\":\"actor=1456\",\"tag\":\"Judy Gold\",\"tagKey\":\"5d77682d8718ba001e312fff\",\"role\":\"Rabbi\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f18f9bec2cbae0010ea0b9c8443d01a7.jpg\"},{\"id\":60653,\"filter\":\"actor=60653\",\"tag\":\"Rebecca Watson\",\"tagKey\":\"5d776d41f617c90020187a4b\",\"role\":\"Blonde Woman (uncredited)\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776d41f617c90020187a4b.jpg\"},{\"id\":137638,\"filter\":\"actor=137638\",\"tag\":\"E.J. Bonilla\",\"tagKey\":\"5d776890374a5b001fec93b2\",\"role\":\"Scott\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a3ca168eb82374f5d403a578b619c9d2.jpg\"},{\"id\":555679,\"filter\":\"actor=555679\",\"tag\":\"Angela Lewis\",\"tagKey\":\"5d776883f59e58002189ea6e\",\"role\":\"Day Nurse\",\"thumb\":\"https://metadata-static.plex.tv/c/people/ce2ee9f284b9f8e8b56d20b1406220fb.jpg\"},{\"id\":33532,\"filter\":\"actor=33532\",\"tag\":\"Cynthia Nixon\",\"tagKey\":\"5d776825151a60001f24a6ce\",\"role\":\"Rebecca\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a52cd66dab72749983b428509222e292.jpg\"},{\"id\":73559,\"filter\":\"actor=73559\",\"tag\":\"Reid Scott\",\"tagKey\":\"5d7768f0fb0d55001f51d6cc\",\"role\":\"Todd Mauer\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768f0fb0d55001f51d6cc.jpg\"},{\"id\":68205,\"filter\":\"actor=68205\",\"tag\":\"Ned Eisenberg\",\"tagKey\":\"5d776824151a60001f24a336\",\"role\":\"Dr. Volimer\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2230aaf633fe72a61526fb6ed337bb36.jpg\"},{\"id\":149041,\"filter\":\"actor=149041\",\"tag\":\"Ann Harada\",\"tagKey\":\"5d776837151a60001f24e4dc\",\"role\":\"Brenda\",\"thumb\":\"https://metadata-static.plex.tv/4/people/401ba6386b85715661f070baf03a30a4.jpg\"},{\"id\":140180,\"filter\":\"actor=140180\",\"tag\":\"Jessica Cummings\",\"tagKey\":\"5d776b65594b2b001e6d8cff\",\"role\":\"Second Receptionist\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776b65594b2b001e6d8cff.jpg\"},{\"id\":1293939,\"filter\":\"actor=1293939\",\"tag\":\"John Hillner\",\"tagKey\":\"5ec411050d2c2c0040bccac7\",\"role\":\"Doctor\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8fba546d45075a0231e24ff564596628.jpg\"},{\"id\":1638921,\"filter\":\"actor=1638921\",\"tag\":\"Anne Senelly Kyle\",\"tagKey\":\"65799d11594e40700cd4ef53\",\"role\":\"Cancer Patient (uncredited)\"},{\"id\":1638922,\"filter\":\"actor=1638922\",\"tag\":\"Jeremy McLain\",\"tagKey\":\"66683d3acdf9a7da7615f0f3\",\"role\":\"Pedestrian (uncredited)\"},{\"id\":40328,\"filter\":\"actor=40328\",\"tag\":\"Brian Dennehy\",\"tagKey\":\"5d77682685719b001f3a0b7b\",\"role\":\"Dad\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f65f8b48a810f14ac0ce56ab2e3a8e7e.jpg\"},{\"id\":133858,\"filter\":\"actor=133858\",\"tag\":\"Isaac Mizrahi\",\"tagKey\":\"5d776832151a60001f24d2c2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/75e75e737c05e9eb76c13b688a76d8ca.jpg\"},{\"id\":2736,\"filter\":\"actor=2736\",\"tag\":\"Kathy Najimy\",\"tagKey\":\"5d77682654c0f0001f301ba8\",\"role\":\"Cathy's Therapist\",\"thumb\":\"https://metadata-static.plex.tv/4/people/4862e42bc103a0e80c4cae9ab8392593.jpg\"},{\"id\":46142,\"filter\":\"actor=46142\",\"tag\":\"Connie Ray\",\"tagKey\":\"5d77682a999c64001ec2d274\",\"role\":\"Connie Schuler\",\"thumb\":\"https://metadata-static.plex.tv/6/people/6aed808da3d53c74689d69d672bc46ca.jpg\"},{\"id\":152745,\"filter\":\"actor=152745\",\"tag\":\"Darlene Hunt\",\"tagKey\":\"5d776831103a2d001f566cb4\",\"role\":\"Hospice Administrator\",\"thumb\":\"https://image.tmdb.org/t/p/original/5d1SzkMsfpfw88Va7PsMdB8yQih.jpg\"},{\"id\":136828,\"filter\":\"actor=136828\",\"tag\":\"Michael Ray Escamilla\",\"tagKey\":\"5d776a8f47dd6e001f6d41e1\",\"role\":\"Angel\",\"thumb\":\"https://metadata-static.plex.tv/d/people/dec79cf80e5de3b9675efcb1398157d3.jpg\"},{\"id\":224467,\"filter\":\"actor=224467\",\"tag\":\"Bianca Amato\",\"tagKey\":\"5e0550a9c8adc1001e27a9c0\",\"role\":\"Susan Rand\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a4a91d7764e77cacf82f2c8847b55e68.jpg\"},{\"id\":60921,\"filter\":\"actor=60921\",\"tag\":\"Marceline Hugot\",\"tagKey\":\"5d7768327e9a3c0020c6c15a\",\"role\":\"Ina\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a38c0ab48e9cfb83040bcad62abdfde2.jpg\"},{\"id\":74361,\"filter\":\"actor=74361\",\"tag\":\"David Aaron Baker\",\"tagKey\":\"5d7768394de0ee001fccc49b\",\"role\":\"Priest\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f8f4094cd141411db486bca28dd91a80.jpg\"},{\"id\":62273,\"filter\":\"actor=62273\",\"tag\":\"David Wilson Barnes\",\"tagKey\":\"5d776826103a2d001f563fae\",\"role\":\"Wesley\",\"thumb\":\"https://metadata-static.plex.tv/e/people/ef7ae099ccf006ccaf918d99c844a910.jpg\"},{\"id\":553927,\"filter\":\"actor=553927\",\"tag\":\"Marin Mazzie\",\"tagKey\":\"5d77691096b655001fdc977b\",\"role\":\"Janelle Milson\",\"thumb\":\"https://metadata-static.plex.tv/5/people/548647b621781221ddb47774ea2bc555.jpg\"},{\"id\":1578888,\"filter\":\"actor=1578888\",\"tag\":\"Jen Sese\",\"tagKey\":\"5f2c541a47d9b70040b5f743\",\"role\":\"Florist\"},{\"id\":74377,\"filter\":\"actor=74377\",\"tag\":\"Rosemary Howard\",\"tagKey\":\"5d77686e51dd69001fe0c072\",\"role\":\"Hospice Visitor (uncredited)\",\"thumb\":\"https://metadata-static.plex.tv/people/5d77686e51dd69001fe0c072.jpg\"},{\"id\":1470953,\"filter\":\"actor=1470953\",\"tag\":\"Marisa R. Silver\",\"tagKey\":\"5f96f2d00db574002d088f40\",\"role\":\"Fashion Show Guest (uncredited)\"}],\"Label\":[{\"id\":769550,\"filter\":\"label=769550\",\"tag\":\"Showtime\"}],\"CommonSenseMedia\":[{\"id\":1784528,\"oneLiner\":\"Mature topics, death, sex in moving, funny cancer dramedy.\",\"AgeRating\":[{\"type\":\"official\",\"rating\":4,\"age\":15}]}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"collection\"},{\"locked\":true,\"name\":\"label\"}],\"Location\":[{\"path\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C\"}],\"OnDeck\":{\"Metadata\":{\"ratingKey\":\"175047\",\"key\":\"/library/metadata/175047\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b982df347001e3cfb78\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Pilot\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"After being diagnosed with melanoma, Cathy decides to build a pool in her backyard, much to the chagrin of her older curmudgeonly neighbor, Marlene. Cathy's son, Adam, plays pranks on her while her husband Paul tries to get back in her good graces. Cathy also tries to reconnect with her willfully homeless brother Sean, and devises a weight-loss plan for Andrea, one of her summer school students.\",\"index\":1,\"parentIndex\":1,\"audienceRating\":7.6,\"year\":2010,\"thumb\":\"/library/metadata/175047/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1737403,\"originallyAvailableAt\":\"2010-08-16\",\"addedAt\":1667912794,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989238,\"duration\":1737403,\"bitrate\":10158,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994008,\"key\":\"/library/parts/994008/1745431704/file.mkv\",\"duration\":1737403,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E01 - Pilot - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2206147321,\"container\":\"mkv\",\"videoProfile\":\"high\",\"Stream\":[{\"id\":3958000,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":9518,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"bitDepth\":8,\"chromaLocation\":\"left\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":1088,\"codedWidth\":1920,\"colorPrimaries\":\"bt709\",\"colorRange\":\"tv\",\"colorSpace\":\"bt709\",\"colorTrc\":\"bt709\",\"frameRate\":23.976,\"hasScalingMatrix\":false,\"height\":1080,\"level\":40,\"original\":true,\"profile\":\"high\",\"refFrames\":4,\"scanType\":\"progressive\",\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":3958001,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"default\":true,\"codec\":\"eac3\",\"index\":1,\"channels\":6,\"bitrate\":640,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"5.1(side)\",\"original\":true,\"samplingRate\":48000,\"displayTitle\":\"English (EAC3 5.1)\",\"extendedDisplayTitle\":\"English (EAC3 5.1)\"},{\"id\":3958002,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":2,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"original\":true,\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"English (SRT)\"},{\"id\":3958003,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":3,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"hearingImpaired\":true,\"original\":true,\"title\":\"SDH\",\"displayTitle\":\"English SDH\",\"extendedDisplayTitle\":\"SDH (English SRT)\"}]}]}],\"Image\":[{\"alt\":\"Pilot\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175047/thumb/1795381373\"},{\"alt\":\"Pilot\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"293213\",\"topRight\":\"53602b\",\"bottomRight\":\"653203\",\"bottomLeft\":\"57642d\"},\"Guid\":[{\"id\":\"imdb://tt1633070\"},{\"id\":\"tmdb://766361\"},{\"id\":\"tvdb://2554741\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":7.8,\"type\":\"audience\"},{\"image\":\"themoviedb://image.rating\",\"value\":7.6,\"type\":\"audience\"}],\"Director\":[{\"id\":84593,\"filter\":\"director=84593\",\"tag\":\"Bill Condon\",\"tagKey\":\"5d7768294de0ee001fcc92da\",\"thumb\":\"https://metadata-static.plex.tv/0/people/057562e099a6919582658fefdeb61e98.jpg\"}],\"Writer\":[{\"id\":166161,\"filter\":\"writer=166161\",\"tag\":\"Darlene Hunt\",\"tagKey\":\"5d776831103a2d001f566cb4\",\"thumb\":\"https://image.tmdb.org/t/p/original/5d1SzkMsfpfw88Va7PsMdB8yQih.jpg\"}],\"Role\":[{\"id\":5041,\"filter\":\"actor=5041\",\"tag\":\"Laura Linney\",\"tagKey\":\"5d7768254de0ee001fcc8198\",\"role\":\"Cathy Jamison\",\"thumb\":\"https://metadata-static.plex.tv/5/people/571e083c8f922743a6b1590e18c68c03.jpg\"},{\"id\":82409,\"filter\":\"actor=82409\",\"tag\":\"John Benjamin Hickey\",\"tagKey\":\"5d77682b8718ba001e31280e\",\"role\":\"Sean Tolkey\",\"thumb\":\"https://metadata-static.plex.tv/f/people/fc30c3b7c56354087b0c09c4da8e9134.jpg\"},{\"id\":3746,\"filter\":\"actor=3746\",\"tag\":\"Oliver Platt\",\"tagKey\":\"5d776829103a2d001f564eed\",\"role\":\"Paul Jamison\",\"thumb\":\"https://metadata-static.plex.tv/4/people/426ed5572b7465239d36b5f53ab00f45.jpg\"},{\"id\":96733,\"filter\":\"actor=96733\",\"tag\":\"Phyllis Somerville\",\"tagKey\":\"5d77682a54c0f0001f302285\",\"role\":\"Marlene\",\"thumb\":\"https://metadata-static.plex.tv/a/people/aa587840832da35505f3a5fda9344b0c.jpg\"},{\"id\":82373,\"filter\":\"actor=82373\",\"tag\":\"Gabriel Basso\",\"tagKey\":\"5d77686b6f4521001eaa63df\",\"role\":\"Adam Jamison\",\"thumb\":\"https://metadata-static.plex.tv/3/people/372001611f35a362c6c847acf776217b.jpg\"},{\"id\":12464,\"filter\":\"actor=12464\",\"tag\":\"Phill Lewis\",\"tagKey\":\"5d77682a2e80df001ebdd375\",\"role\":\"Cool pool boss\",\"thumb\":\"https://metadata-static.plex.tv/9/people/987620fbd83d4ca2dc0d993e7de1777a.jpg\"}],\"Producer\":[{\"id\":396525,\"filter\":\"producer=396525\",\"tag\":\"Lou Fusaro\",\"tagKey\":\"5dcd384c2c0777001e941751\"}],\"Chapter\":[{\"id\":61673,\"filter\":\"thumb=61673\",\"tag\":\"Scene 1\",\"index\":1,\"startTimeOffset\":0,\"endTimeOffset\":1699000},{\"id\":473,\"filter\":\"thumb=473\",\"tag\":\"End Credits\",\"index\":2,\"startTimeOffset\":1699000,\"endTimeOffset\":1737400}]}}}]}}"
+  }
+ ],
+ "result": {
+  "item": {
+   "ratingKey": "175046",
+   "title": "Season 1",
+   "showTitle": "The Big C",
+   "seasonTitle": "The Big C",
+   "type": "season",
+   "year": 2010,
+   "summary": "",
+   "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175046%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+   "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+   "heroArt": null,
+   "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+   "squareArt": null,
+   "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+   "themeKey": "175014",
+   "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+   "thumbPath": "/library/metadata/175046/thumb/1795381373",
+   "parentThumbPath": "/library/metadata/175014/thumb/1795381372",
+   "grandparentThumbPath": null,
+   "durationMs": null,
+   "viewOffsetMs": 0,
+   "index": 1,
+   "parentIndex": 1,
+   "leafCount": 13,
+   "viewedLeafCount": 0,
+   "childCount": null,
+   "parentRatingKey": "175014",
+   "grandparentRatingKey": null,
+   "contentRating": null,
+   "audienceRating": null,
+   "commonSenseMedia": {
+    "age": 15,
+    "ageLabel": "age 15+",
+    "stars": 4,
+    "ageGroup": null,
+    "oneLiner": "Mature topics, death, sex in moving, funny cancer dramedy."
+   },
+   "userRating": null,
+   "ratings": {
+    "imdb": {
+     "value": 8.1,
+     "percent": 81,
+     "url": "https://www.imdb.com/title/tt1515193/"
+    },
+    "rottenTomatoes": {
+     "value": 5.5,
+     "percent": 55,
+     "fresh": false
+    },
+    "popcorn": {
+     "value": 7.7,
+     "percent": 77,
+     "fresh": true
+    },
+    "tmdb": {
+     "value": 7.4,
+     "percent": 74,
+     "url": "https://www.themoviedb.org/tv/32406"
+    },
+    "tvdb": null
+   },
+   "externalIds": {
+    "imdb": "tt1515193",
+    "tmdb": 32406,
+    "tvdb": "288311"
+   },
+   "tmdbId": 32406,
+   "originallyAvailableAt": null,
+   "genres": [],
+   "countries": [],
+   "addedAt": 1667912794000,
+   "lastViewedAt": null,
+   "viewCount": 0,
+   "watched": false,
+   "extraType": null,
+   "plexGuid": "plex://season/602e59e366dfdb002c0890e5",
+   "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+   "extraSubtype": null,
+   "canPlay": true,
+   "tagline": "",
+   "studio": "Perkins Street Productions",
+   "networkLabels": [],
+   "studioLabels": [
+    "Perkins Street Productions",
+    "Showtime"
+   ],
+   "showTmdbId": 32406,
+   "librarySectionID": "9",
+   "serverId": "id-1",
+   "directors": [],
+   "writers": [],
+   "directorPeople": [],
+   "writerPeople": [],
+   "cast": [],
+   "mediaInfo": [],
+   "versions": [],
+   "markers": {
+    "intro": null,
+    "credits": null
+   },
+   "chapters": [],
+   "frameRate": null
+  },
+  "children": [
+   {
+    "ratingKey": "175047",
+    "title": "Pilot",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "After being diagnosed with melanoma, Cathy decides to build a pool in her backyard, much to the chagrin of her older curmudgeonly neighbor, Marlene. Cathy's son, Adam, plays pranks on her while her husband Paul tries to get back in her good graces. Cathy also tries to reconnect with her willfully homeless brother Sean, and devises a weight-loss plan for Andrea, one of her summer school students.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175047%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175047/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1737403,
+    "viewOffsetMs": 0,
+    "index": 1,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 7.6,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-08-16",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912794000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b982df347001e3cfb78",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Bill Condon"
+    ],
+    "writers": [
+     "Darlene Hunt"
+    ],
+    "directorPeople": [
+     {
+      "id": "Bill Condon",
+      "name": "Bill Condon",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Darlene Hunt",
+      "name": "Darlene Hunt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989238",
+      "container": "mkv",
+      "bitrate": 10158,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1737403,
+      "parts": [
+       {
+        "id": "994008",
+        "fileName": "The Big C - S01E01 - Pilot - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2206147321,
+        "container": "mkv",
+        "durationMs": 1737403,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989238",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10158,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175048",
+    "title": "Summer Time",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "Cathy learns from Dr. Todd just how little time she has left, and for the first time in her life, starts to appreciate her body. Paul tries to make sense of his wife's request to live apart for the summer by signing up for couples therapy. Adam, desperate to get away from his \"crazy\" mom, attempts to sneak off to soccer camp without her knowing.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175048%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175048/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1724390,
+    "viewOffsetMs": 0,
+    "index": 2,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 6.6,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-08-23",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912798000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5faf97",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Michael Engler"
+    ],
+    "writers": [
+     "Darlene Hunt"
+    ],
+    "directorPeople": [
+     {
+      "id": "Michael Engler",
+      "name": "Michael Engler",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Darlene Hunt",
+      "name": "Darlene Hunt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989239",
+      "container": "mkv",
+      "bitrate": 10250,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1724390,
+      "parts": [
+       {
+        "id": "994009",
+        "fileName": "The Big C - S01E02 - Summer Time - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2209449540,
+        "container": "mkv",
+        "durationMs": 1724390,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989239",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10250,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "458213",
+    "title": "There's No C in Team",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "When Cathy's attempt to connect to the people closest to her fails, she signs up for a well-meaning but overbearing cancer support group. Adam rebuffs Cathy's attempts to connect with him, so she decides to put together a dinner party with Andrea, Sean and Daphne. Meanwhile, Paul tries to win back his wife's love with an elaborately romantic gesture. Marlene discovers Cathy's cancer secret in a most unusual way.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F458213%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/458213/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1709041,
+    "viewOffsetMs": 0,
+    "index": 3,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 8.6,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-08-30",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1686438931000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b982df347001e3cfb6f",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Michael Engler"
+    ],
+    "writers": [
+     "Jenny Bicks"
+    ],
+    "directorPeople": [
+     {
+      "id": "Michael Engler",
+      "name": "Michael Engler",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Jenny Bicks",
+      "name": "Jenny Bicks",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989240",
+      "container": "mkv",
+      "bitrate": 10262,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1709041,
+      "parts": [
+       {
+        "id": "994010",
+        "fileName": "The Big C - S01E03 - There's No C in Team - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2192244490,
+        "container": "mkv",
+        "durationMs": 1709041,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989240",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10262,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175050",
+    "title": "Playing the Cancer Car",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "Cathy, eager to try on a carefree, impulsive persona, drains her 401K, buys a convertible and imagines what life would be like if she were Dr. Todd's girlfriend. At his therapist's urging, Paul reignites his passion for rugby. Sean goes to great lengths to knock out a tooth without the help of a dentist. Meanwhile, Adam gets caught stealing and is surprised when Marlene comes to his rescue, until he finds out there are strings attached.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175050%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175050/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1695945,
+    "viewOffsetMs": 0,
+    "index": 4,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 8.4,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-09-13",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912806000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5fafa3",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Craig Zisk"
+    ],
+    "writers": [
+     "Mark Kunerth"
+    ],
+    "directorPeople": [
+     {
+      "id": "Craig Zisk",
+      "name": "Craig Zisk",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Mark Kunerth",
+      "name": "Mark Kunerth",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989241",
+      "container": "mkv",
+      "bitrate": 10289,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1695945,
+      "parts": [
+       {
+        "id": "994011",
+        "fileName": "The Big C - S01E04 - Playing the Cancer Car - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2181189602,
+        "container": "mkv",
+        "durationMs": 1695945,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989241",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10289,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175051",
+    "title": "Blue-Eyed Iris",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "Adam is not talking to his mother again since she caught him watching porn, which was bad enough, but what made it worse was that she continued to watch it with him and analyzed why it wasn't realistic from a female's point of view. And the building in which Sean is living is scheduled for demolition.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175051%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175051/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1687019,
+    "viewOffsetMs": 0,
+    "index": 5,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 8.2,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-09-20",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912820000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5faf94",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Craig Zisk"
+    ],
+    "writers": [
+     "Cara DiPaolo"
+    ],
+    "directorPeople": [
+     {
+      "id": "Craig Zisk",
+      "name": "Craig Zisk",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Cara DiPaolo",
+      "name": "Cara DiPaolo",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989242",
+      "container": "mkv",
+      "bitrate": 10276,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1687019,
+      "parts": [
+       {
+        "id": "994012",
+        "fileName": "The Big C - S01E05 - Blue-Eyed Iris - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2166905899,
+        "container": "mkv",
+        "durationMs": 1687019,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989242",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10276,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175052",
+    "title": "Taking Lumps",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "During the course of their continuing sexual relationship where they do it anywhere they can on unofficial breaks during the school day, Lenny notices a lump on Cathy's lower back side. Dr. Todd's diagnosis is that the cancer is showing itself, but that it does not necessarily mean that the cancer is getting worse.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175052%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175052/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1511052,
+    "viewOffsetMs": 0,
+    "index": 6,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 7.6,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-09-27",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912822000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5faf88",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Alan Poul"
+    ],
+    "writers": [
+     "Toni Kalem"
+    ],
+    "directorPeople": [
+     {
+      "id": "Alan Poul",
+      "name": "Alan Poul",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Toni Kalem",
+      "name": "Toni Kalem",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989243",
+      "container": "mkv",
+      "bitrate": 10249,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1511052,
+      "parts": [
+       {
+        "id": "994013",
+        "fileName": "The Big C - S01E06 - Taking Lumps - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 1935849722,
+        "container": "mkv",
+        "durationMs": 1511052,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989243",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10249,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "458215",
+    "title": "Two for the Road",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "Cathy and Sean hit the open road to visit their dad. During the trip, Cathy tells Sean she has cancer. Sean falls apart at the news, so Cathy pretends it was a big joke. Adam gets drunk while under the supervision of Paul. Marlene finds Adam on the front lawn puking. Marlene will keep it a secret, but Adam is in further servitude to her.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F458215%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/458215/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1652693,
+    "viewOffsetMs": 0,
+    "index": 7,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 8.4,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-10-04",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1686439589000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b98705e7a001e705d71",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Alan Poul"
+    ],
+    "writers": [
+     "Hilly Hicks Jr."
+    ],
+    "directorPeople": [
+     {
+      "id": "Alan Poul",
+      "name": "Alan Poul",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Hilly Hicks Jr.",
+      "name": "Hilly Hicks Jr.",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989244",
+      "container": "mkv",
+      "bitrate": 10272,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1652693,
+      "parts": [
+       {
+        "id": "994014",
+        "fileName": "The Big C - S01E07 - Two For the Road - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2122116362,
+        "container": "mkv",
+        "durationMs": 1652693,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989244",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10272,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175054",
+    "title": "Happy Birthday, Cancer",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "For her birthday, Paul surprises Cathy with a party just when Lenny has invited her to an art opening on the Bahamas. At the party, Cathy's brother begins a fling with Cathy's eccentric college friend Rebecca. Meanwhile, picks up Marlene who is wandering around in the backyard.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175054%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175054/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1693859,
+    "viewOffsetMs": 0,
+    "index": 8,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 8.6,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-10-11",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912826000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5faf91",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Tricia Brock"
+    ],
+    "writers": [
+     "Darlene Hunt"
+    ],
+    "directorPeople": [
+     {
+      "id": "Tricia Brock",
+      "name": "Tricia Brock",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Darlene Hunt",
+      "name": "Darlene Hunt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989245",
+      "container": "mkv",
+      "bitrate": 10324,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1693859,
+      "parts": [
+       {
+        "id": "994015",
+        "fileName": "The Big C - S01E08 - Happy Birthday, Cancer - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2185964195,
+        "container": "mkv",
+        "durationMs": 1693859,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989245",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10324,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "458216",
+    "title": "The Ecstasy and the Agony",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "Dr. Todd tells Cathy that she's been rejected from the clinical trial. Sean sets up Marlene on a date. At a party, Adam gets into a fight with Andrea. Cathy and Lenny take ecstasy together. Paul catches Cathy and Lenny having sex. Paul gets too drunk at the dinner to celebrate his promotion, forcing Adam to drive home. Paul tells Cathy he wants a divorce.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F458216%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/458216/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1693234,
+    "viewOffsetMs": 0,
+    "index": 9,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 6.4,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-10-18",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1686439591000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5faf9a",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Tricia Brock"
+    ],
+    "writers": [
+     "Hilly Hicks Jr.",
+     "Jenny Bicks"
+    ],
+    "directorPeople": [
+     {
+      "id": "Tricia Brock",
+      "name": "Tricia Brock",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Hilly Hicks Jr.",
+      "name": "Hilly Hicks Jr.",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Jenny Bicks",
+      "name": "Jenny Bicks",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989246",
+      "container": "mkv",
+      "bitrate": 10310,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1693234,
+      "parts": [
+       {
+        "id": "994016",
+        "fileName": "The Big C - S01E09 - The Ecstasy and the Agony - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2182058783,
+        "container": "mkv",
+        "durationMs": 1693234,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989246",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10310,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175056",
+    "title": "Divine Intervention",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "Cathy's unexpected visit to Andrea's home yields many surprises. Later, Cathy seeks spiritual advice at church and while helping around the house. Rebecca calls it quits with Sean in order to reconcile her friendship with Cathy. Adam apologizes to Andrea. Paul sleeps with Tina. Cathy reveals to Paul she has cancer.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175056%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175056/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1681013,
+    "viewOffsetMs": 0,
+    "index": 10,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 8.4,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-10-25",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912836000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5fafa0",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Michael Lehmann"
+    ],
+    "writers": [
+     "Mark Kunerth"
+    ],
+    "directorPeople": [
+     {
+      "id": "Michael Lehmann",
+      "name": "Michael Lehmann",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Mark Kunerth",
+      "name": "Mark Kunerth",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989247",
+      "container": "mkv",
+      "bitrate": 10259,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1681013,
+      "parts": [
+       {
+        "id": "994017",
+        "fileName": "The Big C - S01E10 - Divine Intervention - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2155768926,
+        "container": "mkv",
+        "durationMs": 1681013,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989247",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10259,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175057",
+    "title": "New Beginnings",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "Paul seeks support from people at his work place, but gets more than he bargained for. Sean pulls away from Rebecca when it appears she's getting too serious. Cathy, Marlene and Rebecca have a girl's lunch at a strip joint -- which unexpectedly influences Cathy's thoughts about her cancer. Adam meets a girl, Mia, at the bus stop.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175057%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175057/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1699365,
+    "viewOffsetMs": 0,
+    "index": 11,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 8.8,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-11-01",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912838000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5faf8e",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Michael Lehmann"
+    ],
+    "writers": [
+     "Cara DiPaolo"
+    ],
+    "directorPeople": [
+     {
+      "id": "Michael Lehmann",
+      "name": "Michael Lehmann",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Cara DiPaolo",
+      "name": "Cara DiPaolo",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989248",
+      "container": "mkv",
+      "bitrate": 10289,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1699365,
+      "parts": [
+       {
+        "id": "994018",
+        "fileName": "The Big C - S01E11 - New Beginnings - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2185589943,
+        "container": "mkv",
+        "durationMs": 1699365,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989248",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10289,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175058",
+    "title": "Everything That Rises",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "In an effort to be supportive of Cathy's decision and to find out more about it, Dr. Todd accompanies Cathy to Canada for her bee sting therapy. As open as he tries to be, Dr. Todd just can't get around how quackish the whole therapy seems.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175058%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175058/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1689146,
+    "viewOffsetMs": 0,
+    "index": 12,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 8.2,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-11-08",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912847000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5faf8b",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Michael Engler"
+    ],
+    "writers": [
+     "Jenny Bicks"
+    ],
+    "directorPeople": [
+     {
+      "id": "Michael Engler",
+      "name": "Michael Engler",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Jenny Bicks",
+      "name": "Jenny Bicks",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989249",
+      "container": "mkv",
+      "bitrate": 10304,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1689146,
+      "parts": [
+       {
+        "id": "994019",
+        "fileName": "The Big C - S01E12 - Everything That Rises Must Converge - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2175576233,
+        "container": "mkv",
+        "durationMs": 1689146,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989249",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10304,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175059",
+    "title": "Taking the Plunge",
+    "showTitle": "The Big C",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2010,
+    "summary": "Rebecca reveals a secret to Sean that reconnects them. Dr. Todd tells Paul and Cathy that the bee therapy did not work. Cathy reconsiders her options. Adam finally shows his softer side in an unexpected way.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175059%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175059/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+    "grandparentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "durationMs": 1708165,
+    "viewOffsetMs": 0,
+    "index": 13,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175046",
+    "grandparentRatingKey": "175014",
+    "contentRating": "gb/15",
+    "audienceRating": 9.4,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2010-11-15",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912851000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/5d9c0b984eefaa001f5faf9d",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Michael Engler"
+    ],
+    "writers": [
+     "Darlene Hunt"
+    ],
+    "directorPeople": [
+     {
+      "id": "Michael Engler",
+      "name": "Michael Engler",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Darlene Hunt",
+      "name": "Darlene Hunt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Linney",
+      "name": "Laura Linney",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Benjamin Hickey",
+      "name": "John Benjamin Hickey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Oliver Platt",
+      "name": "Oliver Platt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "989250",
+      "container": "mkv",
+      "bitrate": 10281,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1708165,
+      "parts": [
+       {
+        "id": "994020",
+        "fileName": "The Big C - S01E13 - Taking the Plunge - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+        "size": 2195311654,
+        "container": "mkv",
+        "durationMs": 1708165,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "989250",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 10281,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   }
+  ],
+  "extras": [],
+  "related": [],
+  "onDeck": null
+ },
+ "error": null
+}

@@ -35,7 +35,14 @@ class Fixture(name: String) {
 
     /** Replays the recorded responses; a request the JS client never made fails the test. */
     val transport = PlexTransport { url, _, _ ->
-        recorded[url] ?: fail("Kotlin requested a URL the JS client did not: $url\nRecorded:\n${recorded.keys.joinToString("\n")}").let { null }
+        recorded[url] ?: providerMatch(url) ?: fail("Kotlin requested a URL the JS client did not: $url\nRecorded:\n${recorded.keys.joinToString("\n")}").let { null }
+    }
+
+    /** plex.tv URLs carry the device's client headers as query, so match them on the path alone. */
+    private fun providerMatch(url: String): String? {
+        if (!url.startsWith("https://metadata.provider.plex.tv/")) return null
+        val path = url.substringBefore('?')
+        return recorded.entries.firstOrNull { it.key.startsWith("https://metadata.provider.plex.tv/") && it.key.substringBefore('?') == path }?.value
     }
 
     companion object {

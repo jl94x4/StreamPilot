@@ -77,6 +77,21 @@ class PlexParityTest {
     @Test fun libraryPage() = libraryParity("libpage")
     @Test fun libraryLetterJump() = libraryParity("libletter")
 
+    private fun itemRouteParity(name: String) {
+        ItemService.clearCaches()
+        val f = Fixture(name)
+        val key = f.route.substringBefore('?').substringAfterLast('/')
+        val serverId = f.route.substringAfter("server=", "").substringBefore('&')
+        val service = ItemService(PlexClient(f.state, f.transport), f.state, f.transport, { listOf("TOKEN") }, accountToken = { "TOKEN" })
+        val actual = service.item(key, serverId)
+        check("$name /item differs from the JS client", Fixture.same(actual, f.expected))
+    }
+
+    @Test fun itemRouteMovie() = itemRouteParity("itm_movie")
+    @Test fun itemRouteShow() = itemRouteParity("itm_show")
+    @Test fun itemRouteSeason() = itemRouteParity("itm_season")
+    @Test fun itemRouteEpisode() = itemRouteParity("itm_episode")
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)
