@@ -2,6 +2,7 @@
  * Plex client that talks to plex.tv and the user's Plex Media Server directly.
  * Native CapacitorHttp patches fetch so the WebView is not blocked by CORS.
  */
+import { nativeHomeShadowEnabled, shadowCompareHome } from './nativePlexClient';
 import { mirrorAuthToNativeStorage } from './authPersistence';
 import { getPortalBaseUrl, getSessionToken, readHomeAutoSignIn, readStoredPortalBaseUrl, writeStoredSessionToken } from './config';
 import { STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_HOME_USER, STORAGE_PLEX_OWNER_TOKEN, STORAGE_PLEX_SERVER, STORAGE_PLEX_SERVERS } from './configStorageKeys';
@@ -6874,7 +6875,7 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             libraryNavOrder = normalizeLibraryNavOrder(parsed?.libraryNavOrder);
         } catch { /* ignore */ }
         const hubs = applyLibraryNavOrderToHubs(mergedHubs, libraries, libraryNavOrder);
-        return {
+        const homePayload = {
             libraries,
             continueWatching: rows.flatMap((row) => row.onDeck),
             recentByLibrary: rows.flatMap((row) => row.recentByLibrary),
@@ -6883,6 +6884,16 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             partial: anyLate || rows.some((row) => row.partial),
             becauseAttached: rows.every((row) => row.becauseAttached === true),
         };
+        if (nativeHomeShadowEnabled()) {
+            void shadowCompareHome(homePayload, {
+                full,
+                sort: String(readPlayerSetting('continueWatchingSort', 'plex')),
+                picks: normalizeHomeLibraryPicks(readPlayerSetting('homeLibraries', {})),
+                seasonPoster: !!readHeroConfig().continueWatchingSeasonPoster,
+                phone: typeof document !== 'undefined' && document.documentElement?.dataset?.phone === '1',
+            });
+        }
+        return homePayload;
     }
     if (path === '/api/media-player/home-hero-config') {
         if (method === 'PUT' || method === 'POST') return writeHeroConfig(body);

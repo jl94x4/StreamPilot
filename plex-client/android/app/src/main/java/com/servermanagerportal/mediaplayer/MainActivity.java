@@ -53,6 +53,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceUiPlugin.class);
         registerPlugin(WatchTogetherHostPlugin.class);
         registerPlugin(NativeHomePlugin.class);
+        registerPlugin(PlexClientPlugin.class);
         registerPlugin(NativePhoneHomePlugin.class);
         registerPlugin(NativePhoneDetailsPlugin.class);
         registerPlugin(NativePhoneSettingsPlugin.class);

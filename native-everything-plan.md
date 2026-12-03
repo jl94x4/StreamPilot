@@ -188,6 +188,14 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 - `UserDataManifest` classifies each key: AUTH (read in place), MIGRATE (14 keys), DROP (17 cache / scroll / focus keys), REVIEW (5 keys still to check: local playback, library home / state stores, screensaver place, now-playing companion). Anything unlisted reads as "unknown" and must be classified before the exporter ships.
 - Open: the portal's own keys (`portal-theme`, collexions and poster-set filters) are not player data and are left out.
 
+## Kotlin Home in the app: shadow mode (3 Dec 2026)
+
+The Kotlin client is now reachable from the app without changing what the user sees. `PlexClientPlugin` (Capacitor plugin `PlexClient`, method `home`) runs `HomeService` on `MirroredPlexState` with the real HTTP transport. When localStorage `smpNativeHomeShadow` is `'1'`, the JS `/home` handler (`nativePlexClient.ts`) asks Kotlin for the same Home after it has built its own, and leaves the difference on `window.__nativeHomeShadow` (and the console). Off by default; no screen uses the Kotlin result yet.
+
+First real run (TV emulator, two servers, full pass, 28 hubs on both sides): same hubs, same 73 Continue Watching items in the same order, same item counts per row. Differences, all understood: (1) hub order, because `applyLibraryNavOrderToHubs` is not ported yet; (2) five rows whose items differ because the Plex request is `sort=random` (JS and Kotlin each get a different random 24 / 59). Fast pass: the Kotlin continue and on-deck requests timed out because the JS and Kotlin loads hit the slow server at the same moment, which is a shadow-mode artefact (do not leave it on for normal use; SubZero is fragile).
+
+To use: set the flag over CDP (wait about 20 s before restarting so localStorage flushes), relaunch, read `window.__nativeHomeShadow` after Home finishes.
+
 ## Next audit steps
 
 - Walk the TV rows not yet walked: search, studio, collection, playlist, hub view-more, dialogs, screensaver.
@@ -212,7 +220,8 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Progress log
 
-- 3 Dec 2026: Phase 0.3 / 0.4 decided: native reads the mirrored auth keys in place (`MirroredPlexState`, read-only until the WebView goes); other user data is exported by the last WebView release and imported natively (`UserDataManifest`). 9 unit tests.
+- 3 Dec 2026: Kotlin Home reachable in the app in shadow mode (`PlexClientPlugin`, `nativePlexClient.ts`, flag `smpNativeHomeShadow`); first real two-server comparison matches except hub order and random rows.
+- 3 Dec 2026 (`f1377159`): Phase 0.3 / 0.4 decided: native reads the mirrored auth keys in place (`MirroredPlexState`, read-only until the WebView goes); other user data is exported by the last WebView release and imported natively (`UserDataManifest`). 9 unit tests.
 - 3 Dec 2026 (`d193d013`): Phase 2: `HomeService` (multi-server `/home` merge, late-server handling, last-good rows) with 6 unit tests, and `PlexParityTest.homeFastPass`: `HomeLoader` fast pass identical to the JS on a real recording. Fixture transport now honours recorded HTTP errors. New recorder `rechome.sh`; debug hook also exposes `loadServerHome`, `homePinCache`, `onDeckWeeksCache`.
 - 3 Dec 2026 (`1154b9b3`): Phase 2: Home layers 4 and 6 (single server): `HomeLibraries`, `HomeSettings`, `HeroRowCache`, `HomeEnrichment` seam and `HomeLoader.load` (`loadServerHome`); 8 unit tests with a fake Plex. Not yet checked against a recording; enrichment and the `/home` multi-server merge remain.
 - 3 Dec 2026 (`1f17047c`): Phase 2: Home layer 3 done: `ContinueWatching.kt` (Plex continue hub with sort-only viewed times, weeks-to-consider cut-off, latest-aired stamp, fresh artwork refresh); `PlexParityTest.continueWatching` matches the JS on a real recording; 8 unit tests. Debug hook also exposes `plexContinueWatchingItems`, `refreshContinueEpisodeThumbs`, `onDeckWeeks`, `withinOnDeckWeeks`; new recorder `reccont.sh`.
@@ -233,5 +242,5 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 ## Next three steps (proposed)
 
 1. Finish Home: library nav order, the 45 s `/home` cache, a recording where the pin lists answer, then enrichment (layer 5) after the hero decision.
-2. Wire the Kotlin client into one screen on top of `MirroredPlexState` (TV Home is the candidate), and write the 0.4 exporter / importer.
+2. Port `applyLibraryNavOrderToHubs` (the one real shadow difference), then let TV Home use the Kotlin payload behind a setting; write the 0.4 exporter / importer.
 3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.
