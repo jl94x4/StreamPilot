@@ -16,8 +16,11 @@ class CollectionScreen(
     /** `{count, cards, title, layout, layouts, vw}`; `count` 0 = empty (the web page keeps its own panel for that). */
     fun load(ratingKey: String, sectionKey: String, menuOpen: Boolean = false, eyebrow: String = "Collections", fallbackTitle: String = "Collections"): JSONObject {
         val data = collection(ratingKey, if (sectionKey.isEmpty()) emptyMap() else mapOf("section" to sectionKey))
-        val items = Js.list(data.opt("children"))
-        val name = Js.str(data.optJSONObject("item")?.opt("title")).ifEmpty { fallbackTitle }
+        return fromItems(Js.list(data.opt("children")), Js.str(data.optJSONObject("item")?.opt("title")).ifEmpty { fallbackTitle }, eyebrow, menuOpen)
+    }
+
+    /** The same heading + grid for any page of posters under a name (a collection, a studio or network). */
+    fun fromItems(items: List<JSONObject>, name: String, eyebrow: String, menuOpen: Boolean): JSONObject {
         val s = settings()
         val music = items.any { BrowseCards.isMusic(it) }
         val cards = BrowseCards.cards(items, square = false,

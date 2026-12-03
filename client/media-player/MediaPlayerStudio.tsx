@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
     DiscoverGridSizeSelect,
@@ -11,6 +11,8 @@ import {
 } from './host';
 import { fetchMediaPlayerStudio, setMediaPlayerWatched } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
+import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
+import { loadKotlinStudioScreen, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
 import { usePlayerSettings } from './usePlayerSettings';
@@ -57,8 +59,29 @@ export const MediaPlayerStudio: React.FC<Props> = ({
 
     const [settings] = usePlayerSettings();
 
-    // The poster grid is drawn by the native view on Android TV (Native Home on); the page keeps its own copy for actions.
+    // The poster grid is drawn by the native view on Android TV (Native Home on); the page keeps its own copy for actions,
+    // unless smpNativeScreens has 'studio': then Kotlin builds the heading, cards and layout and the page keeps no cards.
+    const kotlinScreen = nativeScreenOn('studio');
+    const [nativeDrawn, setNativeDrawn] = useState(false);
+    const noCopy = kotlinScreen && nativeDrawn;
+    const [menuItem, setMenuItem] = useState<PlayerItem | null>(null);
+    const menuRef = useRef<PlayerItemMenuHandle | null>(null);
+    useEffect(() => {
+        if (!menuItem) return undefined;
+        const id = window.setTimeout(() => menuRef.current?.openAt(), 0);
+        return () => window.clearTimeout(id);
+    }, [menuItem]);
+    useEffect(() => {
+        if (!noCopy) setMenuItem(null);
+    }, [noCopy]);
+    const kotlinCards = useCallback(
+        () => loadKotlinStudioScreen(studioKey, { name, sectionKey, mediaType, alts: altList ? altList.split('\n') : [], eyebrow }),
+        [studioKey, name, sectionKey, mediaType, altList, eyebrow],
+    );
     useNativeBrowseGrid({
+        kotlinCards: kotlinScreen ? kotlinCards : undefined,
+        onTitleDrawn: setNativeDrawn,
+        onLongPressItem: noCopy ? setMenuItem : undefined,
         active: tvShell,
         loading,
         error: Boolean(error),
@@ -118,8 +141,8 @@ export const MediaPlayerStudio: React.FC<Props> = ({
                         <ArrowLeft className="h-4 w-4" />
                         {t('mediaPlayerPage.back')}
                     </button>
-                    <p className={discoveryTheme.personalEyebrow}>{eyebrow}</p>
-                    <h1 className={discoveryTheme.heading}>{title}</h1>
+                    <p className={discoveryTheme.personalEyebrow} style={noCopy ? { visibility: 'hidden' } : undefined}>{eyebrow}</p>
+                    <h1 className={discoveryTheme.heading} style={noCopy ? { visibility: 'hidden' } : undefined}>{title}</h1>
                 </div>
                 <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
             </div>
@@ -149,7 +172,7 @@ export const MediaPlayerStudio: React.FC<Props> = ({
                     data-tv-rail={tvShell ? '1' : undefined}
                     data-tv-poster-grid={tvShell ? '1' : undefined}
                 >
-                    {items.map((item, index) => (
+                    {noCopy ? null : items.map((item, index) => (
                         <PlayerPosterCard
                             key={item.ratingKey}
                             browseIndex={tvShell ? index : undefined}
@@ -159,6 +182,16 @@ export const MediaPlayerStudio: React.FC<Props> = ({
                             onToggleWatched={toggleWatched}
                         />
                     ))}
+                    {noCopy && menuItem ? (
+                        <PlayerItemMenu
+                            key={String(menuItem.ratingKey)}
+                            ref={menuRef}
+                            hideTrigger
+                            item={menuItem}
+                            onOpenItem={onOpenItem}
+                            onPlay={onPlay}
+                        />
+                    ) : null}
                 </div>
             )}
         </div>

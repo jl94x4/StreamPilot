@@ -121,6 +121,26 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
+    /** {studioKey, name?, sectionKey?, mediaType?, alts?, eyebrow?, menuOpen?} -> {json}: the native Studio / Network page's heading, cards and layout. */
+    @PluginMethod
+    fun studioCards(call: PluginCall) {
+        Thread {
+            try {
+                val state = MirroredPlexState(CapacitorPrefs(context))
+                val transport = HttpUrlTransport()
+                val pages = com.servermanagerportal.mediaplayer.data.LibraryPages(PlexClient(state, transport), state)
+                val settings = NativeSettings(CapacitorPrefs(context))
+                val screen = com.servermanagerportal.mediaplayer.data.StudioScreen(pages::studio, settings::player)
+                val alts = call.getArray("alts")?.toList<Any?>()?.map { it.toString() } ?: emptyList()
+                val out = screen.load(call.getString("studioKey") ?: "", call.getString("name") ?: "", call.getString("sectionKey") ?: "",
+                    call.getString("mediaType") ?: "", alts, call.getString("eyebrow") ?: "Studio", call.getBoolean("menuOpen", false) == true)
+                call.resolve(JSObject().put("json", out.toString()))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "studio failed")
+            }
+        }.start()
+    }
+
     /**
      * {path, method?, query?, body?, groups?: string[], searchExcluded?: string[]} -> {handled:true, json} when Kotlin
      * owns the route, {handled:false} when the caller should use its own client (route not ported, or its group is off).

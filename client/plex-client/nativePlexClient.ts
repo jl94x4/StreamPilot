@@ -8,6 +8,7 @@ type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     watchlistCards: (options: { menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
     collectionCards: (options: { ratingKey: string; sectionKey?: string; menuOpen?: boolean; eyebrow?: string; title?: string }) => Promise<{ json: string }>;
+    studioCards: (options: { studioKey: string; name?: string; sectionKey?: string; mediaType?: string; alts?: string[]; menuOpen?: boolean; eyebrow?: string }) => Promise<{ json: string }>;
     home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
 };
 
@@ -174,6 +175,21 @@ export const loadKotlinCollectionScreen = async (ratingKey: string, sectionKey: 
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
         const out = JSON.parse((await registerPlugin<CapPlexClient>('PlexClient').collectionCards({ ratingKey, sectionKey, menuOpen: false, eyebrow, title })).json) as KotlinWatchlistScreen & { music?: boolean };
+        return Array.isArray(out.cards) && out.cards.length > 0 && out.layouts && !out.music ? out : null;
+    } catch {
+        return null;
+    }
+};
+
+/** A Studio / Network page's heading, cards and both layouts from Kotlin, or null (plugin missing, failed, empty or music: the page keeps its own). */
+export const loadKotlinStudioScreen = async (
+    studioKey: string,
+    options: { name?: string; sectionKey?: string; mediaType?: string; alts?: string[]; eyebrow: string },
+): Promise<KotlinWatchlistScreen | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const out = JSON.parse((await registerPlugin<CapPlexClient>('PlexClient').studioCards({ studioKey, ...options, menuOpen: false })).json) as KotlinWatchlistScreen & { music?: boolean };
         return Array.isArray(out.cards) && out.cards.length > 0 && out.layouts && !out.music ? out : null;
     } catch {
         return null;
