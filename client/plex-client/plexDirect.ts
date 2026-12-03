@@ -6654,7 +6654,13 @@ const attachBecauseYouWatched = async (
 const handlePlayer = async (path: string, method: string, query: URLSearchParams, body: any) => {
     {
         // Opt-in (localStorage smpNativeRoutes): the routes the Kotlin client has ported are answered there.
-        const kotlin = await loadKotlinRoute(path, method, query, body, readPlayerSettings().searchExcludedLibraries || []);
+        const kotlin = await loadKotlinRoute(path, method, query, body, readPlayerSettings().searchExcludedLibraries || [], {
+            // What only the web layer knows yet: the playback settings (two stores) and the connection type.
+            settings: path.startsWith('/api/media-player/play/')
+                ? { ...JSON.parse(window.localStorage?.getItem('portal-media-player-settings') || '{}'), ...readSettings() }
+                : undefined,
+            mobileData: onMobileData(),
+        });
         if (kotlin.handled) return kotlin.value;
     }
     if (path === '/api/media-player/me') {

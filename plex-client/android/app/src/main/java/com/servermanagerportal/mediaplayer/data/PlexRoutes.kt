@@ -10,7 +10,7 @@ import java.net.URLDecoder
  * servers, settings, play, backdrop).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
- * livetv, writes, manage. `all` turns every group on.
+ * livetv, writes, manage, play. `all` turns every group on.
  */
 class PlexRoutes(
     private val client: PlexClient,
@@ -48,7 +48,8 @@ class PlexRoutes(
 
     private fun decode(s: String) = URLDecoder.decode(s.replace("+", "%2B"), "UTF-8")
 
-    fun handle(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>): JSONObject? {
+    /** [context] carries what only the web layer knows today: `settings` (player settings) and `mobileData`. */
+    fun handle(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject = JSONObject()): JSONObject? {
         val on = { g: String -> "all" in groups || g in groups }
         val prefix = "/api/media-player"
         if (!path.startsWith("$prefix/")) return null
@@ -83,6 +84,10 @@ class PlexRoutes(
             if (on("writes") && (m == "POST" || m == "PUT") && tail == listOf("refresh")) return writes.refreshItem(seg[1], bodyServer)
             if (on("manage") && tail.size == 2 && tail[0] == "manage" && Regex("^[a-z]+$").matches(tail[1])) return manage.manage(seg[1], tail[1], m, q, body)
             return null
+        }
+        if (on("play") && get && seg[0] == "play" && seg.size == 2) {
+            val settings = PlaySettings.from(context.optJSONObject("settings"))
+            return PlayService(client, state, items, transport, sender, settings, context.optBoolean("mobileData", false)).play(key(1), q)
         }
         if (on("search") && get && rest == "/search") return SearchService(client, state, searchExcluded).search(q["q"].orEmpty())
         if (on("pages") && get && seg.size == 2) when (seg[0]) {

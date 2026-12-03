@@ -144,7 +144,9 @@ class LiveTvTune(
 
     /** The src's path and query without the token, or null when it is not a universal start. */
     private fun startParts(src: String): Pair<String, PlexQuery>? {
-        val rooted = if (src.startsWith("/")) src else "/$src"
+        // `new URL(src, base)`: a full address keeps only its path and query.
+        val rooted = if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(src)) "/" + src.substringAfter("://").substringAfter('/', "")
+        else if (src.startsWith("/")) src else "/$src"
         val path = rooted.substringBefore('?')
         if (!isUniversalStart(path)) return null
         val query = PlexQuery.parse(rooted.substringAfter('?', ""))
@@ -159,7 +161,8 @@ class LiveTvTune(
         try { get(server, withQuery(path.replace(Regex("start\\.m3u8$", RegexOption.IGNORE_CASE), "decision"), query), 8000) } catch (_: Exception) { }
     }
 
-    private fun kickTranscodeStart(server: PlexServer, src: String) {
+    /** Decision, then start (retrying once on a 400), so the player's own first request is not the first start. */
+    fun kickTranscodeStart(server: PlexServer, src: String) {
         ensureTranscodeDecision(server, src)
         val (path, query) = startParts(src) ?: return
         val target = withQuery(path, query)

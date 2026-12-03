@@ -39,7 +39,7 @@ class PlexRoutesTest {
         assertNull(call(f, setOf("browse")))
         assertNull(call(f, emptySet()))
         val r = routes(f)
-        for (path in listOf("/api/media-player/person/123", "/api/media-player/servers", "/api/media-player/settings", "/api/media-player/play/5", "/api/media-player/livetv/backdrop", "/other/thing"))
+        for (path in listOf("/api/media-player/person/123", "/api/media-player/servers", "/api/media-player/settings", "/api/media-player/livetv/backdrop", "/other/thing"))
             assertNull(path, r.handle(path, "GET", "", JSONObject(), setOf("all")))
     }
 }

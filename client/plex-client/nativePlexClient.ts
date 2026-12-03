@@ -5,7 +5,7 @@
 type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; items?: Array<{ ratingKey?: string; heroArt?: string | null }> }>; libraries?: Array<{ key?: string }>; continueWatching?: Array<{ ratingKey?: string }>; partial?: boolean };
 
 type CapPlexClient = {
-    route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[] }) => Promise<{ handled: boolean; json?: string }>;
+    route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
 };
 
@@ -74,7 +74,7 @@ export const loadKotlinHome = async (options: { full: boolean; sort: string; pic
 
 /**
  * localStorage `smpNativeRoutes`: comma-separated route groups the Kotlin client answers instead of this file's JS
- * client (browse, item, search, pages, activity, playlists, livetv, writes, manage; `all` for every group). Empty / unset
+ * client (browse, item, search, pages, activity, playlists, livetv, writes, manage, play; `all` for every group). Empty / unset
  * = nothing changes. Experimental: the JS-side caches (home pins, player GET cache, item owners) are not touched by
  * Kotlin-handled routes.
  */
@@ -93,6 +93,7 @@ export const loadKotlinRoute = async (
     query: URLSearchParams,
     body: unknown,
     searchExcluded: string[],
+    context: Record<string, unknown> = {},
 ): Promise<{ handled: false } | { handled: true; value: unknown }> => {
     const groups = nativeRouteGroups();
     if (!groups.length) return { handled: false };
@@ -104,7 +105,7 @@ export const loadKotlinRoute = async (
     } catch {
         return { handled: false };
     }
-    const answer = await plugin.route({ path, method, query: query.toString(), body: body ?? undefined, groups, searchExcluded });
+    const answer = await plugin.route({ path, method, query: query.toString(), body: body ?? undefined, groups, searchExcluded, context });
     if (!answer.handled || !answer.json) return { handled: false };
     return { handled: true, value: JSON.parse(answer.json) };
 };

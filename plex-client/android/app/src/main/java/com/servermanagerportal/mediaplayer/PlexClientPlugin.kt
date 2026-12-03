@@ -78,7 +78,8 @@ class PlexClientPlugin : Plugin() {
                 val routes = PlexRoutes(PlexClient(state, transport), state, transport, HttpUrlSender(), HttpUrlBodySender(), HttpUrlPoster(),
                     PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken)) { excluded }
                 val body = call.getObject("body")?.let { JSONObject(it.toString()) } ?: JSONObject()
-                val result = routes.handle(call.getString("path", "") ?: "", call.getString("method", "GET") ?: "GET", call.getString("query", "") ?: "", body, groups)
+                val result = routes.handle(call.getString("path", "") ?: "", call.getString("method", "GET") ?: "GET", call.getString("query", "") ?: "", body, groups,
+                    call.getObject("context")?.let { JSONObject(it.toString()) } ?: JSONObject())
                 call.resolve(if (result == null) JSObject().put("handled", false) else JSObject().put("handled", true).put("json", result.toString()))
             } catch (e: Exception) {
                 call.reject(e.message ?: "route failed")
