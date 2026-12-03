@@ -12,6 +12,7 @@ import {
 import { fetchMediaPlayerWatchlist, PLAYER_WATCHLIST_EVENT, sameWatchlistEntry, setMediaPlayerWatched, type PlayerWatchlistChange } from './api';
 import { nativeScreenOn } from '../plex-client/nativePlexClient';
 import { PlayerPosterCard } from './PlayerPosterCard';
+import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
 import { usePlayerSettings } from './usePlayerSettings';
@@ -61,7 +62,20 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
     const kotlinScreen = nativeScreenOn('watchlist');
     const [nativeDrawn, setNativeDrawn] = useState(false);
     const loadRef = useRef<() => void>(() => undefined);
+    // With the native grid up there is no page copy of the cards: one item menu, opened for whichever title was long-pressed.
+    const noCopy = kotlinScreen && nativeDrawn;
+    const [menuItem, setMenuItem] = useState<PlayerItem | null>(null);
+    const menuRef = useRef<PlayerItemMenuHandle | null>(null);
+    useEffect(() => {
+        if (!menuItem) return;
+        const id = window.setTimeout(() => menuRef.current?.openAt(), 0);
+        return () => window.clearTimeout(id);
+    }, [menuItem]);
+    useEffect(() => {
+        if (!noCopy) setMenuItem(null);
+    }, [noCopy]);
     useNativeBrowseGrid({
+        onLongPressItem: noCopy ? setMenuItem : undefined,
         active: tvShell,
         loading,
         error: Boolean(error),
@@ -222,7 +236,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
                     data-tv-rail={tvShell ? '1' : undefined}
                     data-tv-poster-grid={tvShell ? '1' : undefined}
                 >
-                    {items.map((item, index) => (
+                    {noCopy ? null : items.map((item, index) => (
                         <PlayerPosterCard
                             key={item.ratingKey}
                             item={item}
@@ -237,6 +251,20 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
                             playlistsEnabled={playlistsEnabled}
                         />
                     ))}
+                    {noCopy && menuItem ? (
+                        <PlayerItemMenu
+                            key={String(menuItem.ratingKey)}
+                            ref={menuRef}
+                            hideTrigger
+                            item={menuItem}
+                            isAdmin={isAdmin}
+                            playlistsEnabled={playlistsEnabled}
+                            onOpenItem={onOpenItem}
+                            onPlay={onPlay}
+                            onPlayNext={onPlayNext}
+                            onToast={onToast}
+                        />
+                    ) : null}
                 </div>
             )}
         </div>

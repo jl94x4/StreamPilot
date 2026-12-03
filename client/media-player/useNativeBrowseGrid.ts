@@ -57,6 +57,8 @@ type Options = {
     statusMessage?: string;
     retryLabel?: string;
     onRetry?: () => void;
+    /** The page keeps no copy of the grid: a long-press hands the item to this (one menu host), and Up / Right just stay on the card. */
+    onLongPressItem?: (item: PlayerItem) => void;
 };
 
 const headerNodes = () => {
@@ -106,6 +108,7 @@ export const useNativeBrowseGrid = ({
     statusMessage,
     retryLabel,
     onRetry,
+    onLongPressItem,
 }: Options): boolean => {
     const [flag, setFlag] = useState(() => readPerfFlags().nativeHome);
     // Bumped when the sidebar opens or closes: the page re-flows its grid (fewer columns), so the native one re-measures.
@@ -140,6 +143,8 @@ export const useNativeBrowseGrid = ({
     statusRef.current = statusKind !== null;
     const retryCbRef = useRef(onRetry);
     retryCbRef.current = onRetry;
+    const longCbRef = useRef(onLongPressItem);
+    longCbRef.current = onLongPressItem;
     const skeletonRef = useRef(false);
     const showingRef = useRef(false);
     showingRef.current = showing;
@@ -204,7 +209,10 @@ export const useNativeBrowseGrid = ({
             }
             return;
         }
-        const measured = studios ? measureStudiosLayout() : measureBrowseLayout();
+        // No copy of the grid on the page (Kotlin Watchlist, native actions): nothing to measure, only whether the page is on screen.
+        const noCopy = Boolean(longCbRef.current) && kotlinWatchlist && !studios;
+        const pageUp = noCopy && Array.from(document.querySelectorAll<HTMLElement>('[data-tv-watchlist="1"]')).some((el) => el.getClientRects().length > 0);
+        const measured = noCopy ? (pageUp ? { layout: {}, vw: 960 } : null) : studios ? measureStudiosLayout() : measureBrowseLayout();
         if (!measured) {
             // Not on screen (a detail page is over this one) or not laid out yet: forget what was drawn and look again shortly,
             // so coming back redraws the grid.
@@ -374,6 +382,25 @@ export const useNativeBrowseGrid = ({
             if (!showingRef.current) return;
             const key = String(data.key || '');
             if (!key) return;
+            if (longCbRef.current) {
+                const picked = find(key);
+                if (!picked) return;
+                longCbRef.current(picked);
+                // No page poster for the menu to hand the focus back to: when it closes, the grid takes it again on the same card.
+                const root = document.documentElement;
+                let opened = false;
+                const watch = new MutationObserver(() => {
+                    if (root.dataset.tvMenuOpen === '1') {
+                        opened = true;
+                    } else if (opened) {
+                        watch.disconnect();
+                        window.setTimeout(() => { if (showingRef.current) void nativeBrowseFocus(key); }, 60);
+                    }
+                });
+                watch.observe(root, { attributes: true, attributeFilter: ['data-tv-menu-open'] });
+                window.setTimeout(() => { if (!opened) watch.disconnect(); }, 4000);
+                return;
+            }
             const started = Date.now();
             const tryOpen = () => {
                 const poster = posterFor(key);
@@ -390,7 +417,12 @@ export const useNativeBrowseGrid = ({
             if (!showingRef.current) return;
             const poster = posterFor(String(data.key || ''));
             const dir = String(data.rowId || '');
-            if (!poster || !dir) return;
+            if (!dir) return;
+            if (!poster && longCbRef.current) {
+                void nativeBrowseFocus(String(data.key || '')); // no copy of the grid and nothing above or beside it: stay put
+                return;
+            }
+            if (!poster) return;
             handoffUntilRef.current = Date.now() + 900;
             setTvBrowseReturnPoster(poster);
             const focusEl = (el: HTMLElement | null) => {
