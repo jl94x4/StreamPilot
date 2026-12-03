@@ -7,10 +7,10 @@ import java.net.URLDecoder
  * Maps media-player API requests onto the Kotlin services, so the web layer (while it exists) and later the native
  * screens read the same answers. [handle] returns null for a route the Kotlin side does not own (the caller then falls
  * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (person profile,
- * servers, settings, play, backdrop).
+ * server changes and discovery, settings, backdrop).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
- * livetv, writes, manage, play. `all` turns every group on.
+ * livetv, writes, manage, play, account (me, saved servers, server status). `all` turns every group on.
  */
 class PlexRoutes(
     private val client: PlexClient,
@@ -25,7 +25,7 @@ class PlexRoutes(
     private val nativeSettings: NativeSettings? = null,
 ) {
     /** The two account-level tokens the services need (both empty when signed out). */
-    class PlexTokens(val session: () -> String, val owner: () -> String)
+    class PlexTokens(val session: () -> String, val owner: () -> String, val homeUser: () -> String = { "" })
 
     private val items by lazy {
         ItemService(client, state, transport, { server -> listOf(tokens.owner(), tokens.session(), server.accessToken).filter { it.isNotEmpty() } },
@@ -36,6 +36,7 @@ class PlexRoutes(
     private val writes by lazy { PlexWrites(client, state, transport, sender, accountToken = tokens.session) }
     private val live by lazy { LiveTvService(client, state) }
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
+    private val account by lazy { AccountService(state, transport, tokens.session, tokens.owner, tokens.homeUser) }
 
     /** First value per name, and every value per name (`alt` repeats). */
     private fun parseQuery(raw: String): Pair<Map<String, String>, Map<String, List<String>>> {
@@ -90,6 +91,11 @@ class PlexRoutes(
         if (on("play") && get && seg[0] == "play" && seg.size == 2) {
             val settings = PlaySettings.from(context.optJSONObject("settings") ?: nativeSettings?.forPlay())
             return PlayService(client, state, items, transport, sender, settings, context.optBoolean("mobileData", false)).play(key(1), q)
+        }
+        if (on("account") && get) when (rest) {
+            "/me" -> return account.me()
+            "/servers" -> return account.servers()
+            "/servers/status" -> return account.serversStatus()
         }
         if (on("search") && get && rest == "/search") return SearchService(client, state, searchExcluded).search(q["q"].orEmpty())
         if (on("pages") && get && seg.size == 2) when (seg[0]) {

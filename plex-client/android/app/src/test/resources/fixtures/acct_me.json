@@ -1,0 +1,40 @@
+{
+ "route": "/api/media-player/me",
+ "at": 1796308810513,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "https://plex.tv/api/v2/user?scrubbed=1",
+   "status": 200,
+   "body": "{\"id\": 249768707, \"uuid\": \"23faf93b43a45a4a\", \"username\": \"ItsThatJA\", \"title\": \"SubZero\", \"friendlyName\": \"SubZero\", \"protected\": true, \"thumb\": \"https://plex.tv/users/23faf93b43a45a4a/avatar?c=1796296114\", \"restricted\": false, \"guest\": false}"
+  },
+  {
+   "url": "https://plex.tv/api/v2/home/users?scrubbed=1",
+   "status": 200,
+   "body": "{\"id\": 3607834, \"name\": \"Jason Lucas's home\", \"users\": [{\"id\": 249768707, \"uuid\": \"23faf93b43a45a4a\", \"title\": \"SubZero\", \"username\": \"ItsThatJA\", \"friendlyName\": \"SubZero\", \"thumb\": \"https://plex.tv/users/23faf93b43a45a4a/avatar?c=1796296114\", \"restricted\": false, \"admin\": true, \"guest\": false, \"protected\": true}, {\"id\": 617599177, \"uuid\": \"b450745c1673c1f1\", \"title\": \"Lily\", \"username\": null, \"friendlyName\": \"Lily\", \"thumb\": \"https://plex.tv/users/b450745c1673c1f1/avatar?c=1793551603\", \"restricted\": true, \"admin\": false, \"guest\": false, \"protected\": false}, {\"id\": 67378137, \"uuid\": \"679145ef211787a2\", \"title\": \"bethtaylor16.\", \"username\": \"bethtaylor16.\", \"friendlyName\": null, \"thumb\": \"https://plex.tv/users/679145ef211787a2/avatar?c=1796254433\", \"restricted\": false, \"admin\": false, \"guest\": false, \"protected\": true}]}"
+  }
+ ],
+ "result": {
+  "username": "SubZero",
+  "thumb": "https://plex.tv/users/23faf93b43a45a4a/avatar?c=1796296114",
+  "isAdmin": true
+ },
+ "error": null
+}
