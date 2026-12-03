@@ -154,7 +154,7 @@ Native settings store with the same keys and defaults, watch memory, spoiler rul
 | What's New, onboarding, exit / still-watching dialogs | `ApkWhatsNew` 6.4k etc. | ☐ | native |
 
 ### Phase 6 — TV screens
-Same screen list with D-pad focus. Native pieces exist for Home, menu chrome, browse grid, search, settings, billboard, detail rails, screensaver and auth; the TV Title page, library header / filters, person / studio / collection / playlist screens, downloads, insights, Live TV and dialogs still need the audit (0.1) and work. `useTvRemote.ts` (3.3k) logic moves to native key handling. State: ◐ (unaudited)
+Same screen list with D-pad focus. Native pieces exist for Home, menu chrome, browse grid, search, settings, billboard, detail rails, screensaver and auth; the Watchlist is the first screen being made fully native (Kotlin cards, layout, title, empty / error panels; behind the `smpNativeScreens=watchlist` flag, off by default; see "First fully native TV screen: Watchlist"); the TV Title page, library header / filters, person / studio / collection / playlist screens, downloads, insights, Live TV and dialogs still need the audit (0.1) and work. `useTvRemote.ts` (3.3k) logic moves to native key handling. State: ◐ (unaudited)
 
 ### Phase 7 — Player surfaces
 `PlayerActivity` plays natively already. Remaining web surfaces around playback (`MediaPlayerVideo` 3.6k: pickers, subtitle search / sync, info panels, Live TV, Watch Together sync) move native. State: ◐
@@ -190,12 +190,12 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 | Item menu (More) and sub-views (playlist, collection, Manage, file info, tracks, More details) | `PlayerItemMenu`, `PlayerManageDialog`, `PlayerFileInfo`, `PlayerMoreDetails` | N (main list) + W (sub-views) | N+W (native list; the web sheet is the source of truth) | web |
 | Dialogs: resume, version, season-watch confirm, Watch Together choice | `PlayerResumeDialog`, `PlayerVersionDialog`, `PlayerSeasonWatchDialog`, `WatchTogetherChoice` | N (resume, version, confirm); Watch Together choice via `useNativeDialog` | N via `useNativeDialog` | web |
 | Dialogs: exit, still watching, perf overlay, offline banner | `PlayerExitDialog`, `PlayerStillWatchingDialog`, `PlayerPerfOverlay`, `PlayerOfflineBanner` | W | W | web |
-| Person | `MediaPlayerPerson` | W | **W** (walked: blank with the web hidden, code said rails) | web + discovery API |
+| Person | `MediaPlayerPerson` | W | **W** (walked: blank with the web hidden, code said rails); Kotlin loader for the profile exists (`PersonProfiles`) | web, Kotlin route when on |
 | Studio | `MediaPlayerStudio` | W | N+W (browse grid) | web |
 | Collection | `MediaPlayerCollection` | W | N+W (browse grid) | web |
 | Playlists / Playlist | `MediaPlayerPlaylists`, `MediaPlayerPlaylist` | W | W | web |
 | Hub "view more" | `MediaPlayerHub` | W | N+W (`PlayerTvHubStage`) | web |
-| Watchlist | `MediaPlayerWatchlist` | W | N+W (browse grid) | web |
+| Watchlist | `MediaPlayerWatchlist` | W | N+W (browse grid); with flag `smpNativeScreens=watchlist` the cards, layout and heading come from Kotlin, the page still handles actions and the empty / error panels | web, or Kotlin under the flag |
 | History | `MediaPlayerHistory` | W | W | web |
 | Downloads | `MediaPlayerDownloads` (service + plugin are native) | W | - (confirm) | native store, web screen |
 | Insights | `MediaPlayerInsights` | W | W | Portal API |
@@ -296,11 +296,12 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - 2 Dec 2026 (`67a46e00`): Phase 0.1 audit done from the code (findings and screen inventory above). Main discoveries: TV is native views over web-laid-out pages; the native player and every native screen still take data from the web; auth keys are already mirrored to native prefs, all other user data is localStorage only.
 - 2 Dec 2026: plan created. Starting point recorded above. Phone Title page: built from item data, web page inert, default on (`7e78d2e5`, `253a1d52`).
 
-## Next three steps (proposed)
+## Next three steps (proposed, updated 3 Dec)
 
-1. Finish Home: library nav order, a recording where the pin lists answer, then enrichment (layer 5) after the hero decision.
-2. 45 s `/home` cache and hero cache persistence, then make Kotlin the default Home source on a real device walk (phone and TV); write the 0.4 exporter / importer; then the next Phase 2 routes (library browse, `/item`).
-3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.
+1. Finish the Watchlist as the TV template: loading skeleton, native empty / error panels with native Retry and key handling, native action handling (open, menu, Back, hand-off, focus return), menu-open and other screen widths; then decide default-on (owner: kept off for now).
+2. The 0.4 migration gate: call `UserDataImporter` on a native-only launch, readers and writes for the remaining MIGRATE stores, classify the 5 REVIEW keys, and run an upgrade test from a real WebView install.
+3. Repeat the Watchlist pattern on the next TV screens (History, Studio / Collection, Hub view-more, Person, Playlists), then Phase 1 wiring (sign-in, profile switch) and the remaining Phase 2 writes (server selection, settings route).
+
 - 3 Dec 2026: `LibraryBrowse` Kotlin port of the library page route with unit tests; parity recording against a real library still to do, then `/item`.
 - 3 Dec 2026: library browse parity recorded from the emulator (`libpage`, `libletter`); Kotlin identical to JS. Note: `rec.sh` routes with `&` need `\&` (sed).
 - 3 Dec 2026: fixed native Browse / detail rail / episode rail focus ring: with the White accent (sent as an empty colour) they fell back to amber instead of the Home ring white. Checked on the emulator (white, thin).
