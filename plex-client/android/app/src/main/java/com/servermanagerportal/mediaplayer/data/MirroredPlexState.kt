@@ -8,10 +8,18 @@ fun interface KeyValueStore {
     fun get(key: String): String?
 }
 
+/** A [KeyValueStore] native code may also write (after the WebView is gone, or for its own import bookkeeping). */
+interface KeyValueWriter : KeyValueStore {
+    fun put(key: String, value: String)
+    fun remove(key: String)
+}
+
 /** Capacitor Preferences keep each key as-is in the `CapacitorStorage` file, so native code reads what JS mirrored. */
-class CapacitorPrefs(context: Context) : KeyValueStore {
+class CapacitorPrefs(context: Context) : KeyValueWriter {
     private val prefs = context.applicationContext.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE)
     override fun get(key: String): String? = prefs.getString(key, null)
+    override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
+    override fun remove(key: String) { prefs.edit().remove(key).apply() }
 }
 
 /**
