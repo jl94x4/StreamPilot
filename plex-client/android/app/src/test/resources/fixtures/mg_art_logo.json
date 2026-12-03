@@ -1,0 +1,33 @@
+{
+ "route": "/api/media-player/item/740885/manage/artwork?kind=logo&server=id-1",
+ "at": 1796262422693,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/metadata/740885/clearLogos?X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"identifier\":\"com.plexapp.plugins.library\"}}"
+  }
+ ],
+ "result": {
+  "items": []
+ },
+ "error": null
+}

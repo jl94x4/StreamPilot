@@ -39,7 +39,12 @@ object PlexImages {
         }
         val rooted = if (value.startsWith("/")) value else "/$value"
         val origin = originOf(server.uri)
-        if (original) return "$origin$rooted?X-Plex-Token=${enc(server.accessToken)}"
+        if (original) {
+            // `new URL(path, base)` + searchParams.set: an existing query is re-serialised, then the token goes last.
+            val query = PlexQuery.parse(rooted.substringAfter('?', ""))
+            query.set("X-Plex-Token", server.accessToken)
+            return "$origin${rooted.substringBefore('?')}?$query"
+        }
         val q = StringBuilder()
         q.append("width=").append(width)
         q.append("&height=").append(height)

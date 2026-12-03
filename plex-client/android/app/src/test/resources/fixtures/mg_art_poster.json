@@ -1,0 +1,97 @@
+{
+ "route": "/api/media-player/item/740885/manage/artwork?kind=poster&server=id-1",
+ "at": 1796262421194,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/metadata/740885/posters?X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":9,\"identifier\":\"com.plexapp.plugins.library\",\"Metadata\":[{\"key\":\"/library/metadata/740885/file?url=metadata%3A%2F%2Fposters%2Ftv%2Eplex%2Eagents%2Emovie_e49127af016e51fbc93e14d909d457b4ddb31966\",\"ratingKey\":\"metadata://posters/tv.plex.agents.movie_e49127af016e51fbc93e14d909d457b4ddb31966\",\"thumb\":\"/library/metadata/740885/file?url=metadata%3A%2F%2Fposters%2Ftv%2Eplex%2Eagents%2Emovie_e49127af016e51fbc93e14d909d457b4ddb31966\",\"selected\":true,\"provider\":\"tmdb\"},{\"key\":\"https://image.tmdb.org/t/p/original/tk1pPpGnsWOpcYbXv9PVm4F3rE6.jpg\",\"ratingKey\":\"https://image.tmdb.org/t/p/original/tk1pPpGnsWOpcYbXv9PVm4F3rE6.jpg\",\"thumb\":\"https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fimage%2Etmdb%2Eorg%2Ft%2Fp%2Foriginal%2Ftk1pPpGnsWOpcYbXv9PVm4F3rE6%2Ejpg\",\"selected\":false,\"provider\":\"tmdb\"},{\"key\":\"https://image.tmdb.org/t/p/original/7XYYwwTtN2yrPJXC92Hw5QxqHwk.jpg\",\"ratingKey\":\"https://image.tmdb.org/t/p/original/7XYYwwTtN2yrPJXC92Hw5QxqHwk.jpg\",\"thumb\":\"https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fimage%2Etmdb%2Eorg%2Ft%2Fp%2Foriginal%2F7XYYwwTtN2yrPJXC92Hw5QxqHwk%2Ejpg\",\"selected\":false,\"provider\":\"tmdb\"},{\"key\":\"https://image.tmdb.org/t/p/original/yn3FKD0aW76tmSvRbDXe2iDyl1I.jpg\",\"ratingKey\":\"https://image.tmdb.org/t/p/original/yn3FKD0aW76tmSvRbDXe2iDyl1I.jpg\",\"thumb\":\"https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fimage%2Etmdb%2Eorg%2Ft%2Fp%2Foriginal%2Fyn3FKD0aW76tmSvRbDXe2iDyl1I%2Ejpg\",\"selected\":false,\"provider\":\"tmdb\"},{\"key\":\"https://m.media-amazon.com/images/M/MV5BOGYzNWM4ODktNjIyZC00ZjY1LWJmZmItNTljODBjZjJmMDAxXkEyXkFqcGc@._V1_.jpg\",\"ratingKey\":\"https://m.media-amazon.com/images/M/MV5BOGYzNWM4ODktNjIyZC00ZjY1LWJmZmItNTljODBjZjJmMDAxXkEyXkFqcGc@._V1_.jpg\",\"thumb\":\"https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fm%2Emedia-amazon%2Ecom%2Fimages%2FM%2FMV5BOGYzNWM4ODktNjIyZC00ZjY1LWJmZmItNTljODBjZjJmMDAxXkEyXkFqcGc%40%2E_V1_%2Ejpg\",\"selected\":false,\"provider\":\"imdb\"},{\"key\":\"/library/metadata/740885/file?url=metadata%3A%2F%2Fposters%2Ftv%2Eplex%2Eagents%2Emovie_2164a1b4a697681c534870959188fa8f48c9eea2\",\"ratingKey\":\"metadata://posters/tv.plex.agents.movie_2164a1b4a697681c534870959188fa8f48c9eea2\",\"thumb\":\"/library/metadata/740885/file?url=metadata%3A%2F%2Fposters%2Ftv%2Eplex%2Eagents%2Emovie_2164a1b4a697681c534870959188fa8f48c9eea2\",\"selected\":false,\"provider\":\"gracenote\"},{\"key\":\"https://metadata-static.plex.tv/5/gracenote/59defebfec8e4ce580ae4cbadadb0a12.jpg\",\"ratingKey\":\"https://metadata-static.plex.tv/5/gracenote/59defebfec8e4ce580ae4cbadadb0a12.jpg\",\"thumb\":\"https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fmetadata-static%2Eplex%2Etv%2F5%2Fgracenote%2F59defebfec8e4ce580ae4cbadadb0a12%2Ejpg\",\"selected\":false,\"provider\":\"gracenote\"},{\"key\":\"https://metadata-static.plex.tv/b/cb525b2a0e/bb70509f34489d505743d40370e1182b.jpg\",\"ratingKey\":\"https://metadata-static.plex.tv/b/cb525b2a0e/bb70509f34489d505743d40370e1182b.jpg\",\"thumb\":\"https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fmetadata-static%2Eplex%2Etv%2Fb%2Fcb525b2a0e%2Fbb70509f34489d505743d40370e1182b%2Ejpg\",\"selected\":false,\"provider\":\"tvdb\"},{\"key\":\"/library/metadata/740885/file?url=media%3A%2F%2F4%2F08b7250ca7bc27c9cc40506de0f92653e6e7cd2%2Ebundle%2FContents%2FThumbnails%2Fthumb1%2Ejpg\",\"ratingKey\":\"media://4/08b7250ca7bc27c9cc40506de0f92653e6e7cd2.bundle/Contents/Thumbnails/thumb1.jpg\",\"thumb\":\"/library/metadata/740885/file?url=media%3A%2F%2F4%2F08b7250ca7bc27c9cc40506de0f92653e6e7cd2%2Ebundle%2FContents%2FThumbnails%2Fthumb1%2Ejpg\",\"selected\":false}]}}"
+  }
+ ],
+ "result": {
+  "items": [
+   {
+    "id": "metadata://posters/tv.plex.agents.movie_e49127af016e51fbc93e14d909d457b4ddb31966",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=240&height=360&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Ffile%3Furl%3Dmetadata%253A%252F%252Fposters%252Ftv%252Eplex%252Eagents%252Emovie_e49127af016e51fbc93e14d909d457b4ddb31966&X-Plex-Token=TOKEN",
+    "full": "http://server-1.test:32400/library/metadata/740885/file?url=metadata%3A%2F%2Fposters%2Ftv.plex.agents.movie_e49127af016e51fbc93e14d909d457b4ddb31966&X-Plex-Token=TOKEN",
+    "provider": "tmdb",
+    "selected": true
+   },
+   {
+    "id": "https://image.tmdb.org/t/p/original/tk1pPpGnsWOpcYbXv9PVm4F3rE6.jpg",
+    "thumb": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fimage%2Etmdb%2Eorg%2Ft%2Fp%2Foriginal%2Ftk1pPpGnsWOpcYbXv9PVm4F3rE6%2Ejpg",
+    "full": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fimage%2Etmdb%2Eorg%2Ft%2Fp%2Foriginal%2Ftk1pPpGnsWOpcYbXv9PVm4F3rE6%2Ejpg",
+    "provider": "tmdb",
+    "selected": false
+   },
+   {
+    "id": "https://image.tmdb.org/t/p/original/7XYYwwTtN2yrPJXC92Hw5QxqHwk.jpg",
+    "thumb": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fimage%2Etmdb%2Eorg%2Ft%2Fp%2Foriginal%2F7XYYwwTtN2yrPJXC92Hw5QxqHwk%2Ejpg",
+    "full": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fimage%2Etmdb%2Eorg%2Ft%2Fp%2Foriginal%2F7XYYwwTtN2yrPJXC92Hw5QxqHwk%2Ejpg",
+    "provider": "tmdb",
+    "selected": false
+   },
+   {
+    "id": "https://image.tmdb.org/t/p/original/yn3FKD0aW76tmSvRbDXe2iDyl1I.jpg",
+    "thumb": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fimage%2Etmdb%2Eorg%2Ft%2Fp%2Foriginal%2Fyn3FKD0aW76tmSvRbDXe2iDyl1I%2Ejpg",
+    "full": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fimage%2Etmdb%2Eorg%2Ft%2Fp%2Foriginal%2Fyn3FKD0aW76tmSvRbDXe2iDyl1I%2Ejpg",
+    "provider": "tmdb",
+    "selected": false
+   },
+   {
+    "id": "https://m.media-amazon.com/images/M/MV5BOGYzNWM4ODktNjIyZC00ZjY1LWJmZmItNTljODBjZjJmMDAxXkEyXkFqcGc@._V1_.jpg",
+    "thumb": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fm%2Emedia-amazon%2Ecom%2Fimages%2FM%2FMV5BOGYzNWM4ODktNjIyZC00ZjY1LWJmZmItNTljODBjZjJmMDAxXkEyXkFqcGc%40%2E_V1_%2Ejpg",
+    "full": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fm%2Emedia-amazon%2Ecom%2Fimages%2FM%2FMV5BOGYzNWM4ODktNjIyZC00ZjY1LWJmZmItNTljODBjZjJmMDAxXkEyXkFqcGc%40%2E_V1_%2Ejpg",
+    "provider": "imdb",
+    "selected": false
+   },
+   {
+    "id": "metadata://posters/tv.plex.agents.movie_2164a1b4a697681c534870959188fa8f48c9eea2",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=240&height=360&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Ffile%3Furl%3Dmetadata%253A%252F%252Fposters%252Ftv%252Eplex%252Eagents%252Emovie_2164a1b4a697681c534870959188fa8f48c9eea2&X-Plex-Token=TOKEN",
+    "full": "http://server-1.test:32400/library/metadata/740885/file?url=metadata%3A%2F%2Fposters%2Ftv.plex.agents.movie_2164a1b4a697681c534870959188fa8f48c9eea2&X-Plex-Token=TOKEN",
+    "provider": "gracenote",
+    "selected": false
+   },
+   {
+    "id": "https://metadata-static.plex.tv/5/gracenote/59defebfec8e4ce580ae4cbadadb0a12.jpg",
+    "thumb": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fmetadata-static%2Eplex%2Etv%2F5%2Fgracenote%2F59defebfec8e4ce580ae4cbadadb0a12%2Ejpg",
+    "full": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fmetadata-static%2Eplex%2Etv%2F5%2Fgracenote%2F59defebfec8e4ce580ae4cbadadb0a12%2Ejpg",
+    "provider": "gracenote",
+    "selected": false
+   },
+   {
+    "id": "https://metadata-static.plex.tv/b/cb525b2a0e/bb70509f34489d505743d40370e1182b.jpg",
+    "thumb": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fmetadata-static%2Eplex%2Etv%2Fb%2Fcb525b2a0e%2Fbb70509f34489d505743d40370e1182b%2Ejpg",
+    "full": "https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url=https%3A%2F%2Fmetadata-static%2Eplex%2Etv%2Fb%2Fcb525b2a0e%2Fbb70509f34489d505743d40370e1182b%2Ejpg",
+    "provider": "tvdb",
+    "selected": false
+   },
+   {
+    "id": "media://4/08b7250ca7bc27c9cc40506de0f92653e6e7cd2.bundle/Contents/Thumbnails/thumb1.jpg",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=240&height=360&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Ffile%3Furl%3Dmedia%253A%252F%252F4%252F08b7250ca7bc27c9cc40506de0f92653e6e7cd2%252Ebundle%252FContents%252FThumbnails%252Fthumb1%252Ejpg&X-Plex-Token=TOKEN",
+    "full": "http://server-1.test:32400/library/metadata/740885/file?url=media%3A%2F%2F4%2F08b7250ca7bc27c9cc40506de0f92653e6e7cd2.bundle%2FContents%2FThumbnails%2Fthumb1.jpg&X-Plex-Token=TOKEN",
+    "provider": "",
+    "selected": false
+   }
+  ]
+ },
+ "error": null
+}
