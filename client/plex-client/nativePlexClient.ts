@@ -5,7 +5,7 @@
 type HomePayload = { hubs?: Array<{ identifier?: string; items?: Array<{ ratingKey?: string }> }>; libraries?: Array<{ key?: string }>; continueWatching?: Array<{ ratingKey?: string }>; partial?: boolean };
 
 type CapPlexClient = {
-    home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean }) => Promise<{ json: string }>;
+    home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
 };
 
 export const nativeHomeShadowEnabled = () => {
@@ -24,7 +24,7 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].so
 /** Ask Kotlin for the same Home and record how it differs. Result is on `window.__nativeHomeShadow`. */
 export const shadowCompareHome = async (
     js: HomePayload,
-    options: { full: boolean; sort: string; picks: Record<string, boolean>; seasonPoster: boolean; phone: boolean },
+    options: { full: boolean; sort: string; picks: Record<string, boolean>; seasonPoster: boolean; phone: boolean; libraryNavOrder: string[] },
 ) => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');

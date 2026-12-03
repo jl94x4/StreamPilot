@@ -12,6 +12,8 @@ data class HomeSettings(
     val continueWatchingSeasonPoster: Boolean = false,
     /** `document.documentElement.dataset.phone === '1'`: phone links get longer timeouts. */
     val phone: Boolean = false,
+    /** Settings library order (`libraryNavOrder`); [LibraryNavOrder] normalises it. */
+    val libraryNavOrder: List<String> = emptyList(),
 )
 
 /** What earlier loads learned about collections (hero label, random order, labels, library). Filled by the enrichment layer. */

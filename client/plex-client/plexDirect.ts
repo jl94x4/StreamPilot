@@ -6891,6 +6891,7 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 picks: normalizeHomeLibraryPicks(readPlayerSetting('homeLibraries', {})),
                 seasonPoster: !!readHeroConfig().continueWatchingSeasonPoster,
                 phone: typeof document !== 'undefined' && document.documentElement?.dataset?.phone === '1',
+                libraryNavOrder,
             });
         }
         return homePayload;

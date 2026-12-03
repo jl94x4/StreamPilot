@@ -31,6 +31,7 @@ class PlexClientPlugin : Plugin() {
                     homeLibraryPicks = HomeLibraries.normalizePicks(call.getObject("picks")),
                     continueWatchingSeasonPoster = call.getBoolean("seasonPoster", false) == true,
                     phone = call.getBoolean("phone", false) == true,
+                    libraryNavOrder = call.getArray("libraryNavOrder")?.toList<Any?>()?.map { it.toString() } ?: emptyList(),
                 )
                 val servers = state.enabledServers()
                 val payload = HomeService(client, servers, settings).load(call.getBoolean("full", false) == true)
