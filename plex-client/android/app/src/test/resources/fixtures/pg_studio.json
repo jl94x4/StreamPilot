@@ -1,0 +1,215 @@
+{
+ "route": "/api/media-player/studio/Sorrento%20Productions?name=Sorrento%20Productions&type=movie&section=id-1%3A%3A6",
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/sections?X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":8,\"allowSync\":false,\"title1\":\"Plex Library\",\"Directory\":[{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"6\",\"type\":\"movie\",\"title\":\"Movies\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":1,\"uuid\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"updatedAt\":1796235193,\"createdAt\":1667523137,\"scannedAt\":1795380565,\"content\":true,\"directory\":true,\"contentChangedAt\":117545708,\"hidden\":0,\"Location\":[{\"id\":39,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kmovies\"},{\"id\":25,\"path\":\"/var/lib/plexmediaserver/Library/secret/Standup\"},{\"id\":24,\"path\":\"/var/lib/plexmediaserver/Library/secret/ChristmasMovies\"},{\"id\":6,\"path\":\"/var/lib/plexmediaserver/Library/secret/Movies\"},{\"id\":54,\"path\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies\"},{\"id\":56,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kkids\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"3\",\"type\":\"movie\",\"title\":\"Movies - Misc\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"uuid\":\"b16f7abd-d27e-4d66-a37d-f17dcaa3fa58\",\"updatedAt\":1796203995,\"createdAt\":1667512622,\"scannedAt\":1795381108,\"content\":true,\"directory\":true,\"contentChangedAt\":117516036,\"hidden\":0,\"Location\":[{\"id\":11,\"path\":\"/var/lib/plexmediaserver/Library/secret/DocumentariesOld\"},{\"id\":3,\"path\":\"/var/lib/plexmediaserver/Library/secret/Documentaries\"},{\"id\":52,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kmisc\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"9\",\"type\":\"show\",\"title\":\"TV Shows\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"updatedAt\":1796240027,\"createdAt\":1667675460,\"scannedAt\":1795380449,\"content\":true,\"directory\":true,\"contentChangedAt\":117550419,\"hidden\":0,\"Location\":[{\"id\":45,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktvshows\"},{\"id\":9,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVShows\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"5\",\"type\":\"show\",\"title\":\"TV Shows - Kids\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"ac260491-d017-4d63-9228-5ada1e4b8413\",\"updatedAt\":1796220580,\"createdAt\":1667518538,\"scannedAt\":1792626106,\"content\":true,\"directory\":true,\"contentChangedAt\":117529210,\"hidden\":0,\"Location\":[{\"id\":5,\"path\":\"/var/lib/plexmediaserver/Library/secret/KidsTVShows\"},{\"id\":59,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kkidstv\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"10\",\"type\":\"show\",\"title\":\"TV Shows - Reality\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"b4f57491-e903-4997-8910-867df2b1cbc0\",\"updatedAt\":1796257106,\"createdAt\":1667947351,\"scannedAt\":1795392985,\"content\":true,\"directory\":true,\"contentChangedAt\":117582580,\"hidden\":0,\"Location\":[{\"id\":44,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktv\"},{\"id\":23,\"path\":\"/var/lib/plexmediaserver/Library/secret/YT/video\"},{\"id\":10,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs\"},{\"id\":58,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/Celebrity Big Brother (2024) (2024)\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"21\",\"type\":\"show\",\"title\":\"TV Shows - Sports\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"876501bd-6907-4fd5-93ef-4a65365f13e9\",\"updatedAt\":1796259059,\"createdAt\":1715935747,\"scannedAt\":1792273218,\"content\":true,\"directory\":true,\"contentChangedAt\":117584362,\"hidden\":0,\"Location\":[{\"id\":38,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktvsports\"},{\"id\":37,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVSports\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"15\",\"type\":\"show\",\"title\":\"TV Shows - zAnime\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"uuid\":\"a312362b-d89e-4412-9317-5e625f5d6924\",\"updatedAt\":1794431938,\"createdAt\":1676738345,\"scannedAt\":1792273259,\"content\":true,\"directory\":true,\"contentChangedAt\":115335483,\"hidden\":0,\"Location\":[{\"id\":57,\"path\":\"/var/lib/plexmediaserver/Library/secret/Anime\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"24\",\"type\":\"artist\",\"title\":\"Music\",\"agent\":\"tv.plex.agents.music\",\"scanner\":\"Plex Music\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":3,\"uuid\":\"5386261c-61f4-409c-a629-436648d6c3b3\",\"updatedAt\":1792263351,\"createdAt\":1721520955,\"scannedAt\":1792263293,\"content\":true,\"directory\":true,\"contentChangedAt\":112836691,\"hidden\":0,\"Location\":[{\"id\":47,\"path\":\"/music\"}]}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/6/all?type=1&studio=Sorrento+Productions&sort=titleSort%3Aasc&includeGuids=1&X-Plex-Container-Start=0&X-Plex-Container-Size=80&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"totalSize\":1,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":6,\"librarySectionTitle\":\"Movies\",\"librarySectionUUID\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"Movies\",\"title2\":\"All Movies\",\"viewGroup\":\"movie\",\"viewMode\":65592,\"Metadata\":[{\"ratingKey\":\"740885\",\"key\":\"/library/metadata/740885\",\"guid\":\"plex://movie/5d776c7323d5a3001f51bb22\",\"slug\":\"1-night\",\"editionTitle\":\"PG-13 • 1080P\",\"studio\":\"Sorrento Productions\",\"type\":\"movie\",\"title\":\"1 Night\",\"originalTitle\":\"One Night\",\"contentRating\":\"PG-13\",\"summary\":\"Bea, a worrisome teenager, reconnects with her introverted childhood friend, Andy. The two overcome their differences in social status one night after their high school prom. Thirty-something Elizabeth must decide whether to salvage her relationship with Drew after much personal disappointment. Past and present collide as two couples explore love over the course of one night at a hotel.\",\"audienceRating\":6.2,\"year\":2016,\"tagline\":\"Love can happen at any time.\",\"thumb\":\"/library/metadata/740885/thumb/1787601697\",\"art\":\"/library/metadata/740885/art/1787601697\",\"duration\":4526752,\"originallyAvailableAt\":\"2016-10-14\",\"addedAt\":1756334063,\"updatedAt\":1787601697,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/740886\",\"Media\":[{\"id\":1034453,\"duration\":4526752,\"bitrate\":5008,\"width\":1912,\"height\":852,\"aspectRatio\":2.2,\"audioChannels\":6,\"audioCodec\":\"ac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1039221,\"key\":\"/library/parts/1039221/1476403200/file.mkv\",\"duration\":4526752,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/1 Night (2016)/1 Night (2016) - WEBDL-1080p - h264 AC3 - FGT.mkv\",\"size\":2833472614,\"container\":\"mkv\",\"hasThumbnail\":\"1\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"1 Night\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/740885/thumb/1787601697\"},{\"alt\":\"1 Night\",\"type\":\"background\",\"url\":\"/library/metadata/740885/art/1787601697\"},{\"alt\":\"1 Night\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/740885/squareArt/1787601697\"}],\"UltraBlurColors\":{\"topLeft\":\"233033\",\"topRight\":\"292a33\",\"bottomRight\":\"32343b\",\"bottomLeft\":\"91413d\"},\"Guid\":[{\"id\":\"imdb://tt4126694\"},{\"id\":\"tmdb://416691\"},{\"id\":\"tvdb://10637\"}],\"Genre\":[{\"tag\":\"Romance\"},{\"tag\":\"Drama\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"Minhal Baig\"}],\"Writer\":[{\"tag\":\"Minhal Baig\"}],\"Role\":[{\"tag\":\"Kyle Allen\"},{\"tag\":\"Isabelle Fuhrman\"},{\"tag\":\"Justin Chatwin\"}]}]}}"
+  }
+ ],
+ "result": {
+  "studio": {
+   "key": "Sorrento Productions",
+   "name": "Sorrento Productions"
+  },
+  "items": [
+   {
+    "ratingKey": "740885",
+    "title": "1 Night",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2016,
+    "summary": "Bea, a worrisome teenager, reconnects with her introverted childhood friend, Andy. The two overcome their differences in social status one night after their high school prom. Thirty-something Elizabeth must decide whether to salvage her relationship with Drew after much personal disappointment. Past and present collide as two couples explore love over the course of one night at a hotel.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fthumb%2F1787601697&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fart%2F1787601697&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fart%2F1787601697&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2FsquareArt%2F1787601697&X-Plex-Token=TOKEN",
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/740885/thumb/1787601697",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 4526752,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "PG-13",
+    "audienceRating": 6.2,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt4126694",
+     "tmdb": 416691,
+     "tvdb": "10637"
+    },
+    "tmdbId": 416691,
+    "originallyAvailableAt": "2016-10-14",
+    "genres": [
+     "Romance",
+     "Drama"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1756334063000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776c7323d5a3001f51bb22",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Love can happen at any time.",
+    "studio": "Sorrento Productions",
+    "networkLabels": [],
+    "studioLabels": [
+     "Sorrento Productions"
+    ],
+    "showTmdbId": 416691,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Minhal Baig"
+    ],
+    "writers": [
+     "Minhal Baig"
+    ],
+    "directorPeople": [
+     {
+      "id": "Minhal Baig",
+      "name": "Minhal Baig",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Minhal Baig",
+      "name": "Minhal Baig",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Kyle Allen",
+      "name": "Kyle Allen",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Isabelle Fuhrman",
+      "name": "Isabelle Fuhrman",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Justin Chatwin",
+      "name": "Justin Chatwin",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1034453",
+      "container": "mkv",
+      "bitrate": 5008,
+      "width": 1912,
+      "height": 852,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "audioChannels": 6,
+      "durationMs": 4526752,
+      "parts": [
+       {
+        "id": "1039221",
+        "fileName": "1 Night (2016) - WEBDL-1080p - h264 AC3 - FGT.mkv",
+        "size": 2833472614,
+        "container": "mkv",
+        "durationMs": 4526752,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1034453",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "container": "mkv",
+      "bitrate": 5008,
+      "width": 1912,
+      "height": 852
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   }
+  ]
+ },
+ "error": null
+}

@@ -1,0 +1,2734 @@
+{
+ "route": "/api/media-player/collection/831421?server=id-1",
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/collections/831421?includeChildren=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"allowSync\":true,\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":6,\"librarySectionTitle\":\"Movies\",\"librarySectionUUID\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"Metadata\":[{\"ratingKey\":\"831421\",\"key\":\"/library/collections/831421/children\",\"guid\":\"collection://998d712f-27fd-4276-8568-487e714cd160\",\"type\":\"collection\",\"title\":\"Blue Sky Studios Animation\",\"titleSort\":\"+_05BlueSky\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"subtype\":\"movie\",\"summary\":\"Blue Sky Studios, Inc. is an American computer animation film studio based in Greenwich, Connecticut. It is a subsidiary of 20th Century Fox Animation, a division of The Walt Disney Studios. The studio was founded in 1987 by Chris Wedge, Michael Ferraro, Carl Ludwig, Alison Brown, David Brown, and Eugene Troubetzkoy after the company they worked in, MAGI, one of the visual effects studios behind Tron, shut down. Using its in-house rendering software, the studio had worked on visual effects for commercials and films before completely dedicating itself to animated film production in 2002 starting with the release of Ice Age by 20th Century Fox.\",\"index\":1302536,\"ratingCount\":1,\"thumb\":\"/library/metadata/831421/thumb/1787007229\",\"addedAt\":1787007226,\"updatedAt\":1787007229,\"childCount\":14,\"maxYear\":\"2023\",\"minYear\":\"2002\",\"Image\":[{\"alt\":\"Blue Sky Studios Animation\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/831421/thumb/1787007229\"}],\"Label\":[{\"id\":1300625,\"filter\":\"label=1300625\",\"tag\":\"Kometa\"}],\"Field\":[{\"locked\":true,\"name\":\"titleSort\"},{\"locked\":true,\"name\":\"summary\"},{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"label\"}]}]}}"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exlimit=1&redirects=1&titles=The_Man_with_the_Bag_(film)&format=json&origin=*",
+   "status": 200,
+   "body": "{\"batchcomplete\":\"\",\"query\":{\"normalized\":[{\"from\":\"The_Man_with_the_Bag_(film)\",\"to\":\"The Man with the Bag (film)\"}],\"pages\":{\"78625124\":{\"pageid\":78625124,\"ns\":0,\"title\":\"The Man with the Bag (film)\",\"extract\":\"The Man with the Bag is a 2026 American Christmas action comedy film directed by Adam Shankman and written by Allan Rice. It stars Arnold Schwarzenegger, Alan Ritchson, Awkwafina, Berkeley James, Liza Koshy, Kyle Mooney, Adrian Martinez, Jane Krakowski and Ken Jeong.\\nThe film was released on Amazon Prime Video on December 2, 2026. The film was panned by the critics.\\n\\n\\n== Premise ==\\nSanta Claus enlists the help of local criminal Vance after his sack of presents is stolen by a rogue and disgruntled elf, Swizzle, who is obsessed with shiny things. Vance and Santa pull off a dangerous heist to recover the bag and save Christmas.\\n\\n\\n== Cast ==\\nArnold Schwarzenegger as Santa Claus\\nAlan Ritchson as Vance, a local thief\\nAwkwafina as Swizzle, an elf who stole Santa's sack of presents\\nBerkeley James as Emma, Vance's daughter\\nLiza Koshy\\nKyle Mooney\\nKen Jeong\\nAdrian Martinez\\nJane Krakowski\\nRoger Bart\\nMichael Cyril Creighton as Tinker\\nKarren Karagulian\\nMurray Hill\\nGabi Samels\\nJameson Flynn Lopez\\nJesmille Darbouze\\nMatty Cardarople as Joe, a stage manager\\n\\n\\n== Production ==\\nIn June 2023, it was announced that The Man with the Bag would be directed by Adam Shankman from a screenplay by Allan Rice with Alan Ritchson starring. In March 2024,  Arnold Schwarzenegger signed on to co-star with Amazon MGM Studios distributing. \\nPrincipal photography took place in late 2024 in Manhattan, New York with first-look images from filming appearing in the media in December 2024. In January 2025, Awkwafina, Liza Koshy, Kyle Mooney, Ken Jeong, Michael Cyril Creighton, Adrian Martinez, Roger Bart, Berkeley James, Jesmille Darbouze, Karren Karagulian, Gabi Samels, Jane Krakowski, and Murray Hill, were revealed as having joined the cast. Jonathan Sela served as the cinematographer.\\nIn September 2025, John Debney was hired to compose the score. Debney had previously collaborated with Shankman for The Pacifier and Cheaper by the Dozen 2 (both 2005).\\n\\n\\n== Release ==\\n\\n\\n=== Streaming ===\\nThe Man with the Bag was released on Amazon Prime Video on December 2, 2026.\\n\\n\\n== Reception ==\\n\\n\\n=== Critical response ===\\nReviews for the film have been largely poor. Todd Gilchrist of Variety said the film failed to clear the \\\"extraordinarily low bar\\\" that was set by Jingle All the Way and criticized the film as \\\"a string of comic set-pieces without a central story to tie them together.\\\" Matt Singer of Screen Crush gave the film 5/10 and called it an \\\"underwritten action comedy.\\\" Matt Fowler of IGN panned the film saying \\\"If you're looking for a movie that has an equal chance of slightly boring both kids and their parents, then search no further.\\\" Benjamin Lee of The Guardian gave the film 2/5 stars and said the film failed to clear the bar of \\\"watchable.\\\" Nick Schager of The Daily Beast called it a \\\"tiresomely flaccid holiday fable\\\" while criticizing the plot, dialogue and cinematography.\\nJosh Bate of Screen Rant found the film more enjoyable. While conceding it wouldn't become a Christmas classic, Bate said it was worth a watch.\\n\\n\\n== Video game ==\\nOn November 19, 2026 Amazon Game Studios published Amber's The Man with the Bag - Naughty or Nice on Amazon Luna, an AI driven video game starring Arnold Schwarzenegger (via an AI reacted voice, as well as a CGI likeness) as Santa Claus. In the game, the player must convince Santa that they are deserving of being on the nice list by coming up with their own stories and good deeds to try to convince him.\\n\\n\\n== References ==\\n\\n\\n== External links ==\\nThe Man with the Bag at IMDb\"}}}}"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/api.php?action=query&prop=pageprops&ppprop=wikibase_item&redirects=1&titles=The_Man_with_the_Bag_(film)&format=json&origin=*",
+   "status": 200,
+   "body": "{\"batchcomplete\":\"\",\"query\":{\"normalized\":[{\"from\":\"The_Man_with_the_Bag_(film)\",\"to\":\"The Man with the Bag (film)\"}],\"pages\":{\"78625124\":{\"pageid\":78625124,\"ns\":0,\"title\":\"The Man with the Bag (film)\",\"pageprops\":{\"wikibase_item\":\"Q129998561\"}}}}}"
+  },
+  {
+   "url": "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q129998561&props=claims&format=json&origin=*",
+   "status": 200,
+   "body": "{\"entities\":{\"Q129998561\":{\"type\":\"item\",\"id\":\"Q129998561\",\"claims\":{\"P31\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P31\",\"hash\":\"4e3fec67f6370a0687834a5ed118a4c2953bd363\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":18011172,\"id\":\"Q18011172\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$c2dcdc8a-4579-88de-7961-5d137ccb37f2\",\"rank\":\"normal\"}],\"P1476\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P1476\",\"hash\":\"d9af3d8b60ba3a01e1aff09e12baecfd867b946a\",\"datavalue\":{\"value\":{\"text\":\"The Man with the Bag\",\"language\":\"en\"},\"type\":\"monolingualtext\"},\"datatype\":\"monolingualtext\"},\"type\":\"statement\",\"id\":\"Q129998561$94db8eff-4d63-a73b-6fd9-086eaaebdfce\",\"rank\":\"normal\"}],\"P495\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P495\",\"hash\":\"7f985e15819b74ed189d022e004890e66d2ae42e\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":30,\"id\":\"Q30\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$0306be90-427b-608c-93ae-78071b4cb396\",\"rank\":\"normal\"}],\"P364\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P364\",\"hash\":\"cc2c15fb58feeae8fe7a641c0e2ddaf3f48e59f8\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":1860,\"id\":\"Q1860\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$f3f41cdf-45d1-063b-445f-101f7a9302ab\",\"rank\":\"normal\"}],\"P57\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P57\",\"hash\":\"eac66d91cd4ab87ad53d6cab7a6ab8f2f1ac60af\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":350903,\"id\":\"Q350903\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$af7271b5-467f-962e-6212-74d180c2ae7d\",\"rank\":\"normal\"}],\"P345\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P345\",\"hash\":\"80cc3d5a2f932484ea15fc7b2e9bfbff7d265a9b\",\"datavalue\":{\"value\":\"tt16995302\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$0aa8b9ef-49c0-eaf7-29a4-ce2d513840aa\",\"rank\":\"normal\"}],\"P162\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P162\",\"hash\":\"69e6ead4e560ec94928ee18066804ae712b332df\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":27983416,\"id\":\"Q27983416\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$2b61ed93-4dbb-5ab0-10de-e521c91c533e\",\"rank\":\"normal\",\"references\":[{\"hash\":\"394ce99891dedafcb4371725ec8bce529eda172c\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"c18842ccc19aaf1034ca7886aa585e694a90ba41\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/?oldid=1263626398\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P162\",\"hash\":\"341bbe00f460c6eae63bca8459f30649df043ae3\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":926963,\"id\":\"Q926963\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$8a2fb4f9-4d5d-ff07-0fd7-b4dbd8922d9b\",\"rank\":\"normal\",\"references\":[{\"hash\":\"394ce99891dedafcb4371725ec8bce529eda172c\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"c18842ccc19aaf1034ca7886aa585e694a90ba41\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/?oldid=1263626398\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P4656\"]}]}],\"P161\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"a533e0db736f8d4b2a83646521a0fb7a00203a72\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":2685,\"id\":\"Q2685\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"qualifiers\":{\"P453\":[{\"snaktype\":\"value\",\"property\":\"P453\",\"hash\":\"1bf9798bb732677e7ad1b1876fd112a618c75bbe\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":315796,\"id\":\"Q315796\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}]},\"qualifiers-order\":[\"P453\"],\"id\":\"Q129998561$6e32161f-47ad-4674-73ca-53f051cff461\",\"rank\":\"normal\",\"references\":[{\"hash\":\"394ce99891dedafcb4371725ec8bce529eda172c\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"c18842ccc19aaf1034ca7886aa585e694a90ba41\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/?oldid=1263626398\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"68dffd8599092be4b9f38d1bae6ba25d888e8715\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":926963,\"id\":\"Q926963\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$3B1F2BEA-DA51-42DF-B495-ACF5F359C862\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"ce903425ada5c048c8b83d093e571837c9931151\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":15306031,\"id\":\"Q15306031\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$CC23083F-4E20-44FA-9256-F5AAC1CA95F7\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"f9d92ff9145112f637da98a116ef138c1fdfe6d3\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":22277440,\"id\":\"Q22277440\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$A9ADF54F-C3F5-4B53-8AAB-2E5A76498AF4\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"5194664f1566d4d73e0cd905deb1c0ca820b1359\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":28549850,\"id\":\"Q28549850\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$B586D6C7-2BF1-4432-A9E5-1DA2FD681C99\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"caacf8c787e8efe35c8e82937fe4194a606363d5\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":16223299,\"id\":\"Q16223299\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$B56FE163-63CB-4EF2-92E0-23914E6D7AFE\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"eb0760925a898cbf46d1f622f76347198995e318\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":440910,\"id\":\"Q440910\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$570C8A48-8502-4A0A-8512-B60CF2C143A6\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"74d9171abcda70023b24b4f934c1521b8aea16b1\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":15695313,\"id\":\"Q15695313\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$D37DAC50-E1D6-404A-B93C-63037274A48A\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"ddd97cf64ee4f5431add84e4890424c09ac15da0\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":230268,\"id\":\"Q230268\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$1113DCFC-378B-4750-9FDE-16CC59676B86\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"c5c140d7476559723ac5dc7eca5d25a0b64650e3\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":634684,\"id\":\"Q634684\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$AD6A11D3-3A36-481E-BA7A-9F7A382E8F81\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"676ec1c9bd1ccaa8ca68d60bce98282dfc0eaf32\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":131389619,\"id\":\"Q131389619\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$DC2FDBA9-CE2A-4856-82FD-00E659D4EB03\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"b884dbd6191a5dc7115fd318c40c50b0cc0b13ba\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":6939299,\"id\":\"Q6939299\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$9F738FB1-84CA-4122-B87E-AF6BA6AFD6E9\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P161\",\"hash\":\"0af41203b8a66490d34ccc4f3bca781805524798\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":28534209,\"id\":\"Q28534209\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$548B6B44-FAA3-49AD-B160-FCA071AF904A\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]}],\"P4947\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P4947\",\"hash\":\"8d1b0f183400e71a2229250f28f7a928825ca75e\",\"datavalue\":{\"value\":\"1137888\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$fb80d508-3c2e-482e-a852-adf6d0a3f58d\",\"rank\":\"normal\"}],\"P1265\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P1265\",\"hash\":\"1cfcf2b925f9a65362d238a4ff910fdb81bd755d\",\"datavalue\":{\"value\":\"317015\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$1ce53756-412e-5088-f3e9-129953a30f24\",\"rank\":\"normal\"}],\"P1657\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P1657\",\"hash\":\"00bdab00975e33bf114b62fa6286099d7a7bf69e\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":18665334,\"id\":\"Q18665334\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"qualifiers\":{\"P2676\":[{\"snaktype\":\"value\",\"property\":\"P2676\",\"hash\":\"183bf179e6d41546a9eabe16ae468747a4be481c\",\"datavalue\":{\"value\":\"55656\",\"type\":\"string\"},\"datatype\":\"string\"}]},\"qualifiers-order\":[\"P2676\"],\"id\":\"Q129998561$CC5FCF51-264B-4CAD-820A-5ACDC9F3BAEB\",\"rank\":\"normal\",\"references\":[{\"hash\":\"5f76f91ae35e542fd79d24d6487b262db445e24a\",\"snaks\":{\"P1476\":[{\"snaktype\":\"value\",\"property\":\"P1476\",\"hash\":\"1c9c6ac3fc3cf8b2d9f267bc612f0cfaa9251e56\",\"datavalue\":{\"value\":{\"text\":\"Bulletin No: 2908\",\"language\":\"en\"},\"type\":\"monolingualtext\"},\"datatype\":\"monolingualtext\"}],\"P854\":[{\"snaktype\":\"value\",\"property\":\"P854\",\"hash\":\"b1e1c286c20ab335b9d130557e3511462ce0394a\",\"datavalue\":{\"value\":\"https://www.filmratings.com/Content/Downloads/cara_rating_bulletin.pdf\",\"type\":\"string\"},\"datatype\":\"url\"}],\"P123\":[{\"snaktype\":\"value\",\"property\":\"P123\",\"hash\":\"3b5301a7d7561bae5266c414cfb972d9e0abc9bc\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":676222,\"id\":\"Q676222\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P577\":[{\"snaktype\":\"value\",\"property\":\"P577\",\"hash\":\"7ac7f89b49e4e05c8064c0247ae5ce8559245e3f\",\"datavalue\":{\"value\":{\"time\":\"+2025-10-22T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"6532ba8d819ccf40f6f3d6ef4ba7f5ee9c2690d6\",\"datavalue\":{\"value\":{\"time\":\"+2025-10-25T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}]},\"snaks-order\":[\"P1476\",\"P854\",\"P123\",\"P577\",\"P813\"]}]}],\"P2529\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P2529\",\"hash\":\"c89b0e3f0b9f4fac8d6df81023d02b84213217fb\",\"datavalue\":{\"value\":\"1611589\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$17CB7553-F962-4DEC-B28D-72D04D988C72\",\"rank\":\"normal\",\"references\":[{\"hash\":\"45bf7a4f80d3e47079191f1dc982e8d637b7873a\",\"snaks\":{\"P11797\":[{\"snaktype\":\"value\",\"property\":\"P11797\",\"hash\":\"201760a29ff588d59f692d581849a13bfbaea92f\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":37312,\"id\":\"Q37312\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P345\":[{\"snaktype\":\"value\",\"property\":\"P345\",\"hash\":\"80cc3d5a2f932484ea15fc7b2e9bfbff7d265a9b\",\"datavalue\":{\"value\":\"tt16995302\",\"type\":\"string\"},\"datatype\":\"external-id\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"7e83ce6177b08361057b7af485d900b0d7715ef8\",\"datavalue\":{\"value\":{\"time\":\"+2026-02-17T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}]},\"snaks-order\":[\"P11797\",\"P345\",\"P813\"]}]}],\"P86\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P86\",\"hash\":\"8757bec787c83529d8ff70e87035d12debe6b7ae\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":48975,\"id\":\"Q48975\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$8492B582-4400-4241-819E-651E290CF0EC\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]}],\"P136\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P136\",\"hash\":\"f243129d1e381ddba00a52c470e42e1b65d6ac9b\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":2678111,\"id\":\"Q2678111\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$C70E903E-F25E-4C55-8826-7BB52ED66C72\",\"rank\":\"normal\",\"references\":[{\"hash\":\"4a6f2121484b00ca06405191ec31befa989eb8d1\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"62d3b8773ee50d6c4c7250d524bd129a59dc3468\",\"datavalue\":{\"value\":{\"time\":\"+2026-03-26T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"97577d8a5f96d06263a802639e8dc1e7d2cf8a73\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1345168654\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]},{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P136\",\"hash\":\"7b6e766e344f81d058faa797d210102b3288077b\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":28026639,\"id\":\"Q28026639\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$7b84246b-4ad4-999b-ec2b-4e15a8faa06b\",\"rank\":\"normal\"}],\"P6127\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P6127\",\"hash\":\"6902f3cab845859c178667759b3b2538ad6e77e1\",\"datavalue\":{\"value\":\"vues-de-lest\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$85A84118-B766-49D4-BD35-F72582BDF1A4\",\"rank\":\"normal\"}],\"P14671\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P14671\",\"hash\":\"9a82516633bbf3c49958c7df0306cd8fbf3a85cd\",\"datavalue\":{\"value\":\"55656\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$E6549A93-528F-4B42-B0B3-D1CE85B54EA0\",\"rank\":\"normal\"}],\"P8531\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P8531\",\"hash\":\"edc80e29f940926ae3eba8bc35c634b793502ded\",\"datavalue\":{\"value\":\"317015\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$ce85c996-4fbc-f46d-8ba4-75ad9bd4c84e\",\"rank\":\"normal\"}],\"P5786\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P5786\",\"hash\":\"d9fa5ad8860411533dbe04d58164594e1749a253\",\"datavalue\":{\"value\":\"the-man-with-the-bag\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$7f2ccbb7-497d-7f30-fe95-65b9670f7b0a\",\"rank\":\"normal\"}],\"P6383\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P6383\",\"hash\":\"4b2407b8bd766e7f7202b5ae1eb7738b7ff120b3\",\"datavalue\":{\"value\":\"13347294\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$20c0aa69-4c35-73bf-50bd-3c0e80b4ad23\",\"rank\":\"normal\"}],\"P1970\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P1970\",\"hash\":\"e9e61c0f0fc300aaa923fcb952020b0e50a02266\",\"datavalue\":{\"value\":\"1180723\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$f1273fe2-432e-831e-b062-65d5dc6e2dff\",\"rank\":\"normal\"}],\"P344\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P344\",\"hash\":\"7827d9c6ebda80627e481ef9647c041e4bf9d376\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":27057618,\"id\":\"Q27057618\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"id\":\"Q129998561$136409B1-D820-44F3-9F0B-A24CA087CD39\",\"rank\":\"normal\",\"references\":[{\"hash\":\"0402a31aa584003d05503247a0025259f73fcd08\",\"snaks\":{\"P143\":[{\"snaktype\":\"value\",\"property\":\"P143\",\"hash\":\"e4f6d9441d0600513c4533c672b5ab472dc73694\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":328,\"id\":\"Q328\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"86d2094eace8a1d53ab5bc805a4360c9c71c20a6\",\"datavalue\":{\"value\":{\"time\":\"+2026-10-16T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P4656\":[{\"snaktype\":\"value\",\"property\":\"P4656\",\"hash\":\"3e5569b5e54f43932864a7e61a3a05fdc2629f1c\",\"datavalue\":{\"value\":\"https://en.wikipedia.org/w/index.php?title=The_Man_with_the_Bag_(film)&oldid=1379323791\",\"type\":\"string\"},\"datatype\":\"url\"}]},\"snaks-order\":[\"P143\",\"P813\",\"P4656\"]}]}],\"P577\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P577\",\"hash\":\"994fc60e841c240cfdf9d3233cdb49412c920024\",\"datavalue\":{\"value\":{\"time\":\"+2026-12-02T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"},\"type\":\"statement\",\"qualifiers\":{\"P291\":[{\"snaktype\":\"value\",\"property\":\"P291\",\"hash\":\"d030038c836f9ed0d37c69cb8c389d689ebeb05a\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":30,\"id\":\"Q30\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}]},\"qualifiers-order\":[\"P291\"],\"id\":\"Q129998561$0a4dcf1b-4fee-c00d-1dc7-a5e1179c88d6\",\"rank\":\"normal\"}],\"P5327\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P5327\",\"hash\":\"21afc4d19138a4db91c36845ca560f3e83058f40\",\"datavalue\":{\"value\":\"filme/geklaute-weihnachten\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$330b7ed5-499c-f7d0-f820-6bb4217cde41\",\"rank\":\"normal\"}],\"P1258\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P1258\",\"hash\":\"51aca757b92786822b593f6835edd2e653b6b5e2\",\"datavalue\":{\"value\":\"m/the_man_with_the_bag\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$a6c72660-4dd9-f2b2-6f07-9e9ded58994a\",\"rank\":\"normal\"}],\"P1712\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P1712\",\"hash\":\"06631745cdd07bed9988ac3b90b055c39dea2fc1\",\"datavalue\":{\"value\":\"movie/the-man-with-the-bag\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$6ca3a183-46c1-26ab-fada-ae671b86fb18\",\"rank\":\"normal\"}],\"P12196\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P12196\",\"hash\":\"5753bbdac66092ac6fd176fa1d77f79c32c502d5\",\"datavalue\":{\"value\":\"362654\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$FAABBD83-0E00-4D5F-9645-5C0BDE352627\",\"rank\":\"normal\",\"references\":[{\"hash\":\"ef609e336187f87f54f072d60181a8240292873e\",\"snaks\":{\"P248\":[{\"snaktype\":\"value\",\"property\":\"P248\",\"hash\":\"d7f5f4ac522bedf16fc976f41dbfdc66c0c5f74b\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":15616250,\"id\":\"Q15616250\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P813\":[{\"snaktype\":\"value\",\"property\":\"P813\",\"hash\":\"21469f3abb89034c0cb4a6182aeedfd60c864c78\",\"datavalue\":{\"value\":{\"time\":\"+2026-11-29T00:00:00Z\",\"timezone\":0,\"before\":0,\"after\":0,\"precision\":11,\"calendarmodel\":\"http://www.wikidata.org/entity/Q1985727\"},\"type\":\"time\"},\"datatype\":\"time\"}],\"P12196\":[{\"snaktype\":\"value\",\"property\":\"P12196\",\"hash\":\"5753bbdac66092ac6fd176fa1d77f79c32c502d5\",\"datavalue\":{\"value\":\"362654\",\"type\":\"string\"},\"datatype\":\"external-id\"}],\"P11797\":[{\"snaktype\":\"value\",\"property\":\"P11797\",\"hash\":\"201760a29ff588d59f692d581849a13bfbaea92f\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":37312,\"id\":\"Q37312\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}],\"P345\":[{\"snaktype\":\"value\",\"property\":\"P345\",\"hash\":\"80cc3d5a2f932484ea15fc7b2e9bfbff7d265a9b\",\"datavalue\":{\"value\":\"tt16995302\",\"type\":\"string\"},\"datatype\":\"external-id\"}]},\"snaks-order\":[\"P248\",\"P813\",\"P12196\",\"P11797\",\"P345\"]}]}],\"P1889\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P1889\",\"hash\":\"247e578792cdbd62c23442647539243895de1da5\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":7750135,\"id\":\"Q7750135\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"},\"type\":\"statement\",\"qualifiers\":{\"P1013\":[{\"snaktype\":\"value\",\"property\":\"P1013\",\"hash\":\"3ee85f87aa07bea0f614c2220e1ccdf8d25de085\",\"datavalue\":{\"value\":{\"entity-type\":\"item\",\"numeric-id\":24005632,\"id\":\"Q24005632\"},\"type\":\"wikibase-entityid\"},\"datatype\":\"wikibase-item\"}]},\"qualifiers-order\":[\"P1013\"],\"id\":\"Q129998561$876eb41e-4d2c-84ea-1fa9-9e3a568cd335\",\"rank\":\"normal\"}],\"P3107\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P3107\",\"hash\":\"e8d2cfcc85c7e2ea75c79190ef69b7c01b4b1143\",\"datavalue\":{\"value\":\"627456\",\"type\":\"string\"},\"datatype\":\"external-id\"},\"type\":\"statement\",\"id\":\"Q129998561$f1655d94-477d-ef4a-9bb9-5d240e9b1248\",\"rank\":\"normal\"}]}}},\"success\":1}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/collections/831421/children?X-Plex-Container-Size=200&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":14,\"Metadata\":[{\"ratingKey\":\"680658\",\"key\":\"/library/metadata/680658\",\"guid\":\"plex://movie/5d776826eb5d26001f1dd403\",\"slug\":\"ice-age\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Ice Age\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":6,\"summary\":\"Back when the Earth was being overrun by glaciers, and animals were scurrying to save themselves from the upcoming Ice Age, a sloth named Sid, a woolly mammoth named Manny, and a saber-toothed tiger named Diego are forced to become unlikely heroes. The three reluctantly come together when they have to return a human child to its father while braving the deadly elements of the impending Ice Age.\",\"audienceRating\":7.4,\"year\":2002,\"tagline\":\"Sub-zero heroes.\",\"thumb\":\"/library/metadata/680658/thumb/1770784816\",\"art\":\"/library/metadata/680658/art/1770784816\",\"duration\":4873216,\"originallyAvailableAt\":\"2002-03-14\",\"addedAt\":1738366265,\"updatedAt\":1770784816,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/680659\",\"Media\":[{\"id\":921740,\"duration\":4873216,\"bitrate\":12692,\"width\":1920,\"height\":1040,\"aspectRatio\":1.85,\"audioChannels\":6,\"audioCodec\":\"ac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":926470,\"key\":\"/library/parts/926470/1016064000/file.mkv\",\"duration\":4873216,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Ice Age (2002)/Ice.Age.2002.Bluray-1080p.TUSAHD.mkv\",\"size\":7731281447,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Ice Age\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/680658/thumb/1770784816\"},{\"alt\":\"Ice Age\",\"type\":\"background\",\"url\":\"/library/metadata/680658/art/1770784816\"},{\"alt\":\"Ice Age\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/680658/clearLogo/1770784816\"},{\"alt\":\"Ice Age\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/680658/squareArt/1770784816\"}],\"UltraBlurColors\":{\"topLeft\":\"48210b\",\"topRight\":\"854e20\",\"bottomRight\":\"82461d\",\"bottomLeft\":\"7c541e\"},\"Genre\":[{\"tag\":\"Animation\"},{\"tag\":\"Comedy\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Chris Wedge\"}],\"Writer\":[{\"tag\":\"Michael Berg\"},{\"tag\":\"Michael J. Wilson\"}],\"Role\":[{\"tag\":\"Ray Romano\"},{\"tag\":\"John Leguizamo\"},{\"tag\":\"Denis Leary\"}]},{\"ratingKey\":\"681175\",\"key\":\"/library/metadata/681175\",\"guid\":\"plex://movie/5d776833151a60001f24d636\",\"slug\":\"robots\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Robots\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":5,\"summary\":\"A young male robot travels to the city to try to work in an inventing company to work with his idol. With a group of new friends, he discovers that a conspiracy is ruining the company. The group must find a way to defeat the evil that threatens the city and give the company back to its rightful owner.\",\"audienceRating\":6.5,\"year\":2005,\"tagline\":\"The biggest comedy ever assembled!\",\"thumb\":\"/library/metadata/681175/thumb/1778615817\",\"art\":\"/library/metadata/681175/art/1778615817\",\"duration\":5387680,\"originallyAvailableAt\":\"2005-03-10\",\"addedAt\":1738366703,\"updatedAt\":1778615817,\"audienceRatingImage\":\"themoviedb://image.rating\",\"primaryExtraKey\":\"/library/metadata/681196\",\"Media\":[{\"id\":922904,\"duration\":5387680,\"bitrate\":6210,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"ac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":927634,\"key\":\"/library/parts/927634/1110412800/file.mkv\",\"duration\":5387680,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Robots (2005)/Robots.2005.1080p.BluRay.x264-nikt0-Obfuscated.mkv\",\"size\":4182192719,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Robots\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/681175/thumb/1778615817\"},{\"alt\":\"Robots\",\"type\":\"background\",\"url\":\"/library/metadata/681175/art/1778615817\"},{\"alt\":\"Robots\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/681175/clearLogo/1778615817\"},{\"alt\":\"Robots\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/681175/squareArt/1778615817\"}],\"UltraBlurColors\":{\"topLeft\":\"12323f\",\"topRight\":\"24667e\",\"bottomRight\":\"a62924\",\"bottomLeft\":\"a62825\"},\"Genre\":[{\"tag\":\"Comedy\"},{\"tag\":\"Animation\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Chris Wedge\"}],\"Writer\":[{\"tag\":\"David Lindsay-Abaire\"},{\"tag\":\"Lowell Ganz\"}],\"Role\":[{\"tag\":\"Ewan McGregor\"},{\"tag\":\"Halle Berry\"},{\"tag\":\"Greg Kinnear\"}]},{\"ratingKey\":\"679825\",\"key\":\"/library/metadata/679825\",\"guid\":\"plex://movie/5d77682854f42c001f8c2c49\",\"slug\":\"ice-age-the-meltdown\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"20th Century Fox Animation\",\"type\":\"movie\",\"title\":\"Ice Age: The Meltdown\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":6,\"summary\":\"Manny, Sid and Diego discover that the ice age is coming to an end, and join everybody for a journey to higher ground. On the trip, they discover that Manny is not in fact the last of the woolly mammoths.\",\"audienceRating\":6.7,\"year\":2006,\"tagline\":\"Kiss your nuts goodbye.\",\"thumb\":\"/library/metadata/679825/thumb/1778617496\",\"art\":\"/library/metadata/679825/art/1778617496\",\"duration\":5438496,\"originallyAvailableAt\":\"2006-03-29\",\"addedAt\":1738365581,\"updatedAt\":1778617496,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/679828\",\"Media\":[{\"id\":919849,\"duration\":5438496,\"bitrate\":24651,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"dca-ma\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":924579,\"key\":\"/library/parts/924579/1143590400/file.mkv\",\"duration\":5438496,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Ice Age The Meltdown (2006)/Ice.Age.The.Meltdown.2006.NORDiC.ENG.REMUX.1080p.BluRay.AVC.DTS-HD.MA5.1-TWA.mkv\",\"size\":16757790189,\"audioProfile\":\"ma\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Ice Age: The Meltdown\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/679825/thumb/1778617496\"},{\"alt\":\"Ice Age: The Meltdown\",\"type\":\"background\",\"url\":\"/library/metadata/679825/art/1778617496\"},{\"alt\":\"Ice Age: The Meltdown\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/679825/clearLogo/1778617496\"},{\"alt\":\"Ice Age: The Meltdown\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/679825/squareArt/1778617496\"}],\"UltraBlurColors\":{\"topLeft\":\"053248\",\"topRight\":\"82511d\",\"bottomRight\":\"1b658b\",\"bottomLeft\":\"1c5da9\"},\"Genre\":[{\"tag\":\"Animation\"},{\"tag\":\"Family\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Carlos Saldanha\"}],\"Writer\":[{\"tag\":\"Jim Hecht\"},{\"tag\":\"Gerry Swallow\"}],\"Role\":[{\"tag\":\"Ray Romano\"},{\"tag\":\"John Leguizamo\"},{\"tag\":\"Denis Leary\"}]},{\"ratingKey\":\"681880\",\"key\":\"/library/metadata/681880\",\"guid\":\"plex://movie/5d776838961905001eb94a81\",\"slug\":\"horton-hears-a-who-2008\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Horton Hears a Who!\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":4,\"summary\":\"An imaginative elephant named Horton hears a faint cry for help coming from a tiny speck of dust floating through the air. Horton suspects there may be life on that speck and despite a surrounding community, who thinks he has lost his mind, he is determined to save the tiny particle.\",\"audienceRating\":6.5,\"year\":2008,\"tagline\":\"Horton hears more than anyone believes.\",\"thumb\":\"/library/metadata/681880/thumb/1770784750\",\"art\":\"/library/metadata/681880/art/1770784750\",\"duration\":5170464,\"originallyAvailableAt\":\"2008-03-12\",\"addedAt\":1738366937,\"updatedAt\":1770784750,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/681902\",\"Media\":[{\"id\":924740,\"duration\":5170464,\"bitrate\":13093,\"width\":1920,\"height\":1040,\"aspectRatio\":1.85,\"audioChannels\":6,\"audioCodec\":\"ac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":929470,\"key\":\"/library/parts/929470/1204502400/file.mkv\",\"duration\":5170464,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Horton Hears a Who! (2008)/Horton.Hears.a.Who!.2008.Bluray-1080p.mkv\",\"size\":8461988705,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Horton Hears a Who!\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/681880/thumb/1770784750\"},{\"alt\":\"Horton Hears a Who!\",\"type\":\"background\",\"url\":\"/library/metadata/681880/art/1770784750\"},{\"alt\":\"Horton Hears a Who!\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/681880/clearLogo/1770784750\"},{\"alt\":\"Horton Hears a Who!\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/681880/squareArt/1770784750\"}],\"UltraBlurColors\":{\"topLeft\":\"00324a\",\"topRight\":\"266487\",\"bottomRight\":\"2e542d\",\"bottomLeft\":\"24667c\"},\"Genre\":[{\"tag\":\"Comedy\"},{\"tag\":\"Animation\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Jimmy Hayward\"},{\"tag\":\"Steve Martino\"}],\"Writer\":[{\"tag\":\"Ken Daurio\"},{\"tag\":\"Cinco Paul\"}],\"Role\":[{\"tag\":\"Jim Carrey\"},{\"tag\":\"Steve Carell\"},{\"tag\":\"Carol Burnett\"}]},{\"ratingKey\":\"680965\",\"key\":\"/library/metadata/680965\",\"guid\":\"plex://movie/5d776831f59e5800218983ce\",\"slug\":\"ice-age-dawn-of-the-dinosaurs\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Ice Age: Dawn of the Dinosaurs\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":6,\"summary\":\"Times are changing for Manny the moody mammoth, Sid the motor mouthed sloth and Diego the crafty saber-toothed tiger. Life heats up for our heroes when they meet some new and none-too-friendly neighbors – the mighty dinosaurs.\",\"audienceRating\":6.8,\"year\":2009,\"tagline\":\"What killed the dinosaurs?\",\"thumb\":\"/library/metadata/680965/thumb/1770543153\",\"art\":\"/library/metadata/680965/art/1770543153\",\"duration\":5643318,\"originallyAvailableAt\":\"2009-06-26\",\"addedAt\":1738366572,\"updatedAt\":1770543153,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/680966\",\"Media\":[{\"id\":922398,\"duration\":5643318,\"bitrate\":32416,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":8,\"audioCodec\":\"dca-ma\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":927128,\"key\":\"/library/parts/927128/1245974400/file.mkv\",\"duration\":5643318,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Ice Age Dawn of the Dinosaurs (2009)/Ice.Age.3.2009.NORDiC.ENG.REMUX.1080p.BluRay.AVC.DTS-HD.MA7.1-TWA.mkv\",\"size\":22866540626,\"audioProfile\":\"ma\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Ice Age: Dawn of the Dinosaurs\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/680965/thumb/1770543153\"},{\"alt\":\"Ice Age: Dawn of the Dinosaurs\",\"type\":\"background\",\"url\":\"/library/metadata/680965/art/1770543153\"},{\"alt\":\"Ice Age: Dawn of the Dinosaurs\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/680965/clearLogo/1770543153\"},{\"alt\":\"Ice Age: Dawn of the Dinosaurs\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/680965/squareArt/1770543153\"}],\"UltraBlurColors\":{\"topLeft\":\"102d56\",\"topRight\":\"7e381f\",\"bottomRight\":\"1460a1\",\"bottomLeft\":\"076689\"},\"Genre\":[{\"tag\":\"Animation\"},{\"tag\":\"Comedy\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Carlos Saldanha\"}],\"Writer\":[{\"tag\":\"Peter Ackerman\"},{\"tag\":\"Michael Berg\"}],\"Role\":[{\"tag\":\"Ray Romano\"},{\"tag\":\"John Leguizamo\"},{\"tag\":\"Denis Leary\"}]},{\"ratingKey\":\"681201\",\"key\":\"/library/metadata/681201\",\"guid\":\"plex://movie/5d7768820ea56a001e2a6780\",\"slug\":\"rio-2011\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Rio\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":6,\"summary\":\"Captured by smugglers when he was just a hatchling, a macaw named Blu never learned to fly and lives a happily domesticated life in Minnesota with his human friend, Linda. Blu is thought to be the last of his kind, but when word comes that Jewel, a lone female, lives in Rio de Janeiro, Blu and Linda go to meet her. Animal smugglers kidnap Blu and Jewel, but the pair soon escape and begin a perilous adventure back to freedom -- and Linda.\",\"audienceRating\":6.8,\"year\":2011,\"tagline\":\"1 out of every 8 Americans is afraid of flying. Most of them don't have feathers.\",\"thumb\":\"/library/metadata/681201/thumb/1770785815\",\"art\":\"/library/metadata/681201/art/1770785815\",\"duration\":5757760,\"originallyAvailableAt\":\"2011-04-06\",\"addedAt\":1738366709,\"updatedAt\":1770785815,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/681231\",\"Media\":[{\"id\":922970,\"duration\":5757760,\"bitrate\":29745,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"dca-ma\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":927700,\"key\":\"/library/parts/927700/1301788800/file.mkv\",\"duration\":5757760,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Rio (2011)/Rio.2011.BluRay.1080p.DTS-HD.MA.5.1.AVC.REMUX-FraMeSToR.mkv\",\"size\":21408387186,\"audioProfile\":\"ma\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Rio\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/681201/thumb/1770785815\"},{\"alt\":\"Rio\",\"type\":\"background\",\"url\":\"/library/metadata/681201/art/1770785815\"},{\"alt\":\"Rio\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/681201/clearLogo/1770785815\"},{\"alt\":\"Rio\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/681201/squareArt/1770785815\"}],\"UltraBlurColors\":{\"topLeft\":\"0b3148\",\"topRight\":\"11609f\",\"bottomRight\":\"15609f\",\"bottomLeft\":\"993c24\"},\"Genre\":[{\"tag\":\"Family\"},{\"tag\":\"Animation\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Carlos Saldanha\"}],\"Writer\":[{\"tag\":\"Sam Harper\"},{\"tag\":\"Earl Richey Jones\"}],\"Role\":[{\"tag\":\"Jesse Eisenberg\"},{\"tag\":\"Anne Hathaway\"},{\"tag\":\"Leslie Mann\"}]},{\"ratingKey\":\"681815\",\"key\":\"/library/metadata/681815\",\"guid\":\"plex://movie/5d77689b1999bc0020dcae2c\",\"slug\":\"ice-age-continental-drift\",\"editionTitle\":\"gb/U • 4K\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Ice Age: Continental Drift\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":6,\"summary\":\"Manny, Diego, and Sid embark upon another adventure after their continent is set adrift. Using an iceberg as a ship, they encounter sea creatures and battle pirates as they explore a new world.\",\"audienceRating\":6.4,\"year\":2012,\"tagline\":\"The end of the world is just the tip of the iceberg.\",\"thumb\":\"/library/metadata/681815/thumb/1792261866\",\"art\":\"/library/metadata/681815/art/1792261866\",\"duration\":5265120,\"originallyAvailableAt\":\"2012-06-27\",\"addedAt\":1738366925,\"updatedAt\":1792261866,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/681817\",\"Media\":[{\"id\":1181707,\"duration\":5265120,\"bitrate\":21468,\"width\":3840,\"height\":2160,\"aspectRatio\":1.78,\"audioChannels\":8,\"audioCodec\":\"dca-ma\",\"videoCodec\":\"hevc\",\"videoResolution\":\"4k\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma\",\"videoProfile\":\"main 10\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1186474,\"key\":\"/library/parts/1186474/1633334256/file.mkv\",\"duration\":5265120,\"file\":\"/var/lib/plexmediaserver/Library/secret/4kmovies/Ice Age Continental Drift (2012)/Ice Age Continental Drift (2012) [WEBDL-2160p] x265 DTS-HD MA [EN+ZH+DA+DE+ES+FR+IT+JA+KO+NL+NO+PT+FI+SV+IS+RU+ET+LV+LT].mkv\",\"size\":14128796935,\"audioProfile\":\"ma\",\"container\":\"mkv\",\"videoProfile\":\"main 10\"}]},{\"id\":924565,\"duration\":5265280,\"bitrate\":30723,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"dca-ma\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":929295,\"key\":\"/library/parts/929295/1340755200/file.mkv\",\"duration\":5265280,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Ice Age Continental Drift (2012)/Ice.Age.Continental.Drift.2012.NORDiC.ENG.REMUX.1080p.BluRay.AVC.DTS-HD.MA5.1-TWA.mkv\",\"size\":20220726139,\"audioProfile\":\"ma\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Ice Age: Continental Drift\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/681815/thumb/1792261866\"},{\"alt\":\"Ice Age: Continental Drift\",\"type\":\"background\",\"url\":\"/library/metadata/681815/art/1792261866\"},{\"alt\":\"Ice Age: Continental Drift\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/681815/clearLogo/1792261866\"},{\"alt\":\"Ice Age: Continental Drift\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/681815/squareArt/1792261866\"}],\"UltraBlurColors\":{\"topLeft\":\"4c1f08\",\"topRight\":\"0e658d\",\"bottomRight\":\"10658b\",\"bottomLeft\":\"1e607f\"},\"Genre\":[{\"tag\":\"Family\"},{\"tag\":\"Animation\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Steve Martino\"},{\"tag\":\"Mike Thurmeier\"}],\"Writer\":[{\"tag\":\"Michael Berg\"},{\"tag\":\"Jason Fuchs\"}],\"Role\":[{\"tag\":\"Ray Romano\"},{\"tag\":\"John Leguizamo\"},{\"tag\":\"Denis Leary\"}]},{\"ratingKey\":\"679235\",\"key\":\"/library/metadata/679235\",\"guid\":\"plex://movie/5d77696996b655001fdce2f7\",\"slug\":\"epic\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Epic\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":6,\"summary\":\"A teenager finds herself transported to a deep forest setting where a battle between the forces of good and evil is taking place. She bands together with a ragtag group of characters to save their world--and ours.\",\"audienceRating\":6.5,\"year\":2013,\"tagline\":\"Discover a world beyond your imagination.\",\"thumb\":\"/library/metadata/679235/thumb/1778656446\",\"art\":\"/library/metadata/679235/art/1778656446\",\"duration\":6149152,\"originallyAvailableAt\":\"2013-05-01\",\"addedAt\":1738365179,\"updatedAt\":1778656446,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/679236\",\"Media\":[{\"id\":918492,\"duration\":6149152,\"bitrate\":14913,\"width\":1920,\"height\":800,\"aspectRatio\":2.35,\"audioChannels\":8,\"audioCodec\":\"dca-ma\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":923222,\"key\":\"/library/parts/923222/1368576000/file.mkv\",\"duration\":6149152,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Epic (2013)/Epic.2013.Bluray-1080p.mkv\",\"size\":11462438318,\"audioProfile\":\"ma\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Epic\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/679235/thumb/1778656446\"},{\"alt\":\"Epic\",\"type\":\"background\",\"url\":\"/library/metadata/679235/art/1778656446\"},{\"alt\":\"Epic\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/679235/clearLogo/1778656446\"},{\"alt\":\"Epic\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/679235/squareArt/1778656446\"}],\"UltraBlurColors\":{\"topLeft\":\"0c304b\",\"topRight\":\"106781\",\"bottomRight\":\"944215\",\"bottomLeft\":\"296172\"},\"Genre\":[{\"tag\":\"Action\"},{\"tag\":\"Adventure\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Chris Wedge\"}],\"Writer\":[{\"tag\":\"Matt Ember\"},{\"tag\":\"Daniel Shere\"}],\"Role\":[{\"tag\":\"Colin Farrell\"},{\"tag\":\"Amanda Seyfried\"},{\"tag\":\"Christoph Waltz\"}]},{\"ratingKey\":\"682101\",\"key\":\"/library/metadata/682101\",\"guid\":\"plex://movie/5d7769ec594b2b001e6ae1da\",\"slug\":\"rio-2\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Rio 2\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":6,\"summary\":\"It's a jungle out there for Blu, Jewel, and their three kids after they're hurtled from Rio de Janeiro to the wilds of the Amazon. As Blu tries to fit in, he goes beak-to-beak with the vengeful Nigel and meets his father-in-law.\",\"audienceRating\":6.5,\"year\":2014,\"tagline\":\"It's on in the Amazon.\",\"thumb\":\"/library/metadata/682101/thumb/1770785815\",\"art\":\"/library/metadata/682101/art/1770785815\",\"duration\":6071243,\"originallyAvailableAt\":\"2014-03-20\",\"addedAt\":1738367008,\"updatedAt\":1770785815,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/682103\",\"Media\":[{\"id\":925319,\"duration\":6071243,\"bitrate\":29334,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":8,\"audioCodec\":\"dca-ma\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":930049,\"key\":\"/library/parts/930049/1395187200/file.mkv\",\"duration\":6071243,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Rio 2 (2014)/Rio.2.2014.Remux-1080p.mkv\",\"size\":22261785954,\"audioProfile\":\"ma\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Rio 2\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/682101/thumb/1770785815\"},{\"alt\":\"Rio 2\",\"type\":\"background\",\"url\":\"/library/metadata/682101/art/1770785815\"},{\"alt\":\"Rio 2\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/682101/clearLogo/1770785815\"},{\"alt\":\"Rio 2\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/682101/squareArt/1770785815\"}],\"UltraBlurColors\":{\"topLeft\":\"1c351b\",\"topRight\":\"17472c\",\"bottomRight\":\"316954\",\"bottomLeft\":\"214a2b\"},\"Genre\":[{\"tag\":\"Animation\"},{\"tag\":\"Adventure\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Carlos Saldanha\"}],\"Writer\":[{\"tag\":\"Jenny Bicks\"},{\"tag\":\"Carlos Kotkin\"}],\"Role\":[{\"tag\":\"Jesse Eisenberg\"},{\"tag\":\"Anne Hathaway\"},{\"tag\":\"Will.i.am\"}]},{\"ratingKey\":\"681200\",\"key\":\"/library/metadata/681200\",\"guid\":\"plex://movie/5d776a62f617c9002016c73b\",\"slug\":\"the-peanuts-movie\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"The Peanuts Movie\",\"titleSort\":\"Peanuts Movie\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":4,\"summary\":\"Snoopy embarks upon his greatest mission as he and his team take to the skies to pursue their archnemesis, while his best pal Charlie Brown begins his own epic quest back home to win the love of his life.\",\"audienceRating\":7.0,\"year\":2015,\"tagline\":\"Dream big.\",\"thumb\":\"/library/metadata/681200/thumb/1770785597\",\"art\":\"/library/metadata/681200/art/1770785597\",\"duration\":5286304,\"originallyAvailableAt\":\"2015-11-05\",\"addedAt\":1738366706,\"updatedAt\":1770785597,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/681202\",\"Media\":[{\"id\":922969,\"duration\":5286304,\"bitrate\":36302,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":8,\"audioCodec\":\"truehd\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"dolby truehd + dolby atmos\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":927699,\"key\":\"/library/parts/927699/1446681600/file.mkv\",\"duration\":5286304,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/The Peanuts Movie (2015)/The.Peanuts.Movie.2015.Remux-1080p.mkv\",\"size\":23987880797,\"audioProfile\":\"dolby truehd + dolby atmos\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"The Peanuts Movie\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/681200/thumb/1770785597\"},{\"alt\":\"The Peanuts Movie\",\"type\":\"background\",\"url\":\"/library/metadata/681200/art/1770785597\"},{\"alt\":\"The Peanuts Movie\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/681200/clearLogo/1770785597\"},{\"alt\":\"The Peanuts Movie\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/681200/squareArt/1770785597\"}],\"UltraBlurColors\":{\"topLeft\":\"4a1f0c\",\"topRight\":\"43130c\",\"bottomRight\":\"952509\",\"bottomLeft\":\"8a3111\"},\"Genre\":[{\"tag\":\"Animation\"},{\"tag\":\"Adventure\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Steve Martino\"}],\"Writer\":[{\"tag\":\"Charles M. Schulz\"},{\"tag\":\"Craig Schulz\"}],\"Role\":[{\"tag\":\"Noah Schnapp\"},{\"tag\":\"Bill Melendez\"},{\"tag\":\"Marleik 'Mar Mar' Walker\"}]},{\"ratingKey\":\"681816\",\"key\":\"/library/metadata/681816\",\"guid\":\"plex://movie/5d776af3fb0d55001f556a53\",\"slug\":\"ice-age-collision-course\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Ice Age: Collision Course\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":6,\"summary\":\"Scrat's epic pursuit of his elusive acorn catapults him outside of Earth, where he accidentally sets off a series of cosmic events that transform and threaten the planet. To save themselves from peril, Manny, Sid, Diego, and the rest of the herd leave their home and embark on a quest full of thrills and spills, highs and lows, laughter and adventure while traveling to exotic new lands and encountering a host of colorful new characters.\",\"audienceRating\":6.1,\"year\":2016,\"tagline\":\"They’re going out with a bang.\",\"thumb\":\"/library/metadata/681816/thumb/1770543156\",\"art\":\"/library/metadata/681816/art/1770543156\",\"duration\":5672757,\"originallyAvailableAt\":\"2016-06-23\",\"addedAt\":1738366928,\"updatedAt\":1770543156,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/681848\",\"Media\":[{\"id\":924566,\"duration\":5672757,\"bitrate\":33698,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":8,\"audioCodec\":\"dca-ma\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":929296,\"key\":\"/library/parts/929296/1466640000/file.mkv\",\"duration\":5672757,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Ice Age Collision Course (2016)/Ice.Age.Collision.Course.2016.NORDiC.ENG.REMUX.1080p.BluRAy.AVC.DTS-HD.MA7.1-TWA.mkv\",\"size\":23894944131,\"audioProfile\":\"ma\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Ice Age: Collision Course\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/681816/thumb/1770543156\"},{\"alt\":\"Ice Age: Collision Course\",\"type\":\"background\",\"url\":\"/library/metadata/681816/art/1770543156\"},{\"alt\":\"Ice Age: Collision Course\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/681816/clearLogo/1770543156\"},{\"alt\":\"Ice Age: Collision Course\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/681816/squareArt/1770543156\"}],\"UltraBlurColors\":{\"topLeft\":\"0f1384\",\"topRight\":\"4426da\",\"bottomRight\":\"923548\",\"bottomLeft\":\"8f4039\"},\"Genre\":[{\"tag\":\"Family\"},{\"tag\":\"Comedy\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Mike Thurmeier\"}],\"Writer\":[{\"tag\":\"Michael J. Wilson\"},{\"tag\":\"Aubrey Solomon\"}],\"Role\":[{\"tag\":\"Ray Romano\"},{\"tag\":\"John Leguizamo\"},{\"tag\":\"Denis Leary\"}]},{\"ratingKey\":\"683605\",\"key\":\"/library/metadata/683605\",\"guid\":\"plex://movie/5d776bea594b2b001e6e696e\",\"slug\":\"ferdinand\",\"editionTitle\":\"gb/U • 1080P\",\"studio\":\"Blue Sky Studios\",\"type\":\"movie\",\"title\":\"Ferdinand\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/U\",\"contentRatingAge\":6,\"summary\":\"After Ferdinand, a bull with a big heart, is mistaken for a dangerous beast, he is captured and torn from his home. Determined to return to his family, he rallies a misfit team on the ultimate adventure.\",\"audienceRating\":7.2,\"year\":2017,\"tagline\":\"Built to fight. Born to love.\",\"thumb\":\"/library/metadata/683605/thumb/1770784416\",\"art\":\"/library/metadata/683605/art/1770784416\",\"duration\":6485579,\"originallyAvailableAt\":\"2017-12-13\",\"addedAt\":1738367752,\"updatedAt\":1770784416,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/683617\",\"Media\":[{\"id\":929086,\"duration\":6485579,\"bitrate\":30939,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":8,\"audioCodec\":\"dca-ma\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":933816,\"key\":\"/library/parts/933816/1512777600/file.mkv\",\"duration\":6485579,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Ferdinand (2017)/Ferdinand.2017.Remux-1080p.mkv\",\"size\":25082357120,\"audioProfile\":\"ma\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Ferdinand\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/683605/thumb/1770784416\"},{\"alt\":\"Ferdinand\",\"type\":\"background\",\"url\":\"/library/metadata/683605/art/1770784416\"},{\"alt\":\"Ferdinand\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/683605/clearLogo/1770784416\"},{\"alt\":\"Ferdinand\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/683605/squareArt/1770784416\"}],\"UltraBlurColors\":{\"topLeft\":\"093243\",\"topRight\":\"10658f\",\"bottomRight\":\"2f618d\",\"bottomLeft\":\"2d6481\"},\"Genre\":[{\"tag\":\"Animation\"},{\"tag\":\"Family\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Carlos Saldanha\"}],\"Writer\":[{\"tag\":\"Robert Lawson\"},{\"tag\":\"Munro Leaf\"}],\"Role\":[{\"tag\":\"John Cena\"},{\"tag\":\"Kate McKinnon\"},{\"tag\":\"Anthony Anderson\"}]},{\"ratingKey\":\"681526\",\"key\":\"/library/metadata/681526\",\"guid\":\"plex://movie/5d776c9b23d5a3001f51d38b\",\"slug\":\"spies-in-disguise\",\"editionTitle\":\"gb/PG • 1080P\",\"studio\":\"Chernin Entertainment\",\"type\":\"movie\",\"title\":\"Spies in Disguise\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/PG\",\"contentRatingAge\":8,\"summary\":\"Super spy Lance Sterling and scientist Walter Beckett are almost exact opposites. Lance is smooth, suave and debonair. Walter is… not. But what Walter lacks in social skills he makes up for in smarts and invention, creating the awesome gadgets Lance uses on his epic missions. But when events take an unexpected turn, Walter and Lance suddenly have to rely on each other in a whole new way.\",\"audienceRating\":7.6,\"year\":2019,\"tagline\":\"Super Spy. Super Fly.\",\"thumb\":\"/library/metadata/681526/thumb/1770786120\",\"art\":\"/library/metadata/681526/art/1770786120\",\"duration\":6111072,\"originallyAvailableAt\":\"2019-12-25\",\"addedAt\":1738366803,\"updatedAt\":1770786120,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/681565\",\"Media\":[{\"id\":923821,\"duration\":6111072,\"bitrate\":7675,\"width\":1920,\"height\":808,\"aspectRatio\":2.35,\"audioChannels\":6,\"audioCodec\":\"dca\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"dts\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":928551,\"key\":\"/library/parts/928551/1575417600/file.mkv\",\"duration\":6111072,\"file\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies/Spies in Disguise (2019)/Spies.in.Disguise.2019.PROPER.1080p.BluRay.x264-SADPANDA.mkv\",\"size\":5862974342,\"audioProfile\":\"dts\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Spies in Disguise\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/681526/thumb/1770786120\"},{\"alt\":\"Spies in Disguise\",\"type\":\"background\",\"url\":\"/library/metadata/681526/art/1770786120\"},{\"alt\":\"Spies in Disguise\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/681526/clearLogo/1770786120\"},{\"alt\":\"Spies in Disguise\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/681526/squareArt/1770786120\"}],\"UltraBlurColors\":{\"topLeft\":\"220a26\",\"topRight\":\"050417\",\"bottomRight\":\"060859\",\"bottomLeft\":\"1f3879\"},\"Genre\":[{\"tag\":\"Animation\"},{\"tag\":\"Action\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Nick Bruno\"},{\"tag\":\"Troy Quane\"}],\"Writer\":[{\"tag\":\"John E. Hurst\"},{\"tag\":\"Jeff Call\"}],\"Role\":[{\"tag\":\"Will Smith\"},{\"tag\":\"Tom Holland\"},{\"tag\":\"Ben Mendelsohn\"}]},{\"ratingKey\":\"466193\",\"key\":\"/library/metadata/466193\",\"guid\":\"plex://movie/62665a4113a47880dae821b4\",\"slug\":\"nimona-2023\",\"editionTitle\":\"gb/PG • 1080P\",\"studio\":\"Annapurna Pictures\",\"type\":\"movie\",\"title\":\"Nimona\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"contentRating\":\"gb/PG\",\"contentRatingAge\":11,\"summary\":\"When a knight in a futuristic medieval world is framed for a crime he didn't commit, the only one who can help him prove his innocence is Nimona -- a mischievous teen who happens to be a shapeshifting creature he's sworn to destroy.\",\"audienceRating\":7.9,\"year\":2023,\"tagline\":\"A little anti. A little hero.\",\"thumb\":\"/library/metadata/466193/thumb/1778612863\",\"art\":\"/library/metadata/466193/art/1778612863\",\"duration\":6165600,\"originallyAvailableAt\":\"2023-06-23\",\"addedAt\":1688109815,\"updatedAt\":1778612863,\"audienceRatingImage\":\"themoviedb://image.rating\",\"primaryExtraKey\":\"/library/metadata/466194\",\"Media\":[{\"id\":1120658,\"duration\":6165600,\"bitrate\":5596,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"dolby digital plus + dolby atmos\",\"videoProfile\":\"main\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1125423,\"key\":\"/library/parts/1125423/1687478400/file.mkv\",\"duration\":6165600,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/Nimona (2023)/Nimona (2023) - WEBDL-1080p - x264 EAC3 Atmos - FLUX.mkv\",\"size\":4312507480,\"audioProfile\":\"dolby digital plus + dolby atmos\",\"container\":\"mkv\",\"videoProfile\":\"main\"}]}],\"Image\":[{\"alt\":\"Nimona\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/466193/thumb/1778612863\"},{\"alt\":\"Nimona\",\"type\":\"background\",\"url\":\"/library/metadata/466193/art/1778612863\"},{\"alt\":\"Nimona\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/466193/clearLogo/1778612863\"},{\"alt\":\"Nimona\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/466193/squareArt/1778612863\"}],\"UltraBlurColors\":{\"topLeft\":\"451253\",\"topRight\":\"2b0931\",\"bottomRight\":\"60167e\",\"bottomLeft\":\"570e2e\"},\"Genre\":[{\"tag\":\"Animation\"},{\"tag\":\"Fantasy\"}],\"Country\":[{\"tag\":\"United States of America\"},{\"tag\":\"United Kingdom\"}],\"Collection\":[{\"tag\":\"IMDB: Popular Family Animation\"},{\"tag\":\"Blue Sky Studios Animation\"}],\"Director\":[{\"tag\":\"Troy Quane\"},{\"tag\":\"Nick Bruno\"}],\"Writer\":[{\"tag\":\"Heather Larkin\"},{\"tag\":\"Ian Southwood\"}],\"Role\":[{\"tag\":\"Chloë Grace Moretz\"},{\"tag\":\"Riz Ahmed\"},{\"tag\":\"Eugene Lee Yang\"}]}]}}"
+  }
+ ],
+ "result": {
+  "item": {
+   "ratingKey": "831421",
+   "title": "Blue Sky Studios Animation",
+   "showTitle": null,
+   "seasonTitle": null,
+   "type": "collection",
+   "year": null,
+   "summary": "Blue Sky Studios, Inc. is an American computer animation film studio based in Greenwich, Connecticut. It is a subsidiary of 20th Century Fox Animation, a division of The Walt Disney Studios. The studio was founded in 1987 by Chris Wedge, Michael Ferraro, Carl Ludwig, Alison Brown, David Brown, and Eugene Troubetzkoy after the company they worked in, MAGI, one of the visual effects studios behind Tron, shut down. Using its in-house rendering software, the studio had worked on visual effects for commercials and films before completely dedicating itself to animated film production in 2002 starting with the release of Ice Age by 20th Century Fox.",
+   "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F831421%2Fthumb%2F1787007229&X-Plex-Token=TOKEN",
+   "art": null,
+   "heroArt": null,
+   "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F831421%2Fart%2F1787007229&X-Plex-Token=TOKEN",
+   "squareArt": null,
+   "logo": null,
+   "themeKey": null,
+   "themeUrl": null,
+   "thumbPath": "/library/metadata/831421/thumb/1787007229",
+   "parentThumbPath": null,
+   "grandparentThumbPath": null,
+   "durationMs": null,
+   "viewOffsetMs": 0,
+   "index": 1302536,
+   "parentIndex": null,
+   "leafCount": null,
+   "viewedLeafCount": 0,
+   "childCount": 14,
+   "parentRatingKey": null,
+   "grandparentRatingKey": null,
+   "contentRating": "gb/U",
+   "audienceRating": null,
+   "commonSenseMedia": null,
+   "userRating": null,
+   "ratings": {
+    "imdb": null,
+    "rottenTomatoes": null,
+    "popcorn": null,
+    "tmdb": null,
+    "tvdb": null
+   },
+   "externalIds": {
+    "imdb": null,
+    "tmdb": null,
+    "tvdb": null
+   },
+   "tmdbId": null,
+   "originallyAvailableAt": null,
+   "genres": [],
+   "countries": [],
+   "addedAt": 1787007226000,
+   "lastViewedAt": null,
+   "viewCount": 0,
+   "watched": false,
+   "extraType": null,
+   "plexGuid": "collection://998d712f-27fd-4276-8568-487e714cd160",
+   "showPlexGuid": null,
+   "extraSubtype": "movie",
+   "canPlay": false,
+   "tagline": "",
+   "studio": "",
+   "networkLabels": [],
+   "studioLabels": [
+    "Kometa"
+   ],
+   "showTmdbId": null,
+   "librarySectionID": "6",
+   "serverId": "id-1",
+   "directors": [],
+   "writers": [],
+   "directorPeople": [],
+   "writerPeople": [],
+   "cast": [],
+   "mediaInfo": [],
+   "versions": [],
+   "markers": {
+    "intro": null,
+    "credits": null
+   },
+   "chapters": [],
+   "frameRate": null
+  },
+  "children": [
+   {
+    "ratingKey": "680658",
+    "title": "Ice Age",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2002,
+    "summary": "Back when the Earth was being overrun by glaciers, and animals were scurrying to save themselves from the upcoming Ice Age, a sloth named Sid, a woolly mammoth named Manny, and a saber-toothed tiger named Diego are forced to become unlikely heroes. The three reluctantly come together when they have to return a human child to its father while braving the deadly elements of the impending Ice Age.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F680658%2Fthumb%2F1770784816&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F680658%2Fart%2F1770784816&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F680658%2Fart%2F1770784816&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F680658%2FsquareArt%2F1770784816&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/680658/clearLogo/1770784816?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/680658/thumb/1770784816",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 4873216,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 7.4,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2002-03-14",
+    "genres": [
+     "Animation",
+     "Comedy"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738366265000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776826eb5d26001f1dd403",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Sub-zero heroes.",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Chris Wedge"
+    ],
+    "writers": [
+     "Michael Berg",
+     "Michael J. Wilson"
+    ],
+    "directorPeople": [
+     {
+      "id": "Chris Wedge",
+      "name": "Chris Wedge",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Michael Berg",
+      "name": "Michael Berg",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Michael J. Wilson",
+      "name": "Michael J. Wilson",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Ray Romano",
+      "name": "Ray Romano",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Leguizamo",
+      "name": "John Leguizamo",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Denis Leary",
+      "name": "Denis Leary",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "921740",
+      "container": "mkv",
+      "bitrate": 12692,
+      "width": 1920,
+      "height": 1040,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "audioChannels": 6,
+      "durationMs": 4873216,
+      "parts": [
+       {
+        "id": "926470",
+        "fileName": "Ice.Age.2002.Bluray-1080p.TUSAHD.mkv",
+        "size": 7731281447,
+        "container": "mkv",
+        "durationMs": 4873216,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "921740",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "container": "mkv",
+      "bitrate": 12692,
+      "width": 1920,
+      "height": 1040
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "681175",
+    "title": "Robots",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2005,
+    "summary": "A young male robot travels to the city to try to work in an inventing company to work with his idol. With a group of new friends, he discovers that a conspiracy is ruining the company. The group must find a way to defeat the evil that threatens the city and give the company back to its rightful owner.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681175%2Fthumb%2F1778615817&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681175%2Fart%2F1778615817&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681175%2Fart%2F1778615817&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681175%2FsquareArt%2F1778615817&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/681175/clearLogo/1778615817?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/681175/thumb/1778615817",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5387680,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 6.5,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2005-03-10",
+    "genres": [
+     "Comedy",
+     "Animation"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738366703000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776833151a60001f24d636",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "The biggest comedy ever assembled!",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Chris Wedge"
+    ],
+    "writers": [
+     "David Lindsay-Abaire",
+     "Lowell Ganz"
+    ],
+    "directorPeople": [
+     {
+      "id": "Chris Wedge",
+      "name": "Chris Wedge",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "David Lindsay-Abaire",
+      "name": "David Lindsay-Abaire",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Lowell Ganz",
+      "name": "Lowell Ganz",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Ewan McGregor",
+      "name": "Ewan McGregor",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Halle Berry",
+      "name": "Halle Berry",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Greg Kinnear",
+      "name": "Greg Kinnear",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "922904",
+      "container": "mkv",
+      "bitrate": 6210,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "audioChannels": 6,
+      "durationMs": 5387680,
+      "parts": [
+       {
+        "id": "927634",
+        "fileName": "Robots.2005.1080p.BluRay.x264-nikt0-Obfuscated.mkv",
+        "size": 4182192719,
+        "container": "mkv",
+        "durationMs": 5387680,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "922904",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "container": "mkv",
+      "bitrate": 6210,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "679825",
+    "title": "Ice Age: The Meltdown",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2006,
+    "summary": "Manny, Sid and Diego discover that the ice age is coming to an end, and join everybody for a journey to higher ground. On the trip, they discover that Manny is not in fact the last of the woolly mammoths.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F679825%2Fthumb%2F1778617496&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F679825%2Fart%2F1778617496&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F679825%2Fart%2F1778617496&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F679825%2FsquareArt%2F1778617496&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/679825/clearLogo/1778617496?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/679825/thumb/1778617496",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5438496,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 6.7,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2006-03-29",
+    "genres": [
+     "Animation",
+     "Family"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738365581000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d77682854f42c001f8c2c49",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Kiss your nuts goodbye.",
+    "studio": "20th Century Fox Animation",
+    "networkLabels": [],
+    "studioLabels": [
+     "20th Century Fox Animation"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Carlos Saldanha"
+    ],
+    "writers": [
+     "Jim Hecht",
+     "Gerry Swallow"
+    ],
+    "directorPeople": [
+     {
+      "id": "Carlos Saldanha",
+      "name": "Carlos Saldanha",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Jim Hecht",
+      "name": "Jim Hecht",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Gerry Swallow",
+      "name": "Gerry Swallow",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Ray Romano",
+      "name": "Ray Romano",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Leguizamo",
+      "name": "John Leguizamo",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Denis Leary",
+      "name": "Denis Leary",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "919849",
+      "container": "mkv",
+      "bitrate": 24651,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "audioChannels": 6,
+      "durationMs": 5438496,
+      "parts": [
+       {
+        "id": "924579",
+        "fileName": "Ice.Age.The.Meltdown.2006.NORDiC.ENG.REMUX.1080p.BluRay.AVC.DTS-HD.MA5.1-TWA.mkv",
+        "size": 16757790189,
+        "container": "mkv",
+        "durationMs": 5438496,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "919849",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "container": "mkv",
+      "bitrate": 24651,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "681880",
+    "title": "Horton Hears a Who!",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2008,
+    "summary": "An imaginative elephant named Horton hears a faint cry for help coming from a tiny speck of dust floating through the air. Horton suspects there may be life on that speck and despite a surrounding community, who thinks he has lost his mind, he is determined to save the tiny particle.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681880%2Fthumb%2F1770784750&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681880%2Fart%2F1770784750&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681880%2Fart%2F1770784750&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681880%2FsquareArt%2F1770784750&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/681880/clearLogo/1770784750?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/681880/thumb/1770784750",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5170464,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 6.5,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2008-03-12",
+    "genres": [
+     "Comedy",
+     "Animation"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738366937000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776838961905001eb94a81",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Horton hears more than anyone believes.",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Jimmy Hayward",
+     "Steve Martino"
+    ],
+    "writers": [
+     "Ken Daurio",
+     "Cinco Paul"
+    ],
+    "directorPeople": [
+     {
+      "id": "Jimmy Hayward",
+      "name": "Jimmy Hayward",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Steve Martino",
+      "name": "Steve Martino",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Ken Daurio",
+      "name": "Ken Daurio",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Cinco Paul",
+      "name": "Cinco Paul",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Jim Carrey",
+      "name": "Jim Carrey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Steve Carell",
+      "name": "Steve Carell",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Carol Burnett",
+      "name": "Carol Burnett",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "924740",
+      "container": "mkv",
+      "bitrate": 13093,
+      "width": 1920,
+      "height": 1040,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "audioChannels": 6,
+      "durationMs": 5170464,
+      "parts": [
+       {
+        "id": "929470",
+        "fileName": "Horton.Hears.a.Who!.2008.Bluray-1080p.mkv",
+        "size": 8461988705,
+        "container": "mkv",
+        "durationMs": 5170464,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "924740",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "container": "mkv",
+      "bitrate": 13093,
+      "width": 1920,
+      "height": 1040
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "680965",
+    "title": "Ice Age: Dawn of the Dinosaurs",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2009,
+    "summary": "Times are changing for Manny the moody mammoth, Sid the motor mouthed sloth and Diego the crafty saber-toothed tiger. Life heats up for our heroes when they meet some new and none-too-friendly neighbors – the mighty dinosaurs.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F680965%2Fthumb%2F1770543153&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F680965%2Fart%2F1770543153&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F680965%2Fart%2F1770543153&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F680965%2FsquareArt%2F1770543153&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/680965/clearLogo/1770543153?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/680965/thumb/1770543153",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5643318,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 6.8,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2009-06-26",
+    "genres": [
+     "Animation",
+     "Comedy"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738366572000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776831f59e5800218983ce",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "What killed the dinosaurs?",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Carlos Saldanha"
+    ],
+    "writers": [
+     "Peter Ackerman",
+     "Michael Berg"
+    ],
+    "directorPeople": [
+     {
+      "id": "Carlos Saldanha",
+      "name": "Carlos Saldanha",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Peter Ackerman",
+      "name": "Peter Ackerman",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Michael Berg",
+      "name": "Michael Berg",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Ray Romano",
+      "name": "Ray Romano",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Leguizamo",
+      "name": "John Leguizamo",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Denis Leary",
+      "name": "Denis Leary",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "922398",
+      "container": "mkv",
+      "bitrate": 32416,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "audioChannels": 8,
+      "durationMs": 5643318,
+      "parts": [
+       {
+        "id": "927128",
+        "fileName": "Ice.Age.3.2009.NORDiC.ENG.REMUX.1080p.BluRay.AVC.DTS-HD.MA7.1-TWA.mkv",
+        "size": 22866540626,
+        "container": "mkv",
+        "durationMs": 5643318,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "922398",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "container": "mkv",
+      "bitrate": 32416,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "681201",
+    "title": "Rio",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2011,
+    "summary": "Captured by smugglers when he was just a hatchling, a macaw named Blu never learned to fly and lives a happily domesticated life in Minnesota with his human friend, Linda. Blu is thought to be the last of his kind, but when word comes that Jewel, a lone female, lives in Rio de Janeiro, Blu and Linda go to meet her. Animal smugglers kidnap Blu and Jewel, but the pair soon escape and begin a perilous adventure back to freedom -- and Linda.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681201%2Fthumb%2F1770785815&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681201%2Fart%2F1770785815&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681201%2Fart%2F1770785815&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681201%2FsquareArt%2F1770785815&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/681201/clearLogo/1770785815?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/681201/thumb/1770785815",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5757760,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 6.8,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2011-04-06",
+    "genres": [
+     "Family",
+     "Animation"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738366709000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d7768820ea56a001e2a6780",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "1 out of every 8 Americans is afraid of flying. Most of them don't have feathers.",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Carlos Saldanha"
+    ],
+    "writers": [
+     "Sam Harper",
+     "Earl Richey Jones"
+    ],
+    "directorPeople": [
+     {
+      "id": "Carlos Saldanha",
+      "name": "Carlos Saldanha",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Sam Harper",
+      "name": "Sam Harper",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Earl Richey Jones",
+      "name": "Earl Richey Jones",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Jesse Eisenberg",
+      "name": "Jesse Eisenberg",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Anne Hathaway",
+      "name": "Anne Hathaway",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Leslie Mann",
+      "name": "Leslie Mann",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "922970",
+      "container": "mkv",
+      "bitrate": 29745,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "audioChannels": 6,
+      "durationMs": 5757760,
+      "parts": [
+       {
+        "id": "927700",
+        "fileName": "Rio.2011.BluRay.1080p.DTS-HD.MA.5.1.AVC.REMUX-FraMeSToR.mkv",
+        "size": 21408387186,
+        "container": "mkv",
+        "durationMs": 5757760,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "922970",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "container": "mkv",
+      "bitrate": 29745,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "681815",
+    "title": "Ice Age: Continental Drift",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2012,
+    "summary": "Manny, Diego, and Sid embark upon another adventure after their continent is set adrift. Using an iceberg as a ship, they encounter sea creatures and battle pirates as they explore a new world.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681815%2Fthumb%2F1792261866&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681815%2Fart%2F1792261866&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681815%2Fart%2F1792261866&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681815%2FsquareArt%2F1792261866&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/681815/clearLogo/1792261866?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/681815/thumb/1792261866",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5265120,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 6.4,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2012-06-27",
+    "genres": [
+     "Family",
+     "Animation"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738366925000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d77689b1999bc0020dcae2c",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "The end of the world is just the tip of the iceberg.",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Steve Martino",
+     "Mike Thurmeier"
+    ],
+    "writers": [
+     "Michael Berg",
+     "Jason Fuchs"
+    ],
+    "directorPeople": [
+     {
+      "id": "Steve Martino",
+      "name": "Steve Martino",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Mike Thurmeier",
+      "name": "Mike Thurmeier",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Michael Berg",
+      "name": "Michael Berg",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Jason Fuchs",
+      "name": "Jason Fuchs",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Ray Romano",
+      "name": "Ray Romano",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Leguizamo",
+      "name": "John Leguizamo",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Denis Leary",
+      "name": "Denis Leary",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1181707",
+      "container": "mkv",
+      "bitrate": 21468,
+      "width": 3840,
+      "height": 2160,
+      "videoResolution": "4k",
+      "videoCodec": "hevc",
+      "audioCodec": "dca-ma",
+      "audioChannels": 8,
+      "durationMs": 5265120,
+      "parts": [
+       {
+        "id": "1186474",
+        "fileName": "Ice Age Continental Drift (2012) [WEBDL-2160p] x265 DTS-HD MA [EN+ZH+DA+DE+ES+FR+IT+JA+KO+NL+NO+PT+FI+SV+IS+RU+ET+LV+LT].mkv",
+        "size": 14128796935,
+        "container": "mkv",
+        "durationMs": 5265120,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     },
+     {
+      "id": "924565",
+      "container": "mkv",
+      "bitrate": 30723,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "audioChannels": 6,
+      "durationMs": 5265280,
+      "parts": [
+       {
+        "id": "929295",
+        "fileName": "Ice.Age.Continental.Drift.2012.NORDiC.ENG.REMUX.1080p.BluRay.AVC.DTS-HD.MA5.1-TWA.mkv",
+        "size": 20220726139,
+        "container": "mkv",
+        "durationMs": 5265280,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1181707",
+      "mediaIndex": 0,
+      "label": "4K",
+      "resolution": "4K",
+      "scanType": null,
+      "videoCodec": "hevc",
+      "audioCodec": "dca-ma",
+      "container": "mkv",
+      "bitrate": 21468,
+      "width": 3840,
+      "height": 2160
+     },
+     {
+      "id": "924565",
+      "mediaIndex": 1,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "container": "mkv",
+      "bitrate": 30723,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "679235",
+    "title": "Epic",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2013,
+    "summary": "A teenager finds herself transported to a deep forest setting where a battle between the forces of good and evil is taking place. She bands together with a ragtag group of characters to save their world--and ours.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F679235%2Fthumb%2F1778656446&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F679235%2Fart%2F1778656446&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F679235%2Fart%2F1778656446&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F679235%2FsquareArt%2F1778656446&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/679235/clearLogo/1778656446?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/679235/thumb/1778656446",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6149152,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 6.5,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2013-05-01",
+    "genres": [
+     "Action",
+     "Adventure"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738365179000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d77696996b655001fdce2f7",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Discover a world beyond your imagination.",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Chris Wedge"
+    ],
+    "writers": [
+     "Matt Ember",
+     "Daniel Shere"
+    ],
+    "directorPeople": [
+     {
+      "id": "Chris Wedge",
+      "name": "Chris Wedge",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Matt Ember",
+      "name": "Matt Ember",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Daniel Shere",
+      "name": "Daniel Shere",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Colin Farrell",
+      "name": "Colin Farrell",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Amanda Seyfried",
+      "name": "Amanda Seyfried",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Christoph Waltz",
+      "name": "Christoph Waltz",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "918492",
+      "container": "mkv",
+      "bitrate": 14913,
+      "width": 1920,
+      "height": 800,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "audioChannels": 8,
+      "durationMs": 6149152,
+      "parts": [
+       {
+        "id": "923222",
+        "fileName": "Epic.2013.Bluray-1080p.mkv",
+        "size": 11462438318,
+        "container": "mkv",
+        "durationMs": 6149152,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "918492",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "container": "mkv",
+      "bitrate": 14913,
+      "width": 1920,
+      "height": 800
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "682101",
+    "title": "Rio 2",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2014,
+    "summary": "It's a jungle out there for Blu, Jewel, and their three kids after they're hurtled from Rio de Janeiro to the wilds of the Amazon. As Blu tries to fit in, he goes beak-to-beak with the vengeful Nigel and meets his father-in-law.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F682101%2Fthumb%2F1770785815&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F682101%2Fart%2F1770785815&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F682101%2Fart%2F1770785815&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F682101%2FsquareArt%2F1770785815&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/682101/clearLogo/1770785815?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/682101/thumb/1770785815",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6071243,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 6.5,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2014-03-20",
+    "genres": [
+     "Animation",
+     "Adventure"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738367008000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d7769ec594b2b001e6ae1da",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "It's on in the Amazon.",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Carlos Saldanha"
+    ],
+    "writers": [
+     "Jenny Bicks",
+     "Carlos Kotkin"
+    ],
+    "directorPeople": [
+     {
+      "id": "Carlos Saldanha",
+      "name": "Carlos Saldanha",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Jenny Bicks",
+      "name": "Jenny Bicks",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Carlos Kotkin",
+      "name": "Carlos Kotkin",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Jesse Eisenberg",
+      "name": "Jesse Eisenberg",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Anne Hathaway",
+      "name": "Anne Hathaway",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Will.i.am",
+      "name": "Will.i.am",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "925319",
+      "container": "mkv",
+      "bitrate": 29334,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "audioChannels": 8,
+      "durationMs": 6071243,
+      "parts": [
+       {
+        "id": "930049",
+        "fileName": "Rio.2.2014.Remux-1080p.mkv",
+        "size": 22261785954,
+        "container": "mkv",
+        "durationMs": 6071243,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "925319",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "container": "mkv",
+      "bitrate": 29334,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "681200",
+    "title": "The Peanuts Movie",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2015,
+    "summary": "Snoopy embarks upon his greatest mission as he and his team take to the skies to pursue their archnemesis, while his best pal Charlie Brown begins his own epic quest back home to win the love of his life.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681200%2Fthumb%2F1770785597&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681200%2Fart%2F1770785597&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681200%2Fart%2F1770785597&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681200%2FsquareArt%2F1770785597&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/681200/clearLogo/1770785597?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/681200/thumb/1770785597",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5286304,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 7,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2015-11-05",
+    "genres": [
+     "Animation",
+     "Adventure"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738366706000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776a62f617c9002016c73b",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Dream big.",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Steve Martino"
+    ],
+    "writers": [
+     "Charles M. Schulz",
+     "Craig Schulz"
+    ],
+    "directorPeople": [
+     {
+      "id": "Steve Martino",
+      "name": "Steve Martino",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Charles M. Schulz",
+      "name": "Charles M. Schulz",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Craig Schulz",
+      "name": "Craig Schulz",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Noah Schnapp",
+      "name": "Noah Schnapp",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Bill Melendez",
+      "name": "Bill Melendez",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Marleik 'Mar Mar' Walker",
+      "name": "Marleik 'Mar Mar' Walker",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "922969",
+      "container": "mkv",
+      "bitrate": 36302,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "truehd",
+      "audioChannels": 8,
+      "durationMs": 5286304,
+      "parts": [
+       {
+        "id": "927699",
+        "fileName": "The.Peanuts.Movie.2015.Remux-1080p.mkv",
+        "size": 23987880797,
+        "container": "mkv",
+        "durationMs": 5286304,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "922969",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "truehd",
+      "container": "mkv",
+      "bitrate": 36302,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "681816",
+    "title": "Ice Age: Collision Course",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2016,
+    "summary": "Scrat's epic pursuit of his elusive acorn catapults him outside of Earth, where he accidentally sets off a series of cosmic events that transform and threaten the planet. To save themselves from peril, Manny, Sid, Diego, and the rest of the herd leave their home and embark on a quest full of thrills and spills, highs and lows, laughter and adventure while traveling to exotic new lands and encountering a host of colorful new characters.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681816%2Fthumb%2F1770543156&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681816%2Fart%2F1770543156&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681816%2Fart%2F1770543156&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681816%2FsquareArt%2F1770543156&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/681816/clearLogo/1770543156?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/681816/thumb/1770543156",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5672757,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 6.1,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2016-06-23",
+    "genres": [
+     "Family",
+     "Comedy"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738366928000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776af3fb0d55001f556a53",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "They’re going out with a bang.",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Mike Thurmeier"
+    ],
+    "writers": [
+     "Michael J. Wilson",
+     "Aubrey Solomon"
+    ],
+    "directorPeople": [
+     {
+      "id": "Mike Thurmeier",
+      "name": "Mike Thurmeier",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Michael J. Wilson",
+      "name": "Michael J. Wilson",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Aubrey Solomon",
+      "name": "Aubrey Solomon",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Ray Romano",
+      "name": "Ray Romano",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Leguizamo",
+      "name": "John Leguizamo",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Denis Leary",
+      "name": "Denis Leary",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "924566",
+      "container": "mkv",
+      "bitrate": 33698,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "audioChannels": 8,
+      "durationMs": 5672757,
+      "parts": [
+       {
+        "id": "929296",
+        "fileName": "Ice.Age.Collision.Course.2016.NORDiC.ENG.REMUX.1080p.BluRAy.AVC.DTS-HD.MA7.1-TWA.mkv",
+        "size": 23894944131,
+        "container": "mkv",
+        "durationMs": 5672757,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "924566",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "container": "mkv",
+      "bitrate": 33698,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "683605",
+    "title": "Ferdinand",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2017,
+    "summary": "After Ferdinand, a bull with a big heart, is mistaken for a dangerous beast, he is captured and torn from his home. Determined to return to his family, he rallies a misfit team on the ultimate adventure.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F683605%2Fthumb%2F1770784416&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F683605%2Fart%2F1770784416&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F683605%2Fart%2F1770784416&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F683605%2FsquareArt%2F1770784416&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/683605/clearLogo/1770784416?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/683605/thumb/1770784416",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6485579,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/U",
+    "audienceRating": 7.2,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2017-12-13",
+    "genres": [
+     "Animation",
+     "Family"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738367752000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776bea594b2b001e6e696e",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Built to fight. Born to love.",
+    "studio": "Blue Sky Studios",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Sky Studios"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Carlos Saldanha"
+    ],
+    "writers": [
+     "Robert Lawson",
+     "Munro Leaf"
+    ],
+    "directorPeople": [
+     {
+      "id": "Carlos Saldanha",
+      "name": "Carlos Saldanha",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Robert Lawson",
+      "name": "Robert Lawson",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Munro Leaf",
+      "name": "Munro Leaf",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "John Cena",
+      "name": "John Cena",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Kate McKinnon",
+      "name": "Kate McKinnon",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Anthony Anderson",
+      "name": "Anthony Anderson",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "929086",
+      "container": "mkv",
+      "bitrate": 30939,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "audioChannels": 8,
+      "durationMs": 6485579,
+      "parts": [
+       {
+        "id": "933816",
+        "fileName": "Ferdinand.2017.Remux-1080p.mkv",
+        "size": 25082357120,
+        "container": "mkv",
+        "durationMs": 6485579,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "929086",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca-ma",
+      "container": "mkv",
+      "bitrate": 30939,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "681526",
+    "title": "Spies in Disguise",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2019,
+    "summary": "Super spy Lance Sterling and scientist Walter Beckett are almost exact opposites. Lance is smooth, suave and debonair. Walter is… not. But what Walter lacks in social skills he makes up for in smarts and invention, creating the awesome gadgets Lance uses on his epic missions. But when events take an unexpected turn, Walter and Lance suddenly have to rely on each other in a whole new way.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681526%2Fthumb%2F1770786120&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681526%2Fart%2F1770786120&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681526%2Fart%2F1770786120&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F681526%2FsquareArt%2F1770786120&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/681526/clearLogo/1770786120?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/681526/thumb/1770786120",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6111072,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/PG",
+    "audienceRating": 7.6,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2019-12-25",
+    "genres": [
+     "Animation",
+     "Action"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1738366803000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776c9b23d5a3001f51d38b",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Super Spy. Super Fly.",
+    "studio": "Chernin Entertainment",
+    "networkLabels": [],
+    "studioLabels": [
+     "Chernin Entertainment"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Nick Bruno",
+     "Troy Quane"
+    ],
+    "writers": [
+     "John E. Hurst",
+     "Jeff Call"
+    ],
+    "directorPeople": [
+     {
+      "id": "Nick Bruno",
+      "name": "Nick Bruno",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Troy Quane",
+      "name": "Troy Quane",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "John E. Hurst",
+      "name": "John E. Hurst",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Jeff Call",
+      "name": "Jeff Call",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Will Smith",
+      "name": "Will Smith",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Tom Holland",
+      "name": "Tom Holland",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Ben Mendelsohn",
+      "name": "Ben Mendelsohn",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "923821",
+      "container": "mkv",
+      "bitrate": 7675,
+      "width": 1920,
+      "height": 808,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca",
+      "audioChannels": 6,
+      "durationMs": 6111072,
+      "parts": [
+       {
+        "id": "928551",
+        "fileName": "Spies.in.Disguise.2019.PROPER.1080p.BluRay.x264-SADPANDA.mkv",
+        "size": 5862974342,
+        "container": "mkv",
+        "durationMs": 6111072,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "923821",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca",
+      "container": "mkv",
+      "bitrate": 7675,
+      "width": 1920,
+      "height": 808
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "466193",
+    "title": "Nimona",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2023,
+    "summary": "When a knight in a futuristic medieval world is framed for a crime he didn't commit, the only one who can help him prove his innocence is Nimona -- a mischievous teen who happens to be a shapeshifting creature he's sworn to destroy.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F466193%2Fthumb%2F1778612863&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F466193%2Fart%2F1778612863&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F466193%2Fart%2F1778612863&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F466193%2FsquareArt%2F1778612863&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/466193/clearLogo/1778612863?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/466193/thumb/1778612863",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6165600,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/PG",
+    "audienceRating": 7.9,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2023-06-23",
+    "genres": [
+     "Animation",
+     "Fantasy"
+    ],
+    "countries": [
+     "United States of America",
+     "United Kingdom"
+    ],
+    "addedAt": 1688109815000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/62665a4113a47880dae821b4",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "A little anti. A little hero.",
+    "studio": "Annapurna Pictures",
+    "networkLabels": [],
+    "studioLabels": [
+     "Annapurna Pictures"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "6",
+    "serverId": "id-1",
+    "directors": [
+     "Troy Quane",
+     "Nick Bruno"
+    ],
+    "writers": [
+     "Heather Larkin",
+     "Ian Southwood"
+    ],
+    "directorPeople": [
+     {
+      "id": "Troy Quane",
+      "name": "Troy Quane",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Nick Bruno",
+      "name": "Nick Bruno",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Heather Larkin",
+      "name": "Heather Larkin",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Ian Southwood",
+      "name": "Ian Southwood",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Chloë Grace Moretz",
+      "name": "Chloë Grace Moretz",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Riz Ahmed",
+      "name": "Riz Ahmed",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Eugene Lee Yang",
+      "name": "Eugene Lee Yang",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1120658",
+      "container": "mkv",
+      "bitrate": 5596,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 6165600,
+      "parts": [
+       {
+        "id": "1125423",
+        "fileName": "Nimona (2023) - WEBDL-1080p - x264 EAC3 Atmos - FLUX.mkv",
+        "size": 4312507480,
+        "container": "mkv",
+        "durationMs": 6165600,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1120658",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 5596,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   }
+  ],
+  "extras": [],
+  "related": [],
+  "onDeck": null
+ },
+ "error": null
+}

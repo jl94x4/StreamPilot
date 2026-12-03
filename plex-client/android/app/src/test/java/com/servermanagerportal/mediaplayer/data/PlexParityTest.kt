@@ -99,6 +99,31 @@ class PlexParityTest {
         check("/search differs from the JS client", Fixture.same(actual, f.expected))
     }
 
+    private fun routeQuery(route: String) = route.substringAfter('?', "").split('&').filter { it.isNotEmpty() }
+        .associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
+    private fun routeKey(route: String) = java.net.URLDecoder.decode(route.substringBefore('?').substringAfterLast('/'), "UTF-8")
+
+    @Test fun studioPage() {
+        val f = Fixture("pg_studio")
+        val actual = LibraryPages(PlexClient(f.state, f.transport), f.state).studio(routeKey(f.route), routeQuery(f.route))
+        check("/studio differs from the JS client", Fixture.same(actual, f.expected))
+    }
+
+    @Test fun collectionPage() {
+        val f = Fixture("pg_coll")
+        val actual = LibraryPages(PlexClient(f.state, f.transport), f.state, shuffler = { it }).collection(routeKey(f.route), routeQuery(f.route))
+        check("/collection differs from the JS client", Fixture.same(actual, f.expected))
+    }
+
+    @Test fun personPage() {
+        val f = Fixture("pg_person")
+        // The biography comes from Plex Discover / Wikipedia, not Plex library data: hand the recorded profile in.
+        val profile = f.expected.optJSONObject("profile")
+        val actual = LibraryPages(PlexClient(f.state, f.transport), f.state, profileFor = { profile?.let { org.json.JSONObject(it.toString()) } })
+            .person(routeKey(f.route), routeQuery(f.route))
+        check("/person differs from the JS client", Fixture.same(actual, f.expected))
+    }
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)
