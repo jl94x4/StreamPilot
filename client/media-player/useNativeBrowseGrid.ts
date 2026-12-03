@@ -13,7 +13,7 @@ import {
     setNativeHomeStageClear,
 } from '../plex-client/nativeHome';
 import { openTvSideNav, rememberTvFocusKey, restoreTvFocusWhenReady, setTvBrowseReturnPoster } from '../plex-client/useTvRemote';
-import { loadKotlinWatchlistScreen, type KotlinWatchlistScreen } from '../plex-client/nativePlexClient';
+import { loadKotlinWatchlistScreen, loadKotlinWatchlistState, type KotlinWatchlistScreen } from '../plex-client/nativePlexClient';
 import { buildNativeBrowsePayload, measureBrowseLayout, type BrowseCaptions, type BrowseLayoutMeasure } from './nativeBrowsePayload';
 import { measureStudiosLayout, buildStudiosPayload, type StudioSection } from './nativeStudiosPayload';
 import { whiteLogoDataUrl } from './PlayerWhiteLogo';
@@ -53,6 +53,10 @@ type Options = {
     kotlinTitle?: string;
     /** Whether the native grid is up with its own heading (the page can then hide its copy). */
     onTitleDrawn?: (drawn: boolean) => void;
+    /** With kotlinWatchlist: the empty / failed panel is drawn natively (message, Retry label, what Retry does). */
+    statusMessage?: string;
+    retryLabel?: string;
+    onRetry?: () => void;
 };
 
 const headerNodes = () => {
@@ -99,6 +103,9 @@ export const useNativeBrowseGrid = ({
     kotlinWatchlist = false,
     kotlinTitle,
     onTitleDrawn,
+    statusMessage,
+    retryLabel,
+    onRetry,
 }: Options): boolean => {
     const [flag, setFlag] = useState(() => readPerfFlags().nativeHome);
     // Bumped when the sidebar opens or closes: the page re-flows its grid (fewer columns), so the native one re-measures.
@@ -125,6 +132,15 @@ export const useNativeBrowseGrid = ({
     openRef.current = onOpenItem;
     const captionsRef = useRef(captions);
     captionsRef.current = captions;
+    // Watchlist with the Kotlin screen: while the list loads, Kotlin's heading and placeholder boxes are up.
+    const skeleton = on && active && loading && !error && kotlinWatchlist && !studios;
+    // ... and when it has nothing to show (empty list, or the load failed): the panel is native too.
+    const statusKind: 'empty' | 'failed' | null = on && active && !loading && kotlinWatchlist && !studios && (error || items.length === 0) ? (error ? 'failed' : 'empty') : null;
+    const statusRef = useRef(false);
+    statusRef.current = statusKind !== null;
+    const retryCbRef = useRef(onRetry);
+    retryCbRef.current = onRetry;
+    const skeletonRef = useRef(false);
     const showingRef = useRef(false);
     showingRef.current = showing;
     const shownRef = useRef(false);
@@ -144,6 +160,25 @@ export const useNativeBrowseGrid = ({
 
     useEffect(() => {
         window.clearTimeout(retryRef.current);
+        if (skeleton || statusKind) {
+            const gen = ++drawGenRef.current;
+            const menuOpen = document.documentElement.dataset.tvNavOpen === '1';
+            const state = statusKind || 'loading';
+            void loadKotlinWatchlistState(state, { title: kotlinTitle, message: statusMessage, retry: retryLabel, menuOpen }).then((json) => {
+                if (!json || gen !== drawGenRef.current) return;
+                skeletonRef.current = true;
+                shownRef.current = true;
+                drawing.add(tokenRef.current);
+                nativeDetailsHandOverToHome();
+                setNativeHomeStageClear(true, ROOT);
+                document.documentElement.dataset.nativeBrowse = '1';
+                payloadRef.current = '';
+                lastDrawnKey = '';
+                // A failed screen has the Retry button: the remote goes to it.
+                void nativeBrowseSet(json, 960, true, TV_FLOOR_RGB, statusKind === 'failed').then((ok) => titleCbRef.current?.(ok));
+            });
+            return;
+        }
         const clearDom = () => {
             delete document.documentElement.dataset.nativeBrowse;
             moveHeader(0);
@@ -181,7 +216,8 @@ export const useNativeBrowseGrid = ({
             }, 500);
             return;
         }
-        const firstShow = !shownRef.current;
+        const firstShow = !shownRef.current || skeletonRef.current;
+        skeletonRef.current = false;
         shownRef.current = true;
         drawing.add(tokenRef.current);
         nativeDetailsHandOverToHome();
@@ -260,7 +296,7 @@ export const useNativeBrowseGrid = ({
             return;
         }
         draw(jsJson(), measured.vw);
-    }, [showing, items, studios, resetKey, tickPosition, layoutTick, logoTick]);
+    }, [showing, skeleton, statusKind, statusMessage, retryLabel, items, studios, resetKey, tickPosition, layoutTick, logoTick]);
 
     // Studios: make the white logos once, then redraw (batched, so a few updates at most).
     useEffect(() => {
@@ -308,8 +344,12 @@ export const useNativeBrowseGrid = ({
             .find((el) => el.getAttribute('data-tv-key') === key) || null;
         let rememberTimer = 0;
         const offOpen = onNativeHomeEvent('browseOpen', (data) => {
-            if (!showingRef.current) return;
             const key = String(data.key || '');
+            if (key === '__retry') {
+                if (statusRef.current) retryCbRef.current?.();
+                return;
+            }
+            if (!showingRef.current) return;
             if (studiosRef.current) {
                 studioReturnKey = key;
                 openTileRef.current?.(key);
@@ -382,7 +422,7 @@ export const useNativeBrowseGrid = ({
             if (!focusEl(pick)) void nativeBrowseFocus(String(data.key || ''));
         });
         const offBack = onNativeHomeEvent('back', () => {
-            if (!showingRef.current) return;
+            if (!showingRef.current && !statusRef.current) return;
             // Scrolled down the grid, the tabs are off the top of the screen: Back used to focus them out of sight (nothing seemed
             // to happen). Bring the grid back to the top first, then put the remote on the tabs.
             const firstKey = String(itemsRef.current[0]?.ratingKey || '');

@@ -432,7 +432,7 @@ public class NativeHomePlugin extends Plugin {
                 view.animate().alpha(1f).setDuration(wasHidden ? 220 : 0).start();
                 setWebTransparent(true);
                 browse.setData(json, (float) vw, fresh);
-                if (focus && (wasHidden || !browse.hasFocusInside() || (web() != null && web().isFocused()))) {
+                if (focus && (wasHidden || !browse.hasFocusInside() || browse.needsStatusFocus() || (web() != null && web().isFocused()))) {
                     backCallback.setEnabled(true);
                     browse.restoreFocus();
                 }

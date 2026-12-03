@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
     DiscoverGridSizeSelect,
@@ -60,6 +60,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
     // The poster grid is drawn by the native view on Android TV (Native Home on); the page keeps its own copy for actions.
     const kotlinScreen = nativeScreenOn('watchlist');
     const [nativeDrawn, setNativeDrawn] = useState(false);
+    const loadRef = useRef<() => void>(() => undefined);
     useNativeBrowseGrid({
         active: tvShell,
         loading,
@@ -75,6 +76,9 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
         kotlinWatchlist: kotlinScreen,
         kotlinTitle: t('mediaPlayerPage.navWatchlist'),
         onTitleDrawn: setNativeDrawn,
+        statusMessage: error || t('mediaPlayerPage.watchlistEmpty'),
+        retryLabel: t('common.retry'),
+        onRetry: () => loadRef.current(),
     });
 
     const load = () => {
@@ -88,6 +92,8 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
             .catch((err) => setError(String(err?.message || t('mediaPlayerPage.loadError'))))
             .finally(() => setLoading(false));
     };
+
+    loadRef.current = load;
 
     useEffect(() => {
         let cancelled = false;
@@ -143,13 +149,17 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
         }
     };
 
+    const nativePanel = kotlinScreen && nativeDrawn;
     if (tvShell && error) {
         return (
-            <PlayerTvStatusPanel
-                title={error}
-                onRetry={load}
-                onBack={onBack}
-            />
+            <div style={nativePanel ? { visibility: 'hidden' } : undefined}>
+                <PlayerTvStatusPanel
+                    title={error}
+                    onRetry={load}
+                    onBack={onBack}
+                    autoFocus={!nativePanel}
+                />
+            </div>
         );
     }
 
@@ -157,10 +167,13 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
         return (
             <div className="flex flex-col gap-5 pb-8" data-tv-watchlist="1">
                 <h1 className={discoveryTheme.heading}>{t('mediaPlayerPage.navWatchlist')}</h1>
-                <PlayerTvStatusPanel
-                    title={t('mediaPlayerPage.watchlistEmpty')}
-                    onBack={onBack}
-                />
+                <div style={nativePanel ? { visibility: 'hidden' } : undefined}>
+                    <PlayerTvStatusPanel
+                        title={t('mediaPlayerPage.watchlistEmpty')}
+                        onBack={onBack}
+                        autoFocus={!nativePanel}
+                    />
+                </div>
             </div>
         );
     }
@@ -189,7 +202,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
             {loading ? (
                 <PosterGridSkeleton
                     className={upgraderPosterGridClass(gridSize)}
-                    style={upgraderPosterGridStyle(gridSize)}
+                    style={{ ...upgraderPosterGridStyle(gridSize), ...(kotlinScreen && nativeDrawn ? { visibility: 'hidden' as const } : {}) }}
                     {...(tvShell ? { count: 24, variant: 'home' as const } : {})}
                 />
             ) : error ? (

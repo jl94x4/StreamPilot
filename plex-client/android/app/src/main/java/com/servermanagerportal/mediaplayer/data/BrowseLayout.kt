@@ -21,18 +21,30 @@ data class BrowseLayout(
 
     companion object {
         /**
+         * The loading placeholder of the TV Watchlist (24 boxes; measured from the web skeleton on 1920x1080, in layout units):
+         * poster 105.5 x 158.5, row pitch 184.5, caption bars 79 x 7 and 35 x 4.5, grey 1A1D23. The web one shimmers; this is still.
+         */
+        fun tvSkeleton(count: Int = 24): JSONObject = JSONObject().put("count", count).put("pw", Js.json(105.5)).put("ph", Js.json(158.5))
+            .put("pitch", Js.json(184.5)).put("radius", 6).put("color", "#1A1D23")
+            .put("bars", org.json.JSONArray().put(JSONObject().put("top", 5).put("w", 79).put("h", 7).put("radius", Js.json(1.5)))
+                .put(JSONObject().put("top", Js.json(16.5)).put("w", 35).put("h", Js.json(4.5)).put("radius", Js.json(1.5))))
+
+        /**
          * The empty / failed screen of a TV grid (measured from the web status panel; the page is at zoom 0.5, so its CSS
-         * 22.5 / 31.5 / 15.75 are 11.25 / 15.75 / 7.875 here). The panel is 108 high and centres its content; the
-         * failed state (a Retry button) has no heading above it; the empty one has the screen title, so its panel starts lower.
-         * Android sets this font a little narrower and lower than the web, so the size (11.6 instead of 11.25) and top (one unit up) were fitted against the web screenshot. The menu-open width is assumed (same right edge), not measured.
+         * 22.5 / 31.5 / 15.75 are 11.25 / 15.75 / 7.875 here). The panel is 108 high, about 300 wide at most for the text (the web block is 288; 300 gave the same line breaks)
+         * (`max-w-lg`), and centres message + gap (+ Retry): the empty state has the screen title above it (panel from 41.4),
+         * the failed one (a Retry button) has none (panel from 12.15). The native view wraps and centres from these numbers.
+         * Android sets this font a little narrower and lower than the web, so the size (11.5 instead of 11.25) and a two-unit
+         * nudge up were fitted against the web screenshot. The menu-open width is assumed (same right edge), not measured.
          */
         fun tvStatus(message: String, retry: String?, menuOpen: Boolean): JSONObject {
             val x = if (menuOpen) 166.5 else 60.75
             val o = JSONObject().put("title", message).put("x", Js.json(x)).put("w", Js.json(946.5 - x))
-                .put("titleSize", Js.json(11.6)).put("titleLine", Js.json(15.75))
-            if (retry == null) return o.put("titleY", Js.json(82.02))
-            return o.put("titleY", Js.json(41.5)).put("button", JSONObject().put("label", retry).put("y", Js.json(67.27))
-                .put("h", Js.json(22.5)).put("size", Js.json(7.875)).put("padX", Js.json(11.25)).put("radius", Js.json(6.75)))
+                .put("panelY", Js.json(if (retry == null) 41.4 else 12.15)).put("panelH", 108).put("maxW", 300)
+                .put("titleSize", Js.json(11.5)).put("titleLine", Js.json(15.75)).put("nudge", -2)
+            if (retry == null) return o.put("extra", 7)
+            return o.put("button", JSONObject().put("label", retry).put("gap", 9).put("h", Js.json(22.5)).put("size", Js.json(7.875))
+                .put("padX", Js.json(11.25)).put("radius", Js.json(6.75)))
         }
 
         /** The screen heading ("Watchlist"): left, top, size, weight, line height and letter spacing, in layout units (measured from the web h1; the page runs at zoom 0.5, so the CSS 27 / 36 / -0.675 are 13.5 / 18 / -0.3375 here; -0.3 matched the web's rendering best on Android). */

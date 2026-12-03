@@ -6,7 +6,7 @@ type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; item
 
 type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
-    watchlistCards: (options: { menuOpen?: boolean; title?: string }) => Promise<{ json: string }>;
+    watchlistCards: (options: { menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
     home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
 };
 
@@ -144,4 +144,25 @@ export const warmKotlinWatchlist = async (): Promise<void> => {
     if (warmed) return;
     warmed = true;
     await loadKotlinWatchlistScreen();
+};
+
+/**
+ * A Watchlist screen without cards, from Kotlin (nothing is fetched, it answers at once): loading (heading + placeholder boxes),
+ * empty (heading + message) or failed (message + Retry). The payload is ready for the native grid.
+ */
+export const loadKotlinWatchlistState = async (
+    state: 'loading' | 'empty' | 'failed',
+    options: { title?: string; message?: string; retry?: string; menuOpen?: boolean } = {},
+): Promise<string | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').watchlistCards({ state, ...options, menuOpen: options.menuOpen === true });
+        const out = JSON.parse(answer.json) as { layout?: Record<string, unknown>; title?: Record<string, unknown>; skeleton?: Record<string, unknown>; status?: Record<string, unknown> };
+        if (!out.layout) return null;
+        const title = out.title ? { ...out.title, x: (out.layout as { padL?: number }).padL ?? out.title.x } : undefined;
+        return JSON.stringify({ items: [], layout: out.layout, title, skeleton: out.skeleton, status: out.status });
+    } catch {
+        return null;
+    }
 };

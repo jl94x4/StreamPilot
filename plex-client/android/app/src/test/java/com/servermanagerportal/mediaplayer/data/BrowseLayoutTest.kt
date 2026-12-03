@@ -44,7 +44,8 @@ class BrowseLayoutTest {
         val out = WatchlistScreen({ JSONObject().put("items", org.json.JSONArray()) }, { PlayerSettingsModel.defaults() }).load()
         val st = out.getJSONObject("status")
         assertEquals("Your watchlist is empty", st.getString("title"))
-        assertEquals(82.02, st.getDouble("titleY"), 0.0)
+        assertEquals(41.4, st.getDouble("panelY"), 0.0)
+        assertEquals(300, st.getInt("maxW"))
         assertTrue(!st.has("button"))
     }
 
@@ -52,8 +53,24 @@ class BrowseLayoutTest {
         val out = WatchlistScreen({ JSONObject() }, { PlayerSettingsModel.defaults() }).failed("Could not load", "Retry")
         assertTrue(!out.has("title"))
         val st = out.getJSONObject("status")
-        assertEquals(41.5, st.getDouble("titleY"), 0.0)
+        assertEquals(12.15, st.getDouble("panelY"), 0.0)
         assertEquals("Retry", st.getJSONObject("button").getString("label"))
-        assertEquals(67.27, st.getJSONObject("button").getDouble("y"), 0.0)
+        assertEquals(9, st.getJSONObject("button").getInt("gap"))
+    }
+
+    @Test fun theLoadingScreenIsTheTitleAndTwentyFourPlaceholders() {
+        val out = WatchlistScreen({ JSONObject() }, { PlayerSettingsModel.defaults() }).loading()
+        assertEquals(0, out.getInt("count"))
+        assertEquals("Watchlist", out.getJSONObject("title").getString("text"))
+        val sk = out.getJSONObject("skeleton")
+        assertEquals(24, sk.getInt("count"))
+        assertEquals(184.5, sk.getDouble("pitch"), 0.0)
+        assertEquals(2, sk.getJSONArray("bars").length())
+    }
+
+    @Test fun theEmptyScreenAnswersWithoutFetching() {
+        val out = WatchlistScreen({ error("no fetch") }, { PlayerSettingsModel.defaults() }).empty(emptyMessage = "Nothing here")
+        assertEquals("Nothing here", out.getJSONObject("status").getString("title"))
+        assertEquals("Watchlist", out.getJSONObject("title").getString("text"))
     }
 }

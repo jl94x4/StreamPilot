@@ -27,6 +27,16 @@ class WatchlistScreen(
         return out
     }
 
+    /** Nothing on the Watchlist (known without fetching): the heading and the empty panel. */
+    fun empty(menuOpen: Boolean = false, title: String = "Watchlist", emptyMessage: String = "Your watchlist is empty"): JSONObject =
+        JSONObject().put("count", 0).put("cards", org.json.JSONArray()).put("title", BrowseLayout.tvTitle(title, menuOpen))
+            .put("layout", BrowseLayout.tvWatchlist(menuOpen).toJson()).put("vw", BrowseLayout.TV_VW).put("status", BrowseLayout.tvStatus(emptyMessage, null, menuOpen))
+
+    /** Still loading: the heading and the placeholder boxes (no cards yet). */
+    fun loading(menuOpen: Boolean = false, title: String = "Watchlist"): JSONObject =
+        JSONObject().put("count", 0).put("cards", org.json.JSONArray()).put("title", BrowseLayout.tvTitle(title, menuOpen))
+            .put("layout", BrowseLayout.tvWatchlist(menuOpen).toJson()).put("vw", BrowseLayout.TV_VW).put("skeleton", BrowseLayout.tvSkeleton())
+
     /** The load failed: the status panel alone (no screen title), with a Retry button. */
     fun failed(message: String, retryLabel: String, menuOpen: Boolean = false): JSONObject =
         JSONObject().put("count", 0).put("cards", org.json.JSONArray()).put("layout", BrowseLayout.tvWatchlist(menuOpen).toJson())

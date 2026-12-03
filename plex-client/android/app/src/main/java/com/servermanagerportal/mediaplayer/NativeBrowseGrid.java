@@ -175,6 +175,62 @@ final class NativeBrowseGrid extends FrameLayout {
         statusView = new StatusView(context);
         statusView.setVisibility(GONE);
         addView(statusView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        skeletonView = new SkeletonView(context);
+        skeletonView.setVisibility(GONE);
+        addView(skeletonView, 1, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private final SkeletonView skeletonView;
+
+    /**
+     * The loading placeholder: grey poster boxes with two caption bars in the grid's own positions (payload
+     * {@code skeleton}: count, row pitch, colour, radius, bars). The web page's skeleton shimmers; this one is still.
+     */
+    private final class SkeletonView extends View {
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private JSONObject o;
+
+        SkeletonView(Context context) {
+            super(context);
+            setFocusable(false);
+        }
+
+        void bind(JSONObject skeleton) {
+            o = skeleton;
+            setVisibility(skeleton == null ? GONE : VISIBLE);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (o == null) return;
+            int count = o.optInt("count", 0);
+            float pitch = (float) o.optDouble("pitch", layout.posterH + 26f) * k;
+            float radius = (float) o.optDouble("radius", 6) * k;
+            try {
+                fill.setColor(Color.parseColor(o.optString("color", "#1A1D23")));
+            } catch (Throwable t) {
+                fill.setColor(Color.rgb(26, 29, 35));
+            }
+            JSONArray bars = o.optJSONArray("bars");
+            for (int i = 0; i < count; i++) {
+                int col = i % Math.max(1, layout.cols);
+                int row = i / Math.max(1, layout.cols);
+                float x = (layout.padL + col * (layout.cardW + layout.colGap)) * k;
+                float y = layout.padT * k + row * pitch;
+                float w = (float) o.optDouble("pw", layout.cardW) * k;
+                float h = (float) o.optDouble("ph", layout.posterH) * k;
+                if (y > getHeight()) break;
+                canvas.drawRoundRect(x, y, x + w, y + h, radius, radius, fill);
+                for (int b = 0; bars != null && b < bars.length(); b++) {
+                    JSONObject bar = bars.optJSONObject(b);
+                    if (bar == null) continue;
+                    float by = y + h + (float) bar.optDouble("top", 0) * k;
+                    float br = (float) bar.optDouble("radius", 1.5) * k;
+                    canvas.drawRoundRect(x, by, x + (float) bar.optDouble("w", 0) * k, by + (float) bar.optDouble("h", 0) * k, br, br, fill);
+                }
+            }
+        }
     }
 
     private final StatusView statusView;
@@ -197,31 +253,84 @@ final class NativeBrowseGrid extends FrameLayout {
 
         void bind(JSONObject status) {
             o = status;
+            boolean button = status != null && status.optJSONObject("button") != null;
+            setFocusable(button);
+            setFocusableInTouchMode(button);
             setVisibility(status == null ? GONE : VISIBLE);
             invalidate();
+        }
+
+        boolean hasButton() {
+            return o != null && o.optJSONObject("button") != null;
+        }
+
+        @Override
+        protected void onFocusChanged(boolean gainFocus, int direction, Rect previouslyFocusedRect) {
+            super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+            invalidate();
+        }
+
+        @Override
+        public boolean onKeyUp(int keyCode, KeyEvent event) {
+            if (hasButton() && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || keyCode == KeyEvent.KEYCODE_BUTTON_A)) {
+                listener.onOpen("__retry");
+                return true;
+            }
+            return super.onKeyUp(keyCode, event);
+        }
+
+        /** Greedy word wrap to {@code maxW} px (the web's {@code max-w-lg} block, text centred). */
+        private List<String> wrap(String message, float maxW) {
+            List<String> lines = new ArrayList<>();
+            StringBuilder cur = new StringBuilder();
+            for (String word : message.split("[ \t\n]+")) {
+                if (word.isEmpty()) continue;
+                String next = cur.length() == 0 ? word : cur + " " + word;
+                if (cur.length() > 0 && text.measureText(next) > maxW) {
+                    lines.add(cur.toString());
+                    cur = new StringBuilder(word);
+                } else {
+                    cur = new StringBuilder(next);
+                }
+            }
+            if (cur.length() > 0) lines.add(cur.toString());
+            if (lines.isEmpty()) lines.add("");
+            return lines;
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             if (o == null) return;
             float cx = (float) (o.optDouble("x", 0) + o.optDouble("w", 0) / 2.0) * k;
-            float size = (float) o.optDouble("titleSize", 11.25) * k;
-            float line = (float) o.optDouble("titleLine", 15.75) * k;
             text.setColor(Color.WHITE);
-            text.setTextSize(size);
+            text.setTextSize((float) o.optDouble("titleSize", 11.25) * k);
             text.setTextAlign(Paint.Align.CENTER);
-            Paint.FontMetrics fm = text.getFontMetrics();
-            float top = (float) o.optDouble("titleY", 0) * k;
-            canvas.drawText(o.optString("title"), cx, top + (line - (fm.descent - fm.ascent)) / 2f - fm.ascent, text);
+            float line = (float) o.optDouble("titleLine", 15.75) * k;
+            List<String> lines = wrap(o.optString("title"), (float) o.optDouble("maxW", 256) * k);
             JSONObject b = o.optJSONObject("button");
+            float gap = b != null ? (float) b.optDouble("gap", 9) * k : (float) o.optDouble("extra", 0) * k;
+            float bh = b != null ? (float) b.optDouble("h", 22.5) * k : 0f;
+            float total = lines.size() * line + gap + bh;
+            float top = (float) o.optDouble("panelY", 0) * k + ((float) o.optDouble("panelH", 0) * k - total) / 2f;
+            Paint.FontMetrics fm = text.getFontMetrics();
+            float nudge = (float) o.optDouble("nudge", 0) * k;
+            for (int i = 0; i < lines.size(); i++) {
+                canvas.drawText(lines.get(i), cx, top + i * line + (line - (fm.descent - fm.ascent)) / 2f - fm.ascent + nudge, text);
+            }
             if (b == null) return;
-            float bs = (float) b.optDouble("size", 7.875) * k;
-            text.setTextSize(bs);
+            text.setTextSize((float) b.optDouble("size", 7.875) * k);
             String label = b.optString("label");
             float bw = text.measureText(label) + 2f * (float) b.optDouble("padX", 11.25) * k;
-            float bh = (float) b.optDouble("h", 22.5) * k;
-            float by = (float) b.optDouble("y", 0) * k;
+            float by = top + lines.size() * line + gap;
             float r = (float) b.optDouble("radius", 6.75) * k;
+            if (isFocused()) {
+                int accent = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : AMBER;
+                fill.setColor(accent);
+                fill.setAlpha(102);
+                float ring = 2f;
+                canvas.drawRoundRect(cx - bw / 2f - ring, by - ring, cx + bw / 2f + ring, by + bh + ring, r + ring, r + ring, fill);
+            }
             fill.setColor(Color.rgb(247, 198, 0));
             canvas.drawRoundRect(cx - bw / 2f, by, cx + bw / 2f, by + bh, r, r, fill);
             text.setColor(Color.rgb(9, 9, 11));
@@ -399,7 +508,8 @@ final class NativeBrowseGrid extends FrameLayout {
             List<Item> list = parseItems(root);
             titleView.bind(root.optJSONObject("title"));
             statusView.bind(root.optJSONObject("status"));
-            hasExtras = root.optJSONObject("title") != null || root.optJSONObject("status") != null;
+            skeletonView.bind(root.optJSONObject("skeleton"));
+            hasExtras = root.optJSONObject("title") != null || root.optJSONObject("status") != null || root.optJSONObject("skeleton") != null;
             View parent = (View) getParent();
             if (parent != null && vw > 0 && parent.getWidth() > 0) k = parent.getWidth() / vw;
             boolean layoutChanged = layoutDiffers(layout, next);
@@ -533,8 +643,16 @@ final class NativeBrowseGrid extends FrameLayout {
         focusIndex(at, true);
     }
 
+    /** A failed screen's Retry button should have the remote and does not yet. */
+    boolean needsStatusFocus() {
+        return items.isEmpty() && statusView.hasButton() && !statusView.hasFocus();
+    }
+
     void restoreFocus() {
-        if (items.isEmpty()) return;
+        if (items.isEmpty()) {
+            if (statusView.hasButton()) {statusView.requestFocus(); }
+            return;
+        }
         focusIndex(Math.min(idx, items.size() - 1), true);
     }
 
@@ -687,7 +805,10 @@ final class NativeBrowseGrid extends FrameLayout {
             lastActivityAt = now;
             listener.onActivity();
         }
-        if (items.isEmpty()) return true;
+        if (items.isEmpty()) {
+            if (left && event.getRepeatCount() == 0) listener.onEdgeLeft();
+            return true;
+        }
         int cols = layout.cols;
         int at = Math.max(0, Math.min(idx, items.size() - 1));
         boolean repeat = event.getRepeatCount() > 0;
