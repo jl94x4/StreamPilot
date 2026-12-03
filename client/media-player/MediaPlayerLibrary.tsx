@@ -1622,6 +1622,35 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         if (!libraryNativeOn) setNativePager(false);
     }, [libraryNativeOn]);
 
+    // With native drawing on, a pick in the Sort / Filters sheet is applied by Kotlin (LibraryFilterLogic) on the native state;
+    // the page then takes that state back, so its toolbar (and the web sheet's own copy) follow it.
+    const applyNativeState = (next: Record<string, unknown>) => {
+        const str = (key: string) => String(next[key] || '');
+        setSort(str('sort') || 'titleSort');
+        setGenre(str('genre')); setDecade(str('decade')); setYear(str('year')); setContentRating(str('contentRating'));
+        setResolution(str('resolution')); setStudio(str('studio')); setNetwork(str('network')); setCountry(str('country'));
+        setCollection(str('collection')); setAudioLanguage(str('audioLanguage')); setSubtitleLanguage(str('subtitleLanguage'));
+        setActor(str('actor')); setDirector(str('director')); setWriter(str('writer')); setProducer(str('producer')); setLabel(str('label'));
+        setUnwatched(next.unwatched === true); setInProgress(next.inProgress === true); setHdr(next.hdr === true); setDuplicate(next.duplicate === true);
+        const media = (next.media && typeof next.media === 'object' ? next.media : {}) as Record<string, unknown>;
+        setMediaFilters(Object.fromEntries(Object.entries(media).filter(([, v]) => typeof v === 'string' && v)) as Record<string, string>);
+        if (str('sort') !== 'titleSort') setLetter('');
+    };
+    const nativeAct = (action: Record<string, unknown>, fallback: () => void) => {
+        if (!libraryNativeOn) { fallback(); return; }
+        void setKotlinLibraryState(sectionKey, {
+            state: {
+                sort, genre, decade, year, contentRating, resolution, studio, network, country, collection, audioLanguage, subtitleLanguage,
+                actor, director, writer, producer, label, unwatched, inProgress, hdr, duplicate, media: mediaFilters,
+            },
+            action,
+        }).then((next) => { if (next) applyNativeState(next); else fallback(); });
+    };
+    const sheetGroups = libraryNativeOn ? filterGroups.map((row) => ({ ...row, onChange: (value: string) => nativeAct({ kind: 'pick', id: row.id, value }, () => row.onChange(value)) })) : filterGroups;
+    const sheetToggles = libraryNativeOn ? filterToggles.map((row) => ({ ...row, onToggle: () => nativeAct({ kind: 'toggle', id: row.id }, row.onToggle) })) : filterToggles;
+    const sheetClearAll = () => nativeAct({ kind: 'clear' }, clearAllFilters);
+    const sheetChangeSort = (value: string) => nativeAct({ kind: 'sort', value }, () => changeSort(value));
+
     // Browse grid drawn by the native view (Android TV, Native Home on); the page keeps its own copy for actions.
     useNativeBrowseGrid({
         kotlinWindow,
@@ -1711,10 +1740,10 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             {tab === 'browse' ? (
                 <div className="player-library-toolbar flex flex-wrap items-center" data-tv-library-filters="1">
                     <PlayerLibraryFilterSheet
-                        groups={filterGroups}
-                        toggles={filterToggles}
-                        onClearAll={clearAllFilters}
-                        sort={{ value: selectedSortOption, descending: sortDescending, options: sortOptions, onChange: changeSort }}
+                        groups={sheetGroups}
+                        toggles={sheetToggles}
+                        onClearAll={sheetClearAll}
+                        sort={{ value: selectedSortOption, descending: sortDescending, options: sortOptions, onChange: sheetChangeSort }}
                         chips={false}
                     />
                     {total > 0 ? (

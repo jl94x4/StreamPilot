@@ -9,7 +9,7 @@ type CapPlexClient = {
     watchlistCards: (options: { menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
     collectionCards: (options: { ratingKey: string; sectionKey?: string; menuOpen?: boolean; eyebrow?: string; title?: string }) => Promise<{ json: string }>;
     studioCards: (options: { studioKey: string; name?: string; sectionKey?: string; mediaType?: string; alts?: string[]; menuOpen?: boolean; eyebrow?: string }) => Promise<{ json: string }>;
-    libraryState: (options: { libraryKey: string; state?: Record<string, unknown>; patch?: Record<string, unknown> }) => Promise<{ state: string }>;
+    libraryState: (options: { libraryKey: string; state?: Record<string, unknown>; patch?: Record<string, unknown>; action?: Record<string, unknown> }) => Promise<{ state: string }>;
     libraryCards: (options: { libraryKey: string; query: Record<string, string>; state?: Record<string, unknown>; letter?: string; playOne?: string; playMany?: string }) => Promise<{ json: string }>;
     home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
 };
@@ -207,7 +207,7 @@ export type KotlinLibraryPage = { title: string; type: string; total: number; of
 /** Put a library's browse state into the native store (or merge a patch into it); resolves to the stored state, or null when the plugin is missing. */
 export const setKotlinLibraryState = async (
     libraryKey: string,
-    change: { state?: Record<string, unknown>; patch?: Record<string, unknown> },
+    change: { state?: Record<string, unknown>; patch?: Record<string, unknown>; action?: Record<string, unknown> },
 ): Promise<Record<string, unknown> | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');

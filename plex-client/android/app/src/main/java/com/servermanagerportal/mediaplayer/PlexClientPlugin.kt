@@ -141,11 +141,13 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
-    /** {libraryKey, state?, patch?} -> {state}: the native browse state of a library (sort, filters, switches, media); `state` replaces it, `patch` merges into it, neither reads it. */
+    /** {libraryKey, state?, patch?, action?} -> {state}: the native browse state of a library (sort, filters, switches, media); `state` replaces it, `patch` merges into it, neither reads it. */
     @PluginMethod
     fun libraryState(call: PluginCall) {
         val key = call.getString("libraryKey") ?: ""
         call.getObject("state")?.let { com.servermanagerportal.mediaplayer.data.LibraryStates.put(key, it) }
+        // {action: {kind: pick|toggle|sort|clear, id?, value?}}: a pick in the Sort / Filters sheet, applied by LibraryFilterLogic to the stored state.
+        call.getObject("action")?.let { act -> com.servermanagerportal.mediaplayer.data.LibraryStates.put(key, com.servermanagerportal.mediaplayer.data.LibraryFilterLogic.apply(com.servermanagerportal.mediaplayer.data.LibraryStates.get(key) ?: org.json.JSONObject(), org.json.JSONObject(act.toString()))) }
         call.getObject("patch")?.let { com.servermanagerportal.mediaplayer.data.LibraryStates.patch(key, it) }
         call.resolve(JSObject().put("state", com.servermanagerportal.mediaplayer.data.LibraryStates.get(key)?.toString() ?: "null"))
     }
