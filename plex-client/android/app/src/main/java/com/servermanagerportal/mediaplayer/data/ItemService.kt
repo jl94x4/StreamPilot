@@ -28,7 +28,7 @@ class ItemService(
         private val pool = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
         fun clearCaches() { owners.clear(); providerRatings.clear() }
 
-        private fun formEncode(s: String) = URLEncoder.encode(s, "UTF-8").replace("*", "%2A")
+        private fun formEncode(s: String) = URLEncoder.encode(s, "UTF-8")
 
         fun withPlexQuery(url: String, token: String, clientId: String): String {
             val host = try { java.net.URI(url).host?.lowercase() ?: "" } catch (_: Exception) { return url }
