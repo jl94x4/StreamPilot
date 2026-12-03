@@ -6,6 +6,7 @@ import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.LibraryBrowse
 import com.servermanagerportal.mediaplayer.data.LibraryQueryState
 import com.servermanagerportal.mediaplayer.data.LibraryScreen
+import com.servermanagerportal.mediaplayer.data.LibraryStates
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.PlexClient
@@ -26,8 +27,8 @@ object NativeLibraryPager {
         val many = strings.optString("playMany", "{count} plays")
         val screen = LibraryScreen(browse::browse, NativeSettings(CapacitorPrefs(context))::player,
             playCount = { n -> (if (n == 1) one else many).replace("{count}", n.toString()) })
-        // The page sends the library's browse state; the query for it is built here (LibraryQueryState), never in the page.
-        val query = HashMap(LibraryQueryState.query(JSONObject(queryJson.ifEmpty { "{}" })))
+        // The library's browse state is the native one (LibraryStates, written through by the page before each draw); the query is built here.
+        val query = HashMap(LibraryQueryState.query(LibraryStates.get(libraryKey) ?: JSONObject(queryJson.ifEmpty { "{}" })))
         query["start"] = start.toString()
         query["size"] = size.toString()
         query.remove("letter") // a letter jump is the first window only; paging continues from where it landed

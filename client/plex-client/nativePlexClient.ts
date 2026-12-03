@@ -9,7 +9,8 @@ type CapPlexClient = {
     watchlistCards: (options: { menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
     collectionCards: (options: { ratingKey: string; sectionKey?: string; menuOpen?: boolean; eyebrow?: string; title?: string }) => Promise<{ json: string }>;
     studioCards: (options: { studioKey: string; name?: string; sectionKey?: string; mediaType?: string; alts?: string[]; menuOpen?: boolean; eyebrow?: string }) => Promise<{ json: string }>;
-    libraryCards: (options: { libraryKey: string; query: Record<string, string>; playOne?: string; playMany?: string }) => Promise<{ json: string }>;
+    libraryState: (options: { libraryKey: string; state?: Record<string, unknown>; patch?: Record<string, unknown> }) => Promise<{ state: string }>;
+    libraryCards: (options: { libraryKey: string; query: Record<string, string>; state?: Record<string, unknown>; letter?: string; playOne?: string; playMany?: string }) => Promise<{ json: string }>;
     home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
 };
 
@@ -203,6 +204,20 @@ export type KotlinLibraryPage = { title: string; type: string; total: number; of
  * One window of a library's Browse grid as native cards (Kotlin: Plex query with filters / sort / letter jump, then the web
  * page's captions incl. the sorted-by value), or null (plugin missing or failed). Not used by a screen yet (stage 1 of the native Library).
  */
+/** Put a library's browse state into the native store (or merge a patch into it); resolves to the stored state, or null when the plugin is missing. */
+export const setKotlinLibraryState = async (
+    libraryKey: string,
+    change: { state?: Record<string, unknown>; patch?: Record<string, unknown> },
+): Promise<Record<string, unknown> | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        return JSON.parse((await registerPlugin<CapPlexClient>('PlexClient').libraryState({ libraryKey, ...change })).state) as Record<string, unknown> | null;
+    } catch {
+        return null;
+    }
+};
+
 export const loadKotlinLibraryPage = async (
     libraryKey: string,
     query: Record<string, string>,

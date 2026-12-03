@@ -27,7 +27,8 @@ import {
     fetchMediaPlayerLibraryStudios,
     setMediaPlayerWatched,
 } from './api';
-import { loadKotlinLibraryPage, nativeScreenOn } from '../plex-client/nativePlexClient';
+import { loadKotlinLibraryPage,
+    setKotlinLibraryState, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { discoveryLogoUrl } from '../discovery/discoveryLogoUtils';
 import { studioBrowsePlateBackground } from './studioBrowsePlate.js';
 import type { PlayerStudioBrowseCard } from './types';
@@ -1600,6 +1601,8 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         return {
             // Plex answers at most BROWSE_MAX_PAGE (80) rows a time: a window the page grew to (several pages) is asked for in chunks.
             load: async (start: number, size: number) => {
+                // The native store holds the state the pager and the (later) native toolbar read: put the page's in before each draw.
+                await setKotlinLibraryState(sectionKey, { state });
                 let merged: Awaited<ReturnType<typeof loadKotlinLibraryPage>> = null;
                 for (let at = 0; at < size; at += BROWSE_MAX_PAGE) {
                     const part = await loadKotlinLibraryPage(sectionKey, { start: String(start + at), size: String(Math.min(BROWSE_MAX_PAGE, size - at)) }, strings, state);

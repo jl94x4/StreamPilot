@@ -141,6 +141,15 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
+    /** {libraryKey, state?, patch?} -> {state}: the native browse state of a library (sort, filters, switches, media); `state` replaces it, `patch` merges into it, neither reads it. */
+    @PluginMethod
+    fun libraryState(call: PluginCall) {
+        val key = call.getString("libraryKey") ?: ""
+        call.getObject("state")?.let { com.servermanagerportal.mediaplayer.data.LibraryStates.put(key, it) }
+        call.getObject("patch")?.let { com.servermanagerportal.mediaplayer.data.LibraryStates.patch(key, it) }
+        call.resolve(JSObject().put("state", com.servermanagerportal.mediaplayer.data.LibraryStates.get(key)?.toString() ?: "null"))
+    }
+
     /** {libraryKey, query: {start, size, ...}, state?: browse state, letter?, playOne?, playMany?} -> {json: "{title, type, total, offset, count, square, cards}"}: one window of a library's Browse grid as native cards (stage 1 of the native Library). */
     @PluginMethod
     fun libraryCards(call: PluginCall) {
