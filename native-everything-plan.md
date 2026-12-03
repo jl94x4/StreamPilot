@@ -53,8 +53,8 @@ Status: ☐ not started · ◐ partly · ✔ done. Phone / TV columns are about 
 |---|---|---|
 | 0.1 | Full audit of every reachable screen and dialog, phone and TV (what is web, what is native, what depends on web data). Result: "Audit findings" and "Screen inventory" below | ✔ (2 Dec). TV rows walked on the TV emulator for Home, Watchlist, Settings, movie / show / season / episode, library home and Browse (person is web on TV); search, studio, collection, playlist, hub view-more, dialogs and screensaver are still from the code |
 | 0.2 | Add Kotlin to the Android module; unit-test setup for the data layer (JVM tests, no emulator needed) | ✔ (2 Dec: Kotlin 2.2.0, jvmTarget 17, `data/PlexImages.kt` + JVM test; also repaired the stale `PlayerKeyHandlerTest` fake so the whole suite runs) |
-| 0.3 | Decide how native reads today's JS-held state during the transition (plugin bridge) and how it is retired | ☐ |
-| 0.4 | Migration plan for existing user data (localStorage settings / memory / auth) into native storage; test with a real upgraded install before any WebView removal | ☐ |
+| 0.3 | Decide how native reads today's JS-held state during the transition (plugin bridge) and how it is retired | ✔ decided and built (3 Dec): no bridge needed, see Phase 0.3 / 0.4 decisions |
+| 0.4 | Migration plan for existing user data (localStorage settings / memory / auth) into native storage; test with a real upgraded install before any WebView removal | ◐ designed (3 Dec), manifest in code; exporter and importer not written, upgrade test not run |
 
 ### Phase 1 — Auth, session, config
 Plex sign-in (PIN), Plex Home profile switch, server list and connection choice (LAN / relay / plex.direct), Portal URL, first-run setup, boot flow. `NativeAuthView` and the boot splash already exist; the logic behind them is still web. State: ◐
@@ -173,11 +173,26 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 | Video player | `MediaPlayerVideo` | N (`PlayerActivity`, payload from web) | N (same) | web builds the payload |
 | Now-playing chip, pull-to-refresh, long-press hint | `MediaPlayerNowPlayingChip`, `PlayerPullToRefresh` | W | - | web |
 
+## Phase 0.3 / 0.4 decisions (3 Dec 2026)
+
+**0.3: reading JS-held state. No plugin bridge.** The server list, client id and tokens are already mirrored by `authPersistence.ts` into Capacitor Preferences, which is the `CapacitorStorage` SharedPreferences file with the keys unchanged. Checked on the TV emulator: `plexServers`, `plexServer`, `plexClientId`, `sessionToken`, `plexOwnerToken`, `authMode`, `plexHomeUserId`, `plexHomeAutoSignIn` are all there. `MirroredPlexState` (a `PlexState`, 6 tests) reads them in place, with the same parsing rules as `readServerList` / `enabledServers` / `readLegacyServer`.
+- **Read-only while the WebView exists.** On boot the JS copies localStorage over the mirror when localStorage has a value, so a native write would be overwritten. The JS owns every write until the WebView is removed.
+- **Retirement:** when the WebView goes, native code writes the same keys to the same file. Sign-in therefore needs no migration at all.
+- The client id is never generated natively (the JS makes it on first run and mirrors it); a missing one reads as the JS fallback `streampilot-android`.
+
+**0.4: everything else (settings, memory, seen-flags).** localStorage lives inside the WebView's own storage, so once the WebView is gone native code cannot read it. Decision: **export in the last release that still has the WebView** (the "bridge release").
+1. The bridge release's JS writes every key in `UserDataManifest.MIGRATE` into Capacitor Preferences as `smp.export.v1.<key>` (same file, same plugin as the auth mirror), then sets `smp.export.v1.done`. It re-exports on each launch until the native-only release ships, so later setting changes are not lost.
+2. The native-only release imports from those keys into the native store on first launch, then leaves them for one more release as a fallback. Caches (`UserDataManifest.DROP`) are not exported: they rebuild from Plex.
+3. Not chosen: a hidden headless WebView in the native-only build to read localStorage once. It keeps the WebView dependency alive and fails in the way we are trying to avoid.
+4. Gate: before any WebView removal, install the bridge release over a real used install, check the exported keys against its localStorage, then install the native-only build over it and compare settings, finished marks, A/V choices and the local watchlist.
+- `UserDataManifest` classifies each key: AUTH (read in place), MIGRATE (14 keys), DROP (17 cache / scroll / focus keys), REVIEW (5 keys still to check: local playback, library home / state stores, screensaver place, now-playing companion). Anything unlisted reads as "unknown" and must be classified before the exporter ships.
+- Open: the portal's own keys (`portal-theme`, collexions and poster-set filters) are not player data and are left out.
+
 ## Next audit steps
 
 - Walk the TV rows not yet walked: search, studio, collection, playlist, hub view-more, dialogs, screensaver.
 - List every string the native views already carry vs. read from i18n (for the native string source).
-- Write the localStorage export format for settings and memory (0.4) from the key list in finding 5.
+- Classify the 5 REVIEW keys in `UserDataManifest`, then write the JS exporter and native importer (0.4).
 
 ## Risks
 
@@ -197,7 +212,8 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 
 ## Progress log
 
-- 3 Dec 2026: Phase 2: `HomeService` (multi-server `/home` merge, late-server handling, last-good rows) with 6 unit tests, and `PlexParityTest.homeFastPass`: `HomeLoader` fast pass identical to the JS on a real recording. Fixture transport now honours recorded HTTP errors. New recorder `rechome.sh`; debug hook also exposes `loadServerHome`, `homePinCache`, `onDeckWeeksCache`.
+- 3 Dec 2026: Phase 0.3 / 0.4 decided: native reads the mirrored auth keys in place (`MirroredPlexState`, read-only until the WebView goes); other user data is exported by the last WebView release and imported natively (`UserDataManifest`). 9 unit tests.
+- 3 Dec 2026 (`d193d013`): Phase 2: `HomeService` (multi-server `/home` merge, late-server handling, last-good rows) with 6 unit tests, and `PlexParityTest.homeFastPass`: `HomeLoader` fast pass identical to the JS on a real recording. Fixture transport now honours recorded HTTP errors. New recorder `rechome.sh`; debug hook also exposes `loadServerHome`, `homePinCache`, `onDeckWeeksCache`.
 - 3 Dec 2026 (`1154b9b3`): Phase 2: Home layers 4 and 6 (single server): `HomeLibraries`, `HomeSettings`, `HeroRowCache`, `HomeEnrichment` seam and `HomeLoader.load` (`loadServerHome`); 8 unit tests with a fake Plex. Not yet checked against a recording; enrichment and the `/home` multi-server merge remain.
 - 3 Dec 2026 (`1f17047c`): Phase 2: Home layer 3 done: `ContinueWatching.kt` (Plex continue hub with sort-only viewed times, weeks-to-consider cut-off, latest-aired stamp, fresh artwork refresh); `PlexParityTest.continueWatching` matches the JS on a real recording; 8 unit tests. Debug hook also exposes `plexContinueWatchingItems`, `refreshContinueEpisodeThumbs`, `onDeckWeeks`, `withinOnDeckWeeks`; new recorder `reccont.sh`.
 - 3 Dec 2026 (`a92a812f`): Phase 2: Home layer 2 finished: `HomeHubFiller` (`fillPlexHomeHub`, `pinnedHubs`, recently-added paging, fallback hubs) identical to JS on two real recordings with the same Plex requests; 7 unit tests for paging edge cases. Found that the JS fill path can fetch a whole library in one request (see Phase 2 finding). Debug hook now also exposes `pinnedHubs`, `loadRecentFallbackHubs`, `fillPlexHomeHub`; new recorder `recfill.sh`.
@@ -217,5 +233,5 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 ## Next three steps (proposed)
 
 1. Finish Home: library nav order, the 45 s `/home` cache, a recording where the pin lists answer, then enrichment (layer 5) after the hero decision.
-2. Phase 0.3 and 0.4: decide how the Kotlin client reads the JS-held server list and tokens during the transition, and write the localStorage export / import design. Both block wiring the Kotlin client into any screen.
+2. Wire the Kotlin client into one screen on top of `MirroredPlexState` (TV Home is the candidate), and write the 0.4 exporter / importer.
 3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.
