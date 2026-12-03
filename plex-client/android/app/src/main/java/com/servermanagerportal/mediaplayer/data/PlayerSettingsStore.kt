@@ -41,3 +41,33 @@ class PlayerSettingsStore(
         return read()
     }
 }
+
+/**
+ * The direct-playback store (`plexClient.directSettings`) of plexDirect.ts: `GET /settings` is the defaults overlaid with
+ * what is stored (no normalising, as in the JS), `PUT /settings` overlays the body on that and stores the whole result.
+ * Unused while the WebView owns the key; it is the native replacement for the day it goes.
+ */
+class DirectSettingsStore(
+    private val store: KeyValueWriter,
+    private val prefix: String = UserDataImporter.NATIVE_PREFIX,
+) {
+    private val key = prefix + NativeSettings.DIRECT_KEY
+
+    fun read(): JSONObject {
+        val out = PlayerSettingsModel.defaults()
+        val raw = store.get(key)
+        if (raw.isNullOrEmpty()) return out
+        return try {
+            val parsed = JSONObject(raw)
+            parsed.keys().forEach { k -> out.put(k, parsed.get(k)) }
+            out
+        } catch (_: Exception) { PlayerSettingsModel.defaults() }
+    }
+
+    fun update(body: JSONObject?): JSONObject {
+        val next = read()
+        body?.keys()?.forEach { k -> next.put(k, body.get(k)) }
+        store.put(key, next.toString())
+        return next
+    }
+}
