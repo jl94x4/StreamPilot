@@ -38,6 +38,8 @@ class PlexRoutes(
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
     private val account by lazy { AccountService(state, transport, tokens.session, tokens.owner, tokens.homeUser) }
 
+    private val getCache = PlayerGetCache()
+
     /** First value per name, and every value per name (`alt` repeats). */
     private fun parseQuery(raw: String): Pair<Map<String, String>, Map<String, List<String>>> {
         val all = LinkedHashMap<String, MutableList<String>>()
@@ -53,6 +55,16 @@ class PlexRoutes(
 
     /** [context] carries what the web layer knows first-hand: `settings` (player settings, else the exported ones) and `mobileData`. */
     fun handle(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject = JSONObject()): JSONObject? {
+        val query = parseQuery(rawQuery).first
+        if (getCache.clears(path, method)) getCache.clear()
+        val cacheKey = if (getCache.cacheable(path, method, query)) PlayerGetCache.key(path, rawQuery) else null
+        if (cacheKey != null) getCache.read(cacheKey)?.let { return it }
+        val result = handleUncached(path, method, rawQuery, body, groups, context)
+        if (cacheKey != null && result != null) getCache.write(cacheKey, result)
+        return result
+    }
+
+    private fun handleUncached(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject): JSONObject? {
         val on = { g: String -> "all" in groups || g in groups }
         val prefix = "/api/media-player"
         if (!path.startsWith("$prefix/")) return null

@@ -280,7 +280,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 ## Next three steps (proposed)
 
-1. Finish Home: library nav order, the 45 s `/home` cache, a recording where the pin lists answer, then enrichment (layer 5) after the hero decision.
+1. Finish Home: library nav order, a recording where the pin lists answer, then enrichment (layer 5) after the hero decision.
 2. 45 s `/home` cache and hero cache persistence, then make Kotlin the default Home source on a real device walk (phone and TV); write the 0.4 exporter / importer; then the next Phase 2 routes (library browse, `/item`).
 3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.
 - 3 Dec 2026: `LibraryBrowse` Kotlin port of the library page route with unit tests; parity recording against a real library still to do, then `/item`.
@@ -307,3 +307,4 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - 3 Dec 2026: `UserDataImporter` (0.4 import half) with tests; the gate test on a real install is still to do when a native-only build exists.
 - 3 Dec 2026: `PlexAuthService` (PIN sign-in, profile switch, session, logout) and `ServerStore` Kotlin ports with 15 tests; unwired until native owns the auth writes.
 - 3 Dec 2026: `PlayerMemory` (A/V choices, searches, finished marks, library tab, flags, hero config) with a 115-step replay of the real JS; fixed a flaky discovery test.
+- 3 Dec 2026: Home leftovers: `PlayerGetCache` (45 s, 40 rows, copied in and out, cleared by writes naming watched / timeline / home-hero-config / servers) now sits in front of `PlexRoutes.handle` for `/home` (not `full=1`), `/home-hero`, `/libraries`, `/libraries/{id}/studios`; 5 unit tests. Decision: the persisted home / hero caches (DROP keys) stay in memory only, not carried over. Not wired to server selection changes yet (JS clears its own cache there).
