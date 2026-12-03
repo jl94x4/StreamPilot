@@ -110,6 +110,55 @@ class HeroEnrichmentTest {
         assertEquals(first, providerCalls)
     }
 
+    @Test fun relatedHubPickPrefersSimilarOverCrew() {
+        val e = enrichment { _, _, _ -> "{}" }
+        fun hub(title: String, n: Int) = j("""{"title":"$title","key":"/k/$title","Metadata":[${(1..n).joinToString(",") { """{"ratingKey":"$it"}""" }}]}""")
+        assertEquals("Similar Movies", e.pickRelatedHub(listOf(hub("Cast Movies", 12), hub("Similar Movies", 3), hub("Other", 8)))!!.getString("title"))
+        assertEquals("Other", e.pickRelatedHub(listOf(hub("Cast Movies", 12), hub("Other", 8)))!!.getString("title"))
+        assertNull(e.pickRelatedHub(listOf(j("""{"title":"Empty"}"""))))
+    }
+
+    @Test fun becauseYouWatchedRowsComeFromRelatedHubsOfContinueTitles() {
+        val e = enrichment { url, _, _ ->
+            if (url.contains("/hubs/metadata/50/related")) """{"MediaContainer":{"Hub":[{"title":"Similar Shows","key":"/hubs/x","Metadata":[
+                {"ratingKey":"50","type":"show","title":"Self"},{"ratingKey":"51","type":"show","title":"Other A"},{"ratingKey":"52","type":"show","title":"Other B"}]}]}}"""
+            else "{}"
+        }
+        val pins = listOf(j("""{"identifier":"custom.x","title":"Marvel","items":[{"ratingKey":"1"}]}"""))
+        val cont = listOf(
+            j("""{"type":"episode","ratingKey":"9","grandparentRatingKey":"50","showTitle":"Dark","title":"E1"}"""),
+            j("""{"type":"episode","ratingKey":"10","grandparentRatingKey":"50","showTitle":"Dark","title":"E2"}"""),
+        )
+        val out = e.attachBecauseYouWatched(pins, cont)
+        assertEquals(listOf("custom.x", "because:50"), out.map { it.getString("identifier") })
+        val row = out[1]
+        assertEquals("Because you watched Dark", row.getString("title"))
+        assertEquals(listOf("51", "52"), (0 until row.getJSONArray("items").length()).map { row.getJSONArray("items").getJSONObject(it).getString("ratingKey") })
+        assertEquals("/hubs/x", row.getString("hubKey"))
+        // a row that is already there is not added twice
+        assertEquals(2, e.attachBecauseYouWatched(out, cont).size)
+        assertEquals(pins, e.attachBecauseYouWatched(pins, emptyList()))
+    }
+
+    @Test fun brandMetadataFillsNetworkStudioAndTmdbIds() {
+        val e = enrichment { url, _, _ ->
+            if (url.contains("/library/metadata/50?includeGuids=1")) """{"MediaContainer":{"Metadata":[
+                {"ratingKey":"50","type":"show","title":"Dark","studio":"Netflix","Guid":[{"id":"tmdb://70523"},{"id":"imdb://tt5753856"}]}]}}"""
+            else "{}"
+        }
+        val hubs = listOf(j("""{"identifier":"x","items":[
+            {"type":"episode","ratingKey":"9","grandparentRatingKey":"50","externalIds":{"imdb":null,"tmdb":null,"tvdb":"77"}},
+            {"type":"movie","ratingKey":"3","tmdbId":5,"externalIds":{"tmdb":5}}]}"""))
+        val items = e.hydrateBrandMeta(hubs)[0].getJSONArray("items")
+        val ep = items.getJSONObject(0)
+        assertEquals("Netflix", ep.getString("studio"))
+        assertEquals(70523, ep.getInt("showTmdbId"))
+        assertEquals("tt5753856", ep.getJSONObject("externalIds").getString("imdb"))
+        assertEquals("77", ep.getJSONObject("externalIds").getString("tvdb"))
+        // a movie that already has its TMDB id is left alone
+        assertEquals(hubs[0].getJSONArray("items").getJSONObject(1).toString(), items.getJSONObject(1).toString())
+    }
+
     @Test fun fullPassFlagsHeroRowsAndAttachesArt() {
         HomeLoader.clearCaches()
         ContinueWatching.clearCaches()

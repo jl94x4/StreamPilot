@@ -34,6 +34,8 @@ class HeroEnrichment(
 ) : HomeEnrichment {
     private val filler = HomeHubFiller(client, server, many, seasonPoster, shuffler)
     private val builder = HomeHubBuilder(server, many, seasonPoster, shuffler)
+    private val mapper = PlexItemMapper(server)
+    private val shuffle = shuffler
     private val heroLabelRe = Regex("^(hero|heros|heroes)$", RegexOption.IGNORE_CASE)
 
     override fun enrichThinRecentHubs(hubs: List<JSONObject>, sections: List<JSONObject>): List<JSONObject> =
@@ -84,6 +86,132 @@ class HeroEnrichment(
             heroCache.labels[key] = labels
             heroCache.section[key] = builder.bareSectionId(Js.first(meta?.opt("librarySectionID"), meta?.opt("librarySectionId")) ?: "")
         }
+    }
+
+    // ---- because you watched ------------------------------------------------------------------------------
+
+    /** `pickRelatedHubForBecause`: the related hub most like "similar / recommended", fullest first. */
+    fun pickRelatedHub(hubs: List<JSONObject>): JSONObject? {
+        val similar = Regex("similar|related|recommend|because\\s+you", RegexOption.IGNORE_CASE)
+        val crew = Regex("cast|crew|director|writer|genre|from\\s+the\\s+same", RegexOption.IGNORE_CASE)
+        data class Scored(val hub: JSONObject, val score: Int, val count: Int)
+        val scored = hubs.map { hub ->
+            val blob = "${Js.str(hub.opt("title"))} ${Js.str(hub.opt("hubIdentifier"))} ${Js.str(hub.opt("key"))}"
+            val count = PlexClient.asList(hub.opt("Metadata")).size
+            var score = count
+            if (similar.containsMatchIn(blob)) score += 100
+            if (crew.containsMatchIn(blob)) score -= 40
+            Scored(hub, score, count)
+        }.filter { it.count > 0 }
+        return scored.sortedWith(compareByDescending<Scored> { it.score }.thenByDescending { it.count }).firstOrNull()?.hub
+    }
+
+    /** `attachBecauseYouWatched`: up to three "Because you watched X" rows seeded from random Continue Watching titles. */
+    fun attachBecauseYouWatched(hubs: List<JSONObject>, continueItems: List<JSONObject>): List<JSONObject> {
+        data class Seed(val key: String, val title: String)
+        val candidates = mutableListOf<Seed>()
+        for (item in continueItems) {
+            val tvChild = Js.str(item.opt("type")).let { it == "episode" || it == "season" }
+            val key = if (tvChild) Js.str(Js.first(item.opt("grandparentRatingKey"), item.opt("parentRatingKey"), item.opt("ratingKey")) ?: "") else Js.str(item.opt("ratingKey"))
+            val title = if (tvChild) Js.str(Js.first(item.opt("showTitle"), item.opt("title")) ?: "") else Js.str(item.opt("title"))
+            val clean = key.replace(Regex("^\\d+::"), "").replace(Regex("\\D"), "").ifEmpty { key.trim() }
+            if (clean.isEmpty() || title.isEmpty() || candidates.any { it.key == clean }) continue
+            candidates.add(Seed(clean, title))
+        }
+        val seeds = shuffle(candidates.map { JSONObject().put("key", it.key).put("title", it.title) }).take(3)
+        if (seeds.isEmpty()) return hubs
+        val built = filler.mapPool(seeds, 3) { seed ->
+            val key = seed.getString("key")
+            val data = pms("/hubs/metadata/${java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")}/related?count=16&includeMeta=1&includeGuids=1", 10000)
+            val hub = pickRelatedHub(PlexClient.asList(PlexClient.containerOf(data).opt("Hub"))) ?: return@mapPool null
+            val rows = mapper.mapList(JSONObject().put("MediaContainer", JSONObject().put("Metadata", JSONArray(PlexClient.asList(hub.opt("Metadata"))))))
+            val items = (0 until rows.length()).map { rows.getJSONObject(it) }.filter { Js.str(it.opt("ratingKey")) != key }.take(16)
+            if (items.isEmpty()) return@mapPool null
+            JSONObject().put("title", "Because you watched ${seed.getString("title")}").put("identifier", "because:$key")
+                .put("items", JSONArray(items)).put("hubKey", Js.first(hub.opt("key"))?.let { Js.str(it) } ?: JSONObject.NULL)
+                .put("serverId", server.id)
+        }.filterNotNull()
+        if (built.isEmpty()) return hubs
+        val seen = hubs.filter { HomeHubs.becauseHub(it) }.map { Js.str(it.opt("identifier")) }.toHashSet()
+        val unique = built.filter { seen.add(Js.str(it.opt("identifier"))) }
+        return if (unique.isEmpty()) hubs else hubs + unique
+    }
+
+    // ---- network / studio / TMDB ids on cards -----------------------------------------------------------------
+
+    private fun hasTmdb(item: JSONObject): Boolean {
+        val tvChild = Js.str(item.opt("type")).let { it == "episode" || it == "season" }
+        val ext = item.optJSONObject("externalIds")
+        val own = Js.number(if (tvChild) item.opt("showTmdbId") else item.opt("tmdbId"))
+        return (!own.isNaN() && own > 0) || Js.number(ext?.opt("tmdb")).let { !it.isNaN() && it > 0 }
+    }
+
+    private fun nonEmpty(v: Any?) = v is JSONArray && v.length() > 0
+    private fun or(a: Any?, b: Any?): Any = if (Js.truthy(a)) a!! else (b ?: JSONObject.NULL)
+
+    /** `hydrateHubsBrandMeta`: fill in network, studio and TMDB ids Plex's hub rows leave out, from the title's own metadata. */
+    fun hydrateBrandMeta(hubs: List<JSONObject>): List<JSONObject> {
+        val showKeys = LinkedHashSet<String>()
+        val directKeys = LinkedHashSet<String>()
+        for (hub in hubs) for (item in Js.list(hub.opt("items"))) {
+            val type = Js.str(item.opt("type"))
+            val isTv = type == "show" || type == "season" || type == "episode"
+            if (hasTmdb(item) && (!isTv || nonEmpty(item.opt("networkLabels")))) continue
+            when (type) {
+                "episode" -> digits(item.opt("grandparentRatingKey")).takeIf { it.isNotEmpty() }?.let { showKeys.add(it) }
+                "season" -> digits(item.opt("parentRatingKey")).takeIf { it.isNotEmpty() }?.let { showKeys.add(it) }
+                "show", "movie" -> digits(item.opt("ratingKey")).takeIf { it.isNotEmpty() }?.let { directKeys.add(it) }
+            }
+        }
+        val allKeys = (showKeys + directKeys).toList()
+        if (allKeys.isEmpty()) return hubs
+        val byKey = HashMap<String, JSONObject>()
+        allKeys.chunked(40).forEach { chunk ->
+            val data = pms("/library/metadata/${chunk.joinToString(",")}?includeGuids=1", 8000)
+            for (meta in PlexClient.asList(PlexClient.containerOf(data).opt("Metadata"))) {
+                val id = digits(meta.opt("ratingKey"))
+                if (id.isEmpty()) continue
+                val mapped = mapper.mapItem(meta)
+                if (!Js.truthy(mapped.opt("studio")) && !nonEmpty(mapped.opt("networkLabels")) && !nonEmpty(mapped.opt("studioLabels")) && !Js.truthy(mapped.opt("tmdbId"))) continue
+                byKey[id] = mapped
+            }
+        }
+        if (byKey.isEmpty()) return hubs
+        return hubs.map { hub ->
+            val out = JSONObject(hub.toString())
+            out.put("items", JSONArray(Js.list(hub.opt("items")).map { item ->
+                val type = Js.str(item.opt("type"))
+                val brand = byKey[digits(when (type) { "episode" -> item.opt("grandparentRatingKey"); "season" -> item.opt("parentRatingKey"); else -> item.opt("ratingKey") })]
+                    ?: return@map item
+                val tvChild = type == "episode" || type == "season"
+                val next = JSONObject(item.toString())
+                next.put("studio", or(item.opt("studio"), brand.opt("studio") ?: ""))
+                next.put("studioLabels", if (nonEmpty(item.opt("studioLabels"))) item.opt("studioLabels") else if (nonEmpty(brand.opt("studioLabels"))) brand.opt("studioLabels") else item.opt("studioLabels") ?: JSONObject.NULL)
+                next.put("networkLabels", if (nonEmpty(item.opt("networkLabels"))) item.opt("networkLabels") else if (nonEmpty(brand.opt("networkLabels"))) brand.opt("networkLabels") else item.opt("networkLabels") ?: JSONObject.NULL)
+                if (tvChild) next.put("showTmdbId", or(item.opt("showTmdbId"), Js.first(brand.opt("tmdbId")) ?: JSONObject.NULL))
+                if (type == "show" || type == "movie") next.put("tmdbId", or(item.opt("tmdbId"), brand.opt("tmdbId")))
+                val ie = item.optJSONObject("externalIds")
+                val be = brand.optJSONObject("externalIds")
+                fun pick(vararg v: Any?): Any = Js.first(*v) ?: JSONObject.NULL
+                next.put("externalIds", JSONObject()
+                    .put("imdb", pick(ie?.opt("imdb"), be?.opt("imdb")))
+                    .put("tmdb", if (tvChild) pick(ie?.opt("tmdb"), item.opt("showTmdbId"), be?.opt("tmdb"), brand.opt("tmdbId")) else pick(ie?.opt("tmdb"), item.opt("tmdbId"), be?.opt("tmdb"), brand.opt("tmdbId")))
+                    .put("tvdb", pick(ie?.opt("tvdb"), be?.opt("tvdb"))))
+                next
+            }))
+            out
+        }
+    }
+
+    /** The background half of the full pass: because-you-watched, then brand metadata; the result replaces the cached pins. */
+    override fun backgroundRows(pinHubs: List<JSONObject>, continueItems: List<JSONObject>, onDone: (List<JSONObject>) -> Unit) {
+        Thread {
+            try {
+                val withBecause = attachBecauseYouWatched(pinHubs, continueItems)
+                val next = try { hydrateBrandMeta(withBecause) } catch (_: Exception) { withBecause }
+                onDone(next)
+            } catch (_: Exception) { /* background only */ }
+        }.start()
     }
 
     // ---- attachHeroCoverArt -------------------------------------------------------------------------------
