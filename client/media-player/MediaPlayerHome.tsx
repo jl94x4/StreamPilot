@@ -1,3 +1,4 @@
+import { nativeScreenOn, warmKotlinWatchlist } from '../plex-client/nativePlexClient';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { buildNativeHomePayload, nativeCardImage } from './nativeHomePayload';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
@@ -1057,6 +1058,13 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     isAdmin = false,
     playlistsEnabled = true,
 }: Props) {
+    // With the Kotlin Watchlist screen on, build its list once shortly after Home is up (it takes seconds the first time).
+    useEffect(() => {
+        if (!nativeScreenOn('watchlist') || document.documentElement.dataset.tv !== '1') return undefined;
+        const id = window.setTimeout(() => { void warmKotlinWatchlist(); }, 10000);
+        return () => window.clearTimeout(id);
+    }, []);
+
     const { t } = useDiscoverI18n();
     const [settings] = usePlayerSettings();
     const [draftLibraryOrder, setDraftLibraryOrder] = useState<string[] | null>(null);

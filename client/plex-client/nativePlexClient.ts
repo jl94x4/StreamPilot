@@ -137,3 +137,11 @@ export const loadKotlinWatchlistScreen = async (): Promise<KotlinWatchlistScreen
         return null;
     }
 };
+
+let warmed = false;
+/** Once per app run: have Kotlin build (and keep for 45 s) the Watchlist list, so the first visit to the screen is not a cold one. */
+export const warmKotlinWatchlist = async (): Promise<void> => {
+    if (warmed) return;
+    warmed = true;
+    await loadKotlinWatchlistScreen();
+};

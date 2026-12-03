@@ -23,7 +23,7 @@ class ActivityPages(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
-        private val watchlistMemo = Memo()
+        private val watchlistMemo = Memo(300_000L)
         fun clearWatchlist() = watchlistMemo.clear()
         const val HISTORY_PER_SECTION = 60
         const val HISTORY_MAX = 240
@@ -147,7 +147,7 @@ class ActivityPages(
         return out
     }
 
-    /** The Watchlist, kept 45 s and shared (see [Memo]); a Watchlist or watched write empties it ([clearWatchlist]). */
+    /** The Watchlist, kept 5 minutes and shared (see [Memo]); a Watchlist or watched write empties it ([clearWatchlist]). */
     fun watchlist(): JSONObject {
         val token = accountToken().trim()
         if (token.isEmpty()) return JSONObject().put("items", JSONArray())
