@@ -20,6 +20,12 @@ class PlexParityTest {
         check("servers/status differ from the JS client", Fixture.same(PlexClient(f.state, f.transport).serversStatus(), f.expected))
     }
 
+    @Test fun hubsFromPromoted() {
+        val f = HubsFixture("hubs_promoted")
+        val rows = HomeHubBuilder(f.server, f.many, f.seasonPoster) { it }.hubsFrom(f.data)
+        check("hubsFrom differs from the JS client", Fixture.same(org.json.JSONArray(rows), f.expected))
+    }
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)

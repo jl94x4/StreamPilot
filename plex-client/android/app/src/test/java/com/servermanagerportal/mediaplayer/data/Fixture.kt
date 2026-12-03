@@ -71,3 +71,17 @@ class ItemFixture(name: String) {
         PlexServer(it.getString("id"), it.getString("name"), it.getString("uri"), "TOKEN", if (it.isNull("local")) null else it.getBoolean("local"))
     }
 }
+
+/** A recorded raw Plex hubs response and the rows the JS `hubsFrom` made of it. */
+class HubsFixture(name: String) {
+    private val json = JSONObject(
+        HubsFixture::class.java.getResourceAsStream("/fixtures/$name.json")!!.bufferedReader().use { it.readText() },
+    )
+    val data: JSONObject = json.getJSONObject("data")
+    val expected: JSONArray = json.getJSONArray("result")
+    val many: Boolean = json.getBoolean("many")
+    val seasonPoster: Boolean = json.getBoolean("seasonPoster")
+    val server: PlexServer = json.getJSONObject("server").let {
+        PlexServer(it.getString("id"), it.getString("name"), it.getString("uri"), "TOKEN", if (it.isNull("local")) null else it.getBoolean("local"))
+    }
+}

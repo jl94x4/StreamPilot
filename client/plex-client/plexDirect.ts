@@ -9961,5 +9961,5 @@ export const handlePlexDirectRequest = async (url: string, options: RequestInit 
 if (typeof window !== 'undefined') {
     const hook = window as unknown as { __plexDirectRequest?: typeof handlePlexDirectRequest; __plexDirectInternals?: Record<string, unknown> };
     hook.__plexDirectRequest = handlePlexDirectRequest;
-    hook.__plexDirectInternals = { mapItem, metadata, readServer };
+    hook.__plexDirectInternals = { mapItem, metadata, readServer, pms, hubsFrom, readHeroConfig, enabledServers };
 }
