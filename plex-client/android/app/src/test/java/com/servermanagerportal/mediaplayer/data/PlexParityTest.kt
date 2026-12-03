@@ -148,6 +148,17 @@ class PlexParityTest {
         check("/livetv/sources differs from the JS client", Fixture.same(LiveTvService(PlexClient(f.state, f.transport), f.state).sources(), f.expected))
     }
 
+    @Test fun playlistList() {
+        val f = Fixture("pl_list")
+        check("/playlists differs from the JS client", Fixture.same(Playlists(PlexClient(f.state, f.transport), f.state).list(), f.expected))
+    }
+
+    @Test fun playlistItems() {
+        val f = Fixture("pl_items")
+        val key = java.net.URLDecoder.decode(f.route.substringAfterLast('/'), "UTF-8")
+        check("/playlists/{key} differs from the JS client", Fixture.same(Playlists(PlexClient(f.state, f.transport), f.state).playlist(key), f.expected))
+    }
+
     @Test fun liveTvGuide() {
         LiveTvService.clearCaches()
         val f = Fixture("ltv_guide")
