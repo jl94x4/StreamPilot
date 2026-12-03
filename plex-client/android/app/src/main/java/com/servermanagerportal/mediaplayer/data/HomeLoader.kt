@@ -27,6 +27,8 @@ class HeroRowCache {
 /** The full-pass steps that follow the pins (layer 5): thin Recently Added refill, hero cover art, because-you-watched. */
 interface HomeEnrichment {
     fun enrichThinRecentHubs(hubs: List<JSONObject>, sections: List<JSONObject>): List<JSONObject> = hubs
+    /** `stampHeroRows` fetching half: learn each collection's labels / order / library into the [HeroRowCache]. */
+    fun fillHeroCaches(hubs: List<JSONObject>) {}
     fun heroArt(hubs: List<JSONObject>): List<JSONObject> = hubs
     fun backgroundRows(pinHubs: List<JSONObject>, continueItems: List<JSONObject>, onDone: (List<JSONObject>) -> Unit) {}
 
@@ -223,7 +225,10 @@ class HomeLoader(
         val hydratedContinue = hubs.firstOrNull { HomeHubs.continueHub(it) }?.let { items(it) } ?: continueItems
         if (full) {
             try { hubs = enrichment.enrichThinRecentHubs(hubs, sections) } catch (_: Exception) { }
-            try { hubs = enrichment.heroArt(hubs) } catch (_: Exception) { }
+            try {
+                enrichment.fillHeroCaches(hubs)
+                hubs = enrichment.heroArt(applyHeroRowFlags(hubs))
+            } catch (_: Exception) { }
             if (hubs.any { HomeHubs.realPinnedHub(it) }) pinCache[server.id] = now() to hubs
             enrichment.backgroundRows(hubs, continueItems) { next -> pinCache[server.id] = now() to next }
         }

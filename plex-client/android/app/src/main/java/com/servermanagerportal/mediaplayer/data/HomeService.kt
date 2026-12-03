@@ -17,14 +17,14 @@ class HomeService(
     private val servers: List<PlexServer>,
     private val settings: HomeSettings = HomeSettings(),
     private val heroCache: HeroRowCache = HeroRowCache(),
-    private val enrichment: HomeEnrichment = HomeEnrichment.None,
+    private val enrichmentFor: (PlexServer) -> HomeEnrichment = { HomeEnrichment.None },
     private val now: () -> Long = System::currentTimeMillis,
     private val shuffler: (List<JSONObject>) -> List<JSONObject> = { it.shuffled() },
     /** `applyLibraryNavOrderToHubs`: rows follow the Settings library order. */
     private val navOrder: (hubs: List<JSONObject>, libraries: List<JSONObject>) -> List<JSONObject> =
         { hubs, libraries -> LibraryNavOrder.applyToHubs(hubs, libraries, settings.libraryNavOrder) },
     private val loadServer: (PlexServer, Boolean, Boolean) -> HomeResult? = { server, many, full ->
-        HomeLoader(client, server, many, settings, heroCache, enrichment, now, shuffler).load(full)
+        HomeLoader(client, server, many, settings, heroCache, enrichmentFor(server), now, shuffler).load(full)
     },
 ) {
     companion object {

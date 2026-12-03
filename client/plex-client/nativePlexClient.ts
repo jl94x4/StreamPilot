@@ -2,7 +2,7 @@
  * The Kotlin Plex client (`PlexClient` Capacitor plugin), used so far only to shadow-compare Home with this
  * file's JS client. Off unless localStorage `smpNativeHomeShadow` is '1'. Nothing the user sees changes.
  */
-type HomePayload = { hubs?: Array<{ identifier?: string; items?: Array<{ ratingKey?: string }> }>; libraries?: Array<{ key?: string }>; continueWatching?: Array<{ ratingKey?: string }>; partial?: boolean };
+type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; items?: Array<{ ratingKey?: string; heroArt?: string | null }> }>; libraries?: Array<{ key?: string }>; continueWatching?: Array<{ ratingKey?: string }>; partial?: boolean };
 
 type CapPlexClient = {
     home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
@@ -16,7 +16,7 @@ const summary = (home: HomePayload) => ({
     partial: !!home.partial,
     libraries: (home.libraries || []).map((row) => String(row.key)),
     continueWatching: (home.continueWatching || []).map((row) => String(row.ratingKey)),
-    hubs: (home.hubs || []).map((hub) => ({ id: String(hub.identifier), keys: (hub.items || []).map((item) => String(item.ratingKey)) })),
+    hubs: (home.hubs || []).map((hub) => ({ id: String(hub.identifier), keys: (hub.items || []).map((item) => String(item.ratingKey)), hero: !!hub.heroRow, art: (hub.items || []).filter((item) => item.heroArt).length })),
 });
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');
@@ -43,6 +43,8 @@ export const shadowCompareHome = async (
         for (const hub of a.hubs) {
             const other = b.hubs.find((row) => row.id === hub.id);
             if (other && !sameSet(hub.keys, other.keys)) diffs.push(`${hub.id} items js=${hub.keys.length} kotlin=${other.keys.length}`);
+            if (other && hub.hero !== other.hero) diffs.push(`${hub.id} heroRow js=${hub.hero} kotlin=${other.hero}`);
+            if (other && hub.art !== other.art) diffs.push(`${hub.id} heroArt js=${hub.art} kotlin=${other.art}`);
         }
         (window as unknown as { __nativeHomeShadow?: unknown }).__nativeHomeShadow = { at: Date.now(), ms: Date.now() - started, full: options.full, diffs, js: a, kotlin: b };
         console.info(`[native-home-shadow] ${options.full ? 'full' : 'fast'} ${Date.now() - started}ms ${diffs.length ? `DIFF ${diffs.join(' | ')}` : 'identical sets'}`);
