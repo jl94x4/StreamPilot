@@ -78,6 +78,7 @@ final class NativeEpisodeRail extends FrameLayout {
     private static final long HOLD_START_MS = 180;
     private static final long HOLD_STEP_MS = 55;
     private static final int AMBER = Color.rgb(247, 198, 0);
+    private static final int RING_WHITE = Color.rgb(245, 245, 245);
 
     private final Listener listener;
     private final NativeHomeImages images;
@@ -564,7 +565,7 @@ final class NativeEpisodeRail extends FrameLayout {
             setWillNotDraw(false);
             setClipChildren(false);
             ring.setStyle(Paint.Style.STROKE);
-            ring.setColor(AMBER);
+            ring.setColor(RING_WHITE);
             ring.setStrokeWidth(dp(RING));
 
             frame = new FrameLayout(context);
@@ -697,7 +698,7 @@ final class NativeEpisodeRail extends FrameLayout {
         }
 
         void show() {
-            paint.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : AMBER);
+            paint.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : RING_WHITE);
             paint.setStrokeWidth(dp(RING) * NativeHomeView.ringScale);
             inset = dp(RING / 2f) * NativeHomeView.ringScale;
             if (getVisibility() != VISIBLE) setVisibility(VISIBLE);

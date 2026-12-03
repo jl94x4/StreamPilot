@@ -83,6 +83,7 @@ final class NativeDetailRail extends FrameLayout {
     private static final long HOLD_START_MS = 180;
     private static final long HOLD_STEP_MS = 55;
     private static final int AMBER = Color.rgb(247, 198, 0);
+    private static final int RING_WHITE = Color.rgb(245, 245, 245);
 
     private final NativeEpisodeRail.Listener listener;
     private final NativeHomeImages images;
@@ -794,7 +795,7 @@ final class NativeDetailRail extends FrameLayout {
             super.dispatchDraw(canvas);
             if (!focusedLook) return;
             float scale = NativeHomeView.ringScale;
-            ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : AMBER);
+            ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : RING_WHITE);
             // The Home rows' visible ring: dp(3) centred on the poster edge with the outer half clipped, so ~1.5dp shows.
             // Page pixels (px) made this one thicker on search and title-page rails.
             float stroke = getResources().getDisplayMetrics().density * 1.5f * scale;

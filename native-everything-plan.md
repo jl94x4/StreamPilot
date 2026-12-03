@@ -254,3 +254,4 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.
 - 3 Dec 2026: `LibraryBrowse` Kotlin port of the library page route with unit tests; parity recording against a real library still to do, then `/item`.
 - 3 Dec 2026: library browse parity recorded from the emulator (`libpage`, `libletter`); Kotlin identical to JS. Note: `rec.sh` routes with `&` need `\&` (sed).
+- 3 Dec 2026: fixed native Browse / detail rail / episode rail focus ring: with the White accent (sent as an empty colour) they fell back to amber instead of the Home ring white. Checked on the emulator (white, thin).

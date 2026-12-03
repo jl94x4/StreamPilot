@@ -109,6 +109,7 @@ final class NativeBrowseGrid extends FrameLayout {
 
     private static final float FOCUS_SCALE = 1.042f;
     private static final int AMBER = Color.rgb(247, 198, 0);
+    private static final int RING_WHITE = Color.rgb(245, 245, 245);
 
     private final Listener listener;
     private final NativeHomeImages images;
@@ -1061,7 +1062,7 @@ final class NativeBrowseGrid extends FrameLayout {
             super.dispatchDraw(canvas);
             if (focusedLook) {
                 float scale = NativeHomeView.ringScale;
-                ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : AMBER);
+                ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : RING_WHITE);
                 // The same thickness as the Home rows' ring: theirs is dp(3) centred on the poster edge with the outer half
                 // clipped by the row, so about 1.5dp shows. Using the page-pixel scale here made it thicker on Browse.
                 float stroke = getResources().getDisplayMetrics().density * 1.5f * scale;
