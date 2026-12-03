@@ -89,7 +89,7 @@ State: ◐ (started 2 Dec; libraries, servers, item mapper and the first layers 
 
 **Not started:** provider enrichment from `metadata.provider.plex.tv`, `mapExtrasList`, `mapFirstCharacters`, `mapFilterFacet`, library filters / home / collections routes, the full `/item` route (children, extras, on-deck), search, person / studio / collection, watchlist, history, insights, writes (watched, rate, timeline, playlists, collections), Live TV, server discovery from plex.tv.
 
-7. ◐ Library browse (`LibraryBrowse` = `GET /libraries/{key}`): facets, inProgress / unwatched, hdr / duplicate, media filters, type pin and the A-Z letter jump (binary search, origin cache) ported; 9 unit tests, no recorded parity fixture yet.
+7. ◐ Library browse (`LibraryBrowse` = `GET /libraries/{key}`): facets, inProgress / unwatched, hdr / duplicate, media filters, type pin and the A-Z letter jump (binary search, origin cache) ported; 9 unit tests plus parity with real recordings (`libpage` filtered page, `libletter` A-Z jump on an 8.9k-title library): identical to the JS, same Plex requests.
 
 **Recorder tooling:** `window.__plexDirectRequest` and `__plexDirectInternals` (debug hook at the end of `plexDirect.ts`), `scripts/parity/{rec,recitem,rechubs,recfill}.sh`, `fixture.py` (masks hosts and ids, token is `TOKEN`). Fixtures hold real library titles: keep them out of any public push. Record only once Home has finished loading, or the JS global `mapServer` skews the result.
 
@@ -253,3 +253,4 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 2. 45 s `/home` cache and hero cache persistence, then make Kotlin the default Home source on a real device walk (phone and TV); write the 0.4 exporter / importer; then the next Phase 2 routes (library browse, `/item`).
 3. Library browse (`/libraries/{id}`, filters, A-Z) and the full `/item` route, since the TV Browse grid and Title page need them next.
 - 3 Dec 2026: `LibraryBrowse` Kotlin port of the library page route with unit tests; parity recording against a real library still to do, then `/item`.
+- 3 Dec 2026: library browse parity recorded from the emulator (`libpage`, `libletter`); Kotlin identical to JS. Note: `rec.sh` routes with `&` need `\&` (sed).

@@ -64,6 +64,19 @@ class PlexParityTest {
         check("Kotlin skipped requests the JS made", f.unasked().takeIf { it.isNotEmpty() }?.joinToString())
     }
 
+    private fun libraryParity(name: String) {
+        LibraryBrowse.clearCaches()
+        val f = Fixture(name)
+        val path = f.route.substringBefore('?')
+        val query = f.route.substringAfter('?', "").split('&').filter { it.isNotEmpty() }
+            .associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
+        val actual = LibraryBrowse(PlexClient(f.state, f.transport), f.state).browse(path.substringAfter("/libraries/"), query)
+        check("$name differs from the JS client", Fixture.same(actual, f.expected))
+    }
+
+    @Test fun libraryPage() = libraryParity("libpage")
+    @Test fun libraryLetterJump() = libraryParity("libletter")
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)
