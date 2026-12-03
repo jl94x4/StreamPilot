@@ -141,6 +141,29 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
+    /** {libraryKey, query: {start, size, sort, genre, ..., letter}, playOne?, playMany?} -> {json: "{title, type, total, offset, count, square, cards}"}: one window of a library's Browse grid as native cards (stage 1 of the native Library). */
+    @PluginMethod
+    fun libraryCards(call: PluginCall) {
+        Thread {
+            try {
+                val state = MirroredPlexState(CapacitorPrefs(context))
+                val transport = HttpUrlTransport()
+                val browse = com.servermanagerportal.mediaplayer.data.LibraryBrowse(PlexClient(state, transport), state)
+                val settings = NativeSettings(CapacitorPrefs(context))
+                val one = call.getString("playOne") ?: "{count} play"
+                val many = call.getString("playMany") ?: "{count} plays"
+                val screen = com.servermanagerportal.mediaplayer.data.LibraryScreen(browse::browse, settings::player,
+                    playCount = { n -> (if (n == 1) one else many).replace("{count}", n.toString()) })
+                val q = call.getObject("query") ?: JSObject()
+                val query = HashMap<String, String>()
+                for (k in q.keys()) query[k] = q.optString(k)
+                call.resolve(JSObject().put("json", screen.page(call.getString("libraryKey") ?: "", query).toString()))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "library failed")
+            }
+        }.start()
+    }
+
     /**
      * {path, method?, query?, body?, groups?: string[], searchExcluded?: string[]} -> {handled:true, json} when Kotlin
      * owns the route, {handled:false} when the caller should use its own client (route not ported, or its group is off).
