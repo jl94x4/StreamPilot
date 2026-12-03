@@ -10,7 +10,7 @@ import java.net.URLDecoder
  * server changes and discovery, settings, backdrop).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
- * livetv, writes, manage, play, account (me, saved servers, server status). `all` turns every group on.
+ * livetv, writes, manage, play, account (me, saved servers, server status), discovery (Portal find / service logos). `all` turns every group on.
  */
 class PlexRoutes(
     private val client: PlexClient,
@@ -25,7 +25,7 @@ class PlexRoutes(
     private val nativeSettings: NativeSettings? = null,
 ) {
     /** The two account-level tokens the services need (both empty when signed out). */
-    class PlexTokens(val session: () -> String, val owner: () -> String, val homeUser: () -> String = { "" })
+    class PlexTokens(val session: () -> String, val owner: () -> String, val homeUser: () -> String = { "" }, val portal: () -> String = { "" })
 
     private val items by lazy {
         ItemService(client, state, transport, { server -> listOf(tokens.owner(), tokens.session(), server.accessToken).filter { it.isNotEmpty() } },
@@ -36,9 +36,25 @@ class PlexRoutes(
     private val writes by lazy { PlexWrites(client, state, transport, sender, accountToken = tokens.session) }
     private val live by lazy { LiveTvService(client, state) }
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
+    private val portalClient by lazy { PortalClient(tokens.portal, tokens.session, transport) }
     private val account by lazy { AccountService(state, transport, tokens.session, tokens.owner, tokens.homeUser) }
 
     private val getCache = PlayerGetCache()
+
+    /**
+     * The Portal-backed discovery routes: external id to TMDB ids, and a title's service logos. Null when the Portal
+     * has no answer, so the web layer carries on with its own next source (the optional TMDB key).
+     */
+    private fun discovery(path: String, rawQuery: String): JSONObject? {
+        val route = path.removePrefix("/api/discovery/proxy/")
+        Regex("^find/([^/]+)$").matchEntire(route)?.let { m ->
+            val id = decode(m.groupValues[1]).trim()
+            if (id.isEmpty()) return JSONObject().put("movie_results", org.json.JSONArray()).put("tv_results", org.json.JSONArray()).put("person_results", org.json.JSONArray())
+            return portalClient.find(id, parseQuery(rawQuery).first["external_source"].orEmpty().trim())
+        }
+        Regex("^(movie|tv)/([0-9]+)$").matchEntire(route)?.let { m -> return portalClient.serviceLogos(m.groupValues[1], m.groupValues[2]) }
+        return null
+    }
 
     /** First value per name, and every value per name (`alt` repeats). */
     private fun parseQuery(raw: String): Pair<Map<String, String>, Map<String, List<String>>> {
@@ -66,6 +82,7 @@ class PlexRoutes(
 
     private fun handleUncached(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject): JSONObject? {
         val on = { g: String -> "all" in groups || g in groups }
+        if (on("discovery") && method.equals("GET", true) && path.startsWith("/api/discovery/proxy/")) return discovery(path, rawQuery)
         val prefix = "/api/media-player"
         if (!path.startsWith("$prefix/")) return null
         val rest = path.removePrefix(prefix)

@@ -93,5 +93,6 @@ class MirroredPlexState(private val store: KeyValueStore) : PlexState {
     fun ownerToken(): String = text(KEY_OWNER_TOKEN)
     fun authMode(): String = text(KEY_AUTH_MODE)
     fun homeUserId(): String = text(KEY_HOME_USER)
+    fun portalUrl(): String = text(KEY_PORTAL).trimEnd('/')
     fun signedIn(): Boolean = enabledServers().isNotEmpty() || sessionToken().isNotEmpty() || ownerToken().isNotEmpty()
 }
