@@ -92,6 +92,13 @@ class PlexParityTest {
     @Test fun itemRouteSeason() = itemRouteParity("itm_season")
     @Test fun itemRouteEpisode() = itemRouteParity("itm_episode")
 
+    @Test fun searchAcrossServers() {
+        val f = Fixture("srch")
+        val q = java.net.URLDecoder.decode(f.route.substringAfter("q=").substringBefore('&'), "UTF-8")
+        val actual = SearchService(PlexClient(f.state, f.transport), f.state).search(q)
+        check("/search differs from the JS client", Fixture.same(actual, f.expected))
+    }
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)

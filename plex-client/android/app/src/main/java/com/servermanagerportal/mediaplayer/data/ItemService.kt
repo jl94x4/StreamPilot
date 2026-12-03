@@ -27,6 +27,7 @@ class ItemService(
         private val providerRatings = ConcurrentHashMap<String, JSONObject?>()
         private val pool = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
         fun clearCaches() { owners.clear(); providerRatings.clear() }
+        fun remember(ratingKey: String, serverId: String) { if (ratingKey.isNotEmpty() && serverId.isNotEmpty()) owners[ratingKey] = serverId }
 
         fun isAllEpisodesSeason(row: JSONObject): Boolean {
             if (Js.str(row.opt("type")) != "season") return false
