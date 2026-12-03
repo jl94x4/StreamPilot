@@ -27,6 +27,22 @@ class ItemService(
         private val providerRatings = ConcurrentHashMap<String, JSONObject?>()
         private val pool = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
         fun clearCaches() { owners.clear(); providerRatings.clear() }
+
+        private fun formEncode(s: String) = URLEncoder.encode(s, "UTF-8").replace("*", "%2A")
+
+        fun withPlexQuery(url: String, token: String, clientId: String): String {
+            val host = try { java.net.URI(url).host?.lowercase() ?: "" } catch (_: Exception) { return url }
+            if (host != "plex.tv" && !host.endsWith(".plex.tv")) return url
+            val existing = PlexQuery.parse(url.substringAfter('?', ""))
+            val sb = StringBuilder(url)
+            var sep = if (url.contains('?')) "&" else "?"
+            for ((k, v) in PlexHeaders.build(clientId, token)) {
+                if (k.equals("accept", true) || existing.get(k) != null) continue
+                sb.append(sep).append(formEncode(k)).append('=').append(formEncode(v))
+                sep = "&"
+            }
+            return sb.toString()
+        }
         fun remember(ratingKey: String, serverId: String) { if (ratingKey.isNotEmpty() && serverId.isNotEmpty()) owners[ratingKey] = serverId }
 
         fun isAllEpisodesSeason(row: JSONObject): Boolean {
@@ -93,21 +109,7 @@ class ItemService(
     } catch (_: Exception) { null }
 
     /** `withPlexQuery`: plex.tv hosts also want the client headers as query parameters. */
-    fun withPlexQuery(url: String, token: String): String {
-        val host = try { java.net.URI(url).host?.lowercase() ?: "" } catch (_: Exception) { return url }
-        if (host != "plex.tv" && !host.endsWith(".plex.tv")) return url
-        val existing = PlexQuery.parse(url.substringAfter('?', ""))
-        val sb = StringBuilder(url)
-        var sep = if (url.contains('?')) "&" else "?"
-        for ((k, v) in PlexHeaders.build(state.clientId(), token)) {
-            if (k.equals("accept", true) || existing.get(k) != null) continue
-            sb.append(sep).append(formEncode(k)).append('=').append(formEncode(v))
-            sep = "&"
-        }
-        return sb.toString()
-    }
-
-    private fun formEncode(s: String) = URLEncoder.encode(s, "UTF-8").replace("*", "%2A")
+    fun withPlexQuery(url: String, token: String): String = withPlexQuery(url, token, state.clientId())
 
     fun metadata(ratingKey: String, server: PlexServer): JSONObject {
         val data = client.pms("/library/metadata/${enc(ratingKey)}?includeGuids=1&includeImages=1&includeMarkers=1&includeChapters=1&includeOnDeck=1&includeUserState=1&includeBandwidths=1", server)

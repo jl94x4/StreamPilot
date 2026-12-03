@@ -124,6 +124,24 @@ class PlexParityTest {
         check("/person differs from the JS client", Fixture.same(actual, f.expected))
     }
 
+    private fun activity(f: Fixture) = ActivityPages(PlexClient(f.state, f.transport), f.state, f.transport, accountToken = { "TOKEN" })
+
+    @Test fun watchHistory() {
+        val f = Fixture("act_hist")
+        check("/history differs from the JS client", Fixture.same(activity(f).history(), f.expected))
+    }
+
+    @Test fun insightsQuick() {
+        val f = Fixture("act_ins")
+        check("/insights differs from the JS client", Fixture.same(activity(f).insights(quick = true), f.expected))
+    }
+
+    @Test fun watchlist() {
+        ActivityPages.clearCaches()
+        val f = Fixture("act_wl")
+        check("/watchlist differs from the JS client", Fixture.same(activity(f).watchlist(), f.expected))
+    }
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)

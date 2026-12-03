@@ -40,9 +40,10 @@ class Fixture(name: String) {
 
     /** plex.tv URLs carry the device's client headers as query, so match them on the path alone. */
     private fun providerMatch(url: String): String? {
-        if (!url.startsWith("https://metadata.provider.plex.tv/")) return null
+        val host = url.substringAfter("https://", "").substringBefore('/')
+        if (!host.endsWith(".plex.tv") && host != "plex.tv") return null
         val path = url.substringBefore('?')
-        return recorded.entries.firstOrNull { it.key.startsWith("https://metadata.provider.plex.tv/") && it.key.substringBefore('?') == path }?.value
+        return recorded.entries.firstOrNull { it.key.substringBefore('?') == path }?.value
     }
 
     companion object {
