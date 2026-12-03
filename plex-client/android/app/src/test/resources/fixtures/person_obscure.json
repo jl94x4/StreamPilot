@@ -1,0 +1,346 @@
+{
+ "route": "/api/media-player/person/2210174?name=JoeBuz",
+ "at": 1796318628415,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/sections?X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":8,\"allowSync\":false,\"title1\":\"Plex Library\",\"Directory\":[{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"6\",\"type\":\"movie\",\"title\":\"Movies\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":1,\"uuid\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"updatedAt\":1796268112,\"createdAt\":1667523137,\"scannedAt\":1795380565,\"content\":true,\"directory\":true,\"contentChangedAt\":117589435,\"hidden\":0,\"Location\":[{\"id\":39,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kmovies\"},{\"id\":25,\"path\":\"/var/lib/plexmediaserver/Library/secret/Standup\"},{\"id\":24,\"path\":\"/var/lib/plexmediaserver/Library/secret/ChristmasMovies\"},{\"id\":6,\"path\":\"/var/lib/plexmediaserver/Library/secret/Movies\"},{\"id\":54,\"path\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies\"},{\"id\":56,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kkids\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"3\",\"type\":\"movie\",\"title\":\"Movies - Misc\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"uuid\":\"b16f7abd-d27e-4d66-a37d-f17dcaa3fa58\",\"updatedAt\":1796317655,\"createdAt\":1667512622,\"scannedAt\":1795381108,\"content\":true,\"directory\":true,\"contentChangedAt\":117622935,\"hidden\":0,\"Location\":[{\"id\":11,\"path\":\"/var/lib/plexmediaserver/Library/secret/DocumentariesOld\"},{\"id\":3,\"path\":\"/var/lib/plexmediaserver/Library/secret/Documentaries\"},{\"id\":52,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kmisc\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"9\",\"type\":\"show\",\"title\":\"TV Shows\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"updatedAt\":1796307716,\"createdAt\":1667675460,\"scannedAt\":1795380449,\"content\":true,\"directory\":true,\"contentChangedAt\":117613203,\"hidden\":0,\"Location\":[{\"id\":45,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktvshows\"},{\"id\":9,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVShows\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"5\",\"type\":\"show\",\"title\":\"TV Shows - Kids\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"ac260491-d017-4d63-9228-5ada1e4b8413\",\"updatedAt\":1796220580,\"createdAt\":1667518538,\"scannedAt\":1792626106,\"content\":true,\"directory\":true,\"contentChangedAt\":117529210,\"hidden\":0,\"Location\":[{\"id\":5,\"path\":\"/var/lib/plexmediaserver/Library/secret/KidsTVShows\"},{\"id\":59,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kkidstv\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"10\",\"type\":\"show\",\"title\":\"TV Shows - Reality\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"b4f57491-e903-4997-8910-867df2b1cbc0\",\"updatedAt\":1796305785,\"createdAt\":1667947351,\"scannedAt\":1795392985,\"content\":true,\"directory\":true,\"contentChangedAt\":117610999,\"hidden\":0,\"Location\":[{\"id\":44,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktv\"},{\"id\":23,\"path\":\"/var/lib/plexmediaserver/Library/secret/YT/video\"},{\"id\":10,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs\"},{\"id\":58,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/Celebrity Big Brother (2024) (2024)\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"21\",\"type\":\"show\",\"title\":\"TV Shows - Sports\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"876501bd-6907-4fd5-93ef-4a65365f13e9\",\"updatedAt\":1796281130,\"createdAt\":1715935747,\"scannedAt\":1792273218,\"content\":true,\"directory\":true,\"contentChangedAt\":117599311,\"hidden\":0,\"Location\":[{\"id\":38,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktvsports\"},{\"id\":37,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVSports\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"15\",\"type\":\"show\",\"title\":\"TV Shows - zAnime\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"uuid\":\"a312362b-d89e-4412-9317-5e625f5d6924\",\"updatedAt\":1794431938,\"createdAt\":1676738345,\"scannedAt\":1792273259,\"content\":true,\"directory\":true,\"contentChangedAt\":115335483,\"hidden\":0,\"Location\":[{\"id\":57,\"path\":\"/var/lib/plexmediaserver/Library/secret/Anime\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"24\",\"type\":\"artist\",\"title\":\"Music\",\"agent\":\"tv.plex.agents.music\",\"scanner\":\"Plex Music\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":3,\"uuid\":\"5386261c-61f4-409c-a629-436648d6c3b3\",\"updatedAt\":1792263351,\"createdAt\":1721520955,\"scannedAt\":1792263293,\"content\":true,\"directory\":true,\"contentChangedAt\":112836691,\"hidden\":0,\"Location\":[{\"id\":47,\"path\":\"/music\"}]}]}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections?X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":3,\"allowSync\":false,\"title1\":\"Plex Library\",\"Directory\":[{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"2\",\"type\":\"movie\",\"title\":\"🎬 Movies 🍿\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"uuid\":\"4e203dca-f188-4300-bf1a-7c532cfa4dac\",\"updatedAt\":1796282683,\"createdAt\":1678395850,\"scannedAt\":1796282636,\"content\":true,\"directory\":true,\"contentChangedAt\":140527652862282,\"hidden\":0,\"Location\":[{\"id\":2,\"path\":\"/merge/MOVIES\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"3\",\"type\":\"show\",\"title\":\"⛩️ Anime 🌸\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"uuid\":\"743d8dfc-7727-4892-9444-a49106c03a45\",\"updatedAt\":1796314380,\"createdAt\":1678469083,\"scannedAt\":1796282627,\"content\":true,\"directory\":true,\"contentChangedAt\":140527652933250,\"hidden\":0,\"Location\":[{\"id\":3,\"path\":\"/merge/Anime\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"1\",\"type\":\"show\",\"title\":\"📽️ TV Shows 📺\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"uuid\":\"2dbcf2e1-5dec-411e-8c12-8b75a35fe48f\",\"updatedAt\":1796316013,\"createdAt\":1678391919,\"scannedAt\":1796286021,\"content\":true,\"directory\":true,\"contentChangedAt\":140527652933852,\"hidden\":0,\"Location\":[{\"id\":1,\"path\":\"/merge/TV SHOWS\"}]}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/6/all?type=1&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"totalSize\":1,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":6,\"librarySectionTitle\":\"Movies\",\"librarySectionUUID\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"Movies\",\"title2\":\"All Movies\",\"viewGroup\":\"movie\",\"viewMode\":65592,\"Metadata\":[{\"ratingKey\":\"846228\",\"key\":\"/library/metadata/846228\",\"guid\":\"plex://movie/6a06abd0f2f8be0d708d19b8\",\"slug\":\"a-sweet-christmas-anniversary-2026\",\"editionTitle\":\"1080P\",\"studio\":\"Candy Rock Entertainment\",\"type\":\"movie\",\"title\":\"A Sweet Christmas Anniversary\",\"titleSort\":\"Sweet Christmas Anniversary\",\"summary\":\"In the third Home Sweet Christmas story, Sophie and Sam travel to festive Budapest to celebrate their first anniversary, but their romantic getaway soon turns into a mystery when a charismatic hotelier pulls them into a world of surprises.\",\"audienceRating\":7.4,\"year\":2026,\"thumb\":\"/library/metadata/846228/thumb/1796240897\",\"art\":\"/library/metadata/846228/art/1796240897\",\"duration\":5094208,\"originallyAvailableAt\":\"2026-11-24\",\"addedAt\":1796235015,\"updatedAt\":1796240897,\"audienceRatingImage\":\"imdb://image.rating\",\"Media\":[{\"id\":1188768,\"duration\":5094208,\"bitrate\":7727,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":2,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1193535,\"key\":\"/library/parts/1193535/1796234712/file.mkv\",\"duration\":5094208,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/A Sweet Christmas Anniversary (2026)/A Sweet Christmas Anniversary (2026) - WEBDL-1080p - h264 EAC3 - norbit.mkv\",\"size\":4920259428,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"A Sweet Christmas Anniversary\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/846228/thumb/1796240897\"},{\"alt\":\"A Sweet Christmas Anniversary\",\"type\":\"background\",\"url\":\"/library/metadata/846228/art/1796240897\"},{\"alt\":\"A Sweet Christmas Anniversary\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/846228/clearLogo/1796240897\"},{\"alt\":\"A Sweet Christmas Anniversary\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/846228/squareArt/1796240897\"}],\"UltraBlurColors\":{\"topLeft\":\"4b1f0a\",\"topRight\":\"864d21\",\"bottomRight\":\"aa2012\",\"bottomLeft\":\"a2311f\"},\"Genre\":[{\"tag\":\"Romance\"},{\"tag\":\"Comedy\"}],\"Country\":[{\"tag\":\"United States of America\"},{\"tag\":\"Hungary\"}],\"Director\":[{\"tag\":\"Paula Elle\"}],\"Writer\":[{\"tag\":\"Robin Dunne\"},{\"tag\":\"Arcade Riley\"}],\"Role\":[{\"tag\":\"Candace Cameron Bure\"},{\"tag\":\"Cameron Mathison\"},{\"tag\":\"JoeBuz\"}]}]}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/1/all?type=2&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":1,\"librarySectionTitle\":\"📽️ TV Shows 📺\",\"librarySectionUUID\":\"2dbcf2e1-5dec-411e-8c12-8b75a35fe48f\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"📽️ TV Shows 📺\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/3/all?type=1&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":3,\"librarySectionTitle\":\"Movies - Misc\",\"librarySectionUUID\":\"b16f7abd-d27e-4d66-a37d-f17dcaa3fa58\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"Movies - Misc\",\"title2\":\"All Movies - Misc\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/5/all?type=2&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":5,\"librarySectionTitle\":\"TV Shows - Kids\",\"librarySectionUUID\":\"ac260491-d017-4d63-9228-5ada1e4b8413\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Kids\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/15/all?type=2&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":15,\"librarySectionTitle\":\"TV Shows - zAnime\",\"librarySectionUUID\":\"a312362b-d89e-4412-9317-5e625f5d6924\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - zAnime\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/9/all?type=2&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/10/all?type=2&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":10,\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionUUID\":\"b4f57491-e903-4997-8910-867df2b1cbc0\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Reality\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/21/all?type=2&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":21,\"librarySectionTitle\":\"TV Shows - Sports\",\"librarySectionUUID\":\"876501bd-6907-4fd5-93ef-4a65365f13e9\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Sports\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/5/all?type=2&actor=JoeBuz&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":5,\"librarySectionTitle\":\"TV Shows - Kids\",\"librarySectionUUID\":\"ac260491-d017-4d63-9228-5ada1e4b8413\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Kids\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/15/all?type=2&actor=JoeBuz&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":15,\"librarySectionTitle\":\"TV Shows - zAnime\",\"librarySectionUUID\":\"a312362b-d89e-4412-9317-5e625f5d6924\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - zAnime\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/3/all?type=1&actor=JoeBuz&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":3,\"librarySectionTitle\":\"Movies - Misc\",\"librarySectionUUID\":\"b16f7abd-d27e-4d66-a37d-f17dcaa3fa58\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"Movies - Misc\",\"title2\":\"All Movies - Misc\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/10/all?type=2&actor=JoeBuz&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":10,\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionUUID\":\"b4f57491-e903-4997-8910-867df2b1cbc0\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Reality\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/21/all?type=2&actor=JoeBuz&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":21,\"librarySectionTitle\":\"TV Shows - Sports\",\"librarySectionUUID\":\"876501bd-6907-4fd5-93ef-4a65365f13e9\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Sports\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/9/all?type=2&actor=JoeBuz&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/1/all?type=2&actor=JoeBuz&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":1,\"librarySectionTitle\":\"📽️ TV Shows 📺\",\"librarySectionUUID\":\"2dbcf2e1-5dec-411e-8c12-8b75a35fe48f\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"📽️ TV Shows 📺\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/2/all?type=1&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":2,\"librarySectionTitle\":\"🎬 Movies 🍿\",\"librarySectionUUID\":\"4e203dca-f188-4300-bf1a-7c532cfa4dac\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"🎬 Movies 🍿\",\"title2\":\"All 🎬 Movies 🍿\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/3/all?type=2&actor=2210174&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":3,\"librarySectionTitle\":\"⛩️ Anime 🌸\",\"librarySectionUUID\":\"743d8dfc-7727-4892-9444-a49106c03a45\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"⛩️ Anime 🌸\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/2/all?type=1&actor=JoeBuz&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":2,\"librarySectionTitle\":\"🎬 Movies 🍿\",\"librarySectionUUID\":\"4e203dca-f188-4300-bf1a-7c532cfa4dac\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"🎬 Movies 🍿\",\"title2\":\"All 🎬 Movies 🍿\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/3/all?type=2&actor=JoeBuz&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":3,\"librarySectionTitle\":\"⛩️ Anime 🌸\",\"librarySectionUUID\":\"743d8dfc-7727-4892-9444-a49106c03a45\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"⛩️ Anime 🌸\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/people/2210174?X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"identifier\":\"com.plexapp.plugins.library\",\"Directory\":[{\"id\":2210174,\"filter\":\"actor=2210174\",\"tag\":\"JoeBuz\",\"tagType\":6,\"tagKey\":\"5e559d9b2676f0003d87754f\"}]}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/people/2210174?X-Plex-Token=TOKEN",
+   "status": 404,
+   "body": "<html><head><title>Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+  },
+  {
+   "url": "https://discover.provider.plex.tv/library/search?query=JoeBuz&limit=8&searchTypes=people&includeMetadata=1&X-Plex-Token=TOKEN&X-Plex-Product=StreamPilot&X-Plex-Version=1.0.0&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Platform-Version=14&X-Plex-Device=Android+TV&X-Plex-Device-Name=StreamPilot&X-Plex-Provides=player%2Ccontroller&X-Plex-Client-Profile-Extra=add-direct-play-profile%28type%3DvideoProfile%26container%3D*%26protocol%3Dhttp%26videoCodec%3D*%26audioCodec%3D*%26subtitleCodec%3Dsrt%2Cass%2Cssa%2Cpgs%2Cvobsub%2Cdvbsub%2Cmov_text%2Ceia_608%2Cwebvtt%2Ctx3g%2Csubrip%29%2Badd-direct-play-profile%28type%3DsubtitleProfile%26container%3D*%26codec%3Dpgs%2Cvobsub%2Csrt%2Cass%2Cssa%2Cdvbsub%2Cwebvtt%2Cmov_text%2Ctx3g%29%2Badd-transcode-target%28type%3DvideoProfile%26context%3Dstreaming%26protocol%3Dhls%26container%3Dmpegts%26videoCodec%3Dh264%2Chevc%26audioCodec%3Daac%2Cac3%2Ceac3%26subtitleCodec%3Dsrt%2Cass%2Cssa%2Cwebvtt%29",
+   "status": 400,
+   "body": "{\"Error\":{\"error\":\"Bad Request\",\"message\":\"Missing required param searchProviders!\",\"statusCode\":400}}"
+  },
+  {
+   "url": "https://www.wikidata.org/w/api.php?action=wbsearchentities&search=JoeBuz&language=en&uselang=en&type=item&limit=8&format=json&origin=*",
+   "status": 200,
+   "body": "{\"searchinfo\":{\"search\":\"JoeBuz\"},\"search\":[],\"success\":1}"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=JoeBuz&format=json&origin=*&srlimit=8",
+   "status": 200,
+   "body": "{\"batchcomplete\":\"\",\"continue\":{\"sroffset\":8,\"continue\":\"-||\"},\"query\":{\"searchinfo\":{\"totalhits\":232},\"search\":[{\"ns\":0,\"title\":\"The Entertainment System Is Down\",\"pageid\":76908748,\"size\":10945,\"wordcount\":827,\"snippet\":\"Kamwendo Sanna Sundqvist Elle Piper Tea Stj\\u00e4rne Benjamin Ingrosso Julie Delpy <span class=\\\"searchmatch\\\">Joe</span> <span class=\\\"searchmatch\\\">Buz</span> The Entertainment System Is Down was announced by director Ruben \\u00d6stlund\",\"timestamp\":\"2026-12-02T03:36:30Z\"},{\"ns\":0,\"title\":\"Buz Kohan\",\"pageid\":25614734,\"size\":5873,\"wordcount\":540,\"snippet\":\"Alan &quot;<span class=\\\"searchmatch\\\">Buz</span>&quot; Kohan (born August 9, 1933) is an American television writer, producer and composer. Kohan was born to a Jewish family in the Bronx, New York\",\"timestamp\":\"2026-04-26T00:47:19Z\"},{\"ns\":0,\"title\":\"Buzz Lightyear\",\"pageid\":284331,\"size\":87048,\"wordcount\":10195,\"snippet\":\"outdated idea and decided to change Tinny to an action figure, similar to G.I. <span class=\\\"searchmatch\\\">Joe</span>. He said, &quot;we started to analyze what a little boy would get these days that\",\"timestamp\":\"2026-12-03T08:16:54Z\"},{\"ns\":0,\"title\":\"Joe Flaherty\",\"pageid\":975719,\"size\":36872,\"wordcount\":2344,\"snippet\":\"where he started his comedy career in 1969 with the Second City Theater as <span class=\\\"searchmatch\\\">Joe</span> O&#039;Flaherty and would work with future stars such as John Belushi and Harold\",\"timestamp\":\"2026-12-01T19:53:30Z\"},{\"ns\":0,\"title\":\"John Candy\",\"pageid\":90239,\"size\":58724,\"wordcount\":4433,\"snippet\":\"(1980\\u20131989) <span class=\\\"searchmatch\\\">Buz</span> Kohan (1980) Jerry Juhl, Chris Langham and David Odell (1981) Jeffrey Barron, Dick Blasucci, John Candy, Chris Cluess, Bob Dolman, <span class=\\\"searchmatch\\\">Joe</span> Flaherty\",\"timestamp\":\"2026-11-29T04:26:51Z\"},{\"ns\":0,\"title\":\"Catherine O'Hara\",\"pageid\":436753,\"size\":83196,\"wordcount\":5077,\"snippet\":\"Negative, which also starred her SCTV co-stars John Candy, Eugene Levy, and <span class=\\\"searchmatch\\\">Joe</span> Flaherty. Throughout the 1980s and 1990s, O&#039;Hara appeared in many supporting\",\"timestamp\":\"2026-11-25T14:03:45Z\"},{\"ns\":0,\"title\":\"Martin Short\",\"pageid\":315149,\"size\":70643,\"wordcount\":6232,\"snippet\":\"Hamilton, Ontario, and has a cast that includes Eugene Levy, Andrea Martin, <span class=\\\"searchmatch\\\">Joe</span> Flaherty, and Fred Willard. The special aired on CBC Television on April\",\"timestamp\":\"2026-11-25T19:05:31Z\"},{\"ns\":0,\"title\":\"Route 66 (TV series)\",\"pageid\":1828418,\"size\":37133,\"wordcount\":3996,\"snippet\":\"circumstances beyond his control. He is originally joined on his travels by <span class=\\\"searchmatch\\\">Buz</span> Murdock (played by George Maharis), a friend and former employee of his father&#039;s\",\"timestamp\":\"2026-11-30T04:04:54Z\"}]}}"
+  }
+ ],
+ "result": {
+  "person": {
+   "id": "2210174",
+   "name": "JoeBuz",
+   "thumb": null
+  },
+  "items": [
+   {
+    "ratingKey": "846228",
+    "title": "A Sweet Christmas Anniversary",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2026,
+    "summary": "In the third Home Sweet Christmas story, Sophie and Sam travel to festive Budapest to celebrate their first anniversary, but their romantic getaway soon turns into a mystery when a charismatic hotelier pulls them into a world of surprises.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846228%2Fthumb%2F1796240897&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846228%2Fart%2F1796240897&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846228%2Fart%2F1796240897&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846228%2FsquareArt%2F1796240897&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/846228/clearLogo/1796240897?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/846228/thumb/1796240897",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5094208,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": null,
+    "audienceRating": 7.4,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2026-11-24",
+    "genres": [
+     "Romance",
+     "Comedy"
+    ],
+    "countries": [
+     "United States of America",
+     "Hungary"
+    ],
+    "addedAt": 1796235015000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/6a06abd0f2f8be0d708d19b8",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "Candy Rock Entertainment",
+    "networkLabels": [],
+    "studioLabels": [
+     "Candy Rock Entertainment"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Paula Elle"
+    ],
+    "writers": [
+     "Robin Dunne",
+     "Arcade Riley"
+    ],
+    "directorPeople": [
+     {
+      "id": "Paula Elle",
+      "name": "Paula Elle",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Robin Dunne",
+      "name": "Robin Dunne",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Arcade Riley",
+      "name": "Arcade Riley",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Candace Cameron Bure",
+      "name": "Candace Cameron Bure",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Cameron Mathison",
+      "name": "Cameron Mathison",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "JoeBuz",
+      "name": "JoeBuz",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1188768",
+      "container": "mkv",
+      "bitrate": 7727,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 2,
+      "durationMs": 5094208,
+      "parts": [
+       {
+        "id": "1193535",
+        "fileName": "A Sweet Christmas Anniversary (2026) - WEBDL-1080p - h264 EAC3 - norbit.mkv",
+        "size": 4920259428,
+        "container": "mkv",
+        "durationMs": 5094208,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1188768",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 7727,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   }
+  ],
+  "profile": null
+ },
+ "error": null
+}

@@ -6,8 +6,7 @@ import java.net.URLDecoder
 /**
  * Maps media-player API requests onto the Kotlin services, so the web layer (while it exists) and later the native
  * screens read the same answers. [handle] returns null for a route the Kotlin side does not own (the caller then falls
- * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (person profile,
- * server changes and discovery, settings, backdrop).
+ * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (server changes and discovery, settings, backdrop).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
  * livetv, writes, manage, play, account (me, saved servers, server status), discovery (Portal find / service logos). `all` turns every group on.
@@ -36,6 +35,7 @@ class PlexRoutes(
     private val writes by lazy { PlexWrites(client, state, transport, sender, accountToken = tokens.session) }
     private val live by lazy { LiveTvService(client, state) }
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
+    private val people by lazy { PersonProfiles(transport, state::clientId, tokens.session) }
     private val portalClient by lazy { PortalClient(tokens.portal, tokens.session, transport) }
     private val account by lazy { AccountService(state, transport, tokens.session, tokens.owner, tokens.homeUser) }
 
@@ -134,6 +134,7 @@ class PlexRoutes(
         if (on("pages") && get && seg.size == 2) when (seg[0]) {
             "studio" -> return LibraryPages(client, state).studio(key(1), q, multi["alt"] ?: emptyList())
             "collection" -> return LibraryPages(client, state).collection(key(1), q)
+            "person" -> return LibraryPages(client, state, profileFor = people::discoverPerson).person(key(1), q)
         }
         if (on("activity") && get) when (rest) {
             "/history" -> return activity.history()
