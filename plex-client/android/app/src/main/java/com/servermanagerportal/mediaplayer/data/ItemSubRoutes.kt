@@ -9,7 +9,7 @@ import java.util.Locale
 
 /**
  * The read-only `/item/{key}/...` routes of plexDirect.ts: cast, popular tracks, radio, voice activity, subtitle search
- * and "more" (extras, related rails, on deck). Artist facts (MusicBrainz) and the subtitle download are not here.
+ * and "more" (extras, related rails, on deck), plus artist facts (Plex tags and MusicBrainz) and the subtitle download.
  */
 class ItemSubRoutes(
     private val client: PlexClient,
@@ -18,7 +18,16 @@ class ItemSubRoutes(
     private val shuffler: (List<JSONObject>) -> List<JSONObject> = { it.shuffled() },
     /** Raw bytes of a part's voice-activity index (the JS client's binary probe); null when unavailable. */
     private val probe: (url: String) -> ByteArray? = { null },
+    /** MusicBrainz is fetched through this (plain GET, JSON). */
+    private val transport: PlexTransport = PlexTransport { _, _, _ -> null },
+    private val sender: PlexSender = HttpUrlSender(),
+    private val sleep: (Long) -> Unit = { Thread.sleep(it) },
 ) {
+    companion object {
+        private val artistFacts = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+        fun clearCaches() = artistFacts.clear()
+    }
+
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
     private fun pms(path: String, server: PlexServer, timeoutMs: Int = 8000): JSONObject? =
         try { client.pms(path, server, timeoutMs) } catch (_: Exception) { null }
@@ -291,5 +300,74 @@ class ItemSubRoutes(
         if (kind == "show" || kind == "season") onDeck = items.resolvePlayableEpisode(key, server, kind)
         if (core != null && (kind == "show" || kind == "movie")) related.addAll(genreHubs(core, kind, key, related.toList(), many, server))
         return JSONObject().put("extras", JSONArray(extras)).put("related", JSONArray(related)).put("onDeck", nul(onDeck))
+    }
+
+    // ---- artist facts ----
+
+    private fun musicBrainzArtist(mbid: String): JSONObject? {
+        val url = "https://musicbrainz.org/ws/2/artist/${enc(mbid)}?fmt=json"
+        for (attempt in 0 until 2) {
+            try {
+                return transport.get(url, mapOf("Accept" to "application/json", "User-Agent" to "StreamPilot"), 10000)?.let { JSONObject(it) }
+            } catch (e: PlexHttpException) {
+                if (e.status != 503) return null
+            } catch (_: Exception) { return null }
+            sleep(1200)
+        }
+        return null
+    }
+
+    fun artistFacts(key: String, serverId: String?): JSONObject {
+        val server = items.resolveServer(serverId, key)
+        val cacheKey = "${server?.id ?: ""}|$key"
+        artistFacts[cacheKey]?.let { return it }
+        val m = if (server != null) PlexClient.asList(PlexClient.containerOf(pms("/library/metadata/${enc(key)}?includeGuids=1", server)).opt("Metadata")).firstOrNull() else null
+        if (m == null || PlexItemMapper(server!!).normalizeItemType(m) != "artist") return JSONObject()
+        fun tags(v: Any?) = JSONArray(PlexClient.asList(v).map { s(it.opt("tag")).trim() }.filter { it.isNotEmpty() }.take(4))
+        val facts = JSONObject().put("styles", tags(m.opt("Style"))).put("moods", tags(m.opt("Mood")))
+        val mbid = PlexClient.asList(m.opt("Guid")).map { s(it.opt("id")) }.firstOrNull { it.startsWith("mbid://") }?.substring(7) ?: ""
+        val mb = if (mbid.isNotEmpty()) musicBrainzArtist(mbid) else null
+        if (mb != null) {
+            val kind = s(mb.opt("type"))
+            val span = mb.optJSONObject("life-span") ?: JSONObject()
+            facts.put("kind", if (kind == "Person") "person" else if (kind == "Group" || kind == "Orchestra" || kind == "Choir") "group" else "")
+            if (Js.truthy(span.opt("begin"))) facts.put("begin", s(span.opt("begin")))
+            if (Js.truthy(span.opt("end"))) facts.put("end", s(span.opt("end")))
+            val area = (Js.first(mb.opt("begin-area"), mb.opt("area")) as? JSONObject)
+            if (area != null && Js.truthy(area.opt("name"))) facts.put("beginArea", s(area.opt("name")))
+        }
+        artistFacts[cacheKey] = facts
+        return facts
+    }
+
+    // ---- subtitle download ----
+
+    private fun externalSubtitleStreams(key: String, server: PlexServer): List<JSONObject> {
+        val m = PlexClient.asList(PlexClient.containerOf(pms("/library/metadata/${enc(key)}", server, 12000)).opt("Metadata")).firstOrNull() ?: JSONObject()
+        return PlexClient.asList(m.opt("Media")).flatMap { PlexClient.asList(it.opt("Part")) }.flatMap { PlexClient.asList(it.opt("Stream")) }
+            .filter { Js.number(it.opt("streamType")) == 3.0 && Regex("^/library/streams/").containsMatchIn(s(it.opt("key"))) }
+    }
+
+    /** `POST /item/{key}/subtitles/download`: have Plex fetch an OpenSubtitles hit, then return the new sidecar's URL. */
+    fun downloadSubtitle(key: String, serverId: String?, downloadKey: String): JSONObject {
+        val server = items.resolveServer(serverId, key)
+        if (server == null || key.isEmpty() || downloadKey.isEmpty()) throw PlexHttpException(0, "Subtitle not available.")
+        val base = if (server.uri.endsWith("/")) server.uri else "${server.uri}/"
+        val before = externalSubtitleStreams(key, server).map { s(it.opt("id")) }.toSet()
+        val put = PlexQuery().apply { set("key", downloadKey); set("X-Plex-Token", server.accessToken) }
+        sender.send("PUT", "${base.trimEnd('/')}/library/metadata/${enc(key)}/subtitles?$put", PlexHeaders.build(state.clientId(), server.accessToken), 20000)
+        HomeLoader.clearCaches()
+        for (attempt in 0 until 8) {
+            val added = externalSubtitleStreams(key, server).filter { s(it.opt("id")) !in before }
+                .sortedByDescending { Js.number(Js.first(it.opt("id")) ?: 0).let { n -> if (n.isNaN()) 0.0 else n } }.firstOrNull()
+            if (added != null) {
+                val rooted = s(added.opt("key")).let { if (it.startsWith("/")) it else "/$it" }
+                val query = PlexQuery.parse(rooted.substringAfter('?', "")).apply { set("X-Plex-Token", server.accessToken) }
+                return JSONObject().put("url", "${base.trimEnd('/')}${rooted.substringBefore('?')}?$query")
+                    .put("codec", if (Js.truthy(added.opt("codec"))) s(added.opt("codec")) else JSONObject.NULL)
+            }
+            sleep(1000)
+        }
+        throw PlexHttpException(0, "Plex did not add the subtitle.")
     }
 }

@@ -71,3 +71,61 @@ class ManageServiceTest {
         }
     }
 }
+
+/** Artist facts and the subtitle download, against the JS client's recorded requests. */
+class ItemSubRoutesExtrasTest {
+    @Test fun artistFactsMatchTheJsClient() {
+        ItemSubRoutes.clearCaches()
+        ItemService.clearCaches()
+        val f = Fixture("af_artist")
+        val items = ItemService(PlexClient(f.state, f.transport), f.state, f.transport, { emptyList() })
+        val key = f.route.substringBefore('?').substringBeforeLast('/').substringAfterLast('/')
+        val actual = ItemSubRoutes(PlexClient(f.state, f.transport), f.state, items, transport = f.transport).artistFacts(key, f.route.substringAfter("server="))
+        assertNull(Fixture.same(actual, f.expected))
+    }
+
+    @Test fun artistFactsRetryAfter503AndGiveUpOtherwise() {
+        val f = Fixture("af_artist")
+        val pms = f.transport
+        var calls = 0
+        val sleeps = mutableListOf<Long>()
+        val flaky = PlexTransport { url, h, t -> if (url.contains("musicbrainz")) { calls++; throw PlexHttpException(503, "busy") } else pms.get(url, h, t) }
+        ItemSubRoutes.clearCaches(); ItemService.clearCaches()
+        val items = ItemService(PlexClient(f.state, flaky), f.state, flaky, { emptyList() })
+        val facts = ItemSubRoutes(PlexClient(f.state, flaky), f.state, items, transport = flaky, sleep = { sleeps.add(it) }).artistFacts("615759", f.route.substringAfter("server="))
+        assertEquals(2, calls)
+        assertEquals(listOf(1200L, 1200L), sleeps)
+        assertTrue(!facts.has("kind") && facts.getJSONArray("styles").length() > 0)
+    }
+
+    @Test fun subtitleDownloadSendsTheSameRequestsAsTheJsClient() {
+        val fixture = JSONObject(ManageServiceTest::class.java.getResourceAsStream("/fixtures/subdl.json")!!.bufferedReader().use { it.readText() })
+        val server = fixture.getJSONArray("servers").getJSONObject(0).let { PlexServer(it.getString("id"), it.getString("name"), it.getString("uri"), "TOKEN") }
+        val state = object : PlexState {
+            override fun clientId() = "fixture"
+            override fun enabledServers() = listOf(server)
+            override fun allServers() = listOf(server)
+            override fun enabledIds() = listOf(server.id)
+        }
+        val cases = fixture.getJSONArray("cases")
+        for (i in 0 until cases.length()) {
+            val case = cases.getJSONObject(i)
+            val reqs = case.getJSONArray("requests")
+            val reads = ArrayDeque((0 until reqs.length()).map { reqs.getJSONObject(it) }.filter { it.optBoolean("real") }.map { it.getString("url") to it.getString("body") })
+            val puts = (0 until reqs.length()).map { reqs.getJSONObject(it) }.filter { !it.optBoolean("real") }
+            val sent = mutableListOf<String>()
+            val transport = PlexTransport { url, _, _ -> val next = reads.removeFirst(); assertEquals(next.first, url); next.second }
+            val sender = PlexSender { method, url, _, _ -> sent.add("$method $url") }
+            ItemService.clearCaches()
+            val routes = ItemSubRoutes(PlexClient(state, transport), state, ItemService(PlexClient(state, transport), state, transport, { emptyList() }), transport = transport, sender = sender, sleep = {})
+            val route = case.getString("route")
+            var result: JSONObject? = null
+            var error: String? = null
+            try { result = routes.downloadSubtitle(route.substringBefore('?').substringBeforeLast('/').substringBeforeLast('/').substringAfterLast('/'), route.substringAfter("server="), case.getJSONObject("body").optString("key")) } catch (e: PlexHttpException) { error = e.message }
+            assertEquals(case.getString("name"), if (case.isNull("error")) null else case.getString("error"), error)
+            assertEquals(puts.map { "${it.getString("method")} ${it.getString("url")}" }, sent)
+            assertTrue(reads.isEmpty())
+            if (error == null) assertNull(Fixture.same(result, case.get("result")))
+        }
+    }
+}
