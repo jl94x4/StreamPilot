@@ -14,7 +14,12 @@ import com.servermanagerportal.mediaplayer.data.HomeService
 import com.servermanagerportal.mediaplayer.data.HomeSettings
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
+import com.servermanagerportal.mediaplayer.data.HttpUrlBodySender
+import com.servermanagerportal.mediaplayer.data.HttpUrlPoster
+import com.servermanagerportal.mediaplayer.data.HttpUrlSender
 import com.servermanagerportal.mediaplayer.data.PlexClient
+import com.servermanagerportal.mediaplayer.data.PlexRoutes
+import org.json.JSONObject
 
 /**
  * The Kotlin Plex client, offered to the web layer while the WebView still exists. Sign-in state is read from the
@@ -53,6 +58,30 @@ class PlexClientPlugin : Plugin() {
                 call.resolve(JSObject().put("json", payload.toString()))
             } catch (e: Exception) {
                 call.reject(e.message ?: "home failed")
+            }
+        }.start()
+    }
+
+    /**
+     * {path, method?, query?, body?, groups?: string[], searchExcluded?: string[]} -> {handled:true, json} when Kotlin
+     * owns the route, {handled:false} when the caller should use its own client (route not ported, or its group is off).
+     * A Plex error rejects with Plex's own message.
+     */
+    @PluginMethod
+    fun route(call: PluginCall) {
+        Thread {
+            try {
+                val state = MirroredPlexState(CapacitorPrefs(context))
+                val transport = HttpUrlTransport()
+                val groups = call.getArray("groups")?.toList<Any?>()?.map { it.toString() }?.toSet() ?: emptySet()
+                val excluded = call.getArray("searchExcluded")?.toList<Any?>()?.map { it.toString() }?.toSet() ?: emptySet()
+                val routes = PlexRoutes(PlexClient(state, transport), state, transport, HttpUrlSender(), HttpUrlBodySender(), HttpUrlPoster(),
+                    PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken)) { excluded }
+                val body = call.getObject("body")?.let { JSONObject(it.toString()) } ?: JSONObject()
+                val result = routes.handle(call.getString("path", "") ?: "", call.getString("method", "GET") ?: "GET", call.getString("query", "") ?: "", body, groups)
+                call.resolve(if (result == null) JSObject().put("handled", false) else JSObject().put("handled", true).put("json", result.toString()))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "route failed")
             }
         }.start()
     }

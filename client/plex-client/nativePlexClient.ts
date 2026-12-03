@@ -5,6 +5,7 @@
 type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; items?: Array<{ ratingKey?: string; heroArt?: string | null }> }>; libraries?: Array<{ key?: string }>; continueWatching?: Array<{ ratingKey?: string }>; partial?: boolean };
 
 type CapPlexClient = {
+    route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[] }) => Promise<{ handled: boolean; json?: string }>;
     home: (options: { full?: boolean; sort?: string; picks?: Record<string, boolean>; seasonPoster?: boolean; phone?: boolean; libraryNavOrder?: string[] }) => Promise<{ json: string }>;
 };
 
@@ -69,4 +70,41 @@ export const loadKotlinHome = async (options: { full: boolean; sort: string; pic
     } catch {
         return null;
     }
+};
+
+/**
+ * localStorage `smpNativeRoutes`: comma-separated route groups the Kotlin client answers instead of this file's JS
+ * client (browse, item, search, pages, activity, playlists, livetv, writes, manage; `all` for every group). Empty / unset
+ * = nothing changes. Experimental: the JS-side caches (home pins, player GET cache, item owners) are not touched by
+ * Kotlin-handled routes.
+ */
+export const nativeRouteGroups = (): string[] => {
+    try {
+        return (localStorage.getItem('smpNativeRoutes') || '').split(',').map((part) => part.trim()).filter(Boolean);
+    } catch {
+        return [];
+    }
+};
+
+/** Ask the Kotlin client for a media-player route. `handled: false` means "use the JS client"; a Plex error is thrown. */
+export const loadKotlinRoute = async (
+    path: string,
+    method: string,
+    query: URLSearchParams,
+    body: unknown,
+    searchExcluded: string[],
+): Promise<{ handled: false } | { handled: true; value: unknown }> => {
+    const groups = nativeRouteGroups();
+    if (!groups.length) return { handled: false };
+    let plugin: CapPlexClient;
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return { handled: false };
+        plugin = registerPlugin<CapPlexClient>('PlexClient');
+    } catch {
+        return { handled: false };
+    }
+    const answer = await plugin.route({ path, method, query: query.toString(), body: body ?? undefined, groups, searchExcluded });
+    if (!answer.handled || !answer.json) return { handled: false };
+    return { handled: true, value: JSON.parse(answer.json) };
 };

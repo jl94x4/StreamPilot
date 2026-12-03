@@ -1,0 +1,124 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.json.JSONObject
+import java.net.URLDecoder
+
+/**
+ * Maps media-player API requests onto the Kotlin services, so the web layer (while it exists) and later the native
+ * screens read the same answers. [handle] returns null for a route the Kotlin side does not own (the caller then falls
+ * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (person profile,
+ * servers, settings, play, backdrop).
+ *
+ * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
+ * livetv, writes, manage. `all` turns every group on.
+ */
+class PlexRoutes(
+    private val client: PlexClient,
+    private val state: PlexState,
+    private val transport: PlexTransport,
+    private val sender: PlexSender,
+    private val bodySender: PlexBodySender,
+    private val poster: PlexPoster,
+    private val tokens: PlexTokens,
+    private val searchExcluded: () -> Set<String> = { emptySet() },
+) {
+    /** The two account-level tokens the services need (both empty when signed out). */
+    class PlexTokens(val session: () -> String, val owner: () -> String)
+
+    private val items by lazy {
+        ItemService(client, state, transport, { server -> listOf(tokens.owner(), tokens.session(), server.accessToken).filter { it.isNotEmpty() } },
+            accountToken = { server -> tokens.session().ifEmpty { server.accessToken } })
+    }
+    private val sub by lazy { ItemSubRoutes(client, state, items, transport = transport, sender = sender) }
+    private val activity by lazy { ActivityPages(client, state, transport, accountToken = tokens.session) }
+    private val writes by lazy { PlexWrites(client, state, transport, sender, accountToken = tokens.session) }
+    private val live by lazy { LiveTvService(client, state) }
+    private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
+
+    /** First value per name, and every value per name (`alt` repeats). */
+    private fun parseQuery(raw: String): Pair<Map<String, String>, Map<String, List<String>>> {
+        val all = LinkedHashMap<String, MutableList<String>>()
+        for (part in raw.removePrefix("?").split('&')) {
+            if (part.isEmpty()) continue
+            all.getOrPut(URLDecoder.decode(part.substringBefore('='), "UTF-8")) { mutableListOf() }
+                .add(URLDecoder.decode(part.substringAfter('=', ""), "UTF-8"))
+        }
+        return all.mapValues { it.value.first() } to all
+    }
+
+    private fun decode(s: String) = URLDecoder.decode(s.replace("+", "%2B"), "UTF-8")
+
+    fun handle(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>): JSONObject? {
+        val on = { g: String -> "all" in groups || g in groups }
+        val prefix = "/api/media-player"
+        if (!path.startsWith("$prefix/")) return null
+        val rest = path.removePrefix(prefix)
+        val m = method.uppercase()
+        val (q, multi) = parseQuery(rawQuery)
+        val seg = rest.trim('/').split('/')
+        val get = m == "GET"
+        val server = q["server"]
+        fun key(i: Int) = decode(seg[i])
+        val bodyServer = q["server"].orEmpty().ifEmpty { Js.str(body.opt("serverId")) }.ifEmpty { null }
+
+        if (on("browse") && get && seg[0] == "libraries") {
+            if (seg.size == 1) return client.libraries()
+            if (seg.size == 2) return LibraryBrowse(client, state).browse(key(1), q)
+        }
+        if (seg[0] == "item" && seg.size >= 2) {
+            val k = key(1)
+            val tail = seg.drop(2)
+            if (on("item") && get) when (tail) {
+                emptyList<String>() -> return items.item(k, server)
+                listOf("more") -> return sub.more(k, server)
+                listOf("cast") -> return sub.cast(k, server)
+                listOf("popular-tracks") -> return sub.popularTracks(k, server)
+                listOf("radio") -> return sub.radio(k, server)
+                listOf("artist-facts") -> return sub.artistFacts(k, server)
+                listOf("voice-activity") -> return sub.voiceActivity(k, server)
+                listOf("subtitles") -> return sub.subtitleSearch(k, server, q["language"])
+            }
+            if (on("item") && m == "POST" && tail == listOf("subtitles", "download")) return sub.downloadSubtitle(k, bodyServer, Js.str(body.opt("key")))
+            if (on("writes") && m == "POST" && tail == listOf("rate")) return writes.rate(seg[1], body, bodyServer)
+            if (on("writes") && (m == "POST" || m == "PUT") && tail == listOf("refresh")) return writes.refreshItem(seg[1], bodyServer)
+            if (on("manage") && tail.size == 2 && tail[0] == "manage" && Regex("^[a-z]+$").matches(tail[1])) return manage.manage(seg[1], tail[1], m, q, body)
+            return null
+        }
+        if (on("search") && get && rest == "/search") return SearchService(client, state, searchExcluded).search(q["q"].orEmpty())
+        if (on("pages") && get && seg.size == 2) when (seg[0]) {
+            "studio" -> return LibraryPages(client, state).studio(key(1), q, multi["alt"] ?: emptyList())
+            "collection" -> return LibraryPages(client, state).collection(key(1), q)
+        }
+        if (on("activity") && get) when (rest) {
+            "/history" -> return activity.history()
+            "/insights" -> return activity.insights(q["quick"] == "1")
+            "/watchlist" -> return activity.watchlist()
+        }
+        if (on("playlists") && get) {
+            if (rest == "/playlists") return Playlists(client, state).list()
+            if (seg[0] == "playlists" && seg.size == 2) return Playlists(client, state).playlist(key(1))
+        }
+        if (on("livetv") && seg[0] == "livetv") {
+            when {
+                get && seg.getOrNull(1) == "sources" -> return live.sources()
+                get && seg.getOrNull(1) == "guide" -> return live.guide(q)
+                get && seg.getOrNull(1) == "onnow" -> return live.onNow(q)
+                m == "POST" && seg.getOrNull(1) == "tune" -> return LiveTvTune(client, state, transport, poster).tune(body, server)
+                m == "POST" && seg.getOrNull(1) == "stop" -> return LiveTvTune(client, state, transport, poster).stop(body, server)
+            }
+        }
+        if (on("writes")) {
+            when {
+                m == "POST" && rest == "/timeline" -> return writes.timeline(body)
+                m == "POST" && seg[0] in listOf("scrobble", "unscrobble") && seg.size == 2 -> return writes.scrobble(seg[0], seg[1], server)
+                m == "DELETE" && seg[0] == "progress" && seg.size == 2 -> return writes.removeProgress(seg[1], server)
+                m == "POST" && seg[0] == "library" && seg.size == 3 && seg[2] == "scan" -> return writes.scanLibrary(key(1), body.optBoolean("refresh", false))
+                get && rest == "/collection-targets" -> return writes.collectionTargets(q["ratingKey"].orEmpty(), q["serverId"])
+                m == "POST" && rest == "/collections" -> return writes.createCollection(body)
+                m == "POST" && seg[0] == "collections" && seg.size == 3 && seg[2] == "items" -> return writes.addToCollection(seg[1], body)
+                rest == "/watchlist" && (m == "POST" || m == "PUT" || m == "DELETE") -> return writes.watchlistChange(m, body, q)
+            }
+        }
+        return null
+    }
+}

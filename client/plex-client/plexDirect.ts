@@ -2,7 +2,7 @@
  * Plex client that talks to plex.tv and the user's Plex Media Server directly.
  * Native CapacitorHttp patches fetch so the WebView is not blocked by CORS.
  */
-import { loadKotlinHome, nativeHomeShadowEnabled, nativeHomeSourceKotlin, shadowCompareHome } from './nativePlexClient';
+import { loadKotlinHome, loadKotlinRoute, nativeHomeShadowEnabled, nativeHomeSourceKotlin, shadowCompareHome } from './nativePlexClient';
 import { mirrorAuthToNativeStorage } from './authPersistence';
 import { getPortalBaseUrl, getSessionToken, readHomeAutoSignIn, readStoredPortalBaseUrl, writeStoredSessionToken } from './config';
 import { STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_HOME_USER, STORAGE_PLEX_OWNER_TOKEN, STORAGE_PLEX_SERVER, STORAGE_PLEX_SERVERS } from './configStorageKeys';
@@ -6652,6 +6652,11 @@ const attachBecauseYouWatched = async (
 };
 
 const handlePlayer = async (path: string, method: string, query: URLSearchParams, body: any) => {
+    {
+        // Opt-in (localStorage smpNativeRoutes): the routes the Kotlin client has ported are answered there.
+        const kotlin = await loadKotlinRoute(path, method, query, body, readPlayerSettings().searchExcludedLibraries || []);
+        if (kotlin.handled) return kotlin.value;
+    }
     if (path === '/api/media-player/me') {
         const token = accountToken();
         const user = token ? await plexFetch(`${PLEX_TV}/api/v2/user`, token).catch(() => null) : null;
