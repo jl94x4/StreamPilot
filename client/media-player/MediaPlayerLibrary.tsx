@@ -2131,7 +2131,8 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                                     data-browse-abs-start={browseAbsStart}
                                     data-tv-rail={tvShell ? '1' : undefined}
                                 >
-                                    {items.map((item, index) => {
+                                    {/* Native paging has the grid: the page keeps only the first rows, enough to measure the layout and to land the remote on a first poster. */}
+                                    {(nativePager ? items.slice(0, Math.max(24, browseCols * 3)) : items).map((item, index) => {
                                         const eagerCount = Math.max(1, browseCols * 2);
                                         return (
                                             <PlayerPosterCard
