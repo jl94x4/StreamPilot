@@ -60,6 +60,84 @@ final class NativeBrowseGrid extends FrameLayout {
         void onHoldEnd();
         /** The grid scrolled: {@code y} px (page layout px) the content moved up from its start (header sync). */
         void onScroll(float y);
+        /** The grid paged by itself: the raw items (JSON array) of the window it added, so the page can open / menu them by key. */
+        void onWindow(String itemsJson);
+    }
+
+    /** Where the grid gets its next window from (the Kotlin Plex client); runs on a background thread. Returns the page JSON or null. */
+    interface PagerSource {
+        String fetch(String libraryKey, String queryJson, String stringsJson, int start, int size);
+    }
+
+    private PagerSource pagerSource;
+    private String pagerKey = "";
+    private String pagerQuery = "";
+    private String pagerStrings = "";
+    private int pagerOffset;
+    private int pagerTotal;
+    private int pagerSize;
+    private int pagerLead;
+    private boolean pagerBusy;
+    private int pagerGen;
+
+    void setPagerSource(PagerSource source) {
+        pagerSource = source;
+    }
+
+    private boolean paging() {
+        return pagerSource != null && !pagerKey.isEmpty();
+    }
+
+    /** The focused card is near an end of what is loaded: fetch the next (or previous) window and add it, no page involved. */
+    private void maybePage(int at) {
+        if (!paging() || pagerBusy || items.isEmpty()) return;
+        int ahead = Math.max(1, pagerLead) * Math.max(1, layout.cols);
+        boolean append = at >= items.size() - ahead && pagerOffset + items.size() < pagerTotal;
+        boolean prepend = !append && at < ahead && pagerOffset > 0;
+        if (!append && !prepend) return;
+        final int start = append ? pagerOffset + items.size() : Math.max(0, pagerOffset - pagerSize);
+        final int size = append ? pagerSize : Math.max(1, pagerOffset - start);
+        final int gen = pagerGen;
+        final String key = pagerKey, query = pagerQuery, strings = pagerStrings;
+        pagerBusy = true;
+        new Thread(() -> {
+            String answer = null;
+            try {
+                answer = pagerSource.fetch(key, query, strings, start, size);
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:pager " + ignored.getClass().getSimpleName()); }
+            final String json = answer;
+            handler.post(() -> {
+                pagerBusy = false;
+                if (json == null || gen != pagerGen) return;
+                try {
+                    JSONObject root = new JSONObject(json);
+                    JSONObject cardsRoot = new JSONObject().put("items", root.optJSONArray("cards"));
+                    List<Item> batch = parseItems(cardsRoot);
+                    java.util.HashSet<String> have = new java.util.HashSet<>();
+                    for (Item it : items) have.add(it.key);
+                    List<Item> fresh = new ArrayList<>();
+                    for (Item it : batch) if (have.add(it.key)) fresh.add(it);
+                    if (fresh.isEmpty()) {
+                        if (!append) pagerOffset = 0; // nothing before this: stop asking
+                        else pagerTotal = pagerOffset + items.size();
+                        return;
+                    }
+                    List<Item> next = new ArrayList<>(items.size() + fresh.size());
+                    if (append) {
+                        next.addAll(items);
+                        next.addAll(fresh);
+                    } else {
+                        next.addAll(fresh);
+                        next.addAll(items);
+                        pagerOffset = Math.max(0, root.optInt("offset", start));
+                    }
+                    pagerTotal = Math.max(pagerTotal, root.optInt("total", pagerTotal));
+                    apply(next, false);
+                    JSONArray raw = root.optJSONArray("items");
+                    if (raw != null) listener.onWindow(raw.toString());
+                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:pagerApply " + ignored.getClass().getSimpleName()); }
+            });
+        }, "native-grid-pager").start();
     }
 
     static final class Item {
@@ -528,6 +606,32 @@ final class NativeBrowseGrid extends FrameLayout {
             JSONObject root = new JSONObject(json);
             Layout next = parseLayout(root.optJSONObject("layout"));
             List<Item> list = parseItems(root);
+            JSONObject pager = root.optJSONObject("pager");
+            if (pager != null && pagerSource != null) {
+                String key = pager.optString("key");
+                String query = pager.optString("query");
+                boolean same = key.equals(pagerKey) && query.equals(pagerQuery) && !fresh;
+                boolean prefix = same && list.size() <= items.size() && !list.isEmpty();
+                for (int i = 0; prefix && i < list.size(); i++) if (!list.get(i).key.equals(items.get(i).key)) prefix = false;
+                if (prefix) {
+                    // A redraw of the first window (a watched tick, a layout change): keep what the grid has paged in after it.
+                    List<Item> merged = new ArrayList<>(items);
+                    for (int i = 0; i < list.size(); i++) merged.set(i, list.get(i));
+                    list = merged;
+                } else {
+                    pagerGen++;
+                    pagerOffset = pager.optInt("offset", 0);
+                }
+                pagerKey = key;
+                pagerQuery = query;
+                pagerStrings = pager.optString("strings");
+                pagerTotal = pager.optInt("total", 0);
+                pagerSize = Math.max(1, pager.optInt("size", 24));
+                pagerLead = Math.max(1, pager.optInt("lead", 4));
+            } else {
+                pagerKey = "";
+                pagerGen++;
+            }
             titleView.bind(root.optJSONObject("title"));
             statusView.bind(root.optJSONObject("status"));
             skeletonView.bind(root.optJSONObject("skeleton"));
@@ -1155,6 +1259,7 @@ final class NativeBrowseGrid extends FrameLayout {
                     idx = at;
                     idxKey = data.key;
                     listener.onFocus(data.key, at);
+                    maybePage(at);
                 }
             }
         }

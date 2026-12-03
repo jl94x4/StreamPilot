@@ -197,7 +197,7 @@ export const loadKotlinStudioScreen = async (
     }
 };
 
-export type KotlinLibraryPage = { title: string; type: string; total: number; offset: number; count: number; square: boolean; cards: unknown[] };
+export type KotlinLibraryPage = { title: string; type: string; total: number; offset: number; count: number; square: boolean; cards: unknown[]; items?: Array<Record<string, unknown>> };
 
 /**
  * One window of a library's Browse grid as native cards (Kotlin: Plex query with filters / sort / letter jump, then the web

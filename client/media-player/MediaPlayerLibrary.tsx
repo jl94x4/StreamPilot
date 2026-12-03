@@ -25,8 +25,10 @@ import {
     fetchMediaPlayerLibraryFilters,
     fetchMediaPlayerLibraryHome,
     fetchMediaPlayerLibraryStudios,
+    libraryQueryParams,
     setMediaPlayerWatched,
 } from './api';
+import { loadKotlinLibraryPage, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { discoveryLogoUrl } from '../discovery/discoveryLogoUtils';
 import { studioBrowsePlateBackground } from './studioBrowsePlate.js';
 import type { PlayerStudioBrowseCard } from './types';
@@ -331,6 +333,10 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
     const [loadingMore, setLoadingMore] = useState(false);
     const [browseHasMore, setBrowseHasMore] = useState(false);
     const [browseAbsStart, setBrowseAbsStart] = useState(0);
+    // smpNativeScreens has 'library' and the native grid pages by itself (Kotlin windows): this page stops fetching more.
+    const [nativePager, setNativePager] = useState(false);
+    const nativePagerRef = useRef(false);
+    nativePagerRef.current = nativePager;
     const browseSentinelRef = useRef<HTMLDivElement>(null);
     const browseLoadingRef = useRef(false);
     const browseHasMoreRef = useRef(false);
@@ -604,6 +610,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
 
     const loadBrowse = useCallback(async (start: number, append: boolean, prepend = false) => {
         if (append || prepend) {
+            if (nativePagerRef.current) return;
             if (browseLoadingRef.current) return;
             if (append && !browseHasMoreRef.current) return;
             if (prepend && browseAbsStartRef.current <= 0) return;
@@ -935,9 +942,10 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         // The native Browse grid reports its focused card by index (the page's own copy is not focused).
         const onNativeFocus = (event: Event) => {
             const abs = Number((event as CustomEvent<{ index?: number }>).detail?.index);
-            if (Number.isFinite(abs)) handleFocusedIndex(abs, document.querySelector<HTMLElement>('[data-tv-browse-grid="1"]'));
+            const reported = (event as CustomEvent<{ title?: string }>).detail?.title;
+            if (Number.isFinite(abs)) handleFocusedIndex(abs, document.querySelector<HTMLElement>('[data-tv-browse-grid="1"]'), reported);
         };
-        function handleFocusedIndex(abs: number, grid: HTMLElement | null) {
+        function handleFocusedIndex(abs: number, grid: HTMLElement | null, reportedTitle?: string) {
             let cols = browseColumnsRef.current;
             if (!cols && grid) {
                 const cards = Array.from(grid.querySelectorAll<HTMLElement>('[data-browse-index]'));
@@ -950,7 +958,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             browseRowRef.current = rowIndex;
             browseFocusAbsRef.current = absIndex;
             const loaded = itemsLengthRef.current;
-            const nextLetter = browseLetterOf(itemsRef.current[absIndex]?.title);
+            const nextLetter = browseLetterOf(reportedTitle || itemsRef.current[absIndex]?.title);
             if (nextLetter && nextLetter !== scrollLetterRef.current) {
                 scrollLetterRef.current = nextLetter;
                 setScrollLetter(nextLetter);
@@ -1568,8 +1576,58 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         }
     }, [onOpenStudio, sectionKey, studioNetworks, studioStudios]);
 
+    // Long press on a native grid cell: the same item menu a web poster opens, hosted once here.
+    const [phoneMenu, setPhoneMenu] = useState<{ item: PlayerItem; seq: number } | null>(null);
+    const phoneMenuRef = useRef<PlayerItemMenuHandle | null>(null);
+    useEffect(() => {
+        if (!phoneMenu) return undefined;
+        const id = window.setTimeout(() => phoneMenuRef.current?.openAt(), 0);
+        return () => window.clearTimeout(id);
+    }, [phoneMenu]);
+
+    // Native paging: the same filters / sort the page loads with, as the plain object Kotlin takes (a letter jump is the page's first window only).
+    const libraryNativeOn = nativeScreenOn('library') && tvShell && tab === 'browse';
+    const kotlinWindow = React.useMemo(() => {
+        if (!libraryNativeOn) return undefined;
+        const query: Record<string, string> = {};
+        libraryQueryParams({
+            sort, genre, decade, year, contentRating, resolution, studio, network, country, collection, audioLanguage, subtitleLanguage,
+            actor, director, writer, producer, label, unwatched, inProgress, hdr, duplicate, media: mediaFilters,
+        }).forEach((value, key) => { query[key] = value; });
+        const strings = {
+            playOne: t('mediaPlayerPage.playCountCaption', { count: 1 }).replace('1', '{count}'),
+            playMany: t('mediaPlayerPage.playCountCaption', { count: 2 }).replace('2', '{count}'),
+        };
+        return {
+            // Plex answers at most BROWSE_MAX_PAGE (80) rows a time: a window the page grew to (several pages) is asked for in chunks.
+            load: async (start: number, size: number) => {
+                let merged: Awaited<ReturnType<typeof loadKotlinLibraryPage>> = null;
+                for (let at = 0; at < size; at += BROWSE_MAX_PAGE) {
+                    const part = await loadKotlinLibraryPage(sectionKey, { ...query, start: String(start + at), size: String(Math.min(BROWSE_MAX_PAGE, size - at)) }, strings);
+                    if (!part) return null;
+                    merged = merged ? { ...merged, count: merged.count + part.count, cards: [...merged.cards, ...part.cards], items: [...(merged.items || []), ...(part.items || [])] } : part;
+                    if (part.count < Math.min(BROWSE_MAX_PAGE, size - at)) break;
+                }
+                return merged;
+            },
+            start: browseAbsStart,
+            pager: { key: sectionKey, query: JSON.stringify(query), size: browsePageSize(), lead: 4, strings: JSON.stringify(strings) },
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [libraryNativeOn, sectionKey, sort, genre, decade, year, contentRating, resolution, studio, network, country, collection, audioLanguage, subtitleLanguage,
+        actor, director, writer, producer, label, unwatched, inProgress, hdr, duplicate, mediaFilters, browseAbsStart, t]);
+    useEffect(() => {
+        if (!libraryNativeOn) setNativePager(false);
+    }, [libraryNativeOn]);
+
     // Browse grid drawn by the native view (Android TV, Native Home on); the page keeps its own copy for actions.
     useNativeBrowseGrid({
+        kotlinWindow,
+        onPagerDrawn: setNativePager,
+        onLongPressItem: nativePager ? (item) => {
+            if (item.type === 'collection' || item.type === 'artist' || item.type === 'album' || item.type === 'playlist' || item.type === 'person') return;
+            setPhoneMenu((prev) => ({ item, seq: (prev?.seq || 0) + 1 }));
+        } : undefined,
         active: Boolean(active) && tvShell && (tab === 'browse' || tab === 'collections' || tab === 'studios'),
         loading,
         error: Boolean(error),
@@ -1587,15 +1645,6 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         resetKey: `${sectionKey}:${tab === 'collections' ? 'c' : tab === 'studios' ? 's' : 'b'}`,
         onOpenItem: tab === 'collections' ? (item) => onOpenCollection(sectionKey, item) : onOpenItem,
     });
-
-    // Long press on a native grid cell: the same item menu a web poster opens, hosted once here.
-    const [phoneMenu, setPhoneMenu] = useState<{ item: PlayerItem; seq: number } | null>(null);
-    const phoneMenuRef = useRef<PlayerItemMenuHandle | null>(null);
-    useEffect(() => {
-        if (!phoneMenu) return undefined;
-        const id = window.setTimeout(() => phoneMenuRef.current?.openAt(), 0);
-        return () => window.clearTimeout(id);
-    }, [phoneMenu]);
 
     // Phone Library browse grid drawn natively (beta setting); the page keeps its own copy for paging and actions.
     useNativePhoneBrowseGrid({

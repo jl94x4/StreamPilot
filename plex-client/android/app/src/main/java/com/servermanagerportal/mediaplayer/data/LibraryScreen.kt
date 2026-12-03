@@ -97,5 +97,6 @@ class LibraryScreen(
         val cards = BrowseCards.cards(items, square, captions, Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
         return JSONObject().put("title", Js.str(data.opt("title"))).put("type", type).put("total", data.opt("total") ?: 0)
             .put("offset", data.opt("offset") ?: 0).put("count", cards.length()).put("square", square).put("cards", cards)
+            .put("items", org.json.JSONArray(items))
     }
 }

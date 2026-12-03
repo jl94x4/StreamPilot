@@ -1631,7 +1631,15 @@ public class NativeHomePlugin extends Plugin {
                 if (libHeader != null) libHeader.setScroll(y);
                 emit("browseScroll", "", String.valueOf(y));
             }
+
+            @Override
+            public void onWindow(String itemsJson) {
+                emit("browseWindow", "", itemsJson);
+            }
         });
+        final Activity pagerActivity = activity;
+        browse.setPagerSource((libraryKey, queryJson, stringsJson, start, size) ->
+            NativeLibraryPager.fetch(pagerActivity.getApplicationContext(), libraryKey, queryJson, stringsJson, start, size));
         view.attachBrowse(browse);
         return browse;
     }

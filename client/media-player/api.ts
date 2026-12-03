@@ -278,11 +278,7 @@ export const fetchMediaPlayerLibraries = async () => {
     throw lastError || new Error('Failed to load libraries');
 };
 
-export const fetchMediaPlayerLibrary = (
-    sectionKey: string,
-    start = 0,
-    size = 50,
-    opts: {
+export type LibraryQueryOptions = {
         sort?: string;
         genre?: string;
         decade?: string;
@@ -306,12 +302,11 @@ export const fetchMediaPlayerLibrary = (
         duplicate?: boolean;
         letter?: string;
         media?: LibraryMediaFilters;
-    } = {},
-) => {
-    const qs = new URLSearchParams({
-        start: String(start),
-        size: String(size),
-    });
+};
+
+/** The filter / sort / letter part of a library page request (everything but start and size). */
+export const libraryQueryParams = (opts: LibraryQueryOptions = {}): URLSearchParams => {
+    const qs = new URLSearchParams();
     for (const key of LIBRARY_MEDIA_FILTER_KEYS) {
         const value = String(opts.media?.[key] || '').trim();
         if (value) qs.set(key, value);
@@ -338,6 +333,17 @@ export const fetchMediaPlayerLibrary = (
     if (opts.hdr) qs.set('hdr', '1');
     if (opts.duplicate) qs.set('duplicate', '1');
     if (opts.letter) qs.set('letter', opts.letter);
+    return qs;
+};
+
+export const fetchMediaPlayerLibrary = (
+    sectionKey: string,
+    start = 0,
+    size = 50,
+    opts: LibraryQueryOptions = {},
+) => {
+    const qs = new URLSearchParams({ start: String(start), size: String(size) });
+    libraryQueryParams(opts).forEach((value, key) => qs.set(key, value));
     return apiFetch(`${PLAYER_API_ROOT}/libraries/${encodeURIComponent(sectionKey)}?${qs}`) as Promise<PlayerLibraryPage>;
 };
 

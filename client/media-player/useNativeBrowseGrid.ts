@@ -13,7 +13,7 @@ import {
     setNativeHomeStageClear,
 } from '../plex-client/nativeHome';
 import { openTvSideNav, rememberTvFocusKey, restoreTvFocusWhenReady, setTvBrowseReturnPoster } from '../plex-client/useTvRemote';
-import { loadKotlinWatchlistScreen, loadKotlinWatchlistState, type KotlinWatchlistScreen } from '../plex-client/nativePlexClient';
+import { loadKotlinWatchlistScreen, loadKotlinWatchlistState, type KotlinLibraryPage, type KotlinWatchlistScreen } from '../plex-client/nativePlexClient';
 import { buildNativeBrowsePayload, measureBrowseLayout, type BrowseCaptions, type BrowseLayoutMeasure } from './nativeBrowsePayload';
 import { measureStudiosLayout, buildStudiosPayload, type StudioSection } from './nativeStudiosPayload';
 import { whiteLogoDataUrl } from './PlayerWhiteLogo';
@@ -61,6 +61,18 @@ type Options = {
     onRetry?: () => void;
     /** The page keeps no copy of the grid: a long-press hands the item to this (one menu host), and Up / Right just stay on the card. */
     onLongPressItem?: (item: PlayerItem) => void;
+    /**
+     * Library Browse with the grid paging itself (stage 2): the first window comes from Kotlin (cards for exactly the page's own items),
+     * the page's measured layout is kept, and the native grid fetches the windows after (and before) it. `pager` is what the grid needs
+     * to ask Kotlin for them (library key, the filter / sort object as JSON, window size, how many rows ahead to fetch, UI strings).
+     */
+    kotlinWindow?: {
+        load: (start: number, size: number) => Promise<KotlinLibraryPage | null>;
+        start: number;
+        pager: { key: string; query: string; size: number; lead: number; strings: string };
+    };
+    /** With kotlinWindow: whether the native grid is paging by itself now (the page then stops fetching more). */
+    onPagerDrawn?: (on: boolean) => void;
 };
 
 const headerNodes = () => {
@@ -112,6 +124,8 @@ export const useNativeBrowseGrid = ({
     retryLabel,
     onRetry,
     onLongPressItem,
+    kotlinWindow,
+    onPagerDrawn,
 }: Options): boolean => {
     const [flag, setFlag] = useState(() => readPerfFlags().nativeHome);
     // Bumped when the sidebar opens or closes: the page re-flows its grid (fewer columns), so the native one re-measures.
@@ -148,6 +162,12 @@ export const useNativeBrowseGrid = ({
     retryCbRef.current = onRetry;
     const longCbRef = useRef(onLongPressItem);
     longCbRef.current = onLongPressItem;
+    const windowRef = useRef(kotlinWindow);
+    windowRef.current = kotlinWindow;
+    const pagerCbRef = useRef(onPagerDrawn);
+    pagerCbRef.current = onPagerDrawn;
+    // Items the grid paged in by itself (no page copy): kept by key so open / menu still find them.
+    const pagedItemsRef = useRef<Map<string, PlayerItem>>(new Map());
     const skeletonRef = useRef(false);
     const showingRef = useRef(false);
     showingRef.current = showing;
@@ -287,6 +307,27 @@ export const useNativeBrowseGrid = ({
                 }
             });
         };
+        if (kotlinWindow && !studios) {
+            const win = kotlinWindow;
+            const gen2 = gen;
+            void win.load(win.start, items.length).then((data) => {
+                if (gen2 !== drawGenRef.current) return;
+                if (data && data.cards.length === items.length && items.length > 0) {
+                    (data.items || []).forEach((row) => pagedItemsRef.current.set(String((row as { ratingKey?: string }).ratingKey || ''), row as unknown as PlayerItem));
+                    const payload = JSON.stringify({
+                        items: data.cards,
+                        layout: measured.layout,
+                        pager: { ...win.pager, offset: data.offset, total: data.total },
+                    });
+                    draw(payload, measured.vw);
+                    pagerCbRef.current?.(true);
+                } else {
+                    pagerCbRef.current?.(false);
+                    draw(jsJson(), measured.vw); // Kotlin has no answer (or a different list): the page's own build and paging
+                }
+            });
+            return;
+        }
         if ((kotlinWatchlist || kotlinCards) && !studios) {
             const menuOpen = document.documentElement.dataset.tvNavOpen === '1';
             const build = (data: KotlinWatchlistScreen) => {
@@ -350,7 +391,14 @@ export const useNativeBrowseGrid = ({
 
     useEffect(() => {
         if (!on) return undefined;
-        const find = (key: string) => itemsRef.current.find((candidate) => String(candidate.ratingKey || '') === key) || null;
+        const find = (key: string) => itemsRef.current.find((candidate) => String(candidate.ratingKey || '') === key) || pagedItemsRef.current.get(key) || null;
+        const offWindow = onNativeHomeEvent('browseWindow', (data) => {
+            try {
+                (JSON.parse(String(data.key || '[]')) as PlayerItem[]).forEach((row) => pagedItemsRef.current.set(String(row.ratingKey || ''), row));
+            } catch {
+                /* ignore */
+            }
+        });
         const posterFor = (key: string) => Array.from(document.querySelectorAll<HTMLElement>(`${GRID} [data-tv-poster-btn="1"]`))
             .find((el) => el.getAttribute('data-tv-key') === key) || null;
         let rememberTimer = 0;
@@ -375,7 +423,7 @@ export const useNativeBrowseGrid = ({
             lastKeyRef.current = key;
             const index = Number(data.rowId);
             if (Number.isFinite(index)) {
-                window.dispatchEvent(new CustomEvent(NATIVE_BROWSE_FOCUS_EVENT, { detail: { index } }));
+                window.dispatchEvent(new CustomEvent(NATIVE_BROWSE_FOCUS_EVENT, { detail: { index, title: find(key)?.title } }));
             }
             // Back from a title lands on the same poster: the page's own memory of where you were.
             window.clearTimeout(rememberTimer);
@@ -418,7 +466,9 @@ export const useNativeBrowseGrid = ({
         // Up from the first row / Right from the last column: the page runs the key from that poster.
         const offHandoff = onNativeHomeEvent('browseHandoff', (data) => {
             if (!showingRef.current) return;
-            const poster = posterFor(String(data.key || ''));
+            // A card the grid paged in has no page poster: the last page poster stands in as the return target.
+            const poster = posterFor(String(data.key || ''))
+                || (windowRef.current ? Array.from(document.querySelectorAll<HTMLElement>(`${GRID} [data-tv-poster-btn="1"]`)).pop() || null : null);
             const dir = String(data.rowId || '');
             if (!dir) return;
             if (!poster && longCbRef.current) {
@@ -571,6 +621,7 @@ export const useNativeBrowseGrid = ({
             document.removeEventListener('keydown', onKeyDown, true);
             document.removeEventListener('focusout', reclaim, true);
             window.removeEventListener('scroll', onPageScroll);
+            offWindow();
             offOpen();
             offFocus();
             offLong();
