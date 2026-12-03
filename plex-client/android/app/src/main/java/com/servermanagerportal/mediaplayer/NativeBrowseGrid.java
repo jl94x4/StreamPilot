@@ -172,6 +172,62 @@ final class NativeBrowseGrid extends FrameLayout {
         titleView = new TitleView(context);
         titleView.setVisibility(GONE);
         addView(titleView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        statusView = new StatusView(context);
+        statusView.setVisibility(GONE);
+        addView(statusView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private final StatusView statusView;
+    private boolean hasExtras;
+
+    /**
+     * An empty or failed screen: a centred message and (failed) a Retry button, in the page's layout units. The
+     * numbers come from the payload ({@code status}); the Back button is hidden on a TV, so there is none here.
+     */
+    private final class StatusView extends View {
+        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private JSONObject o;
+
+        StatusView(Context context) {
+            super(context);
+            setFocusable(false);
+            text.setTypeface(NativeHomeView.font(context, 700));
+        }
+
+        void bind(JSONObject status) {
+            o = status;
+            setVisibility(status == null ? GONE : VISIBLE);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (o == null) return;
+            float cx = (float) (o.optDouble("x", 0) + o.optDouble("w", 0) / 2.0) * k;
+            float size = (float) o.optDouble("titleSize", 11.25) * k;
+            float line = (float) o.optDouble("titleLine", 15.75) * k;
+            text.setColor(Color.WHITE);
+            text.setTextSize(size);
+            text.setTextAlign(Paint.Align.CENTER);
+            Paint.FontMetrics fm = text.getFontMetrics();
+            float top = (float) o.optDouble("titleY", 0) * k;
+            canvas.drawText(o.optString("title"), cx, top + (line - (fm.descent - fm.ascent)) / 2f - fm.ascent, text);
+            JSONObject b = o.optJSONObject("button");
+            if (b == null) return;
+            float bs = (float) b.optDouble("size", 7.875) * k;
+            text.setTextSize(bs);
+            String label = b.optString("label");
+            float bw = text.measureText(label) + 2f * (float) b.optDouble("padX", 11.25) * k;
+            float bh = (float) b.optDouble("h", 22.5) * k;
+            float by = (float) b.optDouble("y", 0) * k;
+            float r = (float) b.optDouble("radius", 6.75) * k;
+            fill.setColor(Color.rgb(247, 198, 0));
+            canvas.drawRoundRect(cx - bw / 2f, by, cx + bw / 2f, by + bh, r, r, fill);
+            text.setColor(Color.rgb(9, 9, 11));
+            Paint.FontMetrics bm = text.getFontMetrics();
+            canvas.drawText(label, cx, by + (bh - (bm.descent - bm.ascent)) / 2f - bm.ascent, text);
+        }
     }
 
     private final TitleView titleView;
@@ -342,6 +398,8 @@ final class NativeBrowseGrid extends FrameLayout {
             Layout next = parseLayout(root.optJSONObject("layout"));
             List<Item> list = parseItems(root);
             titleView.bind(root.optJSONObject("title"));
+            statusView.bind(root.optJSONObject("status"));
+            hasExtras = root.optJSONObject("title") != null || root.optJSONObject("status") != null;
             View parent = (View) getParent();
             if (parent != null && vw > 0 && parent.getWidth() > 0) k = parent.getWidth() / vw;
             boolean layoutChanged = layoutDiffers(layout, next);
@@ -381,7 +439,7 @@ final class NativeBrowseGrid extends FrameLayout {
         indexSections();
         if (next.isEmpty()) {
             adapter.notifyDataSetChanged();
-            setVisibility(GONE);
+            setVisibility(hasExtras ? VISIBLE : GONE);
             return;
         }
         setVisibility(VISIBLE);

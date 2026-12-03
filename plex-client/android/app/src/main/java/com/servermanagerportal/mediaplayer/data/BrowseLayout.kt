@@ -20,6 +20,21 @@ data class BrowseLayout(
         .put("subSize", Js.json(subSize)).put("subLine", Js.json(subLine)).put("subTop", Js.json(subTop)).put("bottomPad", Js.json(bottomPad)).put("square", square)
 
     companion object {
+        /**
+         * The empty / failed screen of a TV grid (measured from the web status panel; the page is at zoom 0.5, so its CSS
+         * 22.5 / 31.5 / 15.75 are 11.25 / 15.75 / 7.875 here). The panel is 108 high and centres its content; the
+         * failed state (a Retry button) has no heading above it; the empty one has the screen title, so its panel starts lower.
+         * Android sets this font a little narrower and lower than the web, so the size (11.6 instead of 11.25) and top (one unit up) were fitted against the web screenshot. The menu-open width is assumed (same right edge), not measured.
+         */
+        fun tvStatus(message: String, retry: String?, menuOpen: Boolean): JSONObject {
+            val x = if (menuOpen) 166.5 else 60.75
+            val o = JSONObject().put("title", message).put("x", Js.json(x)).put("w", Js.json(946.5 - x))
+                .put("titleSize", Js.json(11.6)).put("titleLine", Js.json(15.75))
+            if (retry == null) return o.put("titleY", Js.json(82.02))
+            return o.put("titleY", Js.json(41.5)).put("button", JSONObject().put("label", retry).put("y", Js.json(67.27))
+                .put("h", Js.json(22.5)).put("size", Js.json(7.875)).put("padX", Js.json(11.25)).put("radius", Js.json(6.75)))
+        }
+
         /** The screen heading ("Watchlist"): left, top, size, weight, line height and letter spacing, in layout units (measured from the web h1; the page runs at zoom 0.5, so the CSS 27 / 36 / -0.675 are 13.5 / 18 / -0.3375 here; -0.3 matched the web's rendering best on Android). */
         fun tvTitle(text: String, menuOpen: Boolean): JSONObject = JSONObject().put("text", text)
             .put("x", Js.json(if (menuOpen) 166.5 else 60.75)).put("y", Js.json(12.15)).put("size", Js.json(13.5)).put("weight", 900)

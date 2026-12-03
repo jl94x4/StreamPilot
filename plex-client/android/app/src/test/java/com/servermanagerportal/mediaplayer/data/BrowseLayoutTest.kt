@@ -39,4 +39,21 @@ class BrowseLayoutTest {
         assertEquals(18, t.getInt("line"))
         assertEquals(-0.3, t.getDouble("spacing"), 0.0)
     }
+
+    @Test fun anEmptyWatchlistCarriesTheTitleAndTheEmptyPanel() {
+        val out = WatchlistScreen({ JSONObject().put("items", org.json.JSONArray()) }, { PlayerSettingsModel.defaults() }).load()
+        val st = out.getJSONObject("status")
+        assertEquals("Your watchlist is empty", st.getString("title"))
+        assertEquals(82.02, st.getDouble("titleY"), 0.0)
+        assertTrue(!st.has("button"))
+    }
+
+    @Test fun aFailedLoadIsJustTheRetryPanel() {
+        val out = WatchlistScreen({ JSONObject() }, { PlayerSettingsModel.defaults() }).failed("Could not load", "Retry")
+        assertTrue(!out.has("title"))
+        val st = out.getJSONObject("status")
+        assertEquals(41.5, st.getDouble("titleY"), 0.0)
+        assertEquals("Retry", st.getJSONObject("button").getString("label"))
+        assertEquals(67.27, st.getJSONObject("button").getDouble("y"), 0.0)
+    }
 }
