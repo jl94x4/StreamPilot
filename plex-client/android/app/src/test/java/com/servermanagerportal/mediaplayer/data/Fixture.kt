@@ -13,6 +13,8 @@ class Fixture(name: String) {
         Fixture::class.java.getResourceAsStream("/fixtures/$name.json")!!.bufferedReader().use { it.readText() },
     )
     val route: String = json.getString("route")
+    /** When the JS client made the recording (epoch ms), for routes that depend on the clock. */
+    val at: Long = json.optLong("at")
     val expected: JSONObject = json.getJSONObject("result")
     val servers: List<PlexServer> = json.getJSONArray("servers").let { a ->
         (0 until a.length()).map {

@@ -16,11 +16,13 @@
     } catch (e) { log.push({ url: mask(url), error: String(e) }); }
     return res;
   };
+  const at = Date.now();
   let result, error = null;
   try { result = await window.__plexDirectRequest(ROUTE); } catch (e) { error = String(e); }
   window.fetch = orig;
   return JSON.stringify({
     route: ROUTE,
+    at,
     enabledIds,
     servers: list.map((s) => ({ id: s.id, name: s.name, uri: s.uri, local: s.local })),
     requests: log.filter((r) => /^https?:/.test(r.url)),

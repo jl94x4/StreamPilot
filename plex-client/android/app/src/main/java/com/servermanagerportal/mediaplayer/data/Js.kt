@@ -67,6 +67,9 @@ object Js {
     /** First truthy value (JS `a || b || c`), or null. */
     fun first(vararg v: Any?): Any? = v.firstOrNull { truthy(it) }
 
+    /** First value that is not null / undefined (JS `a ?? b ?? c`), or null. */
+    fun firstNonNullish(vararg v: Any?): Any? = v.firstOrNull { !isNullish(it) }
+
     /** `x || null`. */
     fun orNull(v: Any?): Any = if (truthy(v)) v!! else JSONObject.NULL
 

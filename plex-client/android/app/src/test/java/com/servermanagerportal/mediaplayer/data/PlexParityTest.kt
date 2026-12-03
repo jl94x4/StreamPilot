@@ -142,6 +142,26 @@ class PlexParityTest {
         check("/watchlist differs from the JS client", Fixture.same(activity(f).watchlist(), f.expected))
     }
 
+    @Test fun liveTvSources() {
+        LiveTvService.clearCaches()
+        val f = Fixture("ltv_src")
+        check("/livetv/sources differs from the JS client", Fixture.same(LiveTvService(PlexClient(f.state, f.transport), f.state).sources(), f.expected))
+    }
+
+    @Test fun liveTvGuide() {
+        LiveTvService.clearCaches()
+        val f = Fixture("ltv_guide")
+        val actual = LiveTvService(PlexClient(f.state, f.transport), f.state, now = { f.at }).guide(routeQuery(f.route))
+        check("/livetv/guide differs from the JS client", Fixture.same(actual, f.expected))
+    }
+
+    @Test fun liveTvOnNow() {
+        LiveTvService.clearCaches()
+        val f = Fixture("ltv_onnow")
+        val actual = LiveTvService(PlexClient(f.state, f.transport), f.state, now = { f.at }).onNow(routeQuery(f.route))
+        check("/livetv/onnow differs from the JS client", Fixture.same(actual, f.expected))
+    }
+
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)
