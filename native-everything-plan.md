@@ -207,6 +207,23 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 | Video player | `MediaPlayerVideo` | N (`PlayerActivity`, payload from web) | N (same) | web builds the payload |
 | Now-playing chip, pull-to-refresh, long-press hint | `MediaPlayerNowPlayingChip`, `PlayerPullToRefresh` | W | - | web |
 
+## First fully native TV screen: Watchlist (design, 3 Dec 2026)
+
+Chosen with the user: TV Watchlist, behind a flag, nothing changes until it matches the web page pixel for pixel. Baseline screenshot: `scripts/parity/out/watchlist-tv-baseline.png` (1920x1080, emulator, 96 items; untracked, it shows real titles).
+
+**What exists today.** `MediaPlayerWatchlist` (web) fetches the list, draws the "Watchlist" title in the DOM and keeps an invisible copy of the grid for actions; `useNativeBrowseGrid` measures that copy (`measureBrowseLayout`) and sends cards plus layout numbers to `NativeBrowseGrid` inside `NativeHomeView`, and the page's hidden cards handle open / long-press / menus. So the native grid is positioned by web layout, and the item menu, focus return and back all live in the web page.
+
+**Baseline numbers** (web page at CSS zoom 0.5, so multiply by 2 for screen px on a 1920x1080 TV): title "Watchlist" at x 121.5, y 24.3 px, 54 px / weight 900 / line 72 px / letter-spacing -1.35 px, white, SMP Circular Std. Grid at x 121.5, y 82.8: 8 columns, card 211.6 px wide, poster 317.4 px tall (2:3), column and row gap 22.5 px, content width 1771.5 px. Caption: top gap 12.8 px under the poster, title 30.6 px / weight 500 / line 38.3 px, sub line 25.2 px / line 45 px (`sub` = year; `note` = new-season notice when the setting is on). Row pitch 373 px. The focus ring is the Browse ring already measured (stroke = density x 1.5 x scale + 1).
+
+**Slices.**
+1. Native data: a plugin method (or `route`) that returns the card payload for a list (Kotlin: `nativeCardImage`, captions incl. `premiereLineText` and its strings, progress, watched, tick position) so the screen no longer needs the web items. Parity: the same JSON as `buildNativeBrowsePayload` on recorded items.
+2. Layout constants: the numbers above as a native layout (no `measureBrowseLayout`), scaled by the screen, checked against the baseline.
+3. Native title, empty and error states (`PlayerTvStatusPanel` look), loading skeleton.
+4. Actions: open (emit to web, as `browseOpen` does), long-press item menu (web item menu opened from the item key, no hidden cards), back and left-to-menu hand-off, focus return from a title.
+5. Flag `smpNativeScreens=watchlist` in the web page: it mounts nothing but a placeholder and tells native to show the screen; compare screenshots, then default on.
+
+**Not started.** No code yet for these slices. Slice 1 is the next step.
+
 ## Phase 0.3 / 0.4 decisions (3 Dec 2026)
 
 **0.3: reading JS-held state. No plugin bridge.** The server list, client id and tokens are already mirrored by `authPersistence.ts` into Capacitor Preferences, which is the `CapacitorStorage` SharedPreferences file with the keys unchanged. Checked on the TV emulator: `plexServers`, `plexServer`, `plexClientId`, `sessionToken`, `plexOwnerToken`, `authMode`, `plexHomeUserId`, `plexHomeAutoSignIn` are all there. `MirroredPlexState` (a `PlexState`, 6 tests) reads them in place, with the same parsing rules as `readServerList` / `enabledServers` / `readLegacyServer`.
@@ -318,3 +335,4 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - 3 Dec 2026: live check with Kotlin routes on: `/play` matches the JS; timeline, scrobble, unscrobble and rate work on the real server and were restored.
 - 3 Dec 2026: Phase 2: person profile. `PersonProfiles` (`loadDiscoverPerson` + `loadWikipediaPerson`: Plex Discover people search, Wikidata facts, Wikipedia biography, exact-name and screen-person rules, bio trimming) behind `LibraryPages.person`, routed in group `pages` (`GET /person/{id}`). Identical to the JS on 5 recordings (Wikipedia fallback, name from Plex, obscure name, unknown id) and live on the emulator (4 people, Kotlin vs `off`: same JSON). Note: Plex Discover's people search answered 400 on every recording, so the Discover-hit path is covered by a synthetic test only.
 - 3 Dec 2026: Phase 2: Live TV backdrop. `LiveBackdrop` (Plex Discover search with the account token, then the Portal's proxied search via `pickTmdbBackdrop`; found pictures kept for the process) routed in group `livetv` (`GET /livetv/backdrop`); a title neither source knows answers not-handled so the JS tries its optional TMDB key. Identical to the JS on 4 recordings (show, movie + year, first-row fallback, empty title) and on the emulator (4 titles, Kotlin vs `off`). The Portal leg is covered by a scripted test only.
+- 3 Dec 2026: Phase 6: chose TV Watchlist as the first fully native screen; measured the baseline (layout numbers, title, screenshot) and wrote the five-slice design (see "First fully native TV screen"). No screen code yet.
