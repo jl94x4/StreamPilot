@@ -55,7 +55,7 @@ class PlayerSettingsModelTest {
         assertNull(Fixture.same(PlayerSettingsModel.defaults(), s.player()))
     }
 
-    @Test fun playSettingsAreDefaultsOverlaidByTheDirectStore() {
+    @Test fun playSettingsTakeBurnAndBoostFromThePlayerSettings() {
         val s = NativeSettings(store(
             exported("portal-media-player-settings") to """{"burnSubtitles":"always","audioBoost":300,"extra":1}""",
             exported("plexClient.directSettings") to """{"defaultQualityId":"720-4","audioLanguage":"fr"}""",
@@ -63,10 +63,10 @@ class PlayerSettingsModelTest {
         val m = s.forPlay()
         assertEquals("720-4", m.getString("defaultQualityId"))
         assertEquals("fr", m.getString("audioLanguage"))
-        // As in plexDirect.ts: the direct store carries every default, so the player blob's burn / boost are overlaid.
-        assertEquals("auto", m.getString("burnSubtitles"))
-        assertEquals(100, m.getInt("audioBoost"))
-        assertEquals(1, m.getInt("extra"))
+        // Burn-in and boost come from the player settings, as the JS /play reads them.
+        assertEquals("always", m.getString("burnSubtitles"))
+        assertEquals(300, m.getInt("audioBoost"))
+        assertFalse(m.has("extra"))
     }
 
     @Test fun exporterKeysMatchTheManifest() {

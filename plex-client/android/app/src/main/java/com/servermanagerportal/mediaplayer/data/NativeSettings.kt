@@ -28,12 +28,14 @@ class NativeSettings(private val store: KeyValueStore) {
     /** `readSettings()` of plexDirect.ts: the defaults overlaid with the direct-playback store. */
     fun direct(): JSONObject = PlayerSettingsModel.defaults().also { d -> blob(DIRECT_KEY)?.let { o -> o.keys().forEach { k -> d.put(k, o.get(k)) } } }
 
+    private val fromPlayerSettings = listOf("burnSubtitles", "audioBoost", "audioPassthrough", "boostDialog", "normalizeLoudness")
+
     /**
-     * What `/play` reads: the stored player settings, overlaid by [direct] (which carries every default, so as in the
-     * JS the player-settings blob only supplies keys the defaults do not have).
+     * What `/play` reads: [direct] (quality, language, subtitle mode), with burn-in, audio boost, passthrough, dialog
+     * boost and loudness taken from the player settings, as the JS `/play` reads them.
      */
-    fun forPlay(): JSONObject = JSONObject().also { m ->
-        blob(PLAYER_KEY)?.let { o -> o.keys().forEach { k -> m.put(k, o.get(k)) } }
-        direct().let { o -> o.keys().forEach { k -> m.put(k, o.get(k)) } }
+    fun forPlay(): JSONObject = direct().also { m ->
+        val stored = blob(PLAYER_KEY) ?: return@also
+        fromPlayerSettings.forEach { k -> if (stored.has(k)) m.put(k, stored.get(k)) }
     }
 }

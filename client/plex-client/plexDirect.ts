@@ -2250,6 +2250,21 @@ const readSettings = (): PlayerSettings => {
     }
 };
 
+/**
+ * What the Kotlin `/play` needs: quality, language and subtitle mode come from the direct store (readSettings), while
+ * burn-in, audio boost, passthrough, dialog boost and loudness come from the player settings page's store, as the
+ * JS `/play` reads them (readPlayerSetting). The player-settings keys must win: the direct store carries defaults for all of them.
+ */
+const PLAY_KEYS_FROM_PLAYER_SETTINGS = ['burnSubtitles', 'audioBoost', 'audioPassthrough', 'boostDialog', 'normalizeLoudness'] as const;
+const playSettingsForNative = () => {
+    const merged: Record<string, unknown> = { ...readSettings() };
+    try {
+        const stored = JSON.parse(window.localStorage?.getItem('portal-media-player-settings') || '{}') || {};
+        for (const key of PLAY_KEYS_FROM_PLAYER_SETTINGS) if (key in stored) merged[key] = stored[key];
+    } catch { /* defaults stand */ }
+    return merged;
+};
+
 const QUALITIES = [
     { id: 'original', label: 'Original', videoResolution: 'original', maxVideoBitrate: 200000, videoQuality: 100 },
     { id: '1080-20', label: '1080p · 20 Mbps', videoResolution: '1080', maxVideoBitrate: 20000, videoQuality: 80 },
@@ -6657,7 +6672,7 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         const kotlin = await loadKotlinRoute(path, method, query, body, readPlayerSettings().searchExcludedLibraries || [], {
             // What only the web layer knows yet: the playback settings (two stores) and the connection type.
             settings: path.startsWith('/api/media-player/play/')
-                ? { ...JSON.parse(window.localStorage?.getItem('portal-media-player-settings') || '{}'), ...readSettings() }
+                ? playSettingsForNative()
                 : undefined,
             mobileData: onMobileData(),
         });
