@@ -1,0 +1,31 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The fixed Watchlist layout equals what the web page measured and sent, menu closed and open. */
+class BrowseLayoutTest {
+    private val rec = JSONObject(BrowseLayoutTest::class.java.getResourceAsStream("/fixtures/watchlist_layout.json")!!.bufferedReader().use { it.readText() })
+
+    @Test fun closedMenuMatchesTheWebPage() = assertNull(Fixture.same(rec.getJSONObject("closed"), BrowseLayout.tvWatchlist(false).toJson()))
+    @Test fun openMenuMatchesTheWebPage() = assertNull(Fixture.same(rec.getJSONObject("open"), BrowseLayout.tvWatchlist(true).toJson()))
+    @Test fun theScreenWidthIsTheWebPages() = assertEquals(rec.getDouble("vw"), BrowseLayout.TV_VW, 0.0)
+
+    @Test fun theCardsAndGapsFillTheContentWidthToTheRightEdge() {
+        for (open in listOf(false, true)) {
+            val l = BrowseLayout.tvWatchlist(open)
+            val right = l.padL + l.cols * l.cardW + (l.cols - 1) * l.colGap
+            assertTrue("menuOpen=$open ends at $right", right in 940.0..947.0)
+        }
+    }
+
+    @Test fun theWatchlistScreenCarriesTheLayout() {
+        val out = WatchlistScreen({ JSONObject().put("items", org.json.JSONArray()) }, { PlayerSettingsModel.defaults() }).load(menuOpen = true)
+        assertEquals(0, out.getInt("count"))
+        assertEquals(7, out.getJSONObject("layout").getInt("cols"))
+        assertEquals(960.0, out.getDouble("vw"), 0.0)
+    }
+}
