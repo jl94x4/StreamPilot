@@ -14,13 +14,13 @@ class WatchlistScreen(
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
     /** `{count, cards: [...], layout, vw}`; an empty Watchlist is `count` 0 (the screen then shows its empty state). */
-    fun load(menuOpen: Boolean = false): JSONObject {
+    fun load(menuOpen: Boolean = false, title: String = "Watchlist"): JSONObject {
         val items = Js.list(watchlist().opt("items"))
         val s = settings()
         val cards = BrowseCards.cards(items, square = false,
             captions = BrowseCards.watchlistCaptions(s.optBoolean("showNewSeasonBadge", false), now()),
             tickPosition = Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
         return JSONObject().put("count", cards.length()).put("cards", cards)
-            .put("layout", BrowseLayout.tvWatchlist(menuOpen).toJson()).put("vw", BrowseLayout.TV_VW)
+            .put("title", BrowseLayout.tvTitle(title, menuOpen)).put("layout", BrowseLayout.tvWatchlist(menuOpen).toJson()).put("vw", BrowseLayout.TV_VW)
     }
 }

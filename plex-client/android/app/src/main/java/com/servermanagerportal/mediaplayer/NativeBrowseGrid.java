@@ -169,6 +169,58 @@ final class NativeBrowseGrid extends FrameLayout {
             }
         });
         addView(rv, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        titleView = new TitleView(context);
+        titleView.setVisibility(GONE);
+        addView(titleView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private final TitleView titleView;
+
+    /** A screen's own heading (the web page draws it for the screens that are not native yet): scrolls away with the grid. */
+    private final class TitleView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        String text = "";
+        float x, y, size, line, spacing;
+
+        TitleView(Context context) {
+            super(context);
+            setFocusable(false);
+            paint.setColor(Color.WHITE);
+        }
+
+        void bind(JSONObject o) {
+            if (o == null || o.optString("text").isEmpty()) {
+                text = "";
+                setVisibility(GONE);
+                return;
+            }
+            text = o.optString("text");
+            x = (float) o.optDouble("x", 0);
+            y = (float) o.optDouble("y", 0);
+            size = (float) o.optDouble("size", 27);
+            line = (float) o.optDouble("line", size * 1.3);
+            spacing = (float) o.optDouble("spacing", 0);
+            paint.setTypeface(NativeHomeView.font(getContext(), (int) o.optDouble("weight", 900)));
+            setVisibility(VISIBLE);
+            requestLayout();
+            invalidate();
+        }
+
+        @Override
+        protected void onMeasure(int w, int h) {
+            setMeasuredDimension(MeasureSpec.getSize(w), px(y + line));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            paint.setTextSize(px(size));
+            paint.setLetterSpacing(size > 0 ? spacing / size : 0f);
+            Paint.FontMetrics fm = paint.getFontMetrics();
+            float top = y * k;
+            float baseline = top + (line * k - (fm.descent - fm.ascent)) / 2f - fm.ascent;
+            // Measured against the web heading: Android centres this font a hair lower (one layout unit).
+            canvas.drawText(text, x * k, baseline - k, paint);
+        }
     }
 
     private static Typeface loadFace(Context context) {
@@ -289,6 +341,7 @@ final class NativeBrowseGrid extends FrameLayout {
             JSONObject root = new JSONObject(json);
             Layout next = parseLayout(root.optJSONObject("layout"));
             List<Item> list = parseItems(root);
+            titleView.bind(root.optJSONObject("title"));
             View parent = (View) getParent();
             if (parent != null && vw > 0 && parent.getWidth() > 0) k = parent.getWidth() / vw;
             boolean layoutChanged = layoutDiffers(layout, next);
@@ -533,7 +586,9 @@ final class NativeBrowseGrid extends FrameLayout {
         float y;
         View first = rv.getLayoutManager() != null ? lm.findViewByPosition(0) : null;
         if (first != null) y = Math.max(0f, lastPadT - first.getTop());
+        else if (items.isEmpty()) y = 0f;
         else y = lastPadT + px(400f); // first row is long gone
+        titleView.setTranslationY(-y);
         if (y == lastScrollY) return;
         lastScrollY = y;
         listener.onScroll(y / k);

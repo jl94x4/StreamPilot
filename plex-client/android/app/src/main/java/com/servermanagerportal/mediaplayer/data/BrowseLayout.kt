@@ -20,6 +20,11 @@ data class BrowseLayout(
         .put("subSize", Js.json(subSize)).put("subLine", Js.json(subLine)).put("subTop", Js.json(subTop)).put("bottomPad", Js.json(bottomPad)).put("square", square)
 
     companion object {
+        /** The screen heading ("Watchlist"): left, top, size, weight, line height and letter spacing, in layout units (measured from the web h1; the page runs at zoom 0.5, so the CSS 27 / 36 / -0.675 are 13.5 / 18 / -0.3375 here; -0.3 matched the web's rendering best on Android). */
+        fun tvTitle(text: String, menuOpen: Boolean): JSONObject = JSONObject().put("text", text)
+            .put("x", Js.json(if (menuOpen) 166.5 else 60.75)).put("y", Js.json(12.15)).put("size", Js.json(13.5)).put("weight", 900)
+            .put("line", 18).put("spacing", Js.json(-0.3))
+
         /** Layout units across the screen on a TV (the web page is 960 CSS px wide at the TV's density). */
         const val TV_VW = 960.0
 

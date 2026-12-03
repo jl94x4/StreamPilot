@@ -28,4 +28,15 @@ class BrowseLayoutTest {
         assertEquals(7, out.getJSONObject("layout").getInt("cols"))
         assertEquals(960.0, out.getDouble("vw"), 0.0)
     }
+
+    @Test fun theWatchlistTitleIsTheMeasuredWebHeading() {
+        val t = WatchlistScreen({ JSONObject().put("items", org.json.JSONArray()) }, { PlayerSettingsModel.defaults() }).load().getJSONObject("title")
+        assertEquals("Watchlist", t.getString("text"))
+        assertEquals(60.75, t.getDouble("x"), 0.0)
+        assertEquals(12.15, t.getDouble("y"), 0.0)
+        assertEquals(13.5, t.getDouble("size"), 0.0)
+        assertEquals(900, t.getInt("weight"))
+        assertEquals(18, t.getInt("line"))
+        assertEquals(-0.3, t.getDouble("spacing"), 0.0)
+    }
 }
