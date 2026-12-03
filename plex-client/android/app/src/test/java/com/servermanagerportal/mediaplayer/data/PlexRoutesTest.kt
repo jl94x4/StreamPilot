@@ -42,4 +42,24 @@ class PlexRoutesTest {
         for (path in listOf("/api/media-player/person/123", "/api/media-player/settings", "/api/media-player/livetv/backdrop", "/other/thing"))
             assertNull(path, r.handle(path, "GET", "", JSONObject(), setOf("all")))
     }
+
+    @Test fun theGetCacheServesRepeatsUnlessTheWebLayerKeepsItsOwn() {
+        val f = Fixture("libraries")
+        val counted = PlexTransport { url, headers, t -> calls++; f.transport.get(url, headers, t) }
+        fun router() = PlexRoutes(PlexClient(f.state, counted), f.state, counted, { _, _, _, _ -> }, { _, _, _, _, _ -> }, { _, _, _ -> null }, PlexRoutes.PlexTokens({ "T" }, { "T" }))
+        val path = f.route.substringBefore('?'); val query = f.route.substringAfter('?', "")
+        PlexRoutes.clearCaches(); calls = 0
+        router().handle(path, "GET", query, JSONObject(), setOf("all"))
+        val first = calls
+        router().handle(path, "GET", query, JSONObject(), setOf("all"))
+        org.junit.Assert.assertEquals("second call is cached", first, calls)
+        router().handle(path, "GET", query, JSONObject(), setOf("all"), JSONObject().put("webCache", true))
+        org.junit.Assert.assertTrue("web layer owns the cache", calls > first)
+        router().handle("/api/media-player/servers", "POST", "", JSONObject(), setOf("all"))
+        val before = calls
+        router().handle(path, "GET", query, JSONObject(), setOf("all"))
+        org.junit.Assert.assertTrue("a servers write empties it", calls > before)
+    }
+
+    private var calls = 0
 }

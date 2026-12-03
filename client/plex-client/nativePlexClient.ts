@@ -74,15 +74,19 @@ export const loadKotlinHome = async (options: { full: boolean; sort: string; pic
 
 /**
  * localStorage `smpNativeRoutes`: comma-separated route groups the Kotlin client answers instead of this file's JS
- * client (browse, item, search, pages, activity, playlists, livetv, writes, manage, play, account, discovery (Portal find / service logos); `all` for every group). Empty / unset
- * = nothing changes. Experimental: the JS-side caches (home pins, player GET cache, item owners) are not touched by
+ * client (browse, item, search, pages, activity, playlists, livetv, writes, manage, play, account, discovery (Portal find / service logos); `all` for every group). Unset
+ * = all groups; localStorage 'off' = none. Experimental: the JS-side caches (home pins, player GET cache, item owners) are not touched by
  * Kotlin-handled routes.
  */
 export const nativeRouteGroups = (): string[] => {
     try {
-        return (localStorage.getItem('smpNativeRoutes') || '').split(',').map((part) => part.trim()).filter(Boolean);
+        const raw = localStorage.getItem('smpNativeRoutes');
+        // Unset = every group on. 'off' (or 'none') turns the Kotlin routes off; any other list picks groups.
+        if (raw === null || raw.trim() === '') return ['all'];
+        const groups = raw.split(',').map((part) => part.trim()).filter(Boolean);
+        return groups.some((part) => part === 'off' || part === 'none') ? [] : groups;
     } catch {
-        return [];
+        return ['all'];
     }
 };
 

@@ -77,7 +77,7 @@ class PlexRoutes(
     fun handle(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject = JSONObject()): JSONObject? {
         val query = parseQuery(rawQuery).first
         if (getCache.clears(path, method)) getCache.clear()
-        val cacheKey = if (getCache.cacheable(path, method, query)) PlayerGetCache.key(path, rawQuery) else null
+        val cacheKey = if (!context.optBoolean("webCache", false) && getCache.cacheable(path, method, query)) PlayerGetCache.key(path, rawQuery) else null
         if (cacheKey != null) getCache.read(cacheKey)?.let { return it }
         val result = handleUncached(path, method, rawQuery, body, groups, context)
         if (cacheKey != null && result != null) getCache.write(cacheKey, result)

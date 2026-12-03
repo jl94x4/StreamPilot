@@ -648,6 +648,17 @@ const rememberItem = (ratingKey: string, server: PlexServer | null) => {
     itemOwners.set(ratingKey, server.id);
 };
 
+/** Items Kotlin answered with: remember which server owns each, as the JS mappers do (`rememberItem`). */
+const rememberKotlinOwners = (node: unknown, depth: number) => {
+    if (!node || typeof node !== 'object' || depth > 7) return;
+    if (Array.isArray(node)) { node.forEach((row) => rememberKotlinOwners(row, depth + 1)); return; }
+    const record = node as Record<string, unknown>;
+    if (typeof record.ratingKey === 'string' && record.ratingKey && typeof record.serverId === 'string' && record.serverId) {
+        itemOwners.set(record.ratingKey, record.serverId);
+    }
+    for (const row of Object.values(record)) if (row && typeof row === 'object') rememberKotlinOwners(row, depth + 1);
+};
+
 const serverById = (id: string) => enabledServers().find((server) => server.id === id)
     || readServerList().servers.find((server) => server.id === id)
     || null;
@@ -6675,8 +6686,13 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 ? playSettingsForNative()
                 : undefined,
             mobileData: onMobileData(),
+            // This file's 45 s GET cache sits in front of handlePlayer, so Kotlin keeps no cache of its own here.
+            webCache: true,
         });
-        if (kotlin.handled) return kotlin.value;
+        if (kotlin.handled) {
+            rememberKotlinOwners(kotlin.value, 0);
+            return kotlin.value;
+        }
     }
     if (path === '/api/media-player/me') {
         const token = accountToken();
