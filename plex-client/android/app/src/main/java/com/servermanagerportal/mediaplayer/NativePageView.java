@@ -218,11 +218,58 @@ final class NativePageView extends FrameLayout {
         return out;
     }
 
+    private float textUnitsSp(String text, int weight, float size, float spacing) {
+        TextPaint tp = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(NativeFonts.face(getContext(), weight));
+        tp.setTextSize(size * 100f);
+        tp.setLetterSpacing(spacing);
+        return tp.measureText(text) / 100f;
+    }
+
+    /** A shelf heading as the web draws it: small caps label (+ aside) and a fading rule, or the accent bar and title; then the arrows. */
+    private JSONObject headRow(JSONObject o) throws org.json.JSONException {
+        final float rowW = 885.75f, arrowsX = 853.125f, arrowGap = 15.75f, arrow = 13.5f;
+        String kind = o.optString("kind");
+        JSONArray kids = new JSONArray();
+        float h, arrowY;
+        if ("hub".equals(kind)) {
+            h = 12.09375f;
+            arrowY = -7.03125f;
+            String text = o.optString("text");
+            StringBuilder cap = new StringBuilder();
+            boolean up = true;
+            for (char ch : text.toCharArray()) { cap.append(up ? Character.toUpperCase(ch) : ch); up = Character.isWhitespace(ch); }
+            text = cap.toString();
+            kids.put(kid("mrect", 0f, 1.765625f, 1.796875f, 8.5625f).put("fill", "#FFFFD633").put("fillEnd", "#73F7C600").put("vert", true).put("border", 0).put("borderColor", "").put("radius", 0.8984375));
+            kids.put(kid("mtext", 5.390625f, 1f, textUnitsSp(text, 700, 10.08f, 0.02f), 10f).put("text", text).put("size", 10.08).put("weight", 700).put("color", "#FFFFFFFF").put("spacing", 0.02));
+        } else {
+            h = 9f;
+            arrowY = "extra".equals(kind) ? -1.125f : -6.9765625f;
+            String text = o.optString("text").toUpperCase(java.util.Locale.ROOT);
+            float w1 = textUnitsSp(text, 900, 6.75f, 0.2f) + 0.2f * 6.75f; // the web box keeps the last letter's spacing
+            kids.put(kid("mtext", 0f, 1f, w1, 7f).put("text", text).put("size", 6.75).put("weight", 900).put("color", "#FFFFFFFF").put("spacing", 0.2));
+            float x = w1 + 6.75f;
+            String sub = o.optString("sub");
+            if (!sub.isEmpty()) {
+                float w2 = textUnitsSp(sub, 600, 6.75f, 0f);
+                kids.put(kid("mtext", x, 1f, w2, 7f).put("text", sub).put("size", 6.75).put("weight", 600).put("color", "#FFFFFFFF").put("spacing", 0));
+                x += w2 + 6.75f;
+            }
+            kids.put(kid("mrect", x, 4.25f, arrowsX - 3.375f - x, 0.5f).put("fill", "#FF30363D").put("fillEnd", "#0030363D").put("border", 0).put("borderColor", "#FFE5E7EB").put("radius", 0));
+        }
+        String[] ds = {"m15 18-6-6 6-6", "m9 18 6-6-6-6"};
+        for (int i = 0; i < 2; i++) kids.put(kid("mpath", arrowsX + i * arrowGap, arrowY, arrow, arrow).put("color", "#FFFFFFFF").put("ds", new JSONArray().put(ds[i])));
+        JSONObject out = new JSONObject().put("type", "mirror").put("h", h).put("w", rowW).put("children", kids);
+        if (o.has("top")) out.put("top", o.optDouble("top"));
+        return out;
+    }
+
     /** Builds the nodes the container cannot get from a plain spec: the tech row, and a row width of -1 (the width of that child). */
     private JSONObject expand(JSONObject o) {
         if (o == null) return null;
         try {
             if ("mtech".equals(o.optString("type"))) return techRow(o);
+            if ("mhead".equals(o.optString("type"))) return headRow(o);
             JSONArray kids = o.optJSONArray("children");
             if (kids != null) for (int i = 0; i < kids.length(); i++) {
                 JSONObject c = kids.optJSONObject(i);

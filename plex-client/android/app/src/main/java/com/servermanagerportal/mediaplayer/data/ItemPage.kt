@@ -161,8 +161,10 @@ class ItemPage {
             val hm = extras.optJSONObject(if (extra) "extrasHeading" else "castHeading")
             val episodePage = episodes.isNotEmpty()
             val geo = if (!cast && !extra && !episodePage) list(extras.optJSONArray("hubGeo")).firstOrNull { it.optString("title") == rail.optString("title") } else null
+            // a show's seasons shelf sits at fixed web offsets and its heading is built here; other shelves still copy the web heading
+            val seasons = rail.optBoolean("seasons", false) && !episodePage
             // a shelf the web page measured: its rule, heading and first card sit at the web's own y, copied from the hidden page
-            if (geo != null) {
+            if (geo != null || seasons) {
                 if (false) {
                     blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_HEAD_TOP).put("adj", true))
                     blocks.put(rule(0.0))
@@ -172,8 +174,9 @@ class ItemPage {
             firstShelf = false
             val colW = if (cast) 98.0 else if (extra) 162.0 else 110.0
             val more = cards.size * (colW + 11.0) > 900.0
-            if (geo != null) blocks.put(mirror(geo.getJSONObject("head"), 0.0))
-            else if ((cast || extra) && hm != null) blocks.put(mirror(hm, if (extra) 14.0 else 12.5))
+            if (seasons) blocks.put(JSONObject().put("type", "mhead").put("kind", "hub").put("text", rail.optString("title")).put("top", 0.0))
+            else if (geo != null) blocks.put(mirror(geo.getJSONObject("head"), 0.0))
+            else if ((cast || extra) && !episodePage) blocks.put(JSONObject().put("type", "mhead").put("kind", if (extra) "extra" else "cast").put("text", rail.optString("title")).put("sub", if (cast) extras.optString("castSub") else "").put("top", if (extra) 14.0 else 12.5))
             else if (episodePage) blocks.put(text(rail.optString("title"), 9.5, 600, accent, 12.0, top = 8.0, maxLines = 1))
             else blocks.put(heading(rail.optString("title"), accent, if (cast) 20.0 else 24.0, more))
             val kids = JSONArray()
@@ -186,8 +189,8 @@ class ItemPage {
                 if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), if (cast) 9.0 else if (extra) 7.75 else 6.0, 500, muted, if (cast) 11.0 else if (extra) 10.0 else 7.5, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
                 kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", stack))
             }
-            if (geo != null) blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_CARD_TOP).put("adj", true))
-            blocks.put(JSONObject().put("type", "hscroll").apply { if (geo != null) put("dx", HUB_CARD_LEFT - 61.0) }.put("colW", colW).put("gap", 11.0).put("top", if (geo != null) 0.0 else if (cast) (if (episodePage) 8.5 else 14.5) else if (extra) 20.0 else 10.0).put("children", kids))
+            if (geo != null || seasons) blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_CARD_TOP).put("adj", true))
+            blocks.put(JSONObject().put("type", "hscroll").apply { if (geo != null || seasons) put("dx", HUB_CARD_LEFT - 61.0) }.put("colW", colW).put("gap", 11.0).put("top", if (geo != null || seasons) 0.0 else if (cast) (if (episodePage) 8.5 else 14.5) else if (extra) 20.0 else 10.0).put("children", kids))
         }
         val out = JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", 61.0).put("padT", 0.0).put("padR", 27.0).put("bottomPad", 60.0).put("gap", 0)
             .put("accent", accent).put("blocks", blocks)

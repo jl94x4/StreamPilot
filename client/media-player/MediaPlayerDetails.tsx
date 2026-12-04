@@ -1204,6 +1204,8 @@ const DetailsNativePage: React.FC<{
     summary: string;
     tech: string[];
     /** The technical pills (label and colour tone) and the audio / subtitle chips the page shows, for the native row. */
+    /** The heading aside on a movie / show cast shelf ("Directed by ..."). */
+    castSub?: string;
     techSpec?: { pills: Array<{ l: string; tone: string }>; audio: string; subs: string; tracks: boolean };
     cast: PlayerItem['cast'];
     related: Array<{ identifier?: string; title: string; items: PlayerItem[] }>;
@@ -1218,7 +1220,7 @@ const DetailsNativePage: React.FC<{
     onSpotlight?: (key: string) => void;
     /** Trailers and other extras (movie / show pages): drawn as a rail between the cast and the related shelves. */
     extraCards?: Array<{ key: string; img: string; title: string; sub: string }>;
-}> = ({ item, logoFailed, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, techSpec, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
+}> = ({ item, logoFailed, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, techSpec, castSub, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
     const itemKey = String(item.ratingKey);
     const brand = useNativeBrandMark(item);
     const tabsRef = useRef(tabs);
@@ -1304,12 +1306,13 @@ const DetailsNativePage: React.FC<{
             summary,
             tech,
             techSpec,
+            castSub: castSub || '',
             rails,
             heading: heading || '',
             tabs: (tabs || []).map((tab) => ({ key: tab.key, label: tab.label, active: tab.active })),
             episodes: episodes || [],
         };
-    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, JSON.stringify(techSpec || null), cast, related, castTitle, heading, tabs, episodes, extraCards, logoFailed, brand.svc, brand.svcData, brand.svcColor]);
+    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, JSON.stringify(techSpec || null), castSub, cast, related, castTitle, heading, tabs, episodes, extraCards, logoFailed, brand.svc, brand.svcData, brand.svcColor]);
     useEffect(() => {
         let cancelled = false;
         if (overlayOpen) {
@@ -5337,6 +5340,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         tvdbScore={settings.ratingSources.tvdb ? (isEpisodeHub ? hubTvdbScore : tvdbScore) : null}
                         premiere={isEpisodeHub ? "" : premiereLine}
                         summary={String(hubSummary || '')}
+                        castSub={directedByLine || undefined}
                         techSpec={(() => {
                             const pills = item.type === 'movie' ? movieTechPills : isEpisodeHub ? hubTechPills : [];
                             const tracks = item.type === 'movie' ? movieTrackChips : isEpisodeHub ? hubTrackChips : null;
