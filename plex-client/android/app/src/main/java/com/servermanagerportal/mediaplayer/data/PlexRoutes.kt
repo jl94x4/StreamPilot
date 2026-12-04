@@ -138,6 +138,7 @@ class PlexRoutes(
             "collection" -> return LibraryPages(client, state).collection(key(1), q)
             "person" -> return LibraryPages(client, state, profileFor = people::discoverPerson).person(key(1), q)
         }
+        if (on("pages") && get && rest == "/hub") return HubPage(client, state).hub(q)
         if (on("activity") && get) when (rest) {
             "/history" -> return activity.history()
             "/insights" -> return activity.insights(q["quick"] == "1" || q["depth"] == "quick")
