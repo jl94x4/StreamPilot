@@ -16,8 +16,10 @@ import { PLAYER_SCROLL_ID } from './paths';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { classifyPlayerHomeHub, stabilizeContinueWatchingOrder } from './playerSettings';
-import { heroRowCardItem, hideWatchedPlayerItems, withShowPoster } from './playerUtils';
+import { heroRowCardItem, hideWatchedPlayerItems, newSeasonInfo, premiereLineText, withShowPoster } from './playerUtils';
 import { usePlayerSettings } from './usePlayerSettings';
+import { NATIVE_BROWSE_FOCUS_EVENT, useNativeBrowseGrid } from './useNativeBrowseGrid';
+import { nativeScreenOn } from '../plex-client/nativePlexClient';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 
 /** Posters the row already showed, handed over when its View more opens this page. */
@@ -124,6 +126,8 @@ export const MediaPlayerHub: React.FC<Props> = ({
     const itemsRef = useRef<PlayerItem[]>([]);
     const sentinelRef = useRef<HTMLDivElement | null>(null);
     const itemCountRef = useRef(0);
+    // Asks for the next page of the list (the sentinel below does it on the web page; the native grid does it from its focus).
+    const loadMoreRef = useRef<() => void>(() => undefined);
 
     useEffect(() => {
         nextStartRef.current = 0;
@@ -167,9 +171,9 @@ export const MediaPlayerHub: React.FC<Props> = ({
     useEffect(() => {
         const node = sentinelRef.current;
         if (!node || !hasMore || loading || loadingMore || typeof IntersectionObserver === 'undefined') return undefined;
-        const observer = new IntersectionObserver((entries) => {
-            if (!entries.some((entry) => entry.isIntersecting)) return;
-            observer.disconnect();
+        let observer: IntersectionObserver | undefined;
+        const loadMore = () => {
+            observer?.disconnect();
             if (randomRef.current) {
                 const keyOf = (row: PlayerItem) => `${row.serverId || ''}:${row.ratingKey || ''}`;
                 const revealNext = (pool: PlayerItem[]) => {
@@ -209,9 +213,16 @@ export const MediaPlayerHub: React.FC<Props> = ({
                 })
                 .catch(() => setHasMore(false))
                 .finally(() => setLoadingMore(false));
+        };
+        loadMoreRef.current = loadMore;
+        observer = new IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) loadMore();
         }, { root: document.getElementById(PLAYER_SCROLL_ID), rootMargin: '0px 0px 900px 0px' });
         observer.observe(node);
-        return () => observer.disconnect();
+        return () => {
+            observer?.disconnect();
+            if (loadMoreRef.current === loadMore) loadMoreRef.current = () => undefined;
+        };
     }, [hasMore, loading, loadingMore, items.length, path, titleHint, identifier]);
 
     const continueWatchingHub = classifyPlayerHomeHub({
@@ -235,6 +246,32 @@ export const MediaPlayerHub: React.FC<Props> = ({
             gap: '1rem',
         }
         : upgraderPosterGridStyle(gridSize);
+
+    // The poster grid is drawn by the native view on Android TV when smpNativeScreens has 'hub' (off by default; Heroes tiles stay on the page).
+    const nativeOn = tvShell && nativeScreenOn('hub') && !heroGrid;
+    useNativeBrowseGrid({
+        active: nativeOn,
+        loading: loading && !shownItems.length,
+        error: Boolean(error) && !shownItems.length,
+        items: shownItems,
+        captions: {
+            sub: (item) => (item.year ? String(item.year) : ''),
+            note: (item) => (settings.showNewSeasonBadge && !item.heroCard ? premiereLineText(newSeasonInfo(item), t) || '' : ''),
+        },
+        tickPosition: settings.watchedTickPosition,
+        resetKey: `hub:${path}`,
+        onOpenItem,
+    });
+    // The native grid never scrolls the page, so the sentinel below never comes into view: near the end of what is loaded, ask for more.
+    useEffect(() => {
+        if (!nativeOn) return undefined;
+        const onNativeFocus = (event: Event) => {
+            const index = Number((event as CustomEvent<{ index: number }>).detail?.index);
+            if (Number.isFinite(index) && index >= itemCountRef.current - 24) loadMoreRef.current();
+        };
+        window.addEventListener(NATIVE_BROWSE_FOCUS_EVENT, onNativeFocus);
+        return () => window.removeEventListener(NATIVE_BROWSE_FOCUS_EVENT, onNativeFocus);
+    }, [nativeOn]);
 
     const toggleWatched = async (item: PlayerItem) => {
         const next = !item.watched;
@@ -272,7 +309,7 @@ export const MediaPlayerHub: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col gap-5 pb-8" data-tv-grid-top={tvShell ? '1' : undefined}>
+        <div className="flex flex-col gap-5 pb-8" data-tv-grid-top={tvShell ? '1' : undefined} data-tv-browse-root={tvShell ? '1' : undefined}>
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     {!tvShell ? (
@@ -311,12 +348,14 @@ export const MediaPlayerHub: React.FC<Props> = ({
                 <div
                     className={upgraderPosterGridClass(gridSize)}
                     style={gridStyle}
+                    data-tv-browse-grid={tvShell ? '1' : undefined}
                     data-tv-rail={tvShell ? '1' : undefined}
                     data-tv-poster-rail={tvShell ? '1' : undefined}
                 >
                     {shownItems.map((item, index) => (
                         <PlayerPosterCard
                             key={item.ratingKey}
+                            browseIndex={tvShell ? index : undefined}
                             item={item}
                             aspect={heroGrid ? '16/9' : '2/3'}
                             imagePriority={index < 12}
