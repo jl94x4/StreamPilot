@@ -81,6 +81,9 @@ const daysUntilNextBirthday = (birthday: string) => {
 
 type Glance = { icon: React.ReactNode; label: string; value: string; sub?: string };
 
+/** The box that opened a title off the person page (the page is rebuilt when Back returns to it). */
+let lastOpened: { title: string; key: string } | null = null;
+
 export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBack, onOpenItem, onPlay }) => {
     const { t, locale } = useDiscoverI18n();
     const [gridSize, setGridSize] = useDiscoverGridSize();
@@ -307,12 +310,15 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             accent: rootStyle.getPropertyValue('--tv-accent').trim() || '247 198 0',
             railTitle: t('mediaPlayerPage.onThisServer'),
             railCount: items.length ? t('person.creditCount', { count: items.length }) : '',
+            // coming back from a title opened off this page: the same box focused and scrolled into view
+            focusKey: lastOpened && lastOpened.title === title ? lastOpened.key : '',
             rail: items.map((row) => ({ key: row.ratingKey, img: nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 })) })),
         };
         void loadKotlinPersonPage({ name: title, profile, items, filmography, strings, locale, bioExpanded, menuOpen: false, extras }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
             setNativeShown(true);
+            if (lastOpened && lastOpened.title === title) lastOpened = null;
         });
         return () => { cancelled = true; };
     }, [nativePage, loading, error, title, profile, items, filmography, locale, bioExpanded, t, photoUrl, backdropUrl, backdropFailed]);
@@ -323,6 +329,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
         const offOpen = onNativeHomeEvent('railOpen', (data) => {
             const key = mineKey(data);
             if (key === 'person-bio-more') { setBioExpanded((open) => !open); return; }
+            if (key.startsWith('rail~') || key.startsWith('credit~')) lastOpened = { title, key };
             if (key.startsWith('rail~')) {
                 const ratingKey = key.slice(5);
                 const match = items.find((item) => item.ratingKey === ratingKey);
@@ -344,7 +351,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             }, 60));
         });
         return () => { offOpen(); offHandoff(); };
-    }, [nativePage, filmography, items, onOpenItem]);
+    }, [nativePage, filmography, items, onOpenItem, title]);
 
     const knownForTitles = items.slice(0, 3).map((row) => row.title).filter(Boolean);
 

@@ -254,6 +254,7 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
         }
         val out = JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", if (menuOpen) 178.5 else 61.0).put("padT", 23.5).put("padR", 27.0)
             .put("bottomPad", 60.0).put("gap", 0).put("accent", accentSoft).put("blocks", blocks)
+        extras.optString("focusKey").takeIf { it.isNotEmpty() }?.let { out.put("focus", it) }
         extras.optString("backdrop").takeIf { it.isNotEmpty() }?.let { out.put("backdrop", JSONObject().put("url", it).put("h", 340.0)) }
         return out
     }
