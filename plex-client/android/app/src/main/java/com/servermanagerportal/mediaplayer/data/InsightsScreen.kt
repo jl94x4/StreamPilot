@@ -183,4 +183,5 @@ class InsightsScreen {
     private fun wrap(blocks: JSONArray, extras: JSONObject, accent: String) =
         JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", if (extras.optBoolean("menuOpen", false)) 178.5 else 61.0).put("padT", 20.0).put("padR", 14.0)
             .put("bottomPad", 40.0).put("gap", 0).put("accent", rgba(accent, 1.0)).put("blocks", blocks)
+            .apply { extras.optString("focusKey", "").takeIf { it.isNotEmpty() }?.let { put("focus", it) } }
 }

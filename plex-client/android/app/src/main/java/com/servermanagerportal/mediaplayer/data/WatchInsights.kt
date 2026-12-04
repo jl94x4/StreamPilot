@@ -33,6 +33,9 @@ class WatchInsights private constructor() {
     var facts: List<Fact> = emptyList()
     var peakWeekday: Int? = null
     var peakPart: Int? = null
+    var all: List<Favourite> = emptyList()
+    var hourly = IntArray(24)
+    var busiestMonthKey = ""
 
     companion object {
         private const val DEFAULT_EPISODE_MS = 45 * 60_000.0
@@ -144,6 +147,7 @@ class WatchInsights private constructor() {
             out.hours = round1(totalMs / HOUR_MS)
             out.days = round1(out.hours / 24)
             out.weekdays = weekdays; out.partsOfDay = parts
+            out.all = favs; out.hourly = hourly
             out.peakWeekday = peak(weekdays); out.peakPart = peak(parts)
 
             val facts = ArrayList<Fact>()
@@ -162,6 +166,7 @@ class WatchInsights private constructor() {
             out.topShows.firstOrNull()?.let { facts.add(Fact("binge", str(it.item.opt("title")), it.episodes.toString())) }
             out.topRewatched.firstOrNull()?.let { facts.add(Fact("rewatch", str(it.item.opt("title")), it.plays.toString())) }
             val busiest = monthCounts.entries.sortedByDescending { it.value }.firstOrNull()
+            out.busiestMonthKey = busiest?.key ?: ""
             if (busiest != null && busiest.value > 1) {
                 val (y, m) = busiest.key.split("-").map { it.toInt() }
                 facts.add(Fact("busiestMonth", DateTimeFormatter.ofPattern("LLLL yyyy", loc).format(LocalDate.of(y, m, 1)), busiest.value.toString()))

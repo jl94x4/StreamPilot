@@ -13,7 +13,7 @@ import {
 import { homeRailPosterDensity } from '../shared/portalLayout';
 import { isPlexDirectMode } from '../plex-client/config';
 import { isNativeHomeSupported, nativeHomeReleaseFocus, nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
-import { loadKotlinInsightsPage, nativeScreenOn } from '../plex-client/nativePlexClient';
+import { loadKotlinInsightDetail, loadKotlinInsightsPage, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { nativeAbsoluteUrl } from './nativeHomePayload';
 import { plexImageUrl } from './playerUtils';
 import { fetchMediaPlayerInsights, setMediaPlayerWatched } from './api';
@@ -399,10 +399,23 @@ const InsightsPage: React.FC<Props> = (props) => {
     // The detail sheet stays the web one: the native page steps aside while it is open and comes back with the same box focused.
     const nativePage = tvShell && isNativeHomeSupported() && nativeScreenOn('insights');
     const [nativeShown, setNativeShown] = useState(false);
+    /** The box that opened the sheet, so the page comes back with it focused. */
+    const openerKey = useRef('');
     useEffect(() => {
-        if (!nativePage || loading || error || detailKind) return undefined;
+        if (!nativePage || loading || error) return undefined;
         let cancelled = false;
         const img = (row: PlayerItem) => nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 }));
+        const detailNames = ['insightsHours', 'insightsTitles', 'insightsEpisodes', 'insightsMovies', 'insightsShowsFinished', 'insightsRewatches', 'insightsGenres', 'insightsDecades',
+            'insightsStudios', 'insightsCertificates', 'insightsCountries', 'insightsWhen', 'insightsWhenNote', 'insightsMonths', 'insightsMorning', 'insightsAfternoon', 'insightsEvening',
+            'insightsNight', 'insightsFactDays', 'insightsTitlesShort', 'insightsHoursShort', 'insightsEpisodesShort', 'insightsPlaysShort', 'insightsTopRated',
+            'insightsDetHoursLead', 'insightsDetFilms', 'insightsDetSeries', 'insightsDetAveragePerTitle', 'insightsDetWhereTime', 'insightsDetTitlesLead', 'insightsDetInProgress',
+            'insightsDetRecentTitles', 'insightsDetEpisodesLead', 'insightsDetPerSeries', 'insightsDetMostEpisodes', 'insightsDetOfTotal', 'insightsDetMoviesLead', 'insightsDetTotalTime',
+            'insightsDetAverageRuntime', 'insightsDetLongest', 'insightsDetShortest', 'insightsDetFinishedLead', 'insightsDetFinishedList', 'insightsDetStillGoing', 'insightsDetRewatchLead',
+            'insightsDetExtraPlays', 'insightsDetMostRewatched', 'insightsDetGenresLead', 'insightsDetGenreCount', 'insightsDetTopGenre', 'insightsDetAllGenres', 'insightsDetMostIn',
+            'insightsDetDecadesLead', 'insightsDetStudiosLead', 'insightsDetCertificatesLead', 'insightsDetCountriesLead', 'insightsDetBusiestDay', 'insightsDetBusiestPart',
+            'insightsDetBusiestHour', 'insightsDetByHour', 'insightsDetByDay', 'insightsDetDays', 'insightsDetHours', 'insightsDetMinutes', 'insightsDetOldestList', 'insightsDetNewestList',
+            'insightsDetThatMonth', ...['days', 'oldest', 'longest', 'binge', 'rewatch', 'busiestMonth', 'topGenre', 'avgRuntime', 'newest', 'peakHour', 'topStudio', 'longestShow', 'avgRating', 'inProgress'].map((id) => `insightsFact_${id}`)];
+        const placeholders = { count: '{count}', days: '{days}', films: '{films}', movies: '{movies}', shows: '{shows}', average: '{average}', finished: '{finished}', going: '{going}', hours: '{hours}', name: '{name}' };
         const names = ['navInsights', 'insightsBasedOn', 'insightsSelectHint', 'insightsHours', 'insightsEstimate', 'insightsTitles', 'insightsEpisodes', 'insightsMovies',
             'insightsShowsFinished', 'insightsShowsStarted', 'insightsRewatches', 'insightsGenres', 'insightsDecades', 'insightsStudios', 'insightsCertificates',
             'insightsCountries', 'insightsWhen', 'insightsWhenNote', 'insightsWeekdays', 'insightsTimeOfDay', 'insightsMonths', 'insightsMorning', 'insightsAfternoon',
@@ -410,7 +423,7 @@ const InsightsPage: React.FC<Props> = (props) => {
             'insightsTopShows', 'insightsMostRewatched', 'insightsTopRated', 'insightsRecent', 'insightsReadingMore', 'insightsIncomplete', 'insightsTryAgain', 'insightsEmpty',
             ...['days', 'oldest', 'longest', 'binge', 'rewatch', 'busiestMonth', 'topGenre', 'avgRuntime', 'newest', 'peakHour', 'topStudio', 'longestShow', 'avgRating', 'inProgress'].map((id) => `insightsFact_${id}`)];
         const strings: Record<string, string> = {};
-        names.forEach((k) => { strings[k] = t(`mediaPlayerPage.${k}`, { count: '{count}' }); });
+        (detailKind ? detailNames : names).forEach((k) => { strings[k] = t(`mediaPlayerPage.${k}`, placeholders); });
         const trimmed = items.map((row) => ({
             ratingKey: row.ratingKey, serverId: row.serverId, type: row.type, title: row.title, year: row.year, studio: row.studio, contentRating: row.contentRating,
             genres: row.genres, countries: row.countries, durationMs: row.durationMs, viewCount: (row as { viewCount?: number }).viewCount, viewedLeafCount: row.viewedLeafCount,
@@ -418,10 +431,13 @@ const InsightsPage: React.FC<Props> = (props) => {
         }));
         const extras = {
             accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0',
-            readingMore, incomplete,
+            readingMore, incomplete, focusKey: openerKey.current,
             groups: groups.map((g) => ({ label: g.label, cards: g.items.map((row) => ({ key: row.ratingKey, img: img(row), title: row.title, year: row.year != null ? String(row.year) : '', watched: row.watched === true })) })),
         };
-        void loadKotlinInsightsPage({ items: trimmed, strings, locale, extras }).then((json) => {
+        const load = detailKind
+            ? loadKotlinInsightDetail({ items: trimmed, strings, locale, kind: detailKind, accent: String(extras.accent) })
+            : loadKotlinInsightsPage({ items: trimmed, strings, locale, extras });
+        void load.then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
             setNativeShown(true);
@@ -429,8 +445,22 @@ const InsightsPage: React.FC<Props> = (props) => {
         return () => { cancelled = true; };
     }, [nativePage, loading, error, detailKind, items, groups, readingMore, incomplete, locale, t]);
     useEffect(() => {
-        if (detailKind) void nativePageHide();
-    }, [detailKind]);
+        if (detailKind && !nativePage) void nativePageHide();
+    }, [detailKind, nativePage]);
+    // The native sheet is a page of its own: Back closes it like the web one (the remote treats it as an open panel).
+    useEffect(() => {
+        if (!detailKind || !nativePage) return undefined;
+        try { document.documentElement.dataset.tvMenuOpen = '1'; } catch { /* ignore */ }
+        const close = () => setDetailKind(null);
+        const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
+        window.addEventListener('smp-tv-overlay-close', close);
+        window.addEventListener('keydown', onKey);
+        return () => {
+            window.removeEventListener('smp-tv-overlay-close', close);
+            window.removeEventListener('keydown', onKey);
+            try { delete document.documentElement.dataset.tvMenuOpen; } catch { /* ignore */ }
+        };
+    }, [detailKind, nativePage]);
     useEffect(() => () => { void nativePageHide(); }, []);
     useEffect(() => {
         if (!nativePage) return undefined;
@@ -439,8 +469,14 @@ const InsightsPage: React.FC<Props> = (props) => {
             const key = mineKey(data);
             if (!key) return;
             if (key === 'retry') { setAttempt((n) => n + 1); return; }
-            if (key.startsWith('tile~') || key.startsWith('card~')) { setDetailKind(key.slice(5) as DetailKind); return; }
-            if (key.startsWith('fact~')) { setDetailKind(`fact:${key.slice(5)}` as DetailKind); return; }
+            if (key.startsWith('tile~') || key.startsWith('card~')) { openerKey.current = key; setDetailKind(key.slice(5) as DetailKind); return; }
+            if (key.startsWith('fact~')) { openerKey.current = key; setDetailKind(`fact:${key.slice(5)}` as DetailKind); return; }
+            if (key.startsWith('row~')) {
+                const id = key.split('~').slice(2).join('~');
+                const match = items.find((row) => `${row.serverId || ''}:${row.ratingKey}` === id);
+                if (match) { setDetailKind(null); onOpenItem(match); }
+                return;
+            }
             if (key.startsWith('rail~')) {
                 const ratingKey = key.slice(5);
                 const match = items.find((row) => row.ratingKey === ratingKey);
@@ -590,7 +626,7 @@ const InsightsPage: React.FC<Props> = (props) => {
     const ratedLabel = (row: InsightFavourite) => `${(Number(row.item.userRating) || 0).toFixed(1)}/10`;
 
     return (
-        <div data-tv-insights-root="1" className="flex flex-col gap-6 pb-10" style={nativeShown && !detailKind ? { visibility: 'hidden' } : undefined}>
+        <div data-tv-insights-root="1" className="flex flex-col gap-6 pb-10" style={nativeShown ? { visibility: 'hidden' } : undefined}>
             {heading}
             {readingMore ? (
                 <p className="text-sm text-muted">{t('mediaPlayerPage.insightsReadingMore')}</p>
@@ -783,7 +819,8 @@ const InsightsPage: React.FC<Props> = (props) => {
                     </div>
                 </section>
             ))}
-            {detail ? <InsightDetailSheet detail={detail} onClose={closeDetail} onOpenItem={onOpenItem} /> : null}
+            {detailKind && nativePage ? <div data-tv-item-menu="1" aria-hidden="true" style={{ display: 'none' }} /> : null}
+            {detail && !nativePage ? <InsightDetailSheet detail={detail} onClose={closeDetail} onOpenItem={onOpenItem} /> : null}
         </div>
     );
 };

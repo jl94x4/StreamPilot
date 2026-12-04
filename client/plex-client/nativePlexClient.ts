@@ -6,6 +6,7 @@ type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; item
 
 type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
+    insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string }) => Promise<{ json: string }>;
     insightsPage: (options: { items: string; strings: string; locale: string; extras: string }) => Promise<{ json: string }>;
     personPage: (options: { name: string; profile: string; items: string; filmography: string; strings: string; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: string }) => Promise<{ json: string }>;
     watchlistCards: (options: { menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
@@ -180,6 +181,20 @@ export const loadKotlinInsightsPage = async (input: { items: unknown[]; strings:
         if (!Capacitor.isNativePlatform()) return null;
         const answer = await registerPlugin<CapPlexClient>('PlexClient').insightsPage({
             items: JSON.stringify(input.items), strings: JSON.stringify(input.strings), locale: input.locale, extras: JSON.stringify(input.extras),
+        });
+        return answer.json || null;
+    } catch {
+        return null;
+    }
+};
+
+/** One Insights detail sheet as a page spec for the native page container, or null (plugin missing / failed). */
+export const loadKotlinInsightDetail = async (input: { items: unknown[]; strings: Record<string, string>; locale: string; kind: string; accent: string }): Promise<string | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').insightDetail({
+            items: JSON.stringify(input.items), strings: JSON.stringify(input.strings), locale: input.locale, kind: input.kind, accent: input.accent,
         });
         return answer.json || null;
     } catch {

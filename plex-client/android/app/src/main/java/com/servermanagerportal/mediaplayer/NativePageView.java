@@ -208,7 +208,9 @@ final class NativePageView extends FrameLayout {
         gap = (float) root.optDouble("gap", 12);
         String rgb = root.optString("accent", "");
         if (!rgb.isEmpty()) accent = color(rgb, accent);
-        String keep = focused == null ? memoKey : focused.key;
+        String want = root.optString("focus", "");
+        boolean reset = root.optBoolean("reset", false) || !want.isEmpty();
+        String keep = !want.isEmpty() ? want : focused == null ? memoKey : focused.key;
         roots.clear();
         JSONArray arr = root.optJSONArray("blocks");
         if (arr != null) for (int i = 0; i < arr.length(); i++) {
@@ -227,6 +229,10 @@ final class NativePageView extends FrameLayout {
         focused = null;
         if (!keep.isEmpty()) for (Node f : focusables) if (f.key.equals(keep)) focused = f;
         if (focused == null && !focusables.isEmpty()) focused = focusables.get(0);
+        if (reset) {
+            scrollY = 0f;
+            if (focused != null && !want.isEmpty()) reveal(focused);
+        }
         body.invalidate();
     }
 
