@@ -76,6 +76,7 @@ final class NativePageView extends FrameLayout {
         float iw, ih;
         boolean circle, hug, fixed, vcenter, contain, hero;
         float heroH = 47.5f, heroW = 200f;
+        float absY, dx; // a spacer that fills down to an absolute y (the web page's); an hscroll shifted sideways
         int fitLines; // a synopsis that takes the chips row width first (NativeDetailsText.fitSynopsis)
         int align; // 0 start, 1 center, 2 end
         float[] widths = new float[0];
@@ -97,7 +98,7 @@ final class NativePageView extends FrameLayout {
         String tag = ""; // a small label pill drawn on the picture (episode number)
         float progress; // 0..1 watched bar along the bottom of a picture
         boolean on; // arrows: there is more to scroll to
-        boolean grad;
+        boolean grad, vert;
         int fill2; // a left-to-right fade ends in this colour
         boolean spoiler; // the picture is shown blurred and dimmed
         boolean homeRadius; // a poster takes the corner radius Settings gives Home's posters
@@ -188,6 +189,7 @@ final class NativePageView extends FrameLayout {
         n.spoiler = o.optBoolean("spoiler", false);
         n.on = o.optBoolean("on", false);
         n.grad = !o.optString("fillEnd", "").isEmpty();
+        n.vert = o.optBoolean("vert", false);
         n.fill2 = n.grad ? color(o.optString("fillEnd"), 0) : 0;
         if (n.type.startsWith("m")) { // a mirrored web row: boxes, text and icons at the web's own measured places
             n.ix = (float) o.optDouble("ix", 0);
@@ -236,6 +238,8 @@ final class NativePageView extends FrameLayout {
         n.colW = (float) o.optDouble("colW", 0);
         n.endPad = (float) o.optDouble("endPad", 0);
         n.anchorTo = (float) o.optDouble("anchorTo", 0);
+        n.absY = (float) o.optDouble("absY", 0);
+        n.dx = (float) o.optDouble("dx", 0);
         n.anchorEnd = o.optBoolean("anchorEnd", false);
         n.minH = (float) o.optDouble("minH", 0);
         n.maxW = (float) o.optDouble("maxW", 0);
@@ -499,6 +503,7 @@ final class NativePageView extends FrameLayout {
                 float natural = n.layout.getHeight() / k;
                 float lines = n.layout.getLineCount();
                 n.height = n.line > 0f ? Math.max(lines, n.minLines) * n.line : natural;
+                if (n.minH > 0f) n.height = Math.max(n.height, n.minH); // the web box it stands in
                 break;
             }
             case "dchips":
@@ -533,7 +538,7 @@ final class NativePageView extends FrameLayout {
                 for (Node c : n.kids) {
                     c.owner = n;
                     markOwner(c, n);
-                    mh = Math.max(mh, measure(c, x + cx, y, n.colW));
+                    mh = Math.max(mh, measure(c, x + n.dx + cx, y, n.colW));
                     cx += n.colW + g;
                 }
                 n.height = mh;
@@ -631,6 +636,7 @@ final class NativePageView extends FrameLayout {
         for (int i = 0; i < roots.size(); i++) {
             Node n = roots.get(i);
             if (i > 0) cy += (n.top >= 0f ? n.top : gap) - n.up;
+            if (n.absY > 0f) n.h = Math.max(0f, n.absY - cy);
             if (n.anchorTo > 0f) {
                 float acc = 0f;
                 for (int j = i + 1; j < roots.size(); j++) {
@@ -1073,7 +1079,7 @@ final class NativePageView extends FrameLayout {
                     if (c.fill != 0) {
                         fillP.setStyle(Paint.Style.FILL);
                         fillP.setColor(c.fill);
-                        if (c.grad) fillP.setShader(new android.graphics.LinearGradient(rect.left, 0f, rect.right, 0f, c.fill, c.fill2, android.graphics.Shader.TileMode.CLAMP));
+                        if (c.grad) fillP.setShader(c.vert ? new android.graphics.LinearGradient(0f, rect.top, 0f, rect.bottom, c.fill, c.fill2, android.graphics.Shader.TileMode.CLAMP) : new android.graphics.LinearGradient(rect.left, 0f, rect.right, 0f, c.fill, c.fill2, android.graphics.Shader.TileMode.CLAMP));
                         canvas.drawRoundRect(rect, r, r, fillP);
                         fillP.setShader(null);
                     }

@@ -1163,6 +1163,16 @@ const mirrorRow = async (row: HTMLElement | null, accent: string, extras: Array<
         if (fill || (bw > 0 && bc)) {
             kids.push({ type: 'mrect', ...rel(r), fill, fillEnd, border: bw, borderColor: bc, radius: actNum(cs.borderTopLeftRadius, 0) * zoom });
         }
+        // a heading's accent bar (a ::before with a vertical gradient), drawn at the start of the heading
+        const pb = getComputedStyle(el, '::before');
+        const pw = actNum(pb.width, 0) * zoom;
+        const ph = actNum(pb.height, 0) * zoom;
+        if (pb.content !== 'none' && pb.content !== 'normal' && pw > 0.5 && ph > 0.5 && pb.backgroundImage.startsWith('linear-gradient(')) {
+            const stops = pb.backgroundImage.match(/rgba?\([^)]*\)/g) || [];
+            const first = cssArgb(stops[0] || '');
+            const last = cssArgb(stops[stops.length - 1] || '');
+            if (first && stops.length >= 2) kids.push({ type: 'mrect', ix: r.left - base.left, iy: r.top - base.top + (r.height - ph) / 2, icw: pw, ich: ph, fill: first, fillEnd: last || first, vert: true, border: 0, borderColor: '', radius: pw / 2 });
+        }
         for (const node of Array.from(el.childNodes)) {
             if (node.nodeType !== 3) continue;
             const text = (node.textContent || '').trim();
@@ -1171,7 +1181,7 @@ const mirrorRow = async (row: HTMLElement | null, accent: string, extras: Array<
             range.selectNodeContents(node);
             const tr = range.getBoundingClientRect();
             if (tr.width <= 0) continue;
-            kids.push({ type: 'mtext', text: cs.textTransform === 'uppercase' ? text.replace(/\s+/g, ' ').toUpperCase() : text.replace(/\s+/g, ' '), ...rel(tr), size: actNum(cs.fontSize, 16) * zoom, weight: Math.round(actNum(cs.fontWeight, 500)), color: cssArgb(cs.color) || '#FFFFFFFF', spacing: actNum(cs.letterSpacing, 0) / Math.max(1, actNum(cs.fontSize, 16)) });
+            kids.push({ type: 'mtext', text: cs.textTransform === 'uppercase' ? text.replace(/\s+/g, ' ').toUpperCase() : cs.textTransform === 'capitalize' ? text.replace(/\s+/g, ' ').replace(/(^|\s)(\S)/g, (_m, sp: string, ch: string) => sp + ch.toUpperCase()) : text.replace(/\s+/g, ' '), ...rel(tr), size: actNum(cs.fontSize, 16) * zoom, weight: Math.round(actNum(cs.fontWeight, 500)), color: cssArgb(cs.color) || '#FFFFFFFF', spacing: actNum(cs.letterSpacing, 0) / Math.max(1, actNum(cs.fontSize, 16)) });
         }
         Array.from(el.children).forEach(visit);
     };
@@ -1356,8 +1366,22 @@ const DetailsNativePage: React.FC<{
         const castHeadRow = Array.from(details?.querySelectorAll<HTMLElement>('h3') || []).find((h) => (h.textContent || '').trim() === castTitle)?.parentElement || null;
         const extrasSection = details?.querySelector<HTMLElement>('[data-tv-row-id^="extras:"]') || null;
         const movieOrShow = item.type === 'movie' || item.type === 'show';
-        void Promise.all([Promise.resolve(chipRow && null), Promise.resolve(ratingRow && null), mirrorRow(techRow, accentRgb), mirrorRow(movieOrShow ? castHeadRow : null, accentRgb, [castHeadRow?.closest('section')?.querySelector('.player-rail-arrows') || null]), mirrorRow(movieOrShow ? extrasSection?.querySelector('h3')?.parentElement || null : null, accentRgb, [extrasSection?.querySelector('.player-rail-arrows') || null]), ...buttons.filter((el) => el.getAttribute('data-tv-key')).map(measure)]).then(([chipsM, ratingsM, techM, castHeadM, extrasHeadM, ...measured]) => {
+        // each related shelf (a show's seasons, similar titles): where the web page puts its heading and first card
+        const hubEls = movieOrShow ? (related || []).filter((h) => h.items.length).map((h) => {
+            const h3 = Array.from(details?.querySelectorAll<HTMLElement>('h3') || []).find((x) => (x.textContent || '').trim().toLowerCase() === String(h.title || '').trim().toLowerCase()) || null;
+            const sec = h3?.closest('section') || null;
+            return { title: h.title, row: h3?.parentElement || null, sec, card: sec?.querySelector<HTMLElement>('[data-tv-key]') || null };
+        }) : [];
+        void Promise.all([Promise.resolve(chipRow && null), Promise.resolve(ratingRow && null), mirrorRow(techRow, accentRgb), mirrorRow(movieOrShow ? castHeadRow : null, accentRgb, [castHeadRow?.closest('section')?.querySelector('.player-rail-arrows') || null]), mirrorRow(movieOrShow ? extrasSection?.querySelector('h3')?.parentElement || null : null, accentRgb, [extrasSection?.querySelector('.player-rail-arrows') || null]), ...hubEls.map((e) => mirrorRow(e.row, accentRgb, [e.sec?.querySelector('.player-rail-arrows') || null])), ...buttons.filter((el) => el.getAttribute('data-tv-key')).map(measure)]).then(([chipsM, ratingsM, techM, castHeadM, extrasHeadM, ...rest]) => {
             if (cancelled) return null;
+            const hubHeads = rest.slice(0, hubEls.length) as Array<unknown>;
+            const measured = rest.slice(hubEls.length) as Array<Record<string, unknown>>;
+            const hubGeo = hubEls.map((e, i) => {
+                const hr = e.row?.getBoundingClientRect();
+                const cr = e.card?.getBoundingClientRect();
+                const sr = e.sec?.getBoundingClientRect();
+                return hr && cr && hubHeads[i] ? { title: e.title, head: hubHeads[i], headTop: hr.top, secTop: sr ? sr.top : hr.top, cardTop: cr.top, cardLeft: cr.left } : null;
+            }).filter(Boolean);
             const mirror = { chips: chipsM, ratings: ratingsM, tech: techM };
             const sorted = measured.sort((a, b) => Number(a.left) - Number(b.left));
             const actions = sorted.map((m) => m);
@@ -1367,7 +1391,7 @@ const DetailsNativePage: React.FC<{
             const synR = synEl?.getBoundingClientRect();
             const rowR = rowEl?.getBoundingClientRect();
             const layout = synR && rowR && synR.width > 2 && rowR.height > 2 ? { synW: synR.width, synH: synR.height, synBottom: synR.bottom, rowTop: rowR.top } : null;
-            return loadKotlinItemPage({ ...content, layout, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
+            return loadKotlinItemPage({ ...content, layout, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
