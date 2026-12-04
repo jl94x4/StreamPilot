@@ -74,7 +74,9 @@ final class NativePageView extends FrameLayout {
         // image / layout extras
         String url = "";
         float iw, ih;
-        boolean circle, hug, fixed, vcenter, contain;
+        boolean circle, hug, fixed, vcenter, contain, hero;
+        float heroH = 47.5f, heroW = 200f;
+        int fitLines; // a synopsis that takes the chips row width first (NativeDetailsText.fitSynopsis)
         int align; // 0 start, 1 center, 2 end
         float[] widths = new float[0];
         float colW, minH, maxW, ring, up, endPad, anchorTo, anchorBase;
@@ -224,6 +226,10 @@ final class NativePageView extends FrameLayout {
         n.ih = (float) o.optDouble("ih", 0);
         n.circle = o.optBoolean("circle", false);
         n.contain = "contain".equals(o.optString("fit"));
+        n.hero = o.optBoolean("hero", false);
+        n.fitLines = o.optInt("fitLines", 0);
+        n.heroH = (float) o.optDouble("heroH", 47.5);
+        n.heroW = (float) o.optDouble("heroW", 200);
         n.hug = o.optBoolean("hug", false);
         n.fixed = o.optBoolean("fixed", false);
         n.vcenter = o.optBoolean("vcenter", false);
@@ -300,16 +306,30 @@ final class NativePageView extends FrameLayout {
         focused = null;
         if (!keep.isEmpty()) for (Node f : focusables) if (f.key.equals(keep)) focused = f;
         if (focused == null && !focusables.isEmpty()) focused = focusables.get(0);
-        if (!reset && focused != null && focused.key.equals(keep)) reveal(focused); // a refreshed page keeps the card you are on in view
+        if (!reset && focused != null && focused.key.equals(keep)) reveal(focused, true); // a refreshed page keeps the card you are on in view
         if (reset) {
             scrollY = 0f;
-            if (focused != null && !want.isEmpty()) reveal(focused);
+            if (focused != null && !want.isEmpty()) reveal(focused, true);
         }
         body.invalidate();
     }
 
+    private boolean usesHero(String url) {
+        for (Node r : roots) if (heroNode(r, url)) return true;
+        return false;
+    }
+
+    private boolean heroNode(Node n, String url) {
+        if (n.hero && url.equals(n.url)) return true;
+        for (Node c : n.kids) if (heroNode(c, url)) return true;
+        return false;
+    }
+
     private void wantImages(Node n) {
-        if ("image".equals(n.type) && !n.url.isEmpty()) want(n.url, Math.round(Math.max(n.iw, 40f) * 2), Math.round(Math.max(n.ih, 40f) * 2));
+        if ("image".equals(n.type) && !n.url.isEmpty()) {
+            if (n.hero) want(n.url, 800, 248); // as NativeDetailsText asks
+            else want(n.url, Math.round(Math.max(n.iw, 40f) * 2), Math.round(Math.max(n.ih, 40f) * 2));
+        }
         for (Node c : n.kids) wantImages(c);
     }
 
@@ -318,6 +338,7 @@ final class NativePageView extends FrameLayout {
         bitmaps.put(url, null);
         images.get(url, w, h, bmp -> {
             if (bmp != null) bitmaps.put(url, bmp);
+            if (bmp != null && usesHero(url)) relayout(); // a clear logo sizes itself from the picture
             body.invalidate();
         });
     }
@@ -364,12 +385,101 @@ final class NativePageView extends FrameLayout {
     }
 
     /** Height of a node laid out at width {@code w} (page units); also fixes the children's places. */
+    /** The flag-off title page's clear-logo sizing (NativeDetailsText.applyLogo in container units): crop the transparent border, full slot height, shrink wide marks, cap the width. {width, height, contentW, contentH, cropped bitmap}. */
+    private final java.util.HashMap<String, Object[]> heroCache = new java.util.HashMap<>();
+
+    private Object[] heroInfo(Node n) {
+        android.graphics.Bitmap src = bitmaps.get(n.url);
+        if (src == null) return null;
+        String ck = n.url + "|" + n.heroH + "|" + n.heroW;
+        Object[] c = heroCache.get(ck);
+        if (c != null && c[4] == src) return c;
+        final float LOGO_H = n.heroH, LOGO_MAX_W = n.heroW; // NativeDetailsText: 95 x 400 px of the 1920-wide page
+        int w = src.getWidth(), h = src.getHeight();
+        int[] px = new int[w * h];
+        src.getPixels(px, 0, w, 0, 0, w, h);
+        int l = w, t = h, r = -1, b = -1;
+        for (int y = 0; y < h; y++) {
+            int row = y * w;
+            for (int x = 0; x < w; x++) {
+                if ((px[row + x] >>> 24) > 12) {
+                    if (x < l) l = x;
+                    if (x > r) r = x;
+                    if (y < t) t = y;
+                    if (y > b) b = y;
+                }
+            }
+        }
+        android.graphics.Bitmap shown = src;
+        float contentW = 1f, contentH = 1f;
+        if (r >= l && b >= t && (r - l + 1 < w || b - t + 1 < h)) {
+            int cw = r - l + 1, ch = b - t + 1;
+            shown = android.graphics.Bitmap.createBitmap(src, l, t, cw, ch);
+            contentW = cw / (float) w;
+            contentH = ch / (float) h;
+        }
+        float ratio = shown.getWidth() / (float) Math.max(1, shown.getHeight());
+        float hh = ratio > 3f ? LOGO_H * (float) Math.sqrt(3f / ratio) : LOGO_H;
+        float ww = hh * ratio;
+        if (ww > LOGO_MAX_W) {
+            ww = LOGO_MAX_W;
+            hh = ww / ratio;
+        }
+        Object[] e = new Object[] { shown, ww, hh, 0f, src };
+        heroCache.put(ck, e);
+        return e;
+    }
+
+    private float[] heroSize(Node n) {
+        Object[] e = heroInfo(n);
+        return e == null ? new float[] { n.heroW, n.heroH } : new float[] { (Float) e[1], (Float) e[2] };
+    }
+
+    /** {bitmap scaled to the on-screen size} or null while the picture loads. */
+    private Object[] heroLogo(Node n) {
+        Object[] e = heroInfo(n);
+        if (e == null) return null;
+        int pw = Math.max(1, Math.round((Float) e[1] * k)), ph = Math.max(1, Math.round((Float) e[2] * k));
+        if ((Float) e[3] != k) {
+            e[0] = NativeHomeImages.scaledExactly((android.graphics.Bitmap) e[0], pw, ph);
+            e[3] = k;
+        }
+        return e;
+    }
+
+    /** Width in units of a meta chips row as drawChips lays it out, without the trailing gap. */
+    private float chipsWidth(Node n) {
+        float x = 0f;
+        for (Node c : n.kids) {
+            if (!c.url.isEmpty()) x += ("csm".equals(c.url) ? 12f : 9f) + 3f;
+            TextPaint tp = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            tp.setTypeface(NativeFonts.face(getContext(), 500));
+            tp.setTextSize(9f * k);
+            x += tp.measureText(c.text) / k + 15f;
+        }
+        return Math.max(0f, x - 15f);
+    }
+
     private float measure(Node n, float x, float y, float w) {
         n.x = x;
         n.y = y;
         n.w = w;
         switch (n.type) {
             case "text": {
+                if (n.fitLines > 0) {
+                    // As the flag-off page: the overview starts as wide as the meta row and grows 6% at a time until it fits its lines.
+                    TextPaint fp = paint(n);
+                    float metaW = 0f;
+                    for (Node r : roots) if ("dchips".equals(r.type)) metaW = chipsWidth(r);
+                    float cap = vw * 0.52f;
+                    float fw = metaW > 0f ? metaW : n.maxW > 0f ? n.maxW : w;
+                    while (fw < cap) {
+                        int pxw = Math.max(1, Math.round(fw * k));
+                        if (StaticLayout.Builder.obtain(n.text, 0, n.text.length(), fp, pxw).build().getLineCount() <= n.fitLines) break;
+                        fw = Math.min(cap, fw * 1.06f);
+                    }
+                    n.maxW = Math.min(fw, w);
+                }
                 if (n.maxW > 0f && w > n.maxW) {
                     n.x = x + (n.align == 1 ? (w - n.maxW) / 2f : 0f);
                     w = n.maxW;
@@ -378,7 +488,8 @@ final class NativePageView extends FrameLayout {
                 TextPaint p = paint(n);
                 int px = Math.max(1, Math.round(w * k));
                 StaticLayout.Builder b = StaticLayout.Builder.obtain(n.text, 0, n.text.length(), p, px)
-                    .setAlignment(n.align == 1 ? Layout.Alignment.ALIGN_CENTER : n.align == 2 ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL).setIncludePad(false);
+                    .setAlignment(n.align == 1 ? Layout.Alignment.ALIGN_CENTER : n.align == 2 ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL).setIncludePad(false)
+                    .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
                 if (n.line > 0f) {
                     android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
                     b.setLineSpacing(n.line * k - (fm.descent - fm.ascent), 1f);
@@ -405,6 +516,11 @@ final class NativePageView extends FrameLayout {
                 break;
             case "image":
             case "icon": {
+                if (n.hero) {
+                    float[] hs = heroSize(n);
+                    n.iw = hs[0];
+                    n.ih = hs[1];
+                }
                 float iw = n.iw > 0f ? Math.min(n.iw, w) : w;
                 n.x = x + (n.align == 1 ? (w - iw) / 2f : n.align == 2 ? w - iw : 0f);
                 n.w = iw;
@@ -577,11 +693,16 @@ final class NativePageView extends FrameLayout {
     }
 
     private void reveal(Node n) {
+        reveal(n, false);
+    }
+
+    /** first: the page just opened on this card, so an episode card starts the rail (as NativeEpisodeRail opens scrolled to it), clamped to the rail end. */
+    private void reveal(Node n, boolean first) {
         if (n.owner != null) {
             Node o = n.owner;
             float left = n.x - (o.x), right = left + n.w, view = o.w;
-            boolean off = left - o.scrollX < 0f || right - o.scrollX > view;
-            if (n.notify) { if (off) o.scrollX = Math.min(Math.max(0f, o.h - view), Math.max(0f, left)); } // an episode card scrolls to the start, as the web rail does
+            boolean off = first || left - o.scrollX < 0f || right - o.scrollX > view;
+            if (n.notify) { if (off) o.scrollX = Math.min(Math.max(0f, o.h + 7f - view), Math.max(0f, left)); } // an episode card scrolls to the start, as the web rail does
             else if (left - o.scrollX < 0f) o.scrollX = Math.max(0f, left - 8f);
             else if (right - o.scrollX > view) o.scrollX = Math.min(Math.max(0f, o.h - view), right - view + 8f);
         }
@@ -719,7 +840,15 @@ final class NativePageView extends FrameLayout {
                     canvas.save();
                     canvas.clipRect(n.x * k - 7f * k, n.y * k - 7f * k, Math.max((n.x + n.w) * k + 7f * k, vw * k), (n.y + n.height) * k + 7f * k); // room for a lifted card and its ring; a rail runs on to the screen's edge, as the web's does
                     canvas.translate(-n.scrollX * k, 0f);
-                    for (Node c : n.kids) draw(canvas, c);
+                    boolean pushed = false;
+                    for (Node c : n.kids) {
+                        draw(canvas, c);
+                        // the cards after a lifted episode card are pushed on a little, as the web rail does
+                        if (!pushed && isFocused() && c.kids.size() > 0 && c.kids.get(0) == focused && focused.notify) {
+                            pushed = true;
+                            canvas.translate(7f * k, 0f);
+                        }
+                    }
                     canvas.restore();
                     return;
                 }
@@ -750,7 +879,7 @@ final class NativePageView extends FrameLayout {
             int liftSave = 0;
             if (lift) {
                 liftSave = canvas.save();
-                canvas.scale(1.048f, 1.048f, (n.x + n.w / 2f) * k, (n.y + n.height / 2f) * k);
+                canvas.scale(1.05f, 1.05f, n.x * k, (n.y + n.height / 2f) * k);
             }
             for (Node c : n.kids) draw(canvas, c);
             if (n == focused && "box".equals(n.type) && isFocused()) {
@@ -762,8 +891,15 @@ final class NativePageView extends FrameLayout {
                 Node rn = !n.kids.isEmpty() && n.kids.get(0).circle ? n.kids.get(0) : n;
                 rect.set(rn.x * k, rn.y * k, (rn.x + rn.w) * k, (rn.y + rn.height) * k);
                 float r = rn == n ? (n.homeRadius ? NativeHomeView.radiusDp * getResources().getDisplayMetrics().density : n.radius * k) : Math.min(rect.width(), rect.height()) / 2f;
-                rect.inset(-1.5f * k, -1.5f * k);
-                canvas.drawRoundRect(rect, r + 1.5f * k, r + 1.5f * k, fillP);
+                if (n.notify) {
+                    // an episode card's ring sits inside its edge, as the web's does
+                    float sw = fillP.getStrokeWidth();
+                    rect.inset(sw / 2f, sw / 2f);
+                    canvas.drawRoundRect(rect, Math.max(0f, r - sw / 2f), Math.max(0f, r - sw / 2f), fillP);
+                } else {
+                    rect.inset(-1.5f * k, -1.5f * k);
+                    canvas.drawRoundRect(rect, r + 1.5f * k, r + 1.5f * k, fillP);
+                }
             }
             if (lift) canvas.restoreToCount(liftSave);
         }
@@ -820,6 +956,11 @@ final class NativePageView extends FrameLayout {
 
         private void drawImage(Canvas canvas, Node n) {
             rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
+            if (n.hero) {
+                Object[] hl = heroLogo(n);
+                if (hl != null) canvas.drawBitmap((android.graphics.Bitmap) hl[0], rect.left, rect.top, null);
+                return;
+            }
             float r = n.circle ? Math.min(rect.width(), rect.height()) / 2f : n.homeRadius ? NativeHomeView.radiusDp * getResources().getDisplayMetrics().density : n.radius * k;
             fillP.setStyle(Paint.Style.FILL);
             if (n.ring > 0f) {

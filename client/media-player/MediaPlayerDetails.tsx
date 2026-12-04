@@ -1183,6 +1183,8 @@ const mirrorRow = async (row: HTMLElement | null, accent: string, extras: Array<
 
 const DetailsNativePage: React.FC<{
     item: PlayerItem;
+    /** The web page found the clear logo unusable: it shows the title as text, and so does this page. */
+    logoFailed?: boolean;
     chips: NativeTextChip[];
     ratings: ReturnType<typeof toCombinedRatings> | null;
     tmdbScore: string | null;
@@ -1203,7 +1205,7 @@ const DetailsNativePage: React.FC<{
     onSpotlight?: (key: string) => void;
     /** Trailers and other extras (movie / show pages): drawn as a rail between the cast and the related shelves. */
     extraCards?: Array<{ key: string; img: string; title: string; sub: string }>;
-}> = ({ item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
+}> = ({ item, logoFailed, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
     const itemKey = String(item.ratingKey);
     const brand = useNativeBrandMark(item);
     const tabsRef = useRef(tabs);
@@ -1242,7 +1244,7 @@ const DetailsNativePage: React.FC<{
         return () => { observer?.disconnect(); window.clearTimeout(timer); };
     }, [itemKey]);
     const content = useMemo(() => {
-        const logo = item.logo ? nativeAbsoluteUrl(plexLogoUrl(item.logo)) : '';
+        const logo = item.logo && !logoFailed ? nativeAbsoluteUrl(plexLogoUrl(item.logo)) : '';
         const pills: Array<{ k: string; s: string }> = [];
         const rtCritics = Number(ratings?.rt?.criticsScore);
         const rtAudience = Number(ratings?.rt?.audienceScore);
@@ -1291,7 +1293,7 @@ const DetailsNativePage: React.FC<{
             tabs: (tabs || []).map((tab) => ({ key: tab.key, label: tab.label, active: tab.active })),
             episodes: episodes || [],
         };
-    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, heading, tabs, episodes, extraCards, brand.svc, brand.svcData, brand.svcColor]);
+    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, heading, tabs, episodes, extraCards, logoFailed, brand.svc, brand.svcData, brand.svcColor]);
     useEffect(() => {
         let cancelled = false;
         if (overlayOpen) {
@@ -1364,7 +1366,7 @@ const DetailsNativePage: React.FC<{
             const synEl = details?.querySelector<HTMLElement>('.media-details-synopsis, .media-details-billboard-summary');
             const synR = synEl?.getBoundingClientRect();
             const rowR = rowEl?.getBoundingClientRect();
-            const layout = synR && rowR && synR.width > 2 && rowR.height > 2 ? { synW: synR.width, synBottom: synR.bottom, rowTop: rowR.top } : null;
+            const layout = synR && rowR && synR.width > 2 && rowR.height > 2 ? { synW: synR.width, synH: synR.height, synBottom: synR.bottom, rowTop: rowR.top } : null;
             return loadKotlinItemPage({ ...content, layout, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
             if (cancelled || !json) return;
@@ -5303,6 +5305,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                 {nativeItemPage ? (
                     <DetailsNativePage
                         item={item}
+                        logoFailed={logoFailed}
                         chips={metaChips}
                         ratings={toCombinedRatings(hubItem.ratings || item.ratings, settings.ratingSources)}
                         tmdbScore={settings.ratingSources.tmdb ? tmdbScore : null}
