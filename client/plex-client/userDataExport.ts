@@ -26,6 +26,9 @@ export const MIGRATE_KEYS = [
     'portal-last-seen-version',
     'portal-media-player-local-playback',
     'plexClient.tmdbApiKey',
+    // The poster size slider (TV / tablet and phone): found by the 4 Dec re-scan, a visible choice.
+    'discoveryGridSize.v2',
+    'discoveryGridSize.phone.v3',
 ] as const;
 
 type PreferencesPlugin = (typeof import('@capacitor/preferences'))['Preferences'];

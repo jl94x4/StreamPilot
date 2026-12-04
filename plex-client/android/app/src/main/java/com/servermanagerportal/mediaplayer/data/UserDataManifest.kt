@@ -32,6 +32,9 @@ object UserDataManifest {
         "portal-media-player-local-playback",
         // The person's own TMDB key (optional metadata source): found by scanning the code for storage keys on 3 Dec.
         "plexClient.tmdbApiKey",
+        // The poster size slider (TV / tablet, and the phone's own): found by the 4 Dec re-scan of every storage key.
+        "discoveryGridSize.v2",
+        "discoveryGridSize.phone.v3",
     )
 
     /** Keys still to classify before the exporter ships: none (all five were checked on 3 Dec, see [DROP]). */
@@ -70,6 +73,10 @@ object UserDataManifest {
         "smp-logo-insets-v1",
         "smp-app-logs-v1",
         "smp-ss-weather-v1",
+        // 4 Dec re-scan: white-logo cache (key prefix `smp-white-logo:v2:` + id, rebuilt from the logo) and the dev switches
+        // (`smpNative*`, off by default, a developer choice that the native-only build has no use for).
+        "smp-white-logo:v2:",
+        "smpNativeScreens", "smpNativeFlow", "smpNativeData", "smpNativeProfile", "smpNativeRoutes", "smpNativeHomeShadow", "smpNativeHomeSource",
     )
 
     /** Preference file the exporter writes into, next to the auth mirror, so native reads it with [CapacitorPrefs]. */

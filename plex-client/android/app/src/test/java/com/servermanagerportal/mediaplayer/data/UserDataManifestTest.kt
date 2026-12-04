@@ -40,4 +40,10 @@ class UserDataManifestTest {
         val web = Regex("'([^']+)'").findAll(body).map { it.groupValues[1] }.toList()
         assertEquals(UserDataManifest.MIGRATE, web)
     }
+
+    @Test fun thePosterSizeIsCarriedOver() {
+        assertEquals("migrate", UserDataManifest.classify("discoveryGridSize.v2"))
+        assertEquals("migrate", UserDataManifest.classify("discoveryGridSize.phone.v3"))
+        assertEquals("drop", UserDataManifest.classify("smpNativeScreens"))
+    }
 }
