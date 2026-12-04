@@ -402,7 +402,7 @@ const InsightsPage: React.FC<Props> = (props) => {
     /** The box that opened the sheet, so the page comes back with it focused. */
     const openerKey = useRef('');
     useEffect(() => {
-        if (!nativePage || loading || error) return undefined;
+        if (!nativePage) return undefined;
         let cancelled = false;
         const img = (row: PlayerItem) => nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 }));
         const detailNames = ['insightsHours', 'insightsTitles', 'insightsEpisodes', 'insightsMovies', 'insightsShowsFinished', 'insightsRewatches', 'insightsGenres', 'insightsDecades',
@@ -423,7 +423,7 @@ const InsightsPage: React.FC<Props> = (props) => {
             'insightsTopShows', 'insightsMostRewatched', 'insightsTopRated', 'insightsRecent', 'insightsReadingMore', 'insightsIncomplete', 'historyToday', 'historyYesterday', 'historyThisWeek', 'historyThisMonth', 'insightsTryAgain', 'insightsEmpty',
             ...['days', 'oldest', 'longest', 'binge', 'rewatch', 'busiestMonth', 'topGenre', 'avgRuntime', 'newest', 'peakHour', 'topStudio', 'longestShow', 'avgRating', 'inProgress'].map((id) => `insightsFact_${id}`)];
         const strings: Record<string, string> = {};
-        (detailKind ? detailNames : names).forEach((k) => { strings[k] = t(`mediaPlayerPage.${k}`, placeholders); });
+        (detailKind && !loading && !error ? detailNames : names).forEach((k) => { strings[k] = t(`mediaPlayerPage.${k}`, placeholders); });
         const trimmed = items.map((row) => ({
             ratingKey: row.ratingKey, serverId: row.serverId, type: row.type, title: row.title, year: row.year, studio: row.studio, contentRating: row.contentRating,
             genres: row.genres, countries: row.countries, durationMs: row.durationMs, viewCount: (row as { viewCount?: number }).viewCount, viewedLeafCount: row.viewedLeafCount,
@@ -432,8 +432,9 @@ const InsightsPage: React.FC<Props> = (props) => {
         const extras = {
             accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0',
             readingMore, incomplete, focusKey: openerKey.current,
+            ...(error && !loading ? { state: 'failed', message: error, retry: t('common.retry') } : loading ? { state: 'loading' } : {}),
         };
-        const load = detailKind
+        const load = detailKind && !loading && !error
             ? loadKotlinInsightDetail({ items: trimmed, strings, locale, kind: detailKind, accent: String(extras.accent) })
             : loadKotlinInsightsPage({ items: trimmed, strings, locale, extras });
         void load.then((json) => {

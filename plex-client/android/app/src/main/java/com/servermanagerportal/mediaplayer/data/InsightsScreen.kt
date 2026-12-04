@@ -112,6 +112,10 @@ class InsightsScreen {
         val accent = extras.optString("accent", "247 198 0")
         val ins = WatchInsights.build(items, nowMs, locale)
         val blocks = JSONArray()
+        when (extras.optString("state")) {
+            "loading" -> return wrap(loading(s("navInsights")), extras, accent)
+            "failed" -> return wrap(failed(extras.optString("message"), extras.optString("retry")), extras, accent)
+        }
         blocks.put(text(s("navInsights"), 13.0, 900, "#FFFFFFFF", 16.0))
         if (ins.titles > 0) blocks.put(text(fill(s("insightsBasedOn"), "count" to ins.titles) + " " + s("insightsSelectHint"), 7.9, 400, muted, 11.0, top = 2.25))
         if (extras.optBoolean("readingMore", false)) blocks.put(text(s("insightsReadingMore"), 7.9, 400, muted, 11.0, top = 13.5))
@@ -207,6 +211,27 @@ class InsightsScreen {
         }
         return wrap(blocks, extras, accent)
     }
+
+    private fun grey(h: Double, top: Double = 0.0) = JSONObject().put("type", "box").put("minH", h).put("radius", 3.0).put("fill", "#1AFFFFFF").put("pad", 0.0)
+        .put("top", top).put("children", JSONArray())
+
+    /** The placeholder page while the history is read: the heading and grey boxes where the tiles, cards and charts will be. */
+    private fun loading(title: String): JSONArray {
+        val blocks = JSONArray()
+        blocks.put(text(title, 13.0, 900, "#FFFFFFFF", 16.0))
+        blocks.put(JSONObject().put("type", "row").put("cols", 6).put("fixed", true).put("gap", 6.75).put("top", 13.5).put("children", JSONArray().also { a ->
+            repeat(6) { a.put(card(null, arr(grey(16.0), grey(4.0, top = 6.0)))) } }))
+        fun bars() = card(null, JSONArray().also { a -> listOf(0.9, 0.7, 0.55, 0.4, 0.3).forEachIndexed { i, _ -> a.put(grey(4.0, top = if (i == 0) 0.0 else 12.0)) } })
+        blocks.put(JSONObject().put("type", "row").put("cols", 3).put("fixed", true).put("gap", 11.25).put("top", 13.5).put("children", arr(bars(), bars(), bars())))
+        blocks.put(card(null, arr(grey(48.0)), top = 13.5))
+        return blocks
+    }
+
+    /** The failed state: the message and a Try again box (the same `retry` key the incomplete banner uses). */
+    private fun failed(message: String, retry: String): JSONArray = arr(
+        text(message, 11.0, 700, "#FFFFFFFF", 14.0, top = 70.0, align = "center"),
+        JSONObject().put("type", "box").put("key", "retry").put("pad", 8.0).put("radius", 6.0).put("fill", "#FFF7C600").put("hug", true).put("align", "center").put("top", 12.0)
+            .put("children", arr(text(retry, 8.5, 700, "#FF111111", 11.0, align = "center"))))
 
     private fun wrap(blocks: JSONArray, extras: JSONObject, accent: String) =
         JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", if (extras.optBoolean("menuOpen", false)) 178.5 else 61.0).put("padT", 20.0).put("padR", 14.0)
