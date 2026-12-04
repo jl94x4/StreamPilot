@@ -10,11 +10,14 @@ import {
     useDiscoverI18n,
 } from './host';
 import { fetchMediaPlayerWatchlist, PLAYER_WATCHLIST_EVENT, sameWatchlistEntry, setMediaPlayerWatched, type PlayerWatchlistChange } from './api';
+import { isPhoneUi } from '../plex-client/config';
+import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { nativeScreenOn } from '../plex-client/nativePlexClient';
-import { PlayerPosterCard } from './PlayerPosterCard';
+import { PlayerPosterCard, phoneCaptionLines } from './PlayerPosterCard';
 import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
+import { useNativePhoneBrowseGrid } from './useNativePhoneBrowseGrid';
 import { usePlayerSettings } from './usePlayerSettings';
 import { newSeasonInfo, premiereLineText } from './playerUtils';
 import type { PlayerItem, PlayerPlayOptions } from './types';
@@ -64,6 +67,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
     const loadRef = useRef<() => void>(() => undefined);
     // With the native grid up there is no page copy of the cards: one item menu, opened for whichever title was long-pressed.
     const noCopy = kotlinScreen && nativeDrawn;
+    const phoneNative = !tvShell && isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported();
     const [menuItem, setMenuItem] = useState<PlayerItem | null>(null);
     const menuRef = useRef<PlayerItemMenuHandle | null>(null);
     useEffect(() => {
@@ -72,8 +76,8 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
         return () => window.clearTimeout(id);
     }, [menuItem]);
     useEffect(() => {
-        if (!noCopy) setMenuItem(null);
-    }, [noCopy]);
+        if (!noCopy && !phoneNative) setMenuItem(null);
+    }, [noCopy, phoneNative]);
     useNativeBrowseGrid({
         onLongPressItem: noCopy ? setMenuItem : undefined,
         active: tvShell,
@@ -93,6 +97,21 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
         statusMessage: error || t('mediaPlayerPage.watchlistEmpty'),
         retryLabel: t('common.retry'),
         onRetry: () => loadRef.current(),
+    });
+
+    // Phone: the poster grid is drawn by the native phone grid (beta setting "Native phone screens"); the page keeps its own hidden copy for layout and actions.
+    const phoneShown = useNativePhoneBrowseGrid({
+        enabled: phoneNative,
+        active: true,
+        loading,
+        error: Boolean(error),
+        items,
+        square: false,
+        subtitle: (item) => phoneCaptionLines(item)[1],
+        note: (item) => (settings.showNewSeasonBadge && !item.heroCard ? premiereLineText(newSeasonInfo(item), t) || '' : ''),
+        resetKey: 'watchlist',
+        onOpenItem,
+        onLongPress: setMenuItem,
     });
 
     const load = () => {
@@ -193,7 +212,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col gap-5 pb-8" data-tv-watchlist={tvShell ? '1' : undefined}>
+        <div className="flex flex-col gap-5 pb-8" data-tv-watchlist={tvShell ? '1' : undefined} data-tv-browse-layout={phoneNative ? '1' : undefined}>
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     {!tvShell ? (
@@ -208,7 +227,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
                     ) : null}
                     <h1 className={discoveryTheme.heading} style={kotlinScreen && nativeDrawn ? { visibility: 'hidden' } : undefined}>{t('mediaPlayerPage.navWatchlist')}</h1>
                 </div>
-                {!tvShell ? (
+                {!tvShell && !phoneShown ? (
                     <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
                 ) : null}
             </div>
@@ -231,7 +250,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
                 <div
                     className={upgraderPosterGridClass(gridSize)}
                     style={upgraderPosterGridStyle(gridSize)}
-                    data-tv-browse-grid={tvShell ? '1' : undefined}
+                    data-tv-browse-grid={tvShell || phoneNative ? '1' : undefined}
                     data-tv-row={tvShell ? '1' : undefined}
                     data-tv-rail={tvShell ? '1' : undefined}
                     data-tv-poster-grid={tvShell ? '1' : undefined}
@@ -251,7 +270,7 @@ export const MediaPlayerWatchlist: React.FC<Props> = ({
                             playlistsEnabled={playlistsEnabled}
                         />
                     ))}
-                    {noCopy && menuItem ? (
+                    {(noCopy || phoneShown) && menuItem ? (
                         <PlayerItemMenu
                             key={String(menuItem.ratingKey)}
                             ref={menuRef}
