@@ -85,5 +85,34 @@ class PlexRoutesTest {
         org.junit.Assert.assertTrue("nothing written: $written", written.isEmpty())
     }
 
+    /** The write routes (opt-in `authwrites`) save nothing themselves: the key changes come back in `_writes` for the JS to store. */
+    @Test fun authWritesAreReportedNotStored() {
+        val mirrored = object : KeyValueStore { override fun get(key: String) = if (key == "plexClient.plexClientId") "cid" else null }
+        val resources = """[{"clientIdentifier":"m","name":"Mine","owned":true,"product":"Plex Media Server","provides":"server","accessToken":"tok-m",
+            "connections":[{"uri":"https://m.plex.direct:32400","local":true,"relay":false,"protocol":"https"}]}]"""
+        val transport = PlexTransport { url, _, _ -> when {
+            url.contains("/api/v2/pins/") -> """{"authToken":"NEWTOKEN"}"""
+            url.contains("/home/users") -> """{"users":[{"id":1,"uuid":"u1","title":"Owner","admin":true,"protected":false}]}"""
+            url.contains("resources") -> resources
+            url.contains("/identity") -> "{}"
+            else -> throw PlexHttpException(404, "nope") } }
+        val f = Fixture("itm_movie")
+        val r = PlexRoutes(PlexClient(f.state, transport), f.state, transport, { _, _, _, _ -> }, { _, _, _, _, _ -> }, { _, _, _ -> """{"id":5,"code":"ABCD"}""" },
+            PlexRoutes.PlexTokens({ "" }, { "" }), authStore = mirrored)
+        assertNull("opt-in", r.handle("/api/auth/plex/callback", "POST", "", JSONObject().put("pinId", "5"), setOf("all", "auth")))
+        val g = setOf("authwrites")
+        val login = r.handle("/api/auth/plex/login", "POST", "", JSONObject(), g)!!
+        org.junit.Assert.assertEquals("ABCD", login.getString("code"))
+        val done = r.handle("/api/auth/plex/callback", "POST", "", JSONObject().put("pinId", "5"), g)!!
+        org.junit.Assert.assertEquals("NEWTOKEN", done.getString("sessionToken"))
+        val w = done.getJSONObject("_writes")
+        org.junit.Assert.assertEquals("NEWTOKEN", w.getString("plexClient.sessionToken"))
+        org.junit.Assert.assertEquals("NEWTOKEN", w.getString("plexClient.plexOwnerToken"))
+        org.junit.Assert.assertEquals("1", w.getString("plexClient.plexHomeUserId"))
+        org.junit.Assert.assertTrue(w.getString("plexClient.plexServers").contains("m.plex.direct"))
+        val out = r.handle("/api/auth/logout", "GET", "", JSONObject(), g)!!
+        org.junit.Assert.assertTrue(out.getJSONObject("_writes").isNull("plexClient.sessionToken"))
+    }
+
     private var calls = 0
 }

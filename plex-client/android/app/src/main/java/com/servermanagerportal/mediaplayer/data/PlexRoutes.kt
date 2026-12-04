@@ -40,14 +40,48 @@ class PlexRoutes(
     private val people by lazy { PersonProfiles(transport, state::clientId, tokens.session) }
     private val portalClient by lazy { PortalClient(tokens.portal, tokens.session, transport) }
     private val backdrops by lazy { LiveBackdrop(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }, portalClient) }
-    /** Read-only sign-in answers (`/api/auth/session`, `/api/auth/plex/home-profiles`): writes and server discovery are dropped. */
-    private val auth by lazy {
-        val store = authStore ?: return@lazy null
-        PlexAuthService(object : KeyValueWriter {
-            override fun get(key: String) = store.get(key)
-            override fun put(key: String, value: String) {}
-            override fun remove(key: String) {}
-        }, transport, poster, { })
+    /** Sign-in answers over the mirrored keys: reads see what the JS mirrored plus this call's own writes; the writes are only recorded and handed back (`_writes`) for the JS to store. */
+    private class Recording(private val base: KeyValueStore) : KeyValueWriter {
+        val writes = LinkedHashMap<String, String?>()
+        override fun get(key: String): String? = if (writes.containsKey(key)) writes[key] else base.get(key)
+        override fun put(key: String, value: String) { writes[key] = value }
+        override fun remove(key: String) { writes[key] = null }
+    }
+
+    private fun authService(store: KeyValueWriter, writable: Boolean): PlexAuthService {
+        val state = MirroredPlexState(store)
+        val select: (String) -> Unit = if (!writable) { _ -> } else { token ->
+            val found = ServerDiscovery(state, transport, { uri, tok, timeout ->
+                try { transport.get(uri.trimEnd('/') + "/identity", PlexHeaders.build(state.clientId(), tok), timeout); true } catch (_: Exception) { false }
+            }).discover(token)
+            if (found.servers.isEmpty()) throw PlexHttpException(0, "Signed in, but no Plex server was reachable from this device.")
+            ServerStore(store).write(found.servers, found.enabledIds)
+        }
+        return PlexAuthService(store, transport, poster, select)
+    }
+
+    /** `session` / `home-profiles` read only (nothing recorded, no server search); the write routes answer with the key changes in `_writes`. */
+    private fun auth(path: String, method: String, body: JSONObject, groups: Set<String>): JSONObject? {
+        val base = authStore ?: return null
+        val m = method.uppercase()
+        if (m == "GET" && "auth" in groups) {
+            val readOnly = object : KeyValueWriter { override fun get(key: String) = base.get(key); override fun put(key: String, value: String) {}; override fun remove(key: String) {} }
+            val svc = authService(readOnly, false)
+            return when (path) { "/api/auth/session" -> svc.sessionStatus(); "/api/auth/plex/home-profiles" -> svc.homeProfiles(); else -> null }
+        }
+        if ("authwrites" !in groups) return null
+        val rec = Recording(base)
+        val svc = authService(rec, true)
+        val result = when {
+            m == "POST" && path == "/api/auth/plex/login" -> svc.login(body)
+            m == "POST" && path == "/api/auth/plex/callback" -> svc.callback(body)
+            m == "POST" && (path == "/api/auth/plex/home-profiles/switch" || path == "/api/auth/plex/home-switch") -> svc.switchProfile(body)
+            path == "/api/auth/logout" -> svc.logout()
+            else -> return null
+        }
+        val out = JSONObject()
+        rec.writes.forEach { (k, v) -> out.put(k, v ?: JSONObject.NULL) }
+        return result.put("_writes", out)
     }
     private val account by lazy { AccountService(state, transport, tokens.session, tokens.owner, tokens.homeUser) }
 
@@ -100,10 +134,7 @@ class PlexRoutes(
     private fun handleUncached(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject): JSONObject? {
         val on = { g: String -> "all" in groups || g in groups }
         if (on("discovery") && method.equals("GET", true) && path.startsWith("/api/discovery/proxy/")) return discovery(path, rawQuery)
-        if ("auth" in groups && method.equals("GET", true)) when (path) {
-            "/api/auth/session" -> return auth?.sessionStatus()
-            "/api/auth/plex/home-profiles" -> return auth?.homeProfiles()
-        }
+        if (path.startsWith("/api/auth/")) return auth(path, method, body, groups)
         val prefix = "/api/media-player"
         if (!path.startsWith("$prefix/")) return null
         val rest = path.removePrefix(prefix)

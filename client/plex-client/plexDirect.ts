@@ -5,7 +5,7 @@
 import { loadKotlinHome, loadKotlinRoute, nativeHomeShadowEnabled, nativeHomeSourceKotlin, shadowCompareHome } from './nativePlexClient';
 import { mirrorAuthToNativeStorage } from './authPersistence';
 import { getPortalBaseUrl, getSessionToken, readHomeAutoSignIn, readStoredPortalBaseUrl, writeStoredSessionToken } from './config';
-import { STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_HOME_USER, STORAGE_PLEX_OWNER_TOKEN, STORAGE_PLEX_SERVER, STORAGE_PLEX_SERVERS } from './configStorageKeys';
+import { STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_HOME_USER, STORAGE_TOKEN, STORAGE_PLEX_OWNER_TOKEN, STORAGE_PLEX_SERVER, STORAGE_PLEX_SERVERS } from './configStorageKeys';
 import { DEFAULT_PLAYER_SETTINGS, readPlayerSettings, type PlayerSettings } from '../media-player/playerSettings';
 import { notifyPlayerServersChanged, PLAYER_SERVERS_EVENT } from '../media-player/playerMemory';
 import { PLAYER_HOME_LIVE_EVENT } from '../media-player/paths';
@@ -3109,7 +3109,38 @@ const switchHomeProfile = async (userId: string, pin?: string) => {
         : 'Could not switch to that Plex Home profile.');
 };
 
+/** Store the key changes a Kotlin sign-in call reported, the way the JS writers do (local copy first, then the native mirror). */
+const applyNativeAuthWrites = (writes: Record<string, string | null>) => {
+    resetServerDiscovery();
+    homeUsersCache = null;
+    for (const [key, value] of Object.entries(writes)) {
+        const text = value || '';
+        if (key === STORAGE_PLEX_SERVER) continue; // follows the list below
+        if (key === STORAGE_PLEX_SERVERS) {
+            try {
+                const saved = text ? JSON.parse(text) : null;
+                writeServerList(Array.isArray(saved?.servers) ? saved.servers : [], Array.isArray(saved?.enabledIds) ? saved.enabledIds : []);
+            } catch { writeServerList([], []); }
+        } else if (key === STORAGE_TOKEN) writeStoredSessionToken(text);
+        else writeStoredValue(key, text);
+    }
+};
+
 const handleAuth = async (path: string, method: string, body: any) => {
+    // Sign-in writes can run in Kotlin when smpNativeRoutes names `authwrites`: it answers with the key changes (`_writes`) and this side
+    // stores them in its own storage (which wins on boot and mirrors to the native file), so both sides keep one sign-in.
+    if (method === 'POST' || path === '/api/auth/logout') {
+        const native = await loadKotlinRoute(path, method, new URLSearchParams(), body, [], { webCache: true }).catch((err) => {
+            // A Plex error from Kotlin is the answer (wrong PIN, no server); only a missing plugin falls through to the JS.
+            if (err && (err.status || err.message)) throw err;
+            return { handled: false as const };
+        });
+        if (native.handled) {
+            const { _writes: writes, ...answer } = native.value as { _writes?: Record<string, string | null> } & Record<string, unknown>;
+            applyNativeAuthWrites(writes || {});
+            return answer;
+        }
+    }
     // Read-only answers (session status, Home profile list) can come from Kotlin when smpNativeRoutes names `auth`: it reads the mirrored keys and writes nothing.
     if (method === 'GET' && (path === '/api/auth/session' || path === '/api/auth/plex/home-profiles')) {
         const native = await loadKotlinRoute(path, 'GET', new URLSearchParams(), null, [], { webCache: true }).catch(() => ({ handled: false as const }));
