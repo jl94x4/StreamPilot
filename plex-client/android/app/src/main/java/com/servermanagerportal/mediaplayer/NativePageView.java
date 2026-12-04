@@ -786,6 +786,38 @@ final class NativePageView extends FrameLayout {
             canvas.restoreToCount(layer);
         }
 
+        /** A cast member with no photo: the web page's people icon on a dark disc (as NativeDetailRail draws it). */
+        private void drawPerson(Canvas canvas, RectF r) {
+            fillP.setColor(Color.rgb(22, 27, 34));
+            canvas.drawCircle(r.centerX(), r.centerY(), Math.min(r.width(), r.height()) / 2f, fillP);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(Color.argb(160, 148, 163, 184));
+            float size = r.width() * 0.30f, sc = size / 24f, ox = r.centerX() - size / 2f, oy = r.centerY() - size / 2f;
+            p.setStrokeWidth(2f * sc);
+            canvas.drawCircle(ox + 9 * sc, oy + 7 * sc, 4 * sc, p);
+            android.graphics.Path q = new android.graphics.Path();
+            q.moveTo(ox + 2 * sc, oy + 21 * sc);
+            q.lineTo(ox + 2 * sc, oy + 19 * sc);
+            q.cubicTo(ox + 2 * sc, oy + 16.8f * sc, ox + 4 * sc, oy + 15 * sc, ox + 6 * sc, oy + 15 * sc);
+            q.lineTo(ox + 12 * sc, oy + 15 * sc);
+            q.cubicTo(ox + 14 * sc, oy + 15 * sc, ox + 16 * sc, oy + 16.8f * sc, ox + 16 * sc, oy + 19 * sc);
+            q.lineTo(ox + 16 * sc, oy + 21 * sc);
+            canvas.drawPath(q, p);
+            q.reset();
+            q.moveTo(ox + 16 * sc, oy + 3.1f * sc);
+            q.cubicTo(ox + 18.3f * sc, oy + 3.7f * sc, ox + 19.5f * sc, oy + 5.2f * sc, ox + 19.5f * sc, oy + 7 * sc);
+            q.cubicTo(ox + 19.5f * sc, oy + 8.8f * sc, ox + 18.3f * sc, oy + 10.3f * sc, ox + 16 * sc, oy + 10.9f * sc);
+            canvas.drawPath(q, p);
+            q.reset();
+            q.moveTo(ox + 22 * sc, oy + 21 * sc);
+            q.lineTo(ox + 22 * sc, oy + 19 * sc);
+            q.cubicTo(ox + 22 * sc, oy + 17.2f * sc, ox + 20.8f * sc, oy + 15.6f * sc, ox + 19 * sc, oy + 15.1f * sc);
+            canvas.drawPath(q, p);
+        }
+
         private void drawImage(Canvas canvas, Node n) {
             rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
             float r = n.circle ? Math.min(rect.width(), rect.height()) / 2f : n.homeRadius ? NativeHomeView.radiusDp * getResources().getDisplayMetrics().density : n.radius * k;
@@ -800,6 +832,7 @@ final class NativePageView extends FrameLayout {
             if (!n.contain) canvas.drawRoundRect(rect, r, r, fillP);
             android.graphics.Bitmap bmp = n.dataBmp != null ? n.dataBmp : n.url.isEmpty() ? null : bitmaps.get(n.url);
             if (bmp == null) {
+                if (n.circle && n.url.isEmpty() && n.dataBmp == null && n.text.isEmpty()) drawPerson(canvas, rect);
                 if (!n.text.isEmpty()) {
                     TextPaint tp = paint(copyOf(n, n.size, 900, Color.argb(178, 255, 255, 255)));
                     float tw = tp.measureText(n.text);
