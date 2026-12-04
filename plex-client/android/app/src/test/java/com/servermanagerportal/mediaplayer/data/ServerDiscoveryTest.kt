@@ -31,7 +31,8 @@ class ServerDiscoveryTest {
     @Test fun picksTheSecureLocalAddressAndListsYourServersFirst() {
         val friend = server("f", "Friend", false, conn("https://f.remote:1"))
         val mine = server("m", "Mine", true, conn("http://192.168.1.5:32400", local = true, https = false), conn("https://192-168-1-5.m.plex.direct:32400", local = true), conn("https://m.remote:32400"))
-        val d = discovery(listOf(friend, mine), { true }).discover("T")
+        // Both secure addresses answer; the first answer wins (as in the JS), so the remote one answers late to make the local win every time.
+        val d = discovery(listOf(friend, mine), { uri -> if (uri.contains("m.remote")) Thread.sleep(300); true }).discover("T")
         assertEquals(listOf("m", "f"), d.servers.map { it.id })
         assertEquals("https://192-168-1-5.m.plex.direct:32400", d.servers[0].uri)
         assertTrue(d.servers[0].local == true)
