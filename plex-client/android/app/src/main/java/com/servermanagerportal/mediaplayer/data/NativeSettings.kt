@@ -11,6 +11,20 @@ class NativeSettings(private val store: KeyValueStore) {
     companion object {
         const val PLAYER_KEY = "portal-media-player-settings"
         const val DIRECT_KEY = "plexClient.directSettings"
+        const val POSTER_SIZE_KEY = "discoveryGridSize.v2"
+        const val POSTER_SIZE_PHONE_KEY = "discoveryGridSize.phone.v3"
+        const val DEFAULT_POSTER_SIZE = 9.5
+        const val DEFAULT_POSTER_SIZE_PHONE = 8.25
+
+        /** `parsePosterGridValue` (portalLayout.ts) for a stored string: a number clamps to 4.5-18 in 0.25 steps, the old names map to 5 / 7 / 9.5 / 13, anything else is the default. */
+        fun parsePosterSize(raw: String?): Double {
+            val t = raw?.trim().orEmpty()
+            when (t) { "small" -> return 5.0; "medium" -> return 7.0; "large" -> return 9.5; "xlarge" -> return 13.0 }
+            val n = if (t.isEmpty()) null else t.toDoubleOrNull()?.takeIf { it.isFinite() }
+            if (n == null) return DEFAULT_POSTER_SIZE
+            val stepped = Math.round(n / 0.25) * 0.25
+            return Math.round(Math.min(18.0, Math.max(4.5, stepped)) * 100) / 100.0
+        }
     }
 
     private fun blob(key: String): JSONObject? {
@@ -21,6 +35,12 @@ class NativeSettings(private val store: KeyValueStore) {
 
     /** True once the exporter has completed a pass: before that, "no value" means "not exported yet", not "default". */
     fun exported(): Boolean = !store.get(UserDataManifest.EXPORT_DONE_KEY).isNullOrEmpty()
+
+    /** The poster size slider (Discover / Library grids): the exported value, else the default (the phone has its own key and default). */
+    fun posterSize(phone: Boolean = false): Double {
+        val raw = store.get(UserDataManifest.exportKey(if (phone) POSTER_SIZE_PHONE_KEY else POSTER_SIZE_KEY))
+        return if (raw.isNullOrEmpty()) (if (phone) DEFAULT_POSTER_SIZE_PHONE else DEFAULT_POSTER_SIZE) else parsePosterSize(raw)
+    }
 
     /** `readPlayerSettings()`: the normalised player settings (the defaults when nothing is stored or it cannot be read). */
     fun player(): JSONObject = blob(PLAYER_KEY)?.let { PlayerSettingsModel.normalize(it) } ?: PlayerSettingsModel.defaults()

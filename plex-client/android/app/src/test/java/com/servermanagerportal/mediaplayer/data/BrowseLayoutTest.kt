@@ -126,4 +126,23 @@ class BrowseLayoutTest {
         assertTrue(screen.state("empty", "Marvel", "Collections", "Empty", "Retry", true).getJSONObject("status").has("box"))
         assertTrue(screen.state("failed", "Marvel", "Collections", "Nope", "Retry", false).getJSONObject("status").has("button"))
     }
+
+    @Test fun theSavedPosterSizeReadsLikeTheWebsParser() {
+        assertEquals(9.5, NativeSettings.parsePosterSize(null), 0.0)
+        assertEquals(9.5, NativeSettings.parsePosterSize("junk"), 0.0)
+        assertEquals(5.0, NativeSettings.parsePosterSize("small"), 0.0)
+        assertEquals(13.0, NativeSettings.parsePosterSize("xlarge"), 0.0)
+        assertEquals(7.25, NativeSettings.parsePosterSize("7.3"), 0.0)
+        assertEquals(4.5, NativeSettings.parsePosterSize("1"), 0.0)
+        assertEquals(18.0, NativeSettings.parsePosterSize("99"), 0.0)
+        val store = object : KeyValueStore { override fun get(key: String) = mapOf(UserDataManifest.exportKey(NativeSettings.POSTER_SIZE_KEY) to "13")[key] }
+        assertEquals(13.0, NativeSettings(store).posterSize(), 0.0)
+        assertEquals(8.25, NativeSettings(store).posterSize(phone = true), 0.0)
+    }
+
+    @Test fun theLibraryPageUsesTheSavedSizeWhenThePageSendsNone() {
+        val screen = LibraryScreen({ _, _ -> JSONObject().put("items", org.json.JSONArray()).put("type", "movie") }, { PlayerSettingsModel.defaults() }, posterSize = { 13.0 })
+        assertEquals(6, screen.page("k", emptyMap(), JSONObject().put("menuOpen", false)).getJSONObject("layout").getInt("cols").let { it })
+        assertEquals(15, screen.page("k", emptyMap(), JSONObject().put("size", 5.0)).getJSONObject("layout").getInt("cols"))
+    }
 }

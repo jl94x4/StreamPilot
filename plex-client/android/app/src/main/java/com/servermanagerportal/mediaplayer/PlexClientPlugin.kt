@@ -171,7 +171,7 @@ class PlexClientPlugin : Plugin() {
                 val settings = NativeSettings(CapacitorPrefs(context))
                 val one = call.getString("playOne") ?: "{count} play"
                 val many = call.getString("playMany") ?: "{count} plays"
-                val screen = com.servermanagerportal.mediaplayer.data.LibraryScreen(browse::browse, settings::player,
+                val screen = com.servermanagerportal.mediaplayer.data.LibraryScreen(browse::browse, settings::player, posterSize = { settings.posterSize() },
                     playCount = { n -> (if (n == 1) one else many).replace("{count}", n.toString()) })
                 val q = call.getObject("query") ?: JSObject()
                 val query = HashMap<String, String>()

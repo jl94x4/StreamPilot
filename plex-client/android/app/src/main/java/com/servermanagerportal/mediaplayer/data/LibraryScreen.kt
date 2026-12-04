@@ -20,6 +20,8 @@ class LibraryScreen(
     private val playCount: (Int) -> String = { n -> if (n == 1) "$n play" else "$n plays" },
     private val now: () -> Long = { System.currentTimeMillis() },
     private val zone: ZoneId = ZoneId.systemDefault(),
+    /** The saved poster size, used when the page does not send its own. */
+    private val posterSize: () -> Double = { NativeSettings.DEFAULT_POSTER_SIZE },
 ) {
     companion object {
         fun fileSizeLabel(bytes: Double): String = when {
@@ -100,7 +102,7 @@ class LibraryScreen(
             .put("items", org.json.JSONArray(items))
         // The page names its poster size and whether the left menu is open: the grid layout is worked out here (not for music, which stays measured).
         if (grid != null && !square) {
-            out.put("layout", BrowseLayout.tvLibrary(grid.optDouble("size", 9.5), grid.optBoolean("menuOpen", false),
+            out.put("layout", BrowseLayout.tvLibrary(if (grid.has("size")) grid.optDouble("size", 9.5) else posterSize(), grid.optBoolean("menuOpen", false),
                 Js.str(s.opt("textSize")).ifEmpty { "medium" }, Js.str(s.opt("posterCorners")).ifEmpty { "slight" }).toJson()).put("vw", BrowseLayout.TV_VW)
         }
         return out
