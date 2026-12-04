@@ -699,7 +699,7 @@ final class NativePageView extends FrameLayout {
                     return;
                 case "hscroll": {
                     canvas.save();
-                    canvas.clipRect(n.x * k - 7f * k, n.y * k - 7f * k, (n.x + n.w) * k + 7f * k, (n.y + n.height) * k + 7f * k); // room for a lifted card and its ring
+                    canvas.clipRect(n.x * k - 7f * k, n.y * k - 7f * k, Math.max((n.x + n.w) * k + 7f * k, vw * k), (n.y + n.height) * k + 7f * k); // room for a lifted card and its ring; a rail runs on to the screen's edge, as the web's does
                     canvas.translate(-n.scrollX * k, 0f);
                     for (Node c : n.kids) draw(canvas, c);
                     canvas.restore();
