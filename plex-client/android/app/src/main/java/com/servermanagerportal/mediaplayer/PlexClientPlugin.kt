@@ -148,7 +148,12 @@ class PlexClientPlugin : Plugin() {
                 val activity = com.servermanagerportal.mediaplayer.data.ActivityPages(PlexClient(state, transport), state, transport,
                     accountToken = { state.sessionToken().ifEmpty { state.ownerToken() } })
                 val settings = NativeSettings(CapacitorPrefs(context))
-                val screen = com.servermanagerportal.mediaplayer.data.WatchlistScreen(activity::watchlist, settings::player)
+                // source "playlists": the Playlists page (same grid and states; no new-season notes under its cards).
+                val playlists = call.getString("source") == "playlists"
+                val screen = if (playlists) {
+                    val lists = com.servermanagerportal.mediaplayer.data.Playlists(PlexClient(state, transport), state)
+                    com.servermanagerportal.mediaplayer.data.WatchlistScreen(lists::list, { settings.player().put("showNewSeasonBadge", false) })
+                } else com.servermanagerportal.mediaplayer.data.WatchlistScreen(activity::watchlist, settings::player)
                 val menuOpen = call.getBoolean("menuOpen", false) == true
                 val title = call.getString("title") ?: "Watchlist"
                 // A screen with the two-line heading (Collection, Studio): "eyebrow" switches to its own states.

@@ -10,7 +10,7 @@ type CapPlexClient = {
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string }) => Promise<{ json: string }>;
     insightsPage: (options: { items: string; strings: string; locale: string; extras: string }) => Promise<{ json: string }>;
     personPage: (options: { name: string; profile: string; items: string; filmography: string; strings: string; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: string }) => Promise<{ json: string }>;
-    watchlistCards: (options: { menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
+    watchlistCards: (options: { source?: string; menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
     collectionCards: (options: { ratingKey: string; sectionKey?: string; menuOpen?: boolean; eyebrow?: string; title?: string }) => Promise<{ json: string }>;
     studioCards: (options: { studioKey: string; name?: string; sectionKey?: string; mediaType?: string; alts?: string[]; menuOpen?: boolean; eyebrow?: string }) => Promise<{ json: string }>;
     libraryState: (options: { libraryKey: string; state?: Record<string, unknown>; patch?: Record<string, unknown>; action?: Record<string, unknown> }) => Promise<{ state: string }>;
@@ -134,11 +134,11 @@ export const nativeScreenOn = (name: string): boolean => {
 export type KotlinWatchlistScreen = { count: number; cards: unknown[]; title?: Record<string, unknown>; layouts: { closed: Record<string, unknown>; open: Record<string, unknown> }; vw: number };
 
 /** The Watchlist grid's cards and both layouts from the Kotlin client, or null (plugin missing or failed: the caller keeps its own). */
-export const loadKotlinWatchlistScreen = async (title?: string): Promise<KotlinWatchlistScreen | null> => {
+export const loadKotlinWatchlistScreen = async (title?: string, source?: string, message?: string): Promise<KotlinWatchlistScreen | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
-        const answer = await registerPlugin<CapPlexClient>('PlexClient').watchlistCards({ menuOpen: false, title });
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').watchlistCards({ menuOpen: false, title, source, message });
         const out = JSON.parse(answer.json) as KotlinWatchlistScreen;
         return Array.isArray(out.cards) && out.layouts ? out : null;
     } catch {
@@ -160,7 +160,7 @@ export const warmKotlinWatchlist = async (): Promise<void> => {
  */
 export const loadKotlinWatchlistState = async (
     state: 'loading' | 'empty' | 'failed',
-    options: { title?: string; message?: string; retry?: string; menuOpen?: boolean; /** Collection / Studio: the small line above the heading; Kotlin then answers its two-line-heading states. */ eyebrow?: string } = {},
+    options: { source?: string; title?: string; message?: string; retry?: string; menuOpen?: boolean; /** Collection / Studio: the small line above the heading; Kotlin then answers its two-line-heading states. */ eyebrow?: string } = {},
 ): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');

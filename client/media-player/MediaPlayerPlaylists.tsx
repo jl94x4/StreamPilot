@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
     DiscoverGridSizeSelect,
@@ -13,7 +13,7 @@ import { fetchMediaPlayerPlaylists } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
-import { nativeScreenOn } from '../plex-client/nativePlexClient';
+import { loadKotlinWatchlistScreen, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { usePlayerSettings } from './usePlayerSettings';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 
@@ -53,20 +53,6 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
     const tvShell = isTvShell();
     const [settings] = usePlayerSettings();
 
-    // The poster grid is drawn by the native view on Android TV when smpNativeScreens has 'playlists' (off by default: the test server has no
-    // playlist to look at yet); the page keeps its own copy for actions.
-    const nativeOn = tvShell && nativeScreenOn('playlists');
-    useNativeBrowseGrid({
-        active: nativeOn,
-        loading,
-        error: Boolean(error),
-        items,
-        captions: { sub: (item) => (item.year ? String(item.year) : ''), note: () => '' },
-        tickPosition: settings.watchedTickPosition,
-        resetKey: 'playlists',
-        onOpenItem,
-    });
-
     const load = () => {
         setLoading(true);
         fetchMediaPlayerPlaylists({ force: true })
@@ -77,6 +63,30 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
             .catch((err) => setError(String(err?.message || t('mediaPlayerPage.loadError'))))
             .finally(() => setLoading(false));
     };
+
+    // The poster grid is drawn by the native view on Android TV when smpNativeScreens has 'playlists' (off by default). Kotlin builds the
+    // heading, cards, layout and the loading / empty / failed panels (the Watchlist screen over the playlists list); the page keeps no cards.
+    const nativeOn = tvShell && nativeScreenOn('playlists');
+    const emptyText = t('mediaPlayerPage.emptyPlaylists');
+    const kotlinCards = useCallback(() => loadKotlinWatchlistScreen(t('mediaPlayerPage.playlists'), 'playlists', emptyText), [t, emptyText]);
+    const [nativeDrawn, setNativeDrawn] = useState(false);
+    useNativeBrowseGrid({
+        active: nativeOn,
+        loading,
+        error: Boolean(error),
+        items,
+        captions: { sub: (item) => (item.year ? String(item.year) : ''), note: () => '' },
+        tickPosition: settings.watchedTickPosition,
+        resetKey: 'playlists',
+        onOpenItem,
+        kotlinWatchlist: nativeOn,
+        kotlinCards: nativeOn ? kotlinCards : undefined,
+        kotlinTitle: t('mediaPlayerPage.playlists'),
+        onTitleDrawn: setNativeDrawn,
+        statusMessage: error || emptyText,
+        retryLabel: t('common.retry'),
+        onRetry: load,
+    });
 
     useEffect(() => {
         let cancelled = false;
@@ -97,24 +107,31 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
         return () => { cancelled = true; };
     }, [t]);
 
+    const nativePanel = nativeOn && nativeDrawn;
     if (tvShell && error) {
         return (
-            <PlayerTvStatusPanel
-                title={error}
-                onRetry={load}
-                onBack={onBack}
-            />
+            <div style={nativePanel ? { visibility: 'hidden' } : undefined}>
+                <PlayerTvStatusPanel
+                    title={error}
+                    onRetry={load}
+                    onBack={onBack}
+                    autoFocus={!nativePanel}
+                />
+            </div>
         );
     }
 
     if (tvShell && !loading && !items.length && !error) {
         return (
             <div className="flex flex-col gap-5 pb-8" data-tv-playlists="1">
-                <h1 className={discoveryTheme.heading}>{t('mediaPlayerPage.playlists')}</h1>
-                <PlayerTvStatusPanel
-                    title={t('mediaPlayerPage.emptyPlaylists')}
-                    onBack={onBack}
-                />
+                <h1 className={discoveryTheme.heading} style={nativePanel ? { visibility: 'hidden' } : undefined}>{t('mediaPlayerPage.playlists')}</h1>
+                <div style={nativePanel ? { visibility: 'hidden' } : undefined}>
+                    <PlayerTvStatusPanel
+                        title={t('mediaPlayerPage.emptyPlaylists')}
+                        onBack={onBack}
+                        autoFocus={!nativePanel}
+                    />
+                </div>
             </div>
         );
     }
@@ -133,7 +150,7 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
                             {t('mediaPlayerPage.back')}
                         </button>
                     ) : null}
-                    <h1 className={discoveryTheme.heading}>{t('mediaPlayerPage.playlists')}</h1>
+                    <h1 className={discoveryTheme.heading} style={nativePanel ? { visibility: 'hidden' } : undefined}>{t('mediaPlayerPage.playlists')}</h1>
                 </div>
                 {!tvShell ? (
                     <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
