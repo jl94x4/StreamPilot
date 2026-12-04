@@ -131,6 +131,14 @@ export const nativeScreenOn = (name: string): boolean => {
     try { return (localStorage.getItem('smpNativeScreens') || '').split(',').map((part) => part.trim()).includes(name); } catch { return false; }
 };
 
+/** The screen heading at the grid's left edge (it moves with the menu); a small line above it (Collection / Studio) moves with it, half a unit to the left. */
+export const placeNativeTitle = (title: Record<string, unknown> | undefined, layout: unknown): Record<string, unknown> | undefined => {
+    if (!title) return undefined;
+    const x = (layout as { padL?: number } | null)?.padL ?? (title.x as number);
+    const eyebrow = title.eyebrow as Record<string, unknown> | undefined;
+    return { ...title, x, ...(eyebrow ? { eyebrow: { ...eyebrow, x: x - 0.5 } } : {}) };
+};
+
 export type KotlinWatchlistScreen = { count: number; cards: unknown[]; title?: Record<string, unknown>; layouts: { closed: Record<string, unknown>; open: Record<string, unknown> }; vw: number };
 
 /** The Watchlist grid's cards and both layouts from the Kotlin client, or null (plugin missing or failed: the caller keeps its own). */
@@ -168,7 +176,7 @@ export const loadKotlinWatchlistState = async (
         const answer = await registerPlugin<CapPlexClient>('PlexClient').watchlistCards({ state, ...options, menuOpen: options.menuOpen === true });
         const out = JSON.parse(answer.json) as { layout?: Record<string, unknown>; title?: Record<string, unknown>; skeleton?: Record<string, unknown>; status?: Record<string, unknown> };
         if (!out.layout) return null;
-        const title = out.title ? { ...out.title, x: (out.layout as { padL?: number }).padL ?? out.title.x } : undefined;
+        const title = placeNativeTitle(out.title, out.layout);
         return JSON.stringify({ items: [], layout: out.layout, title, skeleton: out.skeleton, status: out.status });
     } catch {
         return null;

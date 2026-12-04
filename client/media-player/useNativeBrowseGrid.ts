@@ -13,7 +13,7 @@ import {
     setNativeHomeStageClear,
 } from '../plex-client/nativeHome';
 import { openTvSideNav, rememberTvFocusKey, restoreTvFocusWhenReady, setTvBrowseReturnPoster } from '../plex-client/useTvRemote';
-import { loadKotlinWatchlistScreen, loadKotlinWatchlistState, type KotlinLibraryPage, type KotlinWatchlistScreen } from '../plex-client/nativePlexClient';
+import { loadKotlinWatchlistScreen, loadKotlinWatchlistState, placeNativeTitle, type KotlinLibraryPage, type KotlinWatchlistScreen } from '../plex-client/nativePlexClient';
 import { buildNativeBrowsePayload, measureBrowseLayout, type BrowseCaptions, type BrowseLayoutMeasure } from './nativeBrowsePayload';
 import { measureStudiosLayout, buildStudiosPayload, type StudioSection } from './nativeStudiosPayload';
 import { whiteLogoDataUrl } from './PlayerWhiteLogo';
@@ -361,7 +361,7 @@ export const useNativeBrowseGrid = ({
             const menuOpen = document.documentElement.dataset.tvNavOpen === '1';
             const build = (data: KotlinWatchlistScreen) => {
                 const layout = menuOpen ? data.layouts.open : data.layouts.closed;
-                const title = data.title ? { ...data.title, x: (layout as { padL?: number }).padL ?? data.title.x } : undefined;
+                const title = placeNativeTitle(data.title, layout);
                 draw(JSON.stringify({ items: data.cards, layout, title }), data.vw || measured.vw);
             }
             const have = kotlinRef.current;
