@@ -275,8 +275,7 @@ export const MediaPlayerHub: React.FC<Props> = ({
         resetKey: `hub:${path}`,
         onOpenItem,
         onTitleDrawn: setNativeDrawn,
-        // The native panel is for loading and empty; a failed load keeps the web panel (its native version did not draw in the emulator test).
-        kotlinHeading: nativeOn && !error ? { title, eyebrow: '' } : undefined,
+        kotlinHeading: nativeOn ? { title, eyebrow: '' } : undefined,
         // A server error page (HTML) is not a message: show the plain one.
         statusMessage: error ? (/^\s*</.test(error) ? t('mediaPlayerPage.loadError') : error.slice(0, 160)) : t('mediaPlayerPage.emptyLibrary'),
         retryLabel: t('common.retry'),
@@ -310,7 +309,8 @@ export const MediaPlayerHub: React.FC<Props> = ({
     const nativePanel = nativeOn && nativeDrawn;
     if (tvShell && error) {
         return (
-            <div style={nativePanel ? { visibility: 'hidden' } : undefined}>
+            // The marker lets the native screen make the page see-through (no marker, no clear: the panel drew behind an opaque page).
+            <div style={nativePanel ? { visibility: 'hidden' } : undefined} data-tv-browse-root={nativeOn ? '1' : undefined}>
                 <PlayerTvStatusPanel
                     title={error}
                     onRetry={retryHub}

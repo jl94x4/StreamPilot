@@ -110,7 +110,7 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
     const nativePanel = nativeOn && nativeDrawn;
     if (tvShell && error) {
         return (
-            <div style={nativePanel ? { visibility: 'hidden' } : undefined}>
+            <div style={nativePanel ? { visibility: 'hidden' } : undefined} data-tv-browse-root={nativeOn ? '1' : undefined}>
                 <PlayerTvStatusPanel
                     title={error}
                     onRetry={load}
@@ -123,7 +123,7 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
 
     if (tvShell && !loading && !items.length && !error) {
         return (
-            <div className="flex flex-col gap-5 pb-8" data-tv-playlists="1">
+            <div className="flex flex-col gap-5 pb-8" data-tv-playlists="1" data-tv-browse-root={nativeOn ? '1' : undefined}>
                 <h1 className={discoveryTheme.heading} style={nativePanel ? { visibility: 'hidden' } : undefined}>{t('mediaPlayerPage.playlists')}</h1>
                 <div style={nativePanel ? { visibility: 'hidden' } : undefined}>
                     <PlayerTvStatusPanel
