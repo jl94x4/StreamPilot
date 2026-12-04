@@ -1389,12 +1389,7 @@ const DetailsNativePage: React.FC<{
             const sorted = measured.sort((a, b) => Number(a.left) - Number(b.left));
             const actions = sorted.map((m) => m);
             const gap = sorted.length > 1 ? Number(sorted[1].left) - Number(sorted[0].left) - Number(sorted[0].w) : 6;
-            // where the web page puts the synopsis and the button row (a movie / show page is laid out up from the row)
-            const synEl = details?.querySelector<HTMLElement>('.media-details-synopsis, .media-details-billboard-summary');
-            const synR = synEl?.getBoundingClientRect();
-            const rowR = rowEl?.getBoundingClientRect();
-            const layout = synR && rowR && synR.width > 2 && rowR.height > 2 ? { synW: synR.width, synH: synR.height, synBottom: synR.bottom, rowTop: rowR.top } : null;
-            return loadKotlinItemPage({ ...content, layout, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
+            return loadKotlinItemPage({ ...content, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);

@@ -43,6 +43,15 @@ class ItemPage {
     /** A thin rule across the page, as the web draws between its sections. */
     private fun rule(top: Double) = JSONObject().put("type", "box").put("minH", 0.5).put("pad", 0.0).put("radius", 0.0).put("fill", "#40000000").put("top", top)
 
+    // the web page's fixed geometry for a movie / show (CSS px = units): the synopsis box is 342 wide and the button row sits at
+    // 319.29 with a three-line synopsis, 1.41 less for each further line (NativePageView shifts the anchors by that)
+    private val WEB_SYN_W = 342.0
+    private val MOVIE_ROW_TOP = 319.29
+    private val MOVIE_SYN_BOTTOM = 305.8
+    private val HUB_HEAD_TOP = 369.22
+    private val HUB_CARD_TOP = 384.46
+    private val HUB_CARD_LEFT = 56.25
+
     fun page(extras: JSONObject): JSONObject {
         val accent = rgba(extras.optString("accent", "247 198 0"))
         val blocks = JSONArray()
@@ -52,7 +61,7 @@ class ItemPage {
         val isSeason = extras.optBoolean("season", false)
         val isShow = list(extras.optJSONArray("rails")).any { it.optBoolean("seasons") }
         // a movie / show page is laid out up from the web's button row: its top, and where the synopsis ends and how wide it runs
-        val lay = extras.optJSONObject("layout")?.takeIf { tabs.isEmpty() && it.optDouble("rowTop", 0.0) > 0.0 }
+        val lay = if (tabs.isEmpty()) JSONObject().put("rowTop", MOVIE_ROW_TOP).put("synBottom", MOVIE_SYN_BOTTOM) else null
         if (tabs.isNotEmpty()) {
             // the web's season pills: a dark rounded track holding the tabs, the open one a lighter chip
             val tw = tabs.map { t -> if (t.optString("label").length <= 4) 41.0 else 55.5 }
@@ -72,7 +81,7 @@ class ItemPage {
                 .put(JSONObject().put("type", "box").put("pad", 2.75).put("radius", 14.0).put("fill", "#A6000000").put("children", arr(inner)))
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
-        blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", if (isSeason) 257.5 else 242.5) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")) })
+        blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", if (isSeason) 257.5 else 242.5) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")).put("adj", true) })
         val logo = extras.optString("logo")
         val title = extras.optString("title")
         // identity: the service mark, then the clear logo in its slot (the page's 148 .. 192 band) or the title
@@ -96,7 +105,7 @@ class ItemPage {
         if (pillRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dpills").put("top", if (tabs.isNotEmpty()) 5.0 else 4.5).put("children", JSONArray().also { a ->
             pillRows.forEach { p -> a.put(JSONObject().put("type", "x").put("text", p.optString("s")).put("url", p.optString("k")).put("circle", p.optBoolean("f", true))) }
         }))
-        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 13.0 else 12.5, top = if (tabs.isNotEmpty()) 0.0 else if (extras.optString("tagline").isNotEmpty()) 15.25 else 12.5, maxLines = if (isShow) 8 else 3, shadow = true, maxW = if ((tabs.isNotEmpty() && !isSeason) || isShow) 355.0 else (extras.optJSONObject("layout")?.optDouble("synW", 0.0)?.takeIf { it > 100.0 } ?: 499.0)).apply { if ((tabs.isEmpty() || isSeason) && !isShow) put("fitLines", 3) }.apply { if (isSeason) put("minH", 69.0) else if (tabs.isEmpty() && !isShow) extras.optJSONObject("layout")?.optDouble("synH", 0.0)?.takeIf { it > 44.5 }?.let { put("minH", 37.5 + (it - 44.37)) } }) }
+        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 13.0 else 12.5, top = if (tabs.isNotEmpty()) 0.0 else if (extras.optString("tagline").isNotEmpty()) 15.25 else 12.5, maxLines = if (isShow) 8 else 3, shadow = true, maxW = if ((tabs.isNotEmpty() && !isSeason) || isShow) 355.0 else (if (tabs.isEmpty()) WEB_SYN_W else 499.0)).apply { if ((tabs.isEmpty() || isSeason) && !isShow) put("fitLines", 3) }.apply { if (isSeason) put("minH", 69.0) else if (tabs.isEmpty()) put("webLines", true) }) }
 
         val episodes = list(extras.optJSONArray("episodes"))
         val tech0 = extras.optJSONArray("tech")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
@@ -151,11 +160,11 @@ class ItemPage {
             val geo = if (!cast && !extra && !episodePage) list(extras.optJSONArray("hubGeo")).firstOrNull { it.optString("title") == rail.optString("title") } else null
             // a shelf the web page measured: its rule, heading and first card sit at the web's own y, copied from the hidden page
             if (geo != null) {
-                if (geo.optDouble("headTop") - geo.optDouble("secTop") > 3.0) {
-                    blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", geo.optDouble("secTop")))
+                if (false) {
+                    blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_HEAD_TOP).put("adj", true))
                     blocks.put(rule(0.0))
                 }
-                blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", geo.optDouble("headTop")))
+                blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_HEAD_TOP).put("adj", true))
             } else if (!cast && !episodePage) blocks.put(rule(if (firstShelf) 12.0 else 14.0))
             firstShelf = false
             val colW = if (cast) 98.0 else if (extra) 162.0 else 110.0
@@ -174,8 +183,8 @@ class ItemPage {
                 if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), if (cast) 9.0 else if (extra) 7.75 else 6.0, 500, muted, if (cast) 11.0 else if (extra) 10.0 else 7.5, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
                 kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", stack))
             }
-            if (geo != null) blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", geo.optDouble("cardTop")))
-            blocks.put(JSONObject().put("type", "hscroll").apply { if (geo != null) put("dx", geo.optDouble("cardLeft") - 61.0) }.put("colW", colW).put("gap", 11.0).put("top", if (geo != null) 0.0 else if (cast) (if (episodePage) 8.5 else 14.5) else if (extra) 20.0 else 10.0).put("children", kids))
+            if (geo != null) blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_CARD_TOP).put("adj", true))
+            blocks.put(JSONObject().put("type", "hscroll").apply { if (geo != null) put("dx", HUB_CARD_LEFT - 61.0) }.put("colW", colW).put("gap", 11.0).put("top", if (geo != null) 0.0 else if (cast) (if (episodePage) 8.5 else 14.5) else if (extra) 20.0 else 10.0).put("children", kids))
         }
         val out = JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", 61.0).put("padT", 0.0).put("padR", 27.0).put("bottomPad", 60.0).put("gap", 0)
             .put("accent", accent).put("blocks", blocks)

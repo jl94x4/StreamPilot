@@ -77,6 +77,7 @@ final class NativePageView extends FrameLayout {
         boolean circle, hug, fixed, vcenter, contain, hero;
         float heroH = 47.5f, heroW = 200f;
         float absY, dx; // a spacer that fills down to an absolute y (the web page's); an hscroll shifted sideways
+        boolean adj, webLines; // an anchor that moves with the web synopsis line count; the synopsis that counts them
         int fitLines; // a synopsis that takes the chips row width first (NativeDetailsText.fitSynopsis)
         int align; // 0 start, 1 center, 2 end
         float[] widths = new float[0];
@@ -230,6 +231,8 @@ final class NativePageView extends FrameLayout {
         n.contain = "contain".equals(o.optString("fit"));
         n.hero = o.optBoolean("hero", false);
         n.fitLines = o.optInt("fitLines", 0);
+        n.adj = o.optBoolean("adj", false);
+        n.webLines = o.optBoolean("webLines", false);
         n.heroH = (float) o.optDouble("heroH", 47.5);
         n.heroW = (float) o.optDouble("heroW", 200);
         n.hug = o.optBoolean("hug", false);
@@ -653,10 +656,20 @@ final class NativePageView extends FrameLayout {
         if (w <= 0) return;
         k = w / vw;
         float cy = padT;
+        // the web page's button row moves 1.41 units per synopsis line past three (its box is 342 wide, at most five lines)
+        float synShift = 0f;
+        for (Node r : roots) if (r.webLines) {
+            TextPaint wp = paint(r);
+            StaticLayout.Builder wb = StaticLayout.Builder.obtain(r.text, 0, r.text.length(), wp, Math.max(1, Math.round(342f * k)))
+                .setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
+            int lines = Math.min(5, Math.max(1, wb.build().getLineCount()));
+            synShift = 1.41f * (lines - 3);
+            r.minH = lines > 3 && r.maxLines <= 3 ? 37.5f + 14.79f * (lines - 3) : 0f;
+        }
         for (int i = 0; i < roots.size(); i++) {
             Node n = roots.get(i);
             if (i > 0) cy += (n.top >= 0f ? n.top : gap) - n.up;
-            if (n.absY > 0f) n.h = Math.max(0f, n.absY - cy);
+            if (n.absY > 0f) n.h = Math.max(0f, n.absY - (n.adj ? synShift : 0f) - cy);
             if (n.anchorTo > 0f) {
                 float acc = 0f;
                 for (int j = i + 1; j < roots.size(); j++) {
@@ -665,7 +678,7 @@ final class NativePageView extends FrameLayout {
                     if (m.anchorEnd) break;
                     acc += measure(m, padL, 0f, vw - padL - padR);
                 }
-                n.h = Math.max(n.anchorBase, n.anchorTo - cy - acc);
+                n.h = Math.max(n.anchorBase, n.anchorTo - (n.adj ? synShift : 0f) - cy - acc);
             }
             cy += measure(n, padL, cy, vw - padL - padR);
         }
