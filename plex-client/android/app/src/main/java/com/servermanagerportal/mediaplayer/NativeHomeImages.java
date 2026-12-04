@@ -157,6 +157,27 @@ final class NativeHomeImages {
         });
     }
 
+    /** A spoiler still, blurred the way {@link #loadStill} does (a tiny copy, box-blurred), for views that draw it themselves. */
+    static Bitmap spoilerBlur(Bitmap bitmap) {
+        try {
+            Bitmap small = bitmap;
+            int w = Math.max(1, bitmap.getWidth());
+            int h = Math.max(1, bitmap.getHeight());
+            int goalW = 96;
+            int goalH = Math.max(1, Math.round(goalW * (float) h / w));
+            while (small.getWidth() > goalW * 2) {
+                Bitmap next = Bitmap.createScaledBitmap(small, Math.max(goalW, small.getWidth() / 2), Math.max(goalH, small.getHeight() / 2), true);
+                if (small != bitmap) small.recycle();
+                small = next;
+            }
+            Bitmap tiny = Bitmap.createScaledBitmap(small, goalW, goalH, true);
+            if (small != bitmap && small != tiny) small.recycle();
+            return softBlur(tiny);
+        } catch (Throwable e) {
+            return bitmap;
+        }
+    }
+
     /** A few box-blur passes over a small bitmap: smooth, with no visible pixel grid when it is scaled back up. */
     private static Bitmap softBlur(Bitmap src) {
         final int w = src.getWidth();

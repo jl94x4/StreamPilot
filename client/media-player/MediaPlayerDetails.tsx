@@ -1127,7 +1127,7 @@ const cssArgb = (value: string): string => {
  * border, radius), text (size, weight, colour) and icon (drawn to a png) at its measured place, so the native page draws
  * the same thing the web does.
  */
-const mirrorRow = async (row: HTMLElement | null, accent: string): Promise<{ h: number; w: number; kids: Array<Record<string, unknown>> } | null> => {
+const mirrorRow = async (row: HTMLElement | null, accent: string, extras: Array<Element | null> = []): Promise<{ h: number; w: number; kids: Array<Record<string, unknown>> } | null> => {
     if (!row) return null;
     const base = row.getBoundingClientRect();
     if (base.width < 2 || base.height < 2) return null;
@@ -1146,11 +1146,22 @@ const mirrorRow = async (row: HTMLElement | null, accent: string): Promise<{ h: 
             jobs.push(rasterSvg(el, cs.color, accent).then((png) => { kids[slot].ico = png; }));
             return;
         }
-        const fill = cssArgb(cs.backgroundColor);
+        let fill = cssArgb(cs.backgroundColor);
+        let fillEnd = '';
+        if (!fill && cs.backgroundImage.startsWith('linear-gradient(')) {
+            // a left-to-right fade (the heading's rule): its first colour into the same colour at the last one's strength
+            const stops = cs.backgroundImage.match(/rgba?\([^)]*\)/g) || [];
+            if (stops.length >= 2) {
+                fill = cssArgb(stops[0]);
+                const last = cssArgb(stops[stops.length - 1]);
+                // a fully clear last stop (cssArgb gives '') keeps the first colour's rgb at no strength
+                if (fill) fillEnd = last || `#00${fill.slice(3)}`;
+            }
+        }
         const bw = actNum(cs.borderTopWidth, 0) * zoom;
         const bc = cssArgb(cs.borderTopColor);
         if (fill || (bw > 0 && bc)) {
-            kids.push({ type: 'mrect', ...rel(r), fill, border: bw, borderColor: bc, radius: actNum(cs.borderTopLeftRadius, 0) * zoom });
+            kids.push({ type: 'mrect', ...rel(r), fill, fillEnd, border: bw, borderColor: bc, radius: actNum(cs.borderTopLeftRadius, 0) * zoom });
         }
         for (const node of Array.from(el.childNodes)) {
             if (node.nodeType !== 3) continue;
@@ -1165,6 +1176,7 @@ const mirrorRow = async (row: HTMLElement | null, accent: string): Promise<{ h: 
         Array.from(el.children).forEach(visit);
     };
     Array.from(row.children).forEach(visit);
+    extras.forEach((el) => { if (el) visit(el); });
     await Promise.all(jobs);
     return { h: base.height, w: base.width, kids: kids.filter((k) => k.type !== 'mpng' || k.ico) };
 };
@@ -1186,10 +1198,12 @@ const DetailsNativePage: React.FC<{
     /** Season / episode pages: the focused episode's title, the season tabs, the episode rail and the card to start on. */
     heading?: string;
     tabs?: Array<{ key: string; label: string; active: boolean; onOpen: () => void }>;
-    episodes?: Array<{ key: string; img: string; label: string; watched: boolean; progress: number }>;
+    episodes?: Array<{ key: string; img: string; label: string; watched: boolean; progress: number; spoiler?: boolean }>;
     initialFocus?: string;
     onSpotlight?: (key: string) => void;
-}> = ({ item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight }) => {
+    /** Trailers and other extras (movie / show pages): drawn as a rail between the cast and the related shelves. */
+    extraCards?: Array<{ key: string; img: string; title: string; sub: string }>;
+}> = ({ item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
     const itemKey = String(item.ratingKey);
     const brand = useNativeBrandMark(item);
     const tabsRef = useRef(tabs);
@@ -1258,6 +1272,7 @@ const DetailsNativePage: React.FC<{
         };
         related.filter((hub) => !afterCast(hub)).forEach(addHub);
         if (castCards.length) rails.push({ title: castTitle, kind: 'cast', cards: castCards });
+        if (extraCards?.length) rails.push({ title: 'Extras', kind: 'extra', cards: extraCards });
         related.filter(afterCast).forEach(addHub);
         return {
             accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0',
@@ -1276,7 +1291,7 @@ const DetailsNativePage: React.FC<{
             tabs: (tabs || []).map((tab) => ({ key: tab.key, label: tab.label, active: tab.active })),
             episodes: episodes || [],
         };
-    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, heading, tabs, episodes, brand.svc, brand.svcData, brand.svcColor]);
+    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, heading, tabs, episodes, extraCards, brand.svc, brand.svcData, brand.svcColor]);
     useEffect(() => {
         let cancelled = false;
         if (overlayOpen) {
@@ -1337,13 +1352,20 @@ const DetailsNativePage: React.FC<{
         const ratingRow = details?.querySelector<HTMLElement>('.player-rating-mark')?.closest<HTMLElement>('span.inline-flex')?.parentElement || null;
         const techRow = details?.querySelector<HTMLElement>('.media-details-episode-tech') || null;
         const castHeadRow = Array.from(details?.querySelectorAll<HTMLElement>('h3') || []).find((h) => (h.textContent || '').trim() === castTitle)?.parentElement || null;
-        void Promise.all([Promise.resolve(chipRow && null), Promise.resolve(ratingRow && null), mirrorRow(techRow, accentRgb), mirrorRow(item.type === 'movie' || item.type === 'show' ? castHeadRow : null, accentRgb), ...buttons.filter((el) => el.getAttribute('data-tv-key')).map(measure)]).then(([chipsM, ratingsM, techM, castHeadM, ...measured]) => {
+        const extrasSection = details?.querySelector<HTMLElement>('[data-tv-row-id^="extras:"]') || null;
+        const movieOrShow = item.type === 'movie' || item.type === 'show';
+        void Promise.all([Promise.resolve(chipRow && null), Promise.resolve(ratingRow && null), mirrorRow(techRow, accentRgb), mirrorRow(movieOrShow ? castHeadRow : null, accentRgb, [castHeadRow?.closest('section')?.querySelector('.player-rail-arrows') || null]), mirrorRow(movieOrShow ? extrasSection?.querySelector('h3')?.parentElement || null : null, accentRgb, [extrasSection?.querySelector('.player-rail-arrows') || null]), ...buttons.filter((el) => el.getAttribute('data-tv-key')).map(measure)]).then(([chipsM, ratingsM, techM, castHeadM, extrasHeadM, ...measured]) => {
             if (cancelled) return null;
             const mirror = { chips: chipsM, ratings: ratingsM, tech: techM };
             const sorted = measured.sort((a, b) => Number(a.left) - Number(b.left));
             const actions = sorted.map((m) => m);
             const gap = sorted.length > 1 ? Number(sorted[1].left) - Number(sorted[0].left) - Number(sorted[0].w) : 6;
-            return loadKotlinItemPage({ ...content, mirror, castHeading: castHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
+            // where the web page puts the synopsis and the button row (a movie / show page is laid out up from the row)
+            const synEl = details?.querySelector<HTMLElement>('.media-details-synopsis, .media-details-billboard-summary');
+            const synR = synEl?.getBoundingClientRect();
+            const rowR = rowEl?.getBoundingClientRect();
+            const layout = synR && rowR && synR.width > 2 && rowR.height > 2 ? { synW: synR.width, synBottom: synR.bottom, rowTop: rowR.top } : null;
+            return loadKotlinItemPage({ ...content, layout, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
@@ -1386,6 +1408,12 @@ const DetailsNativePage: React.FC<{
                     const match = hub.items.find((row) => String(row.ratingKey) === ratingKey);
                     if (match) { lastItemOpened = { itemKey, key }; onOpenItem(match); return; }
                 }
+                return;
+            }
+            if (key.startsWith('ext~')) {
+                const id = key.slice(4);
+                const btn = Array.from(document.querySelectorAll<HTMLElement>('[data-tv-extra-btn="1"]')).find((el) => el.getAttribute('data-tv-key') === id);
+                if (btn) { lastItemOpened = { itemKey, key }; btn.click(); }
                 return;
             }
             if (key.startsWith('cast~')) {
@@ -5295,13 +5323,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         ] : undefined}
                         episodes={isEpisodeHub ? tvEpisodeRows.map((raw) => {
                             const row = raw.type === 'episode' ? applyRememberedProgress(raw) : raw;
-                            return { key: String(row.ratingKey), img: row.thumb ? nativeAbsoluteUrl(plexImageUrl(row.thumb, 720, 405, { quality: PLAYER_POSTER_QUALITY })) : '', label: row.index != null ? `E${row.index}` : '', watched: row.watched === true, progress: Math.round(progressPercent(row)) / 100 };
+                            return { key: String(row.ratingKey), img: row.thumb ? nativeAbsoluteUrl(plexImageUrl(row.thumb, 720, 405, { quality: PLAYER_POSTER_QUALITY })) : '', label: row.index != null ? `E${row.index}` : '', watched: row.watched === true, progress: Math.round(progressPercent(row)) / 100, spoiler: !!hideEpisodeSpoilers(settings, row) };
                         }) : undefined}
                         initialFocus={isEpisodeHub ? `ep~${String(spotlightKey || item.ratingKey)}` : undefined}
                         onSpotlight={isEpisodeHub ? (key) => episodeCardActions.current.spotlight(key) : undefined}
                         related={item.type === 'show' && seasonChildren.length
                             ? [{ identifier: 'seasons', title: t(seasonChildren.length === 1 ? 'common.seasonCount' : 'common.seasonCount_plural', { count: seasonChildren.length }), items: seasonChildren.map((row) => ({ ...row, thumb: row.thumb || item.thumb, art: row.art || item.art, showTitle: row.showTitle || item.title || item.showTitle })) }, ...related]
                             : related}
+                        extraCards={isEpisodeHub || !extras.length ? undefined : extras.map((x) => ({ key: String(x.ratingKey), img: x.thumb ? nativeAbsoluteUrl(plexImageUrl(x.thumb, 426, 240, { quality: PLAYER_POSTER_QUALITY })) : '', title: String(x.title || ''), sub: `${isPlayerTrailer(x) ? t('mediaPlayerPage.trailer') : (x.extraSubtype || x.type)}${x.durationMs ? ` · ${formatPlayerDuration(x.durationMs)}` : ''}` }))}
                         castTitle={isEpisodeHub ? t('mediaPlayerPage.castAndCrew') : t('media.topCast')}
                         onOpenItem={onOpenItem}
                         onOpenPerson={onOpenPerson}

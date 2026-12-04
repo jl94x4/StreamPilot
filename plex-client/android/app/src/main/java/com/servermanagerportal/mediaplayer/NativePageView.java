@@ -94,6 +94,10 @@ final class NativePageView extends FrameLayout {
         String lbl = "";
         String tag = ""; // a small label pill drawn on the picture (episode number)
         float progress; // 0..1 watched bar along the bottom of a picture
+        boolean on; // arrows: there is more to scroll to
+        boolean grad;
+        int fill2; // a left-to-right fade ends in this colour
+        boolean spoiler; // the picture is shown blurred and dimmed
         boolean homeRadius; // a poster takes the corner radius Settings gives Home's posters
         boolean notify; // moving focus onto it tells the page (the episode rail spotlights as you move)
         List<Node> kids = new ArrayList<>();
@@ -105,6 +109,7 @@ final class NativePageView extends FrameLayout {
     private final NativeEpisodeRail.Listener listener;
     private final Body body;
     private final List<Node> roots = new ArrayList<>();
+    private final java.util.Map<String, android.graphics.Bitmap> spoiled = new java.util.HashMap<>();
     private final List<Node> focusables = new ArrayList<>();
     private float vw = 960f;
     private float padL = 60f, padT = 12f, padR = 40f, bottomPad = 80f, gap = 12f;
@@ -178,6 +183,10 @@ final class NativePageView extends FrameLayout {
         n.key = o.optString("key");
         n.notify = o.optBoolean("notify", false);
         n.homeRadius = o.optBoolean("homeRadius", false);
+        n.spoiler = o.optBoolean("spoiler", false);
+        n.on = o.optBoolean("on", false);
+        n.grad = !o.optString("fillEnd", "").isEmpty();
+        n.fill2 = n.grad ? color(o.optString("fillEnd"), 0) : 0;
         if (n.type.startsWith("m")) { // a mirrored web row: boxes, text and icons at the web's own measured places
             n.ix = (float) o.optDouble("ix", 0);
             n.iy = (float) o.optDouble("iy", 0);
@@ -383,6 +392,9 @@ final class NativePageView extends FrameLayout {
             }
             case "dchips":
                 n.height = 16f;
+                break;
+            case "arrows":
+                n.height = n.h > 0f ? n.h : 10f;
                 break;
             case "dpills":
                 n.height = 18.5f;
@@ -685,6 +697,9 @@ final class NativePageView extends FrameLayout {
                 case "dchips":
                     drawChips(canvas, n);
                     return;
+                case "arrows":
+                    drawArrows(canvas, n);
+                    return;
                 case "dpills":
                     drawPills(canvas, n);
                     return;
@@ -801,14 +816,66 @@ final class NativePageView extends FrameLayout {
             if (n.contain) rect.right = rect.left + bmp.getWidth() * sc;
             float dw = bmp.getWidth() * sc, dh = bmp.getHeight() * sc;
             Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            if (n.spoiler) {
+                // the page's blur(18px) saturate(.6) brightness(.8)
+                android.graphics.Bitmap sp = spoiled.get(n.url);
+                if (sp == null) { sp = NativeHomeImages.spoilerBlur(bmp); spoiled.put(n.url, sp); }
+                bmp = sp;
+                android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+                cm.setSaturation(0.6f);
+                android.graphics.ColorMatrix dim = new android.graphics.ColorMatrix();
+                dim.setScale(0.8f, 0.8f, 0.8f, 1f);
+                cm.postConcat(dim);
+                bp.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
+            }
             if (n.tint) bp.setColorFilter(new android.graphics.PorterDuffColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN));
             canvas.drawBitmap(bmp, null, new RectF(rect.centerX() - dw / 2f, rect.centerY() - dh / 2f, rect.centerX() + dw / 2f, rect.centerY() + dh / 2f), bp);
             canvas.restoreToCount(save);
             drawBadge(canvas, n);
         }
 
+        /** The pair of rail arrows at a heading's right end: previous (dim until there is something before) and next. */
+        private void drawArrows(Canvas canvas, Node n) {
+            float cy = (n.y + n.height / 2f) * k, right = (n.x + n.w) * k, half = 3.5f * k;
+            fillP.setStyle(Paint.Style.STROKE);
+            fillP.setStrokeWidth(Math.max(1.5f, 1.1f * k));
+            fillP.setStrokeCap(Paint.Cap.ROUND);
+            fillP.setStrokeJoin(Paint.Join.ROUND);
+            for (int i = 0; i < 2; i++) {
+                float cx = right - (i == 0 ? 17f : 4f) * k;
+                fillP.setColor(i == 1 && n.on ? Color.argb(230, 255, 255, 255) : Color.argb(77, 255, 255, 255));
+                android.graphics.Path p = new android.graphics.Path();
+                if (i == 0) { p.moveTo(cx + half * 0.4f, cy - half); p.lineTo(cx - half * 0.4f, cy); p.lineTo(cx + half * 0.4f, cy + half); }
+                else { p.moveTo(cx - half * 0.4f, cy - half); p.lineTo(cx + half * 0.4f, cy); p.lineTo(cx - half * 0.4f, cy + half); }
+                canvas.drawPath(p, fillP);
+            }
+            fillP.setStrokeCap(Paint.Cap.BUTT);
+        }
+
         private void drawBadge(Canvas canvas, Node n) {
             drawTagAndProgress(canvas, n);
+            if ("etick".equals(n.badge)) {
+                // an episode card's watched tick: an amber disc with a dark check, top right
+                float d = 15f * k, x = (n.x + n.w) * k - 3.75f * k - d, y = n.y * k + 3.75f * k, s = 7.5f * k / 24f;
+                fillP.setStyle(Paint.Style.FILL);
+                fillP.setColor(Color.rgb(247, 198, 0));
+                fillP.setShadowLayer(1.5f * k, 0f, 0.75f * k, Color.argb(90, 0, 0, 0));
+                canvas.drawCircle(x + d / 2f, y + d / 2f, d / 2f - 1f * k, fillP);
+                fillP.clearShadowLayer();
+                float ox = x + d / 2f - 3.75f * k, oy = y + d / 2f - 3.75f * k;
+                fillP.setStyle(Paint.Style.STROKE);
+                fillP.setStrokeWidth(2.5f * s);
+                fillP.setStrokeCap(Paint.Cap.ROUND);
+                fillP.setStrokeJoin(Paint.Join.ROUND);
+                fillP.setColor(Color.rgb(9, 9, 11));
+                android.graphics.Path chk = new android.graphics.Path();
+                chk.moveTo(ox + 20 * s, oy + 6 * s);
+                chk.lineTo(ox + 9 * s, oy + 17 * s);
+                chk.lineTo(ox + 4 * s, oy + 12 * s);
+                canvas.drawPath(chk, fillP);
+                fillP.setStrokeCap(Paint.Cap.BUTT);
+                return;
+            }
             if (!"tick".equals(n.badge)) return;
             float d = 11.5f * k, x = n.x * k + 3f * k, y = (n.y + n.height) * k - d - 3f * k;
             fillP.setStyle(Paint.Style.FILL);
@@ -832,7 +899,9 @@ final class NativePageView extends FrameLayout {
                     if (c.fill != 0) {
                         fillP.setStyle(Paint.Style.FILL);
                         fillP.setColor(c.fill);
+                        if (c.grad) fillP.setShader(new android.graphics.LinearGradient(rect.left, 0f, rect.right, 0f, c.fill, c.fill2, android.graphics.Shader.TileMode.CLAMP));
                         canvas.drawRoundRect(rect, r, r, fillP);
+                        fillP.setShader(null);
                     }
                     if (c.border > 0f && c.borderColor != 0) {
                         float bw = Math.max(1f, c.border * k);
