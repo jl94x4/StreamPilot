@@ -74,7 +74,7 @@ final class NativePageView extends FrameLayout {
         // image / layout extras
         String url = "";
         float iw, ih;
-        boolean circle, hug, fixed, vcenter;
+        boolean circle, hug, fixed, vcenter, contain;
         int align; // 0 start, 1 center, 2 end
         float[] widths = new float[0];
         float colW, minH, maxW, ring, up;
@@ -157,6 +157,7 @@ final class NativePageView extends FrameLayout {
         n.iw = (float) o.optDouble("iw", 0);
         n.ih = (float) o.optDouble("ih", 0);
         n.circle = o.optBoolean("circle", false);
+        n.contain = "contain".equals(o.optString("fit"));
         n.hug = o.optBoolean("hug", false);
         n.fixed = o.optBoolean("fixed", false);
         n.vcenter = o.optBoolean("vcenter", false);
@@ -674,7 +675,7 @@ final class NativePageView extends FrameLayout {
                 r = Math.max(0f, r - n.ring * k);
             }
             fillP.setColor(n.text.isEmpty() ? Color.argb(20, 255, 255, 255) : Color.rgb(38, 42, 50));
-            canvas.drawRoundRect(rect, r, r, fillP);
+            if (!n.contain) canvas.drawRoundRect(rect, r, r, fillP);
             android.graphics.Bitmap bmp = n.url.isEmpty() ? null : bitmaps.get(n.url);
             if (bmp == null) {
                 if (!n.text.isEmpty()) {
@@ -688,7 +689,9 @@ final class NativePageView extends FrameLayout {
             android.graphics.Path clip = new android.graphics.Path();
             clip.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW);
             canvas.clipPath(clip);
-            float sc = Math.max(rect.width() / bmp.getWidth(), rect.height() / bmp.getHeight());
+            float sc = n.contain ? Math.min(rect.width() / bmp.getWidth(), rect.height() / bmp.getHeight()) : Math.max(rect.width() / bmp.getWidth(), rect.height() / bmp.getHeight());
+            // a contained picture (a logo) sits at the start, not centred
+            if (n.contain) rect.right = rect.left + bmp.getWidth() * sc;
             float dw = bmp.getWidth() * sc, dh = bmp.getHeight() * sc;
             Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             canvas.drawBitmap(bmp, null, new RectF(rect.centerX() - dw / 2f, rect.centerY() - dh / 2f, rect.centerX() + dw / 2f, rect.centerY() + dh / 2f), bp);

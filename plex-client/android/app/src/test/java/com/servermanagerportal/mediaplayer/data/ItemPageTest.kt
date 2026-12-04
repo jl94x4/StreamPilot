@@ -1,0 +1,47 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ItemPageTest {
+    private fun obj(vararg p: Pair<String, Any>) = JSONObject().also { o -> p.forEach { (k, v) -> o.put(k, v) } }
+
+    private val extras = obj(
+        "accent" to "247 198 0", "backdrop" to "http://x/b.jpg", "logo" to "", "title" to "A Film", "premiere" to "", "tagline" to "Tagline here",
+        "chips" to JSONArray().put(obj("l" to "2018")).put(obj("l" to "1h 44m")).put(obj("l" to "PG")),
+        "pills" to JSONArray().put(obj("k" to "rt", "s" to "85%")).put(obj("k" to "imdb", "s" to "7.1")),
+        "summary" to "A story.",
+        "actions" to JSONArray().put(obj("key" to "play:1", "label" to "Play", "primary" to true)).put(obj("key" to "watched:1", "label" to "Mark watched")),
+        "tech" to JSONArray().put("4K").put("HDR"),
+        "rails" to JSONArray().put(obj("title" to "Top Cast", "kind" to "cast", "cards" to JSONArray().put(obj("key" to "9", "img" to "u", "title" to "Actor", "sub" to "Role"))))
+            .put(obj("title" to "Related", "kind" to "poster", "cards" to JSONArray().put(obj("key" to "55", "img" to "u2", "title" to "Other", "sub" to "2001", "watched" to true)))),
+    )
+
+    @Test fun theMoviePageHasTheBlocksAndKeys() {
+        val p = ItemPage().page(extras)
+        val t = p.toString()
+        assertEquals("http://x/b.jpg", p.getJSONObject("backdrop").getString("url"))
+        for (k in listOf("act~play:1", "act~watched:1", "cast~9", "rel~55")) assertTrue(k, t.contains("\"key\":\"$k\""))
+        assertTrue(t.contains("2018   ·   1h 44m   ·   PG"))
+        assertTrue(t.contains("RT 85%     IMDb 7.1"))
+        assertTrue(t.contains("A Film") && t.contains("Tagline here") && t.contains("A story.") && t.contains("4K   HDR"))
+        assertTrue(p.getBoolean("reset"))
+    }
+
+    @Test fun aLogoReplacesTheTitleAndFocusIsPassedOn() {
+        val p = ItemPage().page(JSONObject(extras.toString()).put("logo", "http://x/logo.png").put("focusKey", "act~play:1"))
+        val t = p.toString()
+        assertTrue(t.contains("\"fit\":\"contain\""))
+        assertFalse(t.contains("\"text\":\"A Film\""))
+        assertEquals("act~play:1", p.getString("focus"))
+    }
+
+    @Test fun anEmptyRailIsLeftOut() {
+        val e = JSONObject(extras.toString()).put("rails", JSONArray().put(obj("title" to "Nothing", "kind" to "poster", "cards" to JSONArray())))
+        assertFalse(ItemPage().page(e).toString().contains("Nothing"))
+    }
+}

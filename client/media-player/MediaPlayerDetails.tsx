@@ -40,6 +40,8 @@ import { NativeDetailActionsBridge } from './NativeDetailActionsBridge';
 import { NativeSeasonTabsBridge } from './NativeSeasonTabsBridge';
 import { NativeDetailsTextBridge, useNativeBrandMark, type NativeDetailsTextContent } from './NativeDetailsTextBridge';
 import { nativeOverlayOpen, watchNativeMenuFlag } from './nativeOverlay';
+import { loadKotlinItemPage, nativeScreenOn } from '../plex-client/nativePlexClient';
+import { nativePageHide, nativePageSet } from '../plex-client/nativeHome';
 import { isNativeDetailsActive, isNativeHomeSupported, nativeDetailsEnter, nativeDetailsLeave, nativeDetailsScroll, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeRailFocus, nativeRailHide, nativeRailInjectKey, nativeRailRect, nativeRailSet, nativeRailSuppressed, onNativeHomeEvent, setNativeHomeStageClear } from '../plex-client/nativeHome';
 import { nativeAbsoluteUrl, nativeCardImage } from './nativeHomePayload';
 import { NativeDetailRail, type DetailRailItem } from './NativeDetailRail';
@@ -1094,6 +1096,167 @@ const DetailsNativeRails: React.FC<{
 };
 
 type NativeTextChip = { icon: React.ReactNode; label: string; accent?: boolean };
+
+/**
+ * Android TV movie page on the shared native page container (smpNativeScreens=item): Kotlin lays the whole page out from
+ * what this page derived (chips, rating pills, summary, tech pills, rails) and the buttons it rendered in its action row.
+ * The web page stays mounted (hidden) so every click, menu and dialog keeps running on its own buttons.
+ */
+let lastItemOpened: { itemKey: string; key: string } | null = null;
+const DetailsNativePage: React.FC<{
+    item: PlayerItem;
+    chips: NativeTextChip[];
+    ratings: ReturnType<typeof toCombinedRatings> | null;
+    tmdbScore: string | null;
+    tvdbScore: string | null;
+    premiere: string;
+    summary: string;
+    tech: string[];
+    cast: PlayerItem['cast'];
+    related: Array<{ identifier?: string; title: string; items: PlayerItem[] }>;
+    castTitle: string;
+    onOpenItem: (item: PlayerItem) => void;
+    onOpenPerson: (person: { id: string; name: string; thumb?: string | null }) => void;
+}> = ({ item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, onOpenItem, onOpenPerson }) => {
+    const itemKey = String(item.ratingKey);
+    const [actionsTick, setActionsTick] = useState(0);
+    // A web dialog or menu on top of the page (file info, versions, resume ...): the native page steps aside until it closes.
+    const [overlayOpen, setOverlayOpen] = useState(false);
+    useEffect(() => {
+        const OVERLAY = '[data-tv-select-menu="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [data-native-player-open="1"], [role="dialog"]';
+        let timer = 0;
+        const check = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setOverlayOpen(!!document.querySelector(OVERLAY)), 60); };
+        const observer = new MutationObserver(check);
+        observer.observe(document.body, { childList: true, subtree: true });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-native-player-open'] });
+        check();
+        return () => { observer.disconnect(); window.clearTimeout(timer); };
+    }, []);
+    const ROW = '[data-tv-details="1"] [data-tv-action-row="1"]';
+    const BTN = '[data-tv-action="1"][data-tv-key]';
+    // The action row's buttons change (watched, watchlist ...): read them again whenever the row does.
+    useEffect(() => {
+        let observer: MutationObserver | null = null;
+        let timer = 0;
+        const bump = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setActionsTick((n) => n + 1), 120); };
+        const attach = () => {
+            const row = document.querySelector(ROW);
+            if (!row) { timer = window.setTimeout(attach, 150); return; }
+            observer = new MutationObserver(bump);
+            observer.observe(row, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'class', 'data-tv-key'] });
+            bump();
+        };
+        attach();
+        return () => { observer?.disconnect(); window.clearTimeout(timer); };
+    }, [itemKey]);
+    const content = useMemo(() => {
+        const logo = item.logo ? nativeAbsoluteUrl(plexLogoUrl(item.logo)) : '';
+        const pills: Array<{ k: string; s: string }> = [];
+        const rtCritics = Number(ratings?.rt?.criticsScore);
+        const rtAudience = Number(ratings?.rt?.audienceScore);
+        if (Number.isFinite(rtCritics)) pills.push({ k: 'rt', s: `${rtCritics}%` });
+        if (Number.isFinite(rtAudience)) pills.push({ k: 'rta', s: `${rtAudience}%` });
+        const imdb = ratings?.imdb?.criticsScore;
+        if (imdb != null && String(imdb) !== '') pills.push({ k: 'imdb', s: typeof imdb === 'number' ? (Number.isInteger(imdb) ? String(imdb) : imdb.toFixed(1)) : String(imdb) });
+        if (tmdbScore) pills.push({ k: 'tmdb', s: tmdbScore });
+        if (tvdbScore) pills.push({ k: 'tvdb', s: tvdbScore });
+        const person = (rows: PlayerItem['cast']) => (rows || []).slice(0, 15).map((actor) => ({
+            key: String(actor.id || actor.name),
+            img: actor.thumb ? nativeAbsoluteUrl(plexImageUrl(actor.thumb, 240, 240, { quality: 60 })) : '',
+            title: actor.name || '',
+            sub: actor.role || '',
+        }));
+        const rails: Array<Record<string, unknown>> = [];
+        const castCards = person(cast);
+        if (castCards.length) rails.push({ title: castTitle, kind: 'cast', cards: castCards });
+        related.forEach((hub) => {
+            if (!hub.items.length) return;
+            rails.push({
+                title: hub.title,
+                kind: 'poster',
+                cards: hub.items.map((row) => ({ key: String(row.ratingKey), img: nativeCardImage(row, '2/3'), title: row.title || '', sub: row.year ? String(row.year) : '', watched: row.watched === true })),
+            });
+        });
+        return {
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0',
+            backdrop: nativeAbsoluteUrl(plexBackdropUrl(item.art || item.thumb) || ''),
+            logo,
+            title: item.title || '',
+            premiere,
+            tagline: String(item.tagline || ''),
+            chips: chips.map((chip) => ({ l: chip.label, a: chip.accent === true })),
+            pills,
+            summary,
+            tech,
+            rails,
+        };
+    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle]);
+    useEffect(() => {
+        let cancelled = false;
+        if (overlayOpen) {
+            void nativePageHide();
+            const root = document.querySelector<HTMLElement>('[data-tv-details="1"]');
+            if (root) root.style.visibility = '';
+            return undefined;
+        }
+        const buttons = Array.from(document.querySelectorAll<HTMLElement>(`${ROW} ${BTN}`)).filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+        const actions = buttons.map((el, index) => ({
+            key: el.getAttribute('data-tv-key') || '',
+            label: (el.getAttribute('aria-label') || el.textContent || '').trim(),
+            primary: index === 0,
+        })).filter((a) => a.key && a.label);
+        const focusKey = lastItemOpened && lastItemOpened.itemKey === itemKey ? lastItemOpened.key : '';
+        void loadKotlinItemPage({ ...content, actions, focusKey }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json);
+            if (lastItemOpened && lastItemOpened.itemKey === itemKey) lastItemOpened = null;
+            const root = document.querySelector<HTMLElement>('[data-tv-details="1"]');
+            if (root) root.style.visibility = 'hidden';
+        });
+        return () => { cancelled = true; };
+    }, [content, actionsTick, itemKey, overlayOpen]);
+    useEffect(() => () => {
+        void nativePageHide();
+        const root = document.querySelector<HTMLElement>('[data-tv-details="1"]');
+        if (root) root.style.visibility = '';
+    }, []);
+    useEffect(() => {
+        const mine = (data: { key?: string }) => { const k = String(data.key || ''); return k.startsWith('page~') ? k.slice(5) : ''; };
+        const offOpen = onNativeHomeEvent('railOpen', (data) => {
+            const key = mine(data);
+            if (!key) return;
+            if (key.startsWith('act~')) {
+                const id = key.slice(4);
+                const button = Array.from(document.querySelectorAll<HTMLElement>(`${ROW} ${BTN}`)).find((el) => el.getAttribute('data-tv-key') === id);
+                button?.click();
+                return;
+            }
+            if (key.startsWith('rel~')) {
+                const ratingKey = key.slice(4);
+                for (const hub of related) {
+                    const match = hub.items.find((row) => String(row.ratingKey) === ratingKey);
+                    if (match) { lastItemOpened = { itemKey, key }; onOpenItem(match); return; }
+                }
+                return;
+            }
+            if (key.startsWith('cast~')) {
+                const id = key.slice(5);
+                const actor = (cast || []).find((row) => String(row.id || row.name) === id);
+                if (actor) { lastItemOpened = { itemKey, key }; onOpenPerson({ id: String(actor.id || ''), name: actor.name || '', thumb: actor.thumb }); }
+            }
+        });
+        const offHandoff = onNativeHomeEvent('railHandoff', (data) => {
+            if (!mine(data) || String(data.rowId || '') !== 'left') return;
+            void nativeHomeReleaseFocus().then(() => window.setTimeout(() => {
+                const init = { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37, bubbles: true, cancelable: true };
+                (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', init));
+            }, 60));
+        });
+        return () => { offOpen(); offHandoff(); };
+    }, [related, cast, itemKey, onOpenItem, onOpenPerson]);
+    return null;
+};
+
 
 /**
  * Android TV movie / show page: the identity (service mark + clear logo), meta chips + rating pills and the synopsis are
@@ -2860,6 +3023,8 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         : '';
     const nativeBackdrop = nativeArt ? nativeAbsoluteUrl(nativeArt) : '';
     const nativeOn = !!nativeBackdrop;
+    // Movie page drawn by the shared page container (smpNativeScreens=item): the old native overlays stay out of the way.
+    const nativeItemPage = nativeOn && isTvShell && !!item && item.type === 'movie' && !loading && nativeScreenOn('item');
     const nativeUrlRef = useRef(nativeBackdrop);
     nativeUrlRef.current = nativeBackdrop;
     const nativeEnteredRef = useRef(false);
@@ -4942,7 +5107,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     />
                 ) : null}
 
-                {nativeOn && isTvShell && (item.type === 'movie' || item.type === 'show') && !loading ? (
+                {nativeOn && isTvShell && (item.type === 'movie' || item.type === 'show') && !loading && !nativeItemPage ? (
                     <DetailsNativeText
                         item={item}
                         chips={metaChips}
@@ -4954,10 +5119,28 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     />
                 ) : null}
 
-                {nativeOn && isTvShell && !loading ? <NativeDetailActionsBridge /> : null}
+                {nativeItemPage ? (
+                    <DetailsNativePage
+                        item={item}
+                        chips={metaChips}
+                        ratings={toCombinedRatings(hubItem.ratings || item.ratings, settings.ratingSources)}
+                        tmdbScore={settings.ratingSources.tmdb ? tmdbScore : null}
+                        tvdbScore={settings.ratingSources.tvdb ? tvdbScore : null}
+                        premiere={premiereLine}
+                        summary={String(hubSummary || '')}
+                        tech={movieTechPills.map((pill) => pill.label)}
+                        cast={cast}
+                        related={related}
+                        castTitle={t('media.topCast')}
+                        onOpenItem={onOpenItem}
+                        onOpenPerson={onOpenPerson}
+                    />
+                ) : null}
+
+                {nativeOn && isTvShell && !loading && !nativeItemPage ? <NativeDetailActionsBridge /> : null}
                 {nativeOn && isTvShell && !loading && (item.type === 'episode' || item.type === 'season') && showSeasons.length ? <NativeSeasonTabsBridge /> : null}
 
-                {nativeOn && isTvShell && !(item.type === 'episode' || item.type === 'season') ? (
+                {nativeOn && isTvShell && !nativeItemPage && !(item.type === 'episode' || item.type === 'season') ? (
                     <DetailsNativeRails
                         itemKey={String(item.ratingKey)}
                         cast={cast}

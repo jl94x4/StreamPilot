@@ -88,6 +88,16 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** {extras} -> {json}: the TV movie page (backdrop, identity, meta, buttons, rails) for the shared native page container. */
+    @PluginMethod
+    fun itemPage(call: PluginCall) {
+        try {
+            call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemPage().page(org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
+        } catch (e: Exception) {
+            call.reject(e.message ?: "itemPage failed")
+        }
+    }
+
     /** {items, strings, locale, kind, accent} -> {json}: one Insights detail sheet as a page for the shared native page container. */
     @PluginMethod
     fun insightDetail(call: PluginCall) {

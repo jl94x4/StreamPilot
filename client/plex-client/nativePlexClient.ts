@@ -6,6 +6,7 @@ type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; item
 
 type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
+    itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string }) => Promise<{ json: string }>;
     insightsPage: (options: { items: string; strings: string; locale: string; extras: string }) => Promise<{ json: string }>;
     personPage: (options: { name: string; profile: string; items: string; filmography: string; strings: string; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: string }) => Promise<{ json: string }>;
@@ -182,6 +183,18 @@ export const loadKotlinInsightsPage = async (input: { items: unknown[]; strings:
         const answer = await registerPlugin<CapPlexClient>('PlexClient').insightsPage({
             items: JSON.stringify(input.items), strings: JSON.stringify(input.strings), locale: input.locale, extras: JSON.stringify(input.extras),
         });
+        return answer.json || null;
+    } catch {
+        return null;
+    }
+};
+
+/** The TV movie page's spec for the native page container (layout in Kotlin), or null (plugin missing / failed). */
+export const loadKotlinItemPage = async (extras: Record<string, unknown>): Promise<string | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').itemPage({ extras: JSON.stringify(extras) });
         return answer.json || null;
     } catch {
         return null;
