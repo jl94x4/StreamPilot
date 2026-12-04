@@ -53,6 +53,8 @@ type Options = {
     kotlinTitle?: string;
     /** Collection: the cards, heading and layout come from Kotlin through this (null = the page's own build). Like kotlinWatchlist but no skeleton / panels. */
     kotlinCards?: () => Promise<KotlinWatchlistScreen | null>;
+    /** Collection / Studio with the Kotlin screen: the heading the loading boxes and the empty / failed panel sit under (also needs statusMessage, retryLabel, onRetry). */
+    kotlinHeading?: { title: string; eyebrow: string };
     /** Whether the native grid is up with its own heading (the page can then hide its copy). */
     onTitleDrawn?: (drawn: boolean) => void;
     /** With kotlinWatchlist: the empty / failed panel is drawn natively (message, Retry label, what Retry does). */
@@ -134,6 +136,7 @@ export const useNativeBrowseGrid = ({
     kotlinWatchlist = false,
     kotlinTitle,
     kotlinCards,
+    kotlinHeading,
     onTitleDrawn,
     statusMessage,
     retryLabel,
@@ -168,9 +171,9 @@ export const useNativeBrowseGrid = ({
     const captionsRef = useRef(captions);
     captionsRef.current = captions;
     // Watchlist with the Kotlin screen: while the list loads, Kotlin's heading and placeholder boxes are up.
-    const skeleton = on && active && loading && !error && kotlinWatchlist && !studios;
+    const skeleton = on && active && loading && !error && (kotlinWatchlist || Boolean(kotlinHeading)) && !studios;
     // ... and when it has nothing to show (empty list, or the load failed): the panel is native too.
-    const statusKind: 'empty' | 'failed' | null = on && active && !loading && kotlinWatchlist && !studios && (error || items.length === 0) ? (error ? 'failed' : 'empty') : null;
+    const statusKind: 'empty' | 'failed' | null = on && active && !loading && (kotlinWatchlist || Boolean(kotlinHeading)) && !studios && (error || items.length === 0) ? (error ? 'failed' : 'empty') : null;
     const statusRef = useRef(false);
     statusRef.current = statusKind !== null;
     const retryCbRef = useRef(onRetry);
@@ -207,7 +210,7 @@ export const useNativeBrowseGrid = ({
             const gen = ++drawGenRef.current;
             const menuOpen = document.documentElement.dataset.tvNavOpen === '1';
             const state = statusKind || 'loading';
-            void loadKotlinWatchlistState(state, { title: kotlinTitle, message: statusMessage, retry: retryLabel, menuOpen }).then((json) => {
+            void loadKotlinWatchlistState(state, { title: kotlinHeading ? kotlinHeading.title : kotlinTitle, message: statusMessage, retry: retryLabel, menuOpen, ...(kotlinHeading ? { eyebrow: kotlinHeading.eyebrow } : {}) }).then((json) => {
                 if (!json || gen !== drawGenRef.current) return;
                 skeletonRef.current = true;
                 shownRef.current = true;

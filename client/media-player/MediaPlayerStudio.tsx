@@ -93,6 +93,10 @@ export const MediaPlayerStudio: React.FC<Props> = ({
         tickPosition: settings.watchedTickPosition,
         resetKey: `studio:${studioKey}`,
         onOpenItem,
+        kotlinHeading: kotlinScreen ? { title, eyebrow } : undefined,
+        statusMessage: error || t('mediaPlayerPage.emptyStudio'),
+        retryLabel: t('common.retry'),
+        onRetry: retry,
     });
 
     useEffect(() => {
@@ -148,19 +152,21 @@ export const MediaPlayerStudio: React.FC<Props> = ({
             </div>
 
             {loading ? (
+                <div style={noCopy ? { visibility: 'hidden' } : undefined}>
                 <PosterGridSkeleton
                     className={upgraderPosterGridClass(gridSize)}
                     style={upgraderPosterGridStyle(gridSize)}
                     {...(tvShell ? { count: 24, variant: 'home' as const } : {})}
                 />
+                </div>
             ) : error && tvShell ? (
-                <PlayerTvStatusPanel title={error} onRetry={retry} onBack={onBack} />
+                <div style={noCopy ? { visibility: 'hidden' } : undefined}><PlayerTvStatusPanel title={error} onRetry={retry} onBack={onBack} /></div>
             ) : error ? (
                 <div className={discoveryTheme.emptyState}>
                     <p className={discoveryTheme.emptyTitle}>{error}</p>
                 </div>
             ) : !items.length ? (
-                <div className={discoveryTheme.emptyState}>
+                <div className={discoveryTheme.emptyState} style={noCopy ? { visibility: 'hidden' } : undefined}>
                     <p className={discoveryTheme.emptyTitle}>{t('mediaPlayerPage.emptyStudio')}</p>
                 </div>
             ) : (

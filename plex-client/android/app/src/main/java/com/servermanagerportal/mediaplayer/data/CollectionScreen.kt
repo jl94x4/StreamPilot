@@ -31,4 +31,15 @@ class CollectionScreen(
             .put("layout", BrowseLayout.tvCollection(menuOpen).toJson()).put("vw", BrowseLayout.TV_VW)
             .put("layouts", JSONObject().put("closed", BrowseLayout.tvCollection(false).toJson()).put("open", BrowseLayout.tvCollection(true).toJson()))
     }
+
+    /** The heading with a placeholder or panel under it: `loading` (the boxes), `empty` (the message box) or `failed` (message + Retry). */
+    fun state(kind: String, name: String, eyebrow: String, message: String, retry: String, menuOpen: Boolean): JSONObject {
+        val out = JSONObject().put("count", 0).put("cards", JSONArray()).put("title", BrowseLayout.tvCollectionTitle(name, eyebrow, menuOpen))
+            .put("layout", BrowseLayout.tvCollection(menuOpen).toJson()).put("vw", BrowseLayout.TV_VW)
+        return when (kind) {
+            "loading" -> out.put("skeleton", BrowseLayout.tvSkeleton())
+            "failed" -> out.put("status", BrowseLayout.tvHeadedStatus(message, retry, menuOpen))
+            else -> out.put("status", BrowseLayout.tvHeadedStatus(message, null, menuOpen))
+        }
+    }
 }

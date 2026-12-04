@@ -565,7 +565,25 @@ final class NativeBrowseGrid extends FrameLayout {
         protected void onDraw(Canvas canvas) {
             if (o == null) return;
             float cx = (float) (o.optDouble("x", 0) + o.optDouble("w", 0) / 2.0) * k;
-            text.setColor(Color.WHITE);
+            JSONObject box = o.optJSONObject("box");
+            if (box != null) {
+                // The plain bordered message box of a headed screen's empty state.
+                float left = (float) o.optDouble("x", 0) * k, right = left + (float) o.optDouble("w", 0) * k;
+                float top0 = (float) o.optDouble("panelY", 0) * k, bottom = top0 + (float) o.optDouble("panelH", 0) * k;
+                left = Math.round(left); right = Math.round(right); top0 = Math.round(top0); bottom = Math.round(bottom); // the web snaps its border to whole pixels
+                float rad = (float) box.optDouble("radius", 6.75) * k, bw0 = Math.max(1f, Math.round((float) box.optDouble("border", 0.5) * k));
+                try {
+                    fill.setStyle(Paint.Style.FILL);
+                    fill.setColor(Color.parseColor(box.optString("fill", "#08FFFFFF")));
+                    canvas.drawRoundRect(left, top0, right, bottom, rad, rad, fill);
+                    fill.setStyle(Paint.Style.STROKE);
+                    fill.setStrokeWidth(bw0);
+                    fill.setColor(Color.parseColor(box.optString("borderColor", "#30363D")));
+                    canvas.drawRoundRect(left + bw0 / 2f, top0 + bw0 / 2f, right - bw0 / 2f, bottom - bw0 / 2f, rad, rad, fill);
+                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:statusBox " + ignored.getClass().getSimpleName()); }
+                fill.setStyle(Paint.Style.FILL);
+            }
+            text.setColor(box != null ? Color.parseColor(box.optString("textColor", "#CCFFFFFF")) : Color.WHITE);
             text.setTextSize((float) o.optDouble("titleSize", 11.25) * k);
             text.setTextAlign(Paint.Align.CENTER);
             float line = (float) o.optDouble("titleLine", 15.75) * k;

@@ -102,4 +102,28 @@ class BrowseLayoutTest {
         assertEquals(116.1640625, large.padT, 0.01); assertEquals(9.775, large.titleSize, 0.001); assertEquals(6.0, large.radius, 0.0)
         assertEquals(6, BrowseLayout.tvLibrary(9.5, true, "large", "slight").cols)
     }
+
+    // The Collection / Studio states, measured on the emulator with a collection that does not exist: the empty box starts at 48.9.
+    @Test fun aHeadedScreensEmptyStateIsThePlainBoxUnderTheHeading() {
+        val o = BrowseLayout.tvHeadedStatus("This collection is empty.", null, false)
+        assertEquals(48.9, o.getDouble("panelY"), 0.001); assertEquals(68.5, o.getDouble("panelH"), 0.001)
+        assertEquals(60.75, o.getDouble("x"), 0.001); assertEquals(885.75, o.getDouble("w"), 0.001)
+        assertEquals(6.75, o.getJSONObject("box").getDouble("radius"), 0.001)
+        assertEquals(166.5, BrowseLayout.tvHeadedStatus("x", null, true).getDouble("x"), 0.001)
+    }
+
+    @Test fun aHeadedScreensFailedStateIsTheRetryPanelMovedBelowTheHeading() {
+        val o = BrowseLayout.tvHeadedStatus("Could not load", "Retry", false)
+        assertEquals(48.9, o.getDouble("panelY"), 0.001); assertEquals(108.0, o.getDouble("panelH"), 0.001)
+        assertEquals("Retry", o.getJSONObject("button").getString("label")); assertTrue(!o.has("box"))
+    }
+
+    @Test fun theCollectionStatesCarryTheTwoLineHeadingAndTheGridLayout() {
+        val screen = CollectionScreen({ _, _ -> JSONObject() }, { PlayerSettingsModel.defaults() })
+        val loading = screen.state("loading", "Marvel", "Collections", "", "Retry", false)
+        assertTrue(loading.has("skeleton")); assertEquals("Marvel", loading.getJSONObject("title").getString("text"))
+        assertEquals(48.9, loading.getJSONObject("layout").getDouble("padT"), 0.001)
+        assertTrue(screen.state("empty", "Marvel", "Collections", "Empty", "Retry", true).getJSONObject("status").has("box"))
+        assertTrue(screen.state("failed", "Marvel", "Collections", "Nope", "Retry", false).getJSONObject("status").has("button"))
+    }
 }

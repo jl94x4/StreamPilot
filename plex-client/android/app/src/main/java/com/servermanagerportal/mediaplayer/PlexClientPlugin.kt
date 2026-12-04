@@ -87,6 +87,14 @@ class PlexClientPlugin : Plugin() {
                 val screen = com.servermanagerportal.mediaplayer.data.WatchlistScreen(activity::watchlist, settings::player)
                 val menuOpen = call.getBoolean("menuOpen", false) == true
                 val title = call.getString("title") ?: "Watchlist"
+                // A screen with the two-line heading (Collection, Studio): "eyebrow" switches to its own states.
+                val eyebrow = call.getString("eyebrow")
+                if (eyebrow != null) {
+                    val headed = com.servermanagerportal.mediaplayer.data.CollectionScreen({ _, _ -> org.json.JSONObject() }, settings::player)
+                    call.resolve(JSObject().put("json", headed.state(call.getString("state") ?: "loading", title, eyebrow, call.getString("message") ?: "",
+                        call.getString("retry") ?: "Retry", menuOpen).toString()))
+                    return@Thread
+                }
                 // state "loading": the heading and the placeholder boxes, nothing fetched (answers at once)
                 val message = call.getString("message") ?: ""
                 val out = when (call.getString("state")) {

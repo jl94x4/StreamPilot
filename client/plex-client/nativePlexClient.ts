@@ -156,7 +156,7 @@ export const warmKotlinWatchlist = async (): Promise<void> => {
  */
 export const loadKotlinWatchlistState = async (
     state: 'loading' | 'empty' | 'failed',
-    options: { title?: string; message?: string; retry?: string; menuOpen?: boolean } = {},
+    options: { title?: string; message?: string; retry?: string; menuOpen?: boolean; /** Collection / Studio: the small line above the heading; Kotlin then answers its two-line-heading states. */ eyebrow?: string } = {},
 ): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');

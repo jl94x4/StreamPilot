@@ -75,6 +75,20 @@ data class BrowseLayout(
         else
             BrowseLayout(8, 106.0, 5.421875, 5.625, 158.5, 3.0, 60.75, 41.3984375, 4.9453125, 2.25, 7.65, 9.5625, 6.3, 11.25, 1.125, 80.0, false)
 
+        /**
+         * The empty / failed panel of a screen with the two-line heading (Collection, Studio): it starts under the heading at 48.9
+         * (the same top as the grid). Failed = the Watchlist's panel (message + Retry, 108 high) moved down; empty = the web page's
+         * plain bordered box (68.5 high, 13.5 radius, 0.5 border rgb(48,54,61), 3% white fill, message 9 / 600 at 80% white),
+         * measured on the emulator with a collection that does not exist (menu closed: 60.75 to 946.5; open: from 166.5, assumed).
+         */
+        fun tvHeadedStatus(message: String, retry: String?, menuOpen: Boolean): JSONObject {
+            val x = if (menuOpen) 166.5 else 60.75
+            if (retry != null) return tvStatus(message, retry, menuOpen).put("panelY", Js.json(48.9))
+            return JSONObject().put("title", message).put("x", Js.json(x)).put("w", Js.json(946.5 - x)).put("panelY", Js.json(48.9)).put("panelH", Js.json(68.5))
+                .put("maxW", 800).put("titleSize", Js.json(9.0)).put("titleLine", Js.json(13.5))
+                .put("box", JSONObject().put("radius", Js.json(6.75)).put("border", Js.json(0.5)).put("borderColor", "#30363D").put("fill", "#08FFFFFF").put("textColor", "#CCFFFFFF"))
+        }
+
         /** Text-size scale of the TV page (small / medium / large); the page's rem, gaps, menu and captions all scale with it. */
         fun textScale(textSize: String): Double = when (textSize) { "small" -> 0.9; "large" -> 1.15; else -> 1.0 }
 
