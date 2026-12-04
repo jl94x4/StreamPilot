@@ -12,6 +12,10 @@ import {
 } from './host';
 import { homeRailPosterDensity } from '../shared/portalLayout';
 import { isPlexDirectMode } from '../plex-client/config';
+import { isNativeHomeSupported, nativeHomeReleaseFocus, nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { loadKotlinInsightsPage, nativeScreenOn } from '../plex-client/nativePlexClient';
+import { nativeAbsoluteUrl } from './nativeHomePayload';
+import { plexImageUrl } from './playerUtils';
 import { fetchMediaPlayerInsights, setMediaPlayerWatched } from './api';
 import { groupHistory, MediaPlayerHistory } from './MediaPlayerHistory';
 import { PlayerPosterCard } from './PlayerPosterCard';
@@ -391,6 +395,68 @@ const InsightsPage: React.FC<Props> = (props) => {
     );
     const closeDetail = React.useCallback(() => setDetailKind(null), []);
 
+    // Native page (TV, smpNativeScreens=insights): Kotlin works out the numbers and the layout, the shared native page container draws it.
+    // The detail sheet stays the web one: the native page steps aside while it is open and comes back with the same box focused.
+    const nativePage = tvShell && isNativeHomeSupported() && nativeScreenOn('insights');
+    const [nativeShown, setNativeShown] = useState(false);
+    useEffect(() => {
+        if (!nativePage || loading || error || detailKind) return undefined;
+        let cancelled = false;
+        const img = (row: PlayerItem) => nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 }));
+        const names = ['navInsights', 'insightsBasedOn', 'insightsSelectHint', 'insightsHours', 'insightsEstimate', 'insightsTitles', 'insightsEpisodes', 'insightsMovies',
+            'insightsShowsFinished', 'insightsShowsStarted', 'insightsRewatches', 'insightsGenres', 'insightsDecades', 'insightsStudios', 'insightsCertificates',
+            'insightsCountries', 'insightsWhen', 'insightsWhenNote', 'insightsWeekdays', 'insightsTimeOfDay', 'insightsMonths', 'insightsMorning', 'insightsAfternoon',
+            'insightsEvening', 'insightsNight', 'insightsFacts', 'insightsFactDays', 'insightsTitlesShort', 'insightsHoursShort', 'insightsEpisodesShort', 'insightsPlaysShort',
+            'insightsTopShows', 'insightsMostRewatched', 'insightsTopRated', 'insightsRecent', 'insightsReadingMore', 'insightsIncomplete', 'insightsTryAgain', 'insightsEmpty',
+            ...['days', 'oldest', 'longest', 'binge', 'rewatch', 'busiestMonth', 'topGenre', 'avgRuntime', 'newest', 'peakHour', 'topStudio', 'longestShow', 'avgRating', 'inProgress'].map((id) => `insightsFact_${id}`)];
+        const strings: Record<string, string> = {};
+        names.forEach((k) => { strings[k] = t(`mediaPlayerPage.${k}`, { count: '{count}' }); });
+        const trimmed = items.map((row) => ({
+            ratingKey: row.ratingKey, serverId: row.serverId, type: row.type, title: row.title, year: row.year, studio: row.studio, contentRating: row.contentRating,
+            genres: row.genres, countries: row.countries, durationMs: row.durationMs, viewCount: (row as { viewCount?: number }).viewCount, viewedLeafCount: row.viewedLeafCount,
+            leafCount: row.leafCount, watched: row.watched, userRating: row.userRating, lastViewedAt: row.lastViewedAt, img: img(row),
+        }));
+        const extras = {
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0',
+            readingMore, incomplete,
+            groups: groups.map((g) => ({ label: g.label, cards: g.items.map((row) => ({ key: row.ratingKey, img: img(row), title: row.title, year: row.year != null ? String(row.year) : '', watched: row.watched === true })) })),
+        };
+        void loadKotlinInsightsPage({ items: trimmed, strings, locale, extras }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json);
+            setNativeShown(true);
+        });
+        return () => { cancelled = true; };
+    }, [nativePage, loading, error, detailKind, items, groups, readingMore, incomplete, locale, t]);
+    useEffect(() => {
+        if (detailKind) void nativePageHide();
+    }, [detailKind]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+    useEffect(() => {
+        if (!nativePage) return undefined;
+        const mineKey = (data: { key?: string }) => { const k = String(data.key || ''); return k.startsWith('page~') ? k.slice(5) : ''; };
+        const offOpen = onNativeHomeEvent('railOpen', (data) => {
+            const key = mineKey(data);
+            if (!key) return;
+            if (key === 'retry') { setAttempt((n) => n + 1); return; }
+            if (key.startsWith('tile~') || key.startsWith('card~')) { setDetailKind(key.slice(5) as DetailKind); return; }
+            if (key.startsWith('fact~')) { setDetailKind(`fact:${key.slice(5)}` as DetailKind); return; }
+            if (key.startsWith('rail~')) {
+                const ratingKey = key.slice(5);
+                const match = items.find((row) => row.ratingKey === ratingKey);
+                if (match) onOpenItem(match);
+            }
+        });
+        const offHandoff = onNativeHomeEvent('railHandoff', (data) => {
+            if (!mineKey(data) || String(data.rowId || '') !== 'left') return;
+            void nativeHomeReleaseFocus().then(() => window.setTimeout(() => {
+                const init = { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37, bubbles: true, cancelable: true };
+                (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', init));
+            }, 60));
+        });
+        return () => { offOpen(); offHandoff(); };
+    }, [nativePage, items, onOpenItem]);
+
     const toggleWatched = async (item: PlayerItem) => {
         const next = !item.watched;
         setItems((prev) => prev.map((row) => (row.ratingKey === item.ratingKey ? { ...row, watched: next } : row)));
@@ -524,7 +590,7 @@ const InsightsPage: React.FC<Props> = (props) => {
     const ratedLabel = (row: InsightFavourite) => `${(Number(row.item.userRating) || 0).toFixed(1)}/10`;
 
     return (
-        <div data-tv-insights-root="1" className="flex flex-col gap-6 pb-10">
+        <div data-tv-insights-root="1" className="flex flex-col gap-6 pb-10" style={nativeShown && !detailKind ? { visibility: 'hidden' } : undefined}>
             {heading}
             {readingMore ? (
                 <p className="text-sm text-muted">{t('mediaPlayerPage.insightsReadingMore')}</p>

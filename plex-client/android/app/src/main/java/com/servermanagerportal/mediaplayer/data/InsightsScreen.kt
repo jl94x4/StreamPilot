@@ -1,0 +1,186 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The Insights page for the shared native page container: `WatchInsights` numbers laid out like `InsightsPage` (stat tiles,
+ * breakdown cards, the "when" charts, facts, favourite rails and the recent history by group). Words come in as `strings`
+ * (the `mediaPlayerPage.insights*` keys, `{count}` placeholders). Cards that the web page opens a detail sheet for carry the
+ * key `tile~`, `card~` or `fact~` + the detail kind; posters carry `rail~<ratingKey>`.
+ * Sizes are measured against the web page on the TV (1px = 0.5 layout unit, 1rem = 9).
+ */
+class InsightsScreen {
+    private fun fill(template: String, vararg args: Pair<String, Any>): String {
+        var out = template
+        for ((k, v) in args) out = out.replace("{$k}", v.toString())
+        return out
+    }
+
+    private fun rgba(rgb: String, alpha: Double): String {
+        val p = rgb.trim().split(Regex("[ ,]+")).mapNotNull { it.toIntOrNull() }
+        val (r, g, b) = if (p.size >= 3) Triple(p[0], p[1], p[2]) else Triple(247, 198, 0)
+        return String.format("#%02X%02X%02X%02X", (alpha * 255).toInt().coerceIn(0, 255), r, g, b)
+    }
+
+    private fun text(t: String, size: Double, weight: Int, color: String, line: Double, top: Double = 0.0, spacing: Double = 0.0, maxLines: Int = 0, align: String = "") =
+        JSONObject().put("type", "text").put("text", t).put("size", size).put("weight", weight).put("color", color).put("line", line).put("top", top)
+            .apply { if (spacing != 0.0) put("spacing", spacing); if (maxLines > 0) put("maxLines", maxLines); if (align.isNotEmpty()) put("align", align) }
+
+    private fun arr(vararg o: JSONObject) = JSONArray().also { a -> o.forEach { a.put(it) } }
+    private val muted = "#A6FFFFFF"
+    private val mutedSoft = "#8CFFFFFF"
+
+    private fun card(key: String?, children: JSONArray, pad: Double = 11.25, top: Double = 0.0) =
+        JSONObject().put("type", "box").put("pad", pad).put("radius", 9.0).put("fill", "#0AFFFFFF").put("border", 0.5).put("borderColor", "#1AFFFFFF").put("gap", 0)
+            .put("top", top).put("children", children).apply { if (key != null) put("key", key) }
+
+    private fun heading(label: String, accent: String, top: Double) =
+        JSONObject().put("type", "row").put("widths", JSONArray().put(9.0).put(0.0)).put("gap", 5.0).put("vcenter", true).put("top", top).put("children", arr(
+            JSONObject().put("type", "icon").put("url", "play").put("iw", 9.0).put("ih", 9.0).put("color", rgba(accent, 1.0)),
+            text(label, 12.5, 900, "#FFFFFFFF", 16.0)))
+
+    private fun bars(rows: List<Triple<String, Double, String>>) = JSONObject().put("type", "bars").put("stacked", true).put("size", 7.9).put("rowH", 24.75).put("barH", 4.5)
+        .put("rows", JSONArray().also { a -> rows.forEach { (l, v, d) -> a.put(JSONObject().put("label", l).put("value", v).put("display", d)) } })
+
+    private fun section(title: String, key: String, rows: List<Triple<String, Double, String>>, accent: String): JSONObject =
+        JSONObject().put("type", "stack").put("gap", 0).put("children", arr(heading(title, accent, 0.0),
+            card(key, arr(bars(rows)), top = 4.5)))
+
+    private fun threeUp(children: List<JSONObject>, top: Double) =
+        JSONObject().put("type", "row").put("cols", 3).put("fixed", true).put("gap", 11.25).put("top", top)
+            .put("vcenter", false).put("children", JSONArray().also { a -> children.forEach { a.put(it) } })
+
+    private fun railCards(cards: JSONArray, captions: Boolean): JSONArray {
+        val out = JSONArray()
+        for (i in 0 until cards.length()) {
+            val c = cards.getJSONObject(i)
+            val ring = JSONObject().put("type", "box").put("key", "rail~" + c.optString("key")).put("radius", 4.0).put("pad", 0.0).put("children", arr(
+                JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", 110.0).put("ih", 165.0).put("radius", 3.0)
+                    .apply { if (c.optBoolean("watched", false)) put("badge", "tick") }))
+            val kids = arr(ring)
+            if (captions) {
+                kids.put(text(c.optString("title"), 7.9, 700, "#FFFFFFFF", 9.6, top = 3.0, maxLines = 2))
+                if (c.optString("year").isNotEmpty()) kids.put(text(c.optString("year"), 6.3, 600, "#B3FFFFFF", 8.0, top = 2.0))
+            }
+            out.put(JSONObject().put("type", "stack").put("gap", 0).put("children", kids))
+        }
+        return out
+    }
+
+    private fun rail(title: String, cards: JSONArray, accent: String, top: Double, note: String = ""): List<JSONObject> {
+        val out = ArrayList<JSONObject>()
+        out.add(heading(title, accent, top))
+        out.add(JSONObject().put("type", "hscroll").put("colW", 110.0).put("gap", 10.5).put("top", 10.0).put("children", railCards(cards, true)))
+        if (note.isNotEmpty()) out.add(text(note, 6.75, 400, mutedSoft, 9.0, top = 5.0))
+        return out
+    }
+
+    private fun cardOf(f: WatchInsights.Favourite, img: String) = JSONObject().put("key", f.item.optString("ratingKey")).put("img", f.item.optString("img"))
+        .put("title", f.item.optString("title")).put("year", Js.str(f.item.opt("year"))).put("watched", f.item.optBoolean("watched", false)).also { _ -> img.length }
+
+    fun page(items: List<JSONObject>, strings: Map<String, String>, locale: String, extras: JSONObject, nowMs: Long = System.currentTimeMillis()): JSONObject {
+        val s = { k: String -> strings[k].orEmpty() }
+        val accent = extras.optString("accent", "247 198 0")
+        val ins = WatchInsights.build(items, nowMs, locale)
+        val blocks = JSONArray()
+        blocks.put(text(s("navInsights"), 13.0, 900, "#FFFFFFFF", 16.0))
+        if (ins.titles > 0) blocks.put(text(fill(s("insightsBasedOn"), "count" to ins.titles) + " " + s("insightsSelectHint"), 7.9, 400, muted, 11.0, top = 2.25))
+        if (extras.optBoolean("readingMore", false)) blocks.put(text(s("insightsReadingMore"), 7.9, 400, muted, 11.0, top = 13.5))
+        if (extras.optBoolean("incomplete", false) && !extras.optBoolean("readingMore", false)) {
+            blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(0.0).put(70.0)).put("gap", 8.0).put("vcenter", true).put("top", 13.5)
+                .put("children", arr(text(s("insightsIncomplete"), 7.9, 400, "#FFFEF3C7", 11.0),
+                    JSONObject().put("type", "box").put("key", "retry").put("pad", 5.0).put("radius", 6.0).put("fill", "#1AFFFFFF")
+                        .put("children", arr(text(s("insightsTryAgain"), 7.9, 700, "#FFFFFFFF", 11.0, align = "center"))))))
+        }
+        if (ins.titles == 0) {
+            blocks.put(text(s("insightsEmpty"), 9.0, 700, muted, 12.0, top = 20.0))
+            return wrap(blocks, extras, accent)
+        }
+        val hoursText = if (ins.hours >= 100) Math.floor(ins.hours + 0.5).toLong().toString() else WatchInsights.fmt(ins.hours)
+        fun tile(key: String, value: String, label: String, hint: String = ""): JSONObject {
+            val kids = arr(text(value, 20.0, 900, "#FFFFFFFF", 20.0), text(label, 7.9, 700, muted, 11.5, top = 2.25))
+            if (hint.isNotEmpty()) kids.put(text(hint, 6.75, 400, mutedSoft, 9.0, top = 2.25))
+            return card("tile~$key", kids)
+        }
+        blocks.put(JSONObject().put("type", "row").put("cols", 6).put("fixed", true).put("gap", 6.75).put("top", 13.5).put("children", arr(
+            tile("hours", hoursText, s("insightsHours"), s("insightsEstimate")),
+            tile("titles", ins.titles.toString(), s("insightsTitles")),
+            tile("episodes", ins.episodes.toString(), s("insightsEpisodes")),
+            tile("movies", ins.movies.toString(), s("insightsMovies")),
+            tile("showsFinished", ins.showsFinished.toString(), s("insightsShowsFinished"), fill(s("insightsShowsStarted"), "count" to ins.showsInProgress)),
+            tile("rewatches", ins.rewatches.toString(), s("insightsRewatches")))))
+
+        val three = ArrayList<JSONObject>()
+        if (ins.genres.isNotEmpty()) three.add(section(s("insightsGenres"), "card~genres", ins.genres.map { Triple(it.name, it.hours, fill(s("insightsHoursShort"), "count" to WatchInsights.fmt(it.hours))) }, accent))
+        if (ins.decades.isNotEmpty()) three.add(section(s("insightsDecades"), "card~decades", ins.decades.map { Triple(it.first, it.second.toDouble(), it.second.toString()) }, accent))
+        if (ins.studios.isNotEmpty()) three.add(section(s("insightsStudios"), "card~studios", ins.studios.map { Triple(it.first, it.second.toDouble(), it.second.toString()) }, accent))
+        if (three.isNotEmpty()) blocks.put(threeUp(three, 13.5))
+        val more = ArrayList<JSONObject>()
+        if (ins.certificates.isNotEmpty()) more.add(section(s("insightsCertificates"), "card~certificates", ins.certificates.map { Triple(it.first, it.second.toDouble(), it.second.toString()) }, accent))
+        if (ins.countries.isNotEmpty()) more.add(section(s("insightsCountries"), "card~countries", ins.countries.map { Triple(it.first, it.second.toDouble(), it.second.toString()) }, accent))
+        if (more.isNotEmpty()) blocks.put(threeUp(more, 13.5))
+
+        // when you watch
+        fun columns(label: String, rows: List<Triple<String, Double, Boolean>>) = JSONObject().put("type", "stack").put("gap", 0).put("children", arr(
+            text(label.uppercase(), 6.75, 900, muted, 9.0, spacing = 0.1),
+            JSONObject().put("type", "columns").put("h", 48.0).put("size", 6.3).put("top", 4.5).put("rows", JSONArray().also { a ->
+                rows.forEach { (l, v, hot) -> a.put(JSONObject().put("label", l).put("value", v).put("hot", hot)) } })))
+        val weekdayNames = (0..6).map { java.time.DayOfWeek.of(if (it == 0) 7 else it).getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.forLanguageTag(locale.ifEmpty { "en" })) }
+        val partNames = listOf(s("insightsMorning"), s("insightsAfternoon"), s("insightsEvening"), s("insightsNight"))
+        val whenCols = threeUp(listOf(
+            columns(s("insightsWeekdays"), ins.weekdays.mapIndexed { d, v -> Triple(weekdayNames[d], v.toDouble(), d == ins.peakWeekday) }),
+            columns(s("insightsTimeOfDay"), ins.partsOfDay.mapIndexed { p, v -> Triple(partNames[p], v.toDouble(), p == ins.peakPart) }),
+            columns(s("insightsMonths"), ins.months.map { Triple(it.label, it.titles.toDouble(), false) })), 0.0).put("gap", 18.0)
+        blocks.put(JSONObject().put("type", "stack").put("gap", 0).put("top", 13.5).put("children", arr(heading(s("insightsWhen"), accent, 0.0),
+            card("card~when", arr(whenCols, text(s("insightsWhenNote"), 6.75, 400, mutedSoft, 9.0, top = 9.0)), top = 4.5))))
+
+        // facts
+        if (ins.facts.isNotEmpty()) {
+            blocks.put(heading(s("insightsFacts"), accent, 13.5))
+            fun factSub(f: WatchInsights.Fact): String = when (f.id) {
+                "days" -> s("insightsFactDays")
+                "busiestMonth", "topGenre", "peakHour", "topStudio", "avgRating", "avgRuntime" -> fill(s("insightsTitlesShort"), "count" to f.detail)
+                "longestShow" -> fill(s("insightsHoursShort"), "count" to f.detail)
+                "binge" -> fill(s("insightsEpisodesShort"), "count" to f.detail)
+                "rewatch" -> fill(s("insightsPlaysShort"), "count" to f.detail)
+                else -> f.detail
+            }
+            ins.facts.chunked(4).forEachIndexed { i, row ->
+                blocks.put(JSONObject().put("type", "row").put("cols", 4).put("fixed", true).put("gap", 6.75).put("top", if (i == 0) 4.5 else 6.75).put("children",
+                    JSONArray().also { a -> row.forEach { f ->
+                        a.put(card("fact~" + f.id, arr(text(s("insightsFact_" + f.id).uppercase(), 6.75, 900, muted, 9.0, spacing = 0.1),
+                            text(f.value, 13.5, 900, "#FFFFFFFF", 16.0, top = 2.25, maxLines = 1), text(factSub(f), 7.9, 400, muted, 11.0, top = 2.25, maxLines = 1))))
+                    } }))
+            }
+        }
+
+        // favourites
+        val epsLabel = { f: WatchInsights.Favourite -> fill(s("insightsEpisodesShort"), "count" to f.episodes) }
+        val playsLabel = { f: WatchInsights.Favourite -> fill(s("insightsPlaysShort"), "count" to f.plays) }
+        val ratedLabel = { f: WatchInsights.Favourite -> String.format("%.1f/10", Js.number(f.item.opt("userRating")).let { if (it.isNaN()) 0.0 else it }) }
+        fun fav(title: String, rows: List<WatchInsights.Favourite>, badge: (WatchInsights.Favourite) -> String) {
+            if (rows.isEmpty()) return
+            val cards = JSONArray().also { a -> rows.forEach { a.put(cardOf(it, "")) } }
+            rail(title, cards, accent, 13.5, rows.take(4).joinToString("   |   ") { it.item.optString("title") + " · " + badge(it) }).forEach { blocks.put(it) }
+        }
+        fav(s("insightsTopShows"), ins.topShows, epsLabel)
+        fav(s("insightsMostRewatched"), ins.topRewatched, playsLabel)
+        fav(s("insightsTopRated"), ins.topRated, ratedLabel)
+
+        // recent history, grouped by the page
+        val groups = extras.optJSONArray("groups")
+        if (groups != null && groups.length() > 0) {
+            blocks.put(text(s("insightsRecent"), 13.5, 900, "#FFFFFFFF", 16.0, top = 17.0))
+            for (g in 0 until groups.length()) {
+                val gr = groups.getJSONObject(g)
+                rail(gr.optString("label"), gr.getJSONArray("cards"), accent, 13.5).forEach { blocks.put(it) }
+            }
+        }
+        return wrap(blocks, extras, accent)
+    }
+
+    private fun wrap(blocks: JSONArray, extras: JSONObject, accent: String) =
+        JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", if (extras.optBoolean("menuOpen", false)) 178.5 else 61.0).put("padT", 20.0).put("padR", 14.0)
+            .put("bottomPad", 40.0).put("gap", 0).put("accent", rgba(accent, 1.0)).put("blocks", blocks)
+}

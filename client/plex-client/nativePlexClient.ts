@@ -6,6 +6,7 @@ type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; item
 
 type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
+    insightsPage: (options: { items: string; strings: string; locale: string; extras: string }) => Promise<{ json: string }>;
     personPage: (options: { name: string; profile: string; items: string; filmography: string; strings: string; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: string }) => Promise<{ json: string }>;
     watchlistCards: (options: { menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
     collectionCards: (options: { ratingKey: string; sectionKey?: string; menuOpen?: boolean; eyebrow?: string; title?: string }) => Promise<{ json: string }>;
@@ -167,6 +168,20 @@ export const loadKotlinWatchlistState = async (
         if (!out.layout) return null;
         const title = out.title ? { ...out.title, x: (out.layout as { padL?: number }).padL ?? out.title.x } : undefined;
         return JSON.stringify({ items: [], layout: out.layout, title, skeleton: out.skeleton, status: out.status });
+    } catch {
+        return null;
+    }
+};
+
+/** The Insights page's spec for the native page container (numbers and layout in Kotlin), or null (plugin missing / failed). */
+export const loadKotlinInsightsPage = async (input: { items: unknown[]; strings: Record<string, string>; locale: string; extras: Record<string, unknown> }): Promise<string | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').insightsPage({
+            items: JSON.stringify(input.items), strings: JSON.stringify(input.strings), locale: input.locale, extras: JSON.stringify(input.extras),
+        });
+        return answer.json || null;
     } catch {
         return null;
     }

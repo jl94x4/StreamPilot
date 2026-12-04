@@ -74,6 +74,20 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** {items, strings, locale, extras} (JSON strings) -> {json}: the native Insights page for the shared page container (numbers and layout in Kotlin). */
+    @PluginMethod
+    fun insightsPage(call: PluginCall) {
+        try {
+            val items = org.json.JSONArray(call.getString("items") ?: "[]").let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
+            val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
+            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            val page = com.servermanagerportal.mediaplayer.data.InsightsScreen().page(items, map, call.getString("locale") ?: "en", org.json.JSONObject(call.getString("extras") ?: "{}"))
+            call.resolve(JSObject().put("json", page.toString()))
+        } catch (e: Exception) {
+            call.reject(e.message ?: "insightsPage failed")
+        }
+    }
+
     /**
      * {name, profile?, items, filmography, strings, locale, bioExpanded?, menuOpen?} (JSON strings for the objects) -> {json}: the native Person
      * page for the shared page container. Nothing is fetched: the page's own data goes in, the derivations (life facts, glance tiles,

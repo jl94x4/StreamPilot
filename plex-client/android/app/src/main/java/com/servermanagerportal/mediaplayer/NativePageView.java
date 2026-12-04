@@ -63,6 +63,10 @@ final class NativePageView extends FrameLayout {
         String key = "";
         float h;
         // bars
+        boolean stacked;
+        float barH = 4.5f;
+        String badge = "";
+        boolean[] hots = new boolean[0];
         String[] labels = new String[0];
         String[] displays = new String[0];
         float[] values = new float[0];
@@ -93,6 +97,7 @@ final class NativePageView extends FrameLayout {
     private float scrollY;
     private ValueAnimator scrollAnim;
     private Node focused;
+    private String memoKey = "";
     private String sig = "";
     private int laidOutW = -1;
     private boolean suppressed;
@@ -146,6 +151,9 @@ final class NativePageView extends FrameLayout {
         n.borderColor = color(o.optString("borderColor"), 0);
         n.key = o.optString("key");
         n.url = o.optString("url");
+        n.stacked = o.optBoolean("stacked", false);
+        n.barH = (float) o.optDouble("barH", 4.5);
+        n.badge = o.optString("badge");
         n.iw = (float) o.optDouble("iw", 0);
         n.ih = (float) o.optDouble("ih", 0);
         n.circle = o.optBoolean("circle", false);
@@ -171,11 +179,13 @@ final class NativePageView extends FrameLayout {
             n.labels = new String[rows.length()];
             n.displays = new String[rows.length()];
             n.values = new float[rows.length()];
+            n.hots = new boolean[rows.length()];
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject r = rows.optJSONObject(i);
                 n.labels[i] = r == null ? "" : r.optString("label");
                 n.displays[i] = r == null ? "" : r.optString("display");
                 n.values[i] = r == null ? 0f : (float) r.optDouble("value", 0);
+                n.hots[i] = r != null && r.optBoolean("hot", false);
             }
         }
         JSONArray kids = o.optJSONArray("children");
@@ -198,7 +208,7 @@ final class NativePageView extends FrameLayout {
         gap = (float) root.optDouble("gap", 12);
         String rgb = root.optString("accent", "");
         if (!rgb.isEmpty()) accent = color(rgb, accent);
-        String keep = focused == null ? "" : focused.key;
+        String keep = focused == null ? memoKey : focused.key;
         roots.clear();
         JSONArray arr = root.optJSONArray("blocks");
         if (arr != null) for (int i = 0; i < arr.length(); i++) {
@@ -240,6 +250,7 @@ final class NativePageView extends FrameLayout {
     }
 
     void clear() {
+        if (focused != null) memoKey = focused.key;
         roots.clear();
         focusables.clear();
         focused = null;
@@ -324,7 +335,10 @@ final class NativePageView extends FrameLayout {
                 break;
             }
             case "bars":
-                n.height = n.labels.length * n.rowH;
+                n.height = n.labels.length * n.rowH - (n.stacked ? 6.75f : 0f);
+                break;
+            case "columns":
+                n.height = n.h + 14f;
                 break;
             case "row": {
                 float g = n.gap >= 0f ? n.gap : gap;
@@ -574,7 +588,10 @@ final class NativePageView extends FrameLayout {
                     canvas.restore();
                     return;
                 case "bars":
-                    drawBars(canvas, n);
+                    if (n.stacked) drawStackedBars(canvas, n); else drawBars(canvas, n);
+                    return;
+                case "columns":
+                    drawColumns(canvas, n);
                     return;
                 case "image":
                     drawImage(canvas, n);
@@ -670,6 +687,22 @@ final class NativePageView extends FrameLayout {
             Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             canvas.drawBitmap(bmp, null, new RectF(rect.centerX() - dw / 2f, rect.centerY() - dh / 2f, rect.centerX() + dw / 2f, rect.centerY() + dh / 2f), bp);
             canvas.restoreToCount(save);
+            drawBadge(canvas, n);
+        }
+
+        private void drawBadge(Canvas canvas, Node n) {
+            if (!"tick".equals(n.badge)) return;
+            float d = 11.5f * k, x = n.x * k + 3f * k, y = (n.y + n.height) * k - d - 3f * k;
+            fillP.setStyle(Paint.Style.FILL);
+            fillP.setColor(accent);
+            canvas.drawCircle(x + d / 2f, y + d / 2f, d / 2f, fillP);
+            fillP.setStyle(Paint.Style.STROKE);
+            fillP.setStrokeWidth(Math.max(1.5f, d * 0.12f));
+            fillP.setStrokeCap(Paint.Cap.ROUND);
+            fillP.setColor(Color.rgb(20, 22, 28));
+            canvas.drawLine(x + d * 0.28f, y + d * 0.52f, x + d * 0.44f, y + d * 0.68f, fillP);
+            canvas.drawLine(x + d * 0.44f, y + d * 0.68f, x + d * 0.74f, y + d * 0.34f, fillP);
+            fillP.setStrokeCap(Paint.Cap.BUTT);
         }
 
         /** icon: {url: "film" | "tv"} drawn as outlines in the node's colour. */
@@ -722,6 +755,53 @@ final class NativePageView extends FrameLayout {
                 canvas.drawLine(x + s * 0.06f, y + s * 0.5f, x + s * 0.94f, y + s * 0.5f, fillP);
             }
             fillP.setStrokeCap(Paint.Cap.BUTT);
+        }
+
+        private void drawStackedBars(Canvas canvas, Node n) {
+            TextPaint label = paint(copyOf(n, n.size, 700, Color.WHITE));
+            TextPaint value = paint(copyOf(n, n.size, 400, Color.argb(166, 255, 255, 255)));
+            value.setTextAlign(Paint.Align.RIGHT);
+            float max = 1f;
+            for (float v : n.values) max = Math.max(max, v);
+            float w = n.w * k, bh = n.barH * k;
+            Paint.FontMetrics fm = label.getFontMetrics();
+            for (int i = 0; i < n.labels.length; i++) {
+                float top = (n.y + i * n.rowH) * k;
+                float base = top - fm.ascent;
+                float valueW = value.measureText(n.displays[i]);
+                canvas.drawText(n.displays[i], n.x * k + w, base, value);
+                canvas.drawText(TextUtils.ellipsize(n.labels[i], label, w - valueW - 8f * k, TextUtils.TruncateAt.END).toString(), n.x * k, base, label);
+                float by = top + (fm.descent - fm.ascent) + 2.25f * k;
+                fillP.setStyle(Paint.Style.FILL);
+                fillP.setColor(Color.argb(26, 255, 255, 255));
+                rect.set(n.x * k, by, n.x * k + w, by + bh);
+                canvas.drawRoundRect(rect, bh / 2f, bh / 2f, fillP);
+                fillP.setColor(n.color == Color.WHITE ? accent : n.color);
+                rect.set(n.x * k, by, n.x * k + Math.max(w * 0.03f, w * n.values[i] / max), by + bh);
+                canvas.drawRoundRect(rect, bh / 2f, bh / 2f, fillP);
+            }
+        }
+
+        private void drawColumns(Canvas canvas, Node n) {
+            int count = n.labels.length;
+            if (count == 0) return;
+            TextPaint label = paint(copyOf(n, n.size, 700, Color.argb(166, 255, 255, 255)));
+            label.setTextAlign(Paint.Align.CENTER);
+            float max = 1f;
+            for (float v : n.values) max = Math.max(max, v);
+            float gap = 3.4f * k, cw = (n.w * k - gap * (count - 1)) / count, chartH = n.h * k;
+            float bottom = n.y * k + chartH;
+            for (int i = 0; i < count; i++) {
+                float x = n.x * k + i * (cw + gap);
+                float bh = Math.max(n.values[i] > 0 ? 2f * k : 1f * k, n.values[i] / max * chartH);
+                fillP.setStyle(Paint.Style.FILL);
+                fillP.setColor(n.hots[i] ? accent : Color.argb(64, 255, 255, 255));
+                rect.set(x, bottom - bh, x + cw, bottom);
+                float r = 2.5f * k;
+                canvas.drawRoundRect(rect, r, r, fillP);
+                canvas.drawRect(x, bottom - Math.min(bh, r * 2f) / 2f, x + cw, bottom, fillP);
+                canvas.drawText(TextUtils.ellipsize(n.labels[i], label, cw + gap, TextUtils.TruncateAt.END).toString(), x + cw / 2f, bottom + 4f * k + n.size * k * 0.8f, label);
+            }
         }
 
         private void drawBars(Canvas canvas, Node n) {
