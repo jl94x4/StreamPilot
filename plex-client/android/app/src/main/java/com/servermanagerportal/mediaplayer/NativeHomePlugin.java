@@ -1214,7 +1214,8 @@ public class NativeHomePlugin extends Plugin {
     private NativePageView ensurePage(Activity activity) {
         if (pageView != null) return pageView;
         ensureView(activity);
-        pageView = new NativePageView(activity, railListener);
+        if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+        pageView = new NativePageView(activity, images, railListener);
         ViewGroup parent = activity.findViewById(android.R.id.content);
         parent.addView(pageView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pageView.setSuppressed(detailSuppressed);

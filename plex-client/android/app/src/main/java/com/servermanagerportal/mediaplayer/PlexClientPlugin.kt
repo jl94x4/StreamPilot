@@ -90,7 +90,8 @@ class PlexClientPlugin : Plugin() {
             val map = strings.keys().asSequence().associateWith { strings.optString(it) }
             val profile = call.getString("profile")?.takeIf { it.isNotBlank() && it != "null" }?.let { org.json.JSONObject(it) }
             val page = com.servermanagerportal.mediaplayer.data.PersonScreen().page(call.getString("name") ?: "", profile, list("items"), list("filmography"),
-                map, call.getString("locale") ?: "en", call.getBoolean("bioExpanded", false) == true, call.getBoolean("menuOpen", false) == true)
+                map, call.getString("locale") ?: "en", call.getBoolean("bioExpanded", false) == true, call.getBoolean("menuOpen", false) == true,
+                org.json.JSONObject(call.getString("extras") ?: "{}"))
             call.resolve(JSObject().put("json", page.toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "personPage failed")

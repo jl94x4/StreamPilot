@@ -85,7 +85,7 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
         }
     }
 
-    data class Tile(val label: String, val value: String, val sub: String = "")
+    data class Tile(val label: String, val value: String, val sub: String = "", val icon: String = "")
 
     /** Up to four career tiles, in the web page's order: career span, busiest decade, credit count, next birthday. */
     fun glance(credits: List<Credit>, birthday: String, deceased: Boolean, s: Map<String, String>): List<Tile> {
@@ -95,26 +95,26 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
             val from = years.min()
             val to = years.max()
             rows.add(Tile(s["careerLabel"].orEmpty(), fill(s["careerSpan"].orEmpty(), "from" to from, "to" to to),
-                if (to > from) fill(s["careerYears"].orEmpty(), "count" to (to - from)) else ""))
+                if (to > from) fill(s["careerYears"].orEmpty(), "count" to (to - from)) else "", "clap"))
             val buckets = HashMap<Int, Int>()
             years.forEach { y -> val k = y / 10 * 10; buckets[k] = (buckets[k] ?: 0) + 1 }
             val busiest = buckets.entries.sortedWith(compareByDescending<Map.Entry<Int, Int>> { it.value }.thenByDescending { it.key }).firstOrNull()
             if (busiest != null && buckets.size > 1) {
                 rows.add(Tile(s["busiestDecade"].orEmpty(), fill(s["decadeLabel"].orEmpty(), "decade" to busiest.key),
-                    fill(s["filmographyCount"].orEmpty(), "count" to busiest.value)))
+                    fill(s["filmographyCount"].orEmpty(), "count" to busiest.value), "calendar"))
             }
         }
         if (credits.isNotEmpty()) {
             val movies = credits.count { !it.tv }
             rows.add(Tile(s["creditsLabel"].orEmpty(), credits.size.toString(),
-                fill(s["creditsSplit"].orEmpty(), "movies" to movies, "shows" to (credits.size - movies))))
+                fill(s["creditsSplit"].orEmpty(), "movies" to movies, "shows" to (credits.size - movies)), "film"))
         }
         if (birthday.isNotEmpty() && !deceased) {
             val days = daysUntilNextBirthday(birthday)
             if (days != null) {
                 val age = ageYears(birthday)
                 rows.add(Tile(s["nextBirthday"].orEmpty(), if (days == 0) s["today"].orEmpty() else fill(s["inDays"].orEmpty(), "count" to days),
-                    if (age != null) fill(s["yearsOld"].orEmpty(), "count" to (age + if (days == 0) 0 else 1)) else ""))
+                    if (age != null) fill(s["yearsOld"].orEmpty(), "count" to (age + if (days == 0) 0 else 1)) else "", "cake"))
             }
         }
         return rows.take(4)
@@ -126,11 +126,11 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
         val deathday = Js.str(profile?.opt("deathday")).trim()
         val age = ageYears(birthday, deathday.ifEmpty { null })
         val rows = ArrayList<Tile>()
-        if (birthday.isNotEmpty()) rows.add(Tile(s["bornLabel"].orEmpty(), formatDate(birthday, locale)))
-        Js.str(profile?.opt("placeOfBirth")).trim().takeIf { it.isNotEmpty() }?.let { rows.add(Tile(s["birthplaceLabel"].orEmpty(), it)) }
+        if (birthday.isNotEmpty()) rows.add(Tile(s["bornLabel"].orEmpty(), formatDate(birthday, locale), "", "calendar"))
+        Js.str(profile?.opt("placeOfBirth")).trim().takeIf { it.isNotEmpty() }?.let { rows.add(Tile(s["birthplaceLabel"].orEmpty(), it, "", "pin")) }
         if (deathday.isNotEmpty()) rows.add(Tile(s["diedLabel"].orEmpty(),
-            formatDate(deathday, locale) + (if (age != null) " · " + fill(s["aged"].orEmpty(), "count" to age) else "")))
-        Js.str(profile?.opt("placeOfDeath")).trim().takeIf { it.isNotEmpty() }?.let { rows.add(Tile(s["deathplaceLabel"].orEmpty(), it)) }
+            formatDate(deathday, locale) + (if (age != null) " · " + fill(s["aged"].orEmpty(), "count" to age) else ""), "", "calendar"))
+        Js.str(profile?.opt("placeOfDeath")).trim().takeIf { it.isNotEmpty() }?.let { rows.add(Tile(s["deathplaceLabel"].orEmpty(), it, "", "pin")) }
         return rows
     }
 
@@ -148,76 +148,140 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
     }
 
     // ---- the page ----
+    // Sizes are the web page's rem values at the TV root (20px, page zoom 0.5): 1rem = 10 layout units, 1px = 0.5.
 
-    private fun text(t: String, size: Double, weight: Int, color: String, line: Double, top: Double = 0.0, spacing: Double = 0.0, maxLines: Int = 0) =
-        JSONObject().put("type", "text").put("text", t).put("size", size).put("weight", weight).put("color", color).put("line", line)
-            .put("top", top).apply { if (spacing != 0.0) put("spacing", spacing); if (maxLines > 0) put("maxLines", maxLines) }
-
-    private fun tileBox(t: Tile, key: String? = null): JSONObject {
-        val kids = JSONArray().put(text(t.label.uppercase(), 5.0, 800, "#73FFFFFF", 7.0, spacing = 0.14))
-            .put(text(t.value, 9.0, 900, "#FFFFFFFF", 12.0))
-        if (t.sub.isNotEmpty()) kids.put(text(t.sub, 6.0, 400, "#80FFFFFF", 8.0))
-        return JSONObject().put("type", "box").put("pad", 6).put("radius", 6).put("fill", "#0DFFFFFF").put("border", 0.5)
-            .put("borderColor", "#30363D").put("gap", 2).put("children", kids).apply { if (key != null) put("key", key) }
+    private fun rgba(rgb: String, alpha: Double): String {
+        val p = rgb.trim().split(Regex("[ ,]+")).mapNotNull { it.toIntOrNull() }
+        val (r, g, b) = if (p.size >= 3) Triple(p[0], p[1], p[2]) else Triple(247, 198, 0)
+        return String.format("#%02X%02X%02X%02X", (alpha * 255).toInt().coerceIn(0, 255), r, g, b)
     }
 
-    private fun tileRow(tiles: List<Tile>, top: Double): JSONObject {
-        val kids = JSONArray().also { a -> tiles.forEach { a.put(tileBox(it)) } }
-        return JSONObject().put("type", "row").put("cols", 4).put("gap", 8).put("top", top).put("children", kids)
+    private fun text(t: String, size: Double, weight: Int, color: String, line: Double, top: Double = 0.0, spacing: Double = 0.0, maxLines: Int = 0, align: String = "") =
+        JSONObject().put("type", "text").put("text", t).put("size", size * REM).put("weight", weight).put("color", color).put("line", line * REM)
+            .put("top", top * REM).apply { if (spacing != 0.0) put("spacing", spacing); if (maxLines > 0) put("maxLines", maxLines); if (align.isNotEmpty()) put("align", align) }
+
+    private fun arr(vararg o: JSONObject) = JSONArray().also { a -> o.forEach { a.put(it) } }
+
+    private fun tileBox(t: Tile, accent: String): JSONObject {
+        val label = JSONObject().put("type", "row").put("widths", JSONArray().put(8.0).put(0.0)).put("gap", 3.5).put("vcenter", true).put("children", arr(
+            JSONObject().put("type", "icon").put("url", t.icon).put("iw", 8.0).put("ih", 8.0).put("color", rgba(accent, 1.0)),
+            text(t.label.uppercase(), 6.0, 700, "#73FFFFFF", 8.0, spacing = 0.14)))
+        val kids = arr(label, text(t.value, 11.5, 900, "#FFFFFFFF", 13.2, top = 2.5))
+        if (t.sub.isNotEmpty()) kids.put(text(t.sub, 7.0, 400, "#80FFFFFF", 9.0, top = 1.0))
+        return JSONObject().put("type", "box").put("pad", 7.0).put("radius", 7.65).put("fill", "#0DFFFFFF").put("border", 0.5)
+            .put("borderColor", "#17FFFFFF").put("gap", 0).put("children", kids)
     }
+
+    private fun tileRow(tiles: List<Tile>, top: Double, accent: String) = JSONObject().put("type", "row").put("cols", 2).put("fixed", true).put("gap", 6.75).put("top", top * REM)
+        .put("children", JSONArray().also { a -> tiles.forEach { a.put(tileBox(it, accent)) } })
 
     /**
-     * `{profile, items, filmography, name, bioExpanded}` -> the page spec. `items` are the on-server titles; `strings`
-     * carry the `person.*` words (`more`, `showLess`, `noBiography`, `fullFilmography`, ...).
+     * `name, profile, items, filmography` + `extras` ({photo, backdrop, rail:[{key,img}], accent, railTitle, railCount, initials, loading}) -> the page spec.
+     * `items` are the on-server titles; `strings` carry the `person.*` words.
      */
     fun page(name: String, profile: JSONObject?, items: List<JSONObject>, filmography: List<JSONObject>, strings: Map<String, String>,
-             locale: String, bioExpanded: Boolean, menuOpen: Boolean): JSONObject {
+             locale: String, bioExpanded: Boolean, menuOpen: Boolean, extras: JSONObject = JSONObject()): JSONObject {
+        val accent = extras.optString("accent", "247 198 0")
+        val accentSoft = rgba(accent, 1.0)
         val birthday = Js.str(profile?.opt("birthday")).trim()
-        val deceased = Js.str(profile?.opt("deathday")).trim().isNotEmpty()
+        val deathday = Js.str(profile?.opt("deathday")).trim()
+        val deceased = deathday.isNotEmpty()
         val rows = credits(filmography, items)
         val blocks = JSONArray()
+
+        // hero: round portrait with its ring, the living / deceased pill and the name, centred (the TV viewport is below the web page's lg breakpoint)
+        val photo = extras.optString("photo")
+        blocks.put(JSONObject().put("type", "image").put("url", photo).put("iw", 130.0).put("ih", 130.0).put("circle", true).put("ring", 2.0).put("align", "center")
+            .put("text", if (photo.isEmpty()) extras.optString("initials") else "").put("size", 45.0).put("top", 0.0))
+        if (birthday.isNotEmpty() || deceased) {
+            val label = (if (deceased) strings["deceased"] else strings["living"]).orEmpty().uppercase()
+            blocks.put(JSONObject().put("type", "box").put("hug", true).put("pad", 3.0).put("radius", 11.0).put("align", "center").put("top", 0.0).put("up", 11.5)
+                .put("fill", if (deceased) "#FFE4E4E7" else "#FF10B981")
+                .put("children", arr(text("●  $label", 6.8, 900, if (deceased) "#FF18181B" else "#FF052E1F", 9.0, spacing = 0.12, align = "center"))))
+        }
+        blocks.put(text(name, 21.5, 900, "#FFFFFFFF", 23.2, top = 11.0 / REM, align = "center").put("maxW", 162.0))
+
+        // copy
         Js.str(profile?.opt("knownForDepartment")).trim().takeIf { it.isNotEmpty() }
-            ?.let { blocks.put(text(it.uppercase(), 5.0, 900, "#F7C600", 7.0, spacing = 0.24)) }
-        blocks.put(text(name, 14.0, 900, "#FFFFFFFF", 18.0, top = 2.0))
+            ?.let { blocks.put(text(it.uppercase(), 7.0, 700, accentSoft, 9.5, top = 20.0, spacing = 0.24)) }
         val life = lifeFacts(profile, locale, strings)
-        if (life.isNotEmpty()) blocks.put(tileRow(life, 8.0))
+        if (life.isNotEmpty()) blocks.put(tileRow(life, 5.5, accent))
         val glance = glance(rows, birthday, deceased, strings)
-        if (glance.isNotEmpty()) blocks.put(tileRow(glance, if (life.isNotEmpty()) 4.0 else 8.0))
+        if (glance.isNotEmpty()) blocks.put(tileRow(glance, if (life.isNotEmpty()) 7.5 else 10.0, accent))
         val bio = Js.str(profile?.opt("biography")).trim()
         val (preview, rest, hasMore) = bioPreview(bio)
         val shown = if (bio.isEmpty()) fill(strings["noBiography"].orEmpty(), "name" to name)
             else if (bioExpanded && hasMore) preview + (if (rest.isNotEmpty()) "\n\n$rest" else "") else preview
-        blocks.put(text(shown, 7.0, 400, "#BFFFFFFF", 10.0, top = 10.0, maxLines = if (bioExpanded) 0 else 4))
-        if (hasMore) blocks.put(JSONObject().put("type", "box").put("key", "person-bio-more").put("pad", 3).put("radius", 4).put("top", 2)
-            .put("children", JSONArray().put(text(if (bioExpanded) strings["showLess"].orEmpty() else strings["more"].orEmpty(), 7.0, 700, "#F7C600", 10.0))))
+        blocks.put(text(shown, 11.33, 400, "#C7FFFFFF", 16.4, top = 12.5, maxLines = if (bioExpanded) 0 else 3).put("maxW", 835.0))
+        if (hasMore) blocks.put(JSONObject().put("type", "box").put("key", "person-bio-more").put("hug", true).put("pad", 5.0).put("radius", 8.0).put("top", 4.0)
+            .put("children", arr(text(if (bioExpanded) strings["showLess"].orEmpty() else strings["more"].orEmpty(), 8.0, 700, accentSoft, 11.0))))
         val known = items.take(3).map { Js.str(it.opt("title")) }.filter { it.isNotEmpty() }
-        if (known.isNotEmpty()) blocks.put(text(strings["knownForOnServer"].orEmpty().uppercase() + "  ·  " + known.joinToString(" · "), 6.5, 600, "#99FFFFFF", 9.0, top = 6.0))
+        if (known.isNotEmpty()) blocks.put(text(strings["knownForOnServer"].orEmpty().uppercase() + "  ·  " + known.joinToString(" · "), 7.8, 600, "#99FFFFFF", 10.5, top = 10.0))
+
+        // On this server rail
+        val rail = extras.optJSONArray("rail")
+        if (rail != null && rail.length() > 0) {
+            val title = extras.optString("railTitle")
+            blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(9.0).put(0.0)).put("gap", 5.0).put("vcenter", true).put("top", 20.0).put("children", arr(
+                JSONObject().put("type", "icon").put("url", "play").put("iw", 9.0).put("ih", 9.0).put("color", accentSoft),
+                text(title + (extras.optString("railCount").takeIf { it.isNotEmpty() }?.let { "   $it" } ?: ""), 14.0, 800, "#FFFFFFFF", 18.0))))
+            val cards = JSONArray()
+            for (i in 0 until rail.length()) {
+                val c = rail.getJSONObject(i)
+                cards.put(JSONObject().put("type", "box").put("key", "rail~" + c.optString("key")).put("radius", 6.0).put("children", arr(
+                    JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", 95.0).put("ih", 142.5).put("radius", 4.0))))
+            }
+            blocks.put(JSONObject().put("type", "hscroll").put("colW", 95.0).put("gap", 10.5).put("top", 10.0).put("children", cards))
+        }
+
+        // filmography by decade
         if (rows.isNotEmpty()) {
-            blocks.put(text(strings["fullFilmography"].orEmpty() + "   " + fill(strings["filmographyCount"].orEmpty(), "count" to rows.size), 9.0, 900, "#FFFFFFFF", 12.0, top = 16.0))
-            for ((decade, list) in decades(rows)) {
-                blocks.put(text((if (decade == "—") "—" else "${decade}s") + "   " + fill(strings["filmographyCount"].orEmpty(), "count" to list.size),
-                    7.5, 800, "#FFFFFFFF", 10.0, top = 8.0))
+            blocks.put(text(strings["fullFilmography"].orEmpty() + "   " + fill(strings["filmographyCount"].orEmpty(), "count" to rows.size), 12.5, 800, "#FFFFFFFF", 16.0, top = 20.0))
+            decades(rows).forEachIndexed { di, (decade, list) ->
+                val label = JSONObject().put("type", "stack").put("children", arr(
+                    text(if (decade == "—") "—" else "${decade}s", 16.0, 900, "#FFFFFFFF", 16.0, align = "end"),
+                    text(fill(strings["filmographyCount"].orEmpty(), "count" to list.size).uppercase(), 5.8, 700, "#59FFFFFF", 7.5, top = 3.0, spacing = 0.14, align = "end"),
+                    JSONObject().put("type", "box").put("fill", rgba(accent, 0.6)).put("radius", 1.0).put("top", 4.0).put("children", arr(JSONObject().put("type", "spacer").put("h", 1.0)))))
+                val grid = JSONArray()
                 list.chunked(2).forEach { pair ->
                     val kids = JSONArray()
-                    pair.forEach { c -> kids.put(creditBox(c, strings)) }
-                    blocks.put(JSONObject().put("type", "row").put("cols", 2).put("gap", 6).put("top", 3).put("children", kids))
+                    pair.forEach { c -> kids.put(creditBox(c, strings, accent)) }
+                    grid.put(JSONObject().put("type", "row").put("cols", 2).put("fixed", true).put("gap", 5.0).put("top", 5.0).put("children", kids))
                 }
+                blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(65.0).put(0.0)).put("gap", 15.0).put("top", if (di == 0) 12.0 else 15.0)
+                    .put("children", arr(label, JSONObject().put("type", "stack").put("gap", 0).put("children", grid))))
             }
         }
-        return JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", if (menuOpen) 185.0 else 67.5).put("padT", 40.0).put("padR", 46.0)
-            .put("gap", 0).put("accent", "#F7C600").put("blocks", blocks)
+        val out = JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", if (menuOpen) 178.5 else 61.0).put("padT", 23.5).put("padR", 27.0)
+            .put("bottomPad", 60.0).put("gap", 0).put("accent", accentSoft).put("blocks", blocks)
+        extras.optString("backdrop").takeIf { it.isNotEmpty() }?.let { out.put("backdrop", JSONObject().put("url", it).put("h", 340.0)) }
+        return out
     }
 
-    private fun creditBox(c: Credit, s: Map<String, String>): JSONObject {
+    private fun creditBox(c: Credit, s: Map<String, String>, accent: String): JSONObject {
         val type = if (c.tv) s["showType"].orEmpty() else s["movieType"].orEmpty()
-        val title = (c.year?.toString() ?: "—") + "   " + c.title
-        val kids = JSONArray().put(text(title, 7.5, 600, "#FFFFFFFF", 10.0, maxLines = 1))
-            .put(text(c.role.ifEmpty { type } + if (c.onServer) "   ·   " + s["onServerBadge"].orEmpty() else "", 6.0, 400, "#73FFFFFF", 8.0, maxLines = 1))
-        return JSONObject().put("type", "box").put("pad", 5).put("radius", 6).put("fill", if (c.onServer) "#14F7C600" else "#08FFFFFF")
-            .put("gap", 1).put("children", kids).apply { if (c.ratingKey.isNotEmpty()) put("key", "credit~" + c.ratingKey) }
+        val copy = JSONObject().put("type", "stack").put("gap", 0).put("children", arr(
+            text(c.title, 9.0, 600, "#FFFFFFFF", 12.0, maxLines = 1),
+            text(c.role.ifEmpty { type }, 7.2, 400, "#73FFFFFF", 9.5, top = 0.5, maxLines = 1)))
+        val kids = JSONArray().put(text(c.year?.toString() ?: "—", 8.2, 700, rgba(accent, 1.0), 11.0))
+            .put(JSONObject().put("type", "icon").put("url", if (c.tv) "tv" else "film").put("iw", 8.5).put("ih", 8.5).put("color", "#59FFFFFF"))
+            .put(copy)
+        val widths = JSONArray().put(26.0).put(8.5).put(0.0)
+        if (c.onServer) {
+            kids.put(JSONObject().put("type", "box").put("hug", true).put("pad", 2.0).put("radius", 8.0).put("fill", rgba(accent, 0.18)).put("border", 0.5).put("borderColor", rgba(accent, 0.35))
+                .put("children", arr(text(s["onServerBadge"].orEmpty().uppercase(), 5.5, 900, rgba(accent, 1.0), 7.5, spacing = 0.04))))
+            widths.put(48.0)
+        }
+        val inner = JSONObject().put("type", "row").put("widths", widths).put("gap", 8.0).put("vcenter", true).put("children", kids)
+        return JSONObject().put("type", "box").put("pad", 4.5).put("radius", 8.5).put("minH", 31.0)
+            .put("fill", if (c.onServer) rgba(accent, 0.10) else "#08FFFFFF").put("border", 0.5).put("borderColor", if (c.onServer) rgba(accent, 0.22) else "#0FFFFFFF")
+            .put("children", arr(inner)).apply { if (c.ratingKey.isNotEmpty()) put("key", "credit~" + c.ratingKey) }
     }
 
     companion object {
         const val BIO_PREVIEW_CHARS = 420
+
+        /** Layout units per web rem on the TV (measured on the emulator against the web page: 9, not the 10 of the library grid). */
+        const val REM = 0.9
     }
 }

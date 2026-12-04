@@ -82,10 +82,12 @@ class PersonScreenTest {
         val fil = JSONArray().put(JSONObject().put("id", "1").put("title", "A").put("year", "1994").put("mediaType", "movie").put("onServer", true).put("ratingKey", "77"))
         val page = p.page("Name", profile, emptyList(), (0 until fil.length()).map { fil.getJSONObject(it) }, s, "en", false, false)
         val blocks = page.getJSONArray("blocks")
-        assertEquals("ACTING", blocks.getJSONObject(0).getString("text"))
-        assertEquals("Name", blocks.getJSONObject(1).getString("text"))
+        val hero = blocks.getJSONObject(0)
+        assertEquals("image", hero.getString("type"))
+        assertTrue(page.toString().contains("\"text\":\"ACTING\"") && page.toString().contains("\"text\":\"Name\""))
+        assertTrue(hero.getBoolean("circle"))
         assertTrue(page.toString().contains("\"key\":\"credit~77\""))
         assertTrue(page.toString().contains("person-bio-more"))
-        assertEquals(67.5, page.getDouble("padL"), 0.0)
+        assertEquals(61.0, page.getDouble("padL"), 0.0)
     }
 }

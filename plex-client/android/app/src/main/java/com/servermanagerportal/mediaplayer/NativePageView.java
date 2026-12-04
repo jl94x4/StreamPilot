@@ -67,6 +67,15 @@ final class NativePageView extends FrameLayout {
         String[] displays = new String[0];
         float[] values = new float[0];
         float rowH = 12f;
+        // image / layout extras
+        String url = "";
+        float iw, ih;
+        boolean circle, hug, fixed, vcenter;
+        int align; // 0 start, 1 center, 2 end
+        float[] widths = new float[0];
+        float colW, minH, maxW, ring, up;
+        float scrollX;
+        Node owner; // the hscroll a card sits in
         List<Node> kids = new ArrayList<>();
         // layout result (page units, relative to the page origin)
         float x, y, w, height;
@@ -89,8 +98,14 @@ final class NativePageView extends FrameLayout {
     private boolean suppressed;
     private int accent = Color.rgb(247, 198, 0);
 
-    NativePageView(Context context, NativeEpisodeRail.Listener listener) {
+    private final NativeHomeImages images;
+    private final java.util.Map<String, android.graphics.Bitmap> bitmaps = new java.util.HashMap<>();
+    private String backdropUrl = "";
+    private float backdropH;
+
+    NativePageView(Context context, NativeHomeImages images, NativeEpisodeRail.Listener listener) {
         super(context);
+        this.images = images;
         this.listener = listener;
         setVisibility(GONE);
         setFocusable(false);
@@ -130,6 +145,25 @@ final class NativePageView extends FrameLayout {
         n.border = (float) o.optDouble("border", 0);
         n.borderColor = color(o.optString("borderColor"), 0);
         n.key = o.optString("key");
+        n.url = o.optString("url");
+        n.iw = (float) o.optDouble("iw", 0);
+        n.ih = (float) o.optDouble("ih", 0);
+        n.circle = o.optBoolean("circle", false);
+        n.hug = o.optBoolean("hug", false);
+        n.fixed = o.optBoolean("fixed", false);
+        n.vcenter = o.optBoolean("vcenter", false);
+        n.colW = (float) o.optDouble("colW", 0);
+        n.minH = (float) o.optDouble("minH", 0);
+        n.maxW = (float) o.optDouble("maxW", 0);
+        n.ring = (float) o.optDouble("ring", 0);
+        n.up = (float) o.optDouble("up", 0);
+        String al = o.optString("align");
+        n.align = "center".equals(al) ? 1 : "end".equals(al) ? 2 : 0;
+        JSONArray wd = o.optJSONArray("widths");
+        if (wd != null) {
+            n.widths = new float[wd.length()];
+            for (int i = 0; i < wd.length(); i++) n.widths[i] = (float) wd.optDouble(i, 0);
+        }
         n.h = (float) o.optDouble("h", 0);
         n.rowH = (float) o.optDouble("rowH", n.rowH);
         JSONArray rows = o.optJSONArray("rows");
@@ -171,6 +205,11 @@ final class NativePageView extends FrameLayout {
             JSONObject c = arr.optJSONObject(i);
             if (c != null) roots.add(parse(c));
         }
+        JSONObject bd = root.optJSONObject("backdrop");
+        backdropUrl = bd == null ? "" : bd.optString("url");
+        backdropH = bd == null ? 0f : (float) bd.optDouble("h", 200);
+        if (!backdropUrl.isEmpty()) want(backdropUrl, Math.round(vw), Math.round(backdropH));
+        for (Node r : roots) wantImages(r);
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         setVisibility(suppressed ? INVISIBLE : VISIBLE);
         laidOutW = -1;
@@ -179,6 +218,20 @@ final class NativePageView extends FrameLayout {
         if (!keep.isEmpty()) for (Node f : focusables) if (f.key.equals(keep)) focused = f;
         if (focused == null && !focusables.isEmpty()) focused = focusables.get(0);
         body.invalidate();
+    }
+
+    private void wantImages(Node n) {
+        if ("image".equals(n.type) && !n.url.isEmpty()) want(n.url, Math.round(Math.max(n.iw, 40f) * 2), Math.round(Math.max(n.ih, 40f) * 2));
+        for (Node c : n.kids) wantImages(c);
+    }
+
+    private void want(String url, int w, int h) {
+        if (images == null || bitmaps.containsKey(url)) return;
+        bitmaps.put(url, null);
+        images.get(url, w, h, bmp -> {
+            if (bmp != null) bitmaps.put(url, bmp);
+            body.invalidate();
+        });
     }
 
     void setSuppressed(boolean on) {
@@ -226,11 +279,19 @@ final class NativePageView extends FrameLayout {
         n.w = w;
         switch (n.type) {
             case "text": {
+                if (n.maxW > 0f && w > n.maxW) {
+                    n.x = x + (n.align == 1 ? (w - n.maxW) / 2f : 0f);
+                    w = n.maxW;
+                    n.w = w;
+                }
                 TextPaint p = paint(n);
                 int px = Math.max(1, Math.round(w * k));
                 StaticLayout.Builder b = StaticLayout.Builder.obtain(n.text, 0, n.text.length(), p, px)
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false);
-                if (n.line > 0f) b.setLineSpacing(0f, 1f);
+                    .setAlignment(n.align == 1 ? Layout.Alignment.ALIGN_CENTER : n.align == 2 ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL).setIncludePad(false);
+                if (n.line > 0f) {
+                    android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+                    b.setLineSpacing(n.line * k - (fm.descent - fm.ascent), 1f);
+                }
                 if (n.maxLines > 0) b.setMaxLines(n.maxLines).setEllipsize(TextUtils.TruncateAt.END);
                 n.layout = b.build();
                 float natural = n.layout.getHeight() / k;
@@ -241,21 +302,63 @@ final class NativePageView extends FrameLayout {
             case "spacer":
                 n.height = n.h;
                 break;
+            case "image":
+            case "icon": {
+                float iw = n.iw > 0f ? Math.min(n.iw, w) : w;
+                n.x = x + (n.align == 1 ? (w - iw) / 2f : n.align == 2 ? w - iw : 0f);
+                n.w = iw;
+                n.height = n.ih > 0f ? n.ih : iw;
+                break;
+            }
+            case "hscroll": {
+                float g = n.gap >= 0f ? n.gap : gap;
+                float cx = 0f, mh = 0f;
+                for (Node c : n.kids) {
+                    c.owner = n;
+                    markOwner(c, n);
+                    mh = Math.max(mh, measure(c, x + cx, y, n.colW));
+                    cx += n.colW + g;
+                }
+                n.height = mh;
+                n.h = Math.max(0f, cx - g); // content width
+                break;
+            }
             case "bars":
                 n.height = n.labels.length * n.rowH;
                 break;
             case "row": {
                 float g = n.gap >= 0f ? n.gap : gap;
-                int cols = Math.max(1, Math.min(n.cols, Math.max(1, n.kids.size())));
+                int cols = n.widths.length > 0 ? n.widths.length : n.fixed ? n.cols : Math.max(1, Math.min(n.cols, Math.max(1, n.kids.size())));
                 float cw = (w - (cols - 1) * g) / cols;
+                float[] cwA = new float[cols], cxA = new float[cols];
+                float fixedSum = 0f;
+                int flex = 0;
+                for (int c = 0; c < cols; c++) {
+                    if (n.widths.length > 0 && n.widths[c] > 0f) fixedSum += n.widths[c];
+                    else if (n.widths.length > 0) flex++;
+                }
+                float flexW = flex > 0 ? Math.max(0f, (w - (cols - 1) * g - fixedSum) / flex) : 0f;
+                float acc = 0f;
+                for (int c = 0; c < cols; c++) {
+                    cwA[c] = n.widths.length > 0 ? (n.widths[c] > 0f ? n.widths[c] : flexW) : cw;
+                    cxA[c] = acc;
+                    acc += cwA[c] + g;
+                }
                 float cy = 0f;
                 for (int i = 0; i < n.kids.size(); i += cols) {
                     float rowH = 0f;
                     for (int c = 0; c < cols && i + c < n.kids.size(); c++) {
-                        rowH = Math.max(rowH, measure(n.kids.get(i + c), x + c * (cw + g), y + cy, cw));
+                        rowH = Math.max(rowH, measure(n.kids.get(i + c), x + cxA[c], y + cy, cwA[c]));
                     }
-                    // equal-height cards in a row
-                    for (int c = 0; c < cols && i + c < n.kids.size(); c++) n.kids.get(i + c).height = rowH;
+                    if (n.vcenter) {
+                        for (int c = 0; c < cols && i + c < n.kids.size(); c++) {
+                            Node kid = n.kids.get(i + c);
+                            shiftY(kid, (rowH - kid.height) / 2f);
+                        }
+                    } else {
+                        // equal-height cards in a row
+                        for (int c = 0; c < cols && i + c < n.kids.size(); c++) n.kids.get(i + c).height = rowH;
+                    }
                     cy += rowH + (i + cols < n.kids.size() ? g : 0f);
                 }
                 n.height = cy;
@@ -264,18 +367,35 @@ final class NativePageView extends FrameLayout {
             default: { // stack, box
                 boolean box = "box".equals(n.type);
                 float pad = box ? n.pad : 0f;
+                if (box && n.hug && !n.kids.isEmpty() && "text".equals(n.kids.get(0).type)) {
+                    Node t = n.kids.get(0);
+                    float tw = android.text.Layout.getDesiredWidth(t.text, paint(t)) / k;
+                    float full = w;
+                    n.w = w = Math.min(w, tw + 2 * pad + 1f);
+                    if (n.align == 1) x = n.x = x + (full - w) / 2f;
+                }
                 float g = n.gap >= 0f ? n.gap : gap;
                 float cy = pad;
                 for (int i = 0; i < n.kids.size(); i++) {
                     Node c = n.kids.get(i);
-                    if (i > 0) cy += c.top >= 0f ? c.top : g;
+                    if (i > 0) cy += (c.top >= 0f ? c.top : g) - c.up;
                     cy += measure(c, x + pad, y + cy, w - 2 * pad);
                 }
-                n.height = cy + pad;
+                n.height = Math.max(cy + pad, n.minH);
                 break;
             }
         }
         return n.height;
+    }
+
+    private static void shiftY(Node n, float dy) {
+        n.y += dy;
+        for (Node c : n.kids) shiftY(c, dy);
+    }
+
+    private static void markOwner(Node n, Node owner) {
+        n.owner = owner;
+        for (Node c : n.kids) markOwner(c, owner);
     }
 
     private void collect(Node n) {
@@ -290,7 +410,7 @@ final class NativePageView extends FrameLayout {
         float cy = padT;
         for (int i = 0; i < roots.size(); i++) {
             Node n = roots.get(i);
-            if (i > 0) cy += n.top >= 0f ? n.top : gap;
+            if (i > 0) cy += (n.top >= 0f ? n.top : gap) - n.up;
             cy += measure(n, padL, cy, vw - padL - padR);
         }
         contentH = cy + bottomPad;
@@ -338,7 +458,17 @@ final class NativePageView extends FrameLayout {
         scrollAnim.start();
     }
 
+    private static float sx(Node n) {
+        return n.owner == null ? 0f : n.owner.scrollX;
+    }
+
     private void reveal(Node n) {
+        if (n.owner != null) {
+            Node o = n.owner;
+            float left = n.x - (o.x), right = left + n.w, view = o.w;
+            if (left - o.scrollX < 0f) o.scrollX = Math.max(0f, left - 8f);
+            else if (right - o.scrollX > view) o.scrollX = Math.min(Math.max(0f, o.h - view), right - view + 8f);
+        }
         float top = n.y * k, bottom = (n.y + n.height) * k, margin = 24f * k;
         if (top - margin < scrollY) scrollTo(top - margin - padT * k, true);
         else if (bottom + margin > scrollY + getHeight()) scrollTo(bottom + margin - getHeight(), true);
@@ -346,17 +476,17 @@ final class NativePageView extends FrameLayout {
 
     /** The nearest focusable card in a direction (a card whose centre lies on that side, ranked by distance with a penalty off-axis). */
     private Node neighbour(Node from, int dx, int dy) {
-        float fx = from.x + from.w / 2f, fy = from.y + from.height / 2f;
+        float fx = from.x - sx(from) + from.w / 2f, fy = from.y + from.height / 2f;
         Node best = null;
         float bestScore = Float.MAX_VALUE;
         for (Node c : focusables) {
             if (c == from) continue;
-            float cx = c.x + c.w / 2f, cy = c.y + c.height / 2f;
+            float cx = c.x - sx(c) + c.w / 2f, cy = c.y + c.height / 2f;
             float along = dx != 0 ? (cx - fx) * dx : (cy - fy) * dy;
             float across = dx != 0 ? Math.abs(cy - fy) : Math.abs(cx - fx);
             if (along <= 1f) continue;
             // a card that overlaps the source's span on the other axis is a straight neighbour
-            boolean overlap = dx != 0 ? (c.y < from.y + from.height && c.y + c.height > from.y) : (c.x < from.x + from.w && c.x + c.w > from.x);
+            boolean overlap = dx != 0 ? (c.y < from.y + from.height && c.y + c.height > from.y) : (c.x - sx(c) < from.x - sx(from) + from.w && c.x - sx(c) + c.w > from.x - sx(from));
             float score = along + across * (overlap ? 0.5f : 3f);
             if (score < bestScore) {
                 bestScore = score;
@@ -427,6 +557,7 @@ final class NativePageView extends FrameLayout {
         protected void onDraw(Canvas canvas) {
             canvas.save();
             canvas.translate(0f, -scrollY);
+            drawBackdrop(canvas);
             for (Node n : roots) draw(canvas, n);
             canvas.restore();
         }
@@ -445,6 +576,20 @@ final class NativePageView extends FrameLayout {
                 case "bars":
                     drawBars(canvas, n);
                     return;
+                case "image":
+                    drawImage(canvas, n);
+                    return;
+                case "icon":
+                    drawIcon(canvas, n);
+                    return;
+                case "hscroll": {
+                    canvas.save();
+                    canvas.clipRect(n.x * k - 4f * k, n.y * k - 4f * k, (n.x + n.w) * k + 4f * k, (n.y + n.height) * k + 4f * k);
+                    canvas.translate(-n.scrollX * k, 0f);
+                    for (Node c : n.kids) draw(canvas, c);
+                    canvas.restore();
+                    return;
+                }
                 case "box": {
                     rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
                     float r = n.radius * k;
@@ -475,6 +620,108 @@ final class NativePageView extends FrameLayout {
                 rect.inset(-1.5f * k, -1.5f * k);
                 canvas.drawRoundRect(rect, r + 1.5f * k, r + 1.5f * k, fillP);
             }
+        }
+
+        private void drawBackdrop(Canvas canvas) {
+            android.graphics.Bitmap bmp = backdropUrl.isEmpty() ? null : bitmaps.get(backdropUrl);
+            if (bmp == null) return;
+            float w = vw * k, h = backdropH * k;
+            int layer = canvas.saveLayer(0f, 0f, w, h, null);
+            float sc = Math.max(w / bmp.getWidth(), h / bmp.getHeight());
+            float dw = bmp.getWidth() * sc, dh = bmp.getHeight() * sc;
+            fillP.setStyle(Paint.Style.FILL);
+            fillP.setAlpha(56);
+            canvas.drawBitmap(bmp, null, new RectF((w - dw) / 2f, 0f, (w + dw) / 2f, dh), fillP);
+            fillP.setAlpha(255);
+            Paint fade = new Paint();
+            fade.setShader(new android.graphics.LinearGradient(0f, 0f, 0f, h, new int[]{Color.BLACK, Color.BLACK, Color.TRANSPARENT}, new float[]{0f, 0.35f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+            fade.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+            canvas.drawRect(0f, 0f, w, h, fade);
+            canvas.restoreToCount(layer);
+        }
+
+        private void drawImage(Canvas canvas, Node n) {
+            rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
+            float r = n.circle ? Math.min(rect.width(), rect.height()) / 2f : n.radius * k;
+            fillP.setStyle(Paint.Style.FILL);
+            if (n.ring > 0f) {
+                fillP.setColor(Color.WHITE);
+                canvas.drawRoundRect(rect, r, r, fillP);
+                rect.inset(n.ring * k, n.ring * k);
+                r = Math.max(0f, r - n.ring * k);
+            }
+            fillP.setColor(n.text.isEmpty() ? Color.argb(20, 255, 255, 255) : Color.rgb(38, 42, 50));
+            canvas.drawRoundRect(rect, r, r, fillP);
+            android.graphics.Bitmap bmp = n.url.isEmpty() ? null : bitmaps.get(n.url);
+            if (bmp == null) {
+                if (!n.text.isEmpty()) {
+                    TextPaint tp = paint(copyOf(n, n.size, 900, Color.argb(178, 255, 255, 255)));
+                    float tw = tp.measureText(n.text);
+                    canvas.drawText(n.text, rect.centerX() - tw / 2f, rect.centerY() + n.size * k * 0.35f, tp);
+                }
+                return;
+            }
+            int save = canvas.save();
+            android.graphics.Path clip = new android.graphics.Path();
+            clip.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW);
+            canvas.clipPath(clip);
+            float sc = Math.max(rect.width() / bmp.getWidth(), rect.height() / bmp.getHeight());
+            float dw = bmp.getWidth() * sc, dh = bmp.getHeight() * sc;
+            Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            canvas.drawBitmap(bmp, null, new RectF(rect.centerX() - dw / 2f, rect.centerY() - dh / 2f, rect.centerX() + dw / 2f, rect.centerY() + dh / 2f), bp);
+            canvas.restoreToCount(save);
+        }
+
+        /** icon: {url: "film" | "tv"} drawn as outlines in the node's colour. */
+        private void drawIcon(Canvas canvas, Node n) {
+            float s = Math.min(n.w, n.height) * k;
+            float x = n.x * k, y = n.y * k;
+            fillP.setStyle(Paint.Style.STROKE);
+            fillP.setStrokeWidth(Math.max(1f, s * 0.09f));
+            fillP.setColor(n.color);
+            fillP.setStrokeCap(Paint.Cap.ROUND);
+            if ("play".equals(n.url)) {
+                fillP.setStyle(Paint.Style.FILL);
+                android.graphics.Path tri = new android.graphics.Path();
+                tri.moveTo(x + s * 0.15f, y + s * 0.1f);
+                tri.lineTo(x + s * 0.9f, y + s * 0.5f);
+                tri.lineTo(x + s * 0.15f, y + s * 0.9f);
+                tri.close();
+                canvas.drawPath(tri, fillP);
+            } else if ("calendar".equals(n.url)) {
+                rect.set(x + s * 0.08f, y + s * 0.18f, x + s * 0.92f, y + s * 0.92f);
+                canvas.drawRoundRect(rect, s * 0.12f, s * 0.12f, fillP);
+                canvas.drawLine(x + s * 0.08f, y + s * 0.42f, x + s * 0.92f, y + s * 0.42f, fillP);
+                canvas.drawLine(x + s * 0.3f, y + s * 0.04f, x + s * 0.3f, y + s * 0.28f, fillP);
+                canvas.drawLine(x + s * 0.7f, y + s * 0.04f, x + s * 0.7f, y + s * 0.28f, fillP);
+            } else if ("pin".equals(n.url)) {
+                canvas.drawCircle(x + s * 0.5f, y + s * 0.4f, s * 0.34f, fillP);
+                canvas.drawCircle(x + s * 0.5f, y + s * 0.4f, s * 0.1f, fillP);
+                canvas.drawLine(x + s * 0.5f, y + s * 0.74f, x + s * 0.5f, y + s * 0.95f, fillP);
+            } else if ("clap".equals(n.url)) {
+                rect.set(x + s * 0.06f, y + s * 0.42f, x + s * 0.94f, y + s * 0.94f);
+                canvas.drawRoundRect(rect, s * 0.1f, s * 0.1f, fillP);
+                canvas.drawLine(x + s * 0.06f, y + s * 0.42f, x + s * 0.2f, y + s * 0.1f, fillP);
+                canvas.drawLine(x + s * 0.2f, y + s * 0.1f, x + s * 0.9f, y + s * 0.2f, fillP);
+                canvas.drawLine(x + s * 0.5f, y + s * 0.15f, x + s * 0.4f, y + s * 0.42f, fillP);
+            } else if ("cake".equals(n.url)) {
+                rect.set(x + s * 0.08f, y + s * 0.5f, x + s * 0.92f, y + s * 0.94f);
+                canvas.drawRoundRect(rect, s * 0.1f, s * 0.1f, fillP);
+                canvas.drawLine(x + s * 0.5f, y + s * 0.5f, x + s * 0.5f, y + s * 0.28f, fillP);
+                canvas.drawCircle(x + s * 0.5f, y + s * 0.16f, s * 0.07f, fillP);
+            } else if ("tv".equals(n.url)) {
+                rect.set(x, y + s * 0.22f, x + s, y + s * 0.92f);
+                canvas.drawRoundRect(rect, s * 0.12f, s * 0.12f, fillP);
+                canvas.drawLine(x + s * 0.3f, y + s * 0.04f, x + s * 0.5f, y + s * 0.22f, fillP);
+                canvas.drawLine(x + s * 0.7f, y + s * 0.04f, x + s * 0.5f, y + s * 0.22f, fillP);
+            } else {
+                rect.set(x + s * 0.06f, y + s * 0.06f, x + s * 0.94f, y + s * 0.94f);
+                canvas.drawRoundRect(rect, s * 0.12f, s * 0.12f, fillP);
+                canvas.drawLine(x + s * 0.3f, y + s * 0.06f, x + s * 0.3f, y + s * 0.94f, fillP);
+                canvas.drawLine(x + s * 0.7f, y + s * 0.06f, x + s * 0.7f, y + s * 0.94f, fillP);
+                canvas.drawLine(x + s * 0.06f, y + s * 0.5f, x + s * 0.94f, y + s * 0.5f, fillP);
+            }
+            fillP.setStrokeCap(Paint.Cap.BUTT);
         }
 
         private void drawBars(Canvas canvas, Node n) {

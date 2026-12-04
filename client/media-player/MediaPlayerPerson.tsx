@@ -22,7 +22,7 @@ import { PlayerBackdropImage } from './PlayerBackdropImage';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerRail } from './PlayerRail';
 import { NativeDetailRail, type DetailRailItem } from './NativeDetailRail';
-import { nativeCardImage } from './nativeHomePayload';
+import { nativeAbsoluteUrl, nativeCardImage } from './nativeHomePayload';
 import { readPerfFlags } from './PlayerPerfOverlay';
 import { isNativeHomeSupported, nativePageHide, nativePageSet, nativeHomeReleaseFocus, onNativeHomeEvent } from '../plex-client/nativeHome';
 import { loadKotlinPersonPage, nativeScreenOn } from '../plex-client/nativePlexClient';
@@ -164,49 +164,6 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
         return () => { cancelled = true; };
     }, [actorId, name, t, thumb, attempt]);
 
-    // Native page (TV, smpNativeScreens=person): Kotlin derives the page, the shared native page container draws it.
-    const nativePage = isTvShell && isNativeHomeSupported() && nativeScreenOn('person');
-    const [nativeShown, setNativeShown] = useState(false);
-    useEffect(() => {
-        if (!nativePage || loading || error) { setNativeShown(false); return undefined; }
-        let cancelled = false;
-        const keys = ['more', 'showLess', 'noBiography', 'fullFilmography', 'filmographyCount', 'knownForOnServer', 'careerLabel', 'careerSpan', 'careerYears',
-            'busiestDecade', 'decadeLabel', 'creditsLabel', 'creditsSplit', 'nextBirthday', 'inDays', 'today', 'yearsOld', 'bornLabel', 'diedLabel', 'aged',
-            'birthplaceLabel', 'deathplaceLabel', 'movieType', 'showType', 'onServerBadge'];
-        const strings: Record<string, string> = {};
-        keys.forEach((k) => { strings[k] = t(`person.${k}`, { count: '{count}', from: '{from}', to: '{to}', decade: '{decade}', movies: '{movies}', shows: '{shows}', name: '{name}' }); });
-        strings.showLess = t('common.showLess');
-        void loadKotlinPersonPage({ name: title, profile, items, filmography, strings, locale, bioExpanded, menuOpen: false }).then((json) => {
-            if (cancelled || !json) return;
-            nativePageSet(json);
-            setNativeShown(true);
-        });
-        return () => { cancelled = true; };
-    }, [nativePage, loading, error, title, profile, items, filmography, locale, bioExpanded, t]);
-    useEffect(() => () => { void nativePageHide(); }, []);
-    useEffect(() => {
-        if (!nativePage) return undefined;
-        const mineKey = (data: { key?: string }) => { const k = String(data.key || ''); return k.startsWith('page~') ? k.slice(5) : ''; };
-        const offOpen = onNativeHomeEvent('railOpen', (data) => {
-            const key = mineKey(data);
-            if (key === 'person-bio-more') { setBioExpanded((open) => !open); return; }
-            if (key.startsWith('credit~')) {
-                const ratingKey = key.slice(7);
-                const row = filmography.find((r) => r.ratingKey === ratingKey);
-                const match = items.find((item) => item.ratingKey === ratingKey);
-                onOpenItem(match || { ratingKey, title: row?.title || '', type: row?.mediaType === 'tv' ? 'show' : 'movie' } as PlayerItem);
-            }
-        });
-        const offHandoff = onNativeHomeEvent('railHandoff', (data) => {
-            if (!mineKey(data) || String(data.rowId || '') !== 'left') return;
-            void nativeHomeReleaseFocus().then(() => window.setTimeout(() => {
-                const init = { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37, bubbles: true, cancelable: true };
-                (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', init));
-            }, 60));
-        });
-        return () => { offOpen(); offHandoff(); };
-    }, [nativePage, filmography, items, onOpenItem]);
-
     useEffect(() => {
         prefetchPlayerImages(items.slice(0, 12).map((item) => playerCardImageUrl(item.thumb)), 12);
     }, [items]);
@@ -329,6 +286,65 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
     const bioShown = biography
         ? (bioExpanded && bioHasMore ? `${bioPreview}${bioRest ? `\n\n${bioRest}` : ''}` : bioPreview)
         : t('person.noBiography', { name: title });
+
+    // Native page (TV, smpNativeScreens=person): Kotlin derives the page, the shared native page container draws it.
+    const nativePage = isTvShell && isNativeHomeSupported() && nativeScreenOn('person');
+    const [nativeShown, setNativeShown] = useState(false);
+    useEffect(() => {
+        if (!nativePage || loading || error) { setNativeShown(false); return undefined; }
+        let cancelled = false;
+        const keys = ['more', 'showLess', 'noBiography', 'fullFilmography', 'filmographyCount', 'knownForOnServer', 'careerLabel', 'careerSpan', 'careerYears',
+            'busiestDecade', 'decadeLabel', 'creditsLabel', 'creditsSplit', 'nextBirthday', 'inDays', 'today', 'yearsOld', 'bornLabel', 'diedLabel', 'aged',
+            'birthplaceLabel', 'deathplaceLabel', 'movieType', 'showType', 'onServerBadge', 'living', 'deceased'];
+        const strings: Record<string, string> = {};
+        keys.forEach((k) => { strings[k] = t(`person.${k}`, { count: '{count}', from: '{from}', to: '{to}', decade: '{decade}', movies: '{movies}', shows: '{shows}', name: '{name}' }); });
+        strings.showLess = t('common.showLess');
+        const rootStyle = getComputedStyle(document.documentElement);
+        const extras = {
+            photo: photoUrl ? nativeAbsoluteUrl(photoUrl) : '',
+            initials: String(title || '').trim().split(/\s+/).filter(Boolean).map((part, index, parts) => (index === 0 || index === parts.length - 1 ? part.charAt(0).toUpperCase() : '')).join(''),
+            backdrop: backdropUrl && !backdropFailed ? nativeAbsoluteUrl(backdropUrl) : '',
+            accent: rootStyle.getPropertyValue('--tv-accent').trim() || '247 198 0',
+            railTitle: t('mediaPlayerPage.onThisServer'),
+            railCount: items.length ? t('person.creditCount', { count: items.length }) : '',
+            rail: items.map((row) => ({ key: row.ratingKey, img: nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 })) })),
+        };
+        void loadKotlinPersonPage({ name: title, profile, items, filmography, strings, locale, bioExpanded, menuOpen: false, extras }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json);
+            setNativeShown(true);
+        });
+        return () => { cancelled = true; };
+    }, [nativePage, loading, error, title, profile, items, filmography, locale, bioExpanded, t, photoUrl, backdropUrl, backdropFailed]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+    useEffect(() => {
+        if (!nativePage) return undefined;
+        const mineKey = (data: { key?: string }) => { const k = String(data.key || ''); return k.startsWith('page~') ? k.slice(5) : ''; };
+        const offOpen = onNativeHomeEvent('railOpen', (data) => {
+            const key = mineKey(data);
+            if (key === 'person-bio-more') { setBioExpanded((open) => !open); return; }
+            if (key.startsWith('rail~')) {
+                const ratingKey = key.slice(5);
+                const match = items.find((item) => item.ratingKey === ratingKey);
+                if (match) onOpenItem(match);
+                return;
+            }
+            if (key.startsWith('credit~')) {
+                const ratingKey = key.slice(7);
+                const row = filmography.find((r) => r.ratingKey === ratingKey);
+                const match = items.find((item) => item.ratingKey === ratingKey);
+                onOpenItem(match || { ratingKey, title: row?.title || '', type: row?.mediaType === 'tv' ? 'show' : 'movie' } as PlayerItem);
+            }
+        });
+        const offHandoff = onNativeHomeEvent('railHandoff', (data) => {
+            if (!mineKey(data) || String(data.rowId || '') !== 'left') return;
+            void nativeHomeReleaseFocus().then(() => window.setTimeout(() => {
+                const init = { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37, bubbles: true, cancelable: true };
+                (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', init));
+            }, 60));
+        });
+        return () => { offOpen(); offHandoff(); };
+    }, [nativePage, filmography, items, onOpenItem]);
 
     const knownForTitles = items.slice(0, 3).map((row) => row.title).filter(Boolean);
 
