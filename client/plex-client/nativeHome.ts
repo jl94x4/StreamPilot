@@ -52,6 +52,8 @@ type CapNativeHome = {
     setSettings: (opts: { data: string }) => Promise<void>;
     setSettingsRect: (opts: { x: number; y: number; w: number; h: number; vw: number }) => Promise<void>;
     hideSettings: () => Promise<void>;
+    setPage: (opts: { data: string }) => Promise<void>;
+    hidePage: () => Promise<void>;
     showToast: (opts: { text: string; kind?: string }) => Promise<void>;
     hideBootSplash: () => Promise<void>;
     setSearch: (opts: { data: string }) => Promise<void>;
@@ -426,6 +428,15 @@ export const nativeDetailActionsHide = (): void => {
 /** The Settings screen, drawn natively from a payload scraped off the web page. */
 export const nativeSettingsSet = (data: string): void => {
     void loadHolder().then(({ plugin }) => plugin?.setSettings({ data }).catch(logNativeError('settings')));
+};
+
+/** A page of the shared native page container (Person, Insights): the spec is described in NativePageView.java. */
+export const nativePageSet = (data: string): void => {
+    void loadHolder().then(({ plugin }) => plugin?.setPage({ data }).catch(logNativeError('page')));
+};
+
+export const nativePageHide = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.hidePage().catch(() => undefined));
 };
 
 /** A short Android toast: the native Settings screen covers the web page, so web toasts are not seen there. */

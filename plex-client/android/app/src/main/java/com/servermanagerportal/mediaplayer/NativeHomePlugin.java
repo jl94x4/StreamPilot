@@ -1209,6 +1209,59 @@ public class NativeHomePlugin extends Plugin {
         }
     }
 
+    private NativePageView pageView;
+
+    private NativePageView ensurePage(Activity activity) {
+        if (pageView != null) return pageView;
+        ensureView(activity);
+        pageView = new NativePageView(activity, railListener);
+        ViewGroup parent = activity.findViewById(android.R.id.content);
+        parent.addView(pageView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        pageView.setSuppressed(detailSuppressed);
+        return pageView;
+    }
+
+    /** {data: "<json>"}: a page of the shared native page container (see NativePageView for the spec). */
+    @PluginMethod
+    public void setPage(PluginCall call) {
+        final String json = call.getString("data", "");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                NativePageView v = ensurePage(activity);
+                v.setData(new org.json.JSONObject(json));
+                if (!v.hasFocusInside()) v.requestFocusInside();
+            } catch (Throwable err) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:setPage", err);
+                call.reject(err.getClass().getSimpleName() + ": " + err.getMessage());
+                return;
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hidePage(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && pageView != null) {
+            activity.runOnUiThread(() -> {
+                boolean had = pageView.hasFocusInside();
+                pageView.clear();
+                if (had) {
+                    WebView web = web();
+                    if (web != null) focusWebView(web);
+                }
+                call.resolve();
+            });
+        } else {
+            call.resolve();
+        }
+    }
+
     private NativeDetailsText detailsText;
 
     private NativeDetailsText ensureDetailsText(Activity activity) {

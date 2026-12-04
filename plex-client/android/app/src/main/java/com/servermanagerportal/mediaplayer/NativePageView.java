@@ -1,0 +1,513 @@
+package com.servermanagerportal.mediaplayer;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The shared native page: a vertically scrolling page described by a JSON spec (the Person and Insights screens are built on it,
+ * see "Shared native page container" in native-everything-plan.md). Kotlin says what is on the page; this lays it out and draws it.
+ *
+ * Spec, in layout units of a {@code vw}-wide screen (960 on a TV, like the grid): {@code {vw, padL, padT, padR, bottomPad, gap, blocks:[node]}}.
+ * Nodes (stacked top to bottom, {@code gap} between them unless a node has its own {@code top}):
+ * <ul>
+ * <li>{@code text}: {text, size, weight, color, line, spacing (em), maxLines, align, top}</li>
+ * <li>{@code stack}: {gap, children}: vertical</li>
+ * <li>{@code row}: {cols, gap, children}: equal columns, wrapping every {@code cols} children</li>
+ * <li>{@code box}: {key?, pad, radius, fill, border, borderColor, children}: a card; with a {@code key} it takes the D-pad focus and Enter opens it</li>
+ * <li>{@code bars}: {rows:[{label, display, value}], rowH, labelSize, color}: labelled horizontal bars</li>
+ * <li>{@code spacer}: {h}</li>
+ * </ul>
+ * Focus moves to the nearest focusable card in the pressed direction; the page scrolls to keep it in view.
+ */
+final class NativePageView extends FrameLayout {
+    static final String PREFIX = "page~";
+
+    private static final class Node {
+        String type = "";
+        float top = -1f;
+        // text
+        String text = "";
+        float size = 10f;
+        int weight = 400;
+        int color = Color.WHITE;
+        float line;
+        float spacing;
+        int maxLines;
+        // containers
+        float gap = -1f;
+        int cols = 1;
+        float pad;
+        float radius;
+        int fill;
+        float border;
+        int borderColor;
+        String key = "";
+        float h;
+        // bars
+        String[] labels = new String[0];
+        String[] displays = new String[0];
+        float[] values = new float[0];
+        float rowH = 12f;
+        List<Node> kids = new ArrayList<>();
+        // layout result (page units, relative to the page origin)
+        float x, y, w, height;
+        StaticLayout layout;
+    }
+
+    private final NativeEpisodeRail.Listener listener;
+    private final Body body;
+    private final List<Node> roots = new ArrayList<>();
+    private final List<Node> focusables = new ArrayList<>();
+    private float vw = 960f;
+    private float padL = 60f, padT = 12f, padR = 40f, bottomPad = 80f, gap = 12f;
+    private float k = 1f;
+    private float contentH;
+    private float scrollY;
+    private ValueAnimator scrollAnim;
+    private Node focused;
+    private String sig = "";
+    private int laidOutW = -1;
+    private boolean suppressed;
+    private int accent = Color.rgb(247, 198, 0);
+
+    NativePageView(Context context, NativeEpisodeRail.Listener listener) {
+        super(context);
+        this.listener = listener;
+        setVisibility(GONE);
+        setFocusable(false);
+        setClipChildren(true);
+        setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+        body = new Body(context);
+        addView(body, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    // ----- spec -----------------------------------------------------------------------
+
+    private static int color(String s, int fallback) {
+        if (s == null || s.isEmpty()) return fallback;
+        try {
+            return Color.parseColor(s);
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    private static Node parse(JSONObject o) {
+        Node n = new Node();
+        n.type = o.optString("type");
+        n.top = (float) o.optDouble("top", -1);
+        n.text = o.optString("text");
+        n.size = (float) o.optDouble("size", n.size);
+        n.weight = o.optInt("weight", n.weight);
+        n.color = color(o.optString("color"), Color.WHITE);
+        n.line = (float) o.optDouble("line", 0);
+        n.spacing = (float) o.optDouble("spacing", 0);
+        n.maxLines = o.optInt("maxLines", 0);
+        n.gap = (float) o.optDouble("gap", -1);
+        n.cols = Math.max(1, o.optInt("cols", 1));
+        n.pad = (float) o.optDouble("pad", 0);
+        n.radius = (float) o.optDouble("radius", 0);
+        n.fill = color(o.optString("fill"), 0);
+        n.border = (float) o.optDouble("border", 0);
+        n.borderColor = color(o.optString("borderColor"), 0);
+        n.key = o.optString("key");
+        n.h = (float) o.optDouble("h", 0);
+        n.rowH = (float) o.optDouble("rowH", n.rowH);
+        JSONArray rows = o.optJSONArray("rows");
+        if (rows != null) {
+            n.labels = new String[rows.length()];
+            n.displays = new String[rows.length()];
+            n.values = new float[rows.length()];
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject r = rows.optJSONObject(i);
+                n.labels[i] = r == null ? "" : r.optString("label");
+                n.displays[i] = r == null ? "" : r.optString("display");
+                n.values[i] = r == null ? 0f : (float) r.optDouble("value", 0);
+            }
+        }
+        JSONArray kids = o.optJSONArray("children");
+        if (kids != null) for (int i = 0; i < kids.length(); i++) {
+            JSONObject c = kids.optJSONObject(i);
+            if (c != null) n.kids.add(parse(c));
+        }
+        return n;
+    }
+
+    void setData(JSONObject root) {
+        String next = root.toString();
+        if (next.equals(sig)) return;
+        sig = next;
+        vw = (float) root.optDouble("vw", 960);
+        padL = (float) root.optDouble("padL", 60);
+        padT = (float) root.optDouble("padT", 12);
+        padR = (float) root.optDouble("padR", 40);
+        bottomPad = (float) root.optDouble("bottomPad", 80);
+        gap = (float) root.optDouble("gap", 12);
+        String rgb = root.optString("accent", "");
+        if (!rgb.isEmpty()) accent = color(rgb, accent);
+        String keep = focused == null ? "" : focused.key;
+        roots.clear();
+        JSONArray arr = root.optJSONArray("blocks");
+        if (arr != null) for (int i = 0; i < arr.length(); i++) {
+            JSONObject c = arr.optJSONObject(i);
+            if (c != null) roots.add(parse(c));
+        }
+        setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
+        setVisibility(suppressed ? INVISIBLE : VISIBLE);
+        laidOutW = -1;
+        relayout();
+        focused = null;
+        if (!keep.isEmpty()) for (Node f : focusables) if (f.key.equals(keep)) focused = f;
+        if (focused == null && !focusables.isEmpty()) focused = focusables.get(0);
+        body.invalidate();
+    }
+
+    void setSuppressed(boolean on) {
+        suppressed = on;
+        setAlpha(on ? 0f : 1f);
+    }
+
+    void clear() {
+        roots.clear();
+        focusables.clear();
+        focused = null;
+        sig = "";
+        scrollY = 0;
+        laidOutW = -1;
+        setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+        setVisibility(GONE);
+    }
+
+    boolean hasFocusInside() {
+        return getVisibility() == VISIBLE && body.isFocused();
+    }
+
+    void requestFocusInside() {
+        if (!body.requestFocus()) {
+            android.util.Log.w("SPPage", "focus refused, retrying after layout");
+            body.post(() -> { if (!body.requestFocus()) android.util.Log.w("SPPage", "focus refused twice"); });
+        }
+    }
+
+    // ----- layout ---------------------------------------------------------------------
+
+    private TextPaint paint(Node n) {
+        TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(NativeHomeView.font(getContext(), n.weight));
+        p.setTextSize(n.size * k);
+        p.setColor(n.color);
+        if (n.spacing != 0f) p.setLetterSpacing(n.spacing);
+        return p;
+    }
+
+    /** Height of a node laid out at width {@code w} (page units); also fixes the children's places. */
+    private float measure(Node n, float x, float y, float w) {
+        n.x = x;
+        n.y = y;
+        n.w = w;
+        switch (n.type) {
+            case "text": {
+                TextPaint p = paint(n);
+                int px = Math.max(1, Math.round(w * k));
+                StaticLayout.Builder b = StaticLayout.Builder.obtain(n.text, 0, n.text.length(), p, px)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false);
+                if (n.line > 0f) b.setLineSpacing(0f, 1f);
+                if (n.maxLines > 0) b.setMaxLines(n.maxLines).setEllipsize(TextUtils.TruncateAt.END);
+                n.layout = b.build();
+                float natural = n.layout.getHeight() / k;
+                float lines = n.layout.getLineCount();
+                n.height = n.line > 0f ? lines * n.line : natural;
+                break;
+            }
+            case "spacer":
+                n.height = n.h;
+                break;
+            case "bars":
+                n.height = n.labels.length * n.rowH;
+                break;
+            case "row": {
+                float g = n.gap >= 0f ? n.gap : gap;
+                int cols = Math.max(1, Math.min(n.cols, Math.max(1, n.kids.size())));
+                float cw = (w - (cols - 1) * g) / cols;
+                float cy = 0f;
+                for (int i = 0; i < n.kids.size(); i += cols) {
+                    float rowH = 0f;
+                    for (int c = 0; c < cols && i + c < n.kids.size(); c++) {
+                        rowH = Math.max(rowH, measure(n.kids.get(i + c), x + c * (cw + g), y + cy, cw));
+                    }
+                    // equal-height cards in a row
+                    for (int c = 0; c < cols && i + c < n.kids.size(); c++) n.kids.get(i + c).height = rowH;
+                    cy += rowH + (i + cols < n.kids.size() ? g : 0f);
+                }
+                n.height = cy;
+                break;
+            }
+            default: { // stack, box
+                boolean box = "box".equals(n.type);
+                float pad = box ? n.pad : 0f;
+                float g = n.gap >= 0f ? n.gap : gap;
+                float cy = pad;
+                for (int i = 0; i < n.kids.size(); i++) {
+                    Node c = n.kids.get(i);
+                    if (i > 0) cy += c.top >= 0f ? c.top : g;
+                    cy += measure(c, x + pad, y + cy, w - 2 * pad);
+                }
+                n.height = cy + pad;
+                break;
+            }
+        }
+        return n.height;
+    }
+
+    private void collect(Node n) {
+        if (!n.key.isEmpty() && "box".equals(n.type)) focusables.add(n);
+        for (Node c : n.kids) collect(c);
+    }
+
+    private void relayout() {
+        int w = getWidth();
+        if (w <= 0) return;
+        k = w / vw;
+        float cy = padT;
+        for (int i = 0; i < roots.size(); i++) {
+            Node n = roots.get(i);
+            if (i > 0) cy += n.top >= 0f ? n.top : gap;
+            cy += measure(n, padL, cy, vw - padL - padR);
+        }
+        contentH = cy + bottomPad;
+        focusables.clear();
+        for (Node n : roots) collect(n);
+        laidOutW = w;
+        scrollY = Math.min(scrollY, maxScroll());
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (getWidth() > 0 && getWidth() != laidOutW && !roots.isEmpty()) {
+            Node keep = focused;
+            String key = keep == null ? "" : keep.key;
+            relayout();
+            focused = null;
+            for (Node f : focusables) if (f.key.equals(key)) focused = f;
+            body.invalidate();
+        }
+    }
+
+    // ----- keys and scrolling ---------------------------------------------------------
+
+    private float maxScroll() {
+        return Math.max(0f, contentH * k - getHeight());
+    }
+
+    private void scrollTo(float target, boolean animate) {
+        target = Math.max(0f, Math.min(maxScroll(), target));
+        if (scrollAnim != null) scrollAnim.cancel();
+        if (!animate) {
+            scrollY = target;
+            body.invalidate();
+            return;
+        }
+        scrollAnim = ValueAnimator.ofFloat(scrollY, target);
+        scrollAnim.setDuration(180);
+        scrollAnim.setInterpolator(new DecelerateInterpolator());
+        scrollAnim.addUpdateListener(a -> {
+            scrollY = (float) a.getAnimatedValue();
+            body.invalidate();
+        });
+        scrollAnim.start();
+    }
+
+    private void reveal(Node n) {
+        float top = n.y * k, bottom = (n.y + n.height) * k, margin = 24f * k;
+        if (top - margin < scrollY) scrollTo(top - margin - padT * k, true);
+        else if (bottom + margin > scrollY + getHeight()) scrollTo(bottom + margin - getHeight(), true);
+    }
+
+    /** The nearest focusable card in a direction (a card whose centre lies on that side, ranked by distance with a penalty off-axis). */
+    private Node neighbour(Node from, int dx, int dy) {
+        float fx = from.x + from.w / 2f, fy = from.y + from.height / 2f;
+        Node best = null;
+        float bestScore = Float.MAX_VALUE;
+        for (Node c : focusables) {
+            if (c == from) continue;
+            float cx = c.x + c.w / 2f, cy = c.y + c.height / 2f;
+            float along = dx != 0 ? (cx - fx) * dx : (cy - fy) * dy;
+            float across = dx != 0 ? Math.abs(cy - fy) : Math.abs(cx - fx);
+            if (along <= 1f) continue;
+            // a card that overlaps the source's span on the other axis is a straight neighbour
+            boolean overlap = dx != 0 ? (c.y < from.y + from.height && c.y + c.height > from.y) : (c.x < from.x + from.w && c.x + c.w > from.x);
+            float score = along + across * (overlap ? 0.5f : 3f);
+            if (score < bestScore) {
+                bestScore = score;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    private boolean onKey(int code, KeyEvent event) {
+        boolean left = code == KeyEvent.KEYCODE_DPAD_LEFT, right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
+        boolean up = code == KeyEvent.KEYCODE_DPAD_UP, down = code == KeyEvent.KEYCODE_DPAD_DOWN;
+        boolean enter = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (!(left || right || up || down || enter)) return false;
+        listener.onActivity();
+        if (enter) {
+            if (event.getAction() == KeyEvent.ACTION_UP && focused != null) listener.onOpen(PREFIX + focused.key);
+            return true;
+        }
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        if (focused == null) {
+            if (up || down) scrollTo(scrollY + (down ? 1 : -1) * getHeight() * 0.6f, true);
+            return true;
+        }
+        Node to = neighbour(focused, left ? -1 : right ? 1 : 0, up ? -1 : down ? 1 : 0);
+        if (to != null) {
+            focused = to;
+            reveal(to);
+            body.invalidate();
+        } else if (left) {
+            if (event.getRepeatCount() == 0) listener.onHandoff("left", PREFIX + focused.key);
+        } else if (up || down) {
+            // nothing focusable that way: let the page scroll (the page's title, text and charts sit between cards)
+            scrollTo(scrollY + (down ? 1 : -1) * getHeight() * 0.5f, true);
+        }
+        return true;
+    }
+
+    // ----- drawing --------------------------------------------------------------------
+
+    private final class Body extends View {
+        private final Paint fillP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+
+        Body(Context context) {
+            super(context);
+            setFocusable(true);
+            setFocusableInTouchMode(false);
+        }
+
+        @Override
+        public boolean onKeyDown(int keyCode, KeyEvent event) {
+            return NativePageView.this.onKey(keyCode, event) || super.onKeyDown(keyCode, event);
+        }
+
+        @Override
+        public boolean onKeyUp(int keyCode, KeyEvent event) {
+            return NativePageView.this.onKey(keyCode, event) || super.onKeyUp(keyCode, event);
+        }
+
+        @Override
+        protected void onFocusChanged(boolean gainFocus, int direction, android.graphics.Rect previouslyFocusedRect) {
+            super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            canvas.save();
+            canvas.translate(0f, -scrollY);
+            for (Node n : roots) draw(canvas, n);
+            canvas.restore();
+        }
+
+        private void draw(Canvas canvas, Node n) {
+            float top = n.y * k, bottom = (n.y + n.height) * k;
+            if (bottom < scrollY - 4f || top > scrollY + getHeight() + 4f) return;
+            switch (n.type) {
+                case "text":
+                    if (n.layout == null) return;
+                    canvas.save();
+                    canvas.translate(n.x * k, n.y * k);
+                    n.layout.draw(canvas);
+                    canvas.restore();
+                    return;
+                case "bars":
+                    drawBars(canvas, n);
+                    return;
+                case "box": {
+                    rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
+                    float r = n.radius * k;
+                    if (n.fill != 0) {
+                        fillP.setStyle(Paint.Style.FILL);
+                        fillP.setColor(n.fill);
+                        canvas.drawRoundRect(rect, r, r, fillP);
+                    }
+                    if (n.border > 0f && n.borderColor != 0) {
+                        fillP.setStyle(Paint.Style.STROKE);
+                        fillP.setStrokeWidth(Math.max(1f, n.border * k));
+                        fillP.setColor(n.borderColor);
+                        canvas.drawRoundRect(rect, r, r, fillP);
+                    }
+                    break;
+                }
+                default:
+                    break;
+            }
+            for (Node c : n.kids) draw(canvas, c);
+            if (n == focused && "box".equals(n.type) && isFocused()) {
+                int ring = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : Color.rgb(245, 245, 245);
+                fillP.setStyle(Paint.Style.STROKE);
+                fillP.setStrokeWidth(Math.max(2f, 1.5f * k));
+                fillP.setColor(ring);
+                float r = n.radius * k;
+                rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
+                rect.inset(-1.5f * k, -1.5f * k);
+                canvas.drawRoundRect(rect, r + 1.5f * k, r + 1.5f * k, fillP);
+            }
+        }
+
+        private void drawBars(Canvas canvas, Node n) {
+            TextPaint label = paint(copyOf(n, n.size > 0 ? n.size : 6.5f, 600, Color.WHITE));
+            TextPaint value = paint(copyOf(n, n.size > 0 ? n.size : 6.5f, 600, Color.argb(166, 255, 255, 255)));
+            float max = 0f;
+            for (float v : n.values) max = Math.max(max, v);
+            if (max <= 0f) max = 1f;
+            float labelW = n.w * 0.34f * k, valueW = n.w * 0.14f * k, trackX = n.x * k + labelW + 4f * k;
+            float trackW = n.w * k - labelW - valueW - 8f * k;
+            for (int i = 0; i < n.labels.length; i++) {
+                float top = (n.y + i * n.rowH) * k, mid = top + n.rowH * k / 2f;
+                Paint.FontMetrics fm = label.getFontMetrics();
+                float base = mid - (fm.ascent + fm.descent) / 2f;
+                canvas.drawText(TextUtils.ellipsize(n.labels[i], label, labelW, TextUtils.TruncateAt.END).toString(), n.x * k, base, label);
+                float bh = Math.max(2f, n.rowH * 0.28f * k);
+                fillP.setStyle(Paint.Style.FILL);
+                fillP.setColor(Color.argb(26, 255, 255, 255));
+                rect.set(trackX, mid - bh / 2f, trackX + trackW, mid + bh / 2f);
+                canvas.drawRoundRect(rect, bh / 2f, bh / 2f, fillP);
+                fillP.setColor(n.color == Color.WHITE ? accent : n.color);
+                rect.set(trackX, mid - bh / 2f, trackX + Math.max(bh, trackW * n.values[i] / max), mid + bh / 2f);
+                canvas.drawRoundRect(rect, bh / 2f, bh / 2f, fillP);
+                value.setTextAlign(Paint.Align.RIGHT);
+                canvas.drawText(n.displays[i], (n.x + n.w) * k, base, value);
+            }
+        }
+
+        private Node copyOf(Node n, float size, int weight, int color) {
+            Node c = new Node();
+            c.size = size;
+            c.weight = weight;
+            c.color = color;
+            return c;
+        }
+    }
+}
