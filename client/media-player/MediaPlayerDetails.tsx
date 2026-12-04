@@ -1278,6 +1278,7 @@ const DetailsNativePage: React.FC<{
             if (!hub.items.length) return;
             rails.push({
                 title: hub.title,
+                seasons: hub.identifier === 'seasons',
                 kind: 'poster',
                 cards: hub.items.map((row) => ({ key: String(row.ratingKey), img: nativeCardImage(row, '2/3'), title: row.title || '', sub: row.year ? String(row.year) : '', watched: row.watched === true })),
             });

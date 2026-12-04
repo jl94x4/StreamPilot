@@ -48,6 +48,8 @@ class ItemPage {
         val blocks = JSONArray()
         // hero: a gap so the identity sits low on the backdrop like the web page
         val tabs = list(extras.optJSONArray("tabs"))
+        // a show page keeps its description as narrow as the episode page's
+        val isShow = list(extras.optJSONArray("rails")).any { it.optBoolean("seasons") }
         // a movie / show page is laid out up from the web's button row: its top, and where the synopsis ends and how wide it runs
         val lay = extras.optJSONObject("layout")?.takeIf { tabs.isEmpty() && it.optDouble("rowTop", 0.0) > 0.0 }
         if (tabs.isNotEmpty()) {
@@ -93,7 +95,7 @@ class ItemPage {
         if (pillRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dpills").put("top", if (tabs.isNotEmpty()) 5.0 else 4.5).put("children", JSONArray().also { a ->
             pillRows.forEach { p -> a.put(JSONObject().put("type", "x").put("text", p.optString("s")).put("url", p.optString("k")).put("circle", p.optBoolean("f", true))) }
         }))
-        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 13.0 else 12.5, top = if (tabs.isNotEmpty()) 0.0 else if (extras.optString("tagline").isNotEmpty()) 15.25 else 12.5, maxLines = 3, shadow = true, maxW = extras.optJSONObject("layout")?.optDouble("synW", 0.0)?.takeIf { it > 100.0 } ?: if (tabs.isNotEmpty()) 355.0 else 499.0).put("fitLines", 3).apply { if (tabs.isEmpty()) extras.optJSONObject("layout")?.optDouble("synH", 0.0)?.takeIf { it > 44.5 }?.let { put("minH", 37.5 + (it - 44.37)) } }) }
+        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 13.0 else 12.5, top = if (tabs.isNotEmpty()) 0.0 else if (extras.optString("tagline").isNotEmpty()) 15.25 else 12.5, maxLines = if (isShow) 8 else 3, shadow = true, maxW = if (tabs.isNotEmpty() || isShow) 355.0 else (extras.optJSONObject("layout")?.optDouble("synW", 0.0)?.takeIf { it > 100.0 } ?: 499.0)).apply { if (tabs.isEmpty() && !isShow) put("fitLines", 3) }.apply { if (tabs.isEmpty() && !isShow) extras.optJSONObject("layout")?.optDouble("synH", 0.0)?.takeIf { it > 44.5 }?.let { put("minH", 37.5 + (it - 44.37)) } }) }
 
         val episodes = list(extras.optJSONArray("episodes"))
         val tech0 = extras.optJSONArray("tech")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
