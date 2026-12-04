@@ -60,6 +60,16 @@ class PlexRoutes(
         return PlexAuthService(store, transport, poster, select)
     }
 
+    /** `POST /servers` (which saved servers are on): the key changes come back in `_writes`, as for the sign-in writes. */
+    private fun serverSelection(body: JSONObject): JSONObject? {
+        val base = authStore ?: return null
+        val rec = Recording(base)
+        val result = ServerSelection(rec).save(body)
+        val out = JSONObject()
+        rec.writes.forEach { (k, v) -> out.put(k, v ?: JSONObject.NULL) }
+        return result.put("_writes", out)
+    }
+
     /** `session` / `home-profiles` read only (nothing recorded, no server search); the write routes answer with the key changes in `_writes`. */
     private fun auth(path: String, method: String, body: JSONObject, groups: Set<String>): JSONObject? {
         val base = authStore ?: return null
@@ -135,6 +145,7 @@ class PlexRoutes(
         val on = { g: String -> "all" in groups || g in groups }
         if (on("discovery") && method.equals("GET", true) && path.startsWith("/api/discovery/proxy/")) return discovery(path, rawQuery)
         if (path.startsWith("/api/auth/")) return auth(path, method, body, groups)
+        if (path == "/api/media-player/servers" && method.equals("POST", true) && "authwrites" in groups) return serverSelection(body)
         val prefix = "/api/media-player"
         if (!path.startsWith("$prefix/")) return null
         val rest = path.removePrefix(prefix)

@@ -114,5 +114,22 @@ class PlexRoutesTest {
         org.junit.Assert.assertTrue(out.getJSONObject("_writes").isNull("plexClient.sessionToken"))
     }
 
+    /** `POST /servers` is opt-in too, and reports the new server keys instead of storing them. */
+    @Test fun serverSelectionIsReportedNotStored() {
+        val list = """{"servers":[{"id":"a","name":"A","uri":"https://a","accessToken":"ta"},{"id":"b","name":"B","uri":"https://b","accessToken":"tb"}],"enabledIds":[]}"""
+        val mirrored = object : KeyValueStore { override fun get(key: String) = if (key == "plexClient.plexServers") list else null }
+        val f = Fixture("itm_movie")
+        val transport = PlexTransport { _, _, _ -> null }
+        val r = PlexRoutes(PlexClient(f.state, transport), f.state, transport, { _, _, _, _ -> }, { _, _, _, _, _ -> }, { _, _, _ -> null },
+            PlexRoutes.PlexTokens({ "T" }, { "T" }), authStore = mirrored)
+        val body = JSONObject("""{"enabledIds":["b","zzz"]}""")
+        assertNull("opt-in", r.handle("/api/media-player/servers", "POST", "", body, setOf("all")))
+        val out = r.handle("/api/media-player/servers", "POST", "", body, setOf("authwrites"))!!
+        val w = out.getJSONObject("_writes")
+        org.junit.Assert.assertTrue(w.getString("plexClient.plexServers").contains("\"enabledIds\":[\"b\"]"))
+        org.junit.Assert.assertTrue(w.getString("plexClient.plexServer").contains("\"id\":\"b\""))
+        org.junit.Assert.assertEquals(listOf(true, false), (0 until 2).map { out.getJSONArray("servers").getJSONObject(it).getBoolean("enabled") }.reversed())
+    }
+
     private var calls = 0
 }

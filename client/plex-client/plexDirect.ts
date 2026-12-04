@@ -3110,9 +3110,11 @@ const switchHomeProfile = async (userId: string, pin?: string) => {
 };
 
 /** Store the key changes a Kotlin sign-in call reported, the way the JS writers do (local copy first, then the native mirror). */
-const applyNativeAuthWrites = (writes: Record<string, string | null>) => {
-    resetServerDiscovery();
-    homeUsersCache = null;
+const applyNativeAuthWrites = (writes: Record<string, string | null>, { resetDiscovery = true } = {}) => {
+    if (resetDiscovery) {
+        resetServerDiscovery();
+        homeUsersCache = null;
+    }
     for (const [key, value] of Object.entries(writes)) {
         const text = value || '';
         if (key === STORAGE_PLEX_SERVER) continue; // follows the list below
@@ -6726,6 +6728,12 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             webCache: true,
         });
         if (kotlin.handled) {
+            // `authwrites` answers (saving which servers are on) carry the key changes for this side to store.
+            const { _writes: writes, ...answer } = kotlin.value as { _writes?: Record<string, string | null> } & Record<string, unknown>;
+            if (writes) {
+                applyNativeAuthWrites(writes, { resetDiscovery: false });
+                return answer;
+            }
             rememberKotlinOwners(kotlin.value, 0);
             return kotlin.value;
         }
