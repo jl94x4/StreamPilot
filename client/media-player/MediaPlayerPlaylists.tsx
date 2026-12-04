@@ -13,6 +13,7 @@ import { fetchMediaPlayerPlaylists } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
+import { usePhoneNativeList } from './usePhoneNativeList';
 import { loadKotlinWatchlistScreen, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { usePlayerSettings } from './usePlayerSettings';
 import type { PlayerItem, PlayerPlayOptions } from './types';
@@ -88,6 +89,9 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
         onRetry: load,
     });
 
+    // Phone: the native phone grid (beta setting); cards stay on the page for layout.
+    const phoneList = usePhoneNativeList({ tvShell, loading, error: Boolean(error), items, resetKey: 'playlists', onOpenItem, onPlay, onPlayNext, onToast, isAdmin, playlistsEnabled });
+
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
@@ -137,7 +141,7 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col gap-5 pb-8" data-tv-playlists={tvShell ? '1' : undefined} data-tv-grid-top={tvShell ? '1' : undefined} data-tv-browse-root={tvShell ? '1' : undefined}>
+        <div className="flex flex-col gap-5 pb-8" data-tv-playlists={tvShell ? '1' : undefined} data-tv-grid-top={tvShell ? '1' : undefined} data-tv-browse-root={tvShell ? '1' : undefined} data-tv-browse-layout={phoneList.phoneNative ? '1' : undefined}>
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     {!tvShell ? (
@@ -152,7 +156,7 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
                     ) : null}
                     <h1 className={discoveryTheme.heading} style={nativePanel ? { visibility: 'hidden' } : undefined}>{t('mediaPlayerPage.playlists')}</h1>
                 </div>
-                {!tvShell ? (
+                {!tvShell && !phoneList.phoneShown ? (
                     <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
                 ) : null}
             </div>
@@ -175,7 +179,7 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
                 <div
                     className={upgraderPosterGridClass(gridSize)}
                     style={upgraderPosterGridStyle(gridSize)}
-                    data-tv-browse-grid={tvShell ? '1' : undefined}
+                    data-tv-browse-grid={tvShell || phoneList.phoneNative ? '1' : undefined}
                     data-tv-row={tvShell ? '1' : undefined}
                     data-tv-rail={tvShell ? '1' : undefined}
                     data-tv-poster-grid={tvShell ? '1' : undefined}
@@ -194,6 +198,7 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
                             playlistsEnabled={playlistsEnabled}
                         />
                     ))}
+                    {phoneList.menu}
                 </div>
             )}
         </div>

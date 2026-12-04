@@ -19,6 +19,7 @@ import { classifyPlayerHomeHub, stabilizeContinueWatchingOrder } from './playerS
 import { heroRowCardItem, hideWatchedPlayerItems, newSeasonInfo, premiereLineText, withShowPoster } from './playerUtils';
 import { usePlayerSettings } from './usePlayerSettings';
 import { NATIVE_BROWSE_FOCUS_EVENT, useNativeBrowseGrid } from './useNativeBrowseGrid';
+import { usePhoneNativeList } from './usePhoneNativeList';
 import { nativeScreenOn } from '../plex-client/nativePlexClient';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 
@@ -281,6 +282,22 @@ export const MediaPlayerHub: React.FC<Props> = ({
         retryLabel: t('common.retry'),
         onRetry: retryHub,
     });
+    // Phone: the native phone grid (beta setting); the Heroes tiles stay on the page.
+    const phoneList = usePhoneNativeList({
+        tvShell: tvShell || heroGrid,
+        loading: loading && !shownItems.length,
+        error: Boolean(error) && !shownItems.length,
+        items: shownItems,
+        resetKey: `hub:${path}`,
+        onOpenItem,
+        onPlay,
+    });
+    useEffect(() => {
+        if (!phoneList.phoneNative) return undefined;
+        const more = () => loadMoreRef.current();
+        window.addEventListener('smp-browse-need-more', more);
+        return () => window.removeEventListener('smp-browse-need-more', more);
+    }, [phoneList.phoneNative]);
     // The native grid never scrolls the page, so the sentinel below never comes into view: near the end of what is loaded, ask for more.
     useEffect(() => {
         if (!nativeOn) return undefined;
@@ -322,7 +339,7 @@ export const MediaPlayerHub: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col gap-5 pb-8" data-tv-grid-top={tvShell ? '1' : undefined} data-tv-browse-root={tvShell ? '1' : undefined}>
+        <div className="flex flex-col gap-5 pb-8" data-tv-grid-top={tvShell ? '1' : undefined} data-tv-browse-root={tvShell ? '1' : undefined} data-tv-browse-layout={phoneList.phoneNative ? '1' : undefined}>
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     {!tvShell ? (
@@ -337,7 +354,7 @@ export const MediaPlayerHub: React.FC<Props> = ({
                     ) : null}
                     <h1 className={`${discoveryTheme.heading}${tvShell ? ' text-white' : ''}`} style={nativeOn && nativeDrawn ? { visibility: 'hidden' } : undefined}>{title}</h1>
                 </div>
-                {!tvShell ? (
+                {!tvShell && !phoneList.phoneShown ? (
                     <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
                 ) : null}
             </div>
@@ -361,7 +378,7 @@ export const MediaPlayerHub: React.FC<Props> = ({
                 <div
                     className={upgraderPosterGridClass(gridSize)}
                     style={gridStyle}
-                    data-tv-browse-grid={tvShell ? '1' : undefined}
+                    data-tv-browse-grid={tvShell || phoneList.phoneNative ? '1' : undefined}
                     data-tv-rail={tvShell ? '1' : undefined}
                     data-tv-poster-rail={tvShell ? '1' : undefined}
                 >
@@ -377,6 +394,7 @@ export const MediaPlayerHub: React.FC<Props> = ({
                             onToggleWatched={toggleWatched}
                         />
                     ))}
+                    {phoneList.menu}
                 </div>
             )}
             {hasMore || loadingMore ? (
