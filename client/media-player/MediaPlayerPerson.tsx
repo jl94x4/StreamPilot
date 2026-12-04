@@ -24,7 +24,8 @@ import { PlayerRail } from './PlayerRail';
 import { NativeDetailRail, type DetailRailItem } from './NativeDetailRail';
 import { nativeCardImage } from './nativeHomePayload';
 import { readPerfFlags } from './PlayerPerfOverlay';
-import { isNativeHomeSupported } from '../plex-client/nativeHome';
+import { isNativeHomeSupported, nativePageHide, nativePageSet, nativeHomeReleaseFocus, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { loadKotlinPersonPage, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { formatPersonDate, personAgeYears, splitBiography } from '../discovery/personCredits';
 import { safeImageSrc } from '../shared/safeUrl';
@@ -162,6 +163,49 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             });
         return () => { cancelled = true; };
     }, [actorId, name, t, thumb, attempt]);
+
+    // Native page (TV, smpNativeScreens=person): Kotlin derives the page, the shared native page container draws it.
+    const nativePage = isTvShell && isNativeHomeSupported() && nativeScreenOn('person');
+    const [nativeShown, setNativeShown] = useState(false);
+    useEffect(() => {
+        if (!nativePage || loading || error) { setNativeShown(false); return undefined; }
+        let cancelled = false;
+        const keys = ['more', 'showLess', 'noBiography', 'fullFilmography', 'filmographyCount', 'knownForOnServer', 'careerLabel', 'careerSpan', 'careerYears',
+            'busiestDecade', 'decadeLabel', 'creditsLabel', 'creditsSplit', 'nextBirthday', 'inDays', 'today', 'yearsOld', 'bornLabel', 'diedLabel', 'aged',
+            'birthplaceLabel', 'deathplaceLabel', 'movieType', 'showType', 'onServerBadge'];
+        const strings: Record<string, string> = {};
+        keys.forEach((k) => { strings[k] = t(`person.${k}`, { count: '{count}', from: '{from}', to: '{to}', decade: '{decade}', movies: '{movies}', shows: '{shows}', name: '{name}' }); });
+        strings.showLess = t('common.showLess');
+        void loadKotlinPersonPage({ name: title, profile, items, filmography, strings, locale, bioExpanded, menuOpen: false }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json);
+            setNativeShown(true);
+        });
+        return () => { cancelled = true; };
+    }, [nativePage, loading, error, title, profile, items, filmography, locale, bioExpanded, t]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+    useEffect(() => {
+        if (!nativePage) return undefined;
+        const mineKey = (data: { key?: string }) => { const k = String(data.key || ''); return k.startsWith('page~') ? k.slice(5) : ''; };
+        const offOpen = onNativeHomeEvent('railOpen', (data) => {
+            const key = mineKey(data);
+            if (key === 'person-bio-more') { setBioExpanded((open) => !open); return; }
+            if (key.startsWith('credit~')) {
+                const ratingKey = key.slice(7);
+                const row = filmography.find((r) => r.ratingKey === ratingKey);
+                const match = items.find((item) => item.ratingKey === ratingKey);
+                onOpenItem(match || { ratingKey, title: row?.title || '', type: row?.mediaType === 'tv' ? 'show' : 'movie' } as PlayerItem);
+            }
+        });
+        const offHandoff = onNativeHomeEvent('railHandoff', (data) => {
+            if (!mineKey(data) || String(data.rowId || '') !== 'left') return;
+            void nativeHomeReleaseFocus().then(() => window.setTimeout(() => {
+                const init = { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37, bubbles: true, cancelable: true };
+                (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', init));
+            }, 60));
+        });
+        return () => { offOpen(); offHandoff(); };
+    }, [nativePage, filmography, items, onOpenItem]);
 
     useEffect(() => {
         prefetchPlayerImages(items.slice(0, 12).map((item) => playerCardImageUrl(item.thumb)), 12);
@@ -321,7 +365,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
     }
 
     return (
-        <div className="player-person-page relative flex w-full max-w-none flex-col" data-tv-person="1" data-tv-page-top="1">
+        <div className="player-person-page relative flex w-full max-w-none flex-col" data-tv-person="1" data-tv-page-top="1" style={nativeShown ? { visibility: 'hidden' } : undefined}>
             {/* Ambient cinematic art — full bleed, dissolves into the page. */}
             <div className="player-person-ambient pointer-events-none absolute inset-x-0 top-0 overflow-hidden" aria-hidden>
                 {backdropUrl && !backdropFailed ? (

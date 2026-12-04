@@ -309,6 +309,7 @@ final class NativePageView extends FrameLayout {
             relayout();
             focused = null;
             for (Node f : focusables) if (f.key.equals(key)) focused = f;
+            if (focused == null && !focusables.isEmpty()) focused = focusables.get(0);
             body.invalidate();
         }
     }

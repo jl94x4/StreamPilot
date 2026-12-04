@@ -74,6 +74,29 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /**
+     * {name, profile?, items, filmography, strings, locale, bioExpanded?, menuOpen?} (JSON strings for the objects) -> {json}: the native Person
+     * page for the shared page container. Nothing is fetched: the page's own data goes in, the derivations (life facts, glance tiles,
+     * biography preview, decades) and the layout come out.
+     */
+    @PluginMethod
+    fun personPage(call: PluginCall) {
+        try {
+            fun list(key: String): List<org.json.JSONObject> {
+                val arr = org.json.JSONArray(call.getString(key) ?: "[]")
+                return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            }
+            val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
+            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            val profile = call.getString("profile")?.takeIf { it.isNotBlank() && it != "null" }?.let { org.json.JSONObject(it) }
+            val page = com.servermanagerportal.mediaplayer.data.PersonScreen().page(call.getString("name") ?: "", profile, list("items"), list("filmography"),
+                map, call.getString("locale") ?: "en", call.getBoolean("bioExpanded", false) == true, call.getBoolean("menuOpen", false) == true)
+            call.resolve(JSObject().put("json", page.toString()))
+        } catch (e: Exception) {
+            call.reject(e.message ?: "personPage failed")
+        }
+    }
+
     /** {menuOpen?: bool, title?: string, state?: 'loading' | 'empty' | 'failed', message?: string, retry?: string} -> {json: "{count, cards, layout, vw}"}: the native Watchlist screen's cards and layout, from Plex and the native settings only. */
     @PluginMethod
     fun watchlistCards(call: PluginCall) {

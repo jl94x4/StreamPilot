@@ -1,0 +1,91 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class PersonScreenTest {
+    private val p = PersonScreen { LocalDate.of(2026, 12, 4) }
+    private val s = mapOf("careerLabel" to "Career", "careerSpan" to "{from} – {to}", "careerYears" to "{count} years", "busiestDecade" to "Busiest decade",
+        "decadeLabel" to "{decade}s", "filmographyCount" to "{count} credits", "creditsLabel" to "Credits", "creditsSplit" to "{movies} films · {shows} shows",
+        "nextBirthday" to "Next birthday", "inDays" to "in {count} days", "today" to "Today", "yearsOld" to "{count} years old", "bornLabel" to "Born",
+        "diedLabel" to "Died", "aged" to "aged {count}", "birthplaceLabel" to "Birthplace", "noBiography" to "No bio for {name}.", "more" to "More",
+        "fullFilmography" to "Full filmography", "movieType" to "Film", "showType" to "Series", "onServerBadge" to "On server")
+
+    private fun credit(year: Int?, tv: Boolean = false) = PersonScreen.Credit("i$year$tv", "T", year, tv, "", false, "")
+
+    @Test fun ageCountsWholeYears() {
+        assertEquals(55, p.ageYears("1971-03-12"))
+        assertEquals(54, p.ageYears("1971-12-05"))
+        assertEquals(30, p.ageYears("1950-01-01", "1980-01-01"))
+        assertNull(p.ageYears("nope"))
+        assertNull(p.ageYears("2030-01-01"))
+    }
+
+    @Test fun nextBirthdayDays() {
+        assertEquals(0, p.daysUntilNextBirthday("1990-12-04"))
+        assertEquals(1, p.daysUntilNextBirthday("1990-12-05"))
+        assertEquals(98, p.daysUntilNextBirthday("1971-03-12"))
+    }
+
+    @Test fun biographyPreview() {
+        assertEquals(Triple("", "", false), p.bioPreview("  "))
+        assertEquals(Triple("a", "b\n\nc", true), p.bioPreview("a\n\nb\n\nc"))
+        assertEquals(Triple("short", "", false), p.bioPreview("short"))
+        val long = ("Sentence number one is here. ".repeat(30)).trim()
+        val (pre, rest, more) = p.bioPreview(long)
+        assertTrue(more && pre.length <= 420 && (pre + " " + rest).replace(Regex("\\s+"), " ") == long)
+    }
+
+    @Test fun glanceTilesFollowThePagesOrderAndCap() {
+        val rows = listOf(credit(1994), credit(1995), credit(2005, true), credit(2025))
+        val g = p.glance(rows, "1971-03-12", false, s)
+        assertEquals(listOf("Career", "Busiest decade", "Credits", "Next birthday"), g.map { it.label })
+        assertEquals("1994 – 2025", g[0].value); assertEquals("31 years", g[0].sub)
+        assertEquals("1990s", g[1].value); assertEquals("2 credits", g[1].sub)
+        assertEquals("4", g[2].value); assertEquals("3 films · 1 shows", g[2].sub)
+        assertEquals("in 98 days", g[3].value); assertEquals("56 years old", g[3].sub)
+    }
+
+    @Test fun oneDecadeHasNoBusiestTileAndTheDeceasedNoBirthday() {
+        val g = p.glance(listOf(credit(1991), credit(1999)), "1950-01-01", true, s)
+        assertEquals(listOf("Career", "Credits"), g.map { it.label })
+        assertEquals("", p.glance(listOf(credit(2001)), "", false, s)[0].sub)
+    }
+
+    @Test fun lifeFactsOnlyWhatTheProfileHas() {
+        val f = p.lifeFacts(JSONObject().put("birthday", "1950-01-01").put("deathday", "1980-06-01").put("placeOfBirth", "Rome"), "en-US", s)
+        assertEquals(listOf("Born", "Birthplace", "Died"), f.map { it.label })
+        assertEquals("Jan 1, 1950", f[0].value)
+        assertEquals("Jun 1, 1980 · aged 30", f[2].value)
+        assertEquals(emptyList<PersonScreen.Tile>(), p.lifeFacts(null, "en", s))
+    }
+
+    @Test fun decadesNewestFirstUndatedLast() {
+        val d = p.decades(listOf(credit(1994), credit(null), credit(2011), credit(1999)))
+        assertEquals(listOf("2010", "1990", "—"), d.map { it.first })
+        assertEquals(2, d[1].second.size)
+    }
+
+    @Test fun theFilmographyFallsBackToTheServerTitles() {
+        val items = listOf(JSONObject().put("ratingKey", "9").put("title", "Show").put("year", 2001).put("type", "show"))
+        val c = p.credits(emptyList(), items)
+        assertEquals(1, c.size); assertTrue(c[0].tv && c[0].onServer && c[0].ratingKey == "9")
+    }
+
+    @Test fun thePageHasTheBlocksInOrderAndFocusableCredits() {
+        val profile = JSONObject().put("biography", "One.\n\nTwo.").put("birthday", "1971-03-12").put("knownForDepartment", "Acting")
+        val fil = JSONArray().put(JSONObject().put("id", "1").put("title", "A").put("year", "1994").put("mediaType", "movie").put("onServer", true).put("ratingKey", "77"))
+        val page = p.page("Name", profile, emptyList(), (0 until fil.length()).map { fil.getJSONObject(it) }, s, "en", false, false)
+        val blocks = page.getJSONArray("blocks")
+        assertEquals("ACTING", blocks.getJSONObject(0).getString("text"))
+        assertEquals("Name", blocks.getJSONObject(1).getString("text"))
+        assertTrue(page.toString().contains("\"key\":\"credit~77\""))
+        assertTrue(page.toString().contains("person-bio-more"))
+        assertEquals(67.5, page.getDouble("padL"), 0.0)
+    }
+}
