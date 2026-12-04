@@ -79,7 +79,35 @@ class InsightsScreen {
     private fun cardOf(f: WatchInsights.Favourite, img: String) = JSONObject().put("key", f.item.optString("ratingKey")).put("img", f.item.optString("img"))
         .put("title", f.item.optString("title")).put("year", Js.str(f.item.opt("year"))).put("watched", f.item.optBoolean("watched", false)).also { _ -> img.length }
 
-    fun page(items: List<JSONObject>, strings: Map<String, String>, locale: String, extras: JSONObject, nowMs: Long = System.currentTimeMillis()): JSONObject {
+    /** `groupHistory`: the newest 240 watched titles under Today / Yesterday / This week / This month, then one group per month. */
+    fun groupHistory(items: List<JSONObject>, strings: Map<String, String>, locale: String, nowMs: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): JSONArray {
+        val loc = java.util.Locale.forLanguageTag(locale.ifEmpty { "en" })
+        val now = java.time.Instant.ofEpochMilli(nowMs).atZone(zone)
+        val today = now.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+        val day = 86_400_000L
+        val recent = items.filter { Js.number(it.opt("lastViewedAt")).let { v -> !v.isNaN() && v > 0 } }
+            .sortedByDescending { Js.number(it.opt("lastViewedAt")) }.take(240)
+        val out = JSONArray()
+        var lastLabel: String? = null
+        var cards = JSONArray()
+        for (item in recent) {
+            val at = Js.number(item.opt("lastViewedAt")).toLong()
+            val d = java.time.Instant.ofEpochMilli(at).atZone(zone)
+            val label = when {
+                at >= today -> strings["historyToday"].orEmpty()
+                at >= today - day -> strings["historyYesterday"].orEmpty()
+                at >= today - 6 * day -> strings["historyThisWeek"].orEmpty()
+                d.year == now.year && d.monthValue == now.monthValue -> strings["historyThisMonth"].orEmpty()
+                else -> java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy", loc).format(d)
+            }
+            if (label != lastLabel) { cards = JSONArray(); out.put(JSONObject().put("label", label).put("cards", cards)); lastLabel = label }
+            cards.put(JSONObject().put("key", item.optString("ratingKey")).put("img", item.optString("img")).put("title", item.optString("title"))
+                .put("year", if (item.has("year") && !item.isNull("year")) Js.str(item.opt("year")) else "").put("watched", item.optBoolean("watched", false)))
+        }
+        return out
+    }
+
+    fun page(items: List<JSONObject>, strings: Map<String, String>, locale: String, extras: JSONObject, nowMs: Long = System.currentTimeMillis(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): JSONObject {
         val s = { k: String -> strings[k].orEmpty() }
         val accent = extras.optString("accent", "247 198 0")
         val ins = WatchInsights.build(items, nowMs, locale)
@@ -169,7 +197,7 @@ class InsightsScreen {
         fav(s("insightsTopRated"), ins.topRated, ratedLabel)
 
         // recent history, grouped by the page
-        val groups = extras.optJSONArray("groups")
+        val groups = extras.optJSONArray("groups") ?: groupHistory(items, strings, locale, nowMs, zone)
         if (groups != null && groups.length() > 0) {
             blocks.put(text(s("insightsRecent"), 13.5, 900, "#FFFFFFFF", 16.0, top = 17.0))
             for (g in 0 until groups.length()) {

@@ -420,7 +420,7 @@ const InsightsPage: React.FC<Props> = (props) => {
             'insightsShowsFinished', 'insightsShowsStarted', 'insightsRewatches', 'insightsGenres', 'insightsDecades', 'insightsStudios', 'insightsCertificates',
             'insightsCountries', 'insightsWhen', 'insightsWhenNote', 'insightsWeekdays', 'insightsTimeOfDay', 'insightsMonths', 'insightsMorning', 'insightsAfternoon',
             'insightsEvening', 'insightsNight', 'insightsFacts', 'insightsFactDays', 'insightsTitlesShort', 'insightsHoursShort', 'insightsEpisodesShort', 'insightsPlaysShort',
-            'insightsTopShows', 'insightsMostRewatched', 'insightsTopRated', 'insightsRecent', 'insightsReadingMore', 'insightsIncomplete', 'insightsTryAgain', 'insightsEmpty',
+            'insightsTopShows', 'insightsMostRewatched', 'insightsTopRated', 'insightsRecent', 'insightsReadingMore', 'insightsIncomplete', 'historyToday', 'historyYesterday', 'historyThisWeek', 'historyThisMonth', 'insightsTryAgain', 'insightsEmpty',
             ...['days', 'oldest', 'longest', 'binge', 'rewatch', 'busiestMonth', 'topGenre', 'avgRuntime', 'newest', 'peakHour', 'topStudio', 'longestShow', 'avgRating', 'inProgress'].map((id) => `insightsFact_${id}`)];
         const strings: Record<string, string> = {};
         (detailKind ? detailNames : names).forEach((k) => { strings[k] = t(`mediaPlayerPage.${k}`, placeholders); });
@@ -432,7 +432,6 @@ const InsightsPage: React.FC<Props> = (props) => {
         const extras = {
             accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0',
             readingMore, incomplete, focusKey: openerKey.current,
-            groups: groups.map((g) => ({ label: g.label, cards: g.items.map((row) => ({ key: row.ratingKey, img: img(row), title: row.title, year: row.year != null ? String(row.year) : '', watched: row.watched === true })) })),
         };
         const load = detailKind
             ? loadKotlinInsightDetail({ items: trimmed, strings, locale, kind: detailKind, accent: String(extras.accent) })
@@ -443,7 +442,7 @@ const InsightsPage: React.FC<Props> = (props) => {
             setNativeShown(true);
         });
         return () => { cancelled = true; };
-    }, [nativePage, loading, error, detailKind, items, groups, readingMore, incomplete, locale, t]);
+    }, [nativePage, loading, error, detailKind, items, readingMore, incomplete, locale, t]);
     useEffect(() => {
         if (detailKind && !nativePage) void nativePageHide();
     }, [detailKind, nativePage]);

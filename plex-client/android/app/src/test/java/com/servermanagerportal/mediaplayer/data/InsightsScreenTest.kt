@@ -27,4 +27,18 @@ class InsightsScreenTest {
         assertTrue(p.contains("Based on 2 titles. Select a box."))
         assertTrue(p.contains("Recently watched") && p.contains("This week"))
     }
+
+    @Test fun historyGroupsLikeTheWebPage() {
+        val zone = java.time.ZoneOffset.UTC
+        fun ms(y: Int, m: Int, d: Int, h: Int) = java.time.ZonedDateTime.of(y, m, d, h, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val now = ms(2026, 12, 20, 12)
+        fun at(k: String, t: Long) = JSONObject().put("ratingKey", k).put("title", "T$k").put("lastViewedAt", t)
+        val words = mapOf("historyToday" to "Today", "historyYesterday" to "Yesterday", "historyThisWeek" to "This week", "historyThisMonth" to "This month")
+        val items = listOf(at("old", ms(2026, 9, 3, 9)), at("a", ms(2026, 12, 20, 1)), at("b", ms(2026, 12, 19, 23)), at("c", ms(2026, 12, 15, 5)), at("d", ms(2026, 12, 2, 5)), at("z", 0))
+        val g = InsightsScreen().groupHistory(items, words, "en", now, zone)
+        assertEquals(listOf("Today", "Yesterday", "This week", "This month", "September 2026"), (0 until g.length()).map { g.getJSONObject(it).getString("label") })
+        assertEquals("a", g.getJSONObject(0).getJSONArray("cards").getJSONObject(0).getString("key"))
+        // c (15 Dec) is inside the six days before today
+        assertEquals(1, g.getJSONObject(2).getJSONArray("cards").length())
+    }
 }
