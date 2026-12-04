@@ -108,8 +108,11 @@ class ItemPage {
         extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 13.0 else 12.5, top = if (tabs.isNotEmpty()) 0.0 else if (extras.optString("tagline").isNotEmpty()) 15.25 else 12.5, maxLines = if (isShow) 8 else 3, shadow = true, maxW = if ((tabs.isNotEmpty() && !isSeason) || isShow) 355.0 else (if (tabs.isEmpty()) WEB_SYN_W else 499.0)).apply { if ((tabs.isEmpty() || isSeason) && !isShow) put("fitLines", 3) }.apply { if (isSeason) put("minH", 69.0) else if (tabs.isEmpty()) put("webLines", true) }) }
 
         val episodes = list(extras.optJSONArray("episodes"))
+        // the technical pills and the audio / subtitle chips are built here from the item's labels (NativePageView lays them out)
+        val techSpec = extras.optJSONObject("techSpec")?.takeIf { (it.optJSONArray("pills")?.length() ?: 0) > 0 }
+        fun techNode(top: Double) = JSONObject().put("type", "mtech").put("top", top).put("pills", techSpec!!.optJSONArray("pills")).put("audio", techSpec.optString("audio")).put("subs", techSpec.optString("subs")).put("tracks", techSpec.optBoolean("tracks"))
         val tech0 = extras.optJSONArray("tech")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
-        if (mir?.optJSONObject("tech") != null && episodes.isNotEmpty()) blocks.put(mirror(mir.getJSONObject("tech"), 21.0).put("anchorEnd", true))
+        if (techSpec != null && episodes.isNotEmpty()) blocks.put(techNode(21.0).put("anchorEnd", true))
         else if (tech0.isNotEmpty() && episodes.isNotEmpty()) blocks.put(text(tech0.joinToString("   "), 7.5, 800, soft, 10.0, top = 8.0, maxLines = 1, spacing = 0.04))
         if (episodes.isNotEmpty()) {
             val kids = JSONArray()
@@ -125,8 +128,8 @@ class ItemPage {
         if (actions.isNotEmpty()) {
             // Each button is the web button's own size, icon and label (measured off the hidden row), drawn as the web's pill.
             // The technical pills (1080P, HEVC ...) sit at the right end of this row on a movie / show page, as on the web.
-            val techMirror = if (episodes.isEmpty()) mir?.optJSONObject("tech") else null
-            val widths = JSONArray().also { w -> actions.forEach { a -> w.put(a.optDouble("w", 40.0)) }; w.put(0.0); if (techMirror != null) { w.put(techMirror.optDouble("w", 200.0)); w.put(3.0) } }
+            val techMirror = if (episodes.isEmpty() && techSpec != null) techNode(0.0) else null
+            val widths = JSONArray().also { w -> actions.forEach { a -> w.put(a.optDouble("w", 40.0)) }; w.put(0.0); if (techMirror != null) { w.put(-1.0); w.put(3.0) } }
             val rowH = actions.maxOf { it.optDouble("h", 28.0) }
             blocks.put(JSONObject().put("type", "row").put("widths", widths).put("gap", extras.optDouble("actionGap", 6.0)).put("vcenter", true).put("top", if (lay != null) Math.max(6.0, lay.optDouble("rowTop") - lay.optDouble("synBottom")) + 7.0 else if (episodes.isEmpty()) 22.0 else 23.0).apply { if (lay != null) put("anchorEnd", true) }.put("children", JSONArray().also { a ->
                 actions.forEach { act ->
@@ -140,12 +143,12 @@ class ItemPage {
                     a.put(box)
                 }
                 a.put(JSONObject().put("type", "spacer").put("h", 1.0))
-                if (techMirror != null) { a.put(mirror(techMirror, 0.0)); a.put(JSONObject().put("type", "spacer").put("h", 1.0)) }
+                if (techMirror != null) { a.put(techMirror); a.put(JSONObject().put("type", "spacer").put("h", 1.0)) }
             }))
         }
         val tech = extras.optJSONArray("tech")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
-        if (mir?.optJSONObject("tech") != null && episodes.isEmpty() && actions.isNotEmpty()) { /* drawn in the button row */ }
-        else if (mir?.optJSONObject("tech") != null && episodes.isEmpty()) blocks.put(mirror(mir.getJSONObject("tech"), 8.0))
+        if (techSpec != null && episodes.isEmpty() && actions.isNotEmpty()) { /* drawn in the button row */ }
+        else if (techSpec != null && episodes.isEmpty()) blocks.put(techNode(8.0))
         else if (tech.isNotEmpty() && episodes.isEmpty()) blocks.put(text(tech.joinToString("   "), 7.5, 800, soft, 10.0, top = 8.0, maxLines = 1, spacing = 0.04))
 
         var firstShelf = true

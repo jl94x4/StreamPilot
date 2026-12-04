@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -78,6 +79,7 @@ final class NativePageView extends FrameLayout {
         float heroH = 47.5f, heroW = 200f;
         float absY, dx; // a spacer that fills down to an absolute y (the web page's); an hscroll shifted sideways
         boolean adj, webLines; // an anchor that moves with the web synopsis line count; the synopsis that counts them
+        String[] paths; // an mpath icon: SVG path data in a 24 box
         int fitLines; // a synopsis that takes the chips row width first (NativeDetailsText.fitSynopsis)
         int align; // 0 start, 1 center, 2 end
         float[] widths = new float[0];
@@ -145,6 +147,100 @@ final class NativePageView extends FrameLayout {
         addView(body, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
+    // ----- the technical pills row, built from labels (the web's .player-file-pill / .player-track-chip look) ------------------
+
+    /** tone -> {text, fill, border} as ARGB, from the page's own CSS (alpha = round(a * 255)). */
+    private static int[] toneColors(String tone) {
+        switch (tone) {
+            case "4k": return new int[] {0xFFFDE68A, 0x3DF59E0B, 0x80FBBF24};
+            case "1080": return new int[] {0xFFBAE6FD, 0x380EA5E9, 0x7A38BDF8};
+            case "720": return new int[] {0xFF99F6E4, 0x3314B8A6, 0x6B2DD4BF};
+            case "hevc": return new int[] {0xFFDDD6FE, 0x428B5CF6, 0x8CA78BFA};
+            case "h264": return new int[] {0xFFBFDBFE, 0x383B82F6, 0x7A60A5FA};
+            case "av1": return new int[] {0xFFA7F3D0, 0x3810B981, 0x7A34D399};
+            case "vp9": return new int[] {0xFFFED7AA, 0x38F97316, 0x7AFB923C};
+            case "truehd": return new int[] {0xFFFDE68A, 0x3DD97706, 0x80FBBF24};
+            case "dts": return new int[] {0xFFFDBA74, 0x38EA580C, 0x7AFB923C};
+            case "eac3": return new int[] {0xFFA5F3FC, 0x3806B6D4, 0x7A22D3EE};
+            case "ac3": return new int[] {0xFF7DD3FC, 0x3D0284C7, 0x7338BDF8};
+            case "aac": return new int[] {0xFFBBF7D0, 0x3322C55E, 0x734ADE80};
+            case "flac": return new int[] {0xFFC7D2FE, 0x3D4F46E5, 0x80818CF8};
+            default: return new int[] {0xFFE2E8F0, 0x2E94A3B8, 0x5994A3B8}; // sd / other
+        }
+    }
+
+    private float textUnits(String text, int weight, float size) {
+        TextPaint tp = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(NativeFonts.face(getContext(), weight));
+        tp.setTextSize(size * 100f);
+        return tp.measureText(text) / 100f;
+    }
+
+    private static JSONObject kid(String type, float ix, float iy, float w, float h) throws org.json.JSONException {
+        return new JSONObject().put("type", type).put("ix", ix).put("iy", iy).put("icw", w).put("ich", h);
+    }
+
+    /** A row of pills (label + tone) then the audio and subtitle chips, as the mirrored DOM row drew them. */
+    private JSONObject techRow(JSONObject o) throws org.json.JSONException {
+        final float h = 14.82f, size = 7.02f, padX = 6.078f, gap = 3.594f, rad = 4.05f, icon = 7.016f, iconGap = 3.414f;
+        JSONArray kids = new JSONArray();
+        float x = 0f;
+        JSONArray pills = o.optJSONArray("pills");
+        for (int i = 0; pills != null && i < pills.length(); i++) {
+            JSONObject p = pills.optJSONObject(i);
+            if (p == null) continue;
+            String text = p.optString("l").toUpperCase(java.util.Locale.ROOT);
+            int[] c = toneColors(p.optString("tone"));
+            float w = textUnits(text, 500, size) + padX * 2f;
+            kids.put(kid("mrect", x, 0f, w, h).put("fill", String.format("#%08X", c[1])).put("border", 0.5).put("borderColor", String.format("#%08X", c[2])).put("radius", rad));
+            kids.put(kid("mtext", x + padX, 3.875f, w - padX * 2f, 7f).put("text", text).put("size", size).put("weight", 500).put("color", String.format("#%08X", c[0])).put("spacing", 0));
+            x += w + gap;
+        }
+        String[] chips = {o.optString("audio"), o.optString("subs")};
+        for (int i = 0; i < 2; i++) {
+            if (i == 0 && chips[0].isEmpty()) continue;
+            if (i == 1 && !o.optBoolean("tracks", false)) continue;
+            String text = chips[i];
+            float tw = textUnits(text, 500, size);
+            float w = padX * 2f + icon + iconGap + tw;
+            kids.put(kid("mrect", x, 0f, w, h).put("fill", "#8C080C12").put("border", 0.5).put("borderColor", "#24FFFFFF").put("radius", rad));
+            JSONObject ic = kid("mpath", x + padX, 3.898f, icon, icon).put("color", "#FFFFFFFF");
+            ic.put("ds", i == 0
+                ? new JSONArray().put("M11 5 6 9H2v6h4l5 4V5z").put("M15.54 8.46a5 5 0 0 1 0 7.07").put("M19.07 4.93a10 10 0 0 1 0 14.14")
+                : new JSONArray().put("M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z").put("M7 15h4M15 15h2M7 11h2M13 11h4"));
+            kids.put(ic);
+            kids.put(kid("mtext", x + padX + icon + iconGap, 3.875f, tw, 7f).put("text", text).put("size", size).put("weight", 500).put("color", "#FFFFFFFF").put("spacing", 0));
+            x += w + gap;
+        }
+        JSONObject out = new JSONObject().put("type", "mirror").put("h", h).put("w", Math.max(0f, x - gap)).put("children", kids);
+        if (o.has("top")) out.put("top", o.optDouble("top"));
+        if (o.has("anchorEnd")) out.put("anchorEnd", o.optBoolean("anchorEnd"));
+        return out;
+    }
+
+    /** Builds the nodes the container cannot get from a plain spec: the tech row, and a row width of -1 (the width of that child). */
+    private JSONObject expand(JSONObject o) {
+        if (o == null) return null;
+        try {
+            if ("mtech".equals(o.optString("type"))) return techRow(o);
+            JSONArray kids = o.optJSONArray("children");
+            if (kids != null) for (int i = 0; i < kids.length(); i++) {
+                JSONObject c = kids.optJSONObject(i);
+                if (c != null) kids.put(i, expand(c));
+            }
+            JSONArray wd = o.optJSONArray("widths");
+            if (wd != null && kids != null) for (int i = 0; i < wd.length(); i++) {
+                if (wd.optDouble(i, 0) < 0) {
+                    JSONObject c = kids.optJSONObject(i);
+                    wd.put(i, c == null ? 0 : c.optDouble("w", 0));
+                }
+            }
+        } catch (org.json.JSONException ignored) {
+            android.util.Log.w("SPSwallowed", "NativePageView:expand");
+        }
+        return o;
+    }
+
     // ----- spec -----------------------------------------------------------------------
 
     private static int color(String s, int fallback) {
@@ -198,6 +294,11 @@ final class NativePageView extends FrameLayout {
             n.iw2 = (float) o.optDouble("icw", 0);
             n.ih2 = (float) o.optDouble("ich", 0);
             n.ico = decode(o.optString("ico"));
+            JSONArray ds = o.optJSONArray("ds");
+            if (ds != null) {
+                n.paths = new String[ds.length()];
+                for (int i = 0; i < ds.length(); i++) n.paths[i] = ds.optString(i);
+            }
         }
         n.italic = o.optBoolean("italic", false);
         n.shadow = o.optBoolean("shadow", false);
@@ -299,7 +400,7 @@ final class NativePageView extends FrameLayout {
         roots.clear();
         JSONArray arr = root.optJSONArray("blocks");
         if (arr != null) for (int i = 0; i < arr.length(); i++) {
-            JSONObject c = arr.optJSONObject(i);
+            JSONObject c = expand(arr.optJSONObject(i));
             if (c != null) roots.add(parse(c));
         }
         JSONObject bd = root.optJSONObject("backdrop");
@@ -1134,6 +1235,24 @@ final class NativePageView extends FrameLayout {
                         canvas.drawBitmap(c.ico, null, new RectF(x, y, x + w, y + h), bp);
                     }
                     break;
+                case "mpath": {
+                    if (c.paths == null) break;
+                    Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    sp.setStyle(Paint.Style.STROKE);
+                    sp.setStrokeCap(Paint.Cap.ROUND);
+                    sp.setStrokeJoin(Paint.Join.ROUND);
+                    sp.setStrokeWidth(2f);
+                    sp.setColor(c.color);
+                    canvas.save();
+                    canvas.translate(x, y);
+                    canvas.scale(w / 24f, h / 24f);
+                    for (String d : c.paths) {
+                        Path pp = androidx.core.graphics.PathParser.createPathFromPathData(d);
+                        if (pp != null) canvas.drawPath(pp, sp);
+                    }
+                    canvas.restore();
+                    break;
+                }
                 case "mtext": {
                     TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
                     tp.setTypeface(NativeFonts.face(getContext(), c.weight));
