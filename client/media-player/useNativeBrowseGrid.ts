@@ -54,7 +54,7 @@ type Options = {
     /** Collection: the cards, heading and layout come from Kotlin through this (null = the page's own build). Like kotlinWatchlist but no skeleton / panels. */
     kotlinCards?: () => Promise<KotlinWatchlistScreen | null>;
     /** Collection / Studio with the Kotlin screen: the heading the loading boxes and the empty / failed panel sit under (also needs statusMessage, retryLabel, onRetry). */
-    kotlinHeading?: { title: string; eyebrow: string };
+    kotlinHeading?: { title: string; /** Empty: the plain one-line heading (Hub, like the Watchlist). */ eyebrow: string };
     /** Whether the native grid is up with its own heading (the page can then hide its copy). */
     onTitleDrawn?: (drawn: boolean) => void;
     /** With kotlinWatchlist: the empty / failed panel is drawn natively (message, Retry label, what Retry does). */
@@ -210,7 +210,7 @@ export const useNativeBrowseGrid = ({
             const gen = ++drawGenRef.current;
             const menuOpen = document.documentElement.dataset.tvNavOpen === '1';
             const state = statusKind || 'loading';
-            void loadKotlinWatchlistState(state, { title: kotlinHeading ? kotlinHeading.title : kotlinTitle, message: statusMessage, retry: retryLabel, menuOpen, ...(kotlinHeading ? { eyebrow: kotlinHeading.eyebrow } : {}) }).then((json) => {
+            void loadKotlinWatchlistState(state, { title: kotlinHeading ? kotlinHeading.title : kotlinTitle, message: statusMessage, retry: retryLabel, menuOpen, ...(kotlinHeading?.eyebrow ? { eyebrow: kotlinHeading.eyebrow } : {}) }).then((json) => {
                 if (!json || gen !== drawGenRef.current) return;
                 skeletonRef.current = true;
                 shownRef.current = true;

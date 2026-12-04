@@ -247,6 +247,19 @@ export const MediaPlayerHub: React.FC<Props> = ({
         }
         : upgraderPosterGridStyle(gridSize);
 
+    const [nativeDrawn, setNativeDrawn] = useState(false);
+    const retryHub = () => {
+        setError(null);
+        setLoading(true);
+        fetchMediaPlayerHub(path, { title: titleHint, identifier })
+            .then((data) => {
+                setTitle(data.title || titleHint || t('common.viewMore'));
+                setItems(data.items || []);
+                setError(null);
+            })
+            .catch((err) => setError(String(err?.message || t('mediaPlayerPage.loadError'))))
+            .finally(() => setLoading(false));
+    };
     // The poster grid is drawn by the native view on Android TV when smpNativeScreens has 'hub' (off by default; Heroes tiles stay on the page).
     const nativeOn = tvShell && nativeScreenOn('hub') && !heroGrid;
     useNativeBrowseGrid({
@@ -261,6 +274,13 @@ export const MediaPlayerHub: React.FC<Props> = ({
         tickPosition: settings.watchedTickPosition,
         resetKey: `hub:${path}`,
         onOpenItem,
+        onTitleDrawn: setNativeDrawn,
+        // The native panel is for loading and empty; a failed load keeps the web panel (its native version did not draw in the emulator test).
+        kotlinHeading: nativeOn && !error ? { title, eyebrow: '' } : undefined,
+        // A server error page (HTML) is not a message: show the plain one.
+        statusMessage: error ? (/^\s*</.test(error) ? t('mediaPlayerPage.loadError') : error.slice(0, 160)) : t('mediaPlayerPage.emptyLibrary'),
+        retryLabel: t('common.retry'),
+        onRetry: retryHub,
     });
     // The native grid never scrolls the page, so the sentinel below never comes into view: near the end of what is loaded, ask for more.
     useEffect(() => {
@@ -287,24 +307,17 @@ export const MediaPlayerHub: React.FC<Props> = ({
         }
     };
 
+    const nativePanel = nativeOn && nativeDrawn;
     if (tvShell && error) {
         return (
-            <PlayerTvStatusPanel
-                title={error}
-                onRetry={() => {
-                    setError(null);
-                    setLoading(true);
-                    fetchMediaPlayerHub(path, { title: titleHint, identifier })
-                        .then((data) => {
-                            setTitle(data.title || titleHint || t('common.viewMore'));
-                            setItems(data.items || []);
-                            setError(null);
-                        })
-                        .catch((err) => setError(String(err?.message || t('mediaPlayerPage.loadError'))))
-                        .finally(() => setLoading(false));
-                }}
-                onBack={onBack}
-            />
+            <div style={nativePanel ? { visibility: 'hidden' } : undefined}>
+                <PlayerTvStatusPanel
+                    title={error}
+                    onRetry={retryHub}
+                    onBack={onBack}
+                    autoFocus={!nativePanel}
+                />
+            </div>
         );
     }
 
@@ -322,7 +335,7 @@ export const MediaPlayerHub: React.FC<Props> = ({
                             {t('mediaPlayerPage.back')}
                         </button>
                     ) : null}
-                    <h1 className={`${discoveryTheme.heading}${tvShell ? ' text-white' : ''}`}>{title}</h1>
+                    <h1 className={`${discoveryTheme.heading}${tvShell ? ' text-white' : ''}`} style={nativeOn && nativeDrawn ? { visibility: 'hidden' } : undefined}>{title}</h1>
                 </div>
                 {!tvShell ? (
                     <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
@@ -341,7 +354,7 @@ export const MediaPlayerHub: React.FC<Props> = ({
                     <p className={discoveryTheme.emptyTitle}>{error}</p>
                 </div>
             ) : !shownItems.length ? (
-                <div className={discoveryTheme.emptyState}>
+                <div className={discoveryTheme.emptyState} style={nativePanel ? { visibility: 'hidden' } : undefined}>
                     <p className={discoveryTheme.emptyTitle}>{t('mediaPlayerPage.emptyLibrary')}</p>
                 </div>
             ) : (
