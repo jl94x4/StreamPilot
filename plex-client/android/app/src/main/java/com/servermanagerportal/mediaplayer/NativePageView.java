@@ -94,6 +94,7 @@ final class NativePageView extends FrameLayout {
         String lbl = "";
         String tag = ""; // a small label pill drawn on the picture (episode number)
         float progress; // 0..1 watched bar along the bottom of a picture
+        boolean homeRadius; // a poster takes the corner radius Settings gives Home's posters
         boolean notify; // moving focus onto it tells the page (the episode rail spotlights as you move)
         List<Node> kids = new ArrayList<>();
         // layout result (page units, relative to the page origin)
@@ -176,6 +177,7 @@ final class NativePageView extends FrameLayout {
         n.borderColor = color(o.optString("borderColor"), 0);
         n.key = o.optString("key");
         n.notify = o.optBoolean("notify", false);
+        n.homeRadius = o.optBoolean("homeRadius", false);
         if (n.type.startsWith("m")) { // a mirrored web row: boxes, text and icons at the web's own measured places
             n.ix = (float) o.optDouble("ix", 0);
             n.iy = (float) o.optDouble("iy", 0);
@@ -572,6 +574,7 @@ final class NativePageView extends FrameLayout {
             else if (right - o.scrollX > view) o.scrollX = Math.min(Math.max(0f, o.h - view), right - view + 8f);
         }
         float top = n.y * k, bottom = (n.y + n.height) * k, margin = 24f * k;
+        if (getHeight() <= 0) return; // not laid out yet: a zero height would read every card as below the screen and scroll to the end
         if (top - margin < scrollY) scrollTo(top - margin - padT * k, true);
         else if (bottom + margin > scrollY + getHeight()) scrollTo(bottom + margin - getHeight(), true);
     }
@@ -740,8 +743,10 @@ final class NativePageView extends FrameLayout {
                 fillP.setStyle(Paint.Style.STROKE);
                 fillP.setStrokeWidth(Math.max(2f, 1.5f * k));
                 fillP.setColor(ring);
-                float r = n.radius * k;
-                rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
+                // a round avatar's ring hugs the picture, not the (wider) column it sits in
+                Node rn = !n.kids.isEmpty() && n.kids.get(0).circle ? n.kids.get(0) : n;
+                rect.set(rn.x * k, rn.y * k, (rn.x + rn.w) * k, (rn.y + rn.height) * k);
+                float r = rn == n ? (n.homeRadius ? NativeHomeView.radiusDp * getResources().getDisplayMetrics().density : n.radius * k) : Math.min(rect.width(), rect.height()) / 2f;
                 rect.inset(-1.5f * k, -1.5f * k);
                 canvas.drawRoundRect(rect, r + 1.5f * k, r + 1.5f * k, fillP);
             }
@@ -768,7 +773,7 @@ final class NativePageView extends FrameLayout {
 
         private void drawImage(Canvas canvas, Node n) {
             rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
-            float r = n.circle ? Math.min(rect.width(), rect.height()) / 2f : n.radius * k;
+            float r = n.circle ? Math.min(rect.width(), rect.height()) / 2f : n.homeRadius ? NativeHomeView.radiusDp * getResources().getDisplayMetrics().density : n.radius * k;
             fillP.setStyle(Paint.Style.FILL);
             if (n.ring > 0f) {
                 fillP.setColor(Color.WHITE);

@@ -63,7 +63,7 @@ class ItemPage {
                 .put(JSONObject().put("type", "box").put("pad", 2.75).put("radius", 14.0).put("fill", "#A6000000").put("children", arr(inner)))
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
-        blocks.put(JSONObject().put("type", "spacer").put("h", if (tabs.isNotEmpty()) 30.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", 232.0) })
+        blocks.put(JSONObject().put("type", "spacer").put("h", if (tabs.isNotEmpty()) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", 242.5) })
         val logo = extras.optString("logo")
         val title = extras.optString("title")
         // identity: the service mark, then the clear logo in its slot (the page's 148 .. 192 band) or the title
@@ -142,8 +142,8 @@ class ItemPage {
             for (c in cards) {
                 val key = (if (cast) "cast~" else "rel~") + c.optString("key")
                 val image = JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", if (cast) 90.0 else 95.0).put("ih", if (cast) 90.0 else 142.5)
-                    .put("radius", if (cast) 0.0 else 4.0).apply { if (cast) { put("circle", true); put("align", "center") }; if (!cast && c.optBoolean("watched", false)) put("badge", "tick") }
-                val box = JSONObject().put("type", "box").put("key", key).put("radius", if (cast) 40.0 else 6.0).put("pad", 0.0).put("children", arr(image))
+                    .put("radius", if (cast) 0.0 else 4.0).apply { if (!cast) put("homeRadius", true); if (cast) { put("circle", true); put("align", "center") }; if (!cast && c.optBoolean("watched", false)) put("badge", "tick") }
+                val box = JSONObject().put("type", "box").put("key", key).put("radius", if (cast) 40.0 else 6.0).put("pad", 0.0).apply { if (!cast) put("homeRadius", true) }.put("children", arr(image))
                 val stack = arr(box, text(c.optString("title"), if (cast) 11.0 else 7.9, if (cast) 600 else 700, "#FFFFFFFF", if (cast) 13.0 else 9.6, top = if (cast) 6.0 else 4.0, maxLines = 2, align = if (cast) "center" else ""))
                 if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), if (cast) 9.0 else 6.5, 500, muted, if (cast) 11.0 else 8.0, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
                 kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", stack))

@@ -1246,15 +1246,19 @@ const DetailsNativePage: React.FC<{
         }));
         const rails: Array<Record<string, unknown>> = [];
         const castCards = person(cast);
-        if (castCards.length) rails.push({ title: castTitle, kind: 'cast', cards: castCards });
-        related.forEach((hub) => {
+        // a show's seasons come first, then its cast, then the other shelves
+        const afterCast = (hub: (typeof related)[number]) => hub.identifier !== 'seasons';
+        const addHub = (hub: (typeof related)[number]) => {
             if (!hub.items.length) return;
             rails.push({
                 title: hub.title,
                 kind: 'poster',
                 cards: hub.items.map((row) => ({ key: String(row.ratingKey), img: nativeCardImage(row, '2/3'), title: row.title || '', sub: row.year ? String(row.year) : '', watched: row.watched === true })),
             });
-        });
+        };
+        related.filter((hub) => !afterCast(hub)).forEach(addHub);
+        if (castCards.length) rails.push({ title: castTitle, kind: 'cast', cards: castCards });
+        related.filter(afterCast).forEach(addHub);
         return {
             accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0',
             backdrop: nativeAbsoluteUrl(plexBackdropUrl(item.art || item.thumb) || ''),
@@ -1327,7 +1331,7 @@ const DetailsNativePage: React.FC<{
         const ready = !initialFocus || !!episodes?.some((e) => `ep~${e.key}` === initialFocus);
         const first = setOnceRef.current !== itemKey && ready;
         const focusKey = opened || (first ? initialFocus || '' : '');
-        if (first) setOnceRef.current = itemKey;
+        // (marked as drawn only once it is sent: a redraw that cancels this one must still start on the card)
         const details = document.querySelector<HTMLElement>('[data-tv-details="1"]');
         const chipRow = details?.querySelector<HTMLElement>('.player-meta-chip')?.parentElement || null;
         const ratingRow = details?.querySelector<HTMLElement>('.player-rating-mark')?.closest<HTMLElement>('span.inline-flex')?.parentElement || null;
@@ -1343,6 +1347,7 @@ const DetailsNativePage: React.FC<{
         }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
+            if (first) setOnceRef.current = itemKey;
             if (lastItemOpened && lastItemOpened.itemKey === itemKey) lastItemOpened = null;
             const root = document.querySelector<HTMLElement>('[data-tv-details="1"]');
             if (root) root.style.visibility = 'hidden';
