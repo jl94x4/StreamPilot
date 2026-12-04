@@ -74,5 +74,36 @@ data class BrowseLayout(
             BrowseLayout(7, 106.5, 5.7265625, 5.625, 160.0, 3.0, 166.5, 41.3984375, 4.9453125, 2.25, 7.65, 9.5625, 6.3, 11.25, 1.125, 80.0, false)
         else
             BrowseLayout(8, 106.0, 5.421875, 5.625, 158.5, 3.0, 60.75, 41.3984375, 4.9453125, 2.25, 7.65, 9.5625, 6.3, 11.25, 1.125, 80.0, false)
+
+        /** Text-size scale of the TV page (small / medium / large); the page's rem, gaps, menu and captions all scale with it. */
+        fun textScale(textSize: String): Double = when (textSize) { "small" -> 0.9; "large" -> 1.15; else -> 1.0 }
+
+        /** The first row's top at each text scale: the heading and toolbar above it do not scale exactly in line (measured on the emulator). */
+        private fun libraryPadT(s: Double): Double = when {
+            s <= 0.9 -> 90.171875
+            s <= 1.0 -> 90.171875 + (s - 0.9) / 0.1 * (100.5 - 90.171875)
+            else -> 100.5 + (s - 1.0) / 0.15 * (116.1640625 - 100.5)
+        }
+
+        /**
+         * The TV library Browse grid, worked out instead of read off the page. The page lays it out as
+         * `repeat(auto-fill, minmax(size rem / textScale, 1fr))` at zoom 0.5 with the root font at 20 x textScale px, so in
+         * layout units: a column is at least `size x 10` wide, the gap is `gapRem x 10 x textScale` (0.375 / 0.5 / 0.625 / 0.75 rem by size),
+         * the grid starts at 67.5 x textScale (menu closed) or 185 x textScale (menu open) and ends 46 x textScale from the right edge.
+         * Captions scale with the text. Checked against the page at 5, 7, 9.5, 13 and 17 and at all three text sizes (BrowseLayoutTest).
+         * Phone and music (square) libraries are not covered: those keep the measured layout.
+         */
+        fun tvLibrary(size: Double, menuOpen: Boolean, textSize: String, corners: String): BrowseLayout {
+            val s = textScale(textSize)
+            val gapRem = if (size < 6.25) 0.375 else if (size < 8.25) 0.5 else if (size < 11.5) 0.625 else 0.75
+            val gap = gapRem * 10 * s
+            val padL = (if (menuOpen) 185.0 else 67.5) * s
+            val width = TV_VW - 46 * s - padL
+            val cols = Math.max(1, Math.floor((width + gap) / (size * 10 + gap)).toInt())
+            val cardW = (width - (cols - 1) * gap) / cols
+            val radius = when (corners) { "square" -> 0.0; "rounded" -> 6.0; else -> 3.0 }
+            return BrowseLayout(cols, cardW, gap, gap, cardW * 1.5, radius, padL, libraryPadT(s), 5.5 * s, 2.5 * s,
+                8.5 * s, 10.625 * s, 7.0 * s, 12.5 * s, 1.25 * s, 80.0, false)
+        }
     }
 }

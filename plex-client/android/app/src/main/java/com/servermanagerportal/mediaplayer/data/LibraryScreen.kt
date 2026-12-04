@@ -81,7 +81,7 @@ class LibraryScreen(
     }
 
     /** `{title, type, total, offset, count, square, cards}` for the window the query names (start / size / sort / filters / letter). */
-    fun page(libraryKey: String, query: Map<String, String>): JSONObject {
+    fun page(libraryKey: String, query: Map<String, String>, grid: JSONObject? = null): JSONObject {
         val data = browse(libraryKey, query)
         val items = Js.list(data.opt("items"))
         val type = Js.str(data.opt("type"))
@@ -95,8 +95,14 @@ class LibraryScreen(
             note = { item -> if (square || Js.truthy(item.opt("heroCard"))) "" else premiere.note(item) },
         )
         val cards = BrowseCards.cards(items, square, captions, Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
-        return JSONObject().put("title", Js.str(data.opt("title"))).put("type", type).put("total", data.opt("total") ?: 0)
+        val out = JSONObject().put("title", Js.str(data.opt("title"))).put("type", type).put("total", data.opt("total") ?: 0)
             .put("offset", data.opt("offset") ?: 0).put("count", cards.length()).put("square", square).put("cards", cards)
             .put("items", org.json.JSONArray(items))
+        // The page names its poster size and whether the left menu is open: the grid layout is worked out here (not for music, which stays measured).
+        if (grid != null && !square) {
+            out.put("layout", BrowseLayout.tvLibrary(grid.optDouble("size", 9.5), grid.optBoolean("menuOpen", false),
+                Js.str(s.opt("textSize")).ifEmpty { "medium" }, Js.str(s.opt("posterCorners")).ifEmpty { "slight" }).toJson()).put("vw", BrowseLayout.TV_VW)
+        }
+        return out
     }
 }

@@ -73,4 +73,33 @@ class BrowseLayoutTest {
         assertEquals("Nothing here", out.getJSONObject("status").getString("title"))
         assertEquals("Watchlist", out.getJSONObject("title").getString("text"))
     }
+
+    // The library grid, as measured on the emulator (layout units): size -> cols, card width, gap (closed menu, small text).
+    @Test fun theLibraryGridMatchesTheWebPageAtEveryPosterSize() {
+        val seen = listOf(Triple(5.0, 16, 50.4453125), Triple(7.0, 11, 73.890625), Triple(9.5, 8, 102.3046875), Triple(13.0, 6, 137.3515625), Triple(17.0, 4, 209.3984375))
+        for ((size, cols, cardW) in seen) {
+            val l = BrowseLayout.tvLibrary(size, false, "small", "slight")
+            assertEquals("cols at $size", cols, l.cols)
+            assertEquals("cardW at $size", cardW, l.cardW, 0.6)
+            assertEquals(60.75, l.padL, 0.01)
+            assertEquals(90.171875, l.padT, 0.01)
+            assertEquals(l.cardW * 1.5, l.posterH, 0.001)
+        }
+        assertEquals(3.375, BrowseLayout.tvLibrary(5.0, false, "small", "slight").colGap, 0.001)
+        assertEquals(6.75, BrowseLayout.tvLibrary(17.0, false, "small", "slight").colGap, 0.001)
+    }
+
+    @Test fun theLibraryGridFollowsTheMenuAndTheTextSize() {
+        val open = BrowseLayout.tvLibrary(9.5, true, "small", "slight")
+        assertEquals(7, open.cols); assertEquals(166.5, open.padL, 0.01); assertEquals(102.6171875, open.cardW, 0.6)
+        val medium = BrowseLayout.tvLibrary(9.5, false, "medium", "slight")
+        assertEquals(8, medium.cols); assertEquals(67.5, medium.padL, 0.01); assertEquals(100.34375, medium.cardW, 0.2); assertEquals(100.5, medium.padT, 0.01)
+        assertEquals(6.25, medium.colGap, 0.001); assertEquals(8.5, medium.titleSize, 0.001)
+        val mediumOpen = BrowseLayout.tvLibrary(9.5, true, "medium", "slight")
+        assertEquals(7, mediumOpen.cols); assertEquals(98.78125, mediumOpen.cardW, 0.2)
+        val large = BrowseLayout.tvLibrary(9.5, false, "large", "rounded")
+        assertEquals(8, large.cols); assertEquals(77.625, large.padL, 0.01); assertEquals(97.390625, large.cardW, 0.2)
+        assertEquals(116.1640625, large.padT, 0.01); assertEquals(9.775, large.titleSize, 0.001); assertEquals(6.0, large.radius, 0.0)
+        assertEquals(6, BrowseLayout.tvLibrary(9.5, true, "large", "slight").cols)
+    }
 }

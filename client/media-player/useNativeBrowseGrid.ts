@@ -67,7 +67,7 @@ type Options = {
      * to ask Kotlin for them (library key, the filter / sort object as JSON, window size, how many rows ahead to fetch, UI strings).
      */
     kotlinWindow?: {
-        load: (start: number, size: number) => Promise<KotlinLibraryPage | null>;
+        load: (start: number, size: number, menuOpen: boolean) => Promise<KotlinLibraryPage | null>;
         start: number;
         pager: { key: string; query: string; size: number; lead: number; strings: string };
     };
@@ -251,7 +251,9 @@ export const useNativeBrowseGrid = ({
         // No copy of the grid on the page (Kotlin Watchlist, native actions): nothing to measure, only whether the page is on screen.
         const noCopy = Boolean(longCbRef.current) && (kotlinWatchlist || Boolean(kotlinCards)) && !studios;
         const pageUp = noCopy && Array.from(document.querySelectorAll<HTMLElement>('[data-tv-watchlist="1"], [data-tv-browse-root="1"]')).some((el) => el.getClientRects().length > 0);
-        const measured = noCopy ? (pageUp ? { layout: {}, vw: 960 } : null) : studios ? measureStudiosLayout() : measureBrowseLayout();
+        // Library Browse: Kotlin works the layout out (not music), so the page's copy may be gone; keep the measured one as the fallback.
+        const libraryUp = Boolean(kotlinWindow) && !studios && Array.from(document.querySelectorAll<HTMLElement>('[data-tv-browse-root="1"]')).some((el) => el.getClientRects().length > 0);
+        const measured = noCopy ? (pageUp ? { layout: {}, vw: 960 } : null) : studios ? measureStudiosLayout() : (measureBrowseLayout() || (libraryUp ? { layout: null as unknown as BrowseLayoutMeasure, vw: 960 } : null));
         if (!measured) {
             // Not on screen (a detail page is over this one) or not laid out yet: forget what was drawn and look again shortly,
             // so coming back redraws the grid.
@@ -326,7 +328,7 @@ export const useNativeBrowseGrid = ({
         if (kotlinWindow && !studios) {
             const win = kotlinWindow;
             const gen2 = gen;
-            void win.load(win.start, items.length).then((data) => {
+            void win.load(win.start, items.length, document.documentElement.dataset.tvNavOpen === '1').then((data) => {
                 if (gen2 !== drawGenRef.current) return;
                 if (data && data.cards.length === items.length && items.length > 0) {
                     (data.items || []).forEach((row) => pagedItemsRef.current.set(String((row as { ratingKey?: string }).ratingKey || ''), row as unknown as PlayerItem));
@@ -336,16 +338,18 @@ export const useNativeBrowseGrid = ({
                     else delete document.documentElement.dataset.nativeAlpha;
                     const payload = JSON.stringify({
                         items: data.cards,
-                        layout: measured.layout,
+                        layout: data.layout || measured.layout,
                         pager: { ...win.pager, offset: data.offset, total: data.total },
                         ...(alpha ? { alpha } : {}),
                     });
-                    draw(payload, measured.vw);
+                    draw(payload, data.vw || measured.vw);
                     pagerCbRef.current?.(true);
                 } else {
                     pagerCbRef.current?.(false);
                     delete document.documentElement.dataset.nativeAlpha;
-                    draw(jsJson(), measured.vw); // Kotlin has no answer (or a different list): the page's own build and paging
+                    // Kotlin has no answer (or a different list): the page's own build and paging, which needs its measured layout.
+                    if (measured.layout) draw(jsJson(), measured.vw);
+                    else retryRef.current = window.setTimeout(() => { if (showingRef.current) setLayoutTick((n) => n + 1); }, 400);
                 }
             });
             return;

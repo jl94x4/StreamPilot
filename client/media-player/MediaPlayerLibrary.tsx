@@ -1600,14 +1600,14 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         };
         return {
             // Plex answers at most BROWSE_MAX_PAGE (80) rows a time: a window the page grew to (several pages) is asked for in chunks.
-            load: async (start: number, size: number) => {
+            load: async (start: number, size: number, menuOpen: boolean) => {
                 // The native store holds the state the pager and the (later) native toolbar read: put the page's in before each draw.
                 await setKotlinLibraryState(sectionKey, { state });
                 let merged: Awaited<ReturnType<typeof loadKotlinLibraryPage>> = null;
                 for (let at = 0; at < size; at += BROWSE_MAX_PAGE) {
-                    const part = await loadKotlinLibraryPage(sectionKey, { start: String(start + at), size: String(Math.min(BROWSE_MAX_PAGE, size - at)) }, strings, state);
+                    const part = await loadKotlinLibraryPage(sectionKey, { start: String(start + at), size: String(Math.min(BROWSE_MAX_PAGE, size - at)) }, strings, state, at === 0 && !musicLibrary ? { size: gridSize, menuOpen } : undefined);
                     if (!part) return null;
-                    merged = merged ? { ...merged, count: merged.count + part.count, cards: [...merged.cards, ...part.cards], items: [...(merged.items || []), ...(part.items || [])] } : part;
+                    merged = merged ? { ...merged, layout: merged.layout, vw: merged.vw, count: merged.count + part.count, cards: [...merged.cards, ...part.cards], items: [...(merged.items || []), ...(part.items || [])] } : part;
                     if (part.count < Math.min(BROWSE_MAX_PAGE, size - at)) break;
                 }
                 return merged;
@@ -1617,7 +1617,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [libraryNativeOn, sectionKey, sort, genre, decade, year, contentRating, resolution, studio, network, country, collection, audioLanguage, subtitleLanguage,
-        actor, director, writer, producer, label, unwatched, inProgress, hdr, duplicate, mediaFilters, browseAbsStart, t]);
+        actor, director, writer, producer, label, unwatched, inProgress, hdr, duplicate, mediaFilters, browseAbsStart, t, gridSize, musicLibrary]);
     useEffect(() => {
         if (!libraryNativeOn) setNativePager(false);
     }, [libraryNativeOn]);
@@ -2132,7 +2132,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                                     data-tv-rail={tvShell ? '1' : undefined}
                                 >
                                     {/* Native paging has the grid: the page keeps only the first rows, enough to measure the layout and to land the remote on a first poster. */}
-                                    {(nativePager ? items.slice(0, Math.max(24, browseCols * 3)) : items).map((item, index) => {
+                                    {(nativePager ? items.slice(0, musicLibrary ? Math.max(24, browseCols * 3) : Math.max(8, browseCols)) : items).map((item, index) => {
                                         const eagerCount = Math.max(1, browseCols * 2);
                                         return (
                                             <PlayerPosterCard

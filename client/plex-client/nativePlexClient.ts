@@ -198,7 +198,7 @@ export const loadKotlinStudioScreen = async (
     }
 };
 
-export type KotlinLibraryPage = { title: string; type: string; total: number; offset: number; count: number; square: boolean; cards: unknown[]; items?: Array<Record<string, unknown>> };
+export type KotlinLibraryPage = { title: string; type: string; total: number; offset: number; count: number; square: boolean; cards: unknown[]; items?: Array<Record<string, unknown>>; /** With `grid` asked for: the layout Kotlin worked out (not for music). */ layout?: Record<string, unknown>; vw?: number };
 
 /**
  * One window of a library's Browse grid as native cards (Kotlin: Plex query with filters / sort / letter jump, then the web
@@ -224,11 +224,13 @@ export const loadKotlinLibraryPage = async (
     strings: { playOne?: string; playMany?: string } = {},
     /** The library's browse state (sort, filters, switches, media): Kotlin builds the query from it, `query` then only adds to it (start / size). */
     state?: Record<string, unknown>,
+    /** The poster size slider value and whether the left menu is open: Kotlin then answers the grid layout too (`BrowseLayout.tvLibrary`). */
+    grid?: { size: number; menuOpen: boolean },
 ): Promise<KotlinLibraryPage | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
-        const out = JSON.parse((await registerPlugin<CapPlexClient>('PlexClient').libraryCards({ libraryKey, query, ...(state ? { state } : {}), ...strings })).json) as KotlinLibraryPage;
+        const out = JSON.parse((await registerPlugin<CapPlexClient>('PlexClient').libraryCards({ libraryKey, query, ...(state ? { state } : {}), ...(grid ? { grid } : {}), ...strings })).json) as KotlinLibraryPage;
         return Array.isArray(out.cards) ? out : null;
     } catch {
         return null;

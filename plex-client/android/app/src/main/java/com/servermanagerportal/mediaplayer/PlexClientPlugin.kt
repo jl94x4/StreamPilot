@@ -170,7 +170,7 @@ class PlexClientPlugin : Plugin() {
                 // {state} = the page's browse state, turned into the query here; {query} is the old ready-made form.
                 call.getObject("state")?.let { query.putAll(com.servermanagerportal.mediaplayer.data.LibraryQueryState.query(it, call.getString("letter") ?: "")) }
                 for (k in q.keys()) query[k] = q.optString(k)
-                call.resolve(JSObject().put("json", screen.page(call.getString("libraryKey") ?: "", query).toString()))
+                call.resolve(JSObject().put("json", screen.page(call.getString("libraryKey") ?: "", query, call.getObject("grid")).toString()))
             } catch (e: Exception) {
                 call.reject(e.message ?: "library failed")
             }
