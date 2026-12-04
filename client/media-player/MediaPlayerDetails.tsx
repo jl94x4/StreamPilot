@@ -1295,6 +1295,7 @@ const DetailsNativePage: React.FC<{
             premiere,
             tagline: String(item.tagline || ''),
             chips: chips.map((chip) => ({ l: chip.label, i: chipIconKind(chip.icon), a: chip.accent === true })),
+            season: item.type === 'season',
             svc: { url: brand.svc, data: brand.svcData, color: brand.svcColor },
             pills,
             summary,
@@ -5331,11 +5332,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     <DetailsNativePage
                         item={item}
                         logoFailed={logoFailed}
-                        chips={metaChips}
+                        chips={isEpisodeHub ? hubMetaChips : metaChips}
                         ratings={toCombinedRatings(hubItem.ratings || item.ratings, settings.ratingSources)}
-                        tmdbScore={settings.ratingSources.tmdb ? tmdbScore : null}
-                        tvdbScore={settings.ratingSources.tvdb ? tvdbScore : null}
-                        premiere={premiereLine}
+                        tmdbScore={settings.ratingSources.tmdb ? (isEpisodeHub ? hubTmdbScore : tmdbScore) : null}
+                        tvdbScore={settings.ratingSources.tvdb ? (isEpisodeHub ? hubTvdbScore : tvdbScore) : null}
+                        premiere={isEpisodeHub ? "" : premiereLine}
                         summary={String(hubSummary || '')}
                         tech={item.type === 'movie' ? movieTechPills.map((pill) => pill.label) : isEpisodeHub ? hubTechPills.map((pill) => pill.label) : []}
                         cast={isEpisodeHub ? hubCastPeople : cast}

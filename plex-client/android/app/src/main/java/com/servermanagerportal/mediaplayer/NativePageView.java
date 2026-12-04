@@ -291,6 +291,7 @@ final class NativePageView extends FrameLayout {
         if (!rgb.isEmpty()) accent = color(rgb, accent);
         String want = root.optString("focus", "");
         boolean reset = root.optBoolean("reset", false) || !want.isEmpty();
+        if (reset) moved = false;
         String keep = !want.isEmpty() ? want : focused == null ? memoKey : focused.key;
         roots.clear();
         JSONArray arr = root.optJSONArray("blocks");
@@ -337,6 +338,7 @@ final class NativePageView extends FrameLayout {
         for (Node c : n.kids) wantImages(c);
     }
 
+    private boolean moved; // the user has pressed a key on this page since it opened
     private final java.util.HashMap<String, Integer> imageTries = new java.util.HashMap<>();
 
     private void want(String url, int w, int h) {
@@ -353,7 +355,14 @@ final class NativePageView extends FrameLayout {
                     postDelayed(() -> { for (Node r : roots) wantImages(r); }, 2500L * (tries + 1));
                 }
             }
-            if (bmp != null && usesHero(url)) relayout(); // a clear logo sizes itself from the picture
+            if (bmp != null && usesHero(url)) {
+                relayout(); // a clear logo sizes itself from the picture
+                if (!moved) { // the page is still as it opened: the layout under it just changed, so settle again on the first card
+                    if (scrollAnim != null) scrollAnim.cancel();
+                    scrollY = 0f;
+                    if (focused != null) reveal(focused, true);
+                }
+            }
             body.invalidate();
         });
     }
@@ -725,7 +734,8 @@ final class NativePageView extends FrameLayout {
         }
         float top = n.y * k, bottom = (n.y + n.height) * k, margin = 24f * k;
         if (getHeight() <= 0) return; // not laid out yet: a zero height would read every card as below the screen and scroll to the end
-        if (top - margin < scrollY) scrollTo(top - margin - padT * k, true);
+        if (first && bottom + margin <= getHeight()) scrollTo(0f, false); // the page opens at its top when the first card already fits there (a layout that settled later must not leave it scrolled)
+        else if (top - margin < scrollY) scrollTo(top - margin - padT * k, true);
         else if (bottom + margin > scrollY + getHeight()) scrollTo(bottom + margin - getHeight(), true);
     }
 
@@ -757,6 +767,7 @@ final class NativePageView extends FrameLayout {
         boolean enter = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         if (!(left || right || up || down || enter)) return false;
         listener.onActivity();
+        moved = true;
         if (enter) {
             if (event.getAction() == KeyEvent.ACTION_UP && focused != null) listener.onOpen(PREFIX + focused.key);
             return true;

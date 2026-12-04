@@ -49,6 +49,7 @@ class ItemPage {
         // hero: a gap so the identity sits low on the backdrop like the web page
         val tabs = list(extras.optJSONArray("tabs"))
         // a show page keeps its description as narrow as the episode page's
+        val isSeason = extras.optBoolean("season", false)
         val isShow = list(extras.optJSONArray("rails")).any { it.optBoolean("seasons") }
         // a movie / show page is laid out up from the web's button row: its top, and where the synopsis ends and how wide it runs
         val lay = extras.optJSONObject("layout")?.takeIf { tabs.isEmpty() && it.optDouble("rowTop", 0.0) > 0.0 }
@@ -71,7 +72,7 @@ class ItemPage {
                 .put(JSONObject().put("type", "box").put("pad", 2.75).put("radius", 14.0).put("fill", "#A6000000").put("children", arr(inner)))
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
-        blocks.put(JSONObject().put("type", "spacer").put("h", if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", 242.5) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")) })
+        blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", if (isSeason) 257.5 else 242.5) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")) })
         val logo = extras.optString("logo")
         val title = extras.optString("title")
         // identity: the service mark, then the clear logo in its slot (the page's 148 .. 192 band) or the title
@@ -80,7 +81,7 @@ class ItemPage {
             blocks.put(JSONObject().put("type", "image").put("url", svc.optString("url")).put("iw", 120.0).put("ih", 20.0).put("radius", 0.0).put("fit", "contain").put("tint", !svc.optBoolean("color", false)).put("top", 0.0)
                 .apply { if (svc.optString("data").isNotEmpty()) put("data", svc.optString("data")) })
         }
-        if (logo.isNotEmpty()) blocks.put(JSONObject().put("type", "image").put("url", logo).put("iw", 200.0).put("ih", 47.5).put("heroH", if (tabs.isNotEmpty()) 42.5 else 47.5).put("heroW", if (tabs.isNotEmpty()) 180.0 else 200.0).put("hero", true).put("radius", 0.0).put("fit", "contain").put("top", if (tabs.isNotEmpty()) 3.4 else 5.9))
+        if (logo.isNotEmpty()) blocks.put(JSONObject().put("type", "image").put("url", logo).put("iw", 200.0).put("ih", 47.5).put("heroH", if (tabs.isNotEmpty()) 42.5 else 47.5).put("heroW", if (tabs.isNotEmpty()) 180.0 else 200.0).put("hero", true).put("radius", 0.0).put("fit", "contain").put("top", if (tabs.isNotEmpty()) 6.9 else 5.9))
         else blocks.put(text(title, 23.0, 800, "#FFFFFFFF", 27.0, maxLines = 2, shadow = true))
         extras.optString("heading").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 14.5, 500, "#FFFFFFFF", 18.0, top = if (tabs.isNotEmpty()) 4.0 else 2.5, maxLines = 2, shadow = true)) }
         val mir = extras.optJSONObject("mirror")
@@ -95,7 +96,7 @@ class ItemPage {
         if (pillRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dpills").put("top", if (tabs.isNotEmpty()) 5.0 else 4.5).put("children", JSONArray().also { a ->
             pillRows.forEach { p -> a.put(JSONObject().put("type", "x").put("text", p.optString("s")).put("url", p.optString("k")).put("circle", p.optBoolean("f", true))) }
         }))
-        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 13.0 else 12.5, top = if (tabs.isNotEmpty()) 0.0 else if (extras.optString("tagline").isNotEmpty()) 15.25 else 12.5, maxLines = if (isShow) 8 else 3, shadow = true, maxW = if (tabs.isNotEmpty() || isShow) 355.0 else (extras.optJSONObject("layout")?.optDouble("synW", 0.0)?.takeIf { it > 100.0 } ?: 499.0)).apply { if (tabs.isEmpty() && !isShow) put("fitLines", 3) }.apply { if (tabs.isEmpty() && !isShow) extras.optJSONObject("layout")?.optDouble("synH", 0.0)?.takeIf { it > 44.5 }?.let { put("minH", 37.5 + (it - 44.37)) } }) }
+        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 13.0 else 12.5, top = if (tabs.isNotEmpty()) 0.0 else if (extras.optString("tagline").isNotEmpty()) 15.25 else 12.5, maxLines = if (isShow) 8 else 3, shadow = true, maxW = if ((tabs.isNotEmpty() && !isSeason) || isShow) 355.0 else (extras.optJSONObject("layout")?.optDouble("synW", 0.0)?.takeIf { it > 100.0 } ?: 499.0)).apply { if ((tabs.isEmpty() || isSeason) && !isShow) put("fitLines", 3) }.apply { if (isSeason) put("minH", 69.0) else if (tabs.isEmpty() && !isShow) extras.optJSONObject("layout")?.optDouble("synH", 0.0)?.takeIf { it > 44.5 }?.let { put("minH", 37.5 + (it - 44.37)) } }) }
 
         val episodes = list(extras.optJSONArray("episodes"))
         val tech0 = extras.optJSONArray("tech")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
