@@ -1263,7 +1263,7 @@ const DetailsNativePage: React.FC<{
             premiere,
             tagline: String(item.tagline || ''),
             chips: chips.map((chip) => ({ l: chip.label, i: chipIconKind(chip.icon), a: chip.accent === true })),
-            svc: heading ? null : { url: brand.svc, data: brand.svcData, color: brand.svcColor },
+            svc: { url: brand.svc, data: brand.svcData, color: brand.svcColor },
             pills,
             summary,
             tech,

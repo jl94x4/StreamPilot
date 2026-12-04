@@ -77,7 +77,8 @@ final class NativePageView extends FrameLayout {
         boolean circle, hug, fixed, vcenter, contain;
         int align; // 0 start, 1 center, 2 end
         float[] widths = new float[0];
-        float colW, minH, maxW, ring, up;
+        float colW, minH, maxW, ring, up, endPad, anchorTo, anchorBase;
+        boolean anchorEnd; // a root spacer with anchorTo grows so the root block flagged anchorEnd starts at that y (a hero anchored to the bottom)
         float scrollX;
         Node owner; // the hscroll a card sits in
         // an action pill like the web's: accent (primary) or glass, white when focused, its icon and label measured off the web button
@@ -216,6 +217,9 @@ final class NativePageView extends FrameLayout {
         n.fixed = o.optBoolean("fixed", false);
         n.vcenter = o.optBoolean("vcenter", false);
         n.colW = (float) o.optDouble("colW", 0);
+        n.endPad = (float) o.optDouble("endPad", 0);
+        n.anchorTo = (float) o.optDouble("anchorTo", 0);
+        n.anchorEnd = o.optBoolean("anchorEnd", false);
         n.minH = (float) o.optDouble("minH", 0);
         n.maxW = (float) o.optDouble("maxW", 0);
         n.ring = (float) o.optDouble("ring", 0);
@@ -228,6 +232,7 @@ final class NativePageView extends FrameLayout {
             for (int i = 0; i < wd.length(); i++) n.widths[i] = (float) wd.optDouble(i, 0);
         }
         n.h = (float) o.optDouble("h", 0);
+        n.anchorBase = n.h;
         n.rowH = (float) o.optDouble("rowH", n.rowH);
         JSONArray rows = o.optJSONArray("rows");
         if (rows != null) {
@@ -402,7 +407,7 @@ final class NativePageView extends FrameLayout {
                     cx += n.colW + g;
                 }
                 n.height = mh;
-                n.h = Math.max(0f, cx - g); // content width
+                n.h = Math.max(0f, cx - g) + n.endPad; // content width
                 break;
             }
             case "bars":
@@ -496,6 +501,16 @@ final class NativePageView extends FrameLayout {
         for (int i = 0; i < roots.size(); i++) {
             Node n = roots.get(i);
             if (i > 0) cy += (n.top >= 0f ? n.top : gap) - n.up;
+            if (n.anchorTo > 0f) {
+                float acc = 0f;
+                for (int j = i + 1; j < roots.size(); j++) {
+                    Node m = roots.get(j);
+                    acc += (m.top >= 0f ? m.top : gap) - m.up;
+                    if (m.anchorEnd) break;
+                    acc += measure(m, padL, 0f, vw - padL - padR);
+                }
+                n.h = Math.max(n.anchorBase, n.anchorTo - cy - acc);
+            }
             cy += measure(n, padL, cy, vw - padL - padR);
         }
         contentH = cy + bottomPad;
@@ -551,7 +566,9 @@ final class NativePageView extends FrameLayout {
         if (n.owner != null) {
             Node o = n.owner;
             float left = n.x - (o.x), right = left + n.w, view = o.w;
-            if (left - o.scrollX < 0f) o.scrollX = Math.max(0f, left - 8f);
+            boolean off = left - o.scrollX < 0f || right - o.scrollX > view;
+            if (n.notify) { if (off) o.scrollX = Math.min(Math.max(0f, o.h - view), Math.max(0f, left)); } // an episode card scrolls to the start, as the web rail does
+            else if (left - o.scrollX < 0f) o.scrollX = Math.max(0f, left - 8f);
             else if (right - o.scrollX > view) o.scrollX = Math.min(Math.max(0f, o.h - view), right - view + 8f);
         }
         float top = n.y * k, bottom = (n.y + n.height) * k, margin = 24f * k;
@@ -682,7 +699,7 @@ final class NativePageView extends FrameLayout {
                     return;
                 case "hscroll": {
                     canvas.save();
-                    canvas.clipRect(n.x * k - 4f * k, n.y * k - 4f * k, (n.x + n.w) * k + 4f * k, (n.y + n.height) * k + 4f * k);
+                    canvas.clipRect(n.x * k - 7f * k, n.y * k - 7f * k, (n.x + n.w) * k + 7f * k, (n.y + n.height) * k + 7f * k); // room for a lifted card and its ring
                     canvas.translate(-n.scrollX * k, 0f);
                     for (Node c : n.kids) draw(canvas, c);
                     canvas.restore();
@@ -711,6 +728,12 @@ final class NativePageView extends FrameLayout {
                 default:
                     break;
             }
+            boolean lift = n == focused && n.notify && isFocused(); // a focused episode card grows a little, as the web card does
+            int liftSave = 0;
+            if (lift) {
+                liftSave = canvas.save();
+                canvas.scale(1.048f, 1.048f, (n.x + n.w / 2f) * k, (n.y + n.height / 2f) * k);
+            }
             for (Node c : n.kids) draw(canvas, c);
             if (n == focused && "box".equals(n.type) && isFocused()) {
                 int ring = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : Color.rgb(245, 245, 245);
@@ -722,6 +745,7 @@ final class NativePageView extends FrameLayout {
                 rect.inset(-1.5f * k, -1.5f * k);
                 canvas.drawRoundRect(rect, r + 1.5f * k, r + 1.5f * k, fillP);
             }
+            if (lift) canvas.restoreToCount(liftSave);
         }
 
         private void drawBackdrop(Canvas canvas) {
