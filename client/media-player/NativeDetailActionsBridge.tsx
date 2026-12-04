@@ -26,7 +26,7 @@ const BTN = '[data-tv-action="1"][data-tv-key]';
 const PREFIX = 'actions~';
 const OVERLAY = '[data-tv-item-menu="1"], [data-tv-select-menu="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-whats-new="1"], [data-tv-home-switch="1"], [data-tv-library-manager="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [data-native-player-open="1"], [role="dialog"]';
 
-const num = (value: string | null | undefined, fallback: number) => {
+export const num = (value: string | null | undefined, fallback: number) => {
     const n = Number.parseFloat(String(value || ''));
     return Number.isFinite(n) ? n : fallback;
 };
@@ -34,7 +34,7 @@ const num = (value: string | null | undefined, fallback: number) => {
 type IconPair = { n: string; f: string };
 const icons = new Map<string, IconPair | 'pending'>();
 
-const rgbOf = (value: string) => {
+export const rgbOf = (value: string) => {
     const m = String(value || '').match(/(\d+(?:\.\d+)?)[ ,]+(\d+(?:\.\d+)?)[ ,]+(\d+(?:\.\d+)?)/);
     return m ? `rgb(${Math.round(Number(m[1]))},${Math.round(Number(m[2]))},${Math.round(Number(m[3]))})` : 'rgb(247,198,0)';
 };
@@ -42,7 +42,7 @@ const rgbOf = (value: string) => {
 const NS = 'http://www.w3.org/2000/svg';
 
 /** One svg drawn to a small PNG (base64) with its "current colour" strokes / fills set to `cur`. */
-const rasterSvg = (svg: SVGSVGElement, cur: string, accent: string): Promise<string> => new Promise((resolve) => {
+export const rasterSvg = (svg: SVGSVGElement, cur: string, accent: string): Promise<string> => new Promise((resolve) => {
     try {
         const vb = (svg.getAttribute('viewBox') || '0 0 24 24').split(/[ ,]+/).map(Number);
         const vw = vb[2] || 24;

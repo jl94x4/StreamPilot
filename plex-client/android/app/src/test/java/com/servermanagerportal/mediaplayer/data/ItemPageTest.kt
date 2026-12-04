@@ -44,4 +44,16 @@ class ItemPageTest {
         val e = JSONObject(extras.toString()).put("rails", JSONArray().put(obj("title" to "Nothing", "kind" to "poster", "cards" to JSONArray())))
         assertFalse(ItemPage().page(e).toString().contains("Nothing"))
     }
+
+    @Test fun anEpisodePageHasTabsHeadingAndAnEpisodeRailThatReportsFocus() {
+        val e = JSONObject(extras.toString()).put("heading", "Pilot").put("keep", true)
+            .put("tabs", JSONArray().put(obj("key" to "show:1", "label" to "Show", "active" to false)).put(obj("key" to "season:2", "label" to "Season 1", "active" to true)))
+            .put("episodes", JSONArray().put(obj("key" to "11", "img" to "u", "label" to "E1", "watched" to true)).put(obj("key" to "12", "img" to "u", "label" to "E2")))
+        val p = ItemPage().page(e)
+        val t = p.toString()
+        for (k in listOf("tab~show:1", "tab~season:2", "ep~11", "ep~12")) assertTrue(k, t.contains("\"key\":\"$k\""))
+        assertTrue(t.contains("Pilot") && t.contains("\"notify\":true"))
+        assertFalse(p.has("reset"))
+        assertTrue(t.indexOf("4K   HDR") < t.indexOf("ep~11") && t.indexOf("ep~11") < t.indexOf("act~play:1"))
+    }
 }

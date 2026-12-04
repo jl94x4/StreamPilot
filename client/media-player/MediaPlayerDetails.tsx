@@ -36,7 +36,7 @@ import {
     genreHue as genreHueOf,
 } from './MediaPlayerOverview';
 import { PlayerBackdropImage } from './PlayerBackdropImage';
-import { NativeDetailActionsBridge } from './NativeDetailActionsBridge';
+import { NativeDetailActionsBridge, num as actNum, rasterSvg, rgbOf as actRgb } from './NativeDetailActionsBridge';
 import { NativeSeasonTabsBridge } from './NativeSeasonTabsBridge';
 import { NativeDetailsTextBridge, useNativeBrandMark, type NativeDetailsTextContent } from './NativeDetailsTextBridge';
 import { nativeOverlayOpen, watchNativeMenuFlag } from './nativeOverlay';
@@ -99,7 +99,7 @@ import { WeblessContext, setWebless, useWeblessState } from './nativeWebless';
 import { nativeDataEnabled } from './nativeFlow';
 import { hasNativeProfile } from './nativeBuild';
 import { answerNativeVertical, recheckTwinFocus, focusSeasonEpisodeWhenReady, hasRememberedTvFocus, nativeVerticalActive, mirrorNativeEpisodeFocus, nativeEpisodeCardOf, pinTvDetailsTop, revealTvEpisodeCard } from '../plex-client/useTvRemote';
-import { nativeRectVw, readRectZoom } from '../shared/ui';
+import { nativeRectVw, readRectZoom, rectZoomFix } from '../shared/ui';
 import { PLAYER_SCROLL_ID } from './paths';
 import {
     DEFAULT_BACKDROP_SURFACE_RGB,
@@ -1117,8 +1117,19 @@ const DetailsNativePage: React.FC<{
     castTitle: string;
     onOpenItem: (item: PlayerItem) => void;
     onOpenPerson: (person: { id: string; name: string; thumb?: string | null }) => void;
-}> = ({ item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, onOpenItem, onOpenPerson }) => {
+    /** Season / episode pages: the focused episode's title, the season tabs, the episode rail and the card to start on. */
+    heading?: string;
+    tabs?: Array<{ key: string; label: string; active: boolean; onOpen: () => void }>;
+    episodes?: Array<{ key: string; img: string; label: string; watched: boolean; progress: number }>;
+    initialFocus?: string;
+    onSpotlight?: (key: string) => void;
+}> = ({ item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight }) => {
     const itemKey = String(item.ratingKey);
+    const tabsRef = useRef(tabs);
+    tabsRef.current = tabs;
+    const spotlightRef = useRef(onSpotlight);
+    spotlightRef.current = onSpotlight;
+    const setOnceRef = useRef('');
     const [actionsTick, setActionsTick] = useState(0);
     // A web dialog or menu on top of the page (file info, versions, resume ...): the native page steps aside until it closes.
     const [overlayOpen, setOverlayOpen] = useState(false);
@@ -1189,8 +1200,11 @@ const DetailsNativePage: React.FC<{
             summary,
             tech,
             rails,
+            heading: heading || '',
+            tabs: (tabs || []).map((tab) => ({ key: tab.key, label: tab.label, active: tab.active })),
+            episodes: episodes || [],
         };
-    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle]);
+    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, heading, tabs, episodes]);
     useEffect(() => {
         let cancelled = false;
         if (overlayOpen) {
@@ -1200,13 +1214,59 @@ const DetailsNativePage: React.FC<{
             return undefined;
         }
         const buttons = Array.from(document.querySelectorAll<HTMLElement>(`${ROW} ${BTN}`)).filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
-        const actions = buttons.map((el, index) => ({
-            key: el.getAttribute('data-tv-key') || '',
-            label: (el.getAttribute('aria-label') || el.textContent || '').trim(),
-            primary: index === 0,
-        })).filter((a) => a.key && a.label);
-        const focusKey = lastItemOpened && lastItemOpened.itemKey === itemKey ? lastItemOpened.key : '';
-        void loadKotlinItemPage({ ...content, actions, focusKey }).then((json) => {
+        const rowEl = document.querySelector<HTMLElement>(ROW);
+        const rowRect = rowEl?.getBoundingClientRect();
+        const rootEl = document.documentElement;
+        const accentRgb = actRgb(getComputedStyle(rootEl).getPropertyValue('--color-plex'));
+        const zoom = (actNum(getComputedStyle(rootEl).zoom, 1) || 1) * rectZoomFix();
+        const measure = async (el: HTMLElement): Promise<Record<string, unknown>> => {
+            const r = el.getBoundingClientRect();
+            const primary = el.hasAttribute('data-tv-play');
+            const out: Record<string, unknown> = {
+                key: el.getAttribute('data-tv-key') || '',
+                primary,
+                w: r.width,
+                h: r.height,
+                bw: actNum(getComputedStyle(el).borderTopWidth, 1) * zoom,
+                left: r.left,
+            };
+            const svg = el.querySelector<SVGSVGElement>('svg');
+            if (svg) {
+                const sr = svg.getBoundingClientRect();
+                const [n, f] = await Promise.all([rasterSvg(svg, primary ? 'rgb(17,17,17)' : 'rgb(255,255,255)', accentRgb), rasterSvg(svg, primary ? 'rgb(17,17,17)' : 'rgb(11,11,13)', accentRgb)]);
+                out.icon = { x: sr.left - r.left, y: sr.top - r.top, w: sr.width, h: sr.height, n, f };
+            }
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const text = (node.textContent || '').trim();
+                const parent = node.parentElement;
+                if (!text || !parent) continue;
+                const cs = getComputedStyle(parent);
+                if (cs.display === 'none') continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const tr = range.getBoundingClientRect();
+                if (tr.width <= 0) continue;
+                out.label = { t: text.replace(/\s+/g, ' '), x: tr.left - r.left, size: actNum(cs.fontSize, 16) * zoom, weight: Math.round(actNum(cs.fontWeight, 500)) };
+                break;
+            }
+            return out;
+        };
+        void rowRect;
+        const opened = lastItemOpened && lastItemOpened.itemKey === itemKey ? lastItemOpened.key : '';
+        // The first draw of a page starts on its card (the episode in focus); later refreshes keep wherever the remote is.
+        // (an episode page waits for its rail before starting on the episode).
+        const ready = !initialFocus || !!episodes?.some((e) => `ep~${e.key}` === initialFocus);
+        const first = setOnceRef.current !== itemKey && ready;
+        const focusKey = opened || (first ? initialFocus || '' : '');
+        if (first) setOnceRef.current = itemKey;
+        void Promise.all(buttons.filter((el) => el.getAttribute('data-tv-key')).map(measure)).then((measured) => {
+            if (cancelled) return null;
+            const sorted = measured.sort((a, b) => Number(a.left) - Number(b.left));
+            const actions = sorted.map((m) => m);
+            const gap = sorted.length > 1 ? Number(sorted[1].left) - Number(sorted[0].left) - Number(sorted[0].w) : 6;
+            return loadKotlinItemPage({ ...content, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
+        }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
             if (lastItemOpened && lastItemOpened.itemKey === itemKey) lastItemOpened = null;
@@ -1214,7 +1274,7 @@ const DetailsNativePage: React.FC<{
             if (root) root.style.visibility = 'hidden';
         });
         return () => { cancelled = true; };
-    }, [content, actionsTick, itemKey, overlayOpen]);
+    }, [content, actionsTick, itemKey, overlayOpen, initialFocus]);
     useEffect(() => () => {
         void nativePageHide();
         const root = document.querySelector<HTMLElement>('[data-tv-details="1"]');
@@ -1231,6 +1291,16 @@ const DetailsNativePage: React.FC<{
                 button?.click();
                 return;
             }
+            if (key.startsWith('tab~')) {
+                const tab = (tabsRef.current || []).find((entry) => entry.key === key.slice(4));
+                if (tab) { lastItemOpened = { itemKey, key }; tab.onOpen(); }
+                return;
+            }
+            if (key.startsWith('ep~')) {
+                const card = nativeEpisodeCardOf(key.slice(3));
+                if (card) { lastItemOpened = { itemKey, key }; card.click(); }
+                return;
+            }
             if (key.startsWith('rel~')) {
                 const ratingKey = key.slice(4);
                 for (const hub of related) {
@@ -1245,6 +1315,10 @@ const DetailsNativePage: React.FC<{
                 if (actor) { lastItemOpened = { itemKey, key }; onOpenPerson({ id: String(actor.id || ''), name: actor.name || '', thumb: actor.thumb }); }
             }
         });
+        const offFocus = onNativeHomeEvent('railFocus', (data) => {
+            const key = mine(data);
+            if (key.startsWith('ep~')) spotlightRef.current?.(key.slice(3));
+        });
         const offHandoff = onNativeHomeEvent('railHandoff', (data) => {
             if (!mine(data) || String(data.rowId || '') !== 'left') return;
             void nativeHomeReleaseFocus().then(() => window.setTimeout(() => {
@@ -1252,7 +1326,7 @@ const DetailsNativePage: React.FC<{
                 (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', init));
             }, 60));
         });
-        return () => { offOpen(); offHandoff(); };
+        return () => { offOpen(); offFocus(); offHandoff(); };
     }, [related, cast, itemKey, onOpenItem, onOpenPerson]);
     return null;
 };
@@ -3024,7 +3098,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const nativeBackdrop = nativeArt ? nativeAbsoluteUrl(nativeArt) : '';
     const nativeOn = !!nativeBackdrop;
     // Movie page drawn by the shared page container (smpNativeScreens=item): the old native overlays stay out of the way.
-    const nativeItemPage = nativeOn && isTvShell && !!item && (item.type === 'movie' || item.type === 'show') && !loading && nativeScreenOn('item');
+    const nativeItemPage = nativeOn && isTvShell && !!item && (item.type === 'movie' || item.type === 'show' || item.type === 'episode' || item.type === 'season') && !loading && nativeScreenOn('item');
     const nativeUrlRef = useRef(nativeBackdrop);
     nativeUrlRef.current = nativeBackdrop;
     const nativeEnteredRef = useRef(false);
@@ -5023,7 +5097,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             </div>
                         ) : null}
                         <div className="media-details-episodes-rail">
-                        {nativeOn && isTvShell ? (
+                        {nativeOn && isTvShell && !nativeItemPage ? (
                             <NativeEpisodeRailBridge
                                 rows={tvEpisodeRows}
                                 hideSpoiler={(row) => hideEpisodeSpoilers(settings, row)}
@@ -5094,7 +5168,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
 
             <div className="media-details-lower media-details-inset relative z-10 w-full mt-2 md:mt-4 flex flex-col gap-8 md:gap-10 bg-transparent max-w-none mx-0 pr-6 xl:pr-10">
 
-                {nativeOn && isTvShell && (item.type === 'episode' || item.type === 'season') && !loading ? (
+                {nativeOn && isTvShell && (item.type === 'episode' || item.type === 'season') && !loading && !nativeItemPage ? (
                     <DetailsNativeText
                         item={item}
                         chips={hubMetaChips}
@@ -5128,19 +5202,35 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         tvdbScore={settings.ratingSources.tvdb ? tvdbScore : null}
                         premiere={premiereLine}
                         summary={String(hubSummary || '')}
-                        tech={item.type === 'movie' ? movieTechPills.map((pill) => pill.label) : []}
-                        cast={cast}
+                        tech={item.type === 'movie' ? movieTechPills.map((pill) => pill.label) : isEpisodeHub ? hubTechPills.map((pill) => pill.label) : []}
+                        cast={isEpisodeHub ? hubCastPeople : cast}
+                        heading={isEpisodeHub ? String(hubItem.title || '') : undefined}
+                        tabs={isEpisodeHub && showSeasons.length ? [
+                            ...(showKey ? [{ key: `show:${showKey}`, label: 'Show', active: false, onOpen: () => openCrumb(showKey) }] : []),
+                            ...showSeasons.map((season) => ({
+                                key: `season:${season.ratingKey}`,
+                                label: seasonPillLabel(season),
+                                active: String(season.ratingKey) === String(pendingSeasonKey || (item.type === 'season' ? item.ratingKey : (item.parentRatingKey || ''))),
+                                onOpen: () => onSeasonPill(season),
+                            })),
+                        ] : undefined}
+                        episodes={isEpisodeHub ? tvEpisodeRows.map((raw) => {
+                            const row = raw.type === 'episode' ? applyRememberedProgress(raw) : raw;
+                            return { key: String(row.ratingKey), img: row.thumb ? nativeAbsoluteUrl(plexImageUrl(row.thumb, 720, 405, { quality: PLAYER_POSTER_QUALITY })) : '', label: row.index != null ? `E${row.index}` : '', watched: row.watched === true, progress: Math.round(progressPercent(row)) / 100 };
+                        }) : undefined}
+                        initialFocus={isEpisodeHub ? `ep~${String(spotlightKey || item.ratingKey)}` : undefined}
+                        onSpotlight={isEpisodeHub ? (key) => episodeCardActions.current.spotlight(key) : undefined}
                         related={item.type === 'show' && seasonChildren.length
                             ? [{ identifier: 'seasons', title: t(seasonChildren.length === 1 ? 'common.seasonCount' : 'common.seasonCount_plural', { count: seasonChildren.length }), items: seasonChildren.map((row) => ({ ...row, thumb: row.thumb || item.thumb, art: row.art || item.art, showTitle: row.showTitle || item.title || item.showTitle })) }, ...related]
                             : related}
-                        castTitle={t('media.topCast')}
+                        castTitle={isEpisodeHub ? t('mediaPlayerPage.castAndCrew') : t('media.topCast')}
                         onOpenItem={onOpenItem}
                         onOpenPerson={onOpenPerson}
                     />
                 ) : null}
 
                 {nativeOn && isTvShell && !loading && !nativeItemPage ? <NativeDetailActionsBridge /> : null}
-                {nativeOn && isTvShell && !loading && (item.type === 'episode' || item.type === 'season') && showSeasons.length ? <NativeSeasonTabsBridge /> : null}
+                {nativeOn && isTvShell && !loading && !nativeItemPage && (item.type === 'episode' || item.type === 'season') && showSeasons.length ? <NativeSeasonTabsBridge /> : null}
 
                 {nativeOn && isTvShell && !nativeItemPage && !(item.type === 'episode' || item.type === 'season') ? (
                     <DetailsNativeRails

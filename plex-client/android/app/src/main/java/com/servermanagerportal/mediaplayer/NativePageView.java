@@ -80,6 +80,16 @@ final class NativePageView extends FrameLayout {
         float colW, minH, maxW, ring, up;
         float scrollX;
         Node owner; // the hscroll a card sits in
+        // an action pill like the web's: accent (primary) or glass, white when focused, its icon and label measured off the web button
+        boolean btn;
+        boolean primary;
+        android.graphics.Bitmap ico, icoF;
+        float ix, iy, iw2, ih2, lx, lsize, bw;
+        int lweight = 500;
+        String lbl = "";
+        String tag = ""; // a small label pill drawn on the picture (episode number)
+        float progress; // 0..1 watched bar along the bottom of a picture
+        boolean notify; // moving focus onto it tells the page (the episode rail spotlights as you move)
         List<Node> kids = new ArrayList<>();
         // layout result (page units, relative to the page origin)
         float x, y, w, height;
@@ -131,6 +141,16 @@ final class NativePageView extends FrameLayout {
         }
     }
 
+    private static android.graphics.Bitmap decode(String b64) {
+        if (b64 == null || b64.isEmpty()) return null;
+        try {
+            byte[] raw = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+            return android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static Node parse(JSONObject o) {
         Node n = new Node();
         n.type = o.optString("type");
@@ -150,6 +170,24 @@ final class NativePageView extends FrameLayout {
         n.border = (float) o.optDouble("border", 0);
         n.borderColor = color(o.optString("borderColor"), 0);
         n.key = o.optString("key");
+        n.notify = o.optBoolean("notify", false);
+        n.btn = o.optBoolean("btn", false);
+        if (n.btn) {
+            n.primary = o.optBoolean("primary", false);
+            n.ico = decode(o.optString("ico"));
+            n.icoF = decode(o.optString("icoF"));
+            n.ix = (float) o.optDouble("ix", 0);
+            n.iy = (float) o.optDouble("iy", 0);
+            n.iw2 = (float) o.optDouble("icw", 0);
+            n.ih2 = (float) o.optDouble("ich", 0);
+            n.lbl = o.optString("lbl");
+            n.lx = (float) o.optDouble("lx", 0);
+            n.lsize = (float) o.optDouble("lsize", 8);
+            n.lweight = o.optInt("lweight", 500);
+            n.bw = (float) o.optDouble("bw", 0.5);
+        }
+        n.tag = o.optString("tag");
+        n.progress = (float) o.optDouble("progress", 0);
         n.url = o.optString("url");
         n.stacked = o.optBoolean("stacked", false);
         n.barH = (float) o.optDouble("barH", 4.5);
@@ -230,6 +268,7 @@ final class NativePageView extends FrameLayout {
         focused = null;
         if (!keep.isEmpty()) for (Node f : focusables) if (f.key.equals(keep)) focused = f;
         if (focused == null && !focusables.isEmpty()) focused = focusables.get(0);
+        if (!reset && focused != null && focused.key.equals(keep)) reveal(focused); // a refreshed page keeps the card you are on in view
         if (reset) {
             scrollY = 0f;
             if (focused != null && !want.isEmpty()) reveal(focused);
@@ -537,6 +576,7 @@ final class NativePageView extends FrameLayout {
             focused = to;
             reveal(to);
             body.invalidate();
+            if (to.notify) listener.onFocus(PREFIX + to.key);
         } else if (left) {
             if (event.getRepeatCount() == 0) listener.onHandoff("left", PREFIX + focused.key);
         } else if (up || down) {
@@ -615,6 +655,10 @@ final class NativePageView extends FrameLayout {
                     return;
                 }
                 case "box": {
+                    if (n.btn) {
+                        drawPill(canvas, n);
+                        return;
+                    }
                     rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
                     float r = n.radius * k;
                     if (n.fill != 0) {
@@ -700,6 +744,7 @@ final class NativePageView extends FrameLayout {
         }
 
         private void drawBadge(Canvas canvas, Node n) {
+            drawTagAndProgress(canvas, n);
             if (!"tick".equals(n.badge)) return;
             float d = 11.5f * k, x = n.x * k + 3f * k, y = (n.y + n.height) * k - d - 3f * k;
             fillP.setStyle(Paint.Style.FILL);
@@ -712,6 +757,56 @@ final class NativePageView extends FrameLayout {
             canvas.drawLine(x + d * 0.28f, y + d * 0.52f, x + d * 0.44f, y + d * 0.68f, fillP);
             canvas.drawLine(x + d * 0.44f, y + d * 0.68f, x + d * 0.74f, y + d * 0.34f, fillP);
             fillP.setStrokeCap(Paint.Cap.BUTT);
+        }
+
+        private void drawPill(Canvas canvas, Node n) {
+            boolean on = n == focused && isFocused();
+            float x = n.x * k, y = n.y * k, w = n.w * k, h = n.height * k, r = h / 2f, bw = Math.max(1f, n.bw * k);
+            fillP.setStyle(Paint.Style.FILL);
+            if (on) fillP.setColor(Color.WHITE);
+            else if (n.primary) fillP.setColor(accent);
+            else fillP.setColor(Color.argb(13, 255, 255, 255));
+            rect.set(x, y, x + w, y + h);
+            canvas.drawRoundRect(rect, r, r, fillP);
+            if (!on && !n.primary) {
+                fillP.setStyle(Paint.Style.STROKE);
+                fillP.setStrokeWidth(bw);
+                fillP.setColor(Color.argb(38, 255, 255, 255));
+                rect.set(x + bw / 2f, y + bw / 2f, x + w - bw / 2f, y + h - bw / 2f);
+                canvas.drawRoundRect(rect, r, r, fillP);
+            }
+            android.graphics.Bitmap icon = on && n.icoF != null ? n.icoF : n.ico;
+            if (icon != null && n.iw2 > 0f) {
+                Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                canvas.drawBitmap(icon, null, new RectF(x + n.ix * k, y + n.iy * k, x + (n.ix + n.iw2) * k, y + (n.iy + n.ih2) * k), bp);
+            }
+            if (!n.lbl.isEmpty()) {
+                TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+                tp.setTypeface(NativeHomeView.font(getContext(), n.lweight));
+                tp.setTextSize(n.lsize * k);
+                tp.setColor(n.primary || !on ? (n.primary ? Color.rgb(17, 17, 17) : Color.WHITE) : Color.rgb(11, 11, 13));
+                if (on) tp.setColor(n.primary ? Color.rgb(17, 17, 17) : Color.rgb(11, 11, 13));
+                Paint.FontMetrics fm = tp.getFontMetrics();
+                canvas.drawText(n.lbl, x + n.lx * k, y + h / 2f - (fm.ascent + fm.descent) / 2f, tp);
+            }
+        }
+
+        private void drawTagAndProgress(Canvas canvas, Node n) {
+            if (n.progress > 0f) {
+                float bh = Math.max(2f, 2.2f * k), x0 = n.x * k, x1 = (n.x + n.w) * k, y1 = (n.y + n.height) * k;
+                fillP.setStyle(Paint.Style.FILL);
+                fillP.setColor(Color.argb(110, 0, 0, 0));
+                canvas.drawRect(x0, y1 - bh, x1, y1, fillP);
+                fillP.setColor(accent);
+                canvas.drawRect(x0, y1 - bh, x0 + (x1 - x0) * Math.min(1f, n.progress), y1, fillP);
+            }
+            if (n.tag.isEmpty()) return;
+            TextPaint tp = paint(copyOf(n, 7.4f, 800, Color.WHITE));
+            float tw = tp.measureText(n.tag), padX = 4.6f * k, h = 13f * k, x = n.x * k + 5f * k, y = n.y * k + 5f * k;
+            fillP.setStyle(Paint.Style.FILL);
+            fillP.setColor(Color.argb(190, 8, 8, 12));
+            canvas.drawRoundRect(new RectF(x, y, x + tw + padX * 2f, y + h), 4f * k, 4f * k, fillP);
+            canvas.drawText(n.tag, x + padX, y + h / 2f + 7.4f * k * 0.34f, tp);
         }
 
         /** icon: {url: "film" | "tv"} drawn as outlines in the node's colour. */
