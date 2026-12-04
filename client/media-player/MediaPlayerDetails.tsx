@@ -3024,7 +3024,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const nativeBackdrop = nativeArt ? nativeAbsoluteUrl(nativeArt) : '';
     const nativeOn = !!nativeBackdrop;
     // Movie page drawn by the shared page container (smpNativeScreens=item): the old native overlays stay out of the way.
-    const nativeItemPage = nativeOn && isTvShell && !!item && item.type === 'movie' && !loading && nativeScreenOn('item');
+    const nativeItemPage = nativeOn && isTvShell && !!item && (item.type === 'movie' || item.type === 'show') && !loading && nativeScreenOn('item');
     const nativeUrlRef = useRef(nativeBackdrop);
     nativeUrlRef.current = nativeBackdrop;
     const nativeEnteredRef = useRef(false);
@@ -5128,9 +5128,11 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                         tvdbScore={settings.ratingSources.tvdb ? tvdbScore : null}
                         premiere={premiereLine}
                         summary={String(hubSummary || '')}
-                        tech={movieTechPills.map((pill) => pill.label)}
+                        tech={item.type === 'movie' ? movieTechPills.map((pill) => pill.label) : []}
                         cast={cast}
-                        related={related}
+                        related={item.type === 'show' && seasonChildren.length
+                            ? [{ identifier: 'seasons', title: t(seasonChildren.length === 1 ? 'common.seasonCount' : 'common.seasonCount_plural', { count: seasonChildren.length }), items: seasonChildren.map((row) => ({ ...row, thumb: row.thumb || item.thumb, art: row.art || item.art, showTitle: row.showTitle || item.title || item.showTitle })) }, ...related]
+                            : related}
                         castTitle={t('media.topCast')}
                         onOpenItem={onOpenItem}
                         onOpenPerson={onOpenPerson}
