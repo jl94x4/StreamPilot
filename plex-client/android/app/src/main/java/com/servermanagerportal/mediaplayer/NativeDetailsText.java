@@ -335,6 +335,26 @@ final class NativeDetailsText extends FrameLayout {
     }
 
     private View chipIcon(String kind) {
+        return chipIcon(context, accent, kind);
+    }
+
+    private View pillMark(String kind, boolean fresh) {
+        View v = pillMark(context, kind, fresh);
+        if (v != null) return v;
+        switch (kind) {
+            case "imdb":
+                return badge("IMDb", 0xFFF5C518, 0xFF111111);
+            case "tmdb":
+                return badge("TMDB", 0xFF01B4E4, 0xFFFFFFFF);
+            case "tvdb":
+                return badge("TVDB", 0xFF6CD3A0, 0xFF000000);
+            default:
+                return null;
+        }
+    }
+
+    /** The chip glyphs (calendar, clock, star, Common Sense), shared with the shared page container. */
+    static View chipIcon(Context context, int accent, String kind) {
         int white = 0xFFFFFFFF;
         switch (kind) {
             case "cal":
@@ -358,7 +378,8 @@ final class NativeDetailsText extends FrameLayout {
         }
     }
 
-    private View pillMark(String kind, boolean fresh) {
+    /** The Rotten Tomatoes marks; null for kinds that are plain badges. */
+    static View pillMark(Context context, String kind, boolean fresh) {
         switch (kind) {
             case "rt": {
                 int c = fresh ? 0xFFFA320A : 0xFF6B7280;
@@ -374,12 +395,6 @@ final class NativeDetailsText extends FrameLayout {
                     .circle(8f, 8f, 2f, 0xFFFFD633).circle(12f, 7f, 2.2f, 0xFFFDE047).circle(16f, 8f, 2f, 0xFFFFD633)
                     .circle(10f, 5.5f, 1.6f, 0xFFFDE047).circle(14f, 5.5f, 1.6f, 0xFFFFD633);
             }
-            case "imdb":
-                return badge("IMDb", 0xFFF5C518, 0xFF111111);
-            case "tmdb":
-                return badge("TMDB", 0xFF01B4E4, 0xFFFFFFFF);
-            case "tvdb":
-                return badge("TVDB", 0xFF6CD3A0, 0xFF000000);
             default:
                 return null;
         }

@@ -24,11 +24,11 @@ class ItemPageTest {
     @Test fun theMoviePageHasTheBlocksAndKeys() {
         val p = ItemPage().page(extras)
         val t = p.toString()
-        assertEquals("http://x/b.jpg", p.getJSONObject("backdrop").getString("url"))
+        assertFalse(p.has("backdrop")) // the picture and fades come from the native details surface
         for (k in listOf("act~play:1", "act~watched:1", "cast~9", "rel~55")) assertTrue(k, t.contains("\"key\":\"$k\""))
-        assertTrue(t.contains("2018   ·   1h 44m   ·   PG"))
-        assertTrue(t.contains("RT 85%     IMDb 7.1"))
-        assertTrue(t.contains("A Film") && t.contains("Tagline here") && t.contains("A story.") && t.contains("4K   HDR"))
+        assertTrue(t.contains("\"type\":\"dchips\"") && t.contains("2018") && t.contains("1h 44m") && t.contains("PG"))
+        assertTrue(t.contains("\"type\":\"dpills\"") && t.contains("85%") && t.contains("\"url\":\"imdb\""))
+        assertTrue(t.contains("A Film") && t.contains("Tagline here") && t.contains("A story.") && t.contains("4K") && t.contains("HDR"))
         assertTrue(p.getBoolean("reset"))
     }
 

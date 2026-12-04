@@ -1103,6 +1103,72 @@ type NativeTextChip = { icon: React.ReactNode; label: string; accent?: boolean }
  * The web page stays mounted (hidden) so every click, menu and dialog keeps running on its own buttons.
  */
 let lastItemOpened: { itemKey: string; key: string } | null = null;
+const chipIconKind = (node: React.ReactNode) => {
+    const type = (node as { type?: unknown } | null)?.type;
+    if (type === Calendar) return 'cal';
+    if (type === Clock) return 'clock';
+    if (type === Star) return 'star';
+    if (type === CommonSenseMediaIcon) return 'csm';
+    return '';
+};
+
+/** CSS colour -> #AARRGGBB ('' when transparent). */
+const cssArgb = (value: string): string => {
+    const m = String(value || '').match(/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?\s*\)/);
+    if (!m) return '';
+    const a = m[4] == null ? 1 : Number(m[4]);
+    if (!(a > 0)) return '';
+    const h = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+    return `#${h(a * 255)}${h(Number(m[1]))}${h(Number(m[2]))}${h(Number(m[3]))}`.toUpperCase();
+};
+
+/**
+ * One web row (meta chips, rating marks, technical pills) copied as it is laid out in the hidden page: every box (fill,
+ * border, radius), text (size, weight, colour) and icon (drawn to a png) at its measured place, so the native page draws
+ * the same thing the web does.
+ */
+const mirrorRow = async (row: HTMLElement | null, accent: string): Promise<{ h: number; w: number; kids: Array<Record<string, unknown>> } | null> => {
+    if (!row) return null;
+    const base = row.getBoundingClientRect();
+    if (base.width < 2 || base.height < 2) return null;
+    const zoom = (actNum(getComputedStyle(document.documentElement).zoom, 1) || 1) * rectZoomFix();
+    const kids: Array<Record<string, unknown>> = [];
+    const jobs: Array<Promise<void>> = [];
+    const rel = (r: DOMRect) => ({ ix: r.left - base.left, iy: r.top - base.top, icw: r.width, ich: r.height });
+    const visit = (el: Element) => {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || Number(cs.opacity) === 0) return;
+        const r = el.getBoundingClientRect();
+        if (r.width < 0.5 || r.height < 0.5) return;
+        if (el instanceof SVGSVGElement) {
+            const slot = kids.length;
+            kids.push({ type: 'mpng', ...rel(r) });
+            jobs.push(rasterSvg(el, cs.color, accent).then((png) => { kids[slot].ico = png; }));
+            return;
+        }
+        const fill = cssArgb(cs.backgroundColor);
+        const bw = actNum(cs.borderTopWidth, 0) * zoom;
+        const bc = cssArgb(cs.borderTopColor);
+        if (fill || (bw > 0 && bc)) {
+            kids.push({ type: 'mrect', ...rel(r), fill, border: bw, borderColor: bc, radius: actNum(cs.borderTopLeftRadius, 0) * zoom });
+        }
+        for (const node of Array.from(el.childNodes)) {
+            if (node.nodeType !== 3) continue;
+            const text = (node.textContent || '').trim();
+            if (!text) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const tr = range.getBoundingClientRect();
+            if (tr.width <= 0) continue;
+            kids.push({ type: 'mtext', text: cs.textTransform === 'uppercase' ? text.replace(/\s+/g, ' ').toUpperCase() : text.replace(/\s+/g, ' '), ...rel(tr), size: actNum(cs.fontSize, 16) * zoom, weight: Math.round(actNum(cs.fontWeight, 500)), color: cssArgb(cs.color) || '#FFFFFFFF', spacing: actNum(cs.letterSpacing, 0) / Math.max(1, actNum(cs.fontSize, 16)) });
+        }
+        Array.from(el.children).forEach(visit);
+    };
+    Array.from(row.children).forEach(visit);
+    await Promise.all(jobs);
+    return { h: base.height, w: base.width, kids: kids.filter((k) => k.type !== 'mpng' || k.ico) };
+};
+
 const DetailsNativePage: React.FC<{
     item: PlayerItem;
     chips: NativeTextChip[];
@@ -1125,6 +1191,7 @@ const DetailsNativePage: React.FC<{
     onSpotlight?: (key: string) => void;
 }> = ({ item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight }) => {
     const itemKey = String(item.ratingKey);
+    const brand = useNativeBrandMark(item);
     const tabsRef = useRef(tabs);
     tabsRef.current = tabs;
     const spotlightRef = useRef(onSpotlight);
@@ -1165,8 +1232,8 @@ const DetailsNativePage: React.FC<{
         const pills: Array<{ k: string; s: string }> = [];
         const rtCritics = Number(ratings?.rt?.criticsScore);
         const rtAudience = Number(ratings?.rt?.audienceScore);
-        if (Number.isFinite(rtCritics)) pills.push({ k: 'rt', s: `${rtCritics}%` });
-        if (Number.isFinite(rtAudience)) pills.push({ k: 'rta', s: `${rtAudience}%` });
+        if (Number.isFinite(rtCritics)) pills.push({ k: 'rt', s: `${rtCritics}%`, f: ratings?.rt?.criticsRating !== 'Rotten' } as { k: string; s: string });
+        if (Number.isFinite(rtAudience)) pills.push({ k: 'rta', s: `${rtAudience}%`, f: ratings?.rt?.audienceRating !== 'Spilled' } as { k: string; s: string });
         const imdb = ratings?.imdb?.criticsScore;
         if (imdb != null && String(imdb) !== '') pills.push({ k: 'imdb', s: typeof imdb === 'number' ? (Number.isInteger(imdb) ? String(imdb) : imdb.toFixed(1)) : String(imdb) });
         if (tmdbScore) pills.push({ k: 'tmdb', s: tmdbScore });
@@ -1195,7 +1262,8 @@ const DetailsNativePage: React.FC<{
             title: item.title || '',
             premiere,
             tagline: String(item.tagline || ''),
-            chips: chips.map((chip) => ({ l: chip.label, a: chip.accent === true })),
+            chips: chips.map((chip) => ({ l: chip.label, i: chipIconKind(chip.icon), a: chip.accent === true })),
+            svc: heading ? null : { url: brand.svc, data: brand.svcData, color: brand.svcColor },
             pills,
             summary,
             tech,
@@ -1204,7 +1272,7 @@ const DetailsNativePage: React.FC<{
             tabs: (tabs || []).map((tab) => ({ key: tab.key, label: tab.label, active: tab.active })),
             episodes: episodes || [],
         };
-    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, heading, tabs, episodes]);
+    }, [item, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, cast, related, castTitle, heading, tabs, episodes, brand.svc, brand.svcData, brand.svcColor]);
     useEffect(() => {
         let cancelled = false;
         if (overlayOpen) {
@@ -1260,12 +1328,18 @@ const DetailsNativePage: React.FC<{
         const first = setOnceRef.current !== itemKey && ready;
         const focusKey = opened || (first ? initialFocus || '' : '');
         if (first) setOnceRef.current = itemKey;
-        void Promise.all(buttons.filter((el) => el.getAttribute('data-tv-key')).map(measure)).then((measured) => {
+        const details = document.querySelector<HTMLElement>('[data-tv-details="1"]');
+        const chipRow = details?.querySelector<HTMLElement>('.player-meta-chip')?.parentElement || null;
+        const ratingRow = details?.querySelector<HTMLElement>('.player-rating-mark')?.closest<HTMLElement>('span.inline-flex')?.parentElement || null;
+        const techRow = details?.querySelector<HTMLElement>('.media-details-episode-tech') || null;
+        const castHeadRow = Array.from(details?.querySelectorAll<HTMLElement>('h3') || []).find((h) => (h.textContent || '').trim() === castTitle)?.parentElement || null;
+        void Promise.all([Promise.resolve(chipRow && null), Promise.resolve(ratingRow && null), mirrorRow(techRow, accentRgb), mirrorRow(item.type === 'movie' || item.type === 'show' ? castHeadRow : null, accentRgb), ...buttons.filter((el) => el.getAttribute('data-tv-key')).map(measure)]).then(([chipsM, ratingsM, techM, castHeadM, ...measured]) => {
             if (cancelled) return null;
+            const mirror = { chips: chipsM, ratings: ratingsM, tech: techM };
             const sorted = measured.sort((a, b) => Number(a.left) - Number(b.left));
             const actions = sorted.map((m) => m);
             const gap = sorted.length > 1 ? Number(sorted[1].left) - Number(sorted[0].left) - Number(sorted[0].w) : 6;
-            return loadKotlinItemPage({ ...content, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
+            return loadKotlinItemPage({ ...content, mirror, castHeading: castHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
@@ -1274,7 +1348,7 @@ const DetailsNativePage: React.FC<{
             if (root) root.style.visibility = 'hidden';
         });
         return () => { cancelled = true; };
-    }, [content, actionsTick, itemKey, overlayOpen, initialFocus]);
+    }, [content, actionsTick, itemKey, overlayOpen, initialFocus, castTitle]);
     useEffect(() => () => {
         void nativePageHide();
         const root = document.querySelector<HTMLElement>('[data-tv-details="1"]');

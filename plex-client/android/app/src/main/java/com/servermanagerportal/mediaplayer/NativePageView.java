@@ -81,6 +81,10 @@ final class NativePageView extends FrameLayout {
         float scrollX;
         Node owner; // the hscroll a card sits in
         // an action pill like the web's: accent (primary) or glass, white when focused, its icon and label measured off the web button
+        boolean italic, shadow, tint;
+        float minLines;
+        android.graphics.Bitmap dataBmp;
+        android.view.View iconView;
         boolean btn;
         boolean primary;
         android.graphics.Bitmap ico, icoF;
@@ -171,6 +175,18 @@ final class NativePageView extends FrameLayout {
         n.borderColor = color(o.optString("borderColor"), 0);
         n.key = o.optString("key");
         n.notify = o.optBoolean("notify", false);
+        if (n.type.startsWith("m")) { // a mirrored web row: boxes, text and icons at the web's own measured places
+            n.ix = (float) o.optDouble("ix", 0);
+            n.iy = (float) o.optDouble("iy", 0);
+            n.iw2 = (float) o.optDouble("icw", 0);
+            n.ih2 = (float) o.optDouble("ich", 0);
+            n.ico = decode(o.optString("ico"));
+        }
+        n.italic = o.optBoolean("italic", false);
+        n.shadow = o.optBoolean("shadow", false);
+        n.tint = o.optBoolean("tint", false);
+        n.minLines = (float) o.optDouble("minLines", 0);
+        if (o.has("data")) n.dataBmp = decode(o.optString("data"));
         n.btn = o.optBoolean("btn", false);
         if (n.btn) {
             n.primary = o.optBoolean("primary", false);
@@ -323,6 +339,8 @@ final class NativePageView extends FrameLayout {
     private TextPaint paint(Node n) {
         TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         p.setTypeface(NativeHomeView.font(getContext(), n.weight));
+        if (n.italic) p.setTypeface(android.graphics.Typeface.create(NativeFonts.face(getContext(), n.weight), android.graphics.Typeface.ITALIC));
+        if (n.shadow) p.setShadowLayer(3.5f * k, 0f, 0.5f * k, PageShade.shadowColor());
         p.setTextSize(n.size * k);
         p.setColor(n.color);
         if (n.spacing != 0f) p.setLetterSpacing(n.spacing);
@@ -353,10 +371,17 @@ final class NativePageView extends FrameLayout {
                 n.layout = b.build();
                 float natural = n.layout.getHeight() / k;
                 float lines = n.layout.getLineCount();
-                n.height = n.line > 0f ? lines * n.line : natural;
+                n.height = n.line > 0f ? Math.max(lines, n.minLines) * n.line : natural;
                 break;
             }
+            case "dchips":
+                n.height = 16f;
+                break;
+            case "dpills":
+                n.height = 18.5f;
+                break;
             case "spacer":
+            case "mirror":
                 n.height = n.h;
                 break;
             case "image":
@@ -634,6 +659,15 @@ final class NativePageView extends FrameLayout {
                     n.layout.draw(canvas);
                     canvas.restore();
                     return;
+                case "mirror":
+                    for (Node c : n.kids) drawMirrorKid(canvas, n, c);
+                    return;
+                case "dchips":
+                    drawChips(canvas, n);
+                    return;
+                case "dpills":
+                    drawPills(canvas, n);
+                    return;
                 case "bars":
                     if (n.stacked) drawStackedBars(canvas, n); else drawBars(canvas, n);
                     return;
@@ -720,7 +754,7 @@ final class NativePageView extends FrameLayout {
             }
             fillP.setColor(n.text.isEmpty() ? Color.argb(20, 255, 255, 255) : Color.rgb(38, 42, 50));
             if (!n.contain) canvas.drawRoundRect(rect, r, r, fillP);
-            android.graphics.Bitmap bmp = n.url.isEmpty() ? null : bitmaps.get(n.url);
+            android.graphics.Bitmap bmp = n.dataBmp != null ? n.dataBmp : n.url.isEmpty() ? null : bitmaps.get(n.url);
             if (bmp == null) {
                 if (!n.text.isEmpty()) {
                     TextPaint tp = paint(copyOf(n, n.size, 900, Color.argb(178, 255, 255, 255)));
@@ -738,6 +772,7 @@ final class NativePageView extends FrameLayout {
             if (n.contain) rect.right = rect.left + bmp.getWidth() * sc;
             float dw = bmp.getWidth() * sc, dh = bmp.getHeight() * sc;
             Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            if (n.tint) bp.setColorFilter(new android.graphics.PorterDuffColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN));
             canvas.drawBitmap(bmp, null, new RectF(rect.centerX() - dw / 2f, rect.centerY() - dh / 2f, rect.centerX() + dw / 2f, rect.centerY() + dh / 2f), bp);
             canvas.restoreToCount(save);
             drawBadge(canvas, n);
@@ -757,6 +792,116 @@ final class NativePageView extends FrameLayout {
             canvas.drawLine(x + d * 0.28f, y + d * 0.52f, x + d * 0.44f, y + d * 0.68f, fillP);
             canvas.drawLine(x + d * 0.44f, y + d * 0.68f, x + d * 0.74f, y + d * 0.34f, fillP);
             fillP.setStrokeCap(Paint.Cap.BUTT);
+        }
+
+        private void drawMirrorKid(Canvas canvas, Node p, Node c) {
+            float x = (p.x + c.ix) * k, y = (p.y + c.iy) * k, w = c.iw2 * k, h = c.ih2 * k;
+            switch (c.type) {
+                case "mrect": {
+                    rect.set(x, y, x + w, y + h);
+                    float r = Math.min(c.radius * k, Math.min(w, h) / 2f);
+                    if (c.fill != 0) {
+                        fillP.setStyle(Paint.Style.FILL);
+                        fillP.setColor(c.fill);
+                        canvas.drawRoundRect(rect, r, r, fillP);
+                    }
+                    if (c.border > 0f && c.borderColor != 0) {
+                        float bw = Math.max(1f, c.border * k);
+                        fillP.setStyle(Paint.Style.STROKE);
+                        fillP.setStrokeWidth(bw);
+                        fillP.setColor(c.borderColor);
+                        rect.inset(bw / 2f, bw / 2f);
+                        canvas.drawRoundRect(rect, Math.max(0f, r - bw / 2f), Math.max(0f, r - bw / 2f), fillP);
+                    }
+                    break;
+                }
+                case "mpng":
+                    if (c.ico != null) {
+                        Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                        canvas.drawBitmap(c.ico, null, new RectF(x, y, x + w, y + h), bp);
+                    }
+                    break;
+                case "mtext": {
+                    TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+                    tp.setTypeface(NativeFonts.face(getContext(), c.weight));
+                    tp.setTextSize(c.size * k);
+                    tp.setColor(c.color);
+                    if (c.spacing != 0f) tp.setLetterSpacing(c.spacing);
+                    Paint.FontMetrics fm = tp.getFontMetrics();
+                    canvas.drawText(c.text, x, y + h / 2f - (fm.ascent + fm.descent) / 2f, tp);
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+
+        private TextPaint heroText(float sizeUnits, int weight, int color) {
+            TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            tp.setTypeface(NativeFonts.face(getContext(), weight));
+            tp.setTextSize(sizeUnits * k);
+            tp.setColor(color);
+            return tp;
+        }
+
+        private void drawIconView(Canvas canvas, Node holder, View v, float x, float y, float w, float h) {
+            if (v == null) return;
+            v.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, Math.round(w * k)), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(Math.max(1, Math.round(h * k)), View.MeasureSpec.EXACTLY));
+            v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
+            canvas.save();
+            canvas.translate(x * k, y * k);
+            v.draw(canvas);
+            canvas.restore();
+        }
+
+        /** The meta chips of a title page, drawn as NativeDetailsText draws them (sizes in the container's 960 units). */
+        private void drawChips(Canvas canvas, Node n) {
+            float x = n.x, cy = n.y + 8f;
+            for (Node c : n.kids) {
+                boolean csm = "csm".equals(c.url);
+                if (!c.url.isEmpty()) {
+                    if (c.iconView == null) c.iconView = NativeDetailsText.chipIcon(getContext(), accent, c.url);
+                    float iw = csm ? 12f : 9f;
+                    drawIconView(canvas, c, c.iconView, x, cy - 4.5f, iw, 9f);
+                    x += iw + 3f;
+                }
+                TextPaint tp = heroText(9f, 500, "a".equals(c.badge) ? accent : Color.WHITE);
+                tp.setShadowLayer(3.5f * k, 0f, 0.5f * k, PageShade.shadowColor());
+                Paint.FontMetrics fm = tp.getFontMetrics();
+                canvas.drawText(c.text, x * k, cy * k - (fm.ascent + fm.descent) / 2f, tp);
+                x += tp.measureText(c.text) / k + 15f;
+            }
+        }
+
+        /** The rating row: Rotten Tomatoes marks and IMDb / TMDB / TVDB badges with their scores. */
+        private void drawPills(Canvas canvas, Node n) {
+            float x = n.x, cy = n.y + 9.25f;
+            for (Node p : n.kids) {
+                String kind = p.url;
+                if ("rt".equals(kind) || "rta".equals(kind)) {
+                    if (p.iconView == null) p.iconView = NativeDetailsText.pillMark(getContext(), kind, p.circle);
+                    drawIconView(canvas, p, p.iconView, x, cy - 6f, 12f, 12f);
+                    x += 12f + 3.5f;
+                } else {
+                    String label = "imdb".equals(kind) ? "IMDb" : "tmdb".equals(kind) ? "TMDB" : "TVDB";
+                    int bg = "imdb".equals(kind) ? 0xFFF5C518 : "tmdb".equals(kind) ? 0xFF01B4E4 : 0xFF6CD3A0;
+                    int fg = "imdb".equals(kind) ? 0xFF111111 : "tmdb".equals(kind) ? 0xFFFFFFFF : 0xFF000000;
+                    TextPaint bt = heroText(5.6f, 900, fg);
+                    float bw = bt.measureText(label) / k + 6.5f;
+                    fillP.setStyle(Paint.Style.FILL);
+                    fillP.setColor(bg);
+                    rect.set(x * k, (cy - 5f) * k, (x + bw) * k, (cy + 5f) * k);
+                    canvas.drawRoundRect(rect, 2.5f * k, 2.5f * k, fillP);
+                    Paint.FontMetrics bf = bt.getFontMetrics();
+                    canvas.drawText(label, (x + 3.25f) * k, cy * k - (bf.ascent + bf.descent) / 2f, bt);
+                    x += bw + 3.5f;
+                }
+                TextPaint tp = heroText(7.8f, 500, Color.WHITE);
+                tp.setShadowLayer(3.5f * k, 0f, 0.5f * k, PageShade.shadowColor());
+                Paint.FontMetrics fm = tp.getFontMetrics();
+                canvas.drawText(p.text, x * k, cy * k - (fm.ascent + fm.descent) / 2f, tp);
+                x += tp.measureText(p.text) / k + 9f;
+            }
         }
 
         private void drawPill(Canvas canvas, Node n) {
@@ -782,7 +927,7 @@ final class NativePageView extends FrameLayout {
             }
             if (!n.lbl.isEmpty()) {
                 TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-                tp.setTypeface(NativeHomeView.font(getContext(), n.lweight));
+                tp.setTypeface(NativeFonts.face(getContext(), n.lweight));
                 tp.setTextSize(n.lsize * k);
                 tp.setColor(n.primary || !on ? (n.primary ? Color.rgb(17, 17, 17) : Color.WHITE) : Color.rgb(11, 11, 13));
                 if (on) tp.setColor(n.primary ? Color.rgb(17, 17, 17) : Color.rgb(11, 11, 13));

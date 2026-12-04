@@ -23,12 +23,16 @@ class ItemPage {
         return String.format("#FF%02X%02X%02X", r, g, b)
     }
 
-    private fun text(t: String, size: Double, weight: Int, color: String, line: Double, top: Double = 0.0, maxLines: Int = 0, align: String = "", spacing: Double = 0.0) =
+    private fun text(t: String, size: Double, weight: Int, color: String, line: Double, top: Double = 0.0, maxLines: Int = 0, align: String = "", spacing: Double = 0.0, italic: Boolean = false, shadow: Boolean = false, minLines: Int = 0, maxW: Double = 0.0) =
         JSONObject().put("type", "text").put("text", t).put("size", size).put("weight", weight).put("color", color).put("line", line).put("top", top)
-            .apply { if (maxLines > 0) put("maxLines", maxLines); if (align.isNotEmpty()) put("align", align); if (spacing != 0.0) put("spacing", spacing) }
+            .apply {
+                if (italic) put("italic", true); if (shadow) put("shadow", true); if (minLines > 0) put("minLines", minLines); if (maxW > 0) put("maxW", maxW); if (maxLines > 0) put("maxLines", maxLines); if (align.isNotEmpty()) put("align", align); if (spacing != 0.0) put("spacing", spacing) }
 
     private fun arr(vararg o: JSONObject) = JSONArray().also { a -> o.forEach { a.put(it) } }
     private fun list(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+
+    /** A web row measured in the page: {h, kids:[{t:"mrect"|"mtext"|"mpng", ...}]} drawn as is. */
+    private fun mirror(o: JSONObject, top: Double) = JSONObject().put("type", "mirror").put("h", o.optDouble("h", 0.0)).put("top", top).put("children", o.optJSONArray("kids") ?: JSONArray())
 
     private fun heading(label: String, accent: String, top: Double) =
         JSONObject().put("type", "row").put("widths", JSONArray().put(9.0).put(0.0)).put("gap", 5.0).put("vcenter", true).put("top", top).put("children", arr(
@@ -52,26 +56,36 @@ class ItemPage {
                 a.put(JSONObject().put("type", "spacer").put("h", 1.0))
             }))
         }
-        blocks.put(JSONObject().put("type", "spacer").put("h", if (tabs.isNotEmpty()) 40.0 else 120.0))
+        blocks.put(JSONObject().put("type", "spacer").put("h", if (tabs.isNotEmpty()) 40.0 else 142.0))
         val logo = extras.optString("logo")
         val title = extras.optString("title")
-        if (logo.isNotEmpty()) blocks.put(JSONObject().put("type", "image").put("url", logo).put("iw", 160.0).put("ih", 60.0).put("radius", 0.0).put("fit", "contain"))
-        else blocks.put(text(title, 24.0, 900, "#FFFFFFFF", 28.0, maxLines = 2))
-        extras.optString("heading").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 15.0, 800, "#FFFFFFFF", 18.0, top = 6.0, maxLines = 2)) }
-        val chips = list(extras.optJSONArray("chips")).map { it.optString("l") }.filter { it.isNotEmpty() }
-        if (chips.isNotEmpty()) blocks.put(text(chips.joinToString("   ·   "), 8.5, 700, "#E6FFFFFF", 11.0, top = 8.0, maxLines = 1))
-        val pills = list(extras.optJSONArray("pills"))
-        if (pills.isNotEmpty()) {
-            val names = mapOf("rt" to "RT", "rta" to "RT audience", "imdb" to "IMDb", "tmdb" to "TMDB", "tvdb" to "TVDB")
-            blocks.put(text(pills.joinToString("     ") { (names[it.optString("k")] ?: it.optString("k")) + " " + it.optString("s") }, 8.5, 800, accent, 11.0, top = 5.0, maxLines = 1))
+        // identity: the service mark, then the clear logo in its slot (the page's 148 .. 192 band) or the title
+        val svc = extras.optJSONObject("svc")
+        if (svc != null && (svc.optString("url").isNotEmpty() || svc.optString("data").isNotEmpty())) {
+            blocks.put(JSONObject().put("type", "image").put("url", svc.optString("url")).put("iw", 120.0).put("ih", 20.0).put("radius", 0.0).put("fit", "contain").put("tint", !svc.optBoolean("color", false)).put("top", 0.0)
+                .apply { if (svc.optString("data").isNotEmpty()) put("data", svc.optString("data")) })
         }
-        extras.optString("premiere").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 8.0, 700, accent, 11.0, top = 5.0, maxLines = 1)) }
-        extras.optString("tagline").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 8.5, 500, muted, 11.5, top = 6.0, maxLines = 2)) }
-        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 8.5, 400, "#E6FFFFFF", 12.0, top = 8.0, maxLines = 4)) }
+        if (logo.isNotEmpty()) blocks.put(JSONObject().put("type", "image").put("url", logo).put("iw", 200.0).put("ih", 42.6).put("radius", 0.0).put("fit", "contain").put("top", 3.4))
+        else blocks.put(text(title, 23.0, 800, "#FFFFFFFF", 27.0, maxLines = 2, shadow = true))
+        extras.optString("heading").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 14.5, 500, "#FFFFFFFF", 18.0, top = 6.0, maxLines = 2, shadow = true)) }
+        val mir = extras.optJSONObject("mirror")
+        // The hero copy, typed like the Android views the flag-off page draws (NativeDetailsText), at half its 1920-wide sizes.
+        extras.optString("premiere").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 10.0, 700, accent, 12.5, top = 0.0, maxLines = 1, shadow = true)) }
+        extras.optString("tagline").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 10.0, 400, "#D9FFFFFF", 12.5, top = 4.0, maxLines = 2, italic = true, shadow = true)) }
+        val chipRows = list(extras.optJSONArray("chips")).filter { it.optString("l").isNotEmpty() }
+        if (chipRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dchips").put("top", 1.5).put("children", JSONArray().also { a ->
+            chipRows.forEach { c -> a.put(JSONObject().put("type", "x").put("text", c.optString("l")).put("url", c.optString("i")).apply { if (c.optBoolean("a", false)) put("badge", "a") }) }
+        }))
+        val pillRows = list(extras.optJSONArray("pills"))
+        if (pillRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dpills").put("top", 4.5).put("children", JSONArray().also { a ->
+            pillRows.forEach { p -> a.put(JSONObject().put("type", "x").put("text", p.optString("s")).put("url", p.optString("k")).put("circle", p.optBoolean("f", true))) }
+        }))
+        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", 13.0, top = 16.5, maxLines = 3, shadow = true, maxW = 499.0)) }
 
         val episodes = list(extras.optJSONArray("episodes"))
         val tech0 = extras.optJSONArray("tech")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
-        if (tech0.isNotEmpty() && episodes.isNotEmpty()) blocks.put(text(tech0.joinToString("   "), 7.5, 800, soft, 10.0, top = 8.0, maxLines = 1, spacing = 0.04))
+        if (mir?.optJSONObject("tech") != null && episodes.isNotEmpty()) blocks.put(mirror(mir.getJSONObject("tech"), 8.0))
+        else if (tech0.isNotEmpty() && episodes.isNotEmpty()) blocks.put(text(tech0.joinToString("   "), 7.5, 800, soft, 10.0, top = 8.0, maxLines = 1, spacing = 0.04))
         if (episodes.isNotEmpty()) {
             val kids = JSONArray()
             for (e in episodes) {
@@ -85,9 +99,11 @@ class ItemPage {
         val actions = list(extras.optJSONArray("actions"))
         if (actions.isNotEmpty()) {
             // Each button is the web button's own size, icon and label (measured off the hidden row), drawn as the web's pill.
-            val widths = JSONArray().also { w -> actions.forEach { a -> w.put(a.optDouble("w", 40.0)) }; w.put(0.0) }
+            // The technical pills (1080P, HEVC ...) sit at the right end of this row on a movie / show page, as on the web.
+            val techMirror = if (episodes.isEmpty()) mir?.optJSONObject("tech") else null
+            val widths = JSONArray().also { w -> actions.forEach { a -> w.put(a.optDouble("w", 40.0)) }; w.put(0.0); if (techMirror != null) { w.put(techMirror.optDouble("w", 200.0)); w.put(3.0) } }
             val rowH = actions.maxOf { it.optDouble("h", 28.0) }
-            blocks.put(JSONObject().put("type", "row").put("widths", widths).put("gap", extras.optDouble("actionGap", 6.0)).put("vcenter", true).put("top", 14.0).put("children", JSONArray().also { a ->
+            blocks.put(JSONObject().put("type", "row").put("widths", widths).put("gap", extras.optDouble("actionGap", 6.0)).put("vcenter", true).put("top", if (episodes.isEmpty()) 22.0 else 14.0).put("children", JSONArray().also { a ->
                 actions.forEach { act ->
                     val icon = act.optJSONObject("icon")
                     val label = act.optJSONObject("label")
@@ -99,32 +115,36 @@ class ItemPage {
                     a.put(box)
                 }
                 a.put(JSONObject().put("type", "spacer").put("h", 1.0))
+                if (techMirror != null) { a.put(mirror(techMirror, 0.0)); a.put(JSONObject().put("type", "spacer").put("h", 1.0)) }
             }))
         }
         val tech = extras.optJSONArray("tech")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
-        if (tech.isNotEmpty() && episodes.isEmpty()) blocks.put(text(tech.joinToString("   "), 7.5, 800, soft, 10.0, top = 8.0, maxLines = 1, spacing = 0.04))
+        if (mir?.optJSONObject("tech") != null && episodes.isEmpty() && actions.isNotEmpty()) { /* drawn in the button row */ }
+        else if (mir?.optJSONObject("tech") != null && episodes.isEmpty()) blocks.put(mirror(mir.getJSONObject("tech"), 8.0))
+        else if (tech.isNotEmpty() && episodes.isEmpty()) blocks.put(text(tech.joinToString("   "), 7.5, 800, soft, 10.0, top = 8.0, maxLines = 1, spacing = 0.04))
 
         for (rail in list(extras.optJSONArray("rails"))) {
             val cards = list(rail.optJSONArray("cards"))
             if (cards.isEmpty()) continue
             val cast = rail.optString("kind") == "cast"
-            blocks.put(heading(rail.optString("title"), accent, 20.0))
+            val hm = extras.optJSONObject("castHeading")
+            if (cast && hm != null) blocks.put(mirror(hm, 10.5)) else blocks.put(heading(rail.optString("title"), accent, 20.0))
             val kids = JSONArray()
             for (c in cards) {
                 val key = (if (cast) "cast~" else "rel~") + c.optString("key")
-                val image = JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", if (cast) 70.0 else 95.0).put("ih", if (cast) 70.0 else 142.5)
-                    .put("radius", if (cast) 0.0 else 4.0).apply { if (cast) put("circle", true); if (!cast && c.optBoolean("watched", false)) put("badge", "tick") }
+                val image = JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", if (cast) 90.0 else 95.0).put("ih", if (cast) 90.0 else 142.5)
+                    .put("radius", if (cast) 0.0 else 4.0).apply { if (cast) { put("circle", true); put("align", "center") }; if (!cast && c.optBoolean("watched", false)) put("badge", "tick") }
                 val box = JSONObject().put("type", "box").put("key", key).put("radius", if (cast) 40.0 else 6.0).put("pad", 0.0).put("children", arr(image))
-                val stack = arr(box, text(c.optString("title"), 7.9, 700, "#FFFFFFFF", 9.6, top = 4.0, maxLines = 2, align = if (cast) "center" else ""))
-                if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), 6.5, 500, muted, 8.0, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
+                val stack = arr(box, text(c.optString("title"), if (cast) 11.0 else 7.9, if (cast) 600 else 700, "#FFFFFFFF", if (cast) 13.0 else 9.6, top = if (cast) 6.0 else 4.0, maxLines = 2, align = if (cast) "center" else ""))
+                if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), if (cast) 9.0 else 6.5, 500, muted, if (cast) 11.0 else 8.0, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
                 kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", stack))
             }
-            blocks.put(JSONObject().put("type", "hscroll").put("colW", if (cast) 80.0 else 95.0).put("gap", 10.5).put("top", 10.0).put("children", kids))
+            blocks.put(JSONObject().put("type", "hscroll").put("colW", if (cast) 98.0 else 95.0).put("gap", if (cast) 10.0 else 10.5).put("top", if (cast) 14.5 else 10.0).put("children", kids))
         }
         val out = JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", 61.0).put("padT", 0.0).put("padR", 27.0).put("bottomPad", 60.0).put("gap", 0)
             .put("accent", accent).put("blocks", blocks)
         if (!extras.optBoolean("keep", false)) out.put("reset", true)
-        extras.optString("backdrop").takeIf { it.isNotEmpty() }?.let { out.put("backdrop", JSONObject().put("url", it).put("h", 420.0)) }
+        // (the picture and its fades come from the native details surface, as on the flag-off page)
         extras.optString("focusKey").takeIf { it.isNotEmpty() }?.let { out.put("focus", it) }
         return out
     }
