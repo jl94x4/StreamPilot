@@ -319,6 +319,9 @@ const FavouriteRail: React.FC<{
     );
 };
 
+/** The box that opened a sheet or a title off the page; the page is rebuilt when Back returns to it, so this outlives it. */
+let lastOpenedKey = '';
+
 const InsightsPage: React.FC<Props> = (props) => {
     const { onBack, onOpenItem, onPlay, onPlayNext, onToast, isAdmin = false, playlistsEnabled = true } = props;
     const { t, locale } = useDiscoverI18n();
@@ -399,8 +402,6 @@ const InsightsPage: React.FC<Props> = (props) => {
     // The detail sheet stays the web one: the native page steps aside while it is open and comes back with the same box focused.
     const nativePage = tvShell && isNativeHomeSupported() && nativeScreenOn('insights');
     const [nativeShown, setNativeShown] = useState(false);
-    /** The box that opened the sheet, so the page comes back with it focused. */
-    const openerKey = useRef('');
     useEffect(() => {
         if (!nativePage) return undefined;
         let cancelled = false;
@@ -431,7 +432,7 @@ const InsightsPage: React.FC<Props> = (props) => {
         }));
         const extras = {
             accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0',
-            readingMore, incomplete, focusKey: openerKey.current,
+            readingMore, incomplete, focusKey: lastOpenedKey,
             ...(error && !loading ? { state: 'failed', message: error, retry: t('common.retry') } : loading ? { state: 'loading' } : {}),
         };
         const load = detailKind && !loading && !error
@@ -441,6 +442,8 @@ const InsightsPage: React.FC<Props> = (props) => {
             if (cancelled || !json) return;
             nativePageSet(json);
             setNativeShown(true);
+            // the page is back on screen with the opener focused: later updates keep the focus where the user has moved it
+            if (!detailKind && !loading && !error) lastOpenedKey = '';
         });
         return () => { cancelled = true; };
     }, [nativePage, loading, error, detailKind, items, readingMore, incomplete, locale, t]);
@@ -469,8 +472,8 @@ const InsightsPage: React.FC<Props> = (props) => {
             const key = mineKey(data);
             if (!key) return;
             if (key === 'retry') { setAttempt((n) => n + 1); return; }
-            if (key.startsWith('tile~') || key.startsWith('card~')) { openerKey.current = key; setDetailKind(key.slice(5) as DetailKind); return; }
-            if (key.startsWith('fact~')) { openerKey.current = key; setDetailKind(`fact:${key.slice(5)}` as DetailKind); return; }
+            if (key.startsWith('tile~') || key.startsWith('card~')) { lastOpenedKey = key; setDetailKind(key.slice(5) as DetailKind); return; }
+            if (key.startsWith('fact~')) { lastOpenedKey = key; setDetailKind(`fact:${key.slice(5)}` as DetailKind); return; }
             if (key.startsWith('row~')) {
                 const id = key.split('~').slice(2).join('~');
                 const match = items.find((row) => `${row.serverId || ''}:${row.ratingKey}` === id);
@@ -480,7 +483,7 @@ const InsightsPage: React.FC<Props> = (props) => {
             if (key.startsWith('rail~')) {
                 const ratingKey = key.slice(5);
                 const match = items.find((row) => row.ratingKey === ratingKey);
-                if (match) onOpenItem(match);
+                if (match) { lastOpenedKey = key; onOpenItem(match); }
             }
         });
         const offHandoff = onNativeHomeEvent('railHandoff', (data) => {
