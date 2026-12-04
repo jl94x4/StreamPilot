@@ -51,6 +51,7 @@ import { PlayerFileInfo } from './PlayerFileInfo';
 import { PlayerVersionDialog } from './PlayerVersionDialog';
 import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
 import { PlayerSeasonWatchDialog } from './PlayerSeasonWatchDialog';
+import { nativeDialogsSupported } from '../plex-client/useNativeDialog';
 import { CommonSenseMediaIcon } from './CommonSenseMediaIcon';
 import { PlayerServiceBrandMark } from './PlayerServiceBrandMark';
 import { PlayerRail } from './PlayerRail';
@@ -5609,8 +5610,8 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     onClose={() => setFileInfoOpen(false)}
                 />
             ) : null}
-            {versionPickerOpen && phoneUi && item ? (
-                // Phone: the same dialog the rest of the app uses, so it can be drawn natively over the native page.
+            {versionPickerOpen && (phoneUi || nativeDialogsSupported()) && item ? (
+                // Phone and the TV app: the same dialog the rest of the app uses, drawn natively (the web copy stays invisible).
                 <PlayerVersionDialog
                     item={{ ...(onDeck || item), versions: versionChoices }}
                     currentIndex={readVersionChoice(item)}
@@ -5618,7 +5619,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     onClose={() => setVersionPickerOpen(false)}
                 />
             ) : null}
-            {versionPickerOpen && !phoneUi && typeof document !== 'undefined' ? createPortal(
+            {versionPickerOpen && !phoneUi && !nativeDialogsSupported() && typeof document !== 'undefined' ? createPortal(
                 <div
                     className={`smp-resume smp-version-dialog${isTvShell ? ' is-tv' : ''}`}
                     role="dialog"
