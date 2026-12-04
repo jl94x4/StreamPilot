@@ -337,11 +337,22 @@ final class NativePageView extends FrameLayout {
         for (Node c : n.kids) wantImages(c);
     }
 
+    private final java.util.HashMap<String, Integer> imageTries = new java.util.HashMap<>();
+
     private void want(String url, int w, int h) {
         if (images == null || bitmaps.containsKey(url)) return;
         bitmaps.put(url, null);
         images.get(url, w, h, bmp -> {
             if (bmp != null) bitmaps.put(url, bmp);
+            else {
+                // a picture that failed once (a slow mark, a dropped connection) is asked for again, not given up for the session
+                bitmaps.remove(url);
+                int tries = imageTries.containsKey(url) ? imageTries.get(url) : 0;
+                if (tries < 3) {
+                    imageTries.put(url, tries + 1);
+                    postDelayed(() -> { for (Node r : roots) wantImages(r); }, 2500L * (tries + 1));
+                }
+            }
             if (bmp != null && usesHero(url)) relayout(); // a clear logo sizes itself from the picture
             body.invalidate();
         });
