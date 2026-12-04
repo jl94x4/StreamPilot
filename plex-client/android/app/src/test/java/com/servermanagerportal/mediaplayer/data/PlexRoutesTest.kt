@@ -76,7 +76,7 @@ class PlexRoutesTest {
         val r = PlexRoutes(PlexClient(f.state, transport), f.state, transport, { _, _, _, _ -> }, { _, _, _, _, _ -> }, { _, _, _ -> null },
             PlexRoutes.PlexTokens({ "OWN" }, { "OWN" }), authStore = store)
         val path = "/api/auth/plex/home-profiles"
-        assertNull("not part of all", r.handle(path, "GET", "", JSONObject(), setOf("all")))
+        assertNull("off when the group is off", r.handle(path, "GET", "", JSONObject(), setOf("browse")))
         val answer = r.handle(path, "GET", "", JSONObject(), setOf("auth"))
         assertNotNull(answer)
         org.junit.Assert.assertTrue(answer!!.getBoolean("available"))
@@ -99,7 +99,7 @@ class PlexRoutesTest {
         val f = Fixture("itm_movie")
         val r = PlexRoutes(PlexClient(f.state, transport), f.state, transport, { _, _, _, _ -> }, { _, _, _, _, _ -> }, { _, _, _ -> """{"id":5,"code":"ABCD"}""" },
             PlexRoutes.PlexTokens({ "" }, { "" }), authStore = mirrored)
-        assertNull("opt-in", r.handle("/api/auth/plex/callback", "POST", "", JSONObject().put("pinId", "5"), setOf("all", "auth")))
+        assertNull("off when the group is off", r.handle("/api/auth/plex/callback", "POST", "", JSONObject().put("pinId", "5"), setOf("browse", "auth")))
         val g = setOf("authwrites")
         val login = r.handle("/api/auth/plex/login", "POST", "", JSONObject(), g)!!
         org.junit.Assert.assertEquals("ABCD", login.getString("code"))
@@ -123,7 +123,7 @@ class PlexRoutesTest {
         val r = PlexRoutes(PlexClient(f.state, transport), f.state, transport, { _, _, _, _ -> }, { _, _, _, _, _ -> }, { _, _, _ -> null },
             PlexRoutes.PlexTokens({ "T" }, { "T" }), authStore = mirrored)
         val body = JSONObject("""{"enabledIds":["b","zzz"]}""")
-        assertNull("opt-in", r.handle("/api/media-player/servers", "POST", "", body, setOf("all")))
+        assertNull("off when the group is off", r.handle("/api/media-player/servers", "POST", "", body, setOf("browse")))
         val out = r.handle("/api/media-player/servers", "POST", "", body, setOf("authwrites"))!!
         val w = out.getJSONObject("_writes")
         org.junit.Assert.assertTrue(w.getString("plexClient.plexServers").contains("\"enabledIds\":[\"b\"]"))

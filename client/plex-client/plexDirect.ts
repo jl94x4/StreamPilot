@@ -3129,7 +3129,7 @@ const applyNativeAuthWrites = (writes: Record<string, string | null>, { resetDis
 };
 
 const handleAuth = async (path: string, method: string, body: any) => {
-    // Sign-in writes can run in Kotlin when smpNativeRoutes names `authwrites`: it answers with the key changes (`_writes`) and this side
+    // Sign-in writes run in Kotlin (default; `smpNativeRoutes` = off turns it off): it answers with the key changes (`_writes`) and this side
     // stores them in its own storage (which wins on boot and mirrors to the native file), so both sides keep one sign-in.
     if (method === 'POST' || path === '/api/auth/logout') {
         const native = await loadKotlinRoute(path, method, new URLSearchParams(), body, [], { webCache: true }).catch((err) => {
@@ -3143,7 +3143,7 @@ const handleAuth = async (path: string, method: string, body: any) => {
             return answer;
         }
     }
-    // Read-only answers (session status, Home profile list) can come from Kotlin when smpNativeRoutes names `auth`: it reads the mirrored keys and writes nothing.
+    // Read-only answers (session status, Home profile list) come from Kotlin (default; `smpNativeRoutes` = off turns it off): it reads the mirrored keys and writes nothing.
     if (method === 'GET' && (path === '/api/auth/session' || path === '/api/auth/plex/home-profiles')) {
         const native = await loadKotlinRoute(path, 'GET', new URLSearchParams(), null, [], { webCache: true }).catch(() => ({ handled: false as const }));
         if (native.handled) return native.value;

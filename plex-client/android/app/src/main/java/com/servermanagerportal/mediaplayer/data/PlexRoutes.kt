@@ -9,7 +9,7 @@ import java.net.URLDecoder
  * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (server changes, settings).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
- * livetv, writes, manage, play, account (me, saved servers, server status), auth (session status and Home profile list, read only; only when named, `all` does not turn it on), discovery (Portal find / service logos). `all` turns every group on.
+ * livetv, writes, manage, play, account (me, saved servers, server status), auth (session status and Home profile list, read only; no saved server = not handled, the JS finds one) and authwrites (PIN login, profile switch, logout, server selection; answers carry the key changes in `_writes` for the JS to store), discovery (Portal find / service logos). `all` turns every group on.
  */
 class PlexRoutes(
     private val client: PlexClient,
@@ -74,12 +74,12 @@ class PlexRoutes(
     private fun auth(path: String, method: String, body: JSONObject, groups: Set<String>): JSONObject? {
         val base = authStore ?: return null
         val m = method.uppercase()
-        if (m == "GET" && "auth" in groups) {
+        if (m == "GET" && ("all" in groups || "auth" in groups)) {
             val readOnly = object : KeyValueWriter { override fun get(key: String) = base.get(key); override fun put(key: String, value: String) {}; override fun remove(key: String) {} }
             val svc = authService(readOnly, false)
-            return when (path) { "/api/auth/session" -> svc.sessionStatus(); "/api/auth/plex/home-profiles" -> svc.homeProfiles(); else -> null }
+            return when (path) { "/api/auth/session" -> if (MirroredPlexState(base).primaryServer() == null) null else svc.sessionStatus(); "/api/auth/plex/home-profiles" -> svc.homeProfiles(); else -> null }
         }
-        if ("authwrites" !in groups) return null
+        if ("all" !in groups && "authwrites" !in groups) return null
         val rec = Recording(base)
         val svc = authService(rec, true)
         val result = when {
@@ -145,7 +145,7 @@ class PlexRoutes(
         val on = { g: String -> "all" in groups || g in groups }
         if (on("discovery") && method.equals("GET", true) && path.startsWith("/api/discovery/proxy/")) return discovery(path, rawQuery)
         if (path.startsWith("/api/auth/")) return auth(path, method, body, groups)
-        if (path == "/api/media-player/servers" && method.equals("POST", true) && "authwrites" in groups) return serverSelection(body)
+        if (path == "/api/media-player/servers" && method.equals("POST", true) && ("all" in groups || "authwrites" in groups)) return serverSelection(body)
         val prefix = "/api/media-player"
         if (!path.startsWith("$prefix/")) return null
         val rest = path.removePrefix(prefix)
