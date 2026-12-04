@@ -3110,6 +3110,11 @@ const switchHomeProfile = async (userId: string, pin?: string) => {
 };
 
 const handleAuth = async (path: string, method: string, body: any) => {
+    // Read-only answers (session status, Home profile list) can come from Kotlin when smpNativeRoutes names `auth`: it reads the mirrored keys and writes nothing.
+    if (method === 'GET' && (path === '/api/auth/session' || path === '/api/auth/plex/home-profiles')) {
+        const native = await loadKotlinRoute(path, 'GET', new URLSearchParams(), null, [], { webCache: true }).catch(() => ({ handled: false as const }));
+        if (native.handled) return native.value;
+    }
     if (path === '/api/auth/plex/login' && method === 'POST') {
         // strong=true is the long code for the website redirect. plex.tv/link only accepts the short PIN.
         const wantLinkCode = body?.linkCode === true || body?.strong === false;

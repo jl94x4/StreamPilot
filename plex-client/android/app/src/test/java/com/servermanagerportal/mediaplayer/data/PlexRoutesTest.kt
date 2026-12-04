@@ -61,5 +61,29 @@ class PlexRoutesTest {
         org.junit.Assert.assertTrue("a servers write empties it", calls > before)
     }
 
+    /** The sign-in answers are opt-in (named, never part of `all`) and read only: nothing is written, no server is searched for. */
+    @Test fun authRoutesAreOptInAndWriteNothing() {
+        val written = ArrayList<String>()
+        val store = object : KeyValueWriter {
+            val map = mapOf("plexClient.plexOwnerToken" to "OWN", "plexClient.sessionToken" to "OWN")
+            override fun get(key: String) = map[key]
+            override fun put(key: String, value: String) { written.add(key) }
+            override fun remove(key: String) { written.add(key) }
+        }
+        val users = """{"users":[{"id":1,"uuid":"u1","title":"Owner","admin":true,"protected":false},{"id":2,"uuid":"u2","title":"Kid","admin":false,"protected":true}]}"""
+        val transport = PlexTransport { url, _, _ -> if (url.contains("/home/users")) users else throw PlexHttpException(404, "nope") }
+        val f = Fixture("itm_movie")
+        val r = PlexRoutes(PlexClient(f.state, transport), f.state, transport, { _, _, _, _ -> }, { _, _, _, _, _ -> }, { _, _, _ -> null },
+            PlexRoutes.PlexTokens({ "OWN" }, { "OWN" }), authStore = store)
+        val path = "/api/auth/plex/home-profiles"
+        assertNull("not part of all", r.handle(path, "GET", "", JSONObject(), setOf("all")))
+        val answer = r.handle(path, "GET", "", JSONObject(), setOf("auth"))
+        assertNotNull(answer)
+        org.junit.Assert.assertTrue(answer!!.getBoolean("available"))
+        org.junit.Assert.assertEquals(2, answer.getJSONArray("users").length())
+        assertNull("a write is not handled", r.handle(path, "POST", "", JSONObject(), setOf("auth")))
+        org.junit.Assert.assertTrue("nothing written: $written", written.isEmpty())
+    }
+
     private var calls = 0
 }

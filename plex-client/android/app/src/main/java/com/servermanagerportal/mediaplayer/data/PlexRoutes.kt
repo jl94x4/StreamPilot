@@ -9,7 +9,7 @@ import java.net.URLDecoder
  * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (server changes, settings).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
- * livetv, writes, manage, play, account (me, saved servers, server status), discovery (Portal find / service logos). `all` turns every group on.
+ * livetv, writes, manage, play, account (me, saved servers, server status), auth (session status and Home profile list, read only; only when named, `all` does not turn it on), discovery (Portal find / service logos). `all` turns every group on.
  */
 class PlexRoutes(
     private val client: PlexClient,
@@ -22,6 +22,8 @@ class PlexRoutes(
     private val searchExcluded: () -> Set<String> = { emptySet() },
     /** The settings exported from the WebView (see [NativeSettings]); the web layer's own `context.settings` wins when present. */
     private val nativeSettings: NativeSettings? = null,
+    /** The mirrored auth keys, read only here: the JS owns every sign-in write while the WebView exists. */
+    private val authStore: KeyValueStore? = null,
 ) {
     /** The two account-level tokens the services need (both empty when signed out). */
     class PlexTokens(val session: () -> String, val owner: () -> String, val homeUser: () -> String = { "" }, val portal: () -> String = { "" })
@@ -38,6 +40,15 @@ class PlexRoutes(
     private val people by lazy { PersonProfiles(transport, state::clientId, tokens.session) }
     private val portalClient by lazy { PortalClient(tokens.portal, tokens.session, transport) }
     private val backdrops by lazy { LiveBackdrop(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }, portalClient) }
+    /** Read-only sign-in answers (`/api/auth/session`, `/api/auth/plex/home-profiles`): writes and server discovery are dropped. */
+    private val auth by lazy {
+        val store = authStore ?: return@lazy null
+        PlexAuthService(object : KeyValueWriter {
+            override fun get(key: String) = store.get(key)
+            override fun put(key: String, value: String) {}
+            override fun remove(key: String) {}
+        }, transport, poster, { })
+    }
     private val account by lazy { AccountService(state, transport, tokens.session, tokens.owner, tokens.homeUser) }
 
     /** The plugin builds a router per call, so the 45 s cache has to outlive it. */
@@ -89,6 +100,10 @@ class PlexRoutes(
     private fun handleUncached(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject): JSONObject? {
         val on = { g: String -> "all" in groups || g in groups }
         if (on("discovery") && method.equals("GET", true) && path.startsWith("/api/discovery/proxy/")) return discovery(path, rawQuery)
+        if ("auth" in groups && method.equals("GET", true)) when (path) {
+            "/api/auth/session" -> return auth?.sessionStatus()
+            "/api/auth/plex/home-profiles" -> return auth?.homeProfiles()
+        }
         val prefix = "/api/media-player"
         if (!path.startsWith("$prefix/")) return null
         val rest = path.removePrefix(prefix)
