@@ -379,13 +379,21 @@ export const NativeDetailActionsBridge: React.FC = () => {
             const el = key ? twinOf(key) : null;
             if (!el) return;
             void nativeHomeReleaseFocus().then(() => {
+                // Releasing the remote makes Chromium focus the page's first button (nothing in the page held it), so the
+                // check below used to see that button, not this one, and native never got the remote back: the ring ended
+                // up on the first button after every watched / watchlist press. A key pressed since the click is a real move.
+                let pressed = false;
+                const onKey = () => { pressed = true; };
+                window.addEventListener('keydown', onKey, true);
                 el.click();
                 // Toggles (watched, watchlist) stay on the page: native takes the remote back unless a menu / dialog / the player opened.
                 window.clearTimeout(reTimer);
                 reTimer = window.setTimeout(() => {
-                    if (document.querySelector(OVERLAY) || navOpen()) return;
+                    window.removeEventListener('keydown', onKey, true);
+                    if (document.querySelector(OVERLAY) || document.querySelector('[data-native-player-open]') || navOpen()) return;
                     const active = document.activeElement as HTMLElement | null;
-                    if (!active || !el.isConnected || active !== el) return;
+                    if (!el.isConnected || pressed) return;
+                    if (active && active !== el && active !== document.body && !active.closest('[data-tv-item]')) return;
                     giveToNative(key);
                 }, 320);
             });
