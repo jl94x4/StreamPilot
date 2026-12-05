@@ -23,13 +23,15 @@ class CollectionScreen(
     fun fromItems(items: List<JSONObject>, name: String, eyebrow: String, menuOpen: Boolean): JSONObject {
         val s = settings()
         val music = items.any { BrowseCards.isMusic(it) }
-        val cards = BrowseCards.cards(items, square = false,
+        // a playlist of episodes draws 16:9 stills (the web grid's cards): landscape layout, still images, episode captions
+        val landscape = items.isNotEmpty() && items.all { Js.str(it.opt("type")) == "episode" }
+        val cards = BrowseCards.cards(items, square = false, landscape = landscape,
             captions = BrowseCards.watchlistCaptions(s.optBoolean("showNewSeasonBadge", false), now()),
             tickPosition = Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
         return JSONObject().put("count", cards.length()).put("cards", cards).put("music", music)
             .put("title", BrowseLayout.tvCollectionTitle(name, eyebrow, menuOpen))
-            .put("layout", BrowseLayout.tvCollection(menuOpen).toJson()).put("vw", BrowseLayout.TV_VW)
-            .put("layouts", JSONObject().put("closed", BrowseLayout.tvCollection(false).toJson()).put("open", BrowseLayout.tvCollection(true).toJson()))
+            .put("layout", BrowseLayout.tvCollection(menuOpen, landscape).toJson()).put("vw", BrowseLayout.TV_VW)
+            .put("layouts", JSONObject().put("closed", BrowseLayout.tvCollection(false, landscape).toJson()).put("open", BrowseLayout.tvCollection(true, landscape).toJson()))
     }
 
     /** The heading with a placeholder or panel under it: `loading` (the boxes), `empty` (the message box) or `failed` (message + Retry). */

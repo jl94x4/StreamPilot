@@ -320,6 +320,16 @@ class PlexClientPlugin : Plugin() {
                 val pages = com.servermanagerportal.mediaplayer.data.LibraryPages(PlexClient(state, transport), state)
                 val settings = NativeSettings(CapacitorPrefs(context))
                 val screen = com.servermanagerportal.mediaplayer.data.CollectionScreen(pages::collection, settings::player)
+                if (call.getBoolean("playlist", false) == true) {
+                    // A playlist: its items from the primary server, named from the playlists list (the item route answers "Playlist").
+                    val lists = com.servermanagerportal.mediaplayer.data.Playlists(PlexClient(state, transport), state)
+                    val key = call.getString("ratingKey") ?: ""
+                    val name = com.servermanagerportal.mediaplayer.data.Js.list(lists.list().opt("items")).firstOrNull { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("ratingKey")) == key }
+                        ?.let { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("title")) }.orEmpty().ifEmpty { call.getString("title") ?: "Playlist" }
+                    val rows = com.servermanagerportal.mediaplayer.data.Js.list(lists.playlist(key).opt("children"))
+                    call.resolve(JSObject().put("json", screen.fromItems(rows, name, call.getString("eyebrow") ?: "Playlists", call.getBoolean("menuOpen", false) == true).toString()))
+                    return@Thread
+                }
                 val out = screen.load(call.getString("ratingKey") ?: "", call.getString("sectionKey") ?: "", call.getBoolean("menuOpen", false) == true,
                     call.getString("eyebrow") ?: "Collections", call.getString("title") ?: "Collections")
                 call.resolve(JSObject().put("json", out.toString()))

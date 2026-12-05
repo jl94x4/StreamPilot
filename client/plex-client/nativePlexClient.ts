@@ -23,7 +23,7 @@ type CapPlexClient = {
     insightsPage: (options: { items: string; strings: string; locale: string; extras: string }) => Promise<{ json: string }>;
     personPage: (options: { name: string; profile: string; items: string; filmography: string; strings: string; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: string }) => Promise<{ json: string }>;
     watchlistCards: (options: { source?: string; menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
-    collectionCards: (options: { ratingKey: string; sectionKey?: string; menuOpen?: boolean; eyebrow?: string; title?: string }) => Promise<{ json: string }>;
+    collectionCards: (options: { ratingKey: string; sectionKey?: string; menuOpen?: boolean; eyebrow?: string; title?: string; playlist?: boolean }) => Promise<{ json: string }>;
     studioCards: (options: { studioKey: string; name?: string; sectionKey?: string; mediaType?: string; alts?: string[]; menuOpen?: boolean; eyebrow?: string }) => Promise<{ json: string }>;
     libraryState: (options: { libraryKey: string; state?: Record<string, unknown>; patch?: Record<string, unknown>; action?: Record<string, unknown> }) => Promise<{ state: string }>;
     libraryCards: (options: { libraryKey: string; query: Record<string, string>; state?: Record<string, unknown>; letter?: string; playOne?: string; playMany?: string }) => Promise<{ json: string }>;
@@ -302,11 +302,11 @@ export const loadKotlinPersonPage = async (input: {
 };
 
 /** A Collection page's heading (name + small "COLLECTIONS" line), cards and both layouts from Kotlin, or null (plugin missing, failed, empty or a music collection: the page keeps its own). */
-export const loadKotlinCollectionScreen = async (ratingKey: string, sectionKey: string, eyebrow: string, title: string): Promise<KotlinWatchlistScreen | null> => {
+export const loadKotlinCollectionScreen = async (ratingKey: string, sectionKey: string, eyebrow: string, title: string, playlist = false): Promise<KotlinWatchlistScreen | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
-        const out = JSON.parse((await registerPlugin<CapPlexClient>('PlexClient').collectionCards({ ratingKey, sectionKey, menuOpen: false, eyebrow, title })).json) as KotlinWatchlistScreen & { music?: boolean };
+        const out = JSON.parse((await registerPlugin<CapPlexClient>('PlexClient').collectionCards({ ratingKey, sectionKey, menuOpen: false, eyebrow, title, ...(playlist ? { playlist: true } : {}) })).json) as KotlinWatchlistScreen & { music?: boolean };
         return Array.isArray(out.cards) && out.cards.length > 0 && out.layouts && !out.music ? out : null;
     } catch {
         return null;

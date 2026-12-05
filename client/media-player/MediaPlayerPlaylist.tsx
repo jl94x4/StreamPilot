@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
     DiscoverGridSizeSelect,
@@ -12,6 +12,7 @@ import {
 import { fetchMediaPlayerPlaylist, fetchMediaPlayerPlaylists, setMediaPlayerWatched } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { loadKotlinCollectionScreen, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
 import { usePlayerSettings } from './usePlayerSettings';
 import { formatEpisodeCode } from './playerUtils';
@@ -117,7 +118,18 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
         const showName = String(item.showTitle || '').trim();
         return { title: heading || showName || item.title, sub: heading && showName && showName !== epName ? showName : '' };
     };
+    // smpNativeScreens has 'playlists': Kotlin builds the heading, cards and layout (landscape stills for an all-episode playlist).
+    const kotlinScreen = tvShell && nativeScreenOn('playlists');
+    const kotlinCards = useCallback(
+        () => loadKotlinCollectionScreen(ratingKey, '', t('mediaPlayerPage.playlists'), t('mediaPlayerPage.playlists'), true),
+        [ratingKey, t],
+    );
+    const [nativeDrawn, setNativeDrawn] = useState(false);
+    const headingHidden = kotlinScreen && nativeDrawn;
     useNativeBrowseGrid({
+        kotlinCards: kotlinScreen ? kotlinCards : undefined,
+        kotlinHeading: kotlinScreen ? { title, eyebrow: t('mediaPlayerPage.playlists') } : undefined,
+        onTitleDrawn: setNativeDrawn,
         active: tvShell,
         loading,
         error: Boolean(error),
@@ -174,8 +186,8 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
                             {t('mediaPlayerPage.back')}
                         </button>
                     ) : null}
-                    <p className={discoveryTheme.personalEyebrow}>{t('mediaPlayerPage.playlists')}</p>
-                    <h1 className={discoveryTheme.heading}>{title}</h1>
+                    <p className={discoveryTheme.personalEyebrow} style={headingHidden ? { visibility: 'hidden' } : undefined}>{t('mediaPlayerPage.playlists')}</p>
+                    <h1 className={discoveryTheme.heading} style={headingHidden ? { visibility: 'hidden' } : undefined}>{title}</h1>
                 </div>
                 {!tvShell ? (
                     <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />

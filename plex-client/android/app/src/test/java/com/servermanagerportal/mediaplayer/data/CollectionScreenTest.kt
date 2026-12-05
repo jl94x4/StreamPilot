@@ -37,4 +37,26 @@ class CollectionScreenTest {
         assertEquals(0, out.getInt("count"))
         assertTrue(!out.getBoolean("music"))
     }
+
+    @Test fun aPlaylistOfEpisodesGetsStillsLandscapeCardsAndEpisodeCaptions() {
+        val rows = JSONArray()
+            .put(JSONObject().put("ratingKey", "e1").put("title", "Big Brother").put("showTitle", "Only Fools and Horses").put("type", "episode").put("parentIndex", 1).put("index", 1)
+                .put("thumb", "https://pms/photo/:/transcode?url=%2Flibrary%2Fmetadata%2Fe1%2Fthumb&width=300&height=450"))
+            .put(JSONObject().put("ratingKey", "e2").put("title", "Dates").put("showTitle", "Only Fools and Horses").put("type", "episode").put("thumb", ""))
+        val out = CollectionScreen({ _, _ -> JSONObject() }, { PlayerSettingsModel.defaults() }).fromItems(Js.list(rows), "Bed", "Playlists", false)
+        val cards = out.getJSONArray("cards")
+        assertEquals("S1 · E1 · Big Brother", cards.getJSONObject(0).getString("title"))
+        assertEquals("Only Fools and Horses", cards.getJSONObject(0).getString("sub"))
+        assertEquals("Dates", cards.getJSONObject(1).getString("title"))
+        assertEquals("Only Fools and Horses", cards.getJSONObject(1).getString("sub"))
+        assertTrue(cards.getJSONObject(0).getString("img").contains("width=426") && cards.getJSONObject(0).getString("img").contains("height=240"))
+        assertEquals(59.5, out.getJSONObject("layout").getDouble("posterH"), 0.0)
+    }
+
+    @Test fun aMixedPlaylistStaysPortrait() {
+        val rows = JSONArray().put(JSONObject().put("ratingKey", "m").put("title", "Film").put("type", "movie"))
+            .put(JSONObject().put("ratingKey", "e").put("title", "Ep").put("showTitle", "Show").put("type", "episode"))
+        val out = CollectionScreen({ _, _ -> JSONObject() }, { PlayerSettingsModel.defaults() }).fromItems(Js.list(rows), "Mix", "Playlists", false)
+        assertEquals(158.5, out.getJSONObject("layout").getDouble("posterH"), 0.0)
+    }
 }

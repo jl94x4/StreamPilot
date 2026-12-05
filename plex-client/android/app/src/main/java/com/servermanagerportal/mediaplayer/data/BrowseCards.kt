@@ -71,10 +71,12 @@ object BrowseCards {
     }
 
     /** `nativeCardImage` for a Browse grid: music is square; otherwise the grid's own aspect (2:3 or square). */
-    fun cardImage(item: JSONObject, square: Boolean): String {
+    fun cardImage(item: JSONObject, square: Boolean, landscape: Boolean = false): String {
         val resolvedSquare = isMusic(item) || square
-        val width = 300
-        val height = if (resolvedSquare) 300 else 450
+        // an episode in a landscape grid draws its own 16:9 still (the web card asks Plex for 426 x 240)
+        val still = landscape && !resolvedSquare && Js.str(item.opt("type")) == "episode"
+        val width = if (still) 426 else 300
+        val height = if (resolvedSquare) 300 else if (still) 240 else 450
         val source = Js.str(item.opt("thumb")).trim()
         if (source.isEmpty()) return ""
         return absoluteUrl(resizeArtUrl(source, width, height, POSTER_QUALITY))
@@ -114,6 +116,17 @@ object BrowseCards {
 
     class Captions(val sub: (JSONObject) -> String, val note: (JSONObject) -> String)
 
+    /** An episode card's two caption lines as `PlayerPosterCard` writes them: "S1 · E1 · name" (or the show / title) over the show name. */
+    fun episodeLines(item: JSONObject): Pair<String, String> {
+        val title = Js.str(item.opt("title"))
+        val show = Js.str(item.opt("showTitle")).trim()
+        val epName = Js.str(item.opt("episodeTitle")).trim().ifEmpty { if (show.isNotEmpty() && title.isNotEmpty() && title != show) title.trim() else "" }
+        val heading = listOf(PlayerSessionPayload.episodeCode(item), epName).filter { it.isNotEmpty() }.joinToString(" · ")
+        val primary = heading.ifEmpty { show.ifEmpty { title } }
+        val secondary = if (heading.isNotEmpty() && show.isNotEmpty() && show != epName) show else ""
+        return primary to secondary
+    }
+
     /** The Watchlist's captions: the year, and the premiere notice when the setting is on. */
     fun watchlistCaptions(showNewSeasonBadge: Boolean, now: Long = System.currentTimeMillis()) = Captions(
         sub = { item -> if (Js.truthy(item.opt("year"))) Js.str(item.opt("year")) else "" },
@@ -121,16 +134,18 @@ object BrowseCards {
     )
 
     /** `buildNativeBrowsePayload`'s `items`. */
-    fun cards(items: List<JSONObject>, square: Boolean, captions: Captions, tickPosition: String = "bottom-left"): JSONArray = JSONArray(items.map { item ->
+    fun cards(items: List<JSONObject>, square: Boolean, captions: Captions, tickPosition: String = "bottom-left", landscape: Boolean = false): JSONArray = JSONArray(items.map { item ->
         val music = isMusic(item)
+        val still = landscape && Js.str(item.opt("type")) == "episode"
+        val lines = if (still) episodeLines(item) else null
         val duration = Js.number(item.opt("durationMs")).let { if (it.isNaN()) 0.0 else it }
         val offset = Js.number(item.opt("viewOffsetMs")).let { if (it.isNaN()) 0.0 else it }
         val percent = if (duration <= 0 || offset <= 0) 0.0 else Math.min(100.0, Math.max(2.0, offset / duration * 100))
         JSONObject()
             .put("key", Js.str(item.opt("ratingKey")))
-            .put("img", cardImage(item, square))
-            .put("title", Js.str(item.opt("title")))
-            .put("sub", captions.sub(item))
+            .put("img", cardImage(item, square, landscape))
+            .put("title", lines?.first ?: Js.str(item.opt("title")))
+            .put("sub", if (lines != null) lines.second else captions.sub(item))
             .put("note", captions.note(item))
             .put("progress", if (music) 0 else Js.json(Js.round(percent) / 100))
             .put("watched", item.opt("watched") == true && !music)

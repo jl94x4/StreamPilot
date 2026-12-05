@@ -61,7 +61,8 @@ data class BrowseLayout(
                 .put("spacing", Js.json(1.25)).put("weight", 900).put("color", "#F7C600"))
 
         /** The Collection grid: the Watchlist's columns and card sizes, starting lower (48.9) because of the two-line heading. */
-        fun tvCollection(menuOpen: Boolean): BrowseLayout = tvWatchlist(menuOpen).copy(padT = 48.9)
+        fun tvCollection(menuOpen: Boolean, landscape: Boolean = false): BrowseLayout =
+            tvWatchlist(menuOpen).copy(padT = 48.9).let { if (landscape) it.copy(posterH = if (menuOpen) 59.8 else 59.5) else it }
 
         /** Layout units across the screen on a TV (the web page is 960 CSS px wide at the TV's density). */
         const val TV_VW = 960.0
