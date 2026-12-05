@@ -86,6 +86,12 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Native Title page: starts from the poster you tapped while the rest of the page is still loading',
             ],
         },
+        {
+            title: 'TV',
+            items: [
+                'Show and movie descriptions wrap over as many lines as they need (up to eight) instead of being cut off, and end about half way across the screen',
+            ],
+        },
     ],
     '1.0.882': [
         {

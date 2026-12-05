@@ -3356,13 +3356,13 @@ html[data-tv="1"] [data-tv-kind="movie"] .media-overview-summary p {
   max-height: none !important;
   white-space: normal !important;
 }
-/* Up to five lines; the page reserves exactly what the native text will use. */
+/* Up to eight lines; the page reserves exactly what the native text will use. */
 html[data-tv="1"] [data-tv-kind="show"] .media-overview-summary p,
 html[data-tv="1"] [data-tv-kind="movie"] .media-overview-summary p {
   display: -webkit-box !important;
   -webkit-box-orient: vertical !important;
-  -webkit-line-clamp: 5 !important;
-  line-clamp: 5 !important;
+  -webkit-line-clamp: 8 !important;
+  line-clamp: 8 !important;
   overflow: hidden !important;
 }
 html[data-tv="1"] [data-tv-kind="show"] .media-details-seasons {

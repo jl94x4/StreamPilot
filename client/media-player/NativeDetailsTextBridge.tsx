@@ -102,6 +102,12 @@ export const NativeDetailsTextBridge: React.FC<{ content: NativeDetailsTextConte
                         block.col = cs.color;
                     }
                 }
+                if (id === 'synopsis') {
+                    // Lines the page reserved (same units as the block height), so the native text uses exactly that many.
+                    const para = document.querySelector<HTMLElement>(`${SELECTORS.synopsis} p`);
+                    const plh = para ? Number.parseFloat(getComputedStyle(para).lineHeight) : 0;
+                    if (plh > 0) block.lines = Math.max(1, Math.round(r.height / (plh * (Number.parseFloat(getComputedStyle(root).zoom || '1') || 1))));
+                }
                 payload[id] = block;
             });
             const sig = JSON.stringify(payload);

@@ -357,8 +357,8 @@ export const OverviewSummary: React.FC<{ text: string }> = ({ text }) => {
         <div className="media-overview-summary flex flex-col gap-2">
             <p
                 className={`text-sm sm:text-base lg:text-[17px] text-text leading-relaxed ${tvShell ? 'media-overview-summary-full' : (long && !open ? (phone ? 'line-clamp-3' : 'line-clamp-5') : '')}`}
-                // TV: reserve one line per ~80 characters (up to five) so the native text never runs into the Watch row.
-                style={tvShell ? { minHeight: `${Math.min(5, Math.max(1, Math.ceil(text.length / 80))) * 1.45 * 1.1333}rem` } : undefined}
+                // TV: reserve one line per ~74 characters (up to eight) so the native text never runs into the Watch row.
+                style={tvShell ? { minHeight: `${Math.min(8, Math.max(1, Math.ceil(text.length / 74))) * 1.45 * 1.1333}rem` } : undefined}
                 onClick={phone && long ? () => setOpen((prev) => !prev) : undefined}
             >
                 {text}

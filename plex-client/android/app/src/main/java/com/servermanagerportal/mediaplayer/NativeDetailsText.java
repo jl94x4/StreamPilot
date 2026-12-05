@@ -118,10 +118,12 @@ final class NativeDetailsText extends FrameLayout {
             metaView.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             metaW = metaView.getMeasuredWidth();
         }
-        int cap = Math.round(getResources().getDisplayMetrics().widthPixels * 0.52f);
+        int cap = Math.round(getResources().getDisplayMetrics().widthPixels * 0.62f);
         float webLine = SYN_SIZE * SYN_LINE * k;
-        int lines = Math.min(5, Math.max(3, Math.round((float) o.optDouble("h", 0) * k / Math.max(1f, webLine))));
-        int widthPx = metaW > 0 ? metaW : pageW; // the bar's own right edge; only wider when the text needs it
+        int lines = o.optInt("lines", 0) > 0
+            ? Math.min(8, o.optInt("lines"))
+            : Math.min(8, Math.max(3, Math.round((float) o.optDouble("h", 0) * k / Math.max(1f, webLine))));
+        int widthPx = Math.round(getResources().getDisplayMetrics().widthPixels * 0.425f); // ends about half way across the screen (owner's mark); wider only when the text needs more than its lines
         CharSequence text = t.getText();
         while (widthPx < cap) {
             android.text.StaticLayout.Builder lb = android.text.StaticLayout.Builder.obtain(text, 0, text.length(), t.getPaint(), widthPx);
@@ -459,7 +461,7 @@ final class NativeDetailsText extends FrameLayout {
         else t.setLineSpacing(0f, SYN_LINE);
         // Five lines at most on every title page (the page clamps it the same and reserves the room), so nearly every
         // overview shows in full and a very long one still never pushes the seasons / cast off the bottom.
-        t.setMaxLines(5);
+        t.setMaxLines(8);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         return t;
     }
@@ -500,7 +502,7 @@ final class NativeDetailsText extends FrameLayout {
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeDetailsText:457" + " " + ignored.getClass().getSimpleName()); }
         }
         // Wide enough for the synopsis's wider measure (it would be clipped to this box otherwise).
-        int pw = Math.max(Math.max(1, Math.round(w * k)), Math.round(parent.getWidth() * 0.56f));
+        int pw = Math.max(Math.max(1, Math.round(w * k)), Math.round(parent.getWidth() * 0.72f));
         int ph = Math.max(1, Math.round(h * k));
         if (pw != lastW || ph != lastH) {
             lastW = pw;
