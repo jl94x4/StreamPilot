@@ -20,7 +20,7 @@ object WatchTogetherSession {
     private var env: OwpOkEnv? = null
 
     /** Makes a party for [name] over the real relays and the viewer's libraries; the previous one is closed. */
-    @Synchronized fun start(context: Context, name: String, client: String = "StreamPilot"): OwpParty {
+    @Synchronized fun start(context: Context, name: String, client: String = clientName(context)): OwpParty {
         end()
         val e = OwpOkEnv()
         env = e
@@ -28,6 +28,12 @@ object WatchTogetherSession {
         val p = OwpParty(OwpRelays.public(), client, name, e, resolver = OwpLibraryResolver(library))
         party = p
         return p
+    }
+
+    /** The relay wants `<app>/<version>` (SDK.md 5). */
+    fun clientName(context: Context): String {
+        val v = try { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }
+        return "StreamPilot/" + v.ifEmpty { "0" }
     }
 
     @Synchronized fun end() {
@@ -45,9 +51,10 @@ object WatchTogetherSession {
         playback?.detach()
         playback = pb; adapter = ad
         pb.attach()
-        val id = "$serverId:$ratingKey"
         val st = p.state
-        val ref: Any = st.choice?.takeIf { it.id == id }?.ref ?: id
+        // The session payload has no server id: the room's chosen item is the one with this rating key.
+        val chosen = st.choice?.ref
+        val ref: Any = if (chosen != null && itemOfRef(chosen)?.optString("ratingKey") == ratingKey) chosen else "$serverId:$ratingKey"
         try { p.attachPlayer(ad, ref) } catch (_: Exception) { return }
         if (st.isHost && st.media == null) {
             val library = RoutesOwpLibrary(playerRoutes(context.applicationContext))
@@ -134,11 +141,19 @@ object WatchTogetherSession {
         val end = System.nanoTime() + timeoutMs * 1_000_000
         while (true) {
             val st = p.state
-            val ref = st.choice?.ref
-            if (ref is JSONObject) return ref
+            itemOfRef(st.choice?.ref)?.let { return it }
             if (st.match?.state == "unavailable" || System.nanoTime() > end) return null
             Thread.sleep(100)
         }
+    }
+
+    /** The item a candidate ref names: the library item itself (a guest's match), or the host's own `serverId:ratingKey`. */
+    fun itemOfRef(ref: Any?): JSONObject? {
+        if (ref is JSONObject) return ref
+        val text = ref as? String ?: return null
+        val at = text.lastIndexOf(':')
+        if (at < 0 || at == text.length - 1) return null
+        return JSONObject().put("serverId", text.substring(0, at)).put("ratingKey", text.substring(at + 1))
     }
 
     /** The room's position now, for opening the player at it. */

@@ -34,4 +34,14 @@ class WatchTogetherLobbyTest {
         WatchTogetherSession.leaveRoom()
         assertTrue(WatchTogetherSession.lobbyNow(labels).has("join"))
     }
+
+    @Test fun refsNameTheirItem() {
+        val own = WatchTogetherSession.itemOfRef("6cda09de:846419")!!
+        assertEquals("846419", own.getString("ratingKey"))
+        assertEquals("6cda09de", own.getString("serverId"))
+        assertEquals("7", WatchTogetherSession.itemOfRef(org.json.JSONObject().put("ratingKey", "7"))!!.getString("ratingKey"))
+        assertNull(WatchTogetherSession.itemOfRef("nocolon"))
+        assertNull(WatchTogetherSession.itemOfRef("a:"))
+        assertNull(WatchTogetherSession.itemOfRef(null))
+    }
 }
