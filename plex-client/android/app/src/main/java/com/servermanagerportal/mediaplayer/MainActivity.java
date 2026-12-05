@@ -58,6 +58,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativePhoneDetailsPlugin.class);
         registerPlugin(NativePhoneSettingsPlugin.class);
         registerPlugin(NativePhoneMenuPlugin.class);
+        registerPlugin(NativePhoneDialogPlugin.class);
         super.onCreate(savedInstanceState);
         // Exported user data becomes the native copy only in a build without the WebView (off until then).
         try {

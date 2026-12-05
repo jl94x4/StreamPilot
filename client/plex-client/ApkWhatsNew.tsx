@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
 import { useDiscoverI18n } from '../media-player/host';
 import { readApkWhatsNewSeen, writeApkWhatsNewSeen } from '../media-player/playerMemory';
-import { getPlexClientAppVersion } from './config';
+import { getPlexClientAppVersion, isPhoneUi } from './config';
+import { isNativePhoneHomeSupported } from './nativePhoneHome';
+import { nativePhoneDialogHide, nativePhoneDialogShow, onNativePhoneDialogAction } from './nativePhoneDialog';
+import { readPlayerSettings } from '../media-player/playerSettings';
 import { nativeHomeReleaseFocus } from './nativeHome';
 
 type WhatsNewSection = { title: string; items: string[] };
@@ -6326,16 +6329,47 @@ export const ApkWhatsNew: React.FC = () => {
         };
     }, [open]);
 
-    if (!open || !releases.length) return null;
-
     const dismiss = () => {
         writeApkWhatsNewSeen(seenKey);
         setOpen(false);
     };
+    const dismissRef = useRef(dismiss);
+    dismissRef.current = dismiss;
+
+    // Phone (beta setting "Native phone screens"): the notes are drawn by the native dialog; the web modal below stays mounted, hidden.
+    const phoneNative = isPhoneUi() && readPlayerSettings().nativePhoneUi === true && isNativePhoneHomeSupported();
+    const [nativeShown, setNativeShown] = useState(false);
+    useEffect(() => {
+        if (!phoneNative || !open || !releases.length) {
+            void nativePhoneDialogHide();
+            setNativeShown(false);
+            return undefined;
+        }
+        const spec = {
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+            eyebrow: t('mediaPlayerPage.apkWhatsNewTitle'),
+            title: version,
+            latest: 'Latest',
+            button: t('mediaPlayerPage.apkWhatsNewContinue'),
+            releases: releases.map((release) => ({
+                version: release.version,
+                showVersion: releases.length > 1,
+                latest: release.version === releases[0]?.version,
+                sections: release.sections,
+            })),
+        };
+        void nativePhoneDialogShow(JSON.stringify(spec)).then((ok) => { if (ok) setNativeShown(true); });
+        const off = onNativePhoneDialogAction(() => dismissRef.current());
+        return () => off();
+    }, [phoneNative, open, releases, version, t]);
+    useEffect(() => () => { void nativePhoneDialogHide(); }, []);
+
+    if (!open || !releases.length) return null;
 
     const modal = (
         <div
             className="fixed inset-0 z-[4200] flex items-center justify-center bg-black/70 p-5 sm:p-8"
+            style={phoneNative && nativeShown ? { visibility: 'hidden' } : undefined}
             role="dialog"
             aria-modal="true"
             aria-labelledby="apk-whats-new-title"
