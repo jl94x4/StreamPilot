@@ -219,11 +219,26 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** Shadow mode (page model stage 1): compare Kotlin's action row with the web's measured one and log any difference. Never changes the page. */
+    private fun shadowActions(extras: org.json.JSONObject) {
+        try {
+            val input = extras.optJSONObject("actionsInput") ?: return
+            val arr = extras.optJSONArray("actions")
+            val keys = (0 until (arr?.length() ?: 0)).map { arr!!.optJSONObject(it)?.optString("key").orEmpty() }
+            val d = com.servermanagerportal.mediaplayer.data.ItemActions.diff(com.servermanagerportal.mediaplayer.data.ItemActions.fromJson(input), keys)
+            android.util.Log.i("ActionsShadow", if (d == null) "same ${keys.joinToString(",")}" else "DIFF $d")
+        } catch (e: Exception) {
+            android.util.Log.w("ActionsShadow", "failed: ${e.message}")
+        }
+    }
+
     /** {extras} -> {json}: the TV movie page (backdrop, identity, meta, buttons, rails) for the shared native page container. */
     @PluginMethod
     fun itemPage(call: PluginCall) {
         try {
-            call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemPage().page(org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
+            val extras = org.json.JSONObject(call.getString("extras") ?: "{}")
+            shadowActions(extras)
+            call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemPage().page(extras).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "itemPage failed")
         }

@@ -1403,7 +1403,7 @@ const DetailsNativePage: React.FC<{
             const sorted = measured.sort((a, b) => Number(a.left) - Number(b.left));
             const actions = sorted.map((m) => m);
             const gap = sorted.length > 1 ? Number(sorted[1].left) - Number(sorted[0].left) - Number(sorted[0].w) : 6;
-            return loadKotlinItemPage({ ...content, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
+            return loadKotlinItemPage({ ...content, actionsInput: shadowActionsInput, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
@@ -1620,6 +1620,9 @@ const touchTargetBlocksEpisodeSwipe = (target: EventTarget | null) => {
         'button, a, input, textarea, select, [role="slider"], [data-no-episode-swipe="1"]',
     ));
 };
+
+/** Shadow mode (page model stage 1): written during render by the details page, read when the native page is built. */
+let shadowActionsInput: Record<string, unknown> | null = null;
 
 export const MediaPlayerDetails: React.FC<Props> = ({
     ratingKey,
@@ -3567,6 +3570,15 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             />
         </svg>
     ) : <Play className="h-4 w-4 fill-current" />;
+    // Shadow mode (page model stage 1): the facts Kotlin's actionsFor needs, logged against the measured row. The page itself is unchanged.
+    shadowActionsInput = isTvShell ? {
+        type: item.type, canPlay: !!item.canPlay, onDeck: !!onDeck, watched: !!watchedTarget.watched, watchlisted: !!item.watchlisted,
+        viewedLeafCount: watchedLeaves, leafCount: totalLeaves, itemWatched: !!item.watched,
+        resumeOffered: playLabel === t('mediaPlayerPage.resume'),
+        playTargetDurationMs: Number(phonePlayTarget?.durationMs || 0), playTargetViewOffsetMs: Number(phonePlayTarget?.viewOffsetMs || 0),
+        hasTrailer: !!trailer, showPlaylists: !!settings.showPlaylists, watchTogetherAvailable: !!(onWatchTogether && isWatchTogetherAvailable() && !isMusicPlayerItem(item)),
+        busy: !!(playing || playbackActive), tv: true,
+    } : null;
     const actionWatchedLabel = item.watched ? t('mediaPlayerPage.markUnwatched') : t('mediaPlayerPage.markWatched');
     const actionPlaylistLabel = t('mediaPlayerPage.actionPlaylist');
     const phoneListEpisodes = phoneUi

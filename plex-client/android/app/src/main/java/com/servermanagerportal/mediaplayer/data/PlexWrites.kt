@@ -105,6 +105,7 @@ class PlexWrites(
                 transport.get(url, headers(server, extra), 8000)
             } catch (_: Exception) { /* a missed timeline must not interrupt playback */ }
         }
+        ItemStore.publish(ItemStore.keyOf(key), UserStatePatch(viewOffsetMs = time.toLong()))
         return ok
     }
 
@@ -116,6 +117,7 @@ class PlexWrites(
         val server = items.resolveServer(serverId, key) ?: noServer()
         client.pms("/:/$kind?identifier=com.plexapp.plugins.library&key=${enc(key)}", server)
         clearCaches()
+        ItemStore.publish(ItemStore.keyOf(key), UserStatePatch(watched = kind == "scrobble", viewOffsetMs = 0))
         return ok
     }
 
@@ -125,6 +127,7 @@ class PlexWrites(
         val rating = Math.max(0.0, Math.min(10.0, Js.round(number(body.opt("rating"))))).toInt()
         val server = items.resolveServer(Js.str(Js.first(serverQuery, body.opt("serverId")) ?: ""), key) ?: noServer()
         client.pms("/:/rate?identifier=com.plexapp.plugins.library&key=${enc(key)}&rating=${if (rating > 0) rating else -1}", server)
+        ItemStore.publish(ItemStore.keyOf(key), UserStatePatch(userRating = rating))
         return ok.put("rating", rating)
     }
 
@@ -140,6 +143,7 @@ class PlexWrites(
             attempt("DELETE", "/:/progress?identifier=com.plexapp.plugins.library&key=${enc(key)}")
         clearCaches()
         if (!removed) throw PlexHttpException(0, "Plex would not remove this from Continue Watching.")
+        ItemStore.publish(ItemStore.keyOf(key), UserStatePatch(viewOffsetMs = 0))
         return ok
     }
 
@@ -265,6 +269,7 @@ class PlexWrites(
         if (guid.isNotEmpty()) params.set("guid", guid)
         val url = ItemService.withPlexQuery("${ActivityPages.DISCOVER_BASE}/actions/$action?$params", token, state.clientId())
         sender.send("PUT", url, PlexHeaders.build(state.clientId(), token), 20000)
+        if (libraryKey.isNotEmpty()) ItemStore.publish(ItemStore.keyOf(libraryKey), UserStatePatch(watchlisted = action == "addToWatchlist"))
         return ok
     }
 }
