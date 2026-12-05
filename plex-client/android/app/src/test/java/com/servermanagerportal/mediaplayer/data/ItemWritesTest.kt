@@ -95,4 +95,27 @@ class ItemWritesTest {
         val ok = ItemWrites.reduce(season, WriteEvent.Succeeded(WriteOp.Watched("3", false, WriteOp.Watched.Scope.SEASON, announce = true)))
         assertEquals(0, ok.state.viewedLeafCount); assertEquals(listOf(Effect.Toast("markedUnwatched")), ok.effects)
     }
+
+    private fun playInput(action: String, versions: Int, saved: String) = org.json.JSONObject(
+        """{"state":{"type":"movie","key":"10","watched":false,"viewOffsetMs":0},"event":{"type":"play","action":"$action","facts":{"itemKey":"10","itemType":"movie","targetKey":"10","targetType":"movie","versionCount":$versions,"savedVersion":$saved,"mediaIndex":0,"audioStreamId":"","subtitleStreamId":""}}}""",
+    )
+
+    @Test fun playPressedPlaysTheTargetAndChangesNoState() {
+        val out = ItemWritesJson.run(playInput("play", 1, "null"))
+        val e = out.getJSONArray("effects").getJSONObject(0)
+        assertEquals("start", e.getString("type")); assertEquals("10", e.getString("target"))
+        assertEquals("0", e.getJSONObject("opts").getString("mediaIndex")); assertEquals("0", e.getJSONObject("opts").getString("subtitleStreamId"))
+        assertEquals(false, out.getJSONObject("state").getBoolean("watched"))
+    }
+
+    @Test fun playPressedWithSeveralVersionsAndNoneSavedAsksFirst() {
+        assertEquals("pickVersion", ItemWritesJson.run(playInput("play", 2, "null")).getJSONArray("effects").getJSONObject(0).getString("type"))
+    }
+
+    @Test fun startOverAndShuffleStartWithTheirOptions() {
+        val so = ItemWritesJson.run(playInput("startOver", 1, "null")).getJSONArray("effects").getJSONObject(0).getJSONObject("opts")
+        assertEquals("true", so.getString("skipResume")); assertEquals("0", so.getString("offsetMs"))
+        val sh = ItemWritesJson.run(playInput("shuffle", 1, "null")).getJSONArray("effects").getJSONObject(0)
+        assertEquals("true", sh.getJSONObject("opts").getString("shuffle"))
+    }
 }

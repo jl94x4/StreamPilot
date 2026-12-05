@@ -38,6 +38,8 @@ sealed class WriteEvent {
     data class RatePressed(val stars: Int) : WriteEvent()
     data class Succeeded(val op: WriteOp) : WriteEvent()
     data class Failed(val op: WriteOp) : WriteEvent()
+    /** Watch / Start over / Shuffle pressed; [facts] are what the page resolved (target, versions, picks). Changes no state. */
+    data class PlayPressed(val action: PlayAction, val facts: PlayFacts) : WriteEvent()
 }
 
 sealed class Effect {
@@ -46,6 +48,10 @@ sealed class Effect {
     object ConfirmSeason : Effect()
     /** [key] is a string key (actionError, addedToWatchlist, removedFromWatchlist, ratingSaved, ratingCleared). */
     data class Toast(val key: String, val error: Boolean = false) : Effect()
+    /** Play [target] with [opts] (the page's `PlayerPlayOptions`, as text). */
+    data class Start(val target: String, val opts: Map<String, String>) : Effect()
+    /** Ask which version first. */
+    object PickVersion : Effect()
 }
 
 data class Reduced(val state: WritesState, val effects: List<Effect> = emptyList())
@@ -77,6 +83,10 @@ object ItemWrites {
     )
 
     fun reduce(s: WritesState, e: WriteEvent): Reduced = when (e) {
+        is WriteEvent.PlayPressed -> Reduced(s, listOf(when (val d = PlayRequests.resolve(e.facts, e.action)) {
+            PlayDecision.Pick -> Effect.PickVersion
+            is PlayDecision.Play -> Effect.Start(d.target, d.opts)
+        }))
         WriteEvent.WatchedPressed -> {
             val ep = s.focusedEpisode
             if (ep != null && ep.key != s.key) {
@@ -162,6 +172,10 @@ object ItemWritesJson {
         "seasonConfirmed" -> WriteEvent.SeasonConfirmed
         "watchlist" -> WriteEvent.WatchlistPressed
         "rate" -> WriteEvent.RatePressed(o.optInt("stars"))
+        "play" -> WriteEvent.PlayPressed(
+            when (o.optString("action")) { "startOver" -> PlayAction.START_OVER; "shuffle" -> PlayAction.SHUFFLE; else -> PlayAction.PLAY },
+            PlayRequests.factsFromJson(o.getJSONObject("facts")),
+        )
         "succeeded" -> WriteEvent.Succeeded(op(o.getJSONObject("op")))
         else -> WriteEvent.Failed(op(o.getJSONObject("op")))
     }
@@ -170,6 +184,8 @@ object ItemWritesJson {
         is Effect.Write -> org.json.JSONObject().put("type", "write").put("op", opJson(e.op))
         Effect.ConfirmSeason -> org.json.JSONObject().put("type", "confirmSeason")
         is Effect.Toast -> org.json.JSONObject().put("type", "toast").put("key", e.key).put("error", e.error)
+        is Effect.Start -> org.json.JSONObject().put("type", "start").put("target", e.target).put("opts", org.json.JSONObject(e.opts))
+        Effect.PickVersion -> org.json.JSONObject().put("type", "pickVersion")
     }
 
     /** {state, event} -> {state, effects}. */

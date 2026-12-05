@@ -223,7 +223,9 @@ class PlexClientPlugin : Plugin() {
     @PluginMethod
     fun itemWrite(call: PluginCall) {
         try {
-            call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemWritesJson.run(org.json.JSONObject(call.getString("input") ?: "{}")).toString()))
+            val input = org.json.JSONObject(call.getString("input") ?: "{}")
+            android.util.Log.d("ItemWrite", "event=" + input.optJSONObject("event")?.optString("type"))
+            call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemWritesJson.run(input).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "itemWrite failed")
         }
@@ -475,6 +477,7 @@ class PlexClientPlugin : Plugin() {
         val serverId = call.getString("serverId")
         val offset = call.getLong("offsetMs")
         val queue = call.getArray("queue")?.toList<Any?>()?.map { it.toString() }?.filter { it.isNotEmpty() }
+        android.util.Log.d("PlayTitle", "key=$key queue=${queue?.size ?: 0} mediaIndex=${call.getInt("mediaIndex")} offset=$offset")
         Thread {
             try {
                 // No chooser: the page asks the version and resume questions with its own sheets and sends the answers.

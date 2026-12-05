@@ -1865,6 +1865,23 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             return same ? prev : merged;
         });
     };
+    // Start effect from the Kotlin reducer: the target and options as text (page model stage 3e). The page still owns the target object
+    // (focused episode, remembered progress), so it is looked up by key; the options go back to their typed form.
+    const runKotlinStart = (targetKey: string, raw: Record<string, string>) => {
+        const opts: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(raw || {})) {
+            if (k === 'mediaIndex' || k === 'offsetMs') opts[k] = Number(v);
+            else if (k === 'shuffle' || k === 'skipResume' || k === 'playFromHere') opts[k] = v === 'true';
+            else opts[k] = v;
+        }
+        const own = applyRememberedProgress(tvHubPlayTarget());
+        const target = String(item?.ratingKey) === targetKey ? (String(own?.ratingKey) === targetKey ? own : (item as PlayerItem)) : own;
+        if (opts.shuffle) { onPlay(item as PlayerItem, opts as PlayerPlayOptions); return; }
+        if (typeof opts.mediaIndex === 'number' && !opts.skipResume) { startPlay(opts.mediaIndex as number); return; }
+        // No options at all is Play on a show or season: the item itself, as the old handler passed it.
+        if (!Object.keys(opts).length) { onPlay(item as PlayerItem); return; }
+        onPlay(target, opts as PlayerPlayOptions);
+    };
     const kotlinWriteEvent = async (event: Record<string, unknown>): Promise<void> => {
         if (!item) return;
         // A press starts from the page's state; the write's outcome continues from the state the reducer last returned (the page copy may not have re-rendered yet).
@@ -1876,6 +1893,8 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         applyWritesState(answer.state);
         for (const effect of answer.effects) {
             if (effect.type === 'confirmSeason') { setSeasonWatchOpen(true); continue; }
+            if (effect.type === 'pickVersion') { setVersionPickerOpen(true); continue; }
+            if (effect.type === 'start') { runKotlinStart(effect.target, effect.opts); continue; }
             if (effect.type === 'toast') { onToast?.(t(`mediaPlayerPage.${effect.key}`), effect.error ? 'error' : undefined); continue; }
             if (effect.type !== 'write') continue;
             const op = effect.op;
@@ -2759,7 +2778,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         );
     };
     const playNextNeighbor = neighbors.next;
+    const kotlinPlayEvent = (action: 'play' | 'startOver' | 'shuffle') => {
+        const facts = (shadowPlayInput as { facts?: Record<string, unknown> } | null)?.facts;
+        if (!facts) return false;
+        void kotlinWriteEvent({ type: 'play', action, facts });
+        return true;
+    };
     const onPlayPress = () => {
+        if (kotlinWrites && kotlinPlayEvent('play')) return;
         const decision = resolvePlay('play');
         if (decision.kind === 'pick') {
             setVersionPickerOpen(true);
@@ -2771,12 +2797,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const onStartFromBeginning = () => {
         if (!item) return;
         setVersionPickerOpen(false);
+        if (kotlinWrites && kotlinPlayEvent('startOver')) return;
         const decision = resolvePlay('startOver');
         if (decision.kind === 'play') onPlay(decision.target, decision.opts);
     };
     const canShuffle = item?.type === 'show' || item?.type === 'season' || item?.type === 'playlist' || item?.type === 'collection' || item?.type === 'album' || item?.type === 'artist';
     const onShufflePress = () => {
         if (!item) return;
+        if (kotlinWrites && kotlinPlayEvent('shuffle')) return;
         const decision = resolvePlay('shuffle');
         if (decision.kind === 'play') onPlay(decision.target, decision.opts);
     };
