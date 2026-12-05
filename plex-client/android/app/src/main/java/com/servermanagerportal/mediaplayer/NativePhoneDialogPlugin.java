@@ -64,6 +64,87 @@ public class NativePhoneDialogPlugin extends Plugin {
         });
     }
 
+    /** A small native text prompt (title, one line, Cancel / OK). Resolves `{value}` on OK or `{cancelled:true}`. Letters and digits only when `code` is set. */
+    @PluginMethod
+    public void prompt(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("no activity");
+            return;
+        }
+        final String title = call.getString("title", "");
+        final String value = call.getString("value", "");
+        final String ok = call.getString("ok", "OK");
+        final String cancel = call.getString("cancel", "Cancel");
+        final boolean code = Boolean.TRUE.equals(call.getBoolean("code", false));
+        final int max = call.getInt("max", 44);
+        activity.runOnUiThread(() -> {
+            try {
+                float d = activity.getResources().getDisplayMetrics().density;
+                LinearLayout box = new LinearLayout(activity);
+                box.setOrientation(LinearLayout.VERTICAL);
+                box.setPadding(Math.round(22 * d), Math.round(20 * d), Math.round(22 * d), Math.round(8 * d));
+                TextView head = new TextView(activity);
+                head.setText(title);
+                head.setTextColor(Color.WHITE);
+                head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+                head.setTypeface(NativePhoneTheme.face(activity, 800));
+                box.addView(head);
+                final android.widget.EditText et = new android.widget.EditText(activity);
+                et.setText(value);
+                et.setSelection(value.length());
+                et.setSingleLine(true);
+                et.setTextColor(Color.WHITE);
+                et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+                et.setTypeface(android.graphics.Typeface.MONOSPACE);
+                et.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | (code ? android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS : 0));
+                et.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+                if (code) et.setFilters(new android.text.InputFilter[] {
+                    (src, st, en, dst, ds, de) -> {
+                        StringBuilder b = new StringBuilder();
+                        for (int i = st; i < en; i++) {
+                            char c = Character.toUpperCase(src.charAt(i));
+                            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-') b.append(c);
+                        }
+                        return b.toString();
+                    },
+                    new android.text.InputFilter.LengthFilter(max)
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.topMargin = Math.round(14 * d);
+                box.addView(et, lp);
+                final boolean[] done = {false};
+                android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setView(box)
+                    .setPositiveButton(ok, (x, w) -> {
+                        done[0] = true;
+                        JSObject r = new JSObject();
+                        r.put("value", et.getText().toString());
+                        call.resolve(r);
+                    })
+                    .setNegativeButton(cancel, null)
+                    .create();
+                dlg.setOnDismissListener(x -> {
+                    if (!done[0]) {
+                        JSObject r = new JSObject();
+                        r.put("cancelled", true);
+                        call.resolve(r);
+                    }
+                });
+                et.setOnEditorActionListener((v, a, ev) -> {
+                    dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                    return true;
+                });
+                dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF14181F));
+                dlg.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+                dlg.show();
+                et.requestFocus();
+            } catch (Throwable t) {
+                call.reject(String.valueOf(t));
+            }
+        });
+    }
+
     @PluginMethod
     public void hide(PluginCall call) {
         final Activity activity = getActivity();

@@ -4,6 +4,7 @@ import { useDiscoverI18n } from './host';
 import { isAndroidTvUi, isPhoneUi } from '../plex-client/config';
 import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
 import { nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { nativePhonePrompt } from '../plex-client/nativePhoneDialog';
 import { loadKotlinWatchTogetherPage } from '../plex-client/nativePlexClient';
 import { usePlayerSettings } from './usePlayerSettings';
 import { isHostInAppSupported, onHostStage, type HostInfo, type HostStage } from '../plex-client/watchTogetherHost';
@@ -260,13 +261,13 @@ export const WatchTogetherLobby: React.FC<Props> = ({
     }, [mode, showJoinForm, t]);
 
     // Phone (beta setting "Native phone screens"): the room, the roster and the setting-up steps are drawn by the shared native page
-    // container; typing a join code stays on the web form, which keeps the screen.
+    // container; the join form's code field opens a native text prompt.
     const [settings] = usePlayerSettings();
-    const phonePage = !tvShell && isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported() && !showJoinForm;
+    const phonePage = !tvShell && isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported();
     const [nativeShown, setNativeShown] = useState(false);
     const hostingNow = mode === 'create' && isHostInAppSupported();
     const phoneState = JSON.stringify({
-        title, subtitle, error, canRetry: mode === 'create', busy,
+        title, subtitle, error, join: showJoinForm ? { code: joinCode } : null, canRetry: mode === 'create', busy,
         busyTitle: mode === 'join' ? t('mediaPlayerPage.watchTogetherJoining') : t('mediaPlayerPage.watchTogetherSettingUp'),
         connecting: t('mediaPlayerPage.watchTogetherConnecting'),
         stages: hostingNow ? [
@@ -290,7 +291,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
         let cancelled = false;
         const strings: Record<string, string> = {
             watchTogether: t('mediaPlayerPage.watchTogether'), inviteCode: t('mediaPlayerPage.watchTogetherInviteCode'), copyCode: t('mediaPlayerPage.watchTogetherCopyCode'),
-            roster: t('mediaPlayerPage.watchTogetherRoster'), host: t('mediaPlayerPage.watchTogetherHost'), start: t('mediaPlayerPage.watchTogetherStart'), tryAgain: t('mediaPlayerPage.watchTogetherTryAgain'),
+            roster: t('mediaPlayerPage.watchTogetherRoster'), host: t('mediaPlayerPage.watchTogetherHost'), start: t('mediaPlayerPage.watchTogetherStart'), join: t('mediaPlayerPage.watchTogetherJoin'), codeHint: 'ABC123', tryAgain: t('mediaPlayerPage.watchTogetherTryAgain'),
         };
         const extras = { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
         void loadKotlinWatchTogetherPage({ data: JSON.parse(phoneState), strings, extras }).then((json) => {
@@ -309,6 +310,11 @@ export const WatchTogetherLobby: React.FC<Props> = ({
         if (key === 'wt-back') onLeave();
         else if (key === 'wt-copy') void copyCode();
         else if (key === 'wt-start') { if (!busy) onReadyStart(); }
+        else if (key === 'wt-code') {
+            void nativePhonePrompt({ title: t('mediaPlayerPage.watchTogetherInviteCode'), value: joinCode, ok: t('mediaPlayerPage.watchTogetherJoin'), cancel: t('common.cancel'), code: true, max: 44 }).then((v) => {
+                if (v !== null) setJoinCode(v.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 44));
+            });
+        } else if (key === 'wt-join') { if (!busy) void onJoinSubmit(); }
         else if (key === 'wt-retry') { setError(''); setAttempt((n) => n + 1); }
     };
     useEffect(() => {

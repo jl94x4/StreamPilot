@@ -2,6 +2,7 @@
 type DialogPlugin = {
     show: (opts: { spec: string }) => Promise<void>;
     hide: () => Promise<void>;
+    prompt: (opts: { title: string; value: string; ok: string; cancel: string; code?: boolean; max?: number }) => Promise<{ value?: string; cancelled?: boolean }>;
     addListener: (event: 'action', cb: (data: { id?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
 };
 
@@ -57,3 +58,15 @@ export const onNativePhoneDialogAction = (cb: (id: string) => void): (() => void
     };
 };
 
+
+/** Native one-line text prompt; resolves the typed text, or null when cancelled or unavailable. */
+export const nativePhonePrompt = async (opts: { title: string; value: string; ok: string; cancel: string; code?: boolean; max?: number }): Promise<string | null> => {
+    const { plugin } = await load();
+    if (!plugin) return null;
+    try {
+        const r = await plugin.prompt(opts);
+        return r.cancelled ? null : String(r.value ?? '');
+    } catch {
+        return null;
+    }
+};

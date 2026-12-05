@@ -4,10 +4,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The phone Watch Together lobby for the shared native page container (everything except typing a join code, which stays on the web form).
+ * The phone Watch Together lobby for the shared native page container (including the join form, whose code field opens a native text prompt).
  * The page keeps the room logic and hands over display-ready text:
- * `{title, subtitle, error, canRetry, busy, connecting, stages:[{label,state:done|active|todo}], room:{code, note, noteOk, roster:[{name,thumb,host}], hostLabel}}`.
- * Keys: `wt-back`, `wt-retry`, `wt-copy`, `wt-start`. Sizes: 1 unit = 2 css px (`vw` = css width / 2).
+ * `{title, subtitle, join:{code}|null, error, canRetry, busy, connecting, stages:[{label,state:done|active|todo}], room:{code, note, noteOk, roster:[{name,thumb,host}], hostLabel}}`.
+ * Keys: `wt-code`, `wt-join`, `wt-back`, `wt-retry`, `wt-copy`, `wt-start`. Sizes: 1 unit = 2 css px (`vw` = css width / 2).
  */
 class WatchTogetherScreen {
     private fun arr(vararg o: JSONObject) = JSONArray().also { a -> o.forEach { a.put(it) } }
@@ -51,6 +51,19 @@ class WatchTogetherScreen {
                 .put("children", arr(*kids.toTypedArray())))
         }
 
+        val join = data.optJSONObject("join")
+        if (join != null) {
+            val code = join.optString("code")
+            val shownCode = code.ifEmpty { s("codeHint") }
+            blocks.put(text(s("inviteCode").uppercase(), 6.0, 800, "#80FFFFFF", 8.0, top = 14.0))
+            blocks.put(JSONObject().put("type", "box").put("key", "wt-code").put("pad", 8.0).put("radius", 9.0).put("top", 5.0).put("fill", "#66000000").put("border", 0.5)
+                .put("borderColor", "#26FFFFFF")
+                .put("children", arr(text(shownCode, if (code.length > 8) 9.0 else 13.0, 800, if (code.isEmpty()) "#40FFFFFF" else white, if (code.length > 8) 12.0 else 16.0, maxLines = 2))))
+            blocks.put(JSONObject().put("type", "box").put("key", "wt-join").put("pad", 7.0).put("radius", 9.0).put("top", 10.0)
+                .put("fill", if (data.optBoolean("busy")) accent.replace("#FF", "#80") else accent)
+                .put("children", arr(text(s("join"), 8.0, 800, "#FF18181B", 11.0, align = "center"))))
+        }
+
         val room = data.optJSONObject("room")
         if (room != null) {
             val code = room.optString("code")
@@ -81,7 +94,7 @@ class WatchTogetherScreen {
                 .put("fill", if (data.optBoolean("busy")) accent.replace("#FF", "#80") else accent)
                 .put("children", arr(text(s("start").ifEmpty { "Start watching" }, 8.0, 800, "#FF18181B", 11.0, align = "center")))
             blocks.put(start)
-        } else if (data.optBoolean("busy") && data.optString("error").isEmpty()) {
+        } else if (join == null && data.optBoolean("busy") && data.optString("error").isEmpty()) {
             val kids = arrayListOf(text(data.optString("busyTitle"), 8.6, 800, white, 11.0))
             val stages = data.optJSONArray("stages")
             if (stages != null && stages.length() > 0) {

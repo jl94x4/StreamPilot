@@ -39,4 +39,10 @@ class WatchTogetherScreenTest {
         assertTrue(p.toString().contains("Starting") && p.toString().contains("Router"))
         assertEquals(listOf("wt-back"), keys(p))
     }
+
+    @Test fun joinFormShowsTheCodeFieldAndButton() {
+        val p = WatchTogetherScreen().page(JSONObject().put("title", "Join").put("join", JSONObject().put("code", "XY12")), strings + ("join" to "Join"), JSONObject())
+        assertEquals(listOf("wt-back", "wt-code", "wt-join"), keys(p))
+        assertTrue(p.toString().contains("XY12"))
+    }
 }
