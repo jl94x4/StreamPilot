@@ -4786,6 +4786,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                                 onSubtitleChange={onSubtitleTrackChange}
                                                 onPlay={onPlay}
                                                 onPlayNext={onPlayNext}
+                                                onWatchTogether={onWatchTogether}
                                                 onWatchedChange={onWatchedChange}
                                                 onDeleted={() => onBack()}
                                                 onToast={onToast}
@@ -5017,6 +5018,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                         onSubtitleChange={onSubtitleTrackChange}
                                         onPlay={onPlay}
                                         onPlayNext={onPlayNext}
+                                        onWatchTogether={onWatchTogether}
                                         onWatchedChange={onWatchedChange}
                                         onDeleted={() => onBack()}
                                         onToast={onToast}
@@ -5710,6 +5712,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     onSubtitleChange={onSubtitleTrackChange}
                     onPlay={onPlay}
                     onPlayNext={onPlayNext}
+                    onWatchTogether={onWatchTogether}
                     onWatchedChange={(row, watched) => {
                         onHeldWatchedChange(row, watched);
                         onWatchedChange?.(row, watched);
@@ -5725,6 +5728,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                     onOpenItem={onOpenItem}
                     onPlay={onPlay}
                     onPlayNext={onPlayNext}
+                    onWatchTogether={onWatchTogether}
                     isAdmin={isAdmin}
                     playlistsEnabled={playlistsEnabled && settings.showPlaylists}
                     onWatchedChange={onHeldWatchedChange}

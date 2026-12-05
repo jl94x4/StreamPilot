@@ -18,6 +18,8 @@ object WatchTogetherSession {
     private var playback: ExoOwpPlayback? = null
     private var adapter: OwpExoAdapter? = null
     private var env: OwpOkEnv? = null
+    /** The rating key of the title this device last shared with the room as host (so the next episode is shared once). */
+    @Volatile private var sharedKey = ""
 
     /** Makes a party for [name] over the real relays and the viewer's libraries; the previous one is closed. */
     @Synchronized fun start(context: Context, name: String, client: String = clientName(context)): OwpParty {
@@ -39,7 +41,7 @@ object WatchTogetherSession {
     @Synchronized fun end() {
         val p = party
         party = null
-        playback?.detach(); playback = null; adapter = null
+        playback?.detach(); playback = null; adapter = null; sharedKey = ""
         try { p?.close() } catch (_: Exception) { }
     }
 
@@ -56,12 +58,13 @@ object WatchTogetherSession {
         val chosen = st.choice?.ref
         val ref: Any = if (chosen != null && itemOfRef(chosen)?.optString("ratingKey") == ratingKey) chosen else "$serverId:$ratingKey"
         try { p.attachPlayer(ad, ref) } catch (_: Exception) { return }
-        if (st.isHost && st.media == null) {
+        if (st.isHost && sharedKey != ratingKey) {
             val library = RoutesOwpLibrary(playerRoutes(context.applicationContext))
             Thread({
                 try {
                     val item = library.page(ratingKey, serverId.ifEmpty { null }, true).let { it.optJSONObject("item") ?: it }
                     val media = OwpRoomGlue.describe(item, library) ?: return@Thread
+                    sharedKey = ratingKey
                     p.setMedia(media, ref, 0)
                 } catch (_: Exception) { }
             }, "owp-share").apply { isDaemon = true }.start()
@@ -118,7 +121,7 @@ object WatchTogetherSession {
         watch(p, onChange)
         p.create().whenComplete { _, e ->
             if (e != null) { lastError = describeError(e); onChange() }
-            else if (ratingKey.isNotEmpty()) shareTitle(context, p, ratingKey, serverId, positionMs, onChange) else onChange()
+            else if (ratingKey.isNotEmpty()) { sharedKey = ratingKey; shareTitle(context, p, ratingKey, serverId, positionMs, onChange) } else onChange()
         }
         onChange()
     }
@@ -129,6 +132,7 @@ object WatchTogetherSession {
                 val library = RoutesOwpLibrary(playerRoutes(context.applicationContext))
                 val item = library.page(ratingKey, serverId.ifEmpty { null }, true).let { it.optJSONObject("item") ?: it }
                 val media = OwpRoomGlue.describe(item, library) ?: throw IllegalStateException("This title cannot be shared: its length is unknown.")
+                sharedKey = ratingKey
                 p.setMedia(media, "$serverId:$ratingKey", Math.max(0L, positionMs))
             } catch (e: Exception) { lastError = describeError(e) }
             onChange()

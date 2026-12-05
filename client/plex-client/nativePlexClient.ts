@@ -414,30 +414,34 @@ export const nativeOwpEnabled = () => {
 
 export type NativeLobby = { error?: string; busy?: boolean; room?: { code: string; roster: Array<{ name: string; thumb?: string; host: boolean }> } };
 
-const owpPlugin = async () => {
+/** The plugin inside a holder: awaiting a Capacitor plugin itself calls its `then()`, which the plugin does not implement. */
+let owpHolder: { plugin: CapPlexClient } | null = null;
+const owpPlugin = async (): Promise<{ plugin: CapPlexClient } | null> => {
+    if (owpHolder) return owpHolder;
     const { Capacitor, registerPlugin } = await import('@capacitor/core');
     if (!Capacitor.isNativePlatform()) return null;
-    return registerPlugin<CapPlexClient>('PlexClient');
+    owpHolder = { plugin: registerPlugin<CapPlexClient>('PlexClient') };
+    return owpHolder;
 };
 
 /** Hears the native room's lobby changes; returns the stop function. */
 export const onNativeOwpLobby = async (cb: (lobby: NativeLobby) => void): Promise<() => void> => {
-    const plugin = await owpPlugin();
-    if (!plugin) return () => undefined;
-    const handle = await plugin.addListener('watchTogetherLobby', (data) => { try { cb(JSON.parse(data.json) as NativeLobby); } catch { /* ignore */ } });
+    const held = await owpPlugin();
+    if (!held) return () => undefined;
+    const handle = await held.plugin.addListener('watchTogetherLobby', (data) => { try { cb(JSON.parse(data.json) as NativeLobby); } catch { /* ignore */ } });
     return () => { void handle.remove(); };
 };
 
 export const nativeOwpCreate = async (o: { name: string; ratingKey: string; serverId?: string; positionMs?: number }): Promise<void> => {
-    await (await owpPlugin())?.watchTogetherCreate({ ...o, labels: '{}' });
+    await (await owpPlugin())?.plugin.watchTogetherCreate({ ...o, labels: '{}' });
 };
 export const nativeOwpJoin = async (o: { name: string; code: string }): Promise<void> => {
-    await (await owpPlugin())?.watchTogetherJoin({ ...o, labels: '{}' });
+    await (await owpPlugin())?.plugin.watchTogetherJoin({ ...o, labels: '{}' });
 };
 export const nativeOwpLeave = async (): Promise<void> => {
-    try { await (await owpPlugin())?.watchTogetherLeave(); } catch { /* nothing to leave */ }
+    try { await (await owpPlugin())?.plugin.watchTogetherLeave(); } catch { /* nothing to leave */ }
 };
 /** Opens the native player on the viewer's copy at the room's position; rejects with `not_in_library` when there is none. */
 export const nativeOwpStart = async (): Promise<void> => {
-    await (await owpPlugin())?.watchTogetherStart();
+    await (await owpPlugin())?.plugin.watchTogetherStart();
 };

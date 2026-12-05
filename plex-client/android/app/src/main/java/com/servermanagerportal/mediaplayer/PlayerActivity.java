@@ -2202,6 +2202,8 @@ public class PlayerActivity extends AppCompatActivity {
             if (root.has("music")) {
                 musicMode = root.optBoolean("music", musicMode);
             }
+            // Watch Together: the next episode opened in this player; the room follows (and a host shares it).
+            if (player != null && !String.valueOf(ratingKeyBefore).equals(String.valueOf(ratingKey))) owpPlayerReady();
 
             JSONObject markers = root.optJSONObject("markers");
             if (markers != null) {

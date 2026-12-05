@@ -38,6 +38,7 @@ import {
     Tv,
     Volume2,
     XCircle,
+    Users,
 } from 'lucide-react';
 import { useDiscoverI18n } from './host';
 import { rectToFixedPixels } from '../shared/ui';
@@ -88,6 +89,7 @@ import {
     type MediaDownloadItem,
 } from '../plex-client/mediaDownloads';
 import { isPhoneUi } from '../plex-client/config';
+import { nativeOwpEnabled } from '../plex-client/nativePlexClient';
 import { portalUrl } from '../shared/basePath';
 import { TvButton } from '../shared/TvButton';
 
@@ -108,6 +110,8 @@ type Props = {
     onOpenItem?: (item: PlayerItem) => void;
     onPlay?: (item: PlayerItem, opts?: PlayerPlayOptions) => void;
     onPlayNext?: (item: PlayerItem) => void;
+    /** Opens the Watch Together lobby for this title (phone, experimental native room only). */
+    onWatchTogether?: (item: PlayerItem) => void;
     onWatchedChange?: (item: PlayerItem, watched: boolean) => void;
     onRemovedFromContinueWatching?: (item: PlayerItem) => void;
     onDeleted?: (item: PlayerItem) => void;
@@ -168,6 +172,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     onOpenItem,
     onPlay,
     onPlayNext,
+    onWatchTogether,
     onWatchedChange,
     onRemovedFromContinueWatching,
     onDeleted,
@@ -233,6 +238,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
             || item.type === 'album'
             || item.type === 'artist'
         );
+    const canWatchTogether = !!onWatchTogether && isPhoneUi() && nativeOwpEnabled() && (item.type === 'movie' || item.type === 'episode') && item.canPlay !== false;
     const canShuffle = !!onPlay && (item.type === 'show' || item.type === 'season' || item.type === 'playlist' || item.type === 'collection'
         || item.type === 'album' || item.type === 'artist');
     const canPlayFromHere = !!onPlay && (item.type === 'episode' || item.type === 'track');
@@ -1071,6 +1077,19 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                 >
                     <ListVideo className={iconClass} />
                     {t('mediaPlayerPage.playNext')}
+                </TvButton>
+            ) : null}
+            {canWatchTogether ? (
+                <TvButton
+                    type="button"
+                    role="menuitem"
+                    data-tv-item="1"
+                    data-tv-menu-item="1"
+                    className={itemClass}
+                    onClick={() => choose(() => onWatchTogether?.(item))}
+                >
+                    <Users className={iconClass} />
+                    {t('mediaPlayerPage.watchTogether')}
                 </TvButton>
             ) : null}
             {canShuffle ? (
