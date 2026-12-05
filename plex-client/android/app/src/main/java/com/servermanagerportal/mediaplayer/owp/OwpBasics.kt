@@ -151,7 +151,7 @@ object OwpText {
 
     fun hasForbidden(s: String): Boolean = s.codePoints().anyMatch { forbidden(it) }
 
-    private fun wellFormedUtf16(s: String): Boolean {
+    fun wellFormedUtf16(s: String): Boolean {
         var i = 0
         while (i < s.length) {
             val c = s[i]
@@ -175,5 +175,65 @@ object OwpText {
         check(client, 64)?.let { return it }
         val slash = client.indexOf('/')
         return if (slash >= 1 && slash < client.length - 1) null else "must be <app>/<version>"
+    }
+}
+
+/** JSON helpers shared by the Open Watch Party parts (JS semantics: safe integers, `JSON.stringify` output). */
+object OwpJson {
+    const val MAX_SAFE = 9007199254740991L
+
+    /** An int of SPEC.md 2: integral, within ±(2^53 − 1), from [min] to [max]. */
+    fun isInt(v: Any?, min: Long = -MAX_SAFE, max: Long = MAX_SAFE): Boolean {
+        if (v !is Number || v is Boolean) return false
+        val d = v.toDouble()
+        if (d.isNaN() || d.isInfinite() || d != Math.floor(d) || Math.abs(d) > MAX_SAFE) return false
+        return d >= min && d <= max
+    }
+
+    fun isNumber(v: Any?) = v is Number && !v.toDouble().isNaN() && !v.toDouble().isInfinite()
+
+    fun long(v: Any?): Long = (v as Number).toDouble().toLong()
+
+    fun quote(s: String): String {
+        val b = StringBuilder("\"")
+        for (c in s) when {
+            c == '"' -> b.append("\\\"")
+            c == '\\' -> b.append("\\\\")
+            c == '\b' -> b.append("\\b")
+            c == '\u000c' -> b.append("\\f")
+            c == '\n' -> b.append("\\n")
+            c == '\r' -> b.append("\\r")
+            c == '\t' -> b.append("\\t")
+            c < ' ' -> b.append(String.format("\\u%04x", c.code))
+            else -> b.append(c)
+        }
+        return b.append('"').toString()
+    }
+
+    private fun num(n: Number): String {
+        val d = n.toDouble()
+        return if (d == Math.floor(d) && Math.abs(d) < 1e21) d.toLong().toString() else d.toString()
+    }
+
+    /** `JSON.stringify` of a value (compact; object members in the order given, sorted when [sorted]). */
+    fun stringify(v: Any?, sorted: Boolean = false): String = when (v) {
+        null, org.json.JSONObject.NULL -> "null"
+        is String -> quote(v)
+        is Boolean -> v.toString()
+        is Number -> num(v)
+        is org.json.JSONArray -> (0 until v.length()).joinToString(",", "[", "]") { stringify(v.opt(it), sorted) }
+        is org.json.JSONObject -> {
+            val keys = v.keys().asSequence().toList().let { if (sorted) it.sorted() else it }
+            keys.joinToString(",", "{", "}") { quote(it) + ":" + stringify(v.opt(it), sorted) }
+        }
+        else -> quote(v.toString())
+    }
+
+    /** Whether every string in a JSON value, member names included, is well-formed UTF-16. */
+    fun wellFormed(v: Any?): Boolean = when (v) {
+        is String -> OwpText.wellFormedUtf16(v)
+        is org.json.JSONArray -> (0 until v.length()).all { wellFormed(v.opt(it)) }
+        is org.json.JSONObject -> v.keys().asSequence().all { OwpText.wellFormedUtf16(it) && wellFormed(v.opt(it)) }
+        else -> true
     }
 }
