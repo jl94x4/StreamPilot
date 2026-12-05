@@ -6,6 +6,11 @@ import { plexImageUrl } from './playerUtils';
 import { isLivePosterArtUrl } from '../../lib/media-player/liveTv.js';
 import { isLanHttpImage, loadLanImage } from './lanImage';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { isPhoneUi } from '../plex-client/config';
+import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
+import { nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { loadKotlinLiveTvPage } from '../plex-client/nativePlexClient';
+import { usePlayerSettings } from './usePlayerSettings';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 import { PLAYER_SCROLL_ID } from './paths';
 
@@ -513,13 +518,97 @@ export const PlayerLiveTv: React.FC<{
     const guideRows = rows.slice(0, 120);
     const cellsByRow = guideRows.map((row) => (row.airings.length ? row.airings : [placeholder(row)]));
 
+    // Phone (beta setting "Native phone screens"): the guide and On Now are drawn by the shared native page container; the web copy
+    // below stays for layout and for the airing sheet (the native page steps aside while the sheet is open).
+    const [settings] = usePlayerSettings();
+    const phonePage = !isTvShell && isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported();
+    const [nativeShown, setNativeShown] = useState(false);
+    const airings = useMemo(() => {
+        const list: PlayerItem[] = [];
+        const add = (airing: PlayerItem) => { list.push(airing); return list.length - 1; };
+        const range = (airing: PlayerItem) => `${clock(Number(airing.liveStartsAt || startsAt))}${airing.liveEndsAt ? ` – ${clock(Number(airing.liveEndsAt))}` : ''}`;
+        const poster = (airing: PlayerItem, upNext: boolean) => {
+            const from = Number(airing.liveStartsAt || 0);
+            const to = Number(airing.liveEndsAt || 0);
+            const live = !upNext && onAir(airing, nowSec);
+            return {
+                k: add(airing),
+                title: channelName(airing.liveChannelTitle, airing.liveChannelNumber) || airingTitle(airing),
+                sub: live && to ? t('mediaPlayerPage.liveTvMinLeft', { n: Math.max(1, Math.round((to - nowSec) / 60)) }) : (from ? t('mediaPlayerPage.liveTvStartsAt', { time: clock(from) }) : ''),
+                img: plexImageUrl(airing.thumb || '', 240, 360) || airing.thumb || '',
+                ...(live && to ? { progress: pct(nowSec, from, to) / 100 } : {}),
+            };
+        };
+        return {
+            list,
+            data: {
+                rows: guideRows.map((row, index) => ({
+                    num: row.channel.number,
+                    name: channelName(row.channel.title, row.channel.number) || row.channel.callSign,
+                    logo: row.channel.thumb ? (plexImageUrl(row.channel.thumb, 120, 120) || row.channel.thumb) : '',
+                    cells: cellsByRow[index].filter((airing) => Number(airing.liveEndsAt || 0) > nowSec).slice(0, 10).map((airing) => ({
+                        k: add(withChannel(airing, row)),
+                        title: airingTitle(airing),
+                        time: onAir(airing, nowSec) ? `${t('mediaPlayerPage.liveTvLive')} · ${range(airing)}` : range(airing),
+                        live: onAir(airing, nowSec),
+                    })),
+                })),
+                now: nowRow.map((airing) => poster(airing, false)),
+                next: nextRow.map((airing) => poster(airing, true)),
+            },
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [guideRows, cellsByRow, nowRow, nextRow, minute, startsAt, t]);
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        if (sheet) {
+            void nativePageHide();
+            setNativeShown(false);
+            return undefined;
+        }
+        let cancelled = false;
+        const strings: Record<string, string> = {
+            liveTv: t('mediaPlayerPage.liveTv'), guide: t('mediaPlayerPage.liveTvGuide'), onNow: t('mediaPlayerPage.liveTvOnNow'), onAir: t('mediaPlayerPage.liveTvOnAir'),
+            upNext: t('mediaPlayerPage.liveTvUpNext'), empty: t('mediaPlayerPage.liveTvEmpty'), onNowEmpty: t('mediaPlayerPage.liveTvOnNowEmpty'), loading: t('mediaPlayerPage.loading'),
+        };
+        const extras = {
+            phone: true, vw: window.innerWidth / 2, tab, server: serverName,
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+            ...(loading && !rows.length ? { state: 'loading' } : error && !rows.length ? { state: 'error', message: error } : {}),
+        };
+        void loadKotlinLiveTvPage({ data: airings.data, strings, extras }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json, { touch: true, top: phoneHomeTop() });
+            setNativeShown(true);
+        });
+        return () => { cancelled = true; };
+    }, [phonePage, sheet, airings, tab, loading, error, rows.length, serverName, t]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+    const nativeActions = useRef<(key: string) => void>(() => undefined);
+    nativeActions.current = (key: string) => {
+        if (key === 'lt-back') { onBack(); return; }
+        const [kind, arg] = key.split('~');
+        if (kind === 'tab') { setTab(arg === 'onnow' ? 'onnow' : 'guide'); return; }
+        const airing = kind === 'air' ? airings.list[Number(arg)] : null;
+        if (!airing) return;
+        // An airing on now opens the sheet like the web page; Up next ones do too (the sheet's Watch tunes the channel).
+        openAiring(airing);
+    };
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        return onNativeHomeEvent('railOpen', (data) => {
+            const k = String(data.key || '');
+            if (k.startsWith('page~')) nativeActions.current(k.slice(5));
+        });
+    }, [phonePage]);
+
     const sheetOnAir = sheet ? onAir(sheet, nowSec) : false;
     const sheetProgress = sheet && sheetOnAir
         ? pct(nowSec, Number(sheet.liveStartsAt), Number(sheet.liveEndsAt))
         : 0;
 
     return (
-        <div className={`smp-live${isTvShell && tab === 'guide' ? ' is-guide-tv' : ''}`} data-tv-live="1">
+        <div className={`smp-live${isTvShell && tab === 'guide' ? ' is-guide-tv' : ''}`} data-tv-live="1" style={nativeShown && !sheet ? { visibility: 'hidden' } : undefined}>
             <div data-tv-page-top="1" className="h-0 w-full" aria-hidden />
             <header className="smp-live-head">
                 <div className="min-w-0">

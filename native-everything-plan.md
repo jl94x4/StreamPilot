@@ -150,7 +150,7 @@ Native settings store with the same keys and defaults, watch memory, spoiler rul
 | History (the route is Insights in the app) | `MediaPlayerInsights` | see Insights; the grouped History grid (`MediaPlayerHistory`) is portal-web only | |
 | Downloads | `MediaPlayerDownloads` 0.5k | ✔ phone (5 Dec) | screen on the page container, behind the phone beta setting |
 | Insights | `MediaPlayerInsights` 0.7k | ✔ page container with touch, same setting (5 Dec); detail sheet stays web | native detail sheet, web Back button hidden under the page |
-| Live TV | 0.8k + `plan.md` | ☐ | screen |
+| Live TV | 0.8k + `plan.md` | ✔ phone (5 Dec) | screen on the page container, behind the phone beta setting; TV still web |
 | Watch Together (lobby / invite) | web + `watchTogetherHost` | ☐ | screen + client |
 | Tab bar / navigation | web menu | ☐ | native navigation |
 | What's New, onboarding, exit / still-watching dialogs | `ApkWhatsNew` 6.4k etc. | ☐ | native |
@@ -379,7 +379,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 ## Next steps (updated 5 Dec)
 
-1. Phone screens left: Live TV, Watch Together lobby, tab bar / navigation, What's New and onboarding. Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
+1. Phone screens left: Watch Together lobby, tab bar / navigation, What's New and onboarding. Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
 2. Phase 7: the player surfaces around playback (pickers, subtitle search / sync, info panels, Live TV, Watch Together sync), then Phase 8, removing the WebView.
 3. The 0.4 migration gate: the upgrade test from a real used WebView install, the native reader for the poster size, flipping `NativeUserData.NATIVE_ONLY`; a PIN-protected profile switch test.
 4. Parked: title page 4c / 4d, Hub cards in Kotlin, TV Watchlist as the template for the other TV screens, default-on decisions for the experimental screens (the phone beta setting stays off by default).
@@ -448,3 +448,5 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - **Phone Person page on the page container.** `PersonScreen.page` takes `extras.phone` + `extras.vw` (same unit as phone Insights): full-bleed backdrop from the top, a native Back row (`person-back` -> `onBack`), 90-unit portrait, centred name / department, 2-up tiles, smaller bio, Known for on two lines, the On this server rail (59 wide) and the filmography as one column per decade. `MediaPlayerPerson` sets it behind `nativePhoneUi` with `touch`, `top = phoneHomeTop()` (0 here: the page has no top bar). Verified on Pixel_9_Pro_XL (Tom Hanks via `/person/0?name=`): hero + tiles match the web page, scroll, credit tap opens the title, Back returns. Differences from the web phone page: On this server is a rail not a 3-column grid with captions and the Size slider; credit rows are taller. Next: Settings tabs, Downloads, Live TV, tab bar.
 
 - **Phone Downloads on the page container.** `DownloadsScreen.kt` builds the page from the downloads list (TV Shows / Movies tabs, poster grid, show view with season chips, episode rows with progress, Play / Retry / Remove, Remove season / all); the page supplies the words and the open show / season. `MediaPlayerDownloads` gates on `nativePhoneUi`, handles `railOpen` `page~...` actions through the web handlers and hides its own copy. Verified on Pixel_9_Pro_XL with fake rows pushed through the plugin (grid, season view, movies tab, progress, tap event); the emulator holds no real downloads. Differences: Back and trash icons are text buttons, no long-press. Unit test `DownloadsScreenTest`. Next: Live TV, Watch Together lobby, tab bar.
+
+- **Phone Live TV on the page container.** `LiveTvScreen.kt` lays out display-ready rows from `PlayerLiveTv` (it keeps the data, clock and tune): Guide tab = a channel list, each channel a sideways row of programme cells (the web pinned-column grid becomes per-row scrolling), On Now tab = On now and Up next poster rails with progress. A tap returns `air~<k>` and opens the web airing sheet (native page steps aside while it is open); keys `lt-back`, `tab~guide|onnow`. Verified on Pixel_9_Pro_XL: the empty state on the real route (this server has no DVR), and the guide / On Now views with fake rows through the plugin plus a tap event. Not tested: the real guide, the sheet and Watch (no DVR here). Differences: no hero panel, no synchronised time ruler or now line. Unit test `LiveTvScreenTest`. Next: Watch Together lobby, tab bar.
