@@ -1851,10 +1851,18 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         setSeasonEpisodes((rows) => rows.map(patch));
         setChildren((rows) => rows.map(patch));
         setSpotlightDetail((prev) => (prev ? patch(prev) : prev));
-        setItem((prev) => (prev ? {
-            ...patch(prev), watched: next.watched, viewOffsetMs: next.viewOffsetMs, viewedLeafCount: next.viewedLeafCount,
-            watchlisted: next.watchlisted, userRating: next.userRating,
-        } : prev));
+        // Keep the same object when nothing about the page's own item changed (an episode elsewhere in the strip was marked), as the old handler did: a new object rebuilds the native page and the strip jumps back to its first card.
+        setItem((prev) => {
+            if (!prev) return prev;
+            const merged = {
+                ...patch(prev), watched: next.watched, viewOffsetMs: next.viewOffsetMs, viewedLeafCount: next.viewedLeafCount,
+                watchlisted: next.watchlisted, userRating: next.userRating,
+            };
+            const same = merged.watched === !!prev.watched && merged.viewOffsetMs === Number(prev.viewOffsetMs || 0)
+                && merged.viewedLeafCount === Number(prev.viewedLeafCount || 0) && merged.watchlisted === !!prev.watchlisted
+                && merged.userRating === Number(prev.userRating || 0);
+            return same ? prev : merged;
+        });
     };
     const kotlinWriteEvent = async (event: Record<string, unknown>): Promise<void> => {
         if (!item) return;
