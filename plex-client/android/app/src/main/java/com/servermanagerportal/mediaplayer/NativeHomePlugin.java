@@ -1222,10 +1222,12 @@ public class NativeHomePlugin extends Plugin {
         return pageView;
     }
 
-    /** {data: "<json>"}: a page of the shared native page container (see NativePageView for the spec). */
+    /** {data: "<json>", touch?: bool, top?: px}: a page of the shared native page container (see NativePageView for the spec). `touch` is the phone: the page answers fingers and sits `top` px down, below the web header. */
     @PluginMethod
     public void setPage(PluginCall call) {
         final String json = call.getString("data", "");
+        final boolean touch = Boolean.TRUE.equals(call.getBoolean("touch", false));
+        final int top = Math.max(0, call.getInt("top", 0));
         final Activity activity = getActivity();
         if (activity == null) {
             call.resolve();
@@ -1234,8 +1236,14 @@ public class NativeHomePlugin extends Plugin {
         activity.runOnUiThread(() -> {
             try {
                 NativePageView v = ensurePage(activity);
+                v.setTouch(touch);
+                android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+                if (lp instanceof android.widget.FrameLayout.LayoutParams && ((android.widget.FrameLayout.LayoutParams) lp).topMargin != top) {
+                    ((android.widget.FrameLayout.LayoutParams) lp).topMargin = top;
+                    v.setLayoutParams(lp);
+                }
                 v.setData(new org.json.JSONObject(json));
-                if (!v.hasFocusInside()) v.requestFocusInside();
+                if (!touch && !v.hasFocusInside()) v.requestFocusInside();
             } catch (Throwable err) {
                 android.util.Log.w("SPSwallowed", "NativeHomePlugin:setPage", err);
                 call.reject(err.getClass().getSimpleName() + ": " + err.getMessage());

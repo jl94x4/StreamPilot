@@ -12,6 +12,10 @@ import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
+import android.view.ViewConfiguration;
+import android.widget.OverScroller;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
@@ -851,6 +855,115 @@ final class NativePageView extends FrameLayout {
         }
     }
 
+    // ----- touch (phone): drag to scroll, fling, drag a rail sideways, tap a card -------------------------------
+
+    private boolean touch;
+    private VelocityTracker velocity;
+    private final OverScroller fling = new OverScroller(getContext());
+    private float downX, downY, lastX, lastY;
+    private int touchMode; // 0 undecided, 1 vertical page scroll, 2 a rail sideways
+    private Node touchRail;
+
+    /** Phone: the page answers fingers (no D-pad focus ring is drawn because the body never takes focus). */
+    void setTouch(boolean on) {
+        touch = on;
+        body.setFocusable(!on);
+        setBackgroundColor(on ? 0xFF07080C : Color.TRANSPARENT); // the phone page covers the web page below its header
+    }
+
+    private Node railAt(Node n, float px, float py) {
+        if (n.type.equals("hscroll") && px >= n.x && px <= n.x + n.w && py >= n.y && py <= n.y + n.height) return n;
+        for (Node c : n.kids) {
+            Node hit = railAt(c, px, py);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private Node cardAt(float px, float py) {
+        for (Node c : focusables) {
+            float x = c.x - sx(c);
+            if (px >= x && px <= x + c.w && py >= c.y && py <= c.y + c.height) return c;
+        }
+        return null;
+    }
+
+    private void flingStep() {
+        if (!fling.computeScrollOffset()) return;
+        scrollY = Math.max(0f, Math.min(maxScroll(), fling.getCurrY()));
+        body.invalidate();
+        body.postOnAnimation(this::flingStep);
+    }
+
+    private boolean onTouch(MotionEvent e) {
+        float slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                fling.forceFinished(true);
+                if (scrollAnim != null) scrollAnim.cancel();
+                if (velocity != null) velocity.recycle();
+                velocity = VelocityTracker.obtain();
+                velocity.addMovement(e);
+                downX = lastX = e.getX();
+                downY = lastY = e.getY();
+                touchMode = 0;
+                touchRail = null;
+                float px = downX / k, py = (downY + scrollY) / k;
+                for (Node n : roots) {
+                    touchRail = railAt(n, px, py);
+                    if (touchRail != null) break;
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                if (velocity != null) velocity.addMovement(e);
+                float dx = e.getX() - lastX, dy = e.getY() - lastY;
+                if (touchMode == 0) {
+                    float ax = Math.abs(e.getX() - downX), ay = Math.abs(e.getY() - downY);
+                    if (ax > slop && ax > ay && touchRail != null) touchMode = 2;
+                    else if (ay > slop || (ax > slop && touchRail == null)) touchMode = 1;
+                    if (touchMode != 0 && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    if (touchMode != 0) listener.onActivity();
+                    return true;
+                }
+                lastX = e.getX();
+                lastY = e.getY();
+                if (touchMode == 1) {
+                    scrollY = Math.max(0f, Math.min(maxScroll(), scrollY - dy));
+                } else if (touchRail != null) {
+                    touchRail.scrollX = Math.max(0f, Math.min(Math.max(0f, touchRail.h - touchRail.w), touchRail.scrollX - dx / k));
+                }
+                body.invalidate();
+                return true;
+            }
+            case MotionEvent.ACTION_UP: {
+                if (touchMode == 0) {
+                    Node hit = cardAt(downX / k, (downY + scrollY) / k);
+                    if (hit != null) {
+                        body.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                        listener.onActivity();
+                        listener.onOpen(PREFIX + hit.key);
+                    }
+                } else if (touchMode == 1 && velocity != null) {
+                    velocity.addMovement(e);
+                    velocity.computeCurrentVelocity(1000, ViewConfiguration.get(getContext()).getScaledMaximumFlingVelocity());
+                    float vy = velocity.getYVelocity();
+                    if (Math.abs(vy) > ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity()) {
+                        fling.fling(0, Math.round(scrollY), 0, Math.round(-vy), 0, 0, 0, Math.round(maxScroll()));
+                        body.postOnAnimation(this::flingStep);
+                    }
+                }
+                if (velocity != null) { velocity.recycle(); velocity = null; }
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                if (velocity != null) { velocity.recycle(); velocity = null; }
+                return true;
+            default:
+                return true;
+        }
+    }
+
     // ----- keys and scrolling ---------------------------------------------------------
 
     private float maxScroll() {
@@ -963,6 +1076,11 @@ final class NativePageView extends FrameLayout {
             super(context);
             setFocusable(true);
             setFocusableInTouchMode(false);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            return touch ? NativePageView.this.onTouch(event) : super.onTouchEvent(event);
         }
 
         @Override
