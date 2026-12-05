@@ -5,6 +5,7 @@
 type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; items?: Array<{ ratingKey?: string; heroArt?: string | null }> }>; libraries?: Array<{ key?: string }>; continueWatching?: Array<{ ratingKey?: string }>; partial?: boolean };
 
 type CapPlexClient = {
+    playTitle: (options: { ratingKey: string; serverId?: string; offsetMs?: number; askResume?: boolean }) => Promise<{ started: boolean }>;
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string; extras?: string }) => Promise<{ json: string }>;
@@ -356,5 +357,32 @@ export const loadKotlinLibraryPage = async (
         return Array.isArray(out.cards) ? out : null;
     } catch {
         return null;
+    }
+};
+
+/**
+ * localStorage `smpNativeLaunch` = '1': a plain Play on a film or episode starts the player from Kotlin (`PlayerLauncher`, no page
+ * in the loop: stream, tracks, memory, resume / version questions, next-episode hand-over) instead of this page's own launch.
+ * Experimental, off by default. Resolves true when the player was started; false means "carry on with the page's launch".
+ */
+export const nativeLaunchEnabled = () => {
+    try { return localStorage.getItem('smpNativeLaunch') === '1'; } catch { return false; }
+};
+
+export const launchTitleNatively = async (item: { ratingKey?: string; serverId?: string | null }, opts: { offsetMs?: number; askResume: boolean }): Promise<boolean> => {
+    if (!nativeLaunchEnabled() || !item.ratingKey) return false;
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return false;
+        const plugin = registerPlugin<CapPlexClient>('PlexClient');
+        const answer = await plugin.playTitle({
+            ratingKey: String(item.ratingKey),
+            serverId: item.serverId || undefined,
+            offsetMs: opts.offsetMs != null && Number.isFinite(opts.offsetMs) ? Math.max(0, Math.floor(opts.offsetMs)) : undefined,
+            askResume: opts.askResume,
+        });
+        return answer?.started === true;
+    } catch {
+        return false;
     }
 };

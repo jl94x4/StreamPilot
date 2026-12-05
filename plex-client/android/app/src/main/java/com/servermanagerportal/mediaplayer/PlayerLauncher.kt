@@ -174,7 +174,7 @@ object PlayerLauncher {
 
     /** Builds the launch intent (blocking, network): null when the title cannot be played from a direct server. */
     @JvmStatic
-    fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?, chooser: Chooser? = null, pickVersion: Boolean = true): Intent? {
+    fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?, chooser: Chooser? = null, pickVersion: Boolean = true, askResume: Boolean = true): Intent? {
         val routes = playerRoutes(context)
         val settings = NativeSettings(CapacitorPrefs(context)).player()
         // While the page exists it owns the choices; the exporter keeps a copy under this prefix (the native prefix takes over after the WebView).
@@ -202,7 +202,7 @@ object PlayerLauncher {
         }
         // A title left part way: resume or start over (skipped when the caller gave an offset or the setting says so).
         val resumeAt = play.optLong("offsetMs", 0L)
-        if (chooser != null && offsetMs == null && !settings.optBoolean("skipResumePrompt", false) &&
+        if (chooser != null && askResume && offsetMs == null && !settings.optBoolean("skipResumePrompt", false) &&
             shouldOfferResume(resumeAt, item0?.optLong("durationMs", 0L) ?: 0L, item0?.optBoolean("watched", false) ?: false)) {
             when (chooser.resume(title, resumeAt, item0?.optLong("durationMs", 0L) ?: 0L)) {
                 0 -> Unit

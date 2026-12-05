@@ -340,7 +340,7 @@ class PlexClientPlugin : Plugin() {
         val offset = call.getLong("offsetMs")
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, serverId, offset, DialogChooser(activity))
+                val intent = PlayerLauncher.intent(context, key, serverId, offset, DialogChooser(activity), true, call.getBoolean("askResume", true) != false)
                 if (intent == null) { call.reject("This title cannot be played natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)

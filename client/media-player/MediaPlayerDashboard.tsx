@@ -14,6 +14,7 @@ import { MediaPlayerPlaylists } from './MediaPlayerPlaylists';
 import { MediaPlayerInsights } from './MediaPlayerInsights';
 import { getMediaDownloadLocalUrl, isMediaDownloadsSupported } from '../plex-client/mediaDownloads';
 import { isPhoneUi } from '../plex-client/config';
+import { launchTitleNatively } from '../plex-client/nativePlexClient';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
 import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
 import { MediaPlayerPlaylist } from './MediaPlayerPlaylist';
@@ -1430,6 +1431,17 @@ export const MediaPlayerDashboard: React.FC = () => {
             return;
         }
         const playableType = target.type === 'movie' || target.type === 'episode' || target.type === 'clip' || target.type === 'trailer' || target.type === 'track';
+        // Experimental (localStorage smpNativeLaunch): a plain Play of a film or episode starts in Kotlin, no page in the loop.
+        if (
+            (target.type === 'movie' || target.type === 'episode')
+            && !opts.shuffle && !opts.shuffleUnwatched && !opts.playFromHere && !opts.playUnwatchedFromHere
+            && !nextOpts.watchTogether && !nextOpts.offlineLocal
+            && nextOpts.mediaIndex == null && nextOpts.audioStreamId === undefined && nextOpts.subtitleStreamId === undefined
+            && !(isPhoneUi() && isMediaDownloadsSupported())
+            && await launchTitleNatively(target, { offsetMs: nextOpts.offsetMs == null ? undefined : Number(nextOpts.offsetMs), askResume: !nextOpts.skipResume })
+        ) {
+            return;
+        }
         if (!nextOpts.skipResume && playableType && shouldOfferResume(target, nextOpts.offsetMs)) {
             if (settings.skipResumePrompt) {
                 // Settings → Playback → Skip the resume prompt: carry straight on from where it was left.
