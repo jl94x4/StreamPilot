@@ -10,6 +10,42 @@ The Android app (phone and TV) runs with **no WebView at all**: no Capacitor, no
 - All logic the web app ran (Plex API, Portal API, auth, settings, watch memory, spoilers, ratings, search, downloads, Watch Together) runs natively.
 - Existing users keep their sign-in, settings, watch memory and downloads across the update.
 
+## At a glance: done and still to do (5 Dec 2026)
+
+Legend: ✔ done and checked, ◐ partly (or done behind a flag / beta setting), ☐ not started. Details and dates live in the phase tables and the Progress log below; this is the one-page summary.
+
+### Done (✔)
+- ✔ Kotlin in the Android module, JVM test setup, recorded-parity method (`scripts/parity/`, `PlexParityTest`).
+- ✔ Plex client data layer in Kotlin, identical to the JS client on real recordings: libraries, servers, item mapper, `/item`, search, person / studio / collection, history / insights / watchlist reads, writes (`PlexWrites`: timeline, scrobble, rate, remove progress, scan, refresh, collections), Live TV reads and tune / stop, playlists, item sub-routes, Manage, artist facts, subtitle download, `/play`, Hub "view more" list route; routed into the app by `PlexRoutes` (default on since 3 Dec).
+- ✔ Auth logic: PIN sign-in, profile switch, session, logout, server selection, server discovery (Kotlin; default-on routes `auth` / `authwrites`).
+- ✔ Native settings model and store, `PlayerMemory`, `DirectSettingsStore`, `PortalClient` (discovery proxy, trending, service logos), 45 s GET cache.
+- ✔ Migration pieces: exporter (17 keys), importer, manifest (no key left to review).
+- ✔ Native player (`PlayerActivity`) draws every control; native play entry with chain, Live TV tune and channel change, downloaded-copy launch, subtitle search / download, stream rebuild, Next / Previous routes.
+- ✔ Phone: all main screens drawn natively behind the "Native phone screens" beta setting (Home, Library, Search results, Title page, item menus, Settings with all 8 tabs, Person, Studio / Collection / Playlists / Hub, Watchlist, Downloads, Insights, Live TV, navigation bar, What's New, onboarding, "Still watching?").
+- ✔ TV: Home rows, billboard, menu chrome, Browse grid, search, Settings, detail rails, screensaver, auth view; shared native page container; Title page geometry (rails, action-row icons as vectors, glass and Play pill geometry as constants, Trailer pill); Person page (TV checked); Insights page (top and lower sections match the web within 1-3 px); Watchlist, Playlists and Playlist (landscape episode cards) from Kotlin behind `smpNativeScreens`; Studio / Collection / Hub grids; Back from a title lands on the opened card on Collection, Studio, Hub (flag on), Playlist and Library Browse; blank-screen race after Back fixed.
+
+### Partly done (◐)
+- ◐ Migration gate: importer wired behind `NativeUserData.NATIVE_ONLY` (false); real-install upgrade test not done.
+- ◐ TV Title page: display native, handlers and page state web (see `native-page-model-design.md`).
+- ◐ TV Insights: charts, favourites note, detail sheets, lower-card focus rings unchecked.
+- ◐ Playlist (TV): native cards; spoiler blur and loading / empty / failed panels still web.
+- ◐ Hub cards, Watchlist and Playlists panels: Kotlin cards exist, ordering rules and some panels web.
+- ◐ Watch Together: phone lobby partly native, TV lobby and the sync client JS.
+- ◐ Phase 7: the player's session payload partly built natively (`PlayerSessionPayload`, `PlayerLauncher`), the page still builds it for real Play buttons.
+- ◐ Library: Browse grid and header native, A-Z letter rail, filter / options / manager sheets and Collections / Studios tab headers web.
+- ◐ Settings: drawn by scanning the web page, not from the native store.
+
+### Still to do (☐), in blocking order (full table in "Gap list to remove the WebView")
+1. ☐ **A2 Kotlin-owned page model** (`native-page-model-design.md`: shared `ItemStore`, pure `actionsFor`, reducer + effects, `Navigator` / `PlaybackPort`; stages 0-7).
+2. ☐ **A1 Upgrade test** from a real used WebView install, then flip `NATIVE_ONLY`.
+3. ☐ **A3 Own loading / empty / failed states** and retry on every native screen (remove the web fallback).
+4. ☐ **A4 Boot path without the web**: first-run setup, profile switch, server choice natively.
+5. ☐ TV screens: title page handlers, season / episode / version picker, Live TV, Watch Together lobby, Downloads, Library sheets and A-Z, mini-player chip, small dialogs, Settings Logs and settings-from-store.
+6. ☐ Phone leftovers: item menu sub-views, Collections / Studios tabs, search input, join-code typing, Insights detail sheet.
+7. ☐ Playback: native Play as the whole entry, Watch Together sync client, subtitle auto-sync, minimised player, double-report check, untried writes (stream rebuild, Previous, auto-advance, Up Next).
+8. ☐ Logic still in JS: Person profile loader, provider enrichment, remaining library routes, settings writes and other stores' readers, native string source, other Portal calls.
+9. ☐ Phase 8 removal: delete Capacitor / web build / web UI, audit the APK for `WebView`, final upgrade-path test.
+
 ## Where we start (measured 2 Dec)
 
 | Layer | Today |
@@ -350,7 +386,7 @@ Written from this plan, the screen inventory and the Phase 5-7 tables, not re-au
 | # | Gap | Size |
 |---|---|---|
 | A1 | Upgrade test from a real used WebView install (sign-in, settings, watch memory, downloads survive), then flip `NativeUserData.NATIVE_ONLY`; PIN-protected profile switch test | M, needs a real device or account |
-| A2 | Native owner of app state: the web page owns the optimistic page state (mark watched, rating, watchlist, progress) behind the title page and every grid; a Kotlin-owned page model (design not started) replaces it. Today the Kotlin routes only answer reads and writes the page asks for | XL, the largest item |
+| A2 | (design written: `native-page-model-design.md`) Native owner of app state: the web page owns the optimistic page state (mark watched, rating, watchlist, progress) behind the title page and every grid; a Kotlin-owned page model (design not started) replaces it. Today the Kotlin routes only answer reads and writes the page asks for | XL, the largest item |
 | A3 | Every native screen needs its own loading / empty / failed state and its own retry (today they fall back to the web page when Kotlin returns nothing) | L |
 | A4 | A boot path with no web page: sign-in, server choice, first-run setup, profile switch all native (sign-in drawn natively already, the rest web) | L |
 
