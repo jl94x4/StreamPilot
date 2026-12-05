@@ -340,7 +340,7 @@ class PlexClientPlugin : Plugin() {
         val offset = call.getLong("offsetMs")
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, serverId, offset)
+                val intent = PlayerLauncher.intent(context, key, serverId, offset, DialogChooser(activity))
                 if (intent == null) { call.reject("This title cannot be played natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)
@@ -352,5 +352,31 @@ class PlexClientPlugin : Plugin() {
                 call.reject(e.message ?: "play failed")
             }
         }.start()
+    }
+}
+
+/** The resume and version questions as plain Android dialogs (the page's styled sheets come with the native Play buttons). */
+private class DialogChooser(private val activity: android.app.Activity) : PlayerLauncher.Chooser {
+    private fun ask(build: (android.app.AlertDialog.Builder, (Int) -> Unit) -> Unit): Int {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var answer = -1
+        activity.runOnUiThread {
+            val builder = android.app.AlertDialog.Builder(activity)
+            build(builder) { answer = it; latch.countDown() }
+        }
+        latch.await()
+        return answer
+    }
+
+    override fun resume(title: String, offsetMs: Long, durationMs: Long): Int = ask { b, done ->
+        b.setTitle(title).setMessage("Resume from ${PlayerLauncher.clock(offsetMs)}?")
+            .setPositiveButton("Resume") { _, _ -> done(0) }
+            .setNegativeButton("Start over") { _, _ -> done(1) }
+            .setNeutralButton("Close") { _, _ -> done(-1) }
+            .setOnCancelListener { done(-1) }.show()
+    }
+
+    override fun version(title: String, labels: List<String>): Int = ask { b, done ->
+        b.setTitle(title).setItems(labels.toTypedArray()) { _, i -> done(i) }.setOnCancelListener { done(-1) }.show()
     }
 }

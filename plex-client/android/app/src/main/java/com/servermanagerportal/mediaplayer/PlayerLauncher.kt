@@ -19,6 +19,30 @@ import java.net.URLEncoder
  * ends instead), no related strip, no cast, no logo / poster pictures, no A/V memory. Timeline reporting is the player's own.
  */
 object PlayerLauncher {
+    /** Asks the person; blocking, called off the UI thread. */
+    interface Chooser {
+        /** 0 resume, 1 start over, anything else cancels. */
+        fun resume(title: String, offsetMs: Long, durationMs: Long): Int
+        /** The index into [labels], or -1 to cancel. */
+        fun version(title: String, labels: List<String>): Int
+    }
+
+    /** `shouldOfferResume` + `isPlaybackFinished`: a started, unwatched title that is neither at the very start nor nearly done. */
+    @JvmStatic
+    fun shouldOfferResume(offsetMs: Long, durationMs: Long, watched: Boolean): Boolean {
+        if (watched || offsetMs < 5000) return false
+        if (durationMs > 0 && (offsetMs >= durationMs * 0.9 || offsetMs > maxOf(0L, durationMs - 15_000))) return false
+        return true
+    }
+
+    /** `formatClock`: 5:07 or 1:05:07. */
+    @JvmStatic
+    fun clock(ms: Long): String {
+        val total = maxOf(0L, ms / 1000)
+        val h = total / 3600; val m = (total % 3600) / 60; val s = total % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
+
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     /** The `/play` query for a first start: the app's capability flags, the server, and the resume point unless an offset is asked for. */
@@ -62,7 +86,7 @@ object PlayerLauncher {
 
     /** Builds the launch intent (blocking, network): null when the title cannot be played from a direct server. */
     @JvmStatic
-    fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?): Intent? {
+    fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?, chooser: Chooser? = null, pickVersion: Boolean = true): Intent? {
         val routes = playerRoutes(context)
         val settings = NativeSettings(CapacitorPrefs(context)).player()
         // While the page exists it owns the choices; the exporter keeps a copy under this prefix (the native prefix takes over after the WebView).
@@ -78,11 +102,31 @@ object PlayerLauncher {
         val nextSub = resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId", "")
         val audioDiff = nextAudio.isNotEmpty() && nextAudio != play.optString("audioStreamId", "")
         val subDiff = resolved.containsKey("subtitleStreamId") && nextSub != play.optString("subtitleStreamId", "").ifEmpty { "0" } && nextSub != play.optString("subtitleStreamId", "")
-        val versionDiff = wantVersion != null && wantVersion != play.optInt("mediaIndex", 0)
-        if (audioDiff || subDiff || versionDiff) {
+        var chosenVersion: Int? = wantVersion
+        var chosenOffset: Long? = null
+        val title = item0?.optString("title", "").orEmpty()
+        // Several versions and none remembered: ask which (the page's version picker).
+        if (chooser != null && pickVersion && wantVersion == null && versions > 1) {
+            val labels = (0 until versions).map { play.optJSONArray("versions")!!.optJSONObject(it)?.optString("label", "").orEmpty().ifEmpty { "Version ${it + 1}" } }
+            val picked = chooser.version(title, labels)
+            if (picked < 0) return null
+            chosenVersion = picked
+        }
+        // A title left part way: resume or start over (skipped when the caller gave an offset or the setting says so).
+        val resumeAt = play.optLong("offsetMs", 0L)
+        if (chooser != null && offsetMs == null && !settings.optBoolean("skipResumePrompt", false) &&
+            shouldOfferResume(resumeAt, item0?.optLong("durationMs", 0L) ?: 0L, item0?.optBoolean("watched", false) ?: false)) {
+            when (chooser.resume(title, resumeAt, item0?.optLong("durationMs", 0L) ?: 0L)) {
+                0 -> Unit
+                1 -> chosenOffset = 0L
+                else -> return null
+            }
+        }
+        val versionDiff = chosenVersion != null && chosenVersion != play.optInt("mediaIndex", 0)
+        if (audioDiff || subDiff || versionDiff || chosenOffset != null) {
             // Start again with those choices on the same session id, the way the page did (it stopped the first decision first).
             val firstSession = play.optString("sessionId", "")
-            val query = playQuery(serverId, play.optLong("offsetMs", 0L), firstSession) + "&mediaIndex=${wantVersion ?: play.optInt("mediaIndex", 0)}" +
+            val query = playQuery(serverId, chosenOffset ?: play.optLong("offsetMs", 0L), firstSession) + "&mediaIndex=${chosenVersion ?: play.optInt("mediaIndex", 0)}" +
                 (if (nextAudio.isNotEmpty()) "&audioStreamId=${nextAudio.filter { it.isDigit() }}" else "") +
                 "&subtitleStreamId=${nextSub.filter { it.isDigit() }.ifEmpty { "0" }}"
             routes.handle("/api/media-player/play/${enc(ratingKey)}", "GET", query, JSONObject(), setOf("all"))?.let { play = it }

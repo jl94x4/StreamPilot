@@ -29,4 +29,14 @@ class PlayerLauncherTest {
         assertEquals("TOK+1", h.getString("X-Plex-Token")); assertEquals("cid", h.getString("X-Plex-Client-Identifier"))
         assertNotNull(h.optString("X-Plex-Product"))
     }
+
+    @Test fun resumeIsOfferedOnlyForAStartedUnfinishedTitle() {
+        val hour = 3_600_000L
+        assertTrue(PlayerLauncher.shouldOfferResume(600_000, hour, false))
+        assertTrue(!PlayerLauncher.shouldOfferResume(4_000, hour, false))
+        assertTrue(!PlayerLauncher.shouldOfferResume(600_000, hour, true))
+        assertTrue(!PlayerLauncher.shouldOfferResume((hour * 0.95).toLong(), hour, false))
+        assertTrue(!PlayerLauncher.shouldOfferResume(hour - 10_000, hour, false))
+        assertEquals("5:07", PlayerLauncher.clock(307_000)); assertEquals("1:05:07", PlayerLauncher.clock(3_907_000))
+    }
 }
