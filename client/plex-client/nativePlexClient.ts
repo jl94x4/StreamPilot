@@ -5,7 +5,7 @@
 type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; items?: Array<{ ratingKey?: string; heroArt?: string | null }> }>; libraries?: Array<{ key?: string }>; continueWatching?: Array<{ ratingKey?: string }>; partial?: boolean };
 
 type CapPlexClient = {
-    playTitle: (options: { ratingKey: string; serverId?: string; offsetMs?: number; askResume?: boolean; queue?: string[] }) => Promise<{ started: boolean }>;
+    playTitle: (options: { ratingKey: string; serverId?: string; offsetMs?: number; askResume?: boolean; queue?: string[]; mediaIndex?: number; audioStreamId?: string; subtitleStreamId?: string }) => Promise<{ started: boolean }>;
     playLive: (options: { item: Record<string, unknown> }) => Promise<{ started: boolean }>;
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
@@ -389,7 +389,7 @@ export const nativeLaunchEnabled = () => {
     try { return localStorage.getItem('smpNativeLaunch') === '1'; } catch { return false; }
 };
 
-export const launchTitleNatively = async (item: { ratingKey?: string; serverId?: string | null }, opts: { offsetMs?: number; askResume: boolean; queue?: string[] }): Promise<boolean> => {
+export const launchTitleNatively = async (item: { ratingKey?: string; serverId?: string | null }, opts: { offsetMs?: number; askResume: boolean; queue?: string[]; mediaIndex?: number; audioStreamId?: string | null; subtitleStreamId?: string | null }): Promise<boolean> => {
     if (!nativeLaunchEnabled() || !item.ratingKey) return false;
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
@@ -401,6 +401,10 @@ export const launchTitleNatively = async (item: { ratingKey?: string; serverId?:
             offsetMs: opts.offsetMs != null && Number.isFinite(opts.offsetMs) ? Math.max(0, Math.floor(opts.offsetMs)) : undefined,
             askResume: opts.askResume,
             queue: opts.queue?.length ? opts.queue : undefined,
+            mediaIndex: opts.mediaIndex != null && Number.isFinite(opts.mediaIndex) ? Math.max(0, Math.floor(opts.mediaIndex)) : undefined,
+            audioStreamId: opts.audioStreamId ? String(opts.audioStreamId) : undefined,
+            // null / '' = subtitles off, which Plex spells 0; undefined = no pick.
+            subtitleStreamId: opts.subtitleStreamId === undefined ? undefined : (String(opts.subtitleStreamId || '').replace(/\D/g, '') || '0'),
         });
         return answer?.started === true;
     } catch {

@@ -173,9 +173,14 @@ object PlayerLauncher {
             .put("X-Plex-Client-Identifier", clientId).apply { if (token.isNotEmpty()) put("X-Plex-Token", token) }
     }
 
+    /** Choices made on the page before Play (any may be absent). */
+    class Picks(val mediaIndex: Int?, val audioStreamId: String?, val subtitleStreamId: String?)
+
     /** Builds the launch intent (blocking, network): null when the title cannot be played from a direct server. */
     @JvmStatic
-    fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?, chooser: Chooser? = null, pickVersion: Boolean = true, askResume: Boolean = true, queue: List<String>? = null): Intent? {
+    fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?, chooser: Chooser? = null, pickVersion: Boolean = true, askResume: Boolean = true, queue: List<String>? = null,
+        /** The page's own picks, when it made them: version index, audio stream id, subtitle stream id ("0" = off). They win over what was remembered. */
+        pick: Picks? = null): Intent? {
         val routes = playerRoutes(context)
         val settings = NativeSettings(CapacitorPrefs(context)).player()
         // A finished download plays from the device, as the page did.
@@ -189,15 +194,16 @@ object PlayerLauncher {
         val versions = play.optJSONArray("versions")?.length() ?: 0
         val wantVersion = memory.readVersionChoice(Js.str(item0?.opt("ratingKey")), Js.str(item0?.opt("type")), Js.str(item0?.opt("grandparentRatingKey")), versions)
         val resolved = memory.resolve(saved, PlayerMemory.tracks(play.optJSONArray("audioTracks")), PlayerMemory.tracks(play.optJSONArray("subtitles")))
-        val nextAudio = resolved["audioStreamId"] ?: play.optString("audioStreamId", "")
-        val nextSub = resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId", "")
+        val nextAudio = pick?.audioStreamId ?: resolved["audioStreamId"] ?: play.optString("audioStreamId", "")
+        val nextSub = pick?.subtitleStreamId ?: resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId", "")
         val audioDiff = nextAudio.isNotEmpty() && nextAudio != play.optString("audioStreamId", "")
-        val subDiff = resolved.containsKey("subtitleStreamId") && nextSub != play.optString("subtitleStreamId", "").ifEmpty { "0" } && nextSub != play.optString("subtitleStreamId", "")
-        var chosenVersion: Int? = wantVersion
+        val subDiff = (pick?.subtitleStreamId != null || resolved.containsKey("subtitleStreamId")) && nextSub != play.optString("subtitleStreamId", "").ifEmpty { "0" } && nextSub != play.optString("subtitleStreamId", "")
+        var chosenVersion: Int? = pick?.mediaIndex ?: wantVersion
         var chosenOffset: Long? = null
         val title = item0?.optString("title", "").orEmpty()
         // Several versions and none remembered: ask which (the page's version picker).
-        if (chooser != null && pickVersion && wantVersion == null && versions > 1) {
+        // The page only asks for a film or an episode: a trailer or clip with several files just plays.
+        if (chooser != null && pickVersion && wantVersion == null && pick?.mediaIndex == null && versions > 1 && item0?.optString("type", "") in setOf("movie", "episode")) {
             val labels = (0 until versions).map { play.optJSONArray("versions")!!.optJSONObject(it)?.optString("label", "").orEmpty().ifEmpty { "Version ${it + 1}" } }
             val picked = chooser.version(title, labels)
             if (picked < 0) return null
