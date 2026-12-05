@@ -44,4 +44,10 @@ class WatchTogetherLobbyTest {
         assertNull(WatchTogetherSession.itemOfRef("a:"))
         assertNull(WatchTogetherSession.itemOfRef(null))
     }
+
+    @Test fun commandsNeedARoom() {
+        val e = assertThrows(PartyException::class.java) { WatchTogetherSession.command("pause") }
+        assertEquals("not_in_room", e.code)
+        assertThrows(PartyException::class.java) { WatchTogetherSession.command("dance") }
+    }
 }

@@ -156,6 +156,21 @@ object WatchTogetherSession {
         return JSONObject().put("serverId", text.substring(0, at)).put("ratingKey", text.substring(at + 1))
     }
 
+    /** The room commands the lobby and the player's controls will use: play, pause, seek (ms), rate, control (`host` or `all`), lock (0 / 1), end. Throws what the party throws. */
+    fun command(action: String, value: Double = 0.0) {
+        val p = party ?: throw PartyException("not_in_room", "no room")
+        when (action) {
+            "play" -> p.play()
+            "pause" -> p.pause()
+            "seek" -> p.seek(value.toLong())
+            "rate" -> p.setRate(value)
+            "control" -> p.setControl(if (value >= 1.0) "all" else "host")
+            "lock" -> p.lock(value >= 1.0)
+            "end" -> p.end()
+            else -> throw PartyException("invalid_message", "unknown command: $action")
+        }
+    }
+
     /** The room's position now, for opening the player at it. */
     fun roomPositionMs(): Long = try { party?.roomPositionMs() ?: 0L } catch (_: Exception) { 0L }
 

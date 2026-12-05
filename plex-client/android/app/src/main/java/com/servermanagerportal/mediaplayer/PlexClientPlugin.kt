@@ -162,6 +162,17 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
+    /** Experimental: `{action, value?}` sends a room command (play, pause, seek ms, rate, control 0/1 = host/all, lock 0/1, end). Rejects with the party's message. */
+    @PluginMethod
+    fun watchTogetherCommand(call: PluginCall) {
+        try {
+            com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.command(call.getString("action") ?: "", call.getDouble("value") ?: 0.0)
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject(com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.describeError(e))
+        }
+    }
+
     /** Leaves and closes the native room. */
     @PluginMethod
     fun watchTogetherLeave(call: PluginCall) {

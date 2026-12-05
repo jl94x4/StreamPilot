@@ -47,7 +47,18 @@ class ExoOwpPlayback(private val player: Player, private val handler: Handler) :
     }
 
     override fun setPlayWhenReady(play: Boolean, done: (Throwable?) -> Unit) = run(done) { player.playWhenReady = play }
-    override fun seekTo(positionMs: Long, done: (Throwable?) -> Unit) = run(done) { player.seekTo(positionMs) }
+    /**
+     * The app's player snaps seeks to the nearest keyframe (`CLOSEST_SYNC`), which can land seconds from the room's position and make
+     * the room seek again and again. A room seek is exact; the player's own setting comes back right after (the playback thread
+     * handles the messages in order, so the seek uses the exact setting).
+     */
+    override fun seekTo(positionMs: Long, done: (Throwable?) -> Unit) = run(done) {
+        val exo = player as? androidx.media3.exoplayer.ExoPlayer
+        val before = exo?.seekParameters
+        exo?.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
+        player.seekTo(positionMs)
+        if (exo != null && before != null) exo.setSeekParameters(before)
+    }
     override fun setSpeed(speed: Double, done: (Throwable?) -> Unit) = run(done) { player.playbackParameters = PlaybackParameters(speed.toFloat()) }
 
     private companion object { const val POLL_MS = 500L }
