@@ -1341,8 +1341,16 @@ const DetailsNativePage: React.FC<{
             const svg = el.querySelector<SVGSVGElement>('svg');
             if (svg) {
                 const sr = svg.getBoundingClientRect();
-                const [n, f] = await Promise.all([rasterSvg(svg, primary ? 'rgb(17,17,17)' : 'rgb(255,255,255)', accentRgb), rasterSvg(svg, primary ? 'rgb(17,17,17)' : 'rgb(11,11,13)', accentRgb)]);
-                out.icon = { x: sr.left - r.left, y: sr.top - r.top, w: sr.width, h: sr.height, n, f };
+                // a Lucide glyph or the resume ring is drawn natively as vector paths (NativeActionIcons); anything else stays a raster
+                const lucide = /(?:^|\s)lucide-([a-z0-9-]+)/.exec(svg.getAttribute('class') || '');
+                const ringDash = svg.querySelectorAll('circle').length === 2 ? parseFloat((svg.querySelectorAll('circle')[1].getAttribute('stroke-dasharray') || '').split(' ')[0]) : NaN;
+                const vec = lucide ? lucide[1] : Number.isFinite(ringDash) ? 'ring' : '';
+                const geo = { x: sr.left - r.left, y: sr.top - r.top, w: sr.width, h: sr.height };
+                if (vec) out.icon = { ...geo, v: vec, frac: Number.isFinite(ringDash) ? ringDash / 50.27 : 0 };
+                else {
+                    const [n, f] = await Promise.all([rasterSvg(svg, primary ? 'rgb(17,17,17)' : 'rgb(255,255,255)', accentRgb), rasterSvg(svg, primary ? 'rgb(17,17,17)' : 'rgb(11,11,13)', accentRgb)]);
+                    out.icon = { ...geo, n, f };
+                }
             }
             const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
             for (let node = walker.nextNode(); node; node = walker.nextNode()) {

@@ -99,6 +99,8 @@ final class NativePageView extends FrameLayout {
         boolean btn;
         boolean primary;
         android.graphics.Bitmap ico, icoF;
+        String vec = ""; // a Lucide icon name ("ring" = the resume ring) drawn from NativeActionIcons instead of a bitmap
+        float vfrac;
         float ix, iy, iw2, ih2, lx, lsize, bw;
         int lweight = 500;
         String lbl = "";
@@ -361,6 +363,8 @@ final class NativePageView extends FrameLayout {
             n.primary = o.optBoolean("primary", false);
             n.ico = decode(o.optString("ico"));
             n.icoF = decode(o.optString("icoF"));
+            n.vec = o.optString("vec", "");
+            n.vfrac = (float) o.optDouble("vfrac", 0);
             n.ix = (float) o.optDouble("ix", 0);
             n.iy = (float) o.optDouble("iy", 0);
             n.iw2 = (float) o.optDouble("icw", 0);
@@ -1518,7 +1522,8 @@ final class NativePageView extends FrameLayout {
                 canvas.drawRoundRect(rect, r, r, fillP);
             }
             android.graphics.Bitmap icon = on && n.icoF != null ? n.icoF : n.ico;
-            if (icon != null && n.iw2 > 0f) {
+            if (!n.vec.isEmpty() && n.iw2 > 0f) drawVectorIcon(canvas, n, on, x + n.ix * k, y + n.iy * k, n.iw2 * k, n.ih2 * k);
+            else if (icon != null && n.iw2 > 0f) {
                 Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                 canvas.drawBitmap(icon, null, new RectF(x + n.ix * k, y + n.iy * k, x + (n.ix + n.iw2) * k, y + (n.iy + n.ih2) * k), bp);
             }
@@ -1531,6 +1536,39 @@ final class NativePageView extends FrameLayout {
                 Paint.FontMetrics fm = tp.getFontMetrics();
                 canvas.drawText(n.lbl, x + n.lx * k, y + h / 2f - (fm.ascent + fm.descent) / 2f, tp);
             }
+        }
+
+        /** The action button's glyph as Lucide strokes (2 in a 24 box, round caps) in the pill's text colour; the resume ring is an arc of its fraction. */
+        private void drawVectorIcon(Canvas canvas, Node n, boolean on, float x, float y, float w, float h) {
+            int col = n.primary ? Color.rgb(17, 17, 17) : on ? Color.rgb(11, 11, 13) : Color.WHITE;
+            Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            sp.setStyle(Paint.Style.STROKE);
+            sp.setStrokeCap(Paint.Cap.ROUND);
+            sp.setStrokeJoin(Paint.Join.ROUND);
+            sp.setColor(col);
+            canvas.save();
+            canvas.translate(x, y);
+            canvas.scale(w / 24f, h / 24f);
+            if ("ring".equals(n.vec)) {
+                // the web's 20-box ring (r 8, stroke 3) in the 24 box, starting at the top
+                sp.setStrokeWidth(3.6f);
+                sp.setAlpha(77);
+                canvas.drawCircle(12f, 12f, 9.6f, sp);
+                sp.setColor(col);
+                canvas.drawArc(new RectF(2.4f, 2.4f, 21.6f, 21.6f), -90f, 360f * Math.min(1f, n.vfrac), false, sp);
+            } else {
+                String[] ds = NativeActionIcons.paths(n.vec);
+                sp.setStrokeWidth(2f);
+                if (ds != null) for (String d : ds) {
+                    Path pp = androidx.core.graphics.PathParser.createPathFromPathData(d);
+                    if (pp == null) continue;
+                    if (NativeActionIcons.filled(n.vec)) {
+                        sp.setStyle(Paint.Style.FILL_AND_STROKE);
+                    }
+                    canvas.drawPath(pp, sp);
+                }
+            }
+            canvas.restore();
         }
 
         private void drawTagAndProgress(Canvas canvas, Node n) {

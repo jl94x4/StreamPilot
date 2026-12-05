@@ -137,7 +137,7 @@ class ItemPage {
                     val label = act.optJSONObject("label")
                     val box = JSONObject().put("type", "box").put("btn", true).put("key", "act~" + act.optString("key")).put("minH", act.optDouble("h", rowH))
                         .put("primary", act.optBoolean("primary", false)).put("bw", act.optDouble("bw", 0.5))
-                    if (icon != null) box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("ix", icon.optDouble("x")).put("iy", icon.optDouble("y"))
+                    if (icon != null) box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", icon.optString("v")).put("vfrac", icon.optDouble("frac", 0.0)).put("ix", icon.optDouble("x")).put("iy", icon.optDouble("y"))
                         .put("icw", icon.optDouble("w")).put("ich", icon.optDouble("h"))
                     if (label != null) box.put("lbl", label.optString("t")).put("lx", label.optDouble("x")).put("lsize", label.optDouble("size", 8.0)).put("lweight", label.optInt("weight", 500))
                     a.put(box)
