@@ -123,3 +123,43 @@ Stages 0-2 fit before any router work and remove the largest part of the gap; 3-
 ## 10. Recommendation
 
 Start with stage 0 and stage 1 together: the `ItemStore` is small, safe and useful on its own (fresher ticks everywhere), and `actionsFor` in shadow mode proves the derivation with zero user-visible change. Do not start the reducer (stage 2) until `actionsFor` matches on the recorded set. Do not touch the router until stage 5.
+
+## 11. Stage 3 scope, revised against the code (5 Dec 2026)
+
+Status: **scoped, nothing built.** Written after reading `MediaPlayerDetails.tsx` (`playOpts`, `tvHubPlayTarget`, `startPlay`, `onPlayPress`, `onStartFromBeginning`, `playEpisodeTile`, `onShufflePress`), `MediaPlayerDashboard.tsx` (`playItem` line 1349, `startPlayback` line 1013) and `PlayerLauncher.kt`. It corrects section 7's stage 3 row, which assumed the play side still had to be written.
+
+### What already exists (so "PlaybackPort" is mostly a name for it)
+
+`PlayerLauncher` + the plugin's `playTitle` / `playLive`, behind `localStorage.smpNativeLaunch` (default off): stream and tracks from the Kotlin `/play` route, `PlayerSessionPayload`, neighbours, the version chooser (`DialogChooser`), the resume question, remembered audio / subtitle choice read from the exported memory, downloaded copies, Live TV, and the Next / Previous chain (`chain`). `playItem` already calls it for a **plain Play of a movie or episode** when no queue, version, audio or subtitle choice is attached (`launchTitleNatively`), and for Live TV. Everything else still goes through the page's `startPlayback`.
+
+### What the page decides before it calls play (the real gap)
+
+| Decision | Where | Kotlin today |
+|---|---|---|
+| Which item: focused episode, spotlight detail, on-deck, show / season `playTarget` | `tvHubPlayTarget`, `playTarget` | none |
+| Version: saved choice plays, several and none saved asks, one plays file 0 | `onPlayPress`, `startPlay`, `playItem` | chooser exists, saved-choice **write** does not (page owns `writeVersionChoice`) |
+| Start over: `skipResume`, `offsetMs 0`, `playFromHere` for episodes | `onStartFromBeginning` | `playTitle` takes an offset; no queue-from-here |
+| Show / season: next unwatched in the queue | `playItem` (`fetchMediaPlayerPlayFromQueue`, `sliceQueueToNextUnwatched`) | none (chain uses neighbours, not a queue) |
+| Shuffle / shuffle unwatched | `fetchMediaPlayerShuffleQueue`, `shufflePlayerItems`, `filterQueueUnwatched` | none |
+| Trailer pill (extras clip) and the cinema trailers before a film | `playItem` tail, `cinemaTrailerCount` | none (plan Phase 7 item c) |
+| Page audio / subtitle picks sent with the press | `playOpts` | the launch skips itself when any is set |
+| Resume question, still-watching question, autoplay streak | `setPendingResume`, `pendingStillWatching` | resume question yes; still-watching no |
+| Offline copy, Watch Together, music in-place swap | `startPlayback` | offline yes; Watch Together stays on the OWP page client; music swap not native |
+
+### Slices (each small, each behind its own check)
+
+1. **3a, play-request resolver (pure Kotlin) in shadow mode.** `PlayRequest(ratingKey, serverId, kind: ONE | QUEUE_NEXT_UNWATCHED | QUEUE_FROM_HERE | SHUFFLE | SHUFFLE_UNWATCHED, offsetMs?, skipResume, mediaIndex?, audioStreamId?, subtitleStreamId?, askVersion)` computed from the page's facts (item, focused episode, on-deck, versions, saved version, settings), with unit tests transcribed from the JS cases. Shadow: the web page still plays, Kotlin logs `PlayShadow same` / `DIFF` against the arguments the page really passed to `onPlay` (same method as `ActionsShadow`). **No playback, no server write.** Exit: zero DIFF on the 12 titles used for stage 1 plus a show, a season and a resumed title.
+2. **3b, queues in Kotlin.** Port `sliceQueueToNextUnwatched`, `sliceQueueUnwatchedFromHere`, `filterQueueUnwatched`, `shufflePlayerItems` and the two queue routes into a pure `PlayQueue` (tests), and let `PlayerLauncher` take a queue instead of deriving the chain from neighbours. Needs real playback to confirm the player's Next walks the queue.
+3. **3c, Start over, Shuffle, show / season Play** through `playTitle` with the resolver (flag `smpNativeLaunch`, extended). Needs playback.
+4. **3d, Trailer pill and cinema trailers**; page audio / subtitle picks passed to `playTitle` instead of disabling the launch; version choice and A/V memory writes from the native launch (Phase 7 item d). Needs playback.
+5. **3e, reducer wiring.** `Play`, `StartOver`, `Trailer`, `Shuffle` events in `ItemWrites`' successor (the page-model reducer) emit a `Start(PlayRequest)` effect that the page runs through `launchTitleNatively`'s successor; the `ActionSpec` row is unchanged. Then the default-on decision (Phase 7 item f) with everything above seen.
+
+Not in stage 3: Watch Together (the page owns the OWP client; `watch-together` stays a click on the web twin), the still-watching question and autoplay streak (they live with `playItem`'s autoplay path, move with the Dashboard in stage 6), the music in-place track swap, live-TV programme taps.
+
+### Testing rules for the slices that play
+
+Playing writes viewing state to the server, so each playback walk needs a named title and an OK in chat, and ends with a restore. Candidates already used: Shrek (680860, two versions, so it exercises the chooser; restore = unwatched, no offset) and Ann Droid Series 1 (825996, restore = Mark unwatched and clear progress). Accidental playback has happened twice while walking the TV page with the remote on the wrong button (fixed 5 Dec, f9df6096): screenshot before every Enter on the title page, and prefer CDP `route` reads to confirm state.
+
+### Recommendation
+
+Start with 3a. It is the only slice that is read-only, it removes the largest unknown (the target and version rules, section 4's "do not rewrite from memory" warning applies), and 3b to 3e all consume its `PlayRequest`.
