@@ -2,8 +2,10 @@
 type DialogPlugin = {
     show: (opts: { spec: string }) => Promise<void>;
     hide: () => Promise<void>;
+    sheetShow: (opts: { spec: string }) => Promise<void>;
+    sheetHide: () => Promise<void>;
     prompt: (opts: { title: string; value: string; ok: string; cancel: string; code?: boolean; max?: number }) => Promise<{ value?: string; cancelled?: boolean }>;
-    addListener: (event: 'action', cb: (data: { id?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
+    addListener: (event: 'action' | 'sheet', cb: (data: { id?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
 };
 
 // Wrapped in an object: a Capacitor plugin proxy must never be returned from a promise (JS would call .then on it).
@@ -69,4 +71,39 @@ export const nativePhonePrompt = async (opts: { title: string; value: string; ok
     } catch {
         return null;
     }
+};
+
+/** Native bottom sheet of rows (title, optional back, rows). Taps arrive through `onNativePhoneSheet` as `row:<id>`, `back` or `dismiss`. */
+export const nativePhoneSheetShow = async (specJson: string): Promise<boolean> => {
+    const { plugin } = await load();
+    if (!plugin) return false;
+    try {
+        await plugin.sheetShow({ spec: specJson });
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const nativePhoneSheetHide = async (): Promise<void> => {
+    const { plugin } = await load();
+    try {
+        await plugin?.sheetHide();
+    } catch {
+        /* plugin gone */
+    }
+};
+
+export const onNativePhoneSheet = (cb: (id: string) => void): (() => void) => {
+    let removed = false;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void load().then(async ({ plugin }) => {
+        if (!plugin || removed) return;
+        handle = await plugin.addListener('sheet', (data) => cb(String(data.id || '')));
+        if (removed) void handle.remove();
+    });
+    return () => {
+        removed = true;
+        if (handle) void handle.remove();
+    };
 };

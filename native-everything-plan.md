@@ -139,7 +139,7 @@ Native settings store with the same keys and defaults, watch memory, spoiler rul
 | Screen | Web size | Native today | To do |
 |---|---|---|---|
 | Home | `MediaPlayerHome` 3.9k | ✔ drawn (data from web) | data from native layer |
-| Library browse + A–Z + filters | `MediaPlayerLibrary` 2.1k | ✔ grid, header; filter sheet web | native filter / sort sheet, Collections and Studios tabs |
+| Library browse + A–Z + filters | `MediaPlayerLibrary` 2.1k | ✔ grid, header; filter sheet native on phone (5 Dec) | phone sort dropdown, Collections and Studios tabs |
 | Search | in Dashboard | ✔ results | native input, recent / popular |
 | Title page (movie, show, season, episode) | `MediaPlayerDetails` 5.3k | ✔ drawn, built from item data, web page inert | fetch item data natively; gaps: related placeholders, poster mode, header service marks, RT icons |
 | Item menus (More, rate, resume, versions, confirm) | `PlayerItemMenu` 2k | ✔ main sheets; sub-views web | Add to playlist / collection, Manage, file info, audio / subtitle pickers, More details |
@@ -466,3 +466,5 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - 5 Dec 2026: Phone Person "On this server" is now a three-column grid with the title (two lines) and year under each poster instead of an uncaptioned side-scrolling rail; `PersonScreen.kt` (phone branch) and `MediaPlayerPerson.tsx` (rail rows carry `title`, `sub`). The TV keeps the rail. Unit test added; checked on the emulator with a real person page (three posters with captions, taps still use the `rail~` keys). Phone gaps left: native Back on Insights, native Insights detail sheet, native Library filter / sort sheet.
 
 - 5 Dec 2026: Phone Insights has a native Back: `InsightsScreen.kt` puts an `insights-back` box on top of every phone state (page, loading, failed), and `MediaPlayerInsights.tsx` maps it to the page's `onBack`. Checked on the emulator: Back shows under the top bar and a tap returns to Home. The Insights detail sheet on phone is still the web one.
+
+- 5 Dec 2026: Phone Library Filters sheet is native: `NativePhoneDialogPlugin.sheetShow/sheetHide` draws a bottom sheet (title, back chevron, rows with value / tick / chevron / clear) and sends taps back as `sheet` events (`row:<id>`, `back`, `dismiss`). `PlayerLibraryFilterSheet` keeps its open / view state and handlers and, with `nativeSheet` on (phone beta setting), sends its own list there instead of rendering the web portal, so toggles, groups, picks and Clear all run the existing code. Checked on the emulator: the list (toggles, groups with values), a group's values with a tick, picking a value (back to the list with the value and a Clear row), Clear closing the sheet and the count returning to all titles, Back closing it. Limits: the phone Sort is still the web dropdown beside the Filters button; the sheet is a plain list (no animation out, no drag-to-close). Phone gaps left: native Insights detail sheet.

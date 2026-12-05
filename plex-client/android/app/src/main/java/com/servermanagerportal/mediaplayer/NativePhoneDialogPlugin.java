@@ -154,6 +154,215 @@ public class NativePhoneDialogPlugin extends Plugin {
         call.resolve();
     }
 
+    private SheetView sheet;
+
+    /** A bottom sheet of rows (title, optional back chevron, rows with a value / check / chevron). Taps come back as `sheet` events: `row:<id>`, `back`, `dismiss`. */
+    @PluginMethod
+    public void sheetShow(PluginCall call) {
+        final String json = call.getString("spec", "");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("no activity");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+                ViewGroup parent = web != null && web.getParent() instanceof ViewGroup ? (ViewGroup) web.getParent() : activity.findViewById(android.R.id.content);
+                if (sheet != null && sheet.getParent() != parent) {
+                    if (sheet.getParent() instanceof ViewGroup) ((ViewGroup) sheet.getParent()).removeView(sheet);
+                    sheet = null;
+                }
+                if (sheet == null) {
+                    sheet = new SheetView(activity);
+                    parent.addView(sheet, new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                boolean wasHidden = sheet.getVisibility() != View.VISIBLE;
+                sheet.bind(new JSONObject(json));
+                sheet.setVisibility(View.VISIBLE);
+                sheet.bringToFront();
+                if (wasHidden) sheet.open();
+                call.resolve();
+            } catch (Throwable t) {
+                call.reject(String.valueOf(t));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void sheetHide(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null) activity.runOnUiThread(() -> {
+            if (sheet != null) sheet.setVisibility(View.GONE);
+        });
+        call.resolve();
+    }
+
+    private void emitSheet(String id) {
+        JSObject data = new JSObject();
+        data.put("id", id);
+        notifyListeners("sheet", data);
+    }
+
+    private final class SheetView extends FrameLayout {
+        private final float d;
+        private final LinearLayout card;
+        private final LinearLayout head;
+        private final LinearLayout list;
+        private final ScrollView scroll;
+
+        SheetView(Context context) {
+            super(context);
+            d = context.getResources().getDisplayMetrics().density;
+            setVisibility(GONE);
+            setBackgroundColor(0x80000000);
+            setClickable(true);
+            setFocusableInTouchMode(true);
+            setOnClickListener(v -> emitSheet("dismiss"));
+            setOnKeyListener((v, keyCode, event) -> {
+                if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                    emitSheet("back");
+                    return true;
+                }
+                return keyCode == KeyEvent.KEYCODE_BACK;
+            });
+            card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xFF14181F);
+            bg.setCornerRadii(new float[] {dp(24), dp(24), dp(24), dp(24), 0, 0, 0, 0});
+            bg.setStroke(Math.max(1, dp(0.5f)), 0x1AFFFFFF);
+            card.setBackground(bg);
+            card.setClipToOutline(true);
+            card.setClickable(true);
+            head = new LinearLayout(context);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.setPadding(dp(14), dp(18), dp(20), dp(8));
+            card.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            scroll = new ScrollView(context);
+            scroll.setVerticalScrollBarEnabled(false);
+            scroll.setOverScrollMode(OVER_SCROLL_NEVER);
+            list = new LinearLayout(context);
+            list.setOrientation(LinearLayout.VERTICAL);
+            list.setPadding(dp(6), 0, dp(6), dp(8));
+            scroll.addView(list, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            card.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        }
+
+        private int dp(float v) {
+            return Math.round(v * d);
+        }
+
+        void open() {
+            requestFocus();
+            card.setTranslationY(dp(60));
+            card.setAlpha(0f);
+            card.animate().alpha(1f).translationY(0f).setDuration(160).start();
+        }
+
+        @Override
+        protected void onMeasure(int w, int h) {
+            android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+            int top = 0;
+            int bottom = 0;
+            android.view.WindowInsets ins = getRootWindowInsets();
+            if (ins != null) {
+                top = ins.getSystemWindowInsetTop();
+                bottom = ins.getSystemWindowInsetBottom();
+            }
+            card.setPadding(0, 0, 0, bottom);
+            card.setMinimumHeight(0);
+            LayoutParams lp = (LayoutParams) card.getLayoutParams();
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            super.onMeasure(w, h);
+            int maxH = m.heightPixels - top - dp(64);
+            if (card.getMeasuredHeight() > maxH) {
+                lp.height = maxH;
+                super.onMeasure(w, h);
+            }
+        }
+
+        private TextView text(String s, float sp, int weight, int color) {
+            TextView v = new TextView(getContext());
+            v.setText(s);
+            v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+            v.setTextColor(color);
+            v.setTypeface(NativePhoneTheme.face(getContext(), weight));
+            return v;
+        }
+
+        void bind(JSONObject spec) throws Exception {
+            int keep = scroll.getScrollY();
+            head.removeAllViews();
+            list.removeAllViews();
+            if (spec.optBoolean("back")) {
+                TextView b = text("\u2039", 30, 400, 0xB3FFFFFF);
+                b.setPadding(dp(10), 0, dp(10), dp(4));
+                b.setOnClickListener(v -> emitSheet("back"));
+                head.addView(b);
+            } else {
+                head.setPadding(dp(20), dp(18), dp(20), dp(8));
+            }
+            if (spec.optBoolean("back")) head.setPadding(dp(10), dp(18), dp(20), dp(8));
+            head.addView(text(spec.optString("title"), 20, 800, Color.WHITE));
+            JSONArray rows = spec.optJSONArray("rows");
+            for (int i = 0; rows != null && i < rows.length(); i++) {
+                final JSONObject r = rows.getJSONObject(i);
+                LinearLayout row = new LinearLayout(getContext());
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setMinimumHeight(dp(52));
+                row.setPadding(dp(14), 0, dp(14), 0);
+                GradientDrawable rb = new GradientDrawable();
+                rb.setColor(0x00000000);
+                rb.setCornerRadius(dp(12));
+                row.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22FFFFFF), rb, null));
+                boolean on = r.optBoolean("on");
+                TextView label = text(r.optString("label"), 16, 600, on ? Color.WHITE : 0xE6FFFFFF);
+                label.setSingleLine(true);
+                label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                String value = r.optString("value");
+                if (!value.isEmpty()) {
+                    TextView v = text(value, 15, 400, r.optBoolean("dim") ? 0x73FFFFFF : Color.WHITE);
+                    v.setSingleLine(true);
+                    v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    v.setMaxWidth(dp(170));
+                    v.setPadding(dp(8), 0, 0, 0);
+                    row.addView(v);
+                }
+                if (r.optBoolean("chev")) {
+                    TextView c = text("\u203A", 22, 400, 0x99FFFFFF);
+                    c.setPadding(dp(8), 0, 0, dp(2));
+                    row.addView(c);
+                } else if (r.optBoolean("check")) {
+                    TextView c = text(on ? "\u2713" : "", 18, 800, accentColor(spec));
+                    c.setMinWidth(dp(20));
+                    c.setGravity(Gravity.CENTER);
+                    row.addView(c);
+                } else if (r.optBoolean("clear")) {
+                    row.addView(text("\u2715", 16, 700, 0xB3FFFFFF));
+                }
+                final String id = r.optString("id");
+                row.setOnClickListener(v -> emitSheet("row:" + id));
+                list.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            scroll.post(() -> scroll.scrollTo(0, spec.optBoolean("keepScroll") ? keep : 0));
+        }
+
+        private int accentColor(JSONObject spec) {
+            String[] p = spec.optString("accent", "247 198 0").trim().split("[ ,]+");
+            try {
+                if (p.length >= 3) return Color.rgb(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+            } catch (Exception ignored) {
+                android.util.Log.w("SPSwallowed", "NativePhoneDialog:accent");
+            }
+            return 0xFFF7C600;
+        }
+    }
+
     private void emit(String id) {
         JSObject data = new JSObject();
         data.put("id", id);

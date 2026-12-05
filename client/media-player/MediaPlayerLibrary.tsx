@@ -1771,7 +1771,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                         triggerProps={tvFilterTrigger('library-sort')}
                         options={phoneSortOptions}
                     />
-                    <PlayerLibraryFilterSheet groups={filterGroups} toggles={filterToggles} onClearAll={clearAllFilters} />
+                    <PlayerLibraryFilterSheet groups={filterGroups} toggles={filterToggles} onClearAll={clearAllFilters} nativeSheet={settings.nativePhoneUi && isNativePhoneHomeSupported()} />
                     {total > 0 ? (
                         <span className="player-library-count">
                             {t('mediaPlayerPage.itemCount', { count: total.toLocaleString() })}

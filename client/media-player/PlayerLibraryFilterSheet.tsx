@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowDownUp, ArrowUp, Check, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
 import { useDiscoverI18n } from './host';
 import { TvButton } from '../shared/TvButton';
+import { nativePhoneSheetHide, nativePhoneSheetShow, onNativePhoneSheet } from '../plex-client/nativePhoneDialog';
 
 export type LibraryFilterGroup = {
     id: string;
@@ -42,6 +43,8 @@ type Props = {
      * they are changed or cleared in the sheet.
      */
     chips?: boolean;
+    /** Phone beta: the sheet is drawn by the native bottom sheet (same state, same handlers). */
+    nativeSheet?: boolean;
 };
 
 const SORT_VIEW = '__sort';
@@ -53,7 +56,7 @@ const rowClass = 'flex w-full items-center justify-between gap-3 px-3.5 py-3 tex
  * The sheet lists Sort by, the on / off filters and every filter group; picking a group shows
  * its values, and picking a value comes back to the list so several can be set in one go.
  */
-export const PlayerLibraryFilterSheet: React.FC<Props> = ({ groups, toggles, onClearAll, sort, chips = true }) => {
+export const PlayerLibraryFilterSheet: React.FC<Props> = ({ groups, toggles, onClearAll, sort, chips = true, nativeSheet = false }) => {
     const { t } = useDiscoverI18n();
     const [open, setOpen] = useState(false);
     const [view, setView] = useState<string | null>(null);
@@ -177,6 +180,49 @@ export const PlayerLibraryFilterSheet: React.FC<Props> = ({ groups, toggles, onC
         );
     });
 
+    // Native bottom sheet (phone beta): the web sheet below is not rendered; the same list is sent to Kotlin and its taps run the same handlers.
+    const nativeOn = nativeSheet && open;
+    const nativeSpec = nativeOn ? JSON.stringify({
+        title: sortView ? t('mediaPlayerPage.sortBy') : group ? group.label : t('mediaPlayerPage.filters'),
+        back: Boolean(view && !(sortView && sortOnlyRef.current)),
+        accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+        keepScroll: Boolean(view),
+        rows: sortView && sort
+            ? sort.options.map((opt) => ({ id: `sortpick:${opt.value}`, label: opt.label, on: opt.value === sort.value, value: opt.value === sort.value ? (sort.descending ? '↓' : '↑') : '', check: opt.value !== sort.value }))
+            : group
+                ? [{ value: '', label: group.allLabel }, ...group.options].map((opt) => ({ id: `pick:${opt.value}`, label: opt.label, on: opt.value === group.value, check: true }))
+                : [
+                    ...(sort ? [{ id: 'sort', label: t('mediaPlayerPage.sortBy'), value: sortLabel, chev: true }] : []),
+                    ...(activeCount ? [{ id: 'clear', label: t('mediaPlayerPage.clearFilters'), clear: true }] : []),
+                    ...toggles.map((row) => ({ id: `toggle:${row.id}`, label: row.label, on: row.on, check: true })),
+                    ...groups.map((row) => ({ id: `group:${row.id}`, label: row.label, value: row.value ? valueLabel(row) : t('mediaPlayerPage.filterAllShort'), dim: !row.value, chev: true })),
+                ],
+    }) : '';
+    useEffect(() => {
+        if (!nativeOn) { if (nativeSheet) void nativePhoneSheetHide(); return undefined; }
+        void nativePhoneSheetShow(nativeSpec);
+        return undefined;
+    }, [nativeOn, nativeSheet, nativeSpec]);
+    const nativeActions = useRef<(id: string) => void>(() => undefined);
+    nativeActions.current = (id: string) => {
+        if (id === 'dismiss') { close(); return; }
+        if (id === 'back') { if (view && !(sortView && sortOnlyRef.current)) backToList(); else close(); return; }
+        if (!id.startsWith('row:')) return;
+        const key = id.slice(4);
+        if (key === 'sort') { returnViewRef.current = null; sortOnlyRef.current = false; setView(SORT_VIEW); }
+        else if (key === 'clear') { onClearAll(); close(); }
+        else if (key.startsWith('toggle:')) toggles.find((row) => row.id === key.slice(7))?.onToggle();
+        else if (key.startsWith('group:')) { returnViewRef.current = null; setView(key.slice(6)); }
+        else if (key.startsWith('sortpick:')) sort?.onChange(key.slice(9));
+        else if (key.startsWith('pick:') && group) { group.onChange(key.slice(5)); backToList(); }
+    };
+    useEffect(() => {
+        if (!nativeSheet) return undefined;
+        return onNativePhoneSheet((id) => nativeActions.current(id));
+    }, [nativeSheet]);
+    useEffect(() => () => { if (nativeSheet) void nativePhoneSheetHide(); }, [nativeSheet]);
+    useEffect(() => { if (nativeSheet && !open) void nativePhoneSheetHide(); }, [nativeSheet, open]);
+
     const heading = sortView
         ? t('mediaPlayerPage.sortBy')
         : group ? group.label : t('mediaPlayerPage.filters');
@@ -251,7 +297,7 @@ export const PlayerLibraryFilterSheet: React.FC<Props> = ({ groups, toggles, onC
             ) : summary ? (
                 <span className="player-library-filter-summary min-w-0 truncate">{summary}</span>
             ) : null}
-            {open && typeof document !== 'undefined' ? createPortal(
+            {open && !nativeSheet && typeof document !== 'undefined' ? createPortal(
                 <div
                     className="fixed inset-0 z-[3500] flex justify-end bg-black/35"
                     data-tv-context-backdrop="1"
