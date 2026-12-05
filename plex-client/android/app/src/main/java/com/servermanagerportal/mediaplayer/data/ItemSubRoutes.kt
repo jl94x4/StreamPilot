@@ -65,6 +65,23 @@ class ItemSubRoutes(
 
     fun next(key: String, serverId: String?): JSONObject = JSONObject().put("item", neighbors(key, serverId).opt("next"))
 
+    // ---- queues ----
+
+    private fun queueSource(server: PlexServer) = object : PlayQueue.Source {
+        override fun item(key: String): JSONObject? = meta(key, server)?.let { PlexItemMapper(server).mapItem(it) }
+        override fun children(key: String, leaves: Boolean): List<JSONObject> =
+            if (leaves) mapList(server, pms("/library/metadata/${enc(key)}/allLeaves?includeUserState=1&X-Plex-Container-Size=500", server))
+            else try { items.childrenOf(key, server) } catch (_: Exception) { emptyList() }
+    }
+
+    /** `/queue/shuffle/:key`. */
+    fun queueShuffle(key: String, serverId: String?): JSONObject =
+        items.resolveServer(serverId, key)?.let { JSONObject().put("items", JSONArray(PlayQueue.shuffleQueue(queueSource(it), key))) } ?: JSONObject().put("items", JSONArray())
+
+    /** `/queue/from/:key`. */
+    fun queueFrom(key: String, serverId: String?): JSONObject =
+        items.resolveServer(serverId, key)?.let { JSONObject().put("items", JSONArray(PlayQueue.queueFrom(queueSource(it), key))) } ?: JSONObject().put("items", JSONArray())
+
     // ---- cast ----
 
     fun cast(key: String, serverId: String?): JSONObject {

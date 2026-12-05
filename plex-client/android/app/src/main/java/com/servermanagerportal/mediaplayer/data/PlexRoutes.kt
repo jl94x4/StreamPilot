@@ -162,6 +162,8 @@ class PlexRoutes(
             if (seg.size == 2) return LibraryBrowse(client, state).browse(key(1), q)
         }
         if (on("item") && get && seg.size == 2 && seg[0] == "neighbors") return sub.neighbors(key(1), server)
+        if (on("item") && get && seg.size == 3 && seg[0] == "queue" && seg[1] == "shuffle") return sub.queueShuffle(key(2), server)
+        if (on("item") && get && seg.size == 3 && seg[0] == "queue" && seg[1] == "from") return sub.queueFrom(key(2), server)
         if (on("item") && get && seg.size == 2 && seg[0] == "next") return sub.next(key(1), server)
         if (on("item") && get && seg == listOf("watch-together", "resolve")) return activity.watchTogetherResolve(q)
         if (seg[0] == "item" && seg.size >= 2) {
