@@ -1,6 +1,7 @@
 import React from 'react';
 import { Play, Square } from 'lucide-react';
 import { useDiscoverI18n } from './host';
+import { usePhoneNativeSheet } from './usePhoneNativeSheet';
 import { formatEpisodeCode, playerCardImageUrl } from './playerUtils';
 import type { PlayerItem } from './types';
 
@@ -29,11 +30,24 @@ export const PlayerStillWatchingDialog: React.FC<Props> = ({
         ? 'flex w-full min-h-[3.25rem] items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 text-base font-bold outline-none transition-colors'
         : 'inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold outline-none transition-colors';
 
+    // Phone with native screens on: the native confirm card (Stop / Continue); the web copy stays mounted but unseen.
+    const phoneSheet = usePhoneNativeSheet({
+        kind: 'confirm',
+        title: t('mediaPlayerPage.stillWatchingTitle'),
+        body: t('mediaPlayerPage.stillWatchingBody', { title: item.showTitle || item.title }),
+        confirmLabel: t('mediaPlayerPage.stillWatchingContinue'),
+        cancelLabel: t('mediaPlayerPage.stillWatchingStop'),
+    }, (id) => {
+        if (id === 'sheet:confirm:yes') onContinue();
+        else if (id === 'sheet:close') onStop();
+    }, !tvShell);
+    const webOwned = phoneSheet === 'web';
+
     return (
         <div
-            className={`fixed inset-0 z-[3500] flex items-center justify-center p-5 sm:p-8${hidden ? ' invisible' : ''}`}
-            role="dialog"
-            aria-modal="true"
+            className={`fixed inset-0 ${webOwned ? 'z-[3500]' : 'z-40 pointer-events-none'} flex items-center justify-center p-5 sm:p-8${hidden || !webOwned ? ' invisible' : ''}`}
+            role={webOwned ? 'dialog' : undefined}
+            aria-modal={webOwned ? 'true' : undefined}
             aria-labelledby="player-still-watching-title"
             data-tv-still-watching-dialog="1"
         >
