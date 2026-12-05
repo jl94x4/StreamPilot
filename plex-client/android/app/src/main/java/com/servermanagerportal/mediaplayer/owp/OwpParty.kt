@@ -27,7 +27,7 @@ sealed class OwpEvent {
 
 /** An AbortSignal: listeners run once, in order, when it aborts. */
 class OwpSignal {
-    var aborted = false
+    @Volatile var aborted = false
         private set
     private val listeners = ArrayList<() -> Unit>()
     fun abort() {

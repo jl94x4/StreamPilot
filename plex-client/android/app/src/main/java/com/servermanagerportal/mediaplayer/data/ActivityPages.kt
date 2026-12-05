@@ -139,6 +139,26 @@ class ActivityPages(
         return hit?.let { mapper.mapItem(it) }
     }
 
+    /** `GET /watch-together/resolve`: the viewer's playable library copy of a title (guids, then title / year / kind) on the first server that has one, as `{item}`. */
+    fun watchTogetherResolve(q: Map<String, String>): JSONObject {
+        val guids = q["guids"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        val tmdb = q["tmdbId"]?.toDoubleOrNull() ?: 0.0
+        if (tmdb > 0) {
+            val id = Math.floor(tmdb).toLong()
+            if ("tmdb://$id" !in guids) guids.add("tmdb://$id")
+            if ("themoviedb://$id" !in guids) guids.add("themoviedb://$id")
+        }
+        val title = q["title"].orEmpty().trim()
+        val type = (q["type"] ?: q["mediaType"]).orEmpty().trim().ifEmpty { "movie" }
+        for (server in state.enabledServers()) {
+            val local = matchLibraryByGuids(guids, title, q["year"], type, server)
+            if (local != null && Js.truthy(local.opt("ratingKey")) && (Js.truthy(local.opt("canPlay")) || local.optString("type") == "movie" || local.optString("type") == "episode")) {
+                return JSONObject().put("item", local)
+            }
+        }
+        return JSONObject().put("item", JSONObject.NULL)
+    }
+
     private fun asWatchlisted(row: JSONObject, local: JSONObject?): JSONObject? {
         if (local == null || !Js.truthy(local.opt("ratingKey"))) return null
         val out = JSONObject(local.toString())
