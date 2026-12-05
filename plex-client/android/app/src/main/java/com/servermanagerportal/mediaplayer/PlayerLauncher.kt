@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
 import com.servermanagerportal.mediaplayer.data.NativeSettings
+import com.servermanagerportal.mediaplayer.data.Js
+import com.servermanagerportal.mediaplayer.data.PlayerMemory
 import com.servermanagerportal.mediaplayer.data.PlayerSessionPayload
 import org.json.JSONObject
 import java.net.URI
@@ -62,10 +64,31 @@ object PlayerLauncher {
     @JvmStatic
     fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?): Intent? {
         val routes = playerRoutes(context)
-        val play = routes.handle("/api/media-player/play/${enc(ratingKey)}", "GET", playQuery(serverId, offsetMs, null), JSONObject(), setOf("all")) ?: return null
+        val settings = NativeSettings(CapacitorPrefs(context)).player()
+        // While the page exists it owns the choices; the exporter keeps a copy under this prefix (the native prefix takes over after the WebView).
+        val memory = PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.UserDataManifest.EXPORT_PREFIX)
+        var play = routes.handle("/api/media-player/play/${enc(ratingKey)}", "GET", playQuery(serverId, offsetMs, null), JSONObject(), setOf("all")) ?: return null
+        // What was chosen last time (version per show, audio / subtitle per show, matched by language), as the page did before it started a stream.
+        val item0 = play.optJSONObject("item")
+        val saved = memory.readAvChoice(Js.str(item0?.opt("grandparentRatingKey")).ifEmpty { Js.str(item0?.opt("parentRatingKey")) }, Js.str(item0?.opt("ratingKey")))
+        val versions = play.optJSONArray("versions")?.length() ?: 0
+        val wantVersion = memory.readVersionChoice(Js.str(item0?.opt("ratingKey")), Js.str(item0?.opt("type")), Js.str(item0?.opt("grandparentRatingKey")), versions)
+        val resolved = memory.resolve(saved, PlayerMemory.tracks(play.optJSONArray("audioTracks")), PlayerMemory.tracks(play.optJSONArray("subtitles")))
+        val nextAudio = resolved["audioStreamId"] ?: play.optString("audioStreamId", "")
+        val nextSub = resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId", "")
+        val audioDiff = nextAudio.isNotEmpty() && nextAudio != play.optString("audioStreamId", "")
+        val subDiff = resolved.containsKey("subtitleStreamId") && nextSub != play.optString("subtitleStreamId", "").ifEmpty { "0" } && nextSub != play.optString("subtitleStreamId", "")
+        val versionDiff = wantVersion != null && wantVersion != play.optInt("mediaIndex", 0)
+        if (audioDiff || subDiff || versionDiff) {
+            // Start again with those choices on the same session id, the way the page did (it stopped the first decision first).
+            val firstSession = play.optString("sessionId", "")
+            val query = playQuery(serverId, play.optLong("offsetMs", 0L), firstSession) + "&mediaIndex=${wantVersion ?: play.optInt("mediaIndex", 0)}" +
+                (if (nextAudio.isNotEmpty()) "&audioStreamId=${nextAudio.filter { it.isDigit() }}" else "") +
+                "&subtitleStreamId=${nextSub.filter { it.isDigit() }.ifEmpty { "0" }}"
+            routes.handle("/api/media-player/play/${enc(ratingKey)}", "GET", query, JSONObject(), setOf("all"))?.let { play = it }
+        }
         val src = play.optString("src", "")
         if (src.isEmpty() || src.contains("/api/media-player/")) return null
-        val settings = NativeSettings(CapacitorPrefs(context)).player()
         val neighbors = try {
             routes.handle("/api/media-player/neighbors/${enc(ratingKey)}", "GET", if (serverId.isNullOrBlank()) "" else "server=${enc(serverId)}", JSONObject(), setOf("all"))
         } catch (e: Exception) { null }
@@ -73,7 +96,7 @@ object PlayerLauncher {
         val sessionId = play.optString("sessionId", "")
         val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(
             nextItem = neighbors?.optJSONObject("next"), previousItem = neighbors?.optJSONObject("previous"),
-            autoplayNext = settings.optBoolean("autoplayNext", true), timeline = timeline(src, sessionId, clientId)))
+            autoplayNext = settings.optBoolean("autoplayNext", true), audioDelayMs = saved?.audioDelayMs?.toInt(), timeline = timeline(src, sessionId, clientId)))
         val item = play.optJSONObject("item")
         return Intent(context, PlayerActivity::class.java).apply {
             putExtra(PlayerActivity.EXTRA_URL, src)

@@ -19,6 +19,7 @@ class PlayerMemory(
 ) {
     companion object {
         const val AV_CHOICES = "portal-media-player-av-choices"
+        const val MEDIA_INDEX = "portal-media-player-media-index-v1"
         const val RECENT_SEARCHES = "portal-media-player-recent-searches-v1"
         const val SEARCH_OPENED = "portal-media-player-search-opened-v1"
         const val FINISHED = "portal-media-player-finished"
@@ -166,6 +167,17 @@ class PlayerMemory(
         if (subOff) out["subtitleStreamId"] = "0"
         else Js.str(Js.first(subByLang?.id, subById?.id)).let { if (it.isNotEmpty()) out["subtitleStreamId"] = it }
         return out
+    }
+
+    /** `readVersionChoice`: the version picked for this movie, or for this episode's show (episodes share one per show); null when none or out of range. */
+    fun readVersionChoice(ratingKey: String?, type: String?, grandparentRatingKey: String?, versionCount: Int = 0): Int? {
+        val owner = if (type == "episode" && Js.truthy(grandparentRatingKey)) grandparentRatingKey else ratingKey
+        val k = Js.str(owner).filter { it.isDigit() }
+        if (k.isEmpty()) return null
+        val v = Js.number(readObject(MEDIA_INDEX)?.opt(k))
+        if (v.isNaN() || v < 0) return null
+        val i = Math.floor(v).toInt()
+        return if (versionCount > 0 && i >= versionCount) null else i
     }
 
     // ---- searches ----
