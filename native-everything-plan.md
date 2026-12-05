@@ -139,7 +139,7 @@ Native settings store with the same keys and defaults, watch memory, spoiler rul
 | Screen | Web size | Native today | To do |
 |---|---|---|---|
 | Home | `MediaPlayerHome` 3.9k | ✔ drawn (data from web) | data from native layer |
-| Library browse + A–Z + filters | `MediaPlayerLibrary` 2.1k | ✔ grid, header; filter sheet native on phone (5 Dec) | phone sort dropdown, Collections and Studios tabs |
+| Library browse + A–Z + filters | `MediaPlayerLibrary` 2.1k | ✔ grid, header; filter sheet native on phone (5 Dec) | Collections and Studios tabs |
 | Search | in Dashboard | ✔ results | native input, recent / popular |
 | Title page (movie, show, season, episode) | `MediaPlayerDetails` 5.3k | ✔ drawn, built from item data, web page inert | fetch item data natively; gaps: related placeholders, poster mode, header service marks, RT icons |
 | Item menus (More, rate, resume, versions, confirm) | `PlayerItemMenu` 2k | ✔ main sheets; sub-views web | Add to playlist / collection, Manage, file info, audio / subtitle pickers, More details |
@@ -379,7 +379,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 ## Next steps (updated 5 Dec)
 
-1. Phone screens left: native Watch Together invite-code entry is done; remaining phone work is the gaps below. Then close the phone gaps: native Library sort (phone dropdown).
+1. Phone screens left: native Watch Together invite-code entry is done; remaining phone work is the gaps below. The phone gaps are closed (5 Dec).
 2. Phase 7: the player surfaces around playback (pickers, subtitle search / sync, info panels, Live TV, Watch Together sync), then Phase 8, removing the WebView.
 3. The 0.4 migration gate: the upgrade test from a real used WebView install, the native reader for the poster size, flipping `NativeUserData.NATIVE_ONLY`; a PIN-protected profile switch test.
 4. Parked: title page 4c / 4d, Hub cards in Kotlin, TV Watchlist as the template for the other TV screens, default-on decisions for the experimental screens (the phone beta setting stays off by default).
@@ -470,3 +470,5 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - 5 Dec 2026: Phone Library Filters sheet is native: `NativePhoneDialogPlugin.sheetShow/sheetHide` draws a bottom sheet (title, back chevron, rows with value / tick / chevron / clear) and sends taps back as `sheet` events (`row:<id>`, `back`, `dismiss`). `PlayerLibraryFilterSheet` keeps its open / view state and handlers and, with `nativeSheet` on (phone beta setting), sends its own list there instead of rendering the web portal, so toggles, groups, picks and Clear all run the existing code. Checked on the emulator: the list (toggles, groups with values), a group's values with a tick, picking a value (back to the list with the value and a Clear row), Clear closing the sheet and the count returning to all titles, Back closing it. Limits: the phone Sort is still the web dropdown beside the Filters button; the sheet is a plain list (no animation out, no drag-to-close). Phone gaps left: native Insights detail sheet.
 
 - 5 Dec 2026: Phone Insights detail (hours, genres, facts etc.) is native: `InsightDetails.page` takes `extras` ({phone, vw, backLabel}) and draws a phone page (Back box `detail-back`, two stat tiles a row, the sub line under each row's title, no centred panel); `MediaPlayerInsights.tsx` now sends the detail to the page container on phone instead of hiding it for the web sheet, and `detail-back` clears the detail. Rows still open the title (`row~`). Checked on the emulator: Hours watched opens with stats and ranked rows, Back returns to Insights, a row tap opens the title page. Limit: the Android hardware Back button leaves Insights rather than closing the detail first (the on-screen Back does). The only phone gap left is the Library Sort dropdown.
+
+- 5 Dec 2026: Phone Library Sort is the native sheet too: with the phone beta setting on, the web Sort dropdown is replaced by the filter sheet's own Sort button (arrow and current sort), which opens the native bottom sheet on "Sort by" with the phone's own list (Title Z–A as its own entry, bitrate / file size on movie libraries). A pick sets the page's sort as before and closes the sheet. Checked on the emulator: Sort sheet opens, Date added re-sorts the grid newest first with the dates in the captions, and the button shows its arrow and name. With this the phone gap list is closed; remaining phone-side items are limits (hardware Back on Insights detail, sheets have no slide-out animation or drag-to-close).

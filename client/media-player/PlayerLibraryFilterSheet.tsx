@@ -29,6 +29,8 @@ export type LibrarySortControl = {
     options: Array<{ value: string; label: string }>;
     /** Picking the selected option again flips ascending / descending. */
     onChange: (value: string) => void;
+    /** Each option carries its own direction (phone): no arrow on the selected row, and a pick closes the sheet. */
+    pickClosesSheet?: boolean;
 };
 
 type Props = {
@@ -188,7 +190,7 @@ export const PlayerLibraryFilterSheet: React.FC<Props> = ({ groups, toggles, onC
         accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
         keepScroll: Boolean(view),
         rows: sortView && sort
-            ? sort.options.map((opt) => ({ id: `sortpick:${opt.value}`, label: opt.label, on: opt.value === sort.value, value: opt.value === sort.value ? (sort.descending ? '↓' : '↑') : '', check: opt.value !== sort.value }))
+            ? sort.options.map((opt) => ({ id: `sortpick:${opt.value}`, label: opt.label, on: opt.value === sort.value, value: opt.value === sort.value && !sort.pickClosesSheet ? (sort.descending ? '↓' : '↑') : '', check: opt.value !== sort.value || Boolean(sort.pickClosesSheet) }))
             : group
                 ? [{ value: '', label: group.allLabel }, ...group.options].map((opt) => ({ id: `pick:${opt.value}`, label: opt.label, on: opt.value === group.value, check: true }))
                 : [
@@ -213,7 +215,7 @@ export const PlayerLibraryFilterSheet: React.FC<Props> = ({ groups, toggles, onC
         else if (key === 'clear') { onClearAll(); close(); }
         else if (key.startsWith('toggle:')) toggles.find((row) => row.id === key.slice(7))?.onToggle();
         else if (key.startsWith('group:')) { returnViewRef.current = null; setView(key.slice(6)); }
-        else if (key.startsWith('sortpick:')) sort?.onChange(key.slice(9));
+        else if (key.startsWith('sortpick:')) { sort?.onChange(key.slice(9)); if (sort?.pickClosesSheet) close(); }
         else if (key.startsWith('pick:') && group) { group.onChange(key.slice(5)); backToList(); }
     };
     useEffect(() => {

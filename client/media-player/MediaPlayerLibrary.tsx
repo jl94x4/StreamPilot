@@ -1334,6 +1334,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         if (next !== 'titleSort') setLetter('');
     };
     const tvShell = isTvShell();
+    const phoneNativeSheet = !tvShell && settings.nativePhoneUi && isNativePhoneHomeSupported();
     const filterSelectClass = 'player-library-filter-select min-w-[10rem] max-md:min-w-0 max-md:flex-1 max-md:basis-[calc(50%-0.25rem)]';
     const filterTriggerClass = 'rounded-full';
     const filterToggleClass = (on: boolean) => (
@@ -1759,19 +1760,22 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 // Phone: the sort and one Filters button (with a chip per active filter) rather than
                 // a block of every dropdown; the Filters sheet lists them all, same as on TV.
                 <div className="player-library-toolbar-phone flex flex-wrap items-center gap-2" data-tv-library-filters="1">
-                    <CustomSelect
-                        compact
-                        value={sort}
-                        onChange={(value) => {
-                            setSort(value);
-                            if (value !== 'titleSort') setLetter('');
-                        }}
-                        dropdownClassName="player-filter-menu"
-                        className={`${filterSelectClass} min-w-[11rem]`}
-                        triggerProps={tvFilterTrigger('library-sort')}
-                        options={phoneSortOptions}
-                    />
-                    <PlayerLibraryFilterSheet groups={filterGroups} toggles={filterToggles} onClearAll={clearAllFilters} nativeSheet={settings.nativePhoneUi && isNativePhoneHomeSupported()} />
+                    {phoneNativeSheet ? null : (
+                        <CustomSelect
+                            compact
+                            value={sort}
+                            onChange={(value) => {
+                                setSort(value);
+                                if (value !== 'titleSort') setLetter('');
+                            }}
+                            dropdownClassName="player-filter-menu"
+                            className={`${filterSelectClass} min-w-[11rem]`}
+                            triggerProps={tvFilterTrigger('library-sort')}
+                            options={phoneSortOptions}
+                        />
+                    )}
+                    <PlayerLibraryFilterSheet groups={filterGroups} toggles={filterToggles} onClearAll={clearAllFilters} nativeSheet={phoneNativeSheet}
+                        sort={phoneNativeSheet ? { value: phoneSortOptions.find((o) => o.value === sort)?.value || phoneSortOptions.find((o) => sortBase(o.value) === sortBase(sort))?.value || phoneSortOptions[0].value, descending: sortDescending, options: phoneSortOptions, pickClosesSheet: true, onChange: (value: string) => { setSort(value); if (value !== 'titleSort') setLetter(''); } } : undefined} />
                     {total > 0 ? (
                         <span className="player-library-count">
                             {t('mediaPlayerPage.itemCount', { count: total.toLocaleString() })}
