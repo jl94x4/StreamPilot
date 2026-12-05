@@ -244,7 +244,18 @@ class InsightsScreen {
         JSONObject().put("type", "box").put("key", "retry").put("pad", 8.0).put("radius", 6.0).put("fill", "#FFF7C600").put("hug", true).put("align", "center").put("top", 12.0)
             .put("children", arr(text(retry, 8.5, 700, "#FF111111", 11.0, align = "center"))))
 
-    private fun wrap(blocks: JSONArray, extras: JSONObject, accent: String) =
+    private fun wrap(blocks: JSONArray, extras: JSONObject, accent: String): JSONObject {
+        // Phone: the web page's Back link, as a box on top of the page (`insights-back`).
+        if (phone) {
+            val head = JSONArray().put(JSONObject().put("type", "box").put("key", "insights-back").put("hug", true).put("pad", 4.0).put("radius", 6.0).put("top", 0.0)
+                .put("children", arr(text("←   " + extras.optString("backLabel", "Back"), 8.9, 700, "#B3FFFFFF", 11.0))))
+            for (i in 0 until blocks.length()) head.put(blocks.get(i))
+            return wrapBlocks(head, extras, accent)
+        }
+        return wrapBlocks(blocks, extras, accent)
+    }
+
+    private fun wrapBlocks(blocks: JSONArray, extras: JSONObject, accent: String) =
         JSONObject().put("vw", if (phone) extras.optDouble("vw", 195.0) else BrowseLayout.TV_VW).put("padL", if (phone) 8.0 else if (extras.optBoolean("menuOpen", false)) 178.5 else 61.0).put("padT", if (phone) 0.5 else 20.0).put("padR", if (phone) 8.0 else 14.0)
             .put("bottomPad", if (phone) 60.0 else 40.0).put("gap", 0).put("accent", rgba(accent, 1.0)).put("blocks", blocks)
             .apply { extras.optString("focusKey", "").takeIf { it.isNotEmpty() }?.let { put("focus", it) } }

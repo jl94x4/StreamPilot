@@ -379,7 +379,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 ## Next steps (updated 5 Dec)
 
-1. Phone screens left: native Watch Together invite-code entry is done; remaining phone work is the gaps below. Then close the phone gaps: native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
+1. Phone screens left: native Watch Together invite-code entry is done; remaining phone work is the gaps below. Then close the phone gaps: native Insights detail sheet, native filter / sort sheet in Library.
 2. Phase 7: the player surfaces around playback (pickers, subtitle search / sync, info panels, Live TV, Watch Together sync), then Phase 8, removing the WebView.
 3. The 0.4 migration gate: the upgrade test from a real used WebView install, the native reader for the poster size, flipping `NativeUserData.NATIVE_ONLY`; a PIN-protected profile switch test.
 4. Parked: title page 4c / 4d, Hub cards in Kotlin, TV Watchlist as the template for the other TV screens, default-on decisions for the experimental screens (the phone beta setting stays off by default).
@@ -464,3 +464,5 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - 5 Dec 2026: Phone Watch Together join form is native too. `WatchTogetherScreen.kt` draws the invite-code field and Join button when the lobby is in join mode (keys `wt-code`, `wt-join`); tapping the field opens a native text prompt (`NativePhoneDialog.prompt`, letters/digits/dash only, upper-cased, 44 max, keyboard Done confirms) and the result goes back through the lobby's own `setJoinCode`, so the web join logic is unchanged. Checked on the emulator with fake data: the prompt uppercases typing and returns it. Not tested: a real join against a room (would touch the Watch Together service).
 
 - 5 Dec 2026: Phone Person "On this server" is now a three-column grid with the title (two lines) and year under each poster instead of an uncaptioned side-scrolling rail; `PersonScreen.kt` (phone branch) and `MediaPlayerPerson.tsx` (rail rows carry `title`, `sub`). The TV keeps the rail. Unit test added; checked on the emulator with a real person page (three posters with captions, taps still use the `rail~` keys). Phone gaps left: native Back on Insights, native Insights detail sheet, native Library filter / sort sheet.
+
+- 5 Dec 2026: Phone Insights has a native Back: `InsightsScreen.kt` puts an `insights-back` box on top of every phone state (page, loading, failed), and `MediaPlayerInsights.tsx` maps it to the page's `onBack`. Checked on the emulator: Back shows under the top bar and a tap returns to Home. The Insights detail sheet on phone is still the web one.

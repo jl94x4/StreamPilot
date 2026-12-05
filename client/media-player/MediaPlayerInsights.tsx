@@ -440,7 +440,7 @@ const InsightsPage: React.FC<Props> = (props) => {
         const extras = {
             accent: getComputedStyle(document.documentElement).getPropertyValue(phonePage ? '--color-plex' : '--tv-accent').trim() || '247 198 0',
             readingMore, incomplete, focusKey: lastOpenedKey,
-            ...(phonePage ? { phone: true, vw: window.innerWidth / 2 } : {}),
+            ...(phonePage ? { phone: true, vw: window.innerWidth / 2, backLabel: t('mediaPlayerPage.back') } : {}),
             ...(error && !loading ? { state: 'failed', message: error, retry: t('common.retry') } : loading ? { state: 'loading' } : {}),
         };
         const load = detailKind && !loading && !error && !phonePage
@@ -479,6 +479,7 @@ const InsightsPage: React.FC<Props> = (props) => {
         const offOpen = onNativeHomeEvent('railOpen', (data) => {
             const key = mineKey(data);
             if (!key) return;
+            if (key === 'insights-back') { onBack(); return; }
             if (key === 'retry') { setAttempt((n) => n + 1); return; }
             if (key.startsWith('tile~') || key.startsWith('card~')) { lastOpenedKey = key; setDetailKind(key.slice(5) as DetailKind); return; }
             if (key.startsWith('fact~')) { lastOpenedKey = key; setDetailKind(`fact:${key.slice(5)}` as DetailKind); return; }
@@ -502,7 +503,7 @@ const InsightsPage: React.FC<Props> = (props) => {
             }, 60));
         });
         return () => { offOpen(); offHandoff(); };
-    }, [nativeAny, items, onOpenItem]);
+    }, [nativeAny, items, onOpenItem, onBack]);
 
     const toggleWatched = async (item: PlayerItem) => {
         const next = !item.watched;
