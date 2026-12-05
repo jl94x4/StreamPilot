@@ -13,6 +13,10 @@ import org.json.JSONObject
 object NativeUserData {
     const val NATIVE_ONLY = false
 
+    /** Where the app reads the user's settings: the native copy in the native-only build, else the copy the WebView exports. */
+    fun dataPrefix(nativeOnly: Boolean = NATIVE_ONLY): String =
+        if (nativeOnly) UserDataImporter.NATIVE_PREFIX else UserDataManifest.EXPORT_PREFIX
+
     /** Called on every launch: imports only in a native-only build, and the importer itself does it once. */
     fun onLaunch(store: KeyValueWriter, nativeOnly: Boolean = NATIVE_ONLY): UserDataImporter.Report? =
         if (nativeOnly) UserDataImporter(store).run() else null

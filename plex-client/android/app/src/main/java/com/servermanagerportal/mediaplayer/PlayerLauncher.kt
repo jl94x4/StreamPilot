@@ -181,7 +181,7 @@ object PlayerLauncher {
         // A finished download plays from the device, as the page did.
         offlineIntent(context, ratingKey, serverId, offsetMs, settings, chooser, askResume)?.let { return it }
         // While the page exists it owns the choices; the exporter keeps a copy under this prefix (the native prefix takes over after the WebView).
-        val memory = PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.UserDataManifest.EXPORT_PREFIX)
+        val memory = PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
         var play = routes.handle("/api/media-player/play/${enc(ratingKey)}", "GET", playQuery(serverId, offsetMs, null), JSONObject(), setOf("all")) ?: return null
         // What was chosen last time (version per show, audio / subtitle per show, matched by language), as the page did before it started a stream.
         val item0 = play.optJSONObject("item")

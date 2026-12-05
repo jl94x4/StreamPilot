@@ -7,7 +7,7 @@ import org.json.JSONObject
  * `userDataExport.ts` as `smp.export.v1.<key>` ([UserDataManifest.exportKey]). Read-only while the WebView exists
  * (JS owns the writes); after it goes native code writes the same keys.
  */
-class NativeSettings(private val store: KeyValueStore) {
+class NativeSettings(private val store: KeyValueStore, private val prefix: String = NativeUserData.dataPrefix()) {
     companion object {
         const val PLAYER_KEY = "portal-media-player-settings"
         const val DIRECT_KEY = "plexClient.directSettings"
@@ -28,17 +28,18 @@ class NativeSettings(private val store: KeyValueStore) {
     }
 
     private fun blob(key: String): JSONObject? {
-        val text = store.get(UserDataManifest.exportKey(key)) ?: return null
+        val text = store.get(prefix + key) ?: return null
         if (text.isEmpty()) return null
         return try { JSONObject(text) } catch (_: Exception) { null }
     }
 
     /** True once the exporter has completed a pass: before that, "no value" means "not exported yet", not "default". */
-    fun exported(): Boolean = !store.get(UserDataManifest.EXPORT_DONE_KEY).isNullOrEmpty()
+    fun exported(): Boolean =
+        !store.get(if (prefix == UserDataImporter.NATIVE_PREFIX) UserDataImporter.IMPORTED_KEY else UserDataManifest.EXPORT_DONE_KEY).isNullOrEmpty()
 
     /** The poster size slider (Discover / Library grids): the exported value, else the default (the phone has its own key and default). */
     fun posterSize(phone: Boolean = false): Double {
-        val raw = store.get(UserDataManifest.exportKey(if (phone) POSTER_SIZE_PHONE_KEY else POSTER_SIZE_KEY))
+        val raw = store.get(prefix + (if (phone) POSTER_SIZE_PHONE_KEY else POSTER_SIZE_KEY))
         return if (raw.isNullOrEmpty()) (if (phone) DEFAULT_POSTER_SIZE_PHONE else DEFAULT_POSTER_SIZE) else parsePosterSize(raw)
     }
 

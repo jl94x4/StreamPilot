@@ -45,4 +45,25 @@ class NativeUserDataTest {
         assertEquals(before, s.map)
         assertEquals(2, NativeUserData.toJson(r).getJSONArray("imported").length())
     }
+    @Test fun aNativeOnlyBuildReadsTheImportedCopyNotTheExport() {
+        assertEquals(UserDataManifest.EXPORT_PREFIX, NativeUserData.dataPrefix(false))
+        assertEquals(UserDataImporter.NATIVE_PREFIX, NativeUserData.dataPrefix(true))
+        val s = Mem()
+        s.put(UserDataManifest.exportKey("discoveryGridSize.v2"), "7")
+        s.put(UserDataManifest.EXPORT_DONE_KEY, "1")
+        val fromExport = NativeSettings(s, NativeUserData.dataPrefix(false))
+        val fromNative = NativeSettings(s, NativeUserData.dataPrefix(true))
+        assertEquals(7.0, fromExport.posterSize(), 0.0)
+        assertTrue(fromExport.exported())
+        // Before the import the native copy is empty: the default, and not "exported" yet.
+        assertEquals(NativeSettings.DEFAULT_POSTER_SIZE, fromNative.posterSize(), 0.0)
+        assertFalse(fromNative.exported())
+        NativeUserData.onLaunch(s, true)
+        assertEquals(7.0, fromNative.posterSize(), 0.0)
+        assertTrue(fromNative.exported())
+        // A native change wins over the stale export copy.
+        s.put(UserDataImporter.nativeKey("discoveryGridSize.v2"), "11")
+        assertEquals(11.0, fromNative.posterSize(), 0.0)
+        assertEquals(7.0, fromExport.posterSize(), 0.0)
+    }
 }
