@@ -88,6 +88,19 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** {rows, strings, extras} (JSON strings) -> {json}: the phone Downloads page for the shared page container. */
+    @PluginMethod
+    fun downloadsPage(call: PluginCall) {
+        try {
+            val rows = org.json.JSONArray(call.getString("rows") ?: "[]").let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
+            val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
+            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.DownloadsScreen().page(rows, map, org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
+        } catch (e: Exception) {
+            call.reject(e.message ?: "downloadsPage failed")
+        }
+    }
+
     /** {extras} -> {json}: the TV movie page (backdrop, identity, meta, buttons, rails) for the shared native page container. */
     @PluginMethod
     fun itemPage(call: PluginCall) {

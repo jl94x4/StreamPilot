@@ -11,6 +11,11 @@ import {
     type MediaDownloadItem,
 } from '../plex-client/mediaDownloads';
 import { portalUrl } from '../shared/basePath';
+import { isPhoneUi } from '../plex-client/config';
+import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
+import { nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { loadKotlinDownloadsPage } from '../plex-client/nativePlexClient';
+import { usePlayerSettings } from './usePlayerSettings';
 import { resolveMediaPlayerDownloadSource } from './api';
 import { formatPlayerDuration } from './playerUtils';
 import type { PlayerItem, PlayerPlayOptions } from './types';
@@ -86,6 +91,10 @@ export const MediaPlayerDownloads: React.FC<Props> = ({ onBack, onPlay, onToast 
     const [openShow, setOpenShow] = useState<string | null>(null);
     const [openSeason, setOpenSeason] = useState<number | null>(null);
     const [tab, setTab] = useState<'tv' | 'movies'>('tv');
+    const [settings] = usePlayerSettings();
+    // Phone (beta setting "Native phone screens"): the page is drawn by the shared native page container; the web copy below stays for layout and actions.
+    const phonePage = isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported();
+    const [nativeShown, setNativeShown] = useState(false);
 
     const refresh = useCallback(async () => {
         const ok = await mediaDownloadsAvailable();
@@ -143,6 +152,30 @@ export const MediaPlayerDownloads: React.FC<Props> = ({ onBack, onPlay, onToast 
         return { shows: groups, movies: movieRows };
     }, [items]);
 
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        let cancelled = false;
+        const keys = ['navDownloads', 'downloadsHint', 'downloadsEmpty', 'downloadsEmptyHint', 'downloadsUnavailable', 'downloadProgress', 'downloadError', 'downloadRemove', 'loading'];
+        const strings: Record<string, string> = {};
+        keys.forEach((k) => { strings[k] = t(`mediaPlayerPage.${k}`, { percent: '{percent}' }); });
+        const rows = items.map((row) => ({
+            id: row.id, ratingKey: row.ratingKey, title: row.title, type: row.type, status: row.status, error: row.error || '', bytes: row.bytes || 0, totalBytes: row.totalBytes || 0,
+            img: thumbSrc(row), meta: { ...(row.meta || {}), showPoster: posterUrl(row.meta?.showPoster) },
+        }));
+        const extras = {
+            phone: true, vw: window.innerWidth / 2, tab, openShow: openShow || '', openSeason: openSeason ?? -999999,
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+            ...(loading ? { state: 'loading' } : !available ? { state: 'unavailable' } : {}),
+        };
+        void loadKotlinDownloadsPage({ rows, strings, extras }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json, { touch: true, top: phoneHomeTop() });
+            setNativeShown(true);
+        });
+        return () => { cancelled = true; };
+    }, [phonePage, items, loading, available, tab, openShow, openSeason, t]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+
     const group = openShow ? shows.find((entry) => entry.key === openShow) || null : null;
     useEffect(() => {
         if (openShow && !group && !loading) setOpenShow(null);
@@ -191,6 +224,33 @@ export const MediaPlayerDownloads: React.FC<Props> = ({ onBack, onPlay, onToast 
             ? Math.min(99, Math.round((Number(row.bytes) / Number(row.totalBytes)) * 100))
             : (row.status === 'complete' ? 100 : 0)
     );
+
+    // Taps on the native phone page (keys come from DownloadsScreen.kt); the handlers are the web page's own.
+    const nativeActions = React.useRef<(key: string) => void>(() => undefined);
+    nativeActions.current = (key: string) => {
+        const byId = (id: string) => items.find((row) => row.id === id);
+        if (key === 'dl-back') { if (group) setOpenShow(null); else onBack(); return; }
+        if (key === 'removeall' && group) { void removeRows(group.rows); return; }
+        const [kind, ...rest] = key.split('~');
+        const arg = rest.join('~');
+        if (kind === 'open') { setOpenShow(arg); setOpenSeason(null); return; }
+        if (kind === 'tab') { setTab(arg === 'movies' ? 'movies' : 'tv'); return; }
+        if (kind === 'season') { setOpenSeason(Number(arg)); return; }
+        if (kind === 'removeseason' && group) { const se = group.seasons.find((x) => String(x.index) === arg); if (se) void removeRows(se.rows); return; }
+        if (kind === 'removeshow') { const sh = shows.find((x) => x.key === arg); if (sh) void removeRows(sh.rows); return; }
+        const row = byId(arg);
+        if (!row) return;
+        if (kind === 'play') onPlay(toPlayerItem(row), { skipResume: true, offlineLocal: true });
+        else if (kind === 'retry') void retry(row);
+        else if (kind === 'remove') void removeRows([row]);
+    };
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        return onNativeHomeEvent('railOpen', (data) => {
+            const k = String(data.key || '');
+            if (k.startsWith('page~')) nativeActions.current(k.slice(5));
+        });
+    }, [phonePage]);
 
     const renderRow = (row: MediaDownloadItem, mode: 'movie' | 'episode') => {
         const progress = rowProgress(row);
@@ -354,7 +414,7 @@ export const MediaPlayerDownloads: React.FC<Props> = ({ onBack, onPlay, onToast 
     const gridClass = 'grid grid-cols-3 gap-3';
 
     return (
-        <div className="flex flex-col gap-5 pb-8 pt-5" data-tv-screen="1">
+        <div className="flex flex-col gap-5 pb-8 pt-5" data-tv-screen="1" style={nativeShown ? { visibility: 'hidden' } : undefined}>
             <div className="flex items-center gap-3">
                 <button
                     type="button"

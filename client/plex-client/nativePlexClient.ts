@@ -8,6 +8,7 @@ type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string }) => Promise<{ json: string }>;
+    downloadsPage: (options: { rows: string; strings: string; extras: string }) => Promise<{ json: string }>;
     insightsPage: (options: { items: string; strings: string; locale: string; extras: string }) => Promise<{ json: string }>;
     personPage: (options: { name: string; profile: string; items: string; filmography: string; strings: string; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: string }) => Promise<{ json: string }>;
     watchlistCards: (options: { source?: string; menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
@@ -191,6 +192,18 @@ export const loadKotlinInsightsPage = async (input: { items: unknown[]; strings:
         const answer = await registerPlugin<CapPlexClient>('PlexClient').insightsPage({
             items: JSON.stringify(input.items), strings: JSON.stringify(input.strings), locale: input.locale, extras: JSON.stringify(input.extras),
         });
+        return answer.json || null;
+    } catch {
+        return null;
+    }
+};
+
+/** The phone Downloads page's spec for the native page container, or null (plugin missing / failed). */
+export const loadKotlinDownloadsPage = async (input: { rows: unknown[]; strings: Record<string, string>; extras: Record<string, unknown> }): Promise<string | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').downloadsPage({ rows: JSON.stringify(input.rows), strings: JSON.stringify(input.strings), extras: JSON.stringify(input.extras) });
         return answer.json || null;
     } catch {
         return null;

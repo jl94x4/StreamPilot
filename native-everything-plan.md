@@ -148,7 +148,7 @@ Native settings store with the same keys and defaults, watch memory, spoiler rul
 | Studio, Collection, Playlists, Hub "view more" | about 0.7k | ✔ native phone grid via `usePhoneNativeList`, same setting (4 Dec) | Kotlin cards instead of the page copy |
 | Watchlist | `MediaPlayerWatchlist` | ✔ native phone grid, same setting (4 Dec) | |
 | History (the route is Insights in the app) | `MediaPlayerInsights` | see Insights; the grouped History grid (`MediaPlayerHistory`) is portal-web only | |
-| Downloads | `MediaPlayerDownloads` 0.5k | ◐ in progress (5 Dec) | screen on the page container |
+| Downloads | `MediaPlayerDownloads` 0.5k | ✔ phone (5 Dec) | screen on the page container, behind the phone beta setting |
 | Insights | `MediaPlayerInsights` 0.7k | ✔ page container with touch, same setting (5 Dec); detail sheet stays web | native detail sheet, web Back button hidden under the page |
 | Live TV | 0.8k + `plan.md` | ☐ | screen |
 | Watch Together (lobby / invite) | web + `watchTogetherHost` | ☐ | screen + client |
@@ -379,7 +379,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 ## Next steps (updated 5 Dec)
 
-1. Phone screens left: Downloads (in progress), Live TV, Watch Together lobby, tab bar / navigation, What's New and onboarding. Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
+1. Phone screens left: Live TV, Watch Together lobby, tab bar / navigation, What's New and onboarding. Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
 2. Phase 7: the player surfaces around playback (pickers, subtitle search / sync, info panels, Live TV, Watch Together sync), then Phase 8, removing the WebView.
 3. The 0.4 migration gate: the upgrade test from a real used WebView install, the native reader for the poster size, flipping `NativeUserData.NATIVE_ONLY`; a PIN-protected profile switch test.
 4. Parked: title page 4c / 4d, Hub cards in Kotlin, TV Watchlist as the template for the other TV screens, default-on decisions for the experimental screens (the phone beta setting stays off by default).
@@ -446,3 +446,5 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - **Phone Insights (the History route) on the page container.** `InsightsScreen.page` takes `extras.phone` + `extras.vw` (css width / 2, so 1 unit = 2 css px as on the TV): 2 stat tiles and 2 facts a row, breakdown cards stacked in one column, rails 59 units wide, words 10% smaller, tighter gaps; measured against the web phone page. `MediaPlayerInsights` sets it behind `nativePhoneUi` (Plex-direct only) with `touch` + `top` below the topbar; tiles/cards/facts still open the web detail sheet (native page hides while it is open and returns after), posters open the title. The web page keeps its own Back button under the native page (use the system back). Verified on Pixel_9_Pro_XL: scroll, rail drag, poster tap, tile tap, close. Next: Person, Settings tabs, Downloads, Live TV, tab bar.
 
 - **Phone Person page on the page container.** `PersonScreen.page` takes `extras.phone` + `extras.vw` (same unit as phone Insights): full-bleed backdrop from the top, a native Back row (`person-back` -> `onBack`), 90-unit portrait, centred name / department, 2-up tiles, smaller bio, Known for on two lines, the On this server rail (59 wide) and the filmography as one column per decade. `MediaPlayerPerson` sets it behind `nativePhoneUi` with `touch`, `top = phoneHomeTop()` (0 here: the page has no top bar). Verified on Pixel_9_Pro_XL (Tom Hanks via `/person/0?name=`): hero + tiles match the web page, scroll, credit tap opens the title, Back returns. Differences from the web phone page: On this server is a rail not a 3-column grid with captions and the Size slider; credit rows are taller. Next: Settings tabs, Downloads, Live TV, tab bar.
+
+- **Phone Downloads on the page container.** `DownloadsScreen.kt` builds the page from the downloads list (TV Shows / Movies tabs, poster grid, show view with season chips, episode rows with progress, Play / Retry / Remove, Remove season / all); the page supplies the words and the open show / season. `MediaPlayerDownloads` gates on `nativePhoneUi`, handles `railOpen` `page~...` actions through the web handlers and hides its own copy. Verified on Pixel_9_Pro_XL with fake rows pushed through the plugin (grid, season view, movies tab, progress, tap event); the emulator holds no real downloads. Differences: Back and trash icons are text buttons, no long-press. Unit test `DownloadsScreenTest`. Next: Live TV, Watch Together lobby, tab bar.
