@@ -181,7 +181,7 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 | Screen / dialog | Web owner | Phone | TV | Data today |
 |---|---|---|---|---|
 | Boot splash, sign-in (Plex PIN), Home profile switch | `AuthScreen`, `PlexHomeSwitchModal`, `useNativeAuth` | N+W (sign-in drawn native; profile switch web) | N+W (native auth view) | web |
-| First-run setup | `FirstRunSetup` | W | W | web |
+| First-run setup | `FirstRunSetup` | W | W | phone native behind the beta setting (5 Dec) |
 | Side menu / navigation | `MediaPlayerNav` | W | N+W (`NativeChromeView`) | web |
 | Home | `MediaPlayerHome` | N+W | N+W (rows native) | web |
 | Home hero / billboard | `MediaPlayerHomeHero` | W | N+W (`NativeBillboardView` draws artwork; hero logo and text are web; walked) | web |
@@ -379,7 +379,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 ## Next steps (updated 5 Dec)
 
-1. Phone screens left: native join-code entry for the Watch Together lobby and onboarding (What's New is done). Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
+1. Phone screens left: native join-code entry for the Watch Together lobby (What's New and onboarding are done). Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
 2. Phase 7: the player surfaces around playback (pickers, subtitle search / sync, info panels, Live TV, Watch Together sync), then Phase 8, removing the WebView.
 3. The 0.4 migration gate: the upgrade test from a real used WebView install, the native reader for the poster size, flipping `NativeUserData.NATIVE_ONLY`; a PIN-protected profile switch test.
 4. Parked: title page 4c / 4d, Hub cards in Kotlin, TV Watchlist as the template for the other TV screens, default-on decisions for the experimental screens (the phone beta setting stays off by default).
@@ -458,3 +458,5 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - **Phone top bar drawn natively.** The same overlay plugin (`NativePhoneMenuPlugin.showBar` / `hideBar`) draws the fixed strip and its menu button, measured from the web copy (rect, colours, border, radius, icon path) which stays in place hidden (`visibility:hidden`) as the layout source; a tap sends `bar:menu` and opens the menu. Hidden on pages with no bar. Verified on Pixel_9_Pro_XL: the native bar matches the web one pixel for pixel on Home, the web copy reports hidden, a tap on the native button opens the menu. Fixed a crash on the first try (the parent is a `CoordinatorLayout`, so the view needs `MarginLayoutParams`). Limits: the bar stays above web dialogs (their scrim does not dim it), and it is placed once per page / resize. Next: What's New and onboarding.
 
 - **Phone What's New drawn natively.** `NativePhoneDialogPlugin` (new, registered in `MainActivity`) draws the APK release notes dialog: scrim, rounded card (eyebrow, version, scrolling releases with Latest tag, section headings and bullets, Continue button) sized like the web card (screen minus 3rem, at most 56rem, kept clear of the system bars). `ApkWhatsNew` builds the spec from its notes and keeps the web modal mounted hidden; Continue / scrim / Back write the same "seen" key and close. Behind `nativePhoneUi`. Verified on Pixel_9_Pro_XL after clearing the seen key: the dialog shows all ten releases, scrolls, and Continue stores the key. Not done: onboarding / first-run setup. Bold markup is not used in these notes so none is drawn.
+
+- 5 Dec 2026: Phone first-run setup ("Make Home yours") drawn on the shared page container behind the phone beta setting. `FirstRunScreen.kt` builds the page (headline, count, Continue, Heart all / Clear all, server chips, library cards with hearts); `FirstRunSetup.tsx` keeps the state and the saving, and native taps (`fr-continue`, `fr-all`, `fr-server~id`, `fr-lib~i`) call the same handlers as the web buttons. Unit test `FirstRunScreenTest`. Checked on the Pixel 9 Pro XL emulator with fake data: hearts and Heart all toggle. Limits: no poster-wall background or brand mark, hearts are emoji glyphs, and Continue (writes `homeLibraries`, clears the pending flag) and the server toggle (saves the server list) were not tapped so nothing touched the Plex server list.

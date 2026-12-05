@@ -88,6 +88,18 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** {data, strings, extras} (JSON strings) -> {json}: the phone first-run setup page for the shared page container. */
+    @PluginMethod
+    fun firstRunPage(call: PluginCall) {
+        try {
+            val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
+            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.FirstRunScreen().page(org.json.JSONObject(call.getString("data") ?: "{}"), map, org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
+        } catch (e: Exception) {
+            call.reject(e.message ?: "firstRunPage failed")
+        }
+    }
+
     /** {data, strings, extras} (JSON strings) -> {json}: the phone Watch Together lobby for the shared page container. */
     @PluginMethod
     fun watchTogetherPage(call: PluginCall) {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, Film, Heart, Loader2, Music, Server, Tv } from 'lucide-react';
 import { useDiscoverI18n } from '../discovery/i18n';
 import { fetchMediaPlayerLibraries, fetchMediaPlayerServers, saveMediaPlayerServers } from '../media-player/api';
@@ -8,7 +8,10 @@ import { notifyPlayerServersChanged } from '../media-player/playerMemory';
 import { readPlayerSettings, writePlayerSettings } from '../media-player/playerSettings';
 import type { PlayerSection } from '../media-player/types';
 import { AuthMark, AuthMediaWall } from './AuthScreen';
-import { isAndroidTvUi } from './config';
+import { isAndroidTvUi, isPhoneUi } from './config';
+import { isNativePhoneHomeSupported } from './nativePhoneHome';
+import { nativePageHide, nativePageSet, onNativeHomeEvent } from './nativeHome';
+import { loadKotlinFirstRunPage } from './nativePlexClient';
 
 /** Set by a fresh sign-in; cleared once the picker is done (survives a restart mid-way). */
 export const FIRST_RUN_SETUP_KEY = 'plexClient.firstRunSetup';
@@ -120,6 +123,63 @@ export const PlexClientFirstRunSetup: React.FC<{ onDone: () => void }> = ({ onDo
         onDone();
     };
 
+    // Phone (beta setting "Native phone screens"): the whole screen is drawn by the shared native page container; the web copy below
+    // stays (hidden) and the taps run its own handlers.
+    const phonePage = !isTv && isPhoneUi() && readPlayerSettings().nativePhoneUi === true && isNativePhoneHomeSupported();
+    const [nativeShown, setNativeShown] = useState(false);
+    const phoneTypeLabel = (type: string) => (
+        type === 'movie'
+            ? t('mediaPlayerPage.homeLibraryMovies')
+            : type === 'show' ? t('mediaPlayerPage.homeLibraryShows') : t('mediaPlayerPage.homeLibraryMusic')
+    );
+    const phoneState = JSON.stringify({
+        loading,
+        servers: servers.map((server) => ({ id: server.id, name: server.name, enabled: server.enabled })),
+        libs: choices.map((library) => {
+            const type = String(library.type || '');
+            const server = manyServers ? serverName(library.serverId) : '';
+            return { title: library.title, type, sub: `${phoneTypeLabel(type)}${server ? ` · ${server}` : ''}`, shown: homeLibraryShown(picks, library.serverId, library.key) };
+        }),
+    });
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        let cancelled = false;
+        const strings: Record<string, string> = {
+            eyebrow: 'Almost there', headline1: 'Make Home', headline2: 'yours.',
+            lede: 'Heart the libraries you want on Home. Empty a heart to keep that library’s pinned rows out of sight.',
+            of: 'of', onHome: 'on Home', continue: 'Continue to Home', heartAll: 'Heart all', clearAll: 'Clear all',
+            note: 'You can change all of this later in Settings → Home.', servers: t('mediaPlayerPage.plexServers'), libraries: t('mediaPlayerPage.homeLibraries'),
+            empty: t('mediaPlayerPage.homeLibrariesEmpty'), loading: t('mediaPlayerPage.loading'),
+        };
+        const extras = { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
+        void loadKotlinFirstRunPage({ data: JSON.parse(phoneState), strings, extras }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json, { touch: true, top: 0 });
+            setNativeShown(true);
+        });
+        return () => { cancelled = true; };
+    }, [phonePage, phoneState, t]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+    const nativeActions = useRef<(key: string) => void>(() => undefined);
+    nativeActions.current = (key: string) => {
+        const [kind, ...rest] = key.split('~');
+        const arg = rest.join('~');
+        if (kind === 'fr-continue') { if (!loading && !savingServers) finish(); }
+        else if (kind === 'fr-all') setAll(shownCount < choices.length);
+        else if (kind === 'fr-server') void toggleServer(arg);
+        else if (kind === 'fr-lib') {
+            const library = choices[Number(arg)];
+            if (library) setPicks(toggleHomeLibraryPick(picks, libraries, library));
+        }
+    };
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        return onNativeHomeEvent('railOpen', (data) => {
+            const k = String(data.key || '');
+            if (k.startsWith('page~')) nativeActions.current(k.slice(5));
+        });
+    }, [phonePage]);
+
     const typeLabel = (type: string) => (
         type === 'movie'
             ? t('mediaPlayerPage.homeLibraryMovies')
@@ -127,7 +187,7 @@ export const PlexClientFirstRunSetup: React.FC<{ onDone: () => void }> = ({ onDo
     );
 
     return (
-        <div className="smp-auth smp-setup relative min-h-screen overflow-x-hidden overflow-y-auto bg-[#06070b] text-zinc-100" data-tv-auth="1" data-tv-first-run="1">
+        <div className="smp-auth smp-setup relative min-h-screen overflow-x-hidden overflow-y-auto bg-[#06070b] text-zinc-100" data-tv-auth="1" data-tv-first-run="1" style={phonePage && nativeShown ? { visibility: 'hidden' } : undefined}>
             <AuthMediaWall />
             <div className="smp-setup-shell relative z-10">
                 <aside className="smp-setup-intro">
