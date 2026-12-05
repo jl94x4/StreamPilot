@@ -4877,6 +4877,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                                 onPlayNext={onPlayNext}
                                                 onWatchTogether={onWatchTogether}
                                                 onWatchedChange={onWatchedChange}
+                                                onWatchSet={kotlinWrites ? (watched) => { void kotlinWriteEvent({ type: 'watchedSet', next: watched }); } : undefined}
                                                 onDeleted={() => onBack()}
                                                 onToast={onToast}
                                             />
@@ -5109,6 +5110,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                                         onPlayNext={onPlayNext}
                                         onWatchTogether={onWatchTogether}
                                         onWatchedChange={onWatchedChange}
+                                        onWatchSet={kotlinWrites ? (watched) => { void kotlinWriteEvent({ type: 'watchedSet', next: watched }); } : undefined}
                                         onDeleted={() => onBack()}
                                         onToast={onToast}
                                     />

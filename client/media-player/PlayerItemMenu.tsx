@@ -113,6 +113,8 @@ type Props = {
     /** Opens the Watch Together lobby for this title (phone, experimental native room only). */
     onWatchTogether?: (item: PlayerItem) => void;
     onWatchedChange?: (item: PlayerItem, watched: boolean) => void;
+    /** Page model stage 2: when set, Mark watched / unwatched on the page's own item goes to the page's Kotlin reducer instead of this menu's own write. */
+    onWatchSet?: (watched: boolean) => void;
     onRemovedFromContinueWatching?: (item: PlayerItem) => void;
     onDeleted?: (item: PlayerItem) => void;
     onToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -174,6 +176,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     onPlayNext,
     onWatchTogether,
     onWatchedChange,
+    onWatchSet,
     onRemovedFromContinueWatching,
     onDeleted,
     onToast,
@@ -717,6 +720,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     };
 
     const runWatchChange = (next: boolean) => {
+        if (onWatchSet) { close(); onWatchSet(next); return; }
         if (item.type === 'season' && next) {
             close();
             setSeasonWatchOpen(true);

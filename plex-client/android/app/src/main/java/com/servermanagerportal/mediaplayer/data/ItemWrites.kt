@@ -24,13 +24,15 @@ data class WritesState(
 )
 
 sealed class WriteOp {
-    data class Watched(val key: String, val next: Boolean, val scope: Scope) : WriteOp() { enum class Scope { ITEM, EPISODE, SEASON } }
+    data class Watched(val key: String, val next: Boolean, val scope: Scope, val announce: Boolean = false) : WriteOp() { enum class Scope { ITEM, EPISODE, SEASON } }
     data class Watchlist(val next: Boolean) : WriteOp()
     data class Rating(val value: Int) : WriteOp()
 }
 
 sealed class WriteEvent {
     object WatchedPressed : WriteEvent()
+    /** The item menu's Mark watched / Mark unwatched: an explicit value for the page's own item, with a success toast. */
+    data class WatchedSet(val next: Boolean) : WriteEvent()
     object SeasonConfirmed : WriteEvent()
     object WatchlistPressed : WriteEvent()
     data class RatePressed(val stars: Int) : WriteEvent()
@@ -88,6 +90,12 @@ object ItemWrites {
                 else Reduced(paintItem(s, next), listOf(Effect.Write(WriteOp.Watched(s.key, next, WriteOp.Watched.Scope.ITEM))))
             }
         }
+        is WriteEvent.WatchedSet -> when {
+            s.type == "season" && e.next -> Reduced(s, listOf(Effect.ConfirmSeason))
+            s.type == "season" -> Reduced(s, listOf(Effect.Write(WriteOp.Watched(s.key, false, WriteOp.Watched.Scope.SEASON, announce = true))))
+            e.next == s.watched -> Reduced(s)
+            else -> Reduced(paintItem(s, e.next), listOf(Effect.Write(WriteOp.Watched(s.key, e.next, WriteOp.Watched.Scope.ITEM, announce = true))))
+        }
         WriteEvent.SeasonConfirmed -> Reduced(s, listOf(Effect.Write(WriteOp.Watched(s.key, true, WriteOp.Watched.Scope.SEASON))))
         WriteEvent.WatchlistPressed -> {
             val next = !s.watchlisted
@@ -95,7 +103,10 @@ object ItemWrites {
         }
         is WriteEvent.RatePressed -> Reduced(s, listOf(Effect.Write(WriteOp.Rating(e.stars * 2))))
         is WriteEvent.Succeeded -> when (val op = e.op) {
-            is WriteOp.Watched -> if (op.scope == WriteOp.Watched.Scope.SEASON) Reduced(paintSeason(s, op.next)) else Reduced(s)
+            is WriteOp.Watched -> {
+                val toast = if (op.announce) listOf(Effect.Toast(if (op.next) "markedWatched" else "markedUnwatched")) else emptyList()
+                if (op.scope == WriteOp.Watched.Scope.SEASON) Reduced(paintSeason(s, op.next), toast) else Reduced(s, toast)
+            }
             is WriteOp.Watchlist -> Reduced(s, listOf(Effect.Toast(if (op.next) "addedToWatchlist" else "removedFromWatchlist")))
             is WriteOp.Rating -> Reduced(s.copy(userRating = op.value), listOf(Effect.Toast(if (op.value > 0) "ratingSaved" else "ratingCleared")))
         }
@@ -134,19 +145,20 @@ object ItemWritesJson {
         .put("episodes", org.json.JSONArray(s.episodes.map(::epJson)))
 
     fun op(o: org.json.JSONObject): WriteOp = when (o.optString("kind")) {
-        "watched" -> WriteOp.Watched(o.optString("key"), o.optBoolean("next"), WriteOp.Watched.Scope.valueOf(o.optString("scope", "ITEM")))
+        "watched" -> WriteOp.Watched(o.optString("key"), o.optBoolean("next"), WriteOp.Watched.Scope.valueOf(o.optString("scope", "ITEM")), o.optBoolean("announce"))
         "watchlist" -> WriteOp.Watchlist(o.optBoolean("next"))
         else -> WriteOp.Rating(o.optInt("value"))
     }
 
     fun opJson(p: WriteOp): org.json.JSONObject = when (p) {
-        is WriteOp.Watched -> org.json.JSONObject().put("kind", "watched").put("key", p.key).put("next", p.next).put("scope", p.scope.name)
+        is WriteOp.Watched -> org.json.JSONObject().put("kind", "watched").put("key", p.key).put("next", p.next).put("scope", p.scope.name).put("announce", p.announce)
         is WriteOp.Watchlist -> org.json.JSONObject().put("kind", "watchlist").put("next", p.next)
         is WriteOp.Rating -> org.json.JSONObject().put("kind", "rating").put("value", p.value)
     }
 
     fun event(o: org.json.JSONObject): WriteEvent = when (o.optString("type")) {
         "watched" -> WriteEvent.WatchedPressed
+        "watchedSet" -> WriteEvent.WatchedSet(o.optBoolean("next"))
         "seasonConfirmed" -> WriteEvent.SeasonConfirmed
         "watchlist" -> WriteEvent.WatchlistPressed
         "rate" -> WriteEvent.RatePressed(o.optInt("stars"))

@@ -77,4 +77,22 @@ class ItemWritesTest {
         assertEquals(8, ok.state.userRating); assertEquals(listOf(Effect.Toast("ratingSaved")), ok.effects)
         assertEquals(listOf(Effect.Toast("ratingCleared")), ItemWrites.reduce(ok.state, WriteEvent.Succeeded(WriteOp.Rating(0))).effects)
     }
+
+    @Test fun menuSetWatchedOnAMovieIsOptimisticAnnouncedAndANoOpWhenAlreadySet() {
+        val r = ItemWrites.reduce(movie, WriteEvent.WatchedSet(true))
+        assertEquals(true, r.state.watched)
+        assertEquals(listOf(W(WriteOp.Watched("1", true, item, announce = true))), r.effects)
+        assertEquals(listOf(Effect.Toast("markedWatched")), ItemWrites.reduce(r.state, WriteEvent.Succeeded(WriteOp.Watched("1", true, item, announce = true))).effects)
+        assertEquals(Reduced(r.state), ItemWrites.reduce(r.state, WriteEvent.WatchedSet(true)))
+        assertEquals(false, ItemWrites.reduce(r.state, WriteEvent.Failed(WriteOp.Watched("1", true, item, announce = true))).state.watched)
+    }
+
+    @Test fun menuSetWatchedOnASeasonAsksToMarkAndWritesDirectlyToUnmark() {
+        val season = WritesState("season", "3", viewedLeafCount = 2, leafCount = 4, episodes = listOf(EpisodeState("a", true)))
+        assertEquals(listOf<Effect>(Effect.ConfirmSeason), ItemWrites.reduce(season, WriteEvent.WatchedSet(true)).effects)
+        val u = ItemWrites.reduce(season.copy(watched = true, viewedLeafCount = 4), WriteEvent.WatchedSet(false))
+        assertEquals(listOf(W(WriteOp.Watched("3", false, WriteOp.Watched.Scope.SEASON, announce = true))), u.effects)
+        val ok = ItemWrites.reduce(season, WriteEvent.Succeeded(WriteOp.Watched("3", false, WriteOp.Watched.Scope.SEASON, announce = true)))
+        assertEquals(0, ok.state.viewedLeafCount); assertEquals(listOf(Effect.Toast("markedUnwatched")), ok.effects)
+    }
 }
