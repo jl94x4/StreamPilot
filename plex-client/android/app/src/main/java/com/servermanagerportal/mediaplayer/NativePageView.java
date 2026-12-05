@@ -102,6 +102,8 @@ final class NativePageView extends FrameLayout {
         String vec = ""; // a Lucide icon name ("ring" = the resume ring) drawn from NativeActionIcons instead of a bitmap
         float vfrac;
         float ix, iy, iw2, ih2, lx, lsize, bw, rpad;
+        float minPillW, pillContent; // the pill is at least minPillW wide, its icon and label centred in the extra
+        boolean strong; // the trailer pill: a brighter glass fill and border
         boolean autoW; // the pill's width is its label's text width plus lx and rpad (the web's own padding)
         int lweight = 500;
         String lbl = "";
@@ -378,6 +380,8 @@ final class NativePageView extends FrameLayout {
             n.bw = (float) o.optDouble("bw", 0.5);
             n.autoW = o.optBoolean("autoW", false);
             n.rpad = (float) o.optDouble("rpad", 0);
+            n.minPillW = (float) o.optDouble("minW", 0);
+            n.strong = o.optBoolean("strong", false);
         }
         n.tag = o.optString("tag");
         n.progress = (float) o.optDouble("progress", 0);
@@ -652,7 +656,8 @@ final class NativePageView extends FrameLayout {
         TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         tp.setTypeface(NativeFonts.face(getContext(), n.lweight));
         tp.setTextSize(n.lsize * 100f);
-        return n.lx + tp.measureText(n.lbl) / 100f + n.rpad;
+        n.pillContent = n.lx + tp.measureText(n.lbl) / 100f + n.rpad;
+        return Math.max(n.minPillW, n.pillContent);
     }
 
     private float measure(Node n, float x, float y, float w) {
@@ -1527,18 +1532,19 @@ final class NativePageView extends FrameLayout {
             fillP.setStyle(Paint.Style.FILL);
             if (on) fillP.setColor(Color.WHITE);
             else if (n.primary) fillP.setColor(accent);
-            else fillP.setColor(Color.argb(13, 255, 255, 255));
+            else fillP.setColor(Color.argb(n.strong ? 26 : 13, 255, 255, 255));
             rect.set(x, y, x + w, y + h);
             canvas.drawRoundRect(rect, r, r, fillP);
             if (!on && !n.primary) {
                 fillP.setStyle(Paint.Style.STROKE);
                 fillP.setStrokeWidth(bw);
-                fillP.setColor(Color.argb(38, 255, 255, 255));
+                fillP.setColor(Color.argb(n.strong ? 64 : 38, 255, 255, 255));
                 rect.set(x + bw / 2f, y + bw / 2f, x + w - bw / 2f, y + h - bw / 2f);
                 canvas.drawRoundRect(rect, r, r, fillP);
             }
             android.graphics.Bitmap icon = on && n.icoF != null ? n.icoF : n.ico;
-            if (!n.vec.isEmpty() && n.iw2 > 0f) drawVectorIcon(canvas, n, on, x + n.ix * k, y + n.iy * k, n.iw2 * k, n.ih2 * k);
+            float shift = n.autoW ? Math.max(0f, (n.w - n.pillContent) / 2f) : 0f;
+            if (!n.vec.isEmpty() && n.iw2 > 0f) drawVectorIcon(canvas, n, on, x + (n.ix + shift) * k, y + n.iy * k, n.iw2 * k, n.ih2 * k);
             else if (icon != null && n.iw2 > 0f) {
                 Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                 canvas.drawBitmap(icon, null, new RectF(x + n.ix * k, y + n.iy * k, x + (n.ix + n.iw2) * k, y + (n.iy + n.ih2) * k), bp);
@@ -1550,7 +1556,7 @@ final class NativePageView extends FrameLayout {
                 tp.setColor(n.primary || !on ? (n.primary ? Color.rgb(17, 17, 17) : Color.WHITE) : Color.rgb(11, 11, 13));
                 if (on) tp.setColor(n.primary ? Color.rgb(17, 17, 17) : Color.rgb(11, 11, 13));
                 Paint.FontMetrics fm = tp.getFontMetrics();
-                canvas.drawText(n.lbl, x + n.lx * k, y + h / 2f - (fm.ascent + fm.descent) / 2f, tp);
+                canvas.drawText(n.lbl, x + (n.lx + shift) * k, y + h / 2f - (fm.ascent + fm.descent) / 2f, tp);
             }
         }
 

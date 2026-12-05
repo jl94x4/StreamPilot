@@ -145,7 +145,7 @@ class ItemPage {
                     // the Play pill's width and label depend on its text, so those stay as measured
                     val vec = icon?.optString("v").orEmpty()
                     val glass = isGlass(act)
-                    val box = JSONObject().put("type", "box").put("btn", true).put("key", "act~" + act.optString("key")).put("minH", if (glass) ACTION_H else act.optDouble("h", rowH))
+                    val box = JSONObject().put("type", "box").put("btn", true).put("strong", act.optString("key").startsWith("trailer-label")).put("key", "act~" + act.optString("key")).put("minH", if (glass) ACTION_H else act.optDouble("h", rowH))
                         .put("primary", primary).put("bw", if (glass) 0.5 else act.optDouble("bw", 0.5))
                     if (icon != null && glass) {
                         val s = if (vec == "rotate-ccw" || vec == "film") 11.25 else 9.0
