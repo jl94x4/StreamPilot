@@ -475,7 +475,7 @@ class PlexClientPlugin : Plugin() {
         val key = call.getString("ratingKey", "") ?: ""
         if (key.isEmpty()) { call.reject("ratingKey is required"); return }
         val serverId = call.getString("serverId")
-        val offset = call.getLong("offsetMs")
+        val offset = (call.data.opt("offsetMs") as? Number)?.toLong()
         val queue = call.getArray("queue")?.toList<Any?>()?.map { it.toString() }?.filter { it.isNotEmpty() }
         android.util.Log.d("PlayTitle", "key=$key queue=${queue?.size ?: 0} mediaIndex=${call.getInt("mediaIndex")} offset=$offset")
         Thread {
