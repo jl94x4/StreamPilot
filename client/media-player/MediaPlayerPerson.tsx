@@ -26,6 +26,9 @@ import { nativeAbsoluteUrl, nativeCardImage } from './nativeHomePayload';
 import { readPerfFlags } from './PlayerPerfOverlay';
 import { isNativeHomeSupported, nativePageHide, nativePageSet, nativeHomeReleaseFocus, onNativeHomeEvent } from '../plex-client/nativeHome';
 import { loadKotlinPersonPage, nativeScreenOn } from '../plex-client/nativePlexClient';
+import { isPhoneUi } from '../plex-client/config';
+import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
+import { usePlayerSettings } from './usePlayerSettings';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { formatPersonDate, personAgeYears, splitBiography } from '../discovery/personCredits';
 import { safeImageSrc } from '../shared/safeUrl';
@@ -291,7 +294,11 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
         : t('person.noBiography', { name: title });
 
     // Native page (TV, smpNativeScreens=person): Kotlin derives the page, the shared native page container draws it.
-    const nativePage = isTvShell && isNativeHomeSupported() && nativeScreenOn('person');
+    const nativeTv = isTvShell && isNativeHomeSupported() && nativeScreenOn('person');
+    // Phone (beta setting "Native phone screens"): the same page in the container, scrolled by finger.
+    const [phoneSettings] = usePlayerSettings();
+    const phonePage = !isTvShell && isPhoneUi() && phoneSettings.nativePhoneUi && isNativePhoneHomeSupported();
+    const nativePage = nativeTv || phonePage;
     const [nativeShown, setNativeShown] = useState(false);
     useEffect(() => {
         if (!nativePage || loading || error) { setNativeShown(false); return undefined; }
@@ -307,7 +314,8 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             photo: photoUrl ? nativeAbsoluteUrl(photoUrl) : '',
             initials: String(title || '').trim().split(/\s+/).filter(Boolean).map((part, index, parts) => (index === 0 || index === parts.length - 1 ? part.charAt(0).toUpperCase() : '')).join(''),
             backdrop: backdropUrl && !backdropFailed ? nativeAbsoluteUrl(backdropUrl) : '',
-            accent: rootStyle.getPropertyValue('--tv-accent').trim() || '247 198 0',
+            accent: rootStyle.getPropertyValue(phonePage ? '--color-plex' : '--tv-accent').trim() || '247 198 0',
+            ...(phonePage ? { phone: true, vw: window.innerWidth / 2, backLabel: t('mediaPlayerPage.back') } : {}),
             railTitle: t('mediaPlayerPage.onThisServer'),
             railCount: items.length ? t('person.creditCount', { count: items.length }) : '',
             // coming back from a title opened off this page: the same box focused and scrolled into view
@@ -316,18 +324,19 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
         };
         void loadKotlinPersonPage({ name: title, profile, items, filmography, strings, locale, bioExpanded, menuOpen: false, extras }).then((json) => {
             if (cancelled || !json) return;
-            nativePageSet(json);
+            nativePageSet(json, phonePage ? { touch: true, top: phoneHomeTop() } : undefined);
             setNativeShown(true);
             if (lastOpened && lastOpened.title === title) lastOpened = null;
         });
         return () => { cancelled = true; };
-    }, [nativePage, loading, error, title, profile, items, filmography, locale, bioExpanded, t, photoUrl, backdropUrl, backdropFailed]);
+    }, [nativePage, loading, error, title, profile, items, filmography, locale, bioExpanded, t, photoUrl, backdropUrl, backdropFailed, phonePage]);
     useEffect(() => () => { void nativePageHide(); }, []);
     useEffect(() => {
         if (!nativePage) return undefined;
         const mineKey = (data: { key?: string }) => { const k = String(data.key || ''); return k.startsWith('page~') ? k.slice(5) : ''; };
         const offOpen = onNativeHomeEvent('railOpen', (data) => {
             const key = mineKey(data);
+            if (key === 'person-back') { onBack(); return; }
             if (key === 'person-bio-more') { setBioExpanded((open) => !open); return; }
             if (key.startsWith('rail~') || key.startsWith('credit~')) lastOpened = { title, key };
             if (key.startsWith('rail~')) {
@@ -351,7 +360,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             }, 60));
         });
         return () => { offOpen(); offHandoff(); };
-    }, [nativePage, filmography, items, onOpenItem, title]);
+    }, [nativePage, filmography, items, onOpenItem, onBack, title]);
 
     const knownForTitles = items.slice(0, 3).map((row) => row.title).filter(Boolean);
 
