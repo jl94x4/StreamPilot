@@ -12,7 +12,7 @@ import {
     onNativeHomeEvent,
     setNativeHomeStageClear,
 } from '../plex-client/nativeHome';
-import { openTvSideNav, peekRememberedTvFocusKey, rememberTvFocusKey, restoreTvFocusWhenReady, setTvBrowseReturnPoster } from '../plex-client/useTvRemote';
+import { openTvSideNav, peekRememberedTvFocusKey, rememberTvFocusKey, setNativeBrowseFocusKey, restoreTvFocusWhenReady, setTvBrowseReturnPoster } from '../plex-client/useTvRemote';
 import { loadKotlinWatchlistScreen, loadKotlinWatchlistState, placeNativeTitle, type KotlinLibraryPage, type KotlinWatchlistScreen } from '../plex-client/nativePlexClient';
 import { buildNativeBrowsePayload, measureBrowseLayout, type BrowseCaptions, type BrowseLayoutMeasure } from './nativeBrowsePayload';
 import { measureStudiosLayout, buildStudiosPayload, type StudioSection } from './nativeStudiosPayload';
@@ -100,6 +100,10 @@ const moveHeader = (offset: number) => {
 let studioReturnKey = '';
 /** A letter jump on the A-Z bar: the poster to put the remote on once the native grid has the new titles. */
 let jumpFocusKey = '';
+// When the page last arrived by a history step (Back / Forward): a page with tabs (Library Browse) only hands the remote to
+// the remembered card then, not when its tab was just chosen.
+let lastPopAt = 0;
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => { lastPopAt = Date.now(); });
 export const setNativeBrowseJumpKey = (key: string) => {
     jumpFocusKey = key;
 };
@@ -309,6 +313,17 @@ export const useNativeBrowseGrid = ({
                     void nativeBrowseFocus(back); // Back from a studio lands on the tile you opened
                     return;
                 }
+                // Library Browse (tabs drawn natively, no page focus to check): Back from a title lands on the card you opened.
+                if (firstShow && !studios && !document.querySelector('[data-tv-browse-root="1"]') && Date.now() - lastPopAt < 4000) {
+                    const back = peekRememberedTvFocusKey();
+                    if (back && (items as Array<{ ratingKey?: string }>).some((row) => String(row.ratingKey || '') === back)) {
+                        const land = () => {
+                            if (!document.querySelector(TV_OVERLAY_OPEN) && document.documentElement.getAttribute('data-tv-nav-open') !== '1') void nativeBrowseFocus(back);
+                        };
+                        window.setTimeout(land, 450);
+                        window.setTimeout(land, 1100);
+                    }
+                }
                 // Collection / Studio pages have no tabs to hold the focus: the grid takes it when nothing else has.
                 if (firstShow && document.querySelector('[data-tv-browse-root="1"]')) {
                     const focused = document.activeElement as HTMLElement | null;
@@ -413,7 +428,8 @@ export const useNativeBrowseGrid = ({
         if (!shownRef.current) return;
         shownRef.current = false;
         drawing.delete(tokenRef.current);
-        if (drawing.size > 0) return; // another page (the one underneath) draws the grid now: leave it up
+        if (drawing.size > 0) return;
+        // (the cleanup above returns early when another page, the one underneath, draws the grid now: leave it up)
         delete document.documentElement.dataset.nativeBrowse;
         delete document.documentElement.dataset.nativeAlpha;
         moveHeader(0);
@@ -454,6 +470,7 @@ export const useNativeBrowseGrid = ({
             if (!showingRef.current) return;
             const key = String(data.key || '');
             lastKeyRef.current = key;
+            setNativeBrowseFocusKey(key);
             const index = Number(data.rowId);
             if (Number.isFinite(index)) {
                 window.dispatchEvent(new CustomEvent(NATIVE_BROWSE_FOCUS_EVENT, { detail: { index, title: find(key)?.title } }));

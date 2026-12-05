@@ -1273,9 +1273,18 @@ const scheduleRememberFocus = (el: HTMLElement) => {
     rememberFocusTimer = window.setTimeout(flushRememberedFocus, REMEMBER_FOCUS_DELAY_MS);
 };
 
+// The card the remote is on in the native poster grid (the page has no focused element for it: on Library Browse the
+// page's own focus is a tab), so opening a title does not remember the tab instead of the card.
+let nativeBrowseKey = '';
+export const setNativeBrowseFocusKey = (key: string) => { nativeBrowseKey = key; };
+
 /** Remember the focused poster and horizontal rail scroll before playback or navigation. */
 export const captureTvFocusSnapshot = () => {
     flushRememberedFocus();
+    if (nativeBrowseKey && document.documentElement.dataset.nativeBrowse === '1') {
+        rememberTvFocusKey(nativeBrowseKey, currentPath());
+        return;
+    }
     const active = document.activeElement as HTMLElement | null;
     const item = active?.closest?.<HTMLElement>(TV_ITEM) || active;
     const key = tvKeyOf(item);
