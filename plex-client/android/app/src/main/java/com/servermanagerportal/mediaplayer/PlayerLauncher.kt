@@ -19,6 +19,94 @@ import java.net.URLEncoder
  * ends instead), no related strip, no cast, no logo / poster pictures, no A/V memory. Timeline reporting is the player's own.
  */
 object PlayerLauncher {
+        /** `resizePlexArtUrl`: a PMS photo-transcode URL at another size and quality; anything else is returned as it is. */
+    @JvmStatic
+    fun resize(url: String?, width: Int, height: Int, quality: Int? = null): String {
+        val v = url.orEmpty().trim()
+        if (v.isEmpty() || !v.contains("/photo/:/transcode")) return v
+        fun set(u: String, k: String, value: String): String {
+            val re = Regex("([?&])$k=[^&]*")
+            return if (re.containsMatchIn(u)) re.replace(u, "$1$k=$value") else u + (if (u.contains('?')) "&" else "?") + "$k=$value"
+        }
+        var out = set(set(v, "width", width.toString()), "height", height.toString())
+        if (quality != null) out = set(out, "quality", quality.coerceIn(1, 100).toString())
+        return out
+    }
+
+    /** `artistDiscImage`: the track's picture URL with the artist's thumb path swapped in, for the CD print. */
+    @JvmStatic
+    fun discImage(thumbUrl: String?, artistThumbPath: String?): String {
+        val path = artistThumbPath.orEmpty().trim()
+        val base = resize(thumbUrl, 600, 600, 70)
+        if (path.isEmpty() || !base.contains("url=")) return ""
+        return Regex("([?&])url=[^&]*").replace(base, "$1url=" + enc(path))
+    }
+
+    /** `nativeCastPayload`: up to [max] people with a name; the photos are already full URLs. */
+    @JvmStatic
+    fun castPayload(cast: org.json.JSONArray?, max: Int): org.json.JSONArray {
+        val out = org.json.JSONArray()
+        for (i in 0 until (cast?.length() ?: 0)) {
+            val r = cast?.optJSONObject(i) ?: continue
+            val name = r.optString("name", "")
+            if (name.isEmpty()) continue
+            if (out.length() >= max) break
+            out.put(JSONObject().put("id", r.optString("id", "").ifEmpty { name }).put("name", name).put("role", r.optString("role", "")).put("thumb", r.optString("thumb", "")))
+        }
+        return out
+    }
+
+    /** `nativeNextItemPayload` sizes: the Up Next / previous picture at 480 x 270. */
+    private fun sizedItem(item: JSONObject?): JSONObject? = item?.let { JSONObject(it.toString()) }?.also { c -> if (c.optString("thumb", "").isNotEmpty()) c.put("thumb", resize(c.optString("thumb"), 480, 270, 90)) }
+
+    /** The Android TV home "Continue Watching" card for a film or an episode: 16:9 art at 640 x 360. */
+    @JvmStatic
+    fun watchNext(item: JSONObject?): JSONObject? {
+        val type = item?.optString("type", "") ?: return null
+        if (type != "movie" && type != "episode") return null
+        val episode = type == "episode"
+        val art = resize(if (episode) item.optString("episodeThumb", "").ifEmpty { item.optString("thumb", "") } else item.optString("art", "").ifEmpty { item.optString("thumb", "") }, 640, 360, 75)
+        return JSONObject().put("type", type)
+            .put("title", if (episode) item.optString("showTitle", "").ifEmpty { item.optString("title", "") } else item.optString("title", ""))
+            .apply {
+                item.optString("serverId", "").takeIf { it.isNotEmpty() }?.let { put("serverId", it) }
+                if (episode) {
+                    put("episodeTitle", item.optString("title", ""))
+                    if (item.optInt("parentIndex", 0) > 0) put("seasonNumber", item.optInt("parentIndex"))
+                    if (item.optInt("index", 0) > 0) put("episodeNumber", item.optInt("index"))
+                }
+                if (art.isNotEmpty()) put("artUrl", art)
+            }
+    }
+
+    /** A few seconds after the player opens: the "More like this" strip for the credits, pushed into the open player (the page fetched it near the end). */
+    @JvmStatic
+    fun prefetchRelated(context: Context, intent: Intent) {
+        val session = try { JSONObject(intent.getStringExtra(PlayerActivity.EXTRA_SESSION_JSON).orEmpty()) } catch (e: Exception) { return }
+        val key = session.optString("showKey", "").ifEmpty { session.optString("ratingKey", "") }
+        val own = session.optString("ratingKey", "")
+        if (key.isEmpty() || session.optBoolean("music")) return
+        Thread {
+            try {
+                Thread.sleep(6000)
+                val more = playerRoutes(context).handle("/api/media-player/item/${enc(key)}/more", "GET", "", JSONObject(), setOf("all")) ?: return@Thread
+                val rows = mutableListOf<JSONObject>()
+                val hubs = more.optJSONArray("related")
+                for (h in 0 until (hubs?.length() ?: 0)) {
+                    val items = hubs?.optJSONObject(h)?.optJSONArray("items") ?: continue
+                    for (i in 0 until items.length()) items.optJSONObject(i)?.let { if (it.optString("ratingKey", "").isNotEmpty() && it.optString("ratingKey") != own) rows += it }
+                }
+                if (rows.isEmpty()) return@Thread
+                val update = JSONObject().put("ratingKey", own).put("relatedItems", org.json.JSONArray(rows.take(5).map {
+                    JSONObject().put("ratingKey", it.optString("ratingKey")).put("title", it.optString("title")).apply { it.optString("thumb", "").takeIf { t -> t.isNotEmpty() }?.let { t -> put("thumb", t) } }
+                })).toString()
+                val activity = PlayerBridge.get().activity() ?: return@Thread
+                if (activity.isStaleSessionUpdate(update)) return@Thread
+                activity.runOnUiThread { activity.applySessionJson(update) }
+            } catch (_: Exception) { }
+        }.start()
+    }
+
     /** Asks the person; blocking, called off the UI thread. */
     interface Chooser {
         /** 0 resume, 1 start over, anything else cancels. */
@@ -139,7 +227,12 @@ object PlayerLauncher {
         val clientId = CapacitorPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
         val sessionId = play.optString("sessionId", "")
         val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(
-            nextItem = neighbors?.optJSONObject("next"), previousItem = neighbors?.optJSONObject("previous"),
+            nextItem = sizedItem(neighbors?.optJSONObject("next")), previousItem = sizedItem(neighbors?.optJSONObject("previous")),
+            cast = castPayload(play.optJSONObject("item")?.optJSONArray("cast"), 24), faceCast = castPayload(play.optJSONObject("item")?.optJSONArray("cast"), 100),
+            logoUrl = play.optJSONObject("item")?.optString("logo", "").orEmpty(),
+            posterUrl = resize(play.optJSONObject("item")?.optString("thumb", ""), 600, 600, 70),
+            discUrl = discImage(play.optJSONObject("item")?.optString("thumb", ""), play.optJSONObject("item")?.optString("grandparentThumbPath", "")),
+            watchNext = watchNext(play.optJSONObject("item")),
             autoplayNext = settings.optBoolean("autoplayNext", true), audioDelayMs = saved?.audioDelayMs?.toInt(), timeline = timeline(src, sessionId, clientId)))
         val item = play.optJSONObject("item")
         return Intent(context, PlayerActivity::class.java).apply {
@@ -171,6 +264,7 @@ object PlayerLauncher {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 PlayerBridge.get().setPlayerForeground(true)
                 context.startActivity(intent)
+                prefetchRelated(context, intent)
             } else {
                 try { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
             }

@@ -345,6 +345,7 @@ class PlexClientPlugin : Plugin() {
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)
                     activity.startActivity(intent)
+                    PlayerLauncher.prefetchRelated(context, intent)
                     activity.overridePendingTransition(0, 0)
                     call.resolve(JSObject().put("started", true))
                 }

@@ -39,4 +39,31 @@ class PlayerLauncherTest {
         assertTrue(!PlayerLauncher.shouldOfferResume(hour - 10_000, hour, false))
         assertEquals("5:07", PlayerLauncher.clock(307_000)); assertEquals("1:05:07", PlayerLauncher.clock(3_907_000))
     }
+
+    private val photo = "http://s.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F5%2Fthumb%2F1&X-Plex-Token=T"
+
+    @Test fun pictureSizesAreSetOnPhotoUrlsOnly() {
+        val r = PlayerLauncher.resize(photo, 480, 270, 75)
+        assertTrue(r.contains("width=480") && r.contains("height=270") && r.contains("quality=75") && r.contains("url=%2Flibrary%2Fmetadata%2F5%2Fthumb%2F1"))
+        assertEquals("https://metadata-static.plex.tv/a.jpg", PlayerLauncher.resize("https://metadata-static.plex.tv/a.jpg", 480, 270))
+    }
+
+    @Test fun theCdPrintUsesTheArtistPicture() {
+        val d = PlayerLauncher.discImage(photo, "/library/metadata/9/thumb/2")
+        assertTrue(d.contains("url=%2Flibrary%2Fmetadata%2F9%2Fthumb%2F2") && d.contains("width=600"))
+        assertEquals("", PlayerLauncher.discImage(photo, ""))
+    }
+
+    @Test fun castKeepsNamedPeopleUpToTheLimit() {
+        val a = org.json.JSONArray("""[{"id":"1","name":"A","role":"x","thumb":"t"},{"name":""},{"name":"B"},{"id":"3","name":"C"}]""")
+        val out = PlayerLauncher.castPayload(a, 2)
+        assertEquals(2, out.length()); assertEquals("B", out.getJSONObject(1).getString("id")); assertEquals("t", out.getJSONObject(0).getString("thumb"))
+    }
+
+    @Test fun watchNextCardForAnEpisode() {
+        val c = PlayerLauncher.watchNext(org.json.JSONObject("""{"type":"episode","title":"Pilot","showTitle":"Show","parentIndex":1,"index":8,"serverId":"s","thumb":"$photo"}"""))!!
+        assertEquals("Show", c.getString("title")); assertEquals("Pilot", c.getString("episodeTitle")); assertEquals(8, c.getInt("episodeNumber"))
+        assertTrue(c.getString("artUrl").contains("width=640"))
+        assertEquals(null, PlayerLauncher.watchNext(org.json.JSONObject("""{"type":"track"}""")))
+    }
 }
