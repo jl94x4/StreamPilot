@@ -123,6 +123,8 @@ dependencies {
     // Jellyfin's prebuilt FFmpeg decoder for Media3; only its audio renderer is used.
     implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1"
     implementation "androidx.tvprovider:tvprovider:1.1.0"
+    // WebSocket client for Watch Together (the Open Watch Party link); TLS and hostname checks come with it.
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
     // Native TV Home (NativeHomeView): rows and posters as RecyclerViews.
     implementation "androidx.recyclerview:recyclerview:1.3.0"
     // Who's on screen (test): offline face detection + FaceNet embeddings, all on the TV.

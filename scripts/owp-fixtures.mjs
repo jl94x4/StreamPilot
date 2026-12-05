@@ -5,6 +5,11 @@ import { parseRoomMessage, parseJoined, parseRelayError } from "../node_modules/
 import { checkMedia, receivedMedia } from "../node_modules/openwatchparty/dist/media.js";
 import { sameTitle, rankCandidates, walkCandidates } from "../node_modules/openwatchparty/dist/matching.js";
 import { reconcile } from "../node_modules/openwatchparty/dist/reconcile.js";
+import { parseRelayList, validUrl } from "../node_modules/openwatchparty/dist/relaylist.js";
+import { Relays } from "../node_modules/openwatchparty/dist/relays.js";
+import { PUBLIC_RELAYS } from "../node_modules/openwatchparty/dist/public-relays.js";
+import { Link } from "../node_modules/openwatchparty/dist/link.js";
+import { mock } from "node:test";
 
 function rng(seed) { let a = seed; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const R = rng(20261205);
@@ -99,5 +104,60 @@ for (let n = 0; n < 500; n++) {
   recs.push({ input, out: jsonOut(reconcile(clone(input))) });
 }
 
-writeFileSync("plex-client/android/app/src/test/resources/owp/fixtures.json", JSON.stringify({ rooms, media, joined, errors, titles: titlesTrim, ranks, walks, recs }));
+// ---- relay lists ----
+const baseList = () => clone(PUBLIC_RELAYS);
+const listMuts = [
+  (d) => d, (d) => { d.relays = []; }, (d) => { d.relays = "x"; }, (d) => { d.relays[1].id = d.relays[0].id; }, (d) => { d.relays[0].id = "-bad"; }, (d) => { d.relays[0].id = "A"; },
+  (d) => { d.relays[0].id = "a".repeat(33); }, (d) => { d.relays[0].id = "a".repeat(32); }, (d) => { d.relays[0].name = ""; }, (d) => { d.relays[0].name = "x".repeat(65); },
+  (d) => { d.relays[0].url = "ws://na.relay.openwatch.party/v1/ws"; }, (d) => { d.relays[0].url = "wss://na.relay.openwatch.party/v1/ws?x=1"; }, (d) => { d.relays[0].url = "wss:///v1/ws"; },
+  (d) => { d.relays[0].url = "wss://h/other"; }, (d) => { d.relays[0].url = "wss://h/v1/ws"; }, (d) => { d.relays[0].url = "wss://h/a b/v1/ws"; }, (d) => { d.relays[0].url = "wss://h:8443/p/v1/ws"; },
+  (d) => { d.relays[0].prefixes = ""; }, (d) => { d.relays[0].prefixes = "2I"; }, (d) => { d.relays[1].prefixes = "92"; }, (d) => { d.relays[0].prefixes = "22"; }, (d) => { d.relays[0].prefixes = 7; },
+  (d) => { d.relays.push({ id: "extra", name: "E", url: "wss://e/v1/ws", prefixes: "Z" }); }, (d) => { d.relays[0].extra = 1; }, (d) => { d.relays[0] = 5; },
+];
+const lists = listMuts.map((f) => { const d = baseList(); f(d); return { input: clone(d), out: jsonOut(parseRelayList(clone(d))) }; });
+const urls = ["wss://h/v1/ws", "ws://h/v1/ws", "wss://h/v1/ws/", "wss:///v1/ws", "wss://h/v1/ws?a", "wss://h/v1/ws#a", "wss://h/x/v1/ws", "wss://h v/v1/ws", "http://h/v1/ws", "wss://h\u00e9/v1/ws", "wss://v1/ws", "wss:///v1/ws"].flatMap((u) => [true, false].map((allow) => ({ url: u, allowWs: allow, out: validUrl(u, allow) })));
+const pub = Relays.public({ httpGet: async () => "" });
+const routes = ["K7MQ2X", "k7m-q2x", "2ABCDE", "9ABCDE", "GABCDE", "ZABCDE", "ABC", "", "I00000", "8-xxxxx", "pqrstu", "NNNNNN"].map((c) => { const r = pub.relayFor(c); return { code: c, out: r === null ? null : r.id }; });
+const ats = ["https://relay.example.com", "http://192.168.1.5:8080/owp", "https://relay.example.com///", "ftp://x", "https://", "http://h/?q", "https://h#f", "http://h:80/p/"].map((b) => { try { const r = Relays.at(b); return { base: b, out: jsonOut(r.list), route: r.relayFor("K7MQ2X")?.id ?? null }; } catch (e) { return { base: b, out: null, error: e.code }; } });
+
+// ---- link scenarios on a fake socket and a fake clock ----
+async function runLink(script) {
+  mock.timers.enable({ apis: ["setTimeout"], now: 0 });
+  const log = []; let now = 0; let ws = null;
+  const env = { nowMs: () => now, connect: (url) => { ws = { readyState: 0, sent: [], send(m) { log.push(["sent", now, JSON.parse(m)]); }, close(code) { log.push(["wsclose", now, code]); } }; log.push(["connect", now, url]); return ws; } };
+  const link = new Link("wss://x/v1/ws", env);
+  link.onMessage = (m) => log.push(["message", now, m]); link.onClose = (c) => log.push(["onClose", now, c]); link.onPong = () => log.push(["onPong", now]);
+  let opened = "pending"; link.opened.then(() => (opened = "open"), (e) => (opened = e.code));
+  const tick = async (to) => { while (now < to) { const step = Math.min(to, now + 50); now = step; mock.timers.tick(50 - (step - (now - (step - now)))); } };
+  const advance = async (ms) => { for (let i = 0; i < ms / 50; i++) { now += 50; mock.timers.tick(50); await Promise.resolve(); } };
+  for (const step of script) {
+    if (step[0] === "advance") await advance(step[1]);
+    else if (step[0] === "open") { ws.readyState = 1; ws.onopen(); }
+    else if (step[0] === "recv") ws.onmessage({ data: step[1] });
+    else if (step[0] === "serverClose") ws.onclose({ code: step[1] });
+    else if (step[0] === "send") log.push(["sendResult", now, link.send(step[1])]);
+    else if (step[0] === "close") link.close(step[1]);
+    else if (step[0] === "bestOffset") log.push(["best", now, jsonOut(link.clock.best)]);
+    await Promise.resolve(); await Promise.resolve();
+  }
+  log.push(["opened", now, opened]);
+  mock.timers.reset();
+  return log;
+}
+globalThis.WebSocket ??= { OPEN: 1 };
+const linkScripts = {
+  pings: [["open"], ["advance", 12000], ["bestOffset"]],
+  pongs: [["open"], ["advance", 200], ["recv", JSON.stringify({ type: "pong", id: 1, serverTime: 5100 })], ["advance", 500], ["recv", JSON.stringify({ type: "pong", id: 2, serverTime: 5700 })], ["recv", JSON.stringify({ type: "pong", id: "3", serverTime: 7000 })], ["bestOffset"], ["recv", "not json"], ["recv", JSON.stringify([1])], ["recv", JSON.stringify({ type: 5 })], ["recv", JSON.stringify({ type: "hello", n: 1 })], ["send", { type: "x" }], ["advance", 1000]],
+  silence: [["open"], ["advance", 16000]],
+  silenceKeptAlive: [["open"], ["advance", 10000], ["recv", JSON.stringify({ type: "hello" })], ["advance", 10000], ["advance", 6000]],
+  connectTimeout: [["advance", 11000]],
+  serverClose: [["open"], ["advance", 300], ["serverClose", 1006], ["send", { type: "y" }], ["advance", 6000]],
+  closeByUs: [["open"], ["advance", 300], ["close", 1000], ["advance", 6000]],
+  sendBeforeOpen: [["send", { type: "z" }], ["open"], ["send", { type: "z" }]],
+  badPong: [["open"], ["recv", JSON.stringify({ type: "pong", id: 1, serverTime: -5 })], ["recv", JSON.stringify({ type: "pong", id: 1, serverTime: "x" })], ["recv", JSON.stringify({ type: "pong", id: 1, serverTime: 1.5 })], ["bestOffset"]],
+};
+const links = {};
+for (const [name, script] of Object.entries(linkScripts)) links[name] = { script, log: await runLink(script) };
+
+writeFileSync("plex-client/android/app/src/test/resources/owp/fixtures.json", JSON.stringify({ rooms, media, joined, errors, titles: titlesTrim, ranks, walks, recs, lists, urls, routes, ats, links }));
 console.log({ rooms: rooms.length, media: media.length, joined: joined.length, titles: titlesTrim.length, ranks: ranks.length, walks: walks.length, recs: recs.length, roomNull: rooms.filter((r) => r.out === null).length, mediaBad: media.filter((m) => m.check).length, matched: walks.filter((w) => w.out.result === "matched").length });

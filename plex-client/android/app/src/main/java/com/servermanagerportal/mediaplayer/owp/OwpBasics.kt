@@ -229,6 +229,87 @@ object OwpJson {
         else -> quote(v.toString())
     }
 
+    /**
+     * `JSON.parse` for text off the wire: strict RFC 8259 syntax (org.json alone accepts single quotes, bare words,
+     * trailing commas and trailing text). Returns JSONObject, JSONArray, String, Number, Boolean or JSONObject.NULL, or
+     * throws [IllegalArgumentException] when the text is not JSON.
+     */
+    fun parse(text: String): Any {
+        val check = StrictSyntax(text)
+        check.value(0)
+        check.end()
+        return try { org.json.JSONTokener(text).nextValue() } catch (e: org.json.JSONException) { throw IllegalArgumentException(e.message) }
+    }
+
+    private class StrictSyntax(val t: String) {
+        var i = 0
+        fun fail(): Nothing = throw IllegalArgumentException("not JSON at $i")
+        fun ws() { while (i < t.length && (t[i] == ' ' || t[i] == '\t' || t[i] == '\n' || t[i] == '\r')) i++ }
+        fun end() { ws(); if (i != t.length) fail() }
+        fun lit(w: String) { if (!t.startsWith(w, i)) fail(); i += w.length }
+        fun value(depth: Int) {
+            if (depth > 512) fail()
+            ws()
+            if (i >= t.length) fail()
+            when (t[i]) {
+                '{' -> {
+                    i++; ws()
+                    if (i < t.length && t[i] == '}') { i++; return }
+                    while (true) {
+                        ws(); string(); ws()
+                        if (i >= t.length || t[i] != ':') fail()
+                        i++; value(depth + 1); ws()
+                        if (i >= t.length) fail()
+                        if (t[i] == ',') { i++; continue }
+                        if (t[i] == '}') { i++; return }
+                        fail()
+                    }
+                }
+                '[' -> {
+                    i++; ws()
+                    if (i < t.length && t[i] == ']') { i++; return }
+                    while (true) {
+                        value(depth + 1); ws()
+                        if (i >= t.length) fail()
+                        if (t[i] == ',') { i++; continue }
+                        if (t[i] == ']') { i++; return }
+                        fail()
+                    }
+                }
+                '"' -> string()
+                't' -> lit("true")
+                'f' -> lit("false")
+                'n' -> lit("null")
+                else -> number()
+            }
+        }
+        fun string() {
+            if (i >= t.length || t[i] != '"') fail()
+            i++
+            while (true) {
+                if (i >= t.length) fail()
+                val c = t[i++]
+                if (c == '"') return
+                if (c < ' ') fail()
+                if (c == '\\') {
+                    if (i >= t.length) fail()
+                    when (t[i++]) {
+                        '"', '\\', '/', 'b', 'f', 'n', 'r', 't' -> {}
+                        'u' -> { repeat(4) { if (i >= t.length || !Character.isDigit(t[i]) && t[i].lowercaseChar() !in 'a'..'f') fail(); i++ } }
+                        else -> fail()
+                    }
+                }
+            }
+        }
+        fun digits() { val s0 = i; while (i < t.length && t[i] in '0'..'9') i++; if (i == s0) fail() }
+        fun number() {
+            if (i < t.length && t[i] == '-') i++
+            if (i < t.length && t[i] == '0') i++ else digits()
+            if (i < t.length && t[i] == '.') { i++; digits() }
+            if (i < t.length && (t[i] == 'e' || t[i] == 'E')) { i++; if (i < t.length && (t[i] == '+' || t[i] == '-')) i++; digits() }
+        }
+    }
+
     /** Whether every string in a JSON value, member names included, is well-formed UTF-16. */
     fun wellFormed(v: Any?): Boolean = when (v) {
         is String -> OwpText.wellFormedUtf16(v)

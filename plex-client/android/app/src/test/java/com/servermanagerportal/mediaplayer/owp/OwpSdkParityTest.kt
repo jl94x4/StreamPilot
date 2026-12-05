@@ -139,4 +139,42 @@ class OwpSdkParityTest {
         assertTrue(withActions > 100)
         assertTrue(held > 5)
     }
+
+    private fun relaysJson(l: List<RelayInfo>?): Any? = l?.let { JSONArray().apply { it.forEach { r -> put(r.toJson()) } } }
+
+    @Test fun relayLists() {
+        var valid = 0
+        for (c in cases("lists")) {
+            val got = OwpRelayList.parse(c.get("input"))
+            val e = nullable(c, "out")
+            if (e == null) { assertEquals(c.toString(), null, got); continue }
+            valid++
+            assertEquals(c.toString(), canon(e), canon(relaysJson(got)))
+        }
+        assertTrue(valid >= 5)
+        assertEquals(canon(cases("lists")[0].get("out")), canon(relaysJson(OwpRelayList.parse(OwpJson.parse(OwpRelayList.PUBLIC_JSON)))))
+    }
+
+    @Test fun relayUrls() {
+        for (c in cases("urls")) assertEquals(c.toString(), c.getBoolean("out"), OwpRelayList.validUrl(c.getString("url"), c.getBoolean("allowWs")))
+    }
+
+    @Test fun relayRouting() {
+        val pub = OwpRelays.public(httpGet = { "" })
+        for (c in cases("routes")) assertEquals(c.toString(), nullable(c, "out"), pub.relayFor(c.getString("code"))?.id)
+    }
+
+    @Test fun selfHostedRelay() {
+        for (c in cases("ats")) {
+            val e = nullable(c, "out")
+            if (e == null) {
+                val err = try { OwpRelays.at(c.getString("base")); null } catch (x: PartyException) { x.code }
+                assertEquals(c.toString(), c.getString("error"), err)
+            } else {
+                val r = OwpRelays.at(c.getString("base"))
+                assertEquals(c.toString(), canon(e), canon(relaysJson(r.list)))
+                assertEquals(c.toString(), nullable(c, "route"), r.relayFor("K7MQ2X")?.id)
+            }
+        }
+    }
 }
