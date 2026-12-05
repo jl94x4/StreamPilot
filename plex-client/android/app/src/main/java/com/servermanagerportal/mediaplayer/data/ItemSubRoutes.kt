@@ -38,6 +38,33 @@ class ItemSubRoutes(
     private fun nul(v: Any?): Any = v ?: JSONObject.NULL
     private fun s(v: Any?) = Js.str(v)
 
+    // ---- next / previous ----
+
+    /** `nextEpisode`: the siblings either side of an episode or track, rolling on to the next season's first episode at the end of one. */
+    fun neighbors(key: String, serverId: String?): JSONObject {
+        val none = JSONObject().put("previous", JSONObject.NULL).put("next", JSONObject.NULL)
+        val server = items.resolveServer(serverId, key) ?: return none
+        val m = items.metadata(key, server)
+        val kind = PlexItemMapper(server).normalizeItemType(m)
+        val parent = s(m.opt("parentRatingKey"))
+        if ((kind != "episode" && kind != "track") || parent.isEmpty()) return none
+        val siblings = items.childrenOf(parent, server)
+        val index = siblings.indexOfFirst { s(it.opt("ratingKey")) == s(m.opt("ratingKey")) }
+        var next: JSONObject? = if (index >= 0) siblings.getOrNull(index + 1) else null
+        val previous = if (index > 0) siblings[index - 1] else null
+        val grand = s(m.opt("grandparentRatingKey"))
+        if (next == null && grand.isNotEmpty()) {
+            val seasons = items.childrenOf(grand, server, true).filter { s(it.opt("type")) == "season" }
+            val at = seasons.indexOfFirst { s(it.opt("ratingKey")) == parent }
+            val nextSeason = if (at >= 0) seasons.getOrNull(at + 1) else null
+            val nk = s(nextSeason?.opt("ratingKey"))
+            if (nk.isNotEmpty()) next = items.childrenOf(nk, server).firstOrNull()
+        }
+        return JSONObject().put("previous", nul(previous)).put("next", nul(next))
+    }
+
+    fun next(key: String, serverId: String?): JSONObject = JSONObject().put("item", neighbors(key, serverId).opt("next"))
+
     // ---- cast ----
 
     fun cast(key: String, serverId: String?): JSONObject {
