@@ -52,7 +52,7 @@ type CapNativeHome = {
     setSettings: (opts: { data: string }) => Promise<void>;
     setSettingsRect: (opts: { x: number; y: number; w: number; h: number; vw: number }) => Promise<void>;
     hideSettings: () => Promise<void>;
-    setPage: (opts: { data: string }) => Promise<void>;
+    setPage: (opts: { data: string; touch?: boolean; top?: number }) => Promise<void>;
     hidePage: () => Promise<void>;
     showToast: (opts: { text: string; kind?: string }) => Promise<void>;
     hideBootSplash: () => Promise<void>;
@@ -431,8 +431,9 @@ export const nativeSettingsSet = (data: string): void => {
 };
 
 /** A page of the shared native page container (Person, Insights): the spec is described in NativePageView.java. */
-export const nativePageSet = (data: string): void => {
-    void loadHolder().then(({ plugin }) => plugin?.setPage({ data }).catch(logNativeError('page')));
+/** `touch` + `top` (device px below the web header): the phone page, scrolled by finger instead of the D-pad. */
+export const nativePageSet = (data: string, phone?: { touch: boolean; top: number }): void => {
+    void loadHolder().then(({ plugin }) => plugin?.setPage(phone ? { data, touch: phone.touch, top: phone.top } : { data }).catch(logNativeError('page')));
 };
 
 export const nativePageHide = (): void => {

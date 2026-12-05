@@ -11,7 +11,9 @@ import {
     useDiscoverI18n,
 } from './host';
 import { homeRailPosterDensity } from '../shared/portalLayout';
-import { isPlexDirectMode } from '../plex-client/config';
+import { isPhoneUi, isPlexDirectMode } from '../plex-client/config';
+import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
+import { usePlayerSettings } from './usePlayerSettings';
 import { isNativeHomeSupported, nativeHomeReleaseFocus, nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
 import { loadKotlinInsightDetail, loadKotlinInsightsPage, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { nativeAbsoluteUrl } from './nativeHomePayload';
@@ -401,9 +403,14 @@ const InsightsPage: React.FC<Props> = (props) => {
     // Native page (TV, smpNativeScreens=insights): Kotlin works out the numbers and the layout, the shared native page container draws it.
     // The detail sheet stays the web one: the native page steps aside while it is open and comes back with the same box focused.
     const nativePage = tvShell && isNativeHomeSupported() && nativeScreenOn('insights');
+    // Phone (beta setting "Native phone screens"): the same page in the container with touch scrolling; the detail sheet stays the web one.
+    const [phoneSettings] = usePlayerSettings();
+    const phonePage = !tvShell && isPhoneUi() && phoneSettings.nativePhoneUi && isNativePhoneHomeSupported() && isPlexDirectMode();
+    const nativeAny = nativePage || phonePage;
     const [nativeShown, setNativeShown] = useState(false);
     useEffect(() => {
-        if (!nativePage) return undefined;
+        if (!nativeAny) return undefined;
+        if (phonePage && detailKind) { void nativePageHide(); setNativeShown(false); return undefined; }
         let cancelled = false;
         const img = (row: PlayerItem) => nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 }));
         const detailNames = ['insightsHours', 'insightsTitles', 'insightsEpisodes', 'insightsMovies', 'insightsShowsFinished', 'insightsRewatches', 'insightsGenres', 'insightsDecades',
@@ -431,22 +438,23 @@ const InsightsPage: React.FC<Props> = (props) => {
             leafCount: row.leafCount, watched: row.watched, userRating: row.userRating, lastViewedAt: row.lastViewedAt, img: img(row),
         }));
         const extras = {
-            accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0',
+            accent: getComputedStyle(document.documentElement).getPropertyValue(phonePage ? '--color-plex' : '--tv-accent').trim() || '247 198 0',
             readingMore, incomplete, focusKey: lastOpenedKey,
+            ...(phonePage ? { phone: true, vw: window.innerWidth / 2 } : {}),
             ...(error && !loading ? { state: 'failed', message: error, retry: t('common.retry') } : loading ? { state: 'loading' } : {}),
         };
-        const load = detailKind && !loading && !error
+        const load = detailKind && !loading && !error && !phonePage
             ? loadKotlinInsightDetail({ items: trimmed, strings, locale, kind: detailKind, accent: String(extras.accent) })
             : loadKotlinInsightsPage({ items: trimmed, strings, locale, extras });
         void load.then((json) => {
             if (cancelled || !json) return;
-            nativePageSet(json);
+            nativePageSet(json, phonePage ? { touch: true, top: phoneHomeTop() } : undefined);
             setNativeShown(true);
             // the page is back on screen with the opener focused: later updates keep the focus where the user has moved it
             if (!detailKind && !loading && !error) lastOpenedKey = '';
         });
         return () => { cancelled = true; };
-    }, [nativePage, loading, error, detailKind, items, readingMore, incomplete, locale, t]);
+    }, [nativeAny, nativePage, phonePage, loading, error, detailKind, items, readingMore, incomplete, locale, t]);
     useEffect(() => {
         if (detailKind && !nativePage) void nativePageHide();
     }, [detailKind, nativePage]);
@@ -466,7 +474,7 @@ const InsightsPage: React.FC<Props> = (props) => {
     }, [detailKind, nativePage]);
     useEffect(() => () => { void nativePageHide(); }, []);
     useEffect(() => {
-        if (!nativePage) return undefined;
+        if (!nativeAny) return undefined;
         const mineKey = (data: { key?: string }) => { const k = String(data.key || ''); return k.startsWith('page~') ? k.slice(5) : ''; };
         const offOpen = onNativeHomeEvent('railOpen', (data) => {
             const key = mineKey(data);
@@ -494,7 +502,7 @@ const InsightsPage: React.FC<Props> = (props) => {
             }, 60));
         });
         return () => { offOpen(); offHandoff(); };
-    }, [nativePage, items, onOpenItem]);
+    }, [nativeAny, items, onOpenItem]);
 
     const toggleWatched = async (item: PlayerItem) => {
         const next = !item.watched;

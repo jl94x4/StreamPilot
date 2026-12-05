@@ -11,6 +11,8 @@ import org.json.JSONObject
  * Sizes are measured against the web page on the TV (1px = 0.5 layout unit, 1rem = 9).
  */
 class InsightsScreen {
+    /** Phone page: one column of breakdown cards, two stat tiles / facts a row, narrower rails. Set per call from `extras.phone`. */
+    private var phone = false
     private fun fill(template: String, vararg args: Pair<String, Any>): String {
         var out = template
         for ((k, v) in args) out = out.replace("{$k}", v.toString())
@@ -23,24 +25,29 @@ class InsightsScreen {
         return String.format("#%02X%02X%02X%02X", (alpha * 255).toInt().coerceIn(0, 255), r, g, b)
     }
 
+    /** The phone page sets its words 10% smaller than the TV page (measured against the web phone page). */
+    /** The gap above each block: a little tighter on the phone. */
+    private val tg get() = if (phone) 11.75 else 13.5
+    private val ts get() = if (phone) 0.9 else 1.0
+
     private fun text(t: String, size: Double, weight: Int, color: String, line: Double, top: Double = 0.0, spacing: Double = 0.0, maxLines: Int = 0, align: String = "") =
-        JSONObject().put("type", "text").put("text", t).put("size", size).put("weight", weight).put("color", color).put("line", line).put("top", top)
+        JSONObject().put("type", "text").put("text", t).put("size", size * ts).put("weight", weight).put("color", color).put("line", line * ts).put("top", top)
             .apply { if (spacing != 0.0) put("spacing", spacing); if (maxLines > 0) put("maxLines", maxLines); if (align.isNotEmpty()) put("align", align) }
 
     private fun arr(vararg o: JSONObject) = JSONArray().also { a -> o.forEach { a.put(it) } }
     private val muted = "#A6FFFFFF"
     private val mutedSoft = "#8CFFFFFF"
 
-    private fun card(key: String?, children: JSONArray, pad: Double = 11.25, top: Double = 0.0) =
+    private fun card(key: String?, children: JSONArray, pad: Double = if (phone) 10.0 else 11.25, top: Double = 0.0) =
         JSONObject().put("type", "box").put("pad", pad).put("radius", 9.0).put("fill", "#0AFFFFFF").put("border", 0.5).put("borderColor", "#1AFFFFFF").put("gap", 0)
             .put("top", top).put("children", children).apply { if (key != null) put("key", key) }
 
     private fun heading(label: String, accent: String, top: Double) =
-        JSONObject().put("type", "row").put("widths", JSONArray().put(9.0).put(0.0)).put("gap", 5.0).put("vcenter", true).put("top", top).put("children", arr(
-            JSONObject().put("type", "icon").put("url", "play").put("iw", 9.0).put("ih", 9.0).put("color", rgba(accent, 1.0)),
-            text(label, 12.5, 900, "#FFFFFFFF", 16.0)))
+        JSONObject().put("type", "row").put("widths", JSONArray().put(if (phone) 5.5 else 9.0).put(0.0)).put("gap", if (phone) 3.0 else 5.0).put("vcenter", true).put("top", top).put("children", arr(
+            JSONObject().put("type", "icon").put("url", "play").put("iw", if (phone) 5.5 else 9.0).put("ih", if (phone) 5.5 else 9.0).put("color", rgba(accent, 1.0)),
+            text(label, if (phone) 7.4 else 12.5, if (phone) 700 else 900, "#FFFFFFFF", if (phone) 10.0 else 16.0)))
 
-    private fun bars(rows: List<Triple<String, Double, String>>) = JSONObject().put("type", "bars").put("stacked", true).put("size", 7.9).put("rowH", 24.75).put("barH", 4.5)
+    private fun bars(rows: List<Triple<String, Double, String>>) = JSONObject().put("type", "bars").put("stacked", true).put("size", 7.9 * ts).put("rowH", if (phone) 22.0 else 24.75).put("barH", if (phone) 4.0 else 4.5)
         .put("rows", JSONArray().also { a -> rows.forEach { (l, v, d) -> a.put(JSONObject().put("label", l).put("value", v).put("display", d)) } })
 
     private fun section(title: String, key: String, rows: List<Triple<String, Double, String>>, accent: String): JSONObject =
@@ -48,15 +55,18 @@ class InsightsScreen {
             card(key, arr(bars(rows)), top = 4.5)))
 
     private fun threeUp(children: List<JSONObject>, top: Double) =
-        JSONObject().put("type", "row").put("cols", 3).put("fixed", true).put("gap", 11.25).put("top", top)
+        if (phone) JSONObject().put("type", "stack").put("gap", 13.5).put("top", top).put("children", JSONArray().also { a -> children.forEach { a.put(it) } })
+        else JSONObject().put("type", "row").put("cols", 3).put("fixed", true).put("gap", 11.25).put("top", top)
             .put("vcenter", false).put("children", JSONArray().also { a -> children.forEach { a.put(it) } })
+
+    private val railW get() = if (phone) 59.0 else 110.0
 
     private fun railCards(cards: JSONArray, captions: Boolean): JSONArray {
         val out = JSONArray()
         for (i in 0 until cards.length()) {
             val c = cards.getJSONObject(i)
             val ring = JSONObject().put("type", "box").put("key", "rail~" + c.optString("key")).put("radius", 4.0).put("pad", 0.0).put("children", arr(
-                JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", 110.0).put("ih", 165.0).put("radius", 3.0)
+                JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", railW).put("ih", railW * 1.5).put("radius", 3.0)
                     .apply { if (c.optBoolean("watched", false)) put("badge", "tick") }))
             val kids = arr(ring)
             if (captions) {
@@ -71,7 +81,7 @@ class InsightsScreen {
     private fun rail(title: String, cards: JSONArray, accent: String, top: Double, note: String = ""): List<JSONObject> {
         val out = ArrayList<JSONObject>()
         out.add(heading(title, accent, top))
-        out.add(JSONObject().put("type", "hscroll").put("colW", 110.0).put("gap", 10.5).put("top", 10.0).put("children", railCards(cards, true)))
+        out.add(JSONObject().put("type", "hscroll").put("colW", railW).put("gap", 10.5).put("top", 10.0).put("children", railCards(cards, true)))
         if (note.isNotEmpty()) out.add(text(note, 6.75, 400, mutedSoft, 9.0, top = 5.0))
         return out
     }
@@ -108,6 +118,7 @@ class InsightsScreen {
     }
 
     fun page(items: List<JSONObject>, strings: Map<String, String>, locale: String, extras: JSONObject, nowMs: Long = System.currentTimeMillis(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): JSONObject {
+        phone = extras.optBoolean("phone", false)
         val s = { k: String -> strings[k].orEmpty() }
         val accent = extras.optString("accent", "247 198 0")
         val ins = WatchInsights.build(items, nowMs, locale)
@@ -118,9 +129,9 @@ class InsightsScreen {
         }
         blocks.put(text(s("navInsights"), 13.0, 900, "#FFFFFFFF", 16.0))
         if (ins.titles > 0) blocks.put(text(fill(s("insightsBasedOn"), "count" to ins.titles) + " " + s("insightsSelectHint"), 7.9, 400, muted, 11.0, top = 2.25))
-        if (extras.optBoolean("readingMore", false)) blocks.put(text(s("insightsReadingMore"), 7.9, 400, muted, 11.0, top = 13.5))
+        if (extras.optBoolean("readingMore", false)) blocks.put(text(s("insightsReadingMore"), 7.9, 400, muted, 11.0, top = tg))
         if (extras.optBoolean("incomplete", false) && !extras.optBoolean("readingMore", false)) {
-            blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(0.0).put(70.0)).put("gap", 8.0).put("vcenter", true).put("top", 13.5)
+            blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(0.0).put(70.0)).put("gap", 8.0).put("vcenter", true).put("top", tg)
                 .put("children", arr(text(s("insightsIncomplete"), 7.9, 400, "#FFFEF3C7", 11.0),
                     JSONObject().put("type", "box").put("key", "retry").put("pad", 5.0).put("radius", 6.0).put("fill", "#1AFFFFFF")
                         .put("children", arr(text(s("insightsTryAgain"), 7.9, 700, "#FFFFFFFF", 11.0, align = "center"))))))
@@ -131,11 +142,11 @@ class InsightsScreen {
         }
         val hoursText = if (ins.hours >= 100) Math.floor(ins.hours + 0.5).toLong().toString() else WatchInsights.fmt(ins.hours)
         fun tile(key: String, value: String, label: String, hint: String = ""): JSONObject {
-            val kids = arr(text(value, 20.0, 900, "#FFFFFFFF", 20.0), text(label, 7.9, 700, muted, 11.5, top = 2.25))
+            val kids = arr(text(value, if (phone) 20.0 else 20.0, 900, "#FFFFFFFF", 20.0), text(label, 7.9, 700, muted, 11.5, top = 2.25))
             if (hint.isNotEmpty()) kids.put(text(hint, 6.75, 400, mutedSoft, 9.0, top = 2.25))
             return card("tile~$key", kids)
         }
-        blocks.put(JSONObject().put("type", "row").put("cols", 6).put("fixed", true).put("gap", 6.75).put("top", 13.5).put("children", arr(
+        blocks.put(JSONObject().put("type", "row").put("cols", if (phone) 2 else 6).put("fixed", true).put("gap", 6.75).put("top", tg).put("children", arr(
             tile("hours", hoursText, s("insightsHours"), s("insightsEstimate")),
             tile("titles", ins.titles.toString(), s("insightsTitles")),
             tile("episodes", ins.episodes.toString(), s("insightsEpisodes")),
@@ -147,11 +158,11 @@ class InsightsScreen {
         if (ins.genres.isNotEmpty()) three.add(section(s("insightsGenres"), "card~genres", ins.genres.map { Triple(it.name, it.hours, fill(s("insightsHoursShort"), "count" to WatchInsights.fmt(it.hours))) }, accent))
         if (ins.decades.isNotEmpty()) three.add(section(s("insightsDecades"), "card~decades", ins.decades.map { Triple(it.first, it.second.toDouble(), it.second.toString()) }, accent))
         if (ins.studios.isNotEmpty()) three.add(section(s("insightsStudios"), "card~studios", ins.studios.map { Triple(it.first, it.second.toDouble(), it.second.toString()) }, accent))
-        if (three.isNotEmpty()) blocks.put(threeUp(three, 13.5))
+        if (three.isNotEmpty()) blocks.put(threeUp(three, tg))
         val more = ArrayList<JSONObject>()
         if (ins.certificates.isNotEmpty()) more.add(section(s("insightsCertificates"), "card~certificates", ins.certificates.map { Triple(it.first, it.second.toDouble(), it.second.toString()) }, accent))
         if (ins.countries.isNotEmpty()) more.add(section(s("insightsCountries"), "card~countries", ins.countries.map { Triple(it.first, it.second.toDouble(), it.second.toString()) }, accent))
-        if (more.isNotEmpty()) blocks.put(threeUp(more, 13.5))
+        if (more.isNotEmpty()) blocks.put(threeUp(more, tg))
 
         // when you watch
         fun columns(label: String, rows: List<Triple<String, Double, Boolean>>) = JSONObject().put("type", "stack").put("gap", 0).put("children", arr(
@@ -164,12 +175,12 @@ class InsightsScreen {
             columns(s("insightsWeekdays"), ins.weekdays.mapIndexed { d, v -> Triple(weekdayNames[d], v.toDouble(), d == ins.peakWeekday) }),
             columns(s("insightsTimeOfDay"), ins.partsOfDay.mapIndexed { p, v -> Triple(partNames[p], v.toDouble(), p == ins.peakPart) }),
             columns(s("insightsMonths"), ins.months.map { Triple(it.label, it.titles.toDouble(), false) })), 0.0).put("gap", 18.0)
-        blocks.put(JSONObject().put("type", "stack").put("gap", 0).put("top", 13.5).put("children", arr(heading(s("insightsWhen"), accent, 0.0),
+        blocks.put(JSONObject().put("type", "stack").put("gap", 0).put("top", tg).put("children", arr(heading(s("insightsWhen"), accent, 0.0),
             card("card~when", arr(whenCols, text(s("insightsWhenNote"), 6.75, 400, mutedSoft, 9.0, top = 9.0)), top = 4.5))))
 
         // facts
         if (ins.facts.isNotEmpty()) {
-            blocks.put(heading(s("insightsFacts"), accent, 13.5))
+            blocks.put(heading(s("insightsFacts"), accent, tg))
             fun factSub(f: WatchInsights.Fact): String = when (f.id) {
                 "days" -> s("insightsFactDays")
                 "busiestMonth", "topGenre", "peakHour", "topStudio", "avgRating", "avgRuntime" -> fill(s("insightsTitlesShort"), "count" to f.detail)
@@ -178,11 +189,11 @@ class InsightsScreen {
                 "rewatch" -> fill(s("insightsPlaysShort"), "count" to f.detail)
                 else -> f.detail
             }
-            ins.facts.chunked(4).forEachIndexed { i, row ->
-                blocks.put(JSONObject().put("type", "row").put("cols", 4).put("fixed", true).put("gap", 6.75).put("top", if (i == 0) 4.5 else 6.75).put("children",
+            ins.facts.chunked(if (phone) 2 else 4).forEachIndexed { i, row ->
+                blocks.put(JSONObject().put("type", "row").put("cols", if (phone) 2 else 4).put("fixed", true).put("gap", 6.75).put("top", if (i == 0) 4.5 else 6.75).put("children",
                     JSONArray().also { a -> row.forEach { f ->
                         a.put(card("fact~" + f.id, arr(text(s("insightsFact_" + f.id).uppercase(), 6.75, 900, muted, 9.0, spacing = 0.1),
-                            text(f.value, 13.5, 900, "#FFFFFFFF", 16.0, top = 2.25, maxLines = 1), text(factSub(f), 7.9, 400, muted, 11.0, top = 2.25, maxLines = 1))))
+                            text(f.value, 13.5, 900, "#FFFFFFFF", 16.0, top = 2.25, maxLines = 1), text(factSub(f), 7.9, 400, muted, 11.0, top = 2.25, maxLines = if (phone) 2 else 1))))
                     } }))
             }
         }
@@ -194,7 +205,7 @@ class InsightsScreen {
         fun fav(title: String, rows: List<WatchInsights.Favourite>, badge: (WatchInsights.Favourite) -> String) {
             if (rows.isEmpty()) return
             val cards = JSONArray().also { a -> rows.forEach { a.put(cardOf(it, "")) } }
-            rail(title, cards, accent, 13.5, rows.take(4).joinToString("   |   ") { it.item.optString("title") + " · " + badge(it) }).forEach { blocks.put(it) }
+            rail(title, cards, accent, tg, rows.take(4).joinToString("   |   ") { it.item.optString("title") + " · " + badge(it) }).forEach { blocks.put(it) }
         }
         fav(s("insightsTopShows"), ins.topShows, epsLabel)
         fav(s("insightsMostRewatched"), ins.topRewatched, playsLabel)
@@ -206,7 +217,7 @@ class InsightsScreen {
             blocks.put(text(s("insightsRecent"), 13.5, 900, "#FFFFFFFF", 16.0, top = 17.0))
             for (g in 0 until groups.length()) {
                 val gr = groups.getJSONObject(g)
-                rail(gr.optString("label"), gr.getJSONArray("cards"), accent, 13.5).forEach { blocks.put(it) }
+                rail(gr.optString("label"), gr.getJSONArray("cards"), accent, tg).forEach { blocks.put(it) }
             }
         }
         return wrap(blocks, extras, accent)
@@ -219,11 +230,11 @@ class InsightsScreen {
     private fun loading(title: String): JSONArray {
         val blocks = JSONArray()
         blocks.put(text(title, 13.0, 900, "#FFFFFFFF", 16.0))
-        blocks.put(JSONObject().put("type", "row").put("cols", 6).put("fixed", true).put("gap", 6.75).put("top", 13.5).put("children", JSONArray().also { a ->
+        blocks.put(JSONObject().put("type", "row").put("cols", 6).put("fixed", true).put("gap", 6.75).put("top", tg).put("children", JSONArray().also { a ->
             repeat(6) { a.put(card(null, arr(grey(16.0), grey(4.0, top = 6.0)))) } }))
         fun bars() = card(null, JSONArray().also { a -> listOf(0.9, 0.7, 0.55, 0.4, 0.3).forEachIndexed { i, _ -> a.put(grey(4.0, top = if (i == 0) 0.0 else 12.0)) } })
-        blocks.put(JSONObject().put("type", "row").put("cols", 3).put("fixed", true).put("gap", 11.25).put("top", 13.5).put("children", arr(bars(), bars(), bars())))
-        blocks.put(card(null, arr(grey(48.0)), top = 13.5))
+        blocks.put(JSONObject().put("type", "row").put("cols", 3).put("fixed", true).put("gap", 11.25).put("top", tg).put("children", arr(bars(), bars(), bars())))
+        blocks.put(card(null, arr(grey(48.0)), top = tg))
         return blocks
     }
 
@@ -234,7 +245,7 @@ class InsightsScreen {
             .put("children", arr(text(retry, 8.5, 700, "#FF111111", 11.0, align = "center"))))
 
     private fun wrap(blocks: JSONArray, extras: JSONObject, accent: String) =
-        JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", if (extras.optBoolean("menuOpen", false)) 178.5 else 61.0).put("padT", 20.0).put("padR", 14.0)
-            .put("bottomPad", 40.0).put("gap", 0).put("accent", rgba(accent, 1.0)).put("blocks", blocks)
+        JSONObject().put("vw", if (phone) extras.optDouble("vw", 195.0) else BrowseLayout.TV_VW).put("padL", if (phone) 8.0 else if (extras.optBoolean("menuOpen", false)) 178.5 else 61.0).put("padT", if (phone) 0.5 else 20.0).put("padR", if (phone) 8.0 else 14.0)
+            .put("bottomPad", if (phone) 60.0 else 40.0).put("gap", 0).put("accent", rgba(accent, 1.0)).put("blocks", blocks)
             .apply { extras.optString("focusKey", "").takeIf { it.isNotEmpty() }?.let { put("focus", it) } }
 }
