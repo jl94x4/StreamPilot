@@ -1632,6 +1632,15 @@ export const MediaPlayerVideo: React.FC<Props> = ({
                         }
                         // In-place text-track switch on Direct Play — no stream rebuild / seek break.
                         if (event.reason === 'tracks') return;
+                        if (event.handled && event.src) {
+                            // The player rebuilt the stream itself (Kotlin /play); keep the page's state in step.
+                            streamFallbackStageRef.current = 0;
+                            nativeFileHlsFallbackRef.current = false;
+                            playbackSrcRef.current = event.src;
+                            setPlaybackSrc(event.src);
+                            setPlaybackMode(playbackModeFromSrc(event.src, nextQuality, session.canCopyOriginal));
+                            return;
+                        }
                         const changeGen = ++streamChangeGenRef.current;
                         streamRebuildInFlightRef.current = true;
                         // Intentional rebuild — allow DP→HLS→1080 fallbacks again.

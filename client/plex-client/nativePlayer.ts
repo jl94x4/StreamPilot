@@ -210,6 +210,9 @@ export type NativePlayerStreamChangeEvent = {
     mediaIndex?: number;
     positionMs?: number;
     reason?: string;
+    /** The player already swapped to `src` itself; the page only keeps its state in step. */
+    handled?: boolean;
+    src?: string;
 };
 
 export type NativePlayerUpdateSrcOptions = {
@@ -462,6 +465,8 @@ const attachTransientListeners = async (opts: NativePlayerOpenOptions) => {
                 mediaIndex: data.mediaIndex != null ? Number(data.mediaIndex) : undefined,
                 positionMs: data.positionMs != null ? Math.max(0, Math.floor(Number(data.positionMs) || 0)) : undefined,
                 reason: data.reason != null ? String(data.reason) : undefined,
+                handled: data.handled === true ? true : undefined,
+                src: data.src != null ? String(data.src) : undefined,
             });
         });
     }

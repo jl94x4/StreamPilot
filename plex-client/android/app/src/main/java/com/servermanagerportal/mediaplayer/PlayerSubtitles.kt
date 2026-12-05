@@ -13,19 +13,22 @@ import com.servermanagerportal.mediaplayer.data.PlexRoutes
 import org.json.JSONObject
 import java.net.URLEncoder
 
+/** The Kotlin route layer for the native player, built from the mirrored app state. */
+internal fun playerRoutes(context: Context): PlexRoutes {
+    val state = MirroredPlexState(CapacitorPrefs(context))
+    val transport = HttpUrlTransport()
+    return PlexRoutes(PlexClient(state, transport), state, transport, HttpUrlSender(), HttpUrlBodySender(), HttpUrlPoster(),
+        PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken, state::homeUserId, state::portalUrl), { emptySet() },
+        NativeSettings(CapacitorPrefs(context)), CapacitorPrefs(context))
+}
+
 /**
  * OpenSubtitles search and download for the native player, straight through the Kotlin `/item/{key}/subtitles` routes
  * (the same ones the page's client used to call), so the player menu no longer waits on the WebView. Blocking: call off the UI thread.
  * Both return the route's JSON as text, or null when it failed (the caller then falls back to asking the page).
  */
 object PlayerSubtitles {
-    private fun routes(context: Context): PlexRoutes {
-        val state = MirroredPlexState(CapacitorPrefs(context))
-        val transport = HttpUrlTransport()
-        return PlexRoutes(PlexClient(state, transport), state, transport, HttpUrlSender(), HttpUrlBodySender(), HttpUrlPoster(),
-            PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken, state::homeUserId, state::portalUrl), { emptySet() },
-            NativeSettings(CapacitorPrefs(context)), CapacitorPrefs(context))
-    }
+    private fun routes(context: Context) = playerRoutes(context)
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 

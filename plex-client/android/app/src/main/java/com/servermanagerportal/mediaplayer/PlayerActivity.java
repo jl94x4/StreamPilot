@@ -5565,6 +5565,52 @@ public class PlayerActivity extends AppCompatActivity {
         if ("seek".equals(reason) && !PlaybackUrls.isTranscodeUrl(currentUrl)) return;
         // Coalesce with in-flight seek/quality rebuilds so PMS doesn't mint ghost sessions.
         markStreamSwap();
+        setBufferingVisible(true);
+        final String cur = currentUrl == null ? "" : currentUrl;
+        final boolean pmsUrl = cur.startsWith("http") && !cur.contains("/api/media-player/");
+        final java.util.List<PlayerStreamRebuild.Attempt> plan = !liveStream && pmsUrl && ratingKey != null && !ratingKey.isEmpty()
+            ? PlayerStreamRebuild.attempts(q, PlaybackUrls.isTranscodeUrl(cur), reason) : null;
+        if (plan == null) {
+            emitStreamChange(q, a, s, mi, positionMs, reason, null, null);
+            return;
+        }
+        // Rebuild here, without the page: the Kotlin /play route builds the stream. If that finds nothing the page still gets the request.
+        final android.content.Context appContext = getApplicationContext();
+        final String key = ratingKey;
+        final String previous = timelineReporter.sessionId;
+        final boolean hls = PlaybackUrls.isTranscodeUrl(cur);
+        final long offset = Math.max(0, positionMs);
+        final int swapGen = ++nativeRebuildGen;
+        SEEK_EXECUTOR.execute(() -> {
+            final String json = PlayerStreamRebuild.rebuild(appContext, key, null, previous, offset, q, a, s, mi, hls, reason);
+            mainHandler.post(() -> {
+                if (swapGen != nativeRebuildGen || finishing || player == null) return;
+                String src = "";
+                String sid = "";
+                try {
+                    if (json != null) {
+                        JSONObject got = new JSONObject(json);
+                        src = got.optString("src", "");
+                        sid = got.optString("sessionId", "");
+                    }
+                } catch (Exception ignored) {
+                    android.util.Log.w("SPSwallowed", "PlayerActivity:streamRebuild");
+                }
+                if (src.isEmpty()) {
+                    emitStreamChange(q, a, s, mi, positionMs, reason, null, null);
+                    return;
+                }
+                applyUpdateSrc(src, headersJson, offset, true);
+                emitStreamChange(q, a, s, mi, positionMs, reason, src, sid);
+            });
+        });
+    }
+
+    /** Bumped per native stream rebuild, so only the latest one swaps the stream. */
+    private int nativeRebuildGen;
+
+    /** Tells the page the choice; with `src` set the stream is already swapped and the page only keeps its state in step. */
+    private void emitStreamChange(String q, String a, String s, int mi, long positionMs, @Nullable String reason, @Nullable String src, @Nullable String sessionId) {
         JSObject data = new JSObject();
         data.put("qualityId", q == null ? "" : q);
         data.put("audioStreamId", a == null ? "" : a);
@@ -5572,8 +5618,12 @@ public class PlayerActivity extends AppCompatActivity {
         data.put("mediaIndex", mi);
         data.put("positionMs", Math.max(0, positionMs));
         if (reason != null && !reason.isEmpty()) data.put("reason", reason);
+        if (src != null && !src.isEmpty()) {
+            data.put("handled", true);
+            data.put("src", src);
+            if (sessionId != null && !sessionId.isEmpty()) data.put("sessionId", sessionId);
+        }
         PlayerBridge.get().emit("streamChange", data);
-        setBufferingVisible(true);
     }
 
     private void openExternalPlayer() {
