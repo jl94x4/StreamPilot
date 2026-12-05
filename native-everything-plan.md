@@ -57,7 +57,7 @@ Status: ☐ not started · ◐ partly · ✔ done. Phone / TV columns are about 
 | 0.4 | Migration plan for existing user data (localStorage settings / memory / auth) into native storage; test with a real upgraded install before any WebView removal | ◐ manifest complete (3 Dec: no key left to review), exporter running (17 keys), importer wired behind `NativeUserData.NATIVE_ONLY` (false until the WebView is removed; `onLaunch` in `MainActivity`) with a write-nothing `importUserDataDryRun` plugin method; readers exist for every exported store (`PlayerMemory`: A/V choices, searches, finished marks, library prefs, seen flags, hero config, locale, last path, and since 3 Dec local playback prefs and the TMDB key); the upgrade test is not done |
 
 ### Phase 1 — Auth, session, config
-Plex sign-in (PIN), Plex Home profile switch, server list and connection choice (LAN / relay / plex.direct), Portal URL, first-run setup, boot flow. `NativeAuthView` and the boot splash already exist; the logic behind them is still web. State: ◐
+Plex sign-in (PIN), Plex Home profile switch, server list and connection choice (LAN / relay / plex.direct), Portal URL, first-run setup, boot flow. `NativeAuthView` and the boot splash already exist; the logic behind them now runs in Kotlin (`PlexRoutes` groups `auth` and `authwrites`, default-on since 4 Dec): session and Home profiles read, PIN login / callback, profile switch, logout and server selection, with the JS storing the result through `applyNativeAuthWrites`. Real PIN login, server selection and profile list checked on the emulator. Not yet checked: a PIN-protected profile switch. State: ✔ (routes); the storage still lives in the WebView until Phase 4 / 8
 
 ### Phase 2 — Plex client in Kotlin (replaces `plexDirect.ts`)
 State: ◐ (started 2 Dec; libraries, servers, item mapper and the first layers of Home done and verified)
@@ -143,11 +143,13 @@ Native settings store with the same keys and defaults, watch memory, spoiler rul
 | Search | in Dashboard | ✔ results | native input, recent / popular |
 | Title page (movie, show, season, episode) | `MediaPlayerDetails` 5.3k | ✔ drawn, built from item data, web page inert | fetch item data natively; gaps: related placeholders, poster mode, header service marks, RT icons |
 | Item menus (More, rate, resume, versions, confirm) | `PlayerItemMenu` 2k | ✔ main sheets; sub-views web | Add to playlist / collection, Manage, file info, audio / subtitle pickers, More details |
-| Settings | `MediaPlayerSettings` 3.1k | ◐ scan-drawn, Logs tab web | settings drawn from the native store, all tabs |
-| Person, Studio, Collection, Playlist(s), Hub "view more" | about 1.1k | ☐ | all |
-| Watchlist, History | about 0.4k | ☐ | all |
-| Downloads | 0.5k | ☐ (service exists) | screen |
-| Insights | 0.7k | ☐ | screen |
+| Settings | `MediaPlayerSettings` 3.1k | ✔ all 8 tabs draw natively (scan-drawn off the web page; Logs included, checked 5 Dec) | settings drawn from the native store instead of scanning the page |
+| Person | `MediaPlayerPerson` | ✔ page container with touch, behind the "Native phone screens" setting (5 Dec) | On this server as a grid with captions, shorter credit rows |
+| Studio, Collection, Playlists, Hub "view more" | about 0.7k | ✔ native phone grid via `usePhoneNativeList`, same setting (4 Dec) | Kotlin cards instead of the page copy |
+| Watchlist | `MediaPlayerWatchlist` | ✔ native phone grid, same setting (4 Dec) | |
+| History (the route is Insights in the app) | `MediaPlayerInsights` | see Insights; the grouped History grid (`MediaPlayerHistory`) is portal-web only | |
+| Downloads | `MediaPlayerDownloads` 0.5k | ◐ in progress (5 Dec) | screen on the page container |
+| Insights | `MediaPlayerInsights` 0.7k | ✔ page container with touch, same setting (5 Dec); detail sheet stays web | native detail sheet, web Back button hidden under the page |
 | Live TV | 0.8k + `plan.md` | ☐ | screen |
 | Watch Together (lobby / invite) | web + `watchTogetherHost` | ☐ | screen + client |
 | Tab bar / navigation | web menu | ☐ | native navigation |
@@ -344,6 +346,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - Release steps (version bump, ApkWhatsNew note) are logged here when a native milestone ships.
 
 ## Progress log
+- 5 Dec 2026: phone screens on the shared page container (touch added to `NativePageView`: drag, fling, rail drag, tap): Insights and Person built and checked on Pixel_9_Pro_XL behind the "Native phone screens" setting; Settings re-walked (all 8 tabs native, the older "Logs tab web" note was stale); Downloads started. Earlier this stretch: Phase 1 routes default-on (4 Dec), phone Watchlist, Playlists, Hub, Studio and Collection on the native phone grid. Details in the dated notes at the end.
 
 - 3 Dec 2026: because-you-watched and brand metadata ported (`HeroEnrichment`); fast pass after a full pass has 31 rows with 3 because rows on both sides.
 - 3 Dec 2026 (`bae53e80`): hero enrichment ported (`HeroEnrichment`: hero-row flags, collection facts, hero cover art); 4 hero rows and their art counts match the JS on the real Home. Shadow compare now also checks `heroRow` and `heroArt` counts.
@@ -374,11 +377,12 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - 4 Dec 2026: Insights detail sheets native (under `smpNativeScreens=insights`). `WatchInsights` now also keeps every watched title (`all`), the 24 hourly counts and `busiestMonthKey`; `InsightDetails` ports `insightDetails.ts` (all twelve kinds plus the fourteen `fact:*` ones, same sorts, caps and text rules) and lays the sheet out as a page for the shared container (title, lead, stat tiles, uppercase section headings, the hour chart as one focusable box, rows as focusable boxes with label / sub / value); `PlexClient.insightDetail` + TS `loadKotlinInsightDetail`. The sheet replaces the Insights page on the container instead of overlaying it (no scrim or rounded dialog, the page background is the backdrop). Back closes it through the remote's overlay path (a hidden `data-tv-item-menu` marker plus `tvMenuOpen`, otherwise the remote treats the flag as stale and leaves the page); the page spec carries `focus` (the opener's key) so the tile comes back focused and scrolled into view; `reset` scrolls a new spec to the top. A row with a title opens it (`row~<section>~<serverId:ratingKey>`). 5 new tests. Walked on emulator-5554: Hours (rows, tiles), Decades, Back to the same card, a row opening its item and Back returning to Insights. Parity pass (same day): the sheet is one rounded panel centred at the web dialog's width (about 1150px), rows at the web pitch (58px) and size, values right-aligned, stat tiles a fixed 168px wide (the web ones hug their text, so a long label such as a country name truncates). Compared against the web sheet on emulator-5554 (Hours, Decades, Countries). Open: no close button (Back closes), focus is a ring where the web row fills white, stat tiles do not hug, the hour chart and `when` sheet not compared pixel by pixel.
 - 4 Dec 2026: walked on emulator-5554 what was still unwalked: Insights `rail~` poster open (Enter on a history poster opens its item page), and Person credit open (Enter on a filmography credit opens the item, Back returns to the person page, native page showing again). Found and fixed the same day: Back to Person landed at the top, not where the credit was. The page now remembers the box that opened a title (`lastOpened`, module level) and sends it as the spec's `focus` once, so Back returns with that credit or poster focused and scrolled into view (walked). The Person "On this server" rail open is now walked too (Up from the credits reaches the rail, Enter opens the item, Back returns to that poster); the Insights Try again button is still unwalked (nothing forces a failed fetch on the emulator). Insights got the same treatment: the opener key is module level and cleared once the page has been set with it, so Back from a history poster returns to that poster (walked: Toy Story 5 in the August 2026 rail); a later update (reading more, incomplete) no longer scrolls back to it.
 
-## Next three steps (proposed, updated 3 Dec)
+## Next steps (updated 5 Dec)
 
-1. Finish the Watchlist as the TV template: loading skeleton, native empty / error panels with native Retry and key handling, native action handling (open, menu, Back, hand-off, focus return), menu-open and other screen widths; then decide default-on (owner: kept off for now).
-2. The 0.4 migration gate: call `UserDataImporter` on a native-only launch, readers and writes for the remaining MIGRATE stores, classify the 5 REVIEW keys, and run an upgrade test from a real WebView install.
-3. Repeat the Watchlist pattern on the next TV screens (History, Studio / Collection, Hub view-more, Person, Playlists), then Phase 1 wiring (sign-in, profile switch) and the remaining Phase 2 writes (server selection, settings route).
+1. Phone screens left: Downloads (in progress), Live TV, Watch Together lobby, tab bar / navigation, What's New and onboarding. Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
+2. Phase 7: the player surfaces around playback (pickers, subtitle search / sync, info panels, Live TV, Watch Together sync), then Phase 8, removing the WebView.
+3. The 0.4 migration gate: the upgrade test from a real used WebView install, the native reader for the poster size, flipping `NativeUserData.NATIVE_ONLY`; a PIN-protected profile switch test.
+4. Parked: title page 4c / 4d, Hub cards in Kotlin, TV Watchlist as the template for the other TV screens, default-on decisions for the experimental screens (the phone beta setting stays off by default).
 
 - 3 Dec 2026: `LibraryBrowse` Kotlin port of the library page route with unit tests; parity recording against a real library still to do, then `/item`.
 - 3 Dec 2026: library browse parity recorded from the emulator (`libpage`, `libletter`); Kotlin identical to JS. Note: `rec.sh` routes with `&` need `\&` (sed).
