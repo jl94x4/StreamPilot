@@ -6,6 +6,7 @@ type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; item
 
 type CapPlexClient = {
     playTitle: (options: { ratingKey: string; serverId?: string; offsetMs?: number; askResume?: boolean }) => Promise<{ started: boolean }>;
+    playLive: (options: { item: Record<string, unknown> }) => Promise<{ started: boolean }>;
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string; extras?: string }) => Promise<{ json: string }>;
@@ -381,6 +382,19 @@ export const launchTitleNatively = async (item: { ratingKey?: string; serverId?:
             offsetMs: opts.offsetMs != null && Number.isFinite(opts.offsetMs) ? Math.max(0, Math.floor(opts.offsetMs)) : undefined,
             askResume: opts.askResume,
         });
+        return answer?.started === true;
+    } catch {
+        return false;
+    }
+};
+
+/** Same flag as `launchTitleNatively`: tune a Live TV channel in Kotlin and open the native player on it (channel changes and the tuner stop stay native). False means "carry on with the page's tune". */
+export const launchLiveNatively = async (item: Record<string, unknown>): Promise<boolean> => {
+    if (!nativeLaunchEnabled()) return false;
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return false;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').playLive({ item });
         return answer?.started === true;
     } catch {
         return false;

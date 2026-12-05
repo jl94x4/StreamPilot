@@ -162,6 +162,8 @@ public class PlayerActivity extends AppCompatActivity {
     public static final String EXTRA_OPEN_PERSON = "openPerson";
     /** Set by PlayerLauncher: no page is listening for the close result, so this activity starts the next / previous title itself. */
     public static final String EXTRA_NATIVE_LAUNCH = "nativeLaunch";
+    /** Native Live TV launch: the tuned channel as JSON, so channel changes and the stop on close stay in Kotlin. */
+    public static final String EXTRA_LIVE_ITEM = "nativeLiveItem";
 
     private ExoPlayer player;
     private DefaultHttpDataSource.Factory httpFactory;
@@ -1081,6 +1083,7 @@ public class PlayerActivity extends AppCompatActivity {
             bindViews();
 
             Intent intent = getIntent();
+            nativeLiveItem = intent.getStringExtra(EXTRA_LIVE_ITEM);
             currentUrl = intent.getStringExtra(EXTRA_URL);
             String title = intent.getStringExtra(EXTRA_TITLE);
             titleText = title == null ? "" : title.trim();
@@ -7780,9 +7783,52 @@ public class PlayerActivity extends AppCompatActivity {
         } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7035" + " " + ignored.getClass().getSimpleName()); }
         // OSD stays hidden so the next Up/Down keeps changing channel.
         toast(getString(direction > 0 ? R.string.player_channel_up : R.string.player_channel_down));
+        if (nativeLiveItem != null) { nativeLiveZap(direction > 0 ? 1 : -1); return; }
         JSObject data = new JSObject();
         data.put("direction", direction > 0 ? 1 : -1);
         PlayerBridge.get().emit("liveChannel", data);
+    }
+
+
+    // ---- native Live TV (launched from Kotlin: no page to tune for us) ----
+    private String nativeLiveItem;
+    private int liveZapSteps;
+    private int liveZapGen;
+
+    /** Each tune starts a tuner and a transcode on the server, so a run of presses costs one: wait for the last, then tune. */
+    private void nativeLiveZap(int direction) {
+        liveZapSteps += direction;
+        final int gen = ++liveZapGen;
+        mainHandler.postDelayed(() -> {
+            if (gen != liveZapGen || finishing || nativeLiveItem == null) return;
+            final int steps = liveZapSteps;
+            liveZapSteps = 0;
+            final String current = nativeLiveItem;
+            final android.content.Context app = getApplicationContext();
+            SEEK_EXECUTOR.execute(() -> {
+                PlayerLauncher.Live live = null;
+                try { live = PlayerLauncher.liveStep(app, new JSONObject(current), steps); } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:liveZap " + ignored.getClass().getSimpleName()); }
+                final PlayerLauncher.Live result = live;
+                runOnUiThread(() -> {
+                    if (gen != liveZapGen || finishing || player == null) return;
+                    if (result == null) { toast("Could not change channel."); return; }
+                    nativeLiveItem = result.getItem().toString();
+                    applySessionJson(result.getSession().toString());
+                    applyUpdateSrc(result.getSrc(), result.getHeaders(), 0L);
+                });
+            });
+        }, 700);
+    }
+
+    /** The tuner is held until it is stopped: let go of it when the player closes. */
+    private void nativeLiveRelease() {
+        final String current = nativeLiveItem;
+        if (current == null) return;
+        nativeLiveItem = null;
+        final android.content.Context app = getApplicationContext();
+        SEEK_EXECUTOR.execute(() -> {
+            try { PlayerLauncher.liveStop(app, new JSONObject(current)); } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:liveRelease " + ignored.getClass().getSimpleName()); }
+        });
     }
 
     /** Music: ~25 s before the end, ask the page to line up the next song (once per song). */
@@ -7921,6 +7967,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void finishWithResult(boolean ended, boolean playNext, boolean playPrevious) {
         if (finishing) return;
         finishing = true;
+        nativeLiveRelease();
         cancelWhoIsOnScreen();
         mainHandler.removeCallbacks(tickRunnable);
         mainHandler.removeCallbacks(progressEmitRunnable);
@@ -8111,6 +8158,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        nativeLiveRelease();
         unregisterPipReceiver();
         PlayerBridge.get().detachActivity(this);
         if (faceEngine != null) faceEngine.shutdown();

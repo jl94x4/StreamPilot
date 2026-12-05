@@ -7,6 +7,7 @@ import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.PlayerMemory
 import com.servermanagerportal.mediaplayer.data.PlayerSessionPayload
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLDecoder
@@ -312,6 +313,93 @@ object PlayerLauncher {
             putExtra(PlayerActivity.EXTRA_SHOW_CLOCK, settings.optBoolean("showClock", true))
             putExtra(PlayerActivity.EXTRA_NATIVE_LAUNCH, true)
         }
+
+    // ---- Live TV ----
+
+    /** What a tuned channel needs to start playing. */
+    class Live(val src: String, val headers: String, val session: JSONObject, val item: JSONObject)
+
+    /** The channel `steps` away from the one [item] is on (wrapping round), as a tunable live item; null when there is no channel list. Mirrors the page's `liveChannelStepItem`. */
+    fun stepChannel(sources: JSONArray?, item: JSONObject, steps: Int): JSONObject? {
+        val list = (0 until (sources?.length() ?: 0)).mapNotNull { sources?.optJSONObject(it) }
+        val dvrId = item.optString("liveDvrId", "").trim()
+        val serverId = item.optString("serverId", "")
+        val source = list.firstOrNull { dvrId.isNotEmpty() && it.optString("id") == dvrId }
+            ?: list.firstOrNull { serverId.isEmpty() || it.optString("serverId") == serverId } ?: return null
+        val channels = (0 until (source.optJSONArray("channels")?.length() ?: 0)).mapNotNull { source.optJSONArray("channels")?.optJSONObject(it) }
+        if (channels.isEmpty()) return null
+        val ids = listOf(item.optString("liveChannelId", ""), item.optString("liveChannelNumber", "")).map { it.trim() }.filter { it.isNotEmpty() }
+        val index = channels.indexOfFirst { ids.contains(it.optString("id")) || ids.contains(it.optString("number")) }
+        val from = if (index >= 0) index else 0
+        val channel = channels[((from + steps) % channels.size + channels.size) % channels.size]
+        val label = listOf(channel.optString("number", ""), channel.optString("title", "").ifEmpty { channel.optString("callSign", "") }).filter { it.isNotEmpty() }.joinToString(" ")
+        val dvr = channel.optString("dvrId", "").ifEmpty { source.optString("id", "") }
+        return JSONObject(item.toString())
+            .put("ratingKey", "live:$dvr:${channel.optString("id")}").put("title", label.ifEmpty { "Live TV" })
+            .put("type", "liveAiring").put("serverId", channel.optString("serverId", "").ifEmpty { source.optString("serverId", "").ifEmpty { serverId } })
+            .put("liveDvrId", dvr).put("liveChannelId", channel.optString("id")).put("liveChannelNumber", channel.optString("number"))
+            .put("liveChannelTitle", channel.optString("title"))
+            .put("liveStartsAt", JSONObject.NULL).put("liveEndsAt", JSONObject.NULL).put("durationMs", JSONObject.NULL)
+            .apply { channel.optString("thumb", "").takeIf { it.isNotEmpty() && it != "null" }?.let { put("thumb", it) } }
+    }
+
+    /** The body `livetv/tune` takes for a live item. */
+    fun tuneBody(item: JSONObject): JSONObject = JSONObject()
+        .put("serverId", item.optString("serverId", "")).put("dvrId", item.optString("liveDvrId", ""))
+        .put("channelId", item.optString("liveChannelId", "").ifEmpty { item.optString("liveChannelNumber", "") })
+        .put("channelNumber", item.optString("liveChannelNumber", "")).put("title", item.optString("title", "")).put("item", item)
+
+    /** Frees the tuner an earlier channel holds (a single-tuner DVR refuses a second channel). */
+    @JvmStatic
+    fun liveStop(context: Context, item: JSONObject) {
+        val session = item.optString("liveSessionId", "")
+        if (session.isEmpty()) return
+        try {
+            playerRoutes(context).handle("/api/media-player/livetv/stop", "POST", "", JSONObject().put("sessionId", session).put("serverId", item.optString("serverId", "")).put("ratingKey", item.optString("ratingKey", "")).put("live", true), setOf("all"))
+        } catch (_: Exception) { }
+    }
+
+    /** Tunes [item] (stopping [previous] first) and builds what the player needs; blocking, null when it could not tune. */
+    @JvmStatic
+    fun liveStart(context: Context, item: JSONObject, previous: JSONObject?): Live? {
+        val routes = playerRoutes(context)
+        val settings = NativeSettings(CapacitorPrefs(context)).player()
+        var target = JSONObject(item.toString())
+        if (target.optString("liveDvrId", "").isEmpty() || (target.optString("liveChannelId", "").isEmpty() && target.optString("liveChannelNumber", "").isEmpty())) {
+            // Only a programme card: find its channel on the DVR (the page's lookup).
+            val sources = routes.handle("/api/media-player/livetv/sources", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("sources")
+            target = stepChannel(sources, target, 0) ?: return null
+        }
+        if (previous != null) liveStop(context, previous)
+        val play = routes.handle("/api/media-player/livetv/tune", "POST", "", tuneBody(target), setOf("all")) ?: return null
+        val src = play.optString("src", "")
+        if (src.isEmpty()) return null
+        val clientId = CapacitorPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
+        val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(
+            autoplayNext = false, live = true, liveDebug = play.optString("liveDebug", ""),
+            timeline = timeline(src, play.optString("sessionId", ""), clientId)))
+        return Live(src, headers(src, clientId).toString(), session, play.optJSONObject("item") ?: target)
+    }
+
+    /** A channel change from inside the player: [steps] away from [current] (0 = the same channel again). */
+    @JvmStatic
+    fun liveStep(context: Context, current: JSONObject, steps: Int): Live? {
+        val next = if (steps == 0) current else {
+            val sources = playerRoutes(context).handle("/api/media-player/livetv/sources", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("sources")
+            stepChannel(sources, current, steps)
+        }
+        return liveStart(context, next ?: current, current)
+    }
+
+    /** The launch intent for a live channel or programme card. */
+    @JvmStatic
+    fun liveIntent(context: Context, item: JSONObject): Intent? {
+        val live = liveStart(context, item, null) ?: return null
+        val settings = NativeSettings(CapacitorPrefs(context)).player()
+        return makeIntent(context, live.src, live.item.optString("title", ""), 0L, live.headers, live.session, settings).apply {
+            putExtra(PlayerActivity.EXTRA_LIVE_ITEM, live.item.toString())
+        }
+    }
 
     /** Starts the next or previous title when a native launch closes into one. Builds on a worker; a title that cannot be started leaves the app showing. */
     @JvmStatic

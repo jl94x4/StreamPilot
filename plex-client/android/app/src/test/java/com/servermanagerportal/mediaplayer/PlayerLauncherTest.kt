@@ -77,4 +77,37 @@ class PlayerLauncherTest {
         assertEquals(null, PlayerLauncher.offlinePlay(null, "file:///a", 0))
         assertEquals(null, PlayerLauncher.offlinePlay(row, "", 0))
     }
+
+    private val sources = org.json.JSONArray("""[{"id":"7","serverId":"s1","channels":[
+        {"id":"a","number":"1","title":"One","dvrId":"7","serverId":"s1"},
+        {"id":"b","number":"2","title":"Two","dvrId":"7","serverId":"s1","thumb":"http://x/t"},
+        {"id":"c","number":"3","title":"Three","dvrId":"7","serverId":"s1"}]}]""")
+
+    @Test fun stepChannelMovesAndWraps() {
+        val on2 = org.json.JSONObject("""{"liveDvrId":"7","liveChannelId":"b","serverId":"s1","title":"x"}""")
+        assertEquals("c", PlayerLauncher.stepChannel(sources, on2, 1)!!.getString("liveChannelId"))
+        assertEquals("a", PlayerLauncher.stepChannel(sources, on2, -1)!!.getString("liveChannelId"))
+        val on3 = org.json.JSONObject("""{"liveDvrId":"7","liveChannelNumber":"3","serverId":"s1"}""")
+        assertEquals("a", PlayerLauncher.stepChannel(sources, on3, 1)!!.getString("liveChannelId"))
+        val up = PlayerLauncher.stepChannel(sources, on3, -1)!!
+        assertEquals("live:7:b", up.getString("ratingKey"))
+        assertEquals("2 Two", up.getString("title"))
+        assertEquals("http://x/t", up.getString("thumb"))
+        assertEquals("liveAiring", up.getString("type"))
+        assertEquals(null, PlayerLauncher.stepChannel(org.json.JSONArray(), on2, 1))
+    }
+
+    @Test fun stepChannelFromAnUnknownChannelStartsAtTheFirst() {
+        val none = org.json.JSONObject("""{"liveDvrId":"7","liveChannelId":"zzz","serverId":"s1"}""")
+        assertEquals("a", PlayerLauncher.stepChannel(sources, none, 0)!!.getString("liveChannelId"))
+        assertEquals("b", PlayerLauncher.stepChannel(sources, none, 1)!!.getString("liveChannelId"))
+    }
+
+    @Test fun tuneBodyUsesTheChannelIdOrNumber() {
+        val b = PlayerLauncher.tuneBody(org.json.JSONObject("""{"serverId":"s1","liveDvrId":"7","liveChannelNumber":"3","title":"T"}"""))
+        assertEquals("3", b.getString("channelId"))
+        assertEquals("7", b.getString("dvrId"))
+        assertEquals("s1", b.getString("serverId"))
+        assertEquals("b", PlayerLauncher.tuneBody(org.json.JSONObject("""{"liveDvrId":"7","liveChannelId":"b","liveChannelNumber":"2"}""")).getString("channelId"))
+    }
 }

@@ -14,7 +14,7 @@ import { MediaPlayerPlaylists } from './MediaPlayerPlaylists';
 import { MediaPlayerInsights } from './MediaPlayerInsights';
 import { getMediaDownloadLocalUrl, isMediaDownloadsSupported } from '../plex-client/mediaDownloads';
 import { isPhoneUi } from '../plex-client/config';
-import { launchTitleNatively } from '../plex-client/nativePlexClient';
+import { launchLiveNatively, launchTitleNatively } from '../plex-client/nativePlexClient';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
 import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
 import { MediaPlayerPlaylist } from './MediaPlayerPlaylist';
@@ -1422,6 +1422,8 @@ export const MediaPlayerDashboard: React.FC = () => {
             return;
         }
         if (target?.type === 'liveAiring' || (target?.liveChannelId && target?.liveDvrId)) {
+            // Experimental (localStorage smpNativeLaunch): tuned and played from Kotlin.
+            if (!nextOpts.watchTogether && await launchLiveNatively(target as unknown as Record<string, unknown>)) return;
             await startPlayback(target, { ...nextOpts, skipResume: true, offsetMs: 0 });
             return;
         }

@@ -354,6 +354,27 @@ class PlexClientPlugin : Plugin() {
             }
         }.start()
     }
+
+    /** Tunes a Live TV channel (or the channel of a programme card) and opens the native player on it. Experimental, with `playTitle`. */
+    @PluginMethod
+    fun playLive(call: PluginCall) {
+        val item = call.getObject("item")
+        if (item == null) { call.reject("item is required"); return }
+        Thread {
+            try {
+                val intent = PlayerLauncher.liveIntent(context, org.json.JSONObject(item.toString()))
+                if (intent == null) { call.reject("This channel cannot be tuned natively"); return@Thread }
+                activity.runOnUiThread {
+                    PlayerBridge.get().setPlayerForeground(true)
+                    activity.startActivity(intent)
+                    activity.overridePendingTransition(0, 0)
+                    call.resolve(JSObject().put("started", true))
+                }
+            } catch (e: Exception) {
+                call.reject(e.message ?: "tune failed")
+            }
+        }.start()
+    }
 }
 
 /** The resume and version questions as plain Android dialogs (the page's styled sheets come with the native Play buttons). */
