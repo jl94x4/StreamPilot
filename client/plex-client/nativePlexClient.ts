@@ -369,6 +369,11 @@ export const nativeLaunchEnabled = () => {
     try { return localStorage.getItem('smpNativeLaunch') === '1'; } catch { return false; }
 };
 
+/** localStorage `smpNativeLaunchForce` = '1': also take over on phone builds that support downloads (no downloaded-copy check yet; for testing). */
+export const nativeLaunchForced = () => {
+    try { return localStorage.getItem('smpNativeLaunchForce') === '1'; } catch { return false; }
+};
+
 export const launchTitleNatively = async (item: { ratingKey?: string; serverId?: string | null }, opts: { offsetMs?: number; askResume: boolean }): Promise<boolean> => {
     if (!nativeLaunchEnabled() || !item.ratingKey) return false;
     try {
