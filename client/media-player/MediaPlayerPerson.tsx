@@ -320,7 +320,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             railCount: items.length ? t('person.creditCount', { count: items.length }) : '',
             // coming back from a title opened off this page: the same box focused and scrolled into view
             focusKey: lastOpened && lastOpened.title === title ? lastOpened.key : '',
-            rail: items.map((row) => ({ key: row.ratingKey, img: nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 })) })),
+            rail: items.map((row) => ({ key: row.ratingKey, title: row.title || '', sub: row.year ? String(row.year) : '', img: nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 })) })),
         };
         void loadKotlinPersonPage({ name: title, profile, items, filmography, strings, locale, bioExpanded, menuOpen: false, extras }).then((json) => {
             if (cancelled || !json) return;

@@ -241,6 +241,22 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
                 cards.put(JSONObject().put("type", "box").put("key", "rail~" + c.optString("key")).put("radius", 6.0).put("children", arr(
                     JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", if (phone) 59.0 else 95.0).put("ih", if (phone) 88.5 else 142.5).put("radius", 4.0))))
             }
+            if (phone) {
+                // Phone: a three-column grid with the title and year under each poster.
+                val cw = (extras.optDouble("vw", 195.0) - 16.0 - 12.0) / 3.0
+                val cells = (0 until rail.length()).map { rail.getJSONObject(it) }
+                cells.chunked(3).forEachIndexed { ri, line ->
+                    val kids = JSONArray()
+                    line.forEach { c ->
+                        val cap = arrayListOf(JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", cw).put("ih", cw * 1.5).put("radius", 4.0),
+                            text(c.optString("title"), 7.0, 700, "#FFFFFFFF", 9.0, top = 3.0, maxLines = 2))
+                        c.optString("sub").takeIf { it.isNotEmpty() }?.let { cap.add(text(it, 6.2, 400, "#80FFFFFF", 8.0, top = 1.0, maxLines = 1)) }
+                        kids.put(JSONObject().put("type", "box").put("key", "rail~" + c.optString("key")).put("radius", 6.0).put("children", arr(*cap.toTypedArray())))
+                    }
+                    for (k in line.size until 3) kids.put(JSONObject().put("type", "spacer").put("h", 1.0))
+                    blocks.put(JSONObject().put("type", "row").put("cols", 3).put("fixed", true).put("gap", 6.0).put("top", if (ri == 0) 10.0 else 8.0).put("children", kids))
+                }
+            } else
             blocks.put(JSONObject().put("type", "hscroll").put("colW", if (phone) 59.0 else 95.0).put("gap", if (phone) 6.0 else 10.5).put("top", 10.0).put("children", cards))
         }
 

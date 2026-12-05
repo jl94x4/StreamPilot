@@ -144,7 +144,7 @@ Native settings store with the same keys and defaults, watch memory, spoiler rul
 | Title page (movie, show, season, episode) | `MediaPlayerDetails` 5.3k | ✔ drawn, built from item data, web page inert | fetch item data natively; gaps: related placeholders, poster mode, header service marks, RT icons |
 | Item menus (More, rate, resume, versions, confirm) | `PlayerItemMenu` 2k | ✔ main sheets; sub-views web | Add to playlist / collection, Manage, file info, audio / subtitle pickers, More details |
 | Settings | `MediaPlayerSettings` 3.1k | ✔ all 8 tabs draw natively (scan-drawn off the web page; Logs included, checked 5 Dec) | settings drawn from the native store instead of scanning the page |
-| Person | `MediaPlayerPerson` | ✔ page container with touch, behind the "Native phone screens" setting (5 Dec) | On this server as a grid with captions, shorter credit rows |
+| Person | `MediaPlayerPerson` | ✔ page container with touch, behind the "Native phone screens" setting (5 Dec) | shorter credit rows (the on-this-server grid with captions is done, 5 Dec) |
 | Studio, Collection, Playlists, Hub "view more" | about 0.7k | ✔ native phone grid via `usePhoneNativeList`, same setting (4 Dec) | Kotlin cards instead of the page copy |
 | Watchlist | `MediaPlayerWatchlist` | ✔ native phone grid, same setting (4 Dec) | |
 | History (the route is Insights in the app) | `MediaPlayerInsights` | see Insights; the grouped History grid (`MediaPlayerHistory`) is portal-web only | |
@@ -379,7 +379,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 ## Next steps (updated 5 Dec)
 
-1. Phone screens left: native Watch Together invite-code entry is done; remaining phone work is the gaps below. Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
+1. Phone screens left: native Watch Together invite-code entry is done; remaining phone work is the gaps below. Then close the phone gaps: native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
 2. Phase 7: the player surfaces around playback (pickers, subtitle search / sync, info panels, Live TV, Watch Together sync), then Phase 8, removing the WebView.
 3. The 0.4 migration gate: the upgrade test from a real used WebView install, the native reader for the poster size, flipping `NativeUserData.NATIVE_ONLY`; a PIN-protected profile switch test.
 4. Parked: title page 4c / 4d, Hub cards in Kotlin, TV Watchlist as the template for the other TV screens, default-on decisions for the experimental screens (the phone beta setting stays off by default).
@@ -462,3 +462,5 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - 5 Dec 2026: Phone first-run setup ("Make Home yours") drawn on the shared page container behind the phone beta setting. `FirstRunScreen.kt` builds the page (headline, count, Continue, Heart all / Clear all, server chips, library cards with hearts); `FirstRunSetup.tsx` keeps the state and the saving, and native taps (`fr-continue`, `fr-all`, `fr-server~id`, `fr-lib~i`) call the same handlers as the web buttons. Unit test `FirstRunScreenTest`. Checked on the Pixel 9 Pro XL emulator with fake data: hearts and Heart all toggle. Limits: no poster-wall background or brand mark, hearts are emoji glyphs, and Continue (writes `homeLibraries`, clears the pending flag) and the server toggle (saves the server list) were not tapped so nothing touched the Plex server list.
 
 - 5 Dec 2026: Phone Watch Together join form is native too. `WatchTogetherScreen.kt` draws the invite-code field and Join button when the lobby is in join mode (keys `wt-code`, `wt-join`); tapping the field opens a native text prompt (`NativePhoneDialog.prompt`, letters/digits/dash only, upper-cased, 44 max, keyboard Done confirms) and the result goes back through the lobby's own `setJoinCode`, so the web join logic is unchanged. Checked on the emulator with fake data: the prompt uppercases typing and returns it. Not tested: a real join against a room (would touch the Watch Together service).
+
+- 5 Dec 2026: Phone Person "On this server" is now a three-column grid with the title (two lines) and year under each poster instead of an uncaptioned side-scrolling rail; `PersonScreen.kt` (phone branch) and `MediaPlayerPerson.tsx` (rail rows carry `title`, `sub`). The TV keeps the rail. Unit test added; checked on the emulator with a real person page (three posters with captions, taps still use the `rail~` keys). Phone gaps left: native Back on Insights, native Insights detail sheet, native Library filter / sort sheet.

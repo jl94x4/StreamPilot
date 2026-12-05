@@ -90,4 +90,13 @@ class PersonScreenTest {
         assertTrue(page.toString().contains("person-bio-more"))
         assertEquals(61.0, page.getDouble("padL"), 0.0)
     }
+
+    @Test fun phoneRailIsACaptionedThreeColumnGrid() {
+        val rail = org.json.JSONArray()
+        for (n in 1..4) rail.put(org.json.JSONObject().put("key", "k$n").put("img", "u$n").put("title", "Title $n").put("sub", "202$n"))
+        val extras = org.json.JSONObject().put("phone", true).put("vw", 195).put("rail", rail).put("railTitle", "On this server")
+        val page = PersonScreen().page("Name", null, emptyList(), emptyList(), emptyMap(), "en", false, false, extras).toString()
+        assertTrue(page.contains("Title 4") && page.contains("2024") && page.contains("rail~k4"))
+        assertTrue(!page.contains("\"hscroll\""))
+    }
 }
