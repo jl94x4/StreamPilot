@@ -184,12 +184,26 @@ class InsightDetails(private val strings: Map<String, String>, private val local
             .apply { if (maxLines > 0) put("maxLines", maxLines); if (align.isNotEmpty()) put("align", align); if (spacing != 0.0) put("spacing", spacing) }
     private fun arr(vararg o: JSONObject) = JSONArray().also { a -> o.forEach { a.put(it) } }
 
-    fun page(detail: Detail, accent: String): JSONObject {
+    /** `extras` ({phone, vw, backLabel}) switches to the phone page: no centred panel, a Back box (`detail-back`), two tiles a row, the sub line under the label. */
+    fun page(detail: Detail, accent: String, extras: JSONObject = JSONObject()): JSONObject {
+        val phone = extras.optBoolean("phone", false)
         val muted = "#A6FFFFFF"
         val blocks = JSONArray()
-        blocks.put(text(detail.title, 13.5, 900, "#FFFFFFFF", 17.0, maxLines = 1))
-        if (detail.lead.isNotEmpty()) blocks.put(text(detail.lead, 7.9, 400, muted, 11.0, top = 2.25, maxLines = 2))
-        if (detail.stats.isNotEmpty()) {
+        if (phone) blocks.put(JSONObject().put("type", "box").put("key", "detail-back").put("hug", true).put("pad", 4.0).put("radius", 6.0).put("top", 0.0)
+            .put("children", arr(text("←   " + extras.optString("backLabel", "Back"), 8.9, 700, "#B3FFFFFF", 11.0))))
+        blocks.put(text(detail.title, 13.5, 900, "#FFFFFFFF", 17.0, maxLines = if (phone) 2 else 1))
+        if (detail.lead.isNotEmpty()) blocks.put(text(detail.lead, 7.9, 400, muted, 11.0, top = 2.25, maxLines = if (phone) 4 else 2))
+        if (detail.stats.isNotEmpty() && phone) {
+            detail.stats.chunked(2).forEachIndexed { i, line ->
+                val kids = JSONArray()
+                line.forEach { (label, value) ->
+                    kids.put(JSONObject().put("type", "box").put("pad", 8.0).put("radius", 6.0).put("fill", "#0AFFFFFF").put("border", 0.5).put("borderColor", "#1AFFFFFF").put("children",
+                        arr(text(value, 13.5, 900, "#FFFFFFFF", 16.0, maxLines = 1), text(label, 6.75, 700, muted, 9.0, top = 1.5, maxLines = 1))))
+                }
+                if (line.size == 1) kids.put(JSONObject().put("type", "spacer").put("h", 1.0))
+                blocks.put(JSONObject().put("type", "row").put("cols", 2).put("fixed", true).put("gap", 6.0).put("top", if (i == 0) 9.0 else 6.0).put("children", kids))
+            }
+        } else if (detail.stats.isNotEmpty()) {
             // hugging tiles like the web sheet: a fixed width each, then the rest of the row empty
             val widths = JSONArray().also { w -> detail.stats.forEach { _ -> w.put(84.0) }; w.put(0.0) }
             blocks.put(JSONObject().put("type", "row").put("widths", widths).put("gap", 6.0).put("top", 9.0).put("children", JSONArray().also { a ->
@@ -209,9 +223,12 @@ class InsightDetails(private val strings: Map<String, String>, private val local
             }
             val hasSub = s.rows.any { it.sub.isNotEmpty() }
             s.rows.forEachIndexed { ri, r ->
-                val widths = JSONArray().put(0.0); if (hasSub) widths.put(70.0); widths.put(60.0)
-                val kids = JSONArray().put(text(r.label, 9.0, 700, "#FFFFFFFF", 12.0, maxLines = 1))
-                if (hasSub) kids.put(text(r.sub, 7.5, 400, muted, 12.0, maxLines = 1))
+                val widths = JSONArray().put(0.0); if (hasSub && !phone) widths.put(70.0); widths.put(if (phone) 52.0 else 60.0)
+                val kids = JSONArray()
+                if (phone) kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", arr(text(r.label, 9.0, 700, "#FFFFFFFF", 12.0, maxLines = 1)).also { a ->
+                    if (r.sub.isNotEmpty()) a.put(text(r.sub, 7.2, 400, muted, 9.5, top = 0.5, maxLines = 1)) }))
+                else kids.put(text(r.label, 9.0, 700, "#FFFFFFFF", 12.0, maxLines = 1))
+                if (hasSub && !phone) kids.put(text(r.sub, 7.5, 400, muted, 12.0, maxLines = 1))
                 kids.put(text(r.value, 9.0, 400, "#E6FFFFFF", 12.0, maxLines = 1, align = "end"))
                 val key = if (r.item != null) "row~$si~${r.id}" else "info~$si~$ri"
                 blocks.put(JSONObject().put("type", "box").put("key", key).put("pad", 8.5).put("radius", 5.0).put("top", if (ri == 0 && s.columns == null) 2.5 else 0.0).put("children", arr(
@@ -219,6 +236,8 @@ class InsightDetails(private val strings: Map<String, String>, private val local
             }
         }
         // the web sheet is a centred dialog (about 1150px wide on the TV): one rounded panel holds everything
+        if (phone) return JSONObject().put("vw", extras.optDouble("vw", 195.0)).put("padL", 8.0).put("padT", 0.5).put("padR", 8.0).put("bottomPad", 60.0).put("gap", 0)
+            .put("accent", rgba(accent)).put("blocks", blocks).put("reset", true)
         val panel = JSONObject().put("type", "box").put("pad", 14.0).put("radius", 12.0).put("fill", "#FF0B1018").put("border", 0.5).put("borderColor", "#1AFFFFFF")
             .put("children", blocks)
         return JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", 192.5).put("padT", 28.0).put("padR", 192.5).put("bottomPad", 40.0).put("gap", 0)

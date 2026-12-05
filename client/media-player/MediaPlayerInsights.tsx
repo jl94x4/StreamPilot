@@ -410,7 +410,6 @@ const InsightsPage: React.FC<Props> = (props) => {
     const [nativeShown, setNativeShown] = useState(false);
     useEffect(() => {
         if (!nativeAny) return undefined;
-        if (phonePage && detailKind) { void nativePageHide(); setNativeShown(false); return undefined; }
         let cancelled = false;
         const img = (row: PlayerItem) => nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 }));
         const detailNames = ['insightsHours', 'insightsTitles', 'insightsEpisodes', 'insightsMovies', 'insightsShowsFinished', 'insightsRewatches', 'insightsGenres', 'insightsDecades',
@@ -443,8 +442,8 @@ const InsightsPage: React.FC<Props> = (props) => {
             ...(phonePage ? { phone: true, vw: window.innerWidth / 2, backLabel: t('mediaPlayerPage.back') } : {}),
             ...(error && !loading ? { state: 'failed', message: error, retry: t('common.retry') } : loading ? { state: 'loading' } : {}),
         };
-        const load = detailKind && !loading && !error && !phonePage
-            ? loadKotlinInsightDetail({ items: trimmed, strings, locale, kind: detailKind, accent: String(extras.accent) })
+        const load = detailKind && !loading && !error
+            ? loadKotlinInsightDetail({ items: trimmed, strings, locale, kind: detailKind, accent: String(extras.accent), extras: phonePage ? { phone: true, vw: window.innerWidth / 2, backLabel: t('mediaPlayerPage.back') } : undefined })
             : loadKotlinInsightsPage({ items: trimmed, strings, locale, extras });
         void load.then((json) => {
             if (cancelled || !json) return;
@@ -480,6 +479,7 @@ const InsightsPage: React.FC<Props> = (props) => {
             const key = mineKey(data);
             if (!key) return;
             if (key === 'insights-back') { onBack(); return; }
+            if (key === 'detail-back') { setDetailKind(null); return; }
             if (key === 'retry') { setAttempt((n) => n + 1); return; }
             if (key.startsWith('tile~') || key.startsWith('card~')) { lastOpenedKey = key; setDetailKind(key.slice(5) as DetailKind); return; }
             if (key.startsWith('fact~')) { lastOpenedKey = key; setDetailKind(`fact:${key.slice(5)}` as DetailKind); return; }
@@ -832,7 +832,7 @@ const InsightsPage: React.FC<Props> = (props) => {
                 </section>
             ))}
             {detailKind && nativePage ? <div data-tv-item-menu="1" aria-hidden="true" style={{ display: 'none' }} /> : null}
-            {detail && !nativePage ? <InsightDetailSheet detail={detail} onClose={closeDetail} onOpenItem={onOpenItem} /> : null}
+            {detail && !nativePage && !(phonePage && nativeShown) ? <InsightDetailSheet detail={detail} onClose={closeDetail} onOpenItem={onOpenItem} /> : null}
         </div>
     );
 };

@@ -71,4 +71,10 @@ class InsightDetailsTest {
         val w = d.page(d.build("when", ins), "247 198 0").toString()
         assertTrue(w.contains("\"key\":\"cols~0\"") && w.contains("\"key\":\"info~1~0\""))
     }
+
+    @Test fun phonePageHasABackBoxAndNoCentredPanel() {
+        val page = d.page(d.build("hours", ins), "247 198 0", org.json.JSONObject().put("phone", true).put("vw", 195))
+        assertTrue(page.toString().contains("detail-back"))
+        assertTrue(page.getDouble("padL") == 8.0 && page.getDouble("vw") == 195.0)
+    }
 }

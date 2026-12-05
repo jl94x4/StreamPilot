@@ -157,7 +157,7 @@ class PlexClientPlugin : Plugin() {
             val locale = call.getString("locale") ?: "en"
             val ins = com.servermanagerportal.mediaplayer.data.WatchInsights.build(items, locale = locale)
             val d = com.servermanagerportal.mediaplayer.data.InsightDetails(map, locale)
-            call.resolve(JSObject().put("json", d.page(d.build(call.getString("kind") ?: "", ins), call.getString("accent") ?: "247 198 0").toString()))
+            call.resolve(JSObject().put("json", d.page(d.build(call.getString("kind") ?: "", ins), call.getString("accent") ?: "247 198 0", org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "insightDetail failed")
         }
