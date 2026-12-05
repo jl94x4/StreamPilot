@@ -2,6 +2,8 @@
 type MenuPlugin = {
     show: (opts: { spec: string }) => Promise<void>;
     hide: () => Promise<void>;
+    showBar: (opts: { spec: string }) => Promise<void>;
+    hideBar: () => Promise<void>;
     addListener: (event: 'action', cb: (data: { id?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
 };
 
@@ -55,4 +57,24 @@ export const onNativePhoneMenuAction = (cb: (id: string) => void): (() => void) 
         removed = true;
         if (handle) void handle.remove();
     };
+};
+
+export const nativePhoneBarShow = async (specJson: string): Promise<boolean> => {
+    const { plugin } = await load();
+    if (!plugin) return false;
+    try {
+        await plugin.showBar({ spec: specJson });
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const nativePhoneBarHide = async (): Promise<void> => {
+    const { plugin } = await load();
+    try {
+        await plugin?.hideBar();
+    } catch {
+        /* plugin gone */
+    }
 };

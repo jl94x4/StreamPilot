@@ -56,12 +56,97 @@ public class NativePhoneMenuPlugin extends Plugin {
                 boolean wasHidden = view.getVisibility() != View.VISIBLE;
                 view.bind(new JSONObject(json));
                 view.setVisibility(View.VISIBLE);
+                view.bringToFront();
                 if (wasHidden) view.open();
                 call.resolve();
             } catch (Throwable t) {
                 call.reject(String.valueOf(t));
             }
         });
+    }
+
+    private FrameLayout bar;
+
+    /**
+     * The phone top bar (a fixed strip with the menu button): the page sends the strip, the button and the icon as measured from its own
+     * copy (px), and a tap on the button comes back as `action` `bar:menu`.
+     */
+    @PluginMethod
+    public void showBar(PluginCall call) {
+        final String json = call.getString("spec", "");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("no activity");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                JSONObject spec = new JSONObject(json);
+                android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+                ViewGroup parent = web != null && web.getParent() instanceof ViewGroup ? (ViewGroup) web.getParent() : activity.findViewById(android.R.id.content);
+                if (bar != null && bar.getParent() != parent) {
+                    if (bar.getParent() instanceof ViewGroup) ((ViewGroup) bar.getParent()).removeView(bar);
+                    bar = null;
+                }
+                if (bar == null) {
+                    bar = new FrameLayout(activity);
+                    parent.addView(bar, new ViewGroup.MarginLayoutParams(1, 1));
+                }
+                bar.removeAllViews();
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) bar.getLayoutParams();
+                lp.width = Math.round((float) spec.optDouble("w"));
+                lp.height = Math.round((float) spec.optDouble("h"));
+                lp.leftMargin = Math.round((float) spec.optDouble("x"));
+                lp.topMargin = Math.round((float) spec.optDouble("y"));
+                bar.setLayoutParams(lp);
+                GradientDrawable bg = new GradientDrawable();
+                bg.setColor(spec.optInt("bg", 0xFF0B1018));
+                bar.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {bg}));
+                int bd = spec.optInt("bd", 0);
+                if (bd != 0) {
+                    View line = new View(activity);
+                    line.setBackgroundColor(bd);
+                    bar.addView(line, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Math.round((float) spec.optDouble("bw", 1))), Gravity.BOTTOM));
+                }
+                JSONObject b = spec.optJSONObject("btn");
+                if (b != null) {
+                    FrameLayout button = new FrameLayout(activity);
+                    GradientDrawable bb = new GradientDrawable();
+                    bb.setColor(b.optInt("bg", 0x14FFFFFF));
+                    bb.setCornerRadius((float) b.optDouble("r", 0));
+                    if (b.optInt("bd", 0) != 0) bb.setStroke(Math.max(1, Math.round((float) b.optDouble("bw", 1))), b.optInt("bd"));
+                    button.setBackground(bb);
+                    button.setOnClickListener(v -> emit("bar:menu"));
+                    JSONObject ic = b.optJSONObject("icon");
+                    if (ic != null) {
+                        float vb = (float) ic.optDouble("vb", 24);
+                        NativePathIcon icon = new NativePathIcon(activity, vb, vb);
+                        JSONArray ds = ic.optJSONArray("d");
+                        for (int i = 0; ds != null && i < ds.length(); i++) icon.path(ds.getString(i), 0, ic.optInt("c", 0xFFFFFFFF), (float) ic.optDouble("sw", 2));
+                        int is = Math.round((float) ic.optDouble("s", 0));
+                        button.addView(icon, new FrameLayout.LayoutParams(is, is, Gravity.CENTER));
+                    }
+                    FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Math.round((float) b.optDouble("w")), Math.round((float) b.optDouble("h")), Gravity.TOP | Gravity.START);
+                    bl.leftMargin = Math.round((float) b.optDouble("x"));
+                    bl.topMargin = Math.round((float) b.optDouble("y"));
+                    bar.addView(button, bl);
+                }
+                bar.setVisibility(View.VISIBLE);
+                if (view != null && view.getVisibility() == View.VISIBLE) view.bringToFront();
+                call.resolve();
+            } catch (Throwable t) {
+                call.reject(String.valueOf(t));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void hideBar(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null) activity.runOnUiThread(() -> {
+            if (bar != null) bar.setVisibility(View.GONE);
+        });
+        call.resolve();
     }
 
     @PluginMethod

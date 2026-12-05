@@ -40,7 +40,7 @@ import { PLAYER_TV_NAV_EVENT } from './paths';
 import { PlayerLibraryManager } from './PlayerLibraryManager';
 import { argb, NativeChromeBridge, svgPaths } from './NativeChromeBridge';
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
-import { nativePhoneMenuHide, nativePhoneMenuShow, onNativePhoneMenuAction } from '../plex-client/nativePhoneMenu';
+import { nativePhoneBarHide, nativePhoneBarShow, nativePhoneMenuHide, nativePhoneMenuShow, onNativePhoneMenuAction } from '../plex-client/nativePhoneMenu';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
 import { isNativeHomeSupported } from '../plex-client/nativeHome';
 import { TvButton } from '../shared/TvButton';
@@ -397,9 +397,54 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
         }, 0);
         return () => window.clearTimeout(timer);
     }, [phoneMenu, mobileOpen, activeDownloads, libraries, page, profile]);
+    // The top bar itself (the strip and its menu button) is drawn by the same overlay, measured from the web copy (kept in place, hidden).
+    const [barShown, setBarShown] = useState(false);
+    const showBar = phoneMenu && page !== 'other';
+    useEffect(() => {
+        if (!showBar) {
+            void nativePhoneBarHide();
+            setBarShown(false);
+            return undefined;
+        }
+        let cancelled = false;
+        const scan = () => {
+            const bar = document.querySelector<HTMLElement>('.player-phone-topbar');
+            const btn = bar?.querySelector<HTMLElement>('.player-phone-nav-toggle');
+            if (!bar || !btn || cancelled) return;
+            const dpr = window.devicePixelRatio || 1;
+            const bs = getComputedStyle(bar);
+            const ns = getComputedStyle(btn);
+            const br = bar.getBoundingClientRect();
+            const nr = btn.getBoundingClientRect();
+            const svg = btn.querySelector<SVGElement>('svg');
+            const sr = svg?.getBoundingClientRect();
+            const px = (v: number) => Math.round(v * dpr * 100) / 100;
+            const spec = {
+                x: px(br.left), y: px(br.top), w: px(br.width), h: px(br.height),
+                bg: argb(bs.backgroundColor), bd: Number.parseFloat(bs.borderBottomWidth) > 0 ? argb(bs.borderBottomColor) : 0, bw: Number.parseFloat(bs.borderBottomWidth) * dpr || 1,
+                btn: {
+                    x: px(nr.left - br.left), y: px(nr.top - br.top), w: px(nr.width), h: px(nr.height),
+                    bg: argb(ns.backgroundColor), bd: argb(ns.borderTopColor), bw: (Number.parseFloat(ns.borderTopWidth) || 1) * dpr, r: px(Number.parseFloat(ns.borderTopLeftRadius) || 0),
+                    icon: svg && sr ? { d: svgPaths(svg), c: argb(getComputedStyle(svg).color), sw: Number.parseFloat(svg.getAttribute('stroke-width') || '2') || 2, vb: Number((svg.getAttribute('viewBox') || '0 0 24 24').split(' ')[2]) || 24, s: px(sr.width) } : null,
+                },
+            };
+            void nativePhoneBarShow(JSON.stringify(spec)).then((ok) => { if (ok && !cancelled) setBarShown(true); });
+        };
+        const first = window.setTimeout(scan, 0);
+        const second = window.setTimeout(scan, 400);
+        window.addEventListener('resize', scan);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(first);
+            window.clearTimeout(second);
+            window.removeEventListener('resize', scan);
+        };
+    }, [showBar]);
+    useEffect(() => () => { void nativePhoneBarHide(); }, []);
     useEffect(() => {
         if (!phoneMenu) return undefined;
         return onNativePhoneMenuAction((id) => {
+            if (id === 'bar:menu') { setMobileOpen(true); return; }
             if (id === 'close') { setMobileOpen(false); return; }
             if (id.startsWith('item:')) phoneRefs.current.get(id.slice(5))?.click();
         });
@@ -731,7 +776,7 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
     return (
         <>
             {!isTvShell && page !== 'other' ? (
-                <div className="player-phone-topbar">
+                <div className="player-phone-topbar" style={phoneMenu && barShown ? { visibility: 'hidden' } : undefined}>
                     <button
                         type="button"
                         className="player-phone-nav-toggle"
