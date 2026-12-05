@@ -9,6 +9,7 @@ The Android app (phone and TV) runs with **no WebView at all**: no Capacitor, no
 - Every screen the user can reach (phone and TV) is a native view, with the same look and features as today.
 - All logic the web app ran (Plex API, Portal API, auth, settings, watch memory, spoilers, ratings, search, downloads, Watch Together) runs natively.
 - Existing users keep their sign-in, settings, watch memory and downloads across the update.
+- **Pixel for pixel (owner's rule, 5 Dec):** every native screen, dialog, box (resolution / stream-info chips and the like) and the video player's context menus match the WebView version exactly. A visible difference is a bug in the slice that caused it, not a later follow-up; check by screenshotting both on the same emulator.
 
 ## At a glance: done and still to do (5 Dec 2026)
 
