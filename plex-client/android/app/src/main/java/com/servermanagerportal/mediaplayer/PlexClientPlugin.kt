@@ -123,11 +123,11 @@ class PlexClientPlugin : Plugin() {
 
     @Volatile private var wtLabelsNow: Map<String, String> = emptyMap()
 
-    /** Experimental (native Open Watch Party): `{name, labels}` creates a room as host on the public relay; changes arrive as `watchTogetherLobby` events `{json}`. */
+    /** Experimental (native Open Watch Party): `{name, labels, ratingKey, serverId?, positionMs?}` creates a room as host on the public relay; changes arrive as `watchTogetherLobby` events `{json}`. */
     @PluginMethod
     fun watchTogetherCreate(call: PluginCall) {
         wtLabelsNow = wtLabels(call)
-        com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.createRoom(context, call.getString("name") ?: "", ::wtPush)
+        com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.createRoom(context, call.getString("name") ?: "", call.getString("ratingKey") ?: "", call.getString("serverId") ?: "", call.getLong("positionMs") ?: 0L, ::wtPush)
         call.resolve()
     }
 
@@ -137,6 +137,29 @@ class PlexClientPlugin : Plugin() {
         wtLabelsNow = wtLabels(call)
         com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.joinRoom(context, call.getString("name") ?: "", call.getString("code") ?: "", ::wtPush)
         call.resolve()
+    }
+
+    /** Opens the native player on this viewer's copy of the room's title, at the room's position; rejects when there is none. Plays like `playTitle`. */
+    @PluginMethod
+    fun watchTogetherStart(call: PluginCall) {
+        Thread {
+            try {
+                val own = com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.awaitChoice(15000)
+                val key = own?.optString("ratingKey").orEmpty()
+                if (own == null || key.isEmpty()) { call.reject("not_in_library"); return@Thread }
+                val offset = com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.roomPositionMs()
+                val intent = PlayerLauncher.intent(context, key, own.optString("serverId").ifEmpty { null }, offset, DialogChooser(activity), true, false)
+                if (intent == null) { call.reject("This title cannot be played natively"); return@Thread }
+                activity.runOnUiThread {
+                    PlayerBridge.get().setPlayerForeground(true)
+                    activity.startActivity(intent)
+                    activity.overridePendingTransition(0, 0)
+                    call.resolve(JSObject().put("started", true))
+                }
+            } catch (e: Exception) {
+                call.reject(e.message ?: "start failed")
+            }
+        }.start()
     }
 
     /** Leaves and closes the native room. */

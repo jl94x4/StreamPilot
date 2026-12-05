@@ -5,7 +5,7 @@ import { isAndroidTvUi, isPhoneUi } from '../plex-client/config';
 import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
 import { nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
 import { nativePhonePrompt } from '../plex-client/nativePhoneDialog';
-import { loadKotlinWatchTogetherPage } from '../plex-client/nativePlexClient';
+import { loadKotlinWatchTogetherPage, nativeOwpCreate, nativeOwpEnabled, nativeOwpJoin, nativeOwpLeave, nativeOwpStart, onNativeOwpLobby } from '../plex-client/nativePlexClient';
 import { usePlayerSettings } from './usePlayerSettings';
 import { isHostInAppSupported, onHostStage, type HostInfo, type HostStage } from '../plex-client/watchTogetherHost';
 import { plexBackdropUrl, plexImageUrl } from './playerUtils';
@@ -95,15 +95,48 @@ export const WatchTogetherLobby: React.FC<Props> = ({
     /** Bumped by "Try again" so the room is started once more. */
     const [attempt, setAttempt] = useState(0);
 
+    // Experimental (localStorage smpNativeOwp=1, phone native screens only): the room runs in Kotlin on the Open Watch Party port.
+    const [nativeSettings] = usePlayerSettings();
+    const nativeOwp = !tvShell && isPhoneUi() && nativeSettings.nativePhoneUi && isNativePhoneHomeSupported() && nativeOwpEnabled();
     useEffect(() => {
+        if (!nativeOwp) return undefined;
+        let stop: (() => void) | null = null;
+        let gone = false;
+        void onNativeOwpLobby((lobby) => {
+            if (lobby.error) { setError(lobby.error); setBusy(false); return; }
+            if (lobby.room) {
+                const host = lobby.room.roster.find((p) => p.host)?.name || '';
+                setRoom({
+                    roomId: lobby.room.code, inviteCode: lobby.room.code, shareCode: lobby.room.code, hostUserId: host,
+                    ratingKey: '', serverId: '', title: '', playing: false, positionMs: 0,
+                    participants: lobby.room.roster.map((p) => ({ userId: p.name, displayName: p.name, thumb: p.thumb || null })),
+                } as unknown as WtRoomState);
+                setBusy(false);
+            } else if (lobby.busy) setBusy(true);
+        }).then((off) => { if (gone) off(); else stop = off; });
+        return () => { gone = true; stop?.(); };
+    }, [nativeOwp]);
+
+    useEffect(() => {
+        if (nativeOwp) return undefined;
         const client = getWatchTogetherClient();
         return client.onState((state) => setRoom(state));
-    }, []);
+    }, [nativeOwp]);
 
     useEffect(() => onHostStage((next) => setStage(next)), []);
 
     useEffect(() => {
-        if (mode !== 'create' || !item?.ratingKey || room) return;
+        if (!nativeOwp || mode !== 'create' || !item?.ratingKey || room) return;
+        setBusy(true);
+        setError('');
+        void resolveWatchTogetherIdentity().then((identity) => nativeOwpCreate({
+            name: identity.name, ratingKey: String(item.ratingKey), serverId: String(item.serverId || ''), positionMs: Number(item.viewOffsetMs) || 0,
+        })).catch((err: any) => { setError(String(err?.message || t('mediaPlayerPage.watchTogetherError'))); setBusy(false); });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [nativeOwp, mode, item?.ratingKey, attempt]);
+
+    useEffect(() => {
+        if (nativeOwp || mode !== 'create' || !item?.ratingKey || room) return;
         let cancelled = false;
         setBusy(true);
         setError('');
@@ -164,11 +197,18 @@ export const WatchTogetherLobby: React.FC<Props> = ({
                 if (!cancelled) setBusy(false);
             });
         return () => { cancelled = true; };
-    }, [mode, item?.ratingKey, item?.serverId, item?.title, item?.type, item?.thumb, item?.viewOffsetMs, item?.plexGuid, item?.tmdbId, item?.year, item?.externalIds, room, t, attempt]);
+    }, [nativeOwp, mode, item?.ratingKey, item?.serverId, item?.title, item?.type, item?.thumb, item?.viewOffsetMs, item?.plexGuid, item?.tmdbId, item?.year, item?.externalIds, room, t, attempt]);
 
     useEffect(() => {
         const code = String(inviteCodeProp || '').trim();
         if (mode !== 'join' || !code) return;
+        if (nativeOwp) {
+            setBusy(true);
+            setError('');
+            void resolveWatchTogetherIdentity().then((identity) => nativeOwpJoin({ name: identity.name, code }))
+                .catch((err: any) => { setError(String(err?.message || t('mediaPlayerPage.watchTogetherError'))); setBusy(false); });
+            return;
+        }
         let cancelled = false;
         setBusy(true);
         setError('');
@@ -186,7 +226,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
             }
         })();
         return () => { cancelled = true; };
-    }, [mode, inviteCodeProp, t]);
+    }, [nativeOwp, mode, inviteCodeProp, t]);
 
     useEffect(() => {
         if (!tvShell) return;
@@ -231,6 +271,11 @@ export const WatchTogetherLobby: React.FC<Props> = ({
         }
         setBusy(true);
         setError('');
+        if (nativeOwp) {
+            try { await nativeOwpJoin({ name: (await resolveWatchTogetherIdentity()).name, code: next }); }
+            catch (err: any) { setError(String(err?.message || t('mediaPlayerPage.watchTogetherError'))); setBusy(false); }
+            return;
+        }
         try {
             const state = await getWatchTogetherClient().joinInvite(next, await resolveWatchTogetherIdentity());
             setRoom(state);
@@ -244,10 +289,19 @@ export const WatchTogetherLobby: React.FC<Props> = ({
     const onReadyStart = () => {
         if (!room || startedRef.current) return;
         startedRef.current = true;
+        if (nativeOwp) {
+            setBusy(true);
+            void nativeOwpStart().catch((err: any) => {
+                startedRef.current = false;
+                setError(String(err?.message) === 'not_in_library' ? t('mediaPlayerPage.watchTogetherNotInLibrary') : String(err?.message || t('mediaPlayerPage.watchTogetherError')));
+            }).finally(() => setBusy(false));
+            return;
+        }
         onStart(room);
     };
 
     const onLeave = () => {
+        if (nativeOwp) void nativeOwpLeave();
         discardWatchTogetherClient();
         onBack();
     };

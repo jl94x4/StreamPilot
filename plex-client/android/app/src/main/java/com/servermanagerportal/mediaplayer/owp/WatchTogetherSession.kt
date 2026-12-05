@@ -104,14 +104,45 @@ object WatchTogetherSession {
         }
     }
 
-    /** Creates a room as host under [name]. Contacts the relay (the create call). */
-    fun createRoom(context: Context, name: String, onChange: () -> Unit) {
+    /** Creates a room as host under [name] and, once it is up, shares [ratingKey] of [serverId] at [positionMs]. Contacts the relay. */
+    fun createRoom(context: Context, name: String, ratingKey: String, serverId: String, positionMs: Long, onChange: () -> Unit) {
         lastError = null
         val p = try { start(context, name) } catch (e: Exception) { lastError = describeError(e); onChange(); return }
         watch(p, onChange)
-        p.create().whenComplete { _, e -> if (e != null) lastError = describeError(e); onChange() }
+        p.create().whenComplete { _, e ->
+            if (e != null) { lastError = describeError(e); onChange() }
+            else if (ratingKey.isNotEmpty()) shareTitle(context, p, ratingKey, serverId, positionMs, onChange) else onChange()
+        }
         onChange()
     }
+
+    private fun shareTitle(context: Context, p: OwpParty, ratingKey: String, serverId: String, positionMs: Long, onChange: () -> Unit) {
+        Thread({
+            try {
+                val library = RoutesOwpLibrary(playerRoutes(context.applicationContext))
+                val item = library.page(ratingKey, serverId.ifEmpty { null }, true).let { it.optJSONObject("item") ?: it }
+                val media = OwpRoomGlue.describe(item, library) ?: throw IllegalStateException("This title cannot be shared: its length is unknown.")
+                p.setMedia(media, "$serverId:$ratingKey", Math.max(0L, positionMs))
+            } catch (e: Exception) { lastError = describeError(e) }
+            onChange()
+        }, "owp-share").apply { isDaemon = true }.start()
+    }
+
+    /** Waits up to [timeoutMs] for the party to find this viewer's copy of the room's title: its item (`ratingKey`, `serverId`), or null. Blocking. */
+    fun awaitChoice(timeoutMs: Long): JSONObject? {
+        val p = party ?: return null
+        val end = System.nanoTime() + timeoutMs * 1_000_000
+        while (true) {
+            val st = p.state
+            val ref = st.choice?.ref
+            if (ref is JSONObject) return ref
+            if (st.match?.state == "unavailable" || System.nanoTime() > end) return null
+            Thread.sleep(100)
+        }
+    }
+
+    /** The room's position now, for opening the player at it. */
+    fun roomPositionMs(): Long = try { party?.roomPositionMs() ?: 0L } catch (_: Exception) { 0L }
 
     /** Joins the room with [code] under [name]. Contacts the relay. */
     fun joinRoom(context: Context, name: String, code: String, onChange: () -> Unit) {

@@ -14,6 +14,11 @@ type CapPlexClient = {
     liveTvPage: (options: { data: string; strings: string; extras: string }) => Promise<{ json: string }>;
     watchTogetherPage: (options: { data: string; strings: string; extras: string }) => Promise<{ json: string }>;
     firstRunPage: (options: { data: string; strings: string; extras: string }) => Promise<{ json: string }>;
+    watchTogetherCreate: (options: { name: string; labels: string; ratingKey: string; serverId?: string; positionMs?: number }) => Promise<void>;
+    watchTogetherJoin: (options: { name: string; code: string; labels: string }) => Promise<void>;
+    watchTogetherLeave: () => Promise<void>;
+    watchTogetherStart: () => Promise<{ started: boolean }>;
+    addListener: (event: string, cb: (data: { json: string }) => void) => Promise<{ remove: () => void }> | { remove: () => void };
     insightsPage: (options: { items: string; strings: string; locale: string; extras: string }) => Promise<{ json: string }>;
     personPage: (options: { name: string; profile: string; items: string; filmography: string; strings: string; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: string }) => Promise<{ json: string }>;
     watchlistCards: (options: { source?: string; menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
@@ -399,4 +404,40 @@ export const launchLiveNatively = async (item: Record<string, unknown>): Promise
     } catch {
         return false;
     }
+};
+
+
+/** Native Open Watch Party in the phone lobby (experimental): off unless localStorage `smpNativeOwp` is '1'. */
+export const nativeOwpEnabled = () => {
+    try { return localStorage.getItem('smpNativeOwp') === '1'; } catch { return false; }
+};
+
+export type NativeLobby = { error?: string; busy?: boolean; room?: { code: string; roster: Array<{ name: string; thumb?: string; host: boolean }> } };
+
+const owpPlugin = async () => {
+    const { Capacitor, registerPlugin } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform()) return null;
+    return registerPlugin<CapPlexClient>('PlexClient');
+};
+
+/** Hears the native room's lobby changes; returns the stop function. */
+export const onNativeOwpLobby = async (cb: (lobby: NativeLobby) => void): Promise<() => void> => {
+    const plugin = await owpPlugin();
+    if (!plugin) return () => undefined;
+    const handle = await plugin.addListener('watchTogetherLobby', (data) => { try { cb(JSON.parse(data.json) as NativeLobby); } catch { /* ignore */ } });
+    return () => { void handle.remove(); };
+};
+
+export const nativeOwpCreate = async (o: { name: string; ratingKey: string; serverId?: string; positionMs?: number }): Promise<void> => {
+    await (await owpPlugin())?.watchTogetherCreate({ ...o, labels: '{}' });
+};
+export const nativeOwpJoin = async (o: { name: string; code: string }): Promise<void> => {
+    await (await owpPlugin())?.watchTogetherJoin({ ...o, labels: '{}' });
+};
+export const nativeOwpLeave = async (): Promise<void> => {
+    try { await (await owpPlugin())?.watchTogetherLeave(); } catch { /* nothing to leave */ }
+};
+/** Opens the native player on the viewer's copy at the room's position; rejects with `not_in_library` when there is none. */
+export const nativeOwpStart = async (): Promise<void> => {
+    await (await owpPlugin())?.watchTogetherStart();
 };
