@@ -71,6 +71,16 @@ type Props = {
     onToast?: (message: string, tone?: 'success' | 'error' | 'info') => void;
 };
 
+/** The status bar's height in device pixels: the lobby has no top bar, so the native page would start under the clock. */
+const safeTopPx = (): number => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px)';
+    document.body.appendChild(probe);
+    const px = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+    probe.remove();
+    return Math.round(px * (window.devicePixelRatio || 1));
+};
+
 export const WatchTogetherLobby: React.FC<Props> = ({
     mode,
     item,
@@ -350,7 +360,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
         const extras = { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
         void loadKotlinWatchTogetherPage({ data: JSON.parse(phoneState), strings, extras }).then((json) => {
             if (cancelled || !json) return;
-            nativePageSet(json, { touch: true, top: phoneHomeTop() });
+            nativePageSet(json, { touch: true, top: Math.max(phoneHomeTop(), safeTopPx()) });
             setNativeShown(true);
         });
         return () => { cancelled = true; };
