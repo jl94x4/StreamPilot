@@ -18,6 +18,7 @@ import {
     Radio,
     Search,
     Settings,
+    Users,
     TvMinimal,
     User,
     X,
@@ -66,6 +67,8 @@ type Props = {
     onOpenLibrary: (section: PlayerSection) => void;
     onOpenPlaylists?: () => void;
     onOpenSettings: () => void;
+    /** Phone Watch Together join form, offered only while the native room (smpNativeOwp) is on. */
+    onOpenWatchTogetherJoin?: () => void;
     playlistsEnabled?: boolean;
     offline?: boolean;
     /** Server ids currently unreachable — orange ! on matching library rows. */
@@ -189,6 +192,7 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
     onOpenLibrary,
     onOpenPlaylists,
     onOpenSettings,
+    onOpenWatchTogetherJoin,
     playlistsEnabled = true,
     offline = false,
     offlineServerIds = [],
@@ -723,6 +727,18 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
                 showLabels ? 'gap-1 border-t border-white/10 pt-3' : 'items-center gap-1 pt-1'
             }`}>
                 {compact ? <div className="mb-1 h-px w-5 bg-white/15" /> : null}
+                {onOpenWatchTogetherJoin ? (
+                    <TvButton
+                        type="button"
+                        {...tvNavProps(isTvShell, expanded, false)}
+                        className={navButtonClass(false, showLabels, isTvShell)}
+                        onClick={() => go(onOpenWatchTogetherJoin)}
+                        title={t('mediaPlayerPage.watchTogetherJoin')}
+                    >
+                        <NavIcon><Users className={NAV_ICON_CLASS} /></NavIcon>
+                        {showLabels ? <span className="player-nav-label min-w-0 truncate">{t('mediaPlayerPage.watchTogetherJoin')}</span> : null}
+                    </TvButton>
+                ) : null}
                 <TvButton
                     type="button"
                     {...tvNavProps(isTvShell, expanded, page === 'settings')}

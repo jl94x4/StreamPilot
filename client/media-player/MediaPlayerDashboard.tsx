@@ -14,7 +14,7 @@ import { MediaPlayerPlaylists } from './MediaPlayerPlaylists';
 import { MediaPlayerInsights } from './MediaPlayerInsights';
 import { getMediaDownloadLocalUrl, isMediaDownloadsSupported } from '../plex-client/mediaDownloads';
 import { isPhoneUi } from '../plex-client/config';
-import { launchLiveNatively, launchTitleNatively } from '../plex-client/nativePlexClient';
+import { launchLiveNatively, launchTitleNatively, nativeOwpEnabled } from '../plex-client/nativePlexClient';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
 import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
 import { MediaPlayerPlaylist } from './MediaPlayerPlaylist';
@@ -1657,6 +1657,7 @@ export const MediaPlayerDashboard: React.FC = () => {
     }, [exitPrompt, nativeDialogs]);
 
     const openSettings = useCallback(() => navigate(`${PLAYER_APP_BASE}/settings`), [navigate]);
+    const openWatchTogetherJoin = useCallback(() => navigate(`${PLAYER_APP_BASE}/watch-together/join`), [navigate]);
     const toggleNavExpanded = useCallback(() => {
         setNavExpanded((current) => {
             const next = !current;
@@ -1739,6 +1740,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                 onOpenLibrary={openLibrary}
                 onOpenPlaylists={goPlaylists}
                 onOpenSettings={openSettings}
+                onOpenWatchTogetherJoin={isPhoneUi() && nativeOwpEnabled() ? openWatchTogetherJoin : undefined}
                 playlistsEnabled={settings.showPlaylists}
                 // Don't use navigator.onLine on TV — WebViews lie; per-server status is enough.
                 offline={false}
