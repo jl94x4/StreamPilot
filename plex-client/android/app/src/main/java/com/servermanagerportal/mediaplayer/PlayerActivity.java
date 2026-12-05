@@ -5013,12 +5013,40 @@ public class PlayerActivity extends AppCompatActivity {
         } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4554" + " " + ignored.getClass().getSimpleName()); }
     }
 
-    private void requestSubtitleSearch() {
+    /** Asks the page to search (the old path, kept as the fallback when the native search fails). */
+    private void requestSubtitleSearchViaPage() {
         subtitleSearchPending = true;
         JSObject data = new JSObject();
         data.put("ratingKey", ratingKey == null ? "" : ratingKey);
         PlayerBridge.get().emit("subtitleSearch", data);
+    }
+
+    /** OpenSubtitles through the Kotlin routes (no WebView); the hits join the subtitle list and the menu opens on them. */
+    private void requestSubtitleSearch() {
         toast(getString(R.string.player_subs_search));
+        final String key = ratingKey == null ? "" : ratingKey;
+        final android.content.Context appContext = getApplicationContext();
+        new Thread(() -> {
+            final String json = key.isEmpty() ? null : PlayerSubtitles.search(appContext, key, null);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (json == null) {
+                    requestSubtitleSearchViaPage();
+                    return;
+                }
+                try {
+                    List<OptionItem> found = parseOptions(new JSONObject(json).optJSONArray("items"));
+                    for (int i = subtitles.size() - 1; i >= 0; i--) {
+                        String id = subtitles.get(i).id;
+                        if (id != null && id.startsWith("os:")) subtitles.remove(i);
+                    }
+                    subtitles.addAll(found);
+                    showSubtitleMenu();
+                } catch (Exception e) {
+                    requestSubtitleSearchViaPage();
+                }
+            });
+        }, "smp-subtitle-search").start();
     }
 
     private void applySubtitleChoice(OptionItem picked) {
@@ -5026,12 +5054,46 @@ public class PlayerActivity extends AppCompatActivity {
             if (picked.downloadKey.isEmpty()) return;
             // PMS downloads the hit first; JS answers with sessionJson.sidecarResolved.
             pendingSidecarDownloadId = picked.id;
-            JSObject data = new JSObject();
-            data.put("ratingKey", ratingKey == null ? "" : ratingKey);
-            data.put("id", picked.id);
-            data.put("key", picked.downloadKey);
-            PlayerBridge.get().emit("subtitleDownload", data);
             toast(getString(R.string.player_subs_downloading));
+            final String key = ratingKey == null ? "" : ratingKey;
+            final android.content.Context appContext = getApplicationContext();
+            new Thread(() -> {
+                final String json = key.isEmpty() ? null : PlayerSubtitles.download(appContext, key, null, picked.downloadKey);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    String url = "";
+                    String codec = "";
+                    try {
+                        if (json != null) {
+                            JSONObject got = new JSONObject(json);
+                            url = got.optString("url", "");
+                            codec = got.isNull("codec") ? "" : got.optString("codec", "");
+                        }
+                    } catch (Exception ignored) {
+                        android.util.Log.w("SPSwallowed", "PlayerActivity:subtitleDownload");
+                    }
+                    if (url.isEmpty()) {
+                        if (json == null) {
+                            // Native could not reach Plex: ask the page, which answers through sidecarResolved.
+                            JSObject data = new JSObject();
+                            data.put("ratingKey", key);
+                            data.put("id", picked.id);
+                            data.put("key", picked.downloadKey);
+                            PlayerBridge.get().emit("subtitleDownload", data);
+                            return;
+                        }
+                        pendingSidecarDownloadId = null;
+                        toast(getString(R.string.player_subs_download_failed));
+                        return;
+                    }
+                    pendingSidecarDownloadId = null;
+                    OptionItem resolved = new OptionItem(picked.id, picked.label, url, picked.language, codec);
+                    for (int i = 0; i < subtitles.size(); i++) {
+                        if (picked.id.equals(subtitles.get(i).id)) subtitles.set(i, resolved);
+                    }
+                    applySubtitleChoice(resolved);
+                });
+            }, "smp-subtitle-download").start();
             return;
         }
         String previousSidecar = sidecarSubtitleUrl;
