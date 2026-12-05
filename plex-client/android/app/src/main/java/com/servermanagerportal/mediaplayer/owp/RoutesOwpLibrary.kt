@@ -16,7 +16,16 @@ class RoutesOwpLibrary(private val routes: PlexRoutes) : OwpLibrary {
         if (!title.isNullOrEmpty()) q.add("title=" + enc(title))
         q.add("type=" + enc(mediaType))
         val answer = routes.handle("/api/media-player/watch-together/resolve", "GET", q.joinToString("&"), JSONObject(), setOf("all"))
-        return answer?.optJSONObject("item")
+        val item = answer?.optJSONObject("item") ?: return null
+        // A match by guid comes back without a length, and a title with no length can't be matched to the room's: ask for the full item.
+        if (item.optLong("durationMs", 0L) <= 0L && item.optString("ratingKey").isNotEmpty()) {
+            try {
+                val full = page(item.optString("ratingKey"), item.optString("serverId").ifEmpty { null }, true).let { it.optJSONObject("item") ?: it }
+                val d = full.optLong("durationMs", 0L)
+                if (d > 0L) item.put("durationMs", d)
+            } catch (_: Exception) { }
+        }
+        return item
     }
 
     override fun page(ratingKey: String, serverId: String?, core: Boolean): JSONObject {
