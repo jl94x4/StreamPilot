@@ -1353,9 +1353,30 @@ export const fetchMediaPlayerVoiceActivity = (ratingKey: string, opts: { serverI
     }>;
 };
 
+/**
+ * Titles added this session that the server's list may not show yet (Plex Discover lags a little): without them the title
+ * page read "Add to Watchlist" again after leaving and coming back, until the app restarted. Dropped when the server
+ * lists the title, when it is removed, or after ten minutes.
+ */
+const RECENT_WATCHLIST_ADD_MS = 10 * 60 * 1000;
+const recentWatchlistAdds: Array<{ item: PlayerItem; at: number }> = [];
+
+const withRecentAdds = (data: { items: PlayerItem[] }): { items: PlayerItem[] } => {
+    const now = Date.now();
+    const listed = data?.items || [];
+    for (let i = recentWatchlistAdds.length - 1; i >= 0; i -= 1) {
+        const entry = recentWatchlistAdds[i];
+        if (now - entry.at > RECENT_WATCHLIST_ADD_MS || listed.some((row) => sameWatchlistEntry(row, entry.item))) {
+            recentWatchlistAdds.splice(i, 1);
+        }
+    }
+    if (!recentWatchlistAdds.length) return data;
+    return { ...data, items: [...recentWatchlistAdds.map((entry) => ({ ...entry.item, watchlisted: true })), ...listed] };
+};
+
 export const fetchMediaPlayerWatchlist = (force = false) => {
     if (!force && watchlistCache) return watchlistCache;
-    watchlistCache = apiFetch(`${PLAYER_API_ROOT}/watchlist`) as Promise<{ items: PlayerItem[] }>;
+    watchlistCache = (apiFetch(`${PLAYER_API_ROOT}/watchlist`) as Promise<{ items: PlayerItem[] }>).then(withRecentAdds);
     watchlistCache.catch(() => { watchlistCache = null; });
     return watchlistCache;
 };
@@ -1404,6 +1425,9 @@ export const sameWatchlistEntry = (a?: Partial<PlayerItem> | null, b?: Partial<P
 };
 
 export const setMediaPlayerWatchlisted = (item: PlayerItem, watchlisted: boolean) => {
+    for (let i = recentWatchlistAdds.length - 1; i >= 0; i -= 1) {
+        if (sameWatchlistEntry(recentWatchlistAdds[i].item, item)) recentWatchlistAdds.splice(i, 1);
+    }
     if (!watchlisted && watchlistCache) {
         // Taking something off: drop it from the stored list and tell the rows right now, instead of
         // waiting for the server (which can still list it for a moment) and the next refresh.
@@ -1428,7 +1452,10 @@ export const setMediaPlayerWatchlisted = (item: PlayerItem, watchlisted: boolean
         }),
     }) as Promise<{ ok: boolean }>).then(
         (result) => {
-            if (watchlisted) announceWatchlistChange({ item, watchlisted: true, refresh: true });
+            if (watchlisted) {
+                recentWatchlistAdds.unshift({ item, at: Date.now() });
+                announceWatchlistChange({ item, watchlisted: true, refresh: true });
+            }
             return result;
         },
         (error) => {

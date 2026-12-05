@@ -2129,7 +2129,14 @@ export const MediaPlayerDetails: React.FC<Props> = ({
             .then((data) => {
                 if (cancelled) return false;
                 const rows = data.children || [];
-                setItem(applyRememberedProgress(withWatchedProgress(data.item, rows)));
+                // The item answer carries no watchlist flag: keep the one the page already has for this title (from the
+                // cached copy or the watchlist lookup), or a title on the list read "Add to Watchlist" after a reopen.
+                setItem((prev) => {
+                    const fresh = applyRememberedProgress(withWatchedProgress(data.item, rows));
+                    return prev && String(prev.ratingKey) === String(fresh.ratingKey) && fresh.watchlisted === undefined && prev.watchlisted
+                        ? { ...fresh, watchlisted: true, discoverRatingKey: fresh.discoverRatingKey || prev.discoverRatingKey }
+                        : fresh;
+                });
                 setChildren(rows);
                 if (data.extras?.length) setExtras(data.extras);
                 if (data.related?.length) setRelated(data.related);
