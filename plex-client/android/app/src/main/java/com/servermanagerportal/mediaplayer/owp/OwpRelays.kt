@@ -76,6 +76,7 @@ class OwpRelays private constructor(
     list: List<RelayInfo>,
     private val httpGet: ((String) -> String)?,
     private val clock: () -> Long,
+    private val runner: (() -> Unit) -> Unit = { work -> Thread(work, "owp-relays").apply { isDaemon = true; start() } },
 ) {
     @Volatile var list: List<RelayInfo> = list
         private set
@@ -95,6 +96,9 @@ class OwpRelays private constructor(
         return true
     }
 
+    /** [refresh] on [runner] (a thread by default), then [done] with its answer. */
+    fun refreshAsync(done: (Boolean) -> Unit) { runner { done(refresh()) } }
+
     /** A party connected: refresh in the background once per process, then daily. */
     fun connected() {
         if (httpGet == null) return
@@ -104,7 +108,7 @@ class OwpRelays private constructor(
             if (!due || background) return
             background = true
         }
-        Thread({ try { refresh() } finally { synchronized(this) { background = false } } }, "owp-relays").apply { isDaemon = true; start() }
+        runner { try { refresh() } finally { synchronized(this) { background = false } } }
     }
 
     companion object {
@@ -115,8 +119,10 @@ class OwpRelays private constructor(
 
         private fun monotonicMs() = System.nanoTime() / 1_000_000
 
-        fun public(httpGet: (String) -> String = ::fetchText, clock: () -> Long = ::monotonicMs): OwpRelays =
-            OwpRelays(OwpRelayList.parse(OwpJson.parse(OwpRelayList.PUBLIC_JSON))!!, httpGet, clock)
+        fun public(httpGet: (String) -> String = ::fetchText, clock: () -> Long = ::monotonicMs, runner: ((() -> Unit) -> Unit)? = null): OwpRelays {
+            val list = OwpRelayList.parse(OwpJson.parse(OwpRelayList.PUBLIC_JSON))!!
+            return if (runner == null) OwpRelays(list, httpGet, clock) else OwpRelays(list, httpGet, clock, runner)
+        }
 
         /** One self-hosted relay by its base URL (`https://relay.example.com`, `http://192.168.1.5:8080/owp`). Throws `invalid_message`. */
         fun at(baseUrl: String): OwpRelays {

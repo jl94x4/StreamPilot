@@ -4,7 +4,7 @@ package com.servermanagerportal.mediaplayer.owp
  * Open Watch Party, the small pure parts (a Kotlin port of the `openwatchparty` SDK 1.1.0: code.js, clock.js, timeline.js,
  * pick.js, text.js). The relay protocol, the party state machine and media matching follow in their own files.
  */
-class PartyException(val code: String, message: String) : Exception(message)
+open class PartyException(val code: String, message: String, val re: String? = null) : Exception(message)
 
 object RoomCode {
     /** The 31 room-code symbols (SPEC.md 5.1). */

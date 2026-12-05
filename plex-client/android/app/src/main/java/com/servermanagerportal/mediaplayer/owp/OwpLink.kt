@@ -29,6 +29,8 @@ interface OwpEnv {
     fun connect(url: String, events: OwpSocketEvents): OwpSocket
     /** Runs [task] once after [delayMs]; the result cancels it. */
     fun later(delayMs: Long, task: () -> Unit): () -> Unit
+    /** Runs [task] as soon as the current piece of work is done, before any later timer or event (a microtask). */
+    fun post(task: () -> Unit)
 }
 
 /**
@@ -37,7 +39,7 @@ interface OwpEnv {
  * [onClose] runs once when the link fails, the relay closes it or it falls silent; [close] ends it without calling it.
  * Every entry point takes one lock, so a transport may call from its own threads.
  */
-class OwpLink(val url: String, private val env: OwpEnv) {
+class OwpLink(val url: String, private val env: OwpEnv, private val lock: Any = Any()) {
     val clock = OwpClock()
     /** Completes when the socket opens; fails with `unreachable` when it fails or takes longer than the connect timeout. */
     val opened = CompletableFuture<Unit>()
@@ -45,7 +47,6 @@ class OwpLink(val url: String, private val env: OwpEnv) {
     @Volatile var onClose: (Int?) -> Unit = {}
     @Volatile var onPong: () -> Unit = {}
 
-    private val lock = Any()
     private var ws: OwpSocket? = null
     private var openedAt = 0L
     private var pings = 0
@@ -78,7 +79,7 @@ class OwpLink(val url: String, private val env: OwpEnv) {
                 ws = env.connect(url, events)
             } catch (e: Exception) {
                 cancelOpen()
-                env.later(0) { synchronized(lock) { finish(null) } }
+                env.post { synchronized(lock) { finish(null) } }
             }
         }
     }
@@ -101,6 +102,7 @@ class OwpLink(val url: String, private val env: OwpEnv) {
             if (done) return
             stop()
             try { ws?.close(code) } catch (e: Exception) { /* a socket that never opened may throw; it is gone either way */ }
+            failOpened()
         }
     }
 
@@ -108,14 +110,17 @@ class OwpLink(val url: String, private val env: OwpEnv) {
         done = true
         cancelPing()
         cancelSilence()
-        opened.completeExceptionally(PartyException("unreachable", "could not connect to $url"))
     }
+
+    /** Whoever waits on [opened] hears of the failure last, after the socket is closed and [onClose] has run (the SDK's promise settles after the same code). */
+    private fun failOpened() { opened.completeExceptionally(PartyException("unreachable", "could not connect to $url")) }
 
     private fun finish(code: Int?) {
         if (done) return
         stop()
         try { ws?.close(1000) } catch (e: Exception) { /* already closing */ }
         onClose(code)
+        failOpened()
     }
 
     private fun armSilence() {

@@ -13,16 +13,18 @@ import org.junit.Test
 class OwpLinkTest {
     private class Timer(val due: Long, val order: Int, val task: () -> Unit) { var live = true }
 
-    /** Two clocks like the Node run: `now` moves a step at a time, `mock` moves to each timer's due time as it fires. */
+    /** Two clocks like the Node run: a timer made while firing is due `now` plus its delay, with `now` already at the step's end. */
     private class FakeEnv(val log: JSONArray) : OwpEnv {
         var now = 0L
-        var mock = 0L
+        private val posted = ArrayDeque<() -> Unit>()
         var socketOpen = false
         var events: OwpSocketEvents? = null
         private val timers = ArrayList<Timer>()
         private var seq = 0
         override fun nowMs() = now
-        override fun later(delayMs: Long, task: () -> Unit): () -> Unit { val t = Timer(mock + maxOf(0, delayMs), seq++, task); timers.add(t); return { t.live = false } }
+        override fun later(delayMs: Long, task: () -> Unit): () -> Unit { val t = Timer(now + maxOf(0, delayMs), seq++, task); timers.add(t); return { t.live = false } }
+        override fun post(task: () -> Unit) { posted.addLast(task) }
+        fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
         override fun connect(url: String, events: OwpSocketEvents): OwpSocket {
             this.events = events
             log.put(JSONArray().put("connect").put(now).put(url))
@@ -38,14 +40,12 @@ class OwpLinkTest {
                 val step = minOf(50L, left)
                 left -= step
                 now += step
-                val end = mock + step
                 while (true) {
-                    val next = timers.filter { it.live && it.due <= end }.minWithOrNull(compareBy({ it.due }, { it.order })) ?: break
+                    val next = timers.filter { it.live && it.due <= now }.minWithOrNull(compareBy({ it.due }, { it.order })) ?: break
                     next.live = false
-                    mock = maxOf(mock, next.due)
                     next.task()
                 }
-                mock = end
+                drain()
             }
         }
     }
@@ -106,6 +106,7 @@ class OwpLinkTest {
             val inner = FakeEnv(log)
             override fun nowMs() = inner.now
             override fun later(delayMs: Long, task: () -> Unit) = inner.later(delayMs, task)
+            override fun post(task: () -> Unit) = inner.post(task)
             override fun connect(url: String, events: OwpSocketEvents): OwpSocket = throw IllegalStateException("no network")
         }
         var closed: Int? = -1

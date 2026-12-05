@@ -21,6 +21,8 @@ class OwpOkEnv(
 ) : OwpEnv {
     override fun nowMs(): Long = System.nanoTime() / 1_000_000
 
+    override fun post(task: () -> Unit) { timers.execute { try { task() } catch (_: Throwable) { } } }
+
     override fun later(delayMs: Long, task: () -> Unit): () -> Unit {
         val f = timers.schedule({ try { task() } catch (_: Throwable) { } }, delayMs.coerceIn(0, MAX_TIMER_MS), TimeUnit.MILLISECONDS)
         return { f.cancel(false) }

@@ -112,6 +112,12 @@ object OwpMedia {
         return checkSize(copy(media as JSONObject))
     }
 
+    /** The send checks on a descriptor for `setMedia` and its copy. Throws `invalid_message`. */
+    fun sendable(value: Any?): JSONObject {
+        check(value)?.let { throw PartyException("invalid_message", "media: $it") }
+        return copy(value as JSONObject)
+    }
+
     /** The receive check on a descriptor from the relay, and its copy; null when it fails (sizes are skipped). */
     fun received(value: Any?): JSONObject? = if (checkShape(value) != null) null else copy(value as JSONObject)
 
