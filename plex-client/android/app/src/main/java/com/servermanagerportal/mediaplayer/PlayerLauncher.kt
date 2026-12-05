@@ -178,7 +178,7 @@ object PlayerLauncher {
         val routes = playerRoutes(context)
         val settings = NativeSettings(CapacitorPrefs(context)).player()
         // A finished download plays from the device, as the page did.
-        offlineIntent(context, ratingKey, offsetMs, settings)?.let { return it }
+        offlineIntent(context, ratingKey, serverId, offsetMs, settings, chooser, askResume)?.let { return it }
         // While the page exists it owns the choices; the exporter keeps a copy under this prefix (the native prefix takes over after the WebView).
         val memory = PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.UserDataManifest.EXPORT_PREFIX)
         var play = routes.handle("/api/media-player/play/${enc(ratingKey)}", "GET", playQuery(serverId, offsetMs, null), JSONObject(), setOf("all")) ?: return null
@@ -251,15 +251,46 @@ object PlayerLauncher {
             .put("qualityId", "original").put("canDirectPlay", true).put("playbackMode", "directPlay").put("offlineLocal", true)
     }
 
-    private fun offlineIntent(context: Context, ratingKey: String, offsetMs: Long?, settings: JSONObject): Intent? {
+    /** Runs [work] with a time limit; null when it fails or is late (a downloaded title must start even with no connection). */
+    private fun <T> within(ms: Long, work: () -> T?): T? {
+        val task = java.util.concurrent.FutureTask { try { work() } catch (e: Exception) { null } }
+        Thread(task).apply { isDaemon = true }.start()
+        return try { task.get(ms, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: Exception) { task.cancel(true); null }
+    }
+
+    private fun offlineIntent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?, settings: JSONObject, chooser: Chooser?, askResume: Boolean): Intent? {
         val row = try { MediaDownloadsStore(context).findByRatingKey(ratingKey) } catch (e: Exception) { null } ?: return null
         if (row.optString("status") != "complete") return null
         val path = row.optString("filePath", "")
         val file = if (path.isEmpty()) null else java.io.File(path)
         if (file == null || !file.exists()) return null
         val play = offlinePlay(row, android.net.Uri.fromFile(file).toString(), offsetMs ?: 0L) ?: return null
-        val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(autoplayNext = settings.optBoolean("autoplayNext", true)))
-        return makeIntent(context, play.optString("src"), row.optString("title", ""), offsetMs ?: 0L, "{}", session, settings)
+        // What the cache or server knows about the title: full item (logo, cast, saved position) and its neighbours. Skipped quickly when offline.
+        val routes = playerRoutes(context)
+        val query = if (serverId.isNullOrBlank()) "" else "server=${enc(serverId)}"
+        val full = within(3000) { routes.handle("/api/media-player/item/${enc(ratingKey)}", "GET", query, JSONObject(), setOf("all"))?.let { it.optJSONObject("item") ?: it } }
+        val neighbors = if (full == null) null else within(3000) { routes.handle("/api/media-player/neighbors/${enc(ratingKey)}", "GET", query, JSONObject(), setOf("all")) }
+        if (full != null) {
+            val item = play.getJSONObject("item")
+            for (k in full.keys()) if (!item.has(k) || item.opt(k) == null || item.optString(k) == "") item.put(k, full.get(k))
+            // Resume or start over, as for a streamed title.
+            val saved = full.optLong("viewOffsetMs", 0L)
+            if (chooser != null && askResume && offsetMs == null && !settings.optBoolean("skipResumePrompt", false) &&
+                shouldOfferResume(saved, full.optLong("durationMs", 0L), full.optBoolean("watched", false))) {
+                when (chooser.resume(row.optString("title", ""), saved, full.optLong("durationMs", 0L))) {
+                    0 -> play.put("offsetMs", saved)
+                    1 -> Unit
+                    else -> return null
+                }
+            }
+        }
+        val item = play.getJSONObject("item")
+        val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(
+            nextItem = sizedItem(neighbors?.optJSONObject("next")), previousItem = sizedItem(neighbors?.optJSONObject("previous")),
+            cast = castPayload(item.optJSONArray("cast"), 24), faceCast = castPayload(item.optJSONArray("cast"), 100),
+            logoUrl = item.optString("logo", ""), watchNext = watchNext(item),
+            autoplayNext = settings.optBoolean("autoplayNext", true)))
+        return makeIntent(context, play.optString("src"), row.optString("title", ""), play.optLong("offsetMs", 0L), "{}", session, settings)
     }
 
     private fun makeIntent(context: Context, src: String, title: String, offsetMs: Long, headersJson: String, session: JSONObject, settings: JSONObject): Intent =
