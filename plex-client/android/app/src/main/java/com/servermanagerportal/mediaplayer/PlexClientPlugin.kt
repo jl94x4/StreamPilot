@@ -112,6 +112,47 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    private fun wtLabels(call: PluginCall): Map<String, String> {
+        val o = org.json.JSONObject(call.getString("labels") ?: "{}")
+        return o.keys().asSequence().associateWith { o.optString(it) }
+    }
+
+    private fun wtPush() {
+        notifyListeners("watchTogetherLobby", JSObject().put("json", com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.lobbyNow(wtLabelsNow).toString()))
+    }
+
+    @Volatile private var wtLabelsNow: Map<String, String> = emptyMap()
+
+    /** Experimental (native Open Watch Party): `{name, labels}` creates a room as host on the public relay; changes arrive as `watchTogetherLobby` events `{json}`. */
+    @PluginMethod
+    fun watchTogetherCreate(call: PluginCall) {
+        wtLabelsNow = wtLabels(call)
+        com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.createRoom(context, call.getString("name") ?: "", ::wtPush)
+        call.resolve()
+    }
+
+    /** Experimental: `{name, code, labels}` joins a room on the public relay. */
+    @PluginMethod
+    fun watchTogetherJoin(call: PluginCall) {
+        wtLabelsNow = wtLabels(call)
+        com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.joinRoom(context, call.getString("name") ?: "", call.getString("code") ?: "", ::wtPush)
+        call.resolve()
+    }
+
+    /** Leaves and closes the native room. */
+    @PluginMethod
+    fun watchTogetherLeave(call: PluginCall) {
+        com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.leaveRoom()
+        call.resolve()
+    }
+
+    /** `{labels}` -> `{json}`: the lobby data for the room now (also pushed on every change). */
+    @PluginMethod
+    fun watchTogetherState(call: PluginCall) {
+        wtLabelsNow = wtLabels(call)
+        call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.lobbyNow(wtLabelsNow).toString()))
+    }
+
     /** {data, strings, extras} (JSON strings) -> {json}: the phone Live TV page for the shared page container. */
     @PluginMethod
     fun liveTvPage(call: PluginCall) {

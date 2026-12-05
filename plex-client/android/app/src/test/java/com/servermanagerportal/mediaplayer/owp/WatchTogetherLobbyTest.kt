@@ -23,4 +23,15 @@ class WatchTogetherLobbyTest {
         assertNull(WatchTogetherSession.party)
         WatchTogetherSession.playerGone()
     }
+
+    @Test fun failuresReadAsTheirMessage() {
+        val e = java.util.concurrent.CompletionException(PartyException("room_not_found", "no such room"))
+        assertEquals("no such room", WatchTogetherSession.describeError(e))
+        assertEquals("boom", WatchTogetherSession.describeError(RuntimeException("boom")))
+    }
+
+    @Test fun leavingWithoutAPartyIsHarmless() {
+        WatchTogetherSession.leaveRoom()
+        assertTrue(WatchTogetherSession.lobbyNow(labels).has("join"))
+    }
 }

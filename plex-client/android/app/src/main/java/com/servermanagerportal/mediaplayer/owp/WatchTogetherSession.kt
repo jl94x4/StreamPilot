@@ -74,11 +74,61 @@ object WatchTogetherSession {
         if (!error.isNullOrEmpty()) out.put("error", error).put("canRetry", true)
         if (state == null) return out.put("join", JSONObject().put("code", ""))
         val room = state.room
-        if (room == null || state.connection != "connected") {
+        if (room == null || (state.connection != "connected" && state.connection != "reconnecting")) {
             return out.put("busy", true).put("busyTitle", labels["busyTitle"].orEmpty()).put("connecting", labels["connecting"].orEmpty())
         }
         val roster = JSONArray()
         for (p in room.participants) roster.put(JSONObject().put("name", p.name).put("thumb", "").put("host", p.host))
         return out.put("room", JSONObject().put("code", RoomCode.format(room.code)).put("roster", roster))
     }
+
+    // ---- The lobby's actions (what the screen's keys call). Results and changes come back through [onChange]. ----
+
+    @Volatile private var lastError: String? = null
+    private var unsubscribe: (() -> Unit)? = null
+    private var unsubscribeEvents: (() -> Unit)? = null
+
+    /** What the user sees for a failure: the SDK's code and message, without the stack. */
+    fun describeError(e: Throwable): String {
+        val c = if (e is java.util.concurrent.CompletionException && e.cause != null) e.cause!! else e
+        return if (c is PartyException) (c.message ?: c.code) else (c.message ?: c.javaClass.simpleName)
+    }
+
+    private fun watch(p: OwpParty, onChange: () -> Unit) {
+        unsubscribe?.invoke(); unsubscribeEvents?.invoke()
+        unsubscribe = p.onState { onChange() }
+        unsubscribeEvents = p.onEvent { ev ->
+            if (ev is OwpEvent.Error) lastError = describeError(ev.error)
+            if (ev is OwpEvent.Ended && ev.reason != "left") lastError = ev.error?.let { describeError(it) } ?: ("The room ended: " + ev.reason)
+            onChange()
+        }
+    }
+
+    /** Creates a room as host under [name]. Contacts the relay (the create call). */
+    fun createRoom(context: Context, name: String, onChange: () -> Unit) {
+        lastError = null
+        val p = try { start(context, name) } catch (e: Exception) { lastError = describeError(e); onChange(); return }
+        watch(p, onChange)
+        p.create().whenComplete { _, e -> if (e != null) lastError = describeError(e); onChange() }
+        onChange()
+    }
+
+    /** Joins the room with [code] under [name]. Contacts the relay. */
+    fun joinRoom(context: Context, name: String, code: String, onChange: () -> Unit) {
+        lastError = null
+        val p = try { start(context, name) } catch (e: Exception) { lastError = describeError(e); onChange(); return }
+        watch(p, onChange)
+        p.join(code).whenComplete { _, e -> if (e != null) lastError = describeError(e); onChange() }
+        onChange()
+    }
+
+    fun leaveRoom() {
+        try { party?.leave() } catch (_: Exception) { }
+        unsubscribe?.invoke(); unsubscribeEvents?.invoke(); unsubscribe = null; unsubscribeEvents = null
+        lastError = null
+        end()
+    }
+
+    /** The lobby data now (the party's state plus the last failure). */
+    fun lobbyNow(labels: Map<String, String>): JSONObject = lobby(party?.state, labels, lastError)
 }
