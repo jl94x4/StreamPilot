@@ -95,6 +95,8 @@ export type BrowseCaptions = {
     sub: (item: PlayerItem) => string;
     /** Third caption line (a new season notice). */
     note: (item: PlayerItem) => string;
+    /** First caption line when it is not the item's title (an episode: "S1 · E1 · name"). */
+    title?: (item: PlayerItem) => string;
 };
 
 export const buildNativeBrowsePayload = (
@@ -106,8 +108,9 @@ export const buildNativeBrowsePayload = (
     layout,
     items: items.map((item) => ({
         key: String(item.ratingKey || ''),
-        img: nativeCardImage(item, layout.square ? 'square' : '2/3'),
-        title: item.title || '',
+        // A grid measured from landscape cards (an episode playlist) draws each episode's still; anything else stays a poster.
+        img: nativeCardImage(item, layout.square ? 'square' : (layout.posterH < layout.cardW && item.type === 'episode' ? '16/9' : '2/3')),
+        title: (captions.title ? captions.title(item) : '') || item.title || '',
         sub: captions.sub(item),
         note: captions.note(item),
         progress: isMusicItemForBrowse(item) ? 0 : Math.round(progressPercent(item)) / 100,

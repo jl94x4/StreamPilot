@@ -12,6 +12,9 @@ import {
 import { fetchMediaPlayerPlaylist, fetchMediaPlayerPlaylists, setMediaPlayerWatched } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { useNativeBrowseGrid } from './useNativeBrowseGrid';
+import { usePlayerSettings } from './usePlayerSettings';
+import { formatEpisodeCode } from './playerUtils';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 
 type Props = {
@@ -41,6 +44,7 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
     const [items, setItems] = useState<PlayerItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [settings] = usePlayerSettings();
     const tvShell = typeof document !== 'undefined' && (
         document.documentElement?.dataset?.tv === '1' || window.__PLEX_CLIENT__?.isTv === true
     );
@@ -105,6 +109,32 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
         }
     };
 
+    // The poster grid is drawn by the native view on Android TV (landscape stills for episodes); the page keeps its own copy for focus and actions.
+    const episodeLines = (item: PlayerItem) => {
+        if (item.type !== 'episode') return { title: '', sub: '' };
+        const epName = String(item.episodeTitle || (item.showTitle && item.title && item.title !== item.showTitle ? item.title : '') || '').trim();
+        const heading = [formatEpisodeCode(item), epName].filter(Boolean).join(' · ');
+        const showName = String(item.showTitle || '').trim();
+        return { title: heading || showName || item.title, sub: heading && showName && showName !== epName ? showName : '' };
+    };
+    useNativeBrowseGrid({
+        active: tvShell,
+        loading,
+        error: Boolean(error),
+        items,
+        captions: {
+            title: (item) => episodeLines(item).title,
+            sub: (item) => (item.type === 'episode' ? episodeLines(item).sub : (item.year ? String(item.year) : '')),
+            note: () => '',
+        },
+        tickPosition: settings.watchedTickPosition,
+        resetKey: `playlist:${ratingKey}`,
+        onOpenItem,
+        statusMessage: error || t('mediaPlayerPage.emptyPlaylist'),
+        retryLabel: t('common.retry'),
+        onRetry: load,
+    });
+
     if (tvShell && error) {
         return (
             <PlayerTvStatusPanel
@@ -131,7 +161,7 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col gap-5 pb-8" data-tv-playlist={tvShell ? '1' : undefined}>
+        <div className="flex flex-col gap-5 pb-8" data-tv-playlist={tvShell ? '1' : undefined} data-tv-grid-top={tvShell ? '1' : undefined} data-tv-browse-root={tvShell ? '1' : undefined}>
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     {!tvShell ? (
@@ -170,6 +200,7 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
                 <div
                     className={upgraderPosterGridClass(gridSize)}
                     style={upgraderPosterGridStyle(gridSize)}
+                    data-tv-browse-grid={tvShell ? '1' : undefined}
                     data-tv-row={tvShell ? '1' : undefined}
                     data-tv-rail={tvShell ? '1' : undefined}
                     data-tv-poster-grid={tvShell ? '1' : undefined}
@@ -177,6 +208,7 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
                     {items.map((item, index) => (
                         <PlayerPosterCard
                             key={item.ratingKey}
+                            browseIndex={tvShell ? index : undefined}
                             item={item}
                             imagePriority={index < 12}
                             onOpenItem={onOpenItem}
