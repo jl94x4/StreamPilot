@@ -113,3 +113,56 @@ object ItemWrites {
         }
     }
 }
+
+/** JSON in and out for the plugin: the web sends the page's state and one event, and gets the new state and the effects back. */
+object ItemWritesJson {
+    private fun ep(o: org.json.JSONObject?) = o?.let { EpisodeState(it.optString("key"), it.optBoolean("watched"), it.optLong("viewOffsetMs")) }
+    private fun epJson(e: EpisodeState) = org.json.JSONObject().put("key", e.key).put("watched", e.watched).put("viewOffsetMs", e.viewOffsetMs)
+
+    fun state(o: org.json.JSONObject): WritesState {
+        val arr = o.optJSONArray("episodes")
+        return WritesState(
+            type = o.optString("type"), key = o.optString("key"), watched = o.optBoolean("watched"), viewOffsetMs = o.optLong("viewOffsetMs"),
+            viewedLeafCount = o.optInt("viewedLeafCount"), leafCount = o.optInt("leafCount"), watchlisted = o.optBoolean("watchlisted"),
+            userRating = o.optInt("userRating"), focusedEpisode = ep(o.optJSONObject("focusedEpisode")),
+            episodes = (0 until (arr?.length() ?: 0)).mapNotNull { ep(arr!!.optJSONObject(it)) },
+        )
+    }
+
+    fun stateJson(s: WritesState) = org.json.JSONObject().put("watched", s.watched).put("viewOffsetMs", s.viewOffsetMs)
+        .put("viewedLeafCount", s.viewedLeafCount).put("watchlisted", s.watchlisted).put("userRating", s.userRating)
+        .put("episodes", org.json.JSONArray(s.episodes.map(::epJson)))
+
+    fun op(o: org.json.JSONObject): WriteOp = when (o.optString("kind")) {
+        "watched" -> WriteOp.Watched(o.optString("key"), o.optBoolean("next"), WriteOp.Watched.Scope.valueOf(o.optString("scope", "ITEM")))
+        "watchlist" -> WriteOp.Watchlist(o.optBoolean("next"))
+        else -> WriteOp.Rating(o.optInt("value"))
+    }
+
+    fun opJson(p: WriteOp): org.json.JSONObject = when (p) {
+        is WriteOp.Watched -> org.json.JSONObject().put("kind", "watched").put("key", p.key).put("next", p.next).put("scope", p.scope.name)
+        is WriteOp.Watchlist -> org.json.JSONObject().put("kind", "watchlist").put("next", p.next)
+        is WriteOp.Rating -> org.json.JSONObject().put("kind", "rating").put("value", p.value)
+    }
+
+    fun event(o: org.json.JSONObject): WriteEvent = when (o.optString("type")) {
+        "watched" -> WriteEvent.WatchedPressed
+        "seasonConfirmed" -> WriteEvent.SeasonConfirmed
+        "watchlist" -> WriteEvent.WatchlistPressed
+        "rate" -> WriteEvent.RatePressed(o.optInt("stars"))
+        "succeeded" -> WriteEvent.Succeeded(op(o.getJSONObject("op")))
+        else -> WriteEvent.Failed(op(o.getJSONObject("op")))
+    }
+
+    fun effectJson(e: Effect): org.json.JSONObject = when (e) {
+        is Effect.Write -> org.json.JSONObject().put("type", "write").put("op", opJson(e.op))
+        Effect.ConfirmSeason -> org.json.JSONObject().put("type", "confirmSeason")
+        is Effect.Toast -> org.json.JSONObject().put("type", "toast").put("key", e.key).put("error", e.error)
+    }
+
+    /** {state, event} -> {state, effects}. */
+    fun run(input: org.json.JSONObject): org.json.JSONObject {
+        val r = ItemWrites.reduce(state(input.getJSONObject("state")), event(input.getJSONObject("event")))
+        return org.json.JSONObject().put("state", stateJson(r.state)).put("effects", org.json.JSONArray(r.effects.map(::effectJson)))
+    }
+}

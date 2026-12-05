@@ -9,6 +9,7 @@ type CapPlexClient = {
     playLive: (options: { item: Record<string, unknown> }) => Promise<{ started: boolean }>;
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
+    itemWrite: (options: { input: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string; extras?: string }) => Promise<{ json: string }>;
     downloadsPage: (options: { rows: string; strings: string; extras: string }) => Promise<{ json: string }>;
     liveTvPage: (options: { data: string; strings: string; extras: string }) => Promise<{ json: string }>;
@@ -258,6 +259,18 @@ export const loadKotlinDownloadsPage = async (input: { rows: unknown[]; strings:
 };
 
 /** The TV movie page's spec for the native page container (layout in Kotlin), or null (plugin missing / failed). */
+/** Page model stage 2: the title page's write reducer in Kotlin. {state, event} in, {state, effects} out; null when Kotlin cannot answer. */
+export const kotlinItemWrite = async (input: Record<string, unknown>): Promise<{ state: Record<string, any>; effects: Array<Record<string, any>> } | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').itemWrite({ input: JSON.stringify(input) });
+        return JSON.parse(answer.json);
+    } catch {
+        return null;
+    }
+};
+
 export const loadKotlinItemPage = async (extras: Record<string, unknown>): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');

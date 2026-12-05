@@ -40,7 +40,7 @@ import { NativeDetailActionsBridge, num as actNum, rasterSvg, rgbOf as actRgb } 
 import { NativeSeasonTabsBridge } from './NativeSeasonTabsBridge';
 import { NativeDetailsTextBridge, useNativeBrandMark, type NativeDetailsTextContent } from './NativeDetailsTextBridge';
 import { nativeOverlayOpen, watchNativeMenuFlag } from './nativeOverlay';
-import { loadKotlinItemPage, nativeScreenOn } from '../plex-client/nativePlexClient';
+import { kotlinItemWrite, loadKotlinItemPage, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { nativePageHide, nativePageSet } from '../plex-client/nativeHome';
 import { isNativeDetailsActive, isNativeHomeSupported, nativeDetailsEnter, nativeDetailsLeave, nativeDetailsScroll, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeRailFocus, nativeRailHide, nativeRailInjectKey, nativeRailRect, nativeRailSet, nativeRailSuppressed, onNativeHomeEvent, setNativeHomeStageClear } from '../plex-client/nativeHome';
 import { nativeAbsoluteUrl, nativeCardImage } from './nativeHomePayload';
@@ -1815,6 +1815,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
 
     const confirmSeasonWatched = async () => {
         if (!item || seasonWatchBusy) return;
+        if (kotlinWrites) { setSeasonWatchOpen(false); void kotlinWriteEvent({ type: 'seasonConfirmed' }); return; }
         setSeasonWatchBusy(true);
         try {
             await setSeasonEpisodesWatched(item.ratingKey, true, item.serverId);
@@ -1827,8 +1828,66 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         }
     };
 
+    // Page model stage 2 (flag smpNativeScreens=pagewrites, TV only): the reducer for watched / watchlist / rating lives in Kotlin
+    // (ItemWrites.kt). It returns the new state and the effects; this page applies the state to its own copy and runs the effects.
+    const kotlinWrites = isTvShell && nativeScreenOn('pagewrites');
+    const writesRef = useRef<Record<string, any> | null>(null);
+    const writesState = () => {
+        const focused = watchedTarget.type === 'episode' && watchedTarget !== item ? watchedTarget : null;
+        const ep = (row: PlayerItem) => ({ key: String(row.ratingKey), watched: !!row.watched, viewOffsetMs: Number(row.viewOffsetMs || 0) });
+        return {
+            type: item!.type, key: String(item!.ratingKey), watched: !!item!.watched, viewOffsetMs: Number(item!.viewOffsetMs || 0),
+            viewedLeafCount: Number(item!.viewedLeafCount || 0), leafCount: Number(item!.leafCount || 0), watchlisted: !!item!.watchlisted,
+            userRating: Number(item!.userRating || 0), focusedEpisode: focused ? ep(focused) : null,
+            episodes: (item!.type === 'season' ? (seasonEpisodes.length ? seasonEpisodes : children) : []).filter((row) => row.type === 'episode').map(ep),
+        };
+    };
+    const applyWritesState = (next: Record<string, any>) => {
+        const byKey = new Map<string, { watched: boolean; viewOffsetMs: number }>((next.episodes || []).map((e: any) => [String(e.key), e]));
+        const patch = (row: PlayerItem) => {
+            const e = byKey.get(String(row.ratingKey));
+            return e ? { ...row, watched: e.watched, viewOffsetMs: e.viewOffsetMs } : row;
+        };
+        setSeasonEpisodes((rows) => rows.map(patch));
+        setChildren((rows) => rows.map(patch));
+        setSpotlightDetail((prev) => (prev ? patch(prev) : prev));
+        setItem((prev) => (prev ? {
+            ...patch(prev), watched: next.watched, viewOffsetMs: next.viewOffsetMs, viewedLeafCount: next.viewedLeafCount,
+            watchlisted: next.watchlisted, userRating: next.userRating,
+        } : prev));
+    };
+    const kotlinWriteEvent = async (event: Record<string, unknown>): Promise<void> => {
+        if (!item) return;
+        // A press starts from the page's state; the write's outcome continues from the state the reducer last returned (the page copy may not have re-rendered yet).
+        const outcome = event.type === 'succeeded' || event.type === 'failed';
+        const state = outcome && writesRef.current ? writesRef.current : writesState();
+        const answer = await kotlinItemWrite({ state, event });
+        if (!answer) { onToast?.(t('mediaPlayerPage.actionError'), 'error'); return; }
+        writesRef.current = { ...state, ...answer.state };
+        applyWritesState(answer.state);
+        for (const effect of answer.effects) {
+            if (effect.type === 'confirmSeason') { setSeasonWatchOpen(true); continue; }
+            if (effect.type === 'toast') { onToast?.(t(`mediaPlayerPage.${effect.key}`), effect.error ? 'error' : undefined); continue; }
+            if (effect.type !== 'write') continue;
+            const op = effect.op;
+            void (async () => {
+                try {
+                    if (op.kind === 'watched') {
+                        if (op.scope === 'SEASON') await setSeasonEpisodesWatched(op.key, op.next, item.serverId);
+                        else await setMediaPlayerWatched(op.key, op.next, op.key === String(item.ratingKey) ? item : ({ ratingKey: op.key, serverId: item.serverId } as PlayerItem));
+                    } else if (op.kind === 'watchlist') await setMediaPlayerWatchlisted(item, op.next);
+                    else await setMediaPlayerRating(item.ratingKey, op.value, item.serverId);
+                    await kotlinWriteEvent({ type: 'succeeded', op });
+                } catch {
+                    await kotlinWriteEvent({ type: 'failed', op });
+                }
+            })();
+        }
+    };
+
     const onWatchedPress = () => {
         if (!item) return;
+        if (kotlinWrites) { void kotlinWriteEvent({ type: 'watched' }); return; }
         // TV episode / season pages: the button marks only the episode you are on. Marking a
         // whole season or show is in the season / show context menus.
         if (watchedTarget.type === 'episode' && watchedTarget !== item) {
@@ -2688,6 +2747,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     };
     const onWatchlistPress = async () => {
         if (!item) return;
+        if (kotlinWrites) { void kotlinWriteEvent({ type: 'watchlist' }); return; }
         const next = !item.watchlisted;
         setItem({ ...item, watchlisted: next });
         try {
@@ -2762,6 +2822,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     const rateItem = async (stars: number) => {
         if (!item) return;
         setRateOpen(false);
+        if (kotlinWrites) { void kotlinWriteEvent({ type: 'rate', stars }); return; }
         try {
             await setMediaPlayerRating(item.ratingKey, stars * 2, item.serverId);
             setItem({ ...item, userRating: stars * 2 });

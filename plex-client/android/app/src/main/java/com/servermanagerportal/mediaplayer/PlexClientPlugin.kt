@@ -219,6 +219,16 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** {input} (JSON string {state, event}) -> {json} {state, effects}: the title page's watched / watchlist / rating reducer (page model stage 2). */
+    @PluginMethod
+    fun itemWrite(call: PluginCall) {
+        try {
+            call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemWritesJson.run(org.json.JSONObject(call.getString("input") ?: "{}")).toString()))
+        } catch (e: Exception) {
+            call.reject(e.message ?: "itemWrite failed")
+        }
+    }
+
     /** Shadow mode (page model stage 1): compare Kotlin's action row with the web's measured one and log any difference. Never changes the page. */
     private fun shadowActions(extras: org.json.JSONObject) {
         try {
