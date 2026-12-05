@@ -379,7 +379,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 ## Next steps (updated 5 Dec)
 
-1. Phone screens left: native Watch Together invite-code entry is done; remaining phone work is the gaps below. Then close the phone gaps: native Insights detail sheet, native filter / sort sheet in Library.
+1. Phone screens left: native Watch Together invite-code entry is done; remaining phone work is the gaps below. Then close the phone gaps: native Insights detail sheet, native Library sort (phone dropdown).
 2. Phase 7: the player surfaces around playback (pickers, subtitle search / sync, info panels, Live TV, Watch Together sync), then Phase 8, removing the WebView.
 3. The 0.4 migration gate: the upgrade test from a real used WebView install, the native reader for the poster size, flipping `NativeUserData.NATIVE_ONLY`; a PIN-protected profile switch test.
 4. Parked: title page 4c / 4d, Hub cards in Kotlin, TV Watchlist as the template for the other TV screens, default-on decisions for the experimental screens (the phone beta setting stays off by default).
