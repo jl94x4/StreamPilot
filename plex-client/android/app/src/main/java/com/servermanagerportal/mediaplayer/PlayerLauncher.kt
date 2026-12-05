@@ -177,6 +177,8 @@ object PlayerLauncher {
     fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?, chooser: Chooser? = null, pickVersion: Boolean = true, askResume: Boolean = true): Intent? {
         val routes = playerRoutes(context)
         val settings = NativeSettings(CapacitorPrefs(context)).player()
+        // A finished download plays from the device, as the page did.
+        offlineIntent(context, ratingKey, offsetMs, settings)?.let { return it }
         // While the page exists it owns the choices; the exporter keeps a copy under this prefix (the native prefix takes over after the WebView).
         val memory = PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.UserDataManifest.EXPORT_PREFIX)
         var play = routes.handle("/api/media-player/play/${enc(ratingKey)}", "GET", playQuery(serverId, offsetMs, null), JSONObject(), setOf("all")) ?: return null
@@ -235,12 +237,38 @@ object PlayerLauncher {
             watchNext = watchNext(play.optJSONObject("item")),
             autoplayNext = settings.optBoolean("autoplayNext", true), audioDelayMs = saved?.audioDelayMs?.toInt(), timeline = timeline(src, sessionId, clientId)))
         val item = play.optJSONObject("item")
-        return Intent(context, PlayerActivity::class.java).apply {
+        return makeIntent(context, src, item?.optString("title", "").orEmpty(), play.optLong("offsetMs", 0L), headers(src, clientId).toString(), session, settings)
+    }
+
+    /** The play answer for a finished download, shaped like the server's (the page's offline session). Null when it has no file. */
+    fun offlinePlay(row: JSONObject?, localUrl: String, offsetMs: Long): JSONObject? {
+        if (row == null || localUrl.isEmpty()) return null
+        val key = row.optString("ratingKey", "")
+        if (key.isEmpty()) return null
+        val item = JSONObject().put("ratingKey", key).put("title", row.optString("title", "")).put("type", row.optString("type", "movie"))
+        row.optString("thumbUrl", "").takeIf { it.isNotEmpty() }?.let { item.put("thumb", it) }
+        return JSONObject().put("sessionId", "offline-$key").put("item", item).put("src", localUrl).put("offsetMs", offsetMs)
+            .put("qualityId", "original").put("canDirectPlay", true).put("playbackMode", "directPlay").put("offlineLocal", true)
+    }
+
+    private fun offlineIntent(context: Context, ratingKey: String, offsetMs: Long?, settings: JSONObject): Intent? {
+        val row = try { MediaDownloadsStore(context).findByRatingKey(ratingKey) } catch (e: Exception) { null } ?: return null
+        if (row.optString("status") != "complete") return null
+        val path = row.optString("filePath", "")
+        val file = if (path.isEmpty()) null else java.io.File(path)
+        if (file == null || !file.exists()) return null
+        val play = offlinePlay(row, android.net.Uri.fromFile(file).toString(), offsetMs ?: 0L) ?: return null
+        val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(autoplayNext = settings.optBoolean("autoplayNext", true)))
+        return makeIntent(context, play.optString("src"), row.optString("title", ""), offsetMs ?: 0L, "{}", session, settings)
+    }
+
+    private fun makeIntent(context: Context, src: String, title: String, offsetMs: Long, headersJson: String, session: JSONObject, settings: JSONObject): Intent =
+        Intent(context, PlayerActivity::class.java).apply {
             putExtra(PlayerActivity.EXTRA_URL, src)
-            putExtra(PlayerActivity.EXTRA_TITLE, item?.optString("title", "").orEmpty())
+            putExtra(PlayerActivity.EXTRA_TITLE, title)
             putExtra(PlayerActivity.EXTRA_LOGO_URL, "")
-            putExtra(PlayerActivity.EXTRA_OFFSET_MS, play.optLong("offsetMs", 0L).toInt())
-            putExtra(PlayerActivity.EXTRA_HEADERS_JSON, headers(src, clientId).toString())
+            putExtra(PlayerActivity.EXTRA_OFFSET_MS, offsetMs.toInt())
+            putExtra(PlayerActivity.EXTRA_HEADERS_JSON, headersJson)
             putExtra(PlayerActivity.EXTRA_SESSION_JSON, session.toString())
             putExtra(PlayerActivity.EXTRA_SPEED, 1f)
             putExtra(PlayerActivity.EXTRA_AUTOPLAY_NEXT, settings.optBoolean("autoplayNext", true))
@@ -253,7 +281,6 @@ object PlayerLauncher {
             putExtra(PlayerActivity.EXTRA_SHOW_CLOCK, settings.optBoolean("showClock", true))
             putExtra(PlayerActivity.EXTRA_NATIVE_LAUNCH, true)
         }
-    }
 
     /** Starts the next or previous title when a native launch closes into one. Builds on a worker; a title that cannot be started leaves the app showing. */
     @JvmStatic

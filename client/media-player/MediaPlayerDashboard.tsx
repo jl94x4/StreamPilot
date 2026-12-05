@@ -14,7 +14,7 @@ import { MediaPlayerPlaylists } from './MediaPlayerPlaylists';
 import { MediaPlayerInsights } from './MediaPlayerInsights';
 import { getMediaDownloadLocalUrl, isMediaDownloadsSupported } from '../plex-client/mediaDownloads';
 import { isPhoneUi } from '../plex-client/config';
-import { launchTitleNatively, nativeLaunchForced } from '../plex-client/nativePlexClient';
+import { launchTitleNatively } from '../plex-client/nativePlexClient';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
 import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
 import { MediaPlayerPlaylist } from './MediaPlayerPlaylist';
@@ -1437,7 +1437,6 @@ export const MediaPlayerDashboard: React.FC = () => {
             && !opts.shuffle && !opts.shuffleUnwatched && !opts.playFromHere && !opts.playUnwatchedFromHere
             && !nextOpts.watchTogether && !nextOpts.offlineLocal
             && nextOpts.mediaIndex == null && nextOpts.audioStreamId === undefined && nextOpts.subtitleStreamId === undefined
-            && (!(isPhoneUi() && isMediaDownloadsSupported()) || nativeLaunchForced())
             && await launchTitleNatively(target, { offsetMs: nextOpts.offsetMs == null ? undefined : Number(nextOpts.offsetMs), askResume: !nextOpts.skipResume })
         ) {
             return;

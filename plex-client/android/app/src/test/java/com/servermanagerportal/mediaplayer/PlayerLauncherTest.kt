@@ -66,4 +66,15 @@ class PlayerLauncherTest {
         assertTrue(c.getString("artUrl").contains("width=640"))
         assertEquals(null, PlayerLauncher.watchNext(org.json.JSONObject("""{"type":"track"}""")))
     }
+
+    @Test fun offlinePlayShapesADirectSession() {
+        val row = org.json.JSONObject("""{"ratingKey":"42","title":"Film","type":"movie","thumbUrl":"http://x/t"}""")
+        val p = PlayerLauncher.offlinePlay(row, "file:///a/b.mkv", 5000)!!
+        assertEquals("offline-42", p.getString("sessionId"))
+        assertEquals("file:///a/b.mkv", p.getString("src"))
+        assertEquals("directPlay", p.getString("playbackMode"))
+        assertEquals("Film", p.getJSONObject("item").getString("title"))
+        assertEquals(null, PlayerLauncher.offlinePlay(null, "file:///a", 0))
+        assertEquals(null, PlayerLauncher.offlinePlay(row, "", 0))
+    }
 }
