@@ -477,7 +477,8 @@ class PlexClientPlugin : Plugin() {
         val queue = call.getArray("queue")?.toList<Any?>()?.map { it.toString() }?.filter { it.isNotEmpty() }
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, serverId, offset, DialogChooser(activity), true, call.getBoolean("askResume", true) != false, queue,
+                // No chooser: the page asks the version and resume questions with its own sheets and sends the answers.
+                val intent = PlayerLauncher.intent(context, key, serverId, offset, null, true, false, queue,
                     PlayerLauncher.Picks(call.getInt("mediaIndex"), call.getString("audioStreamId"), call.getString("subtitleStreamId")))
                 if (intent == null) { call.reject("This title cannot be played natively"); return@Thread }
                 activity.runOnUiThread {

@@ -498,6 +498,8 @@ export type PlayerPlayOptions = {
     qualityId?: string;
     mediaIndex?: number;
     skipResume?: boolean;
+    /** Rating keys of a queue the native player should walk (first = the title that starts); set by the page, used by the native launch. */
+    nativeQueue?: string[];
     audioStreamId?: string | null;
     subtitleStreamId?: string | null;
     shuffle?: boolean;

@@ -204,6 +204,7 @@ type PendingResume = {
     mediaIndex?: number;
     audioStreamId?: string | null;
     subtitleStreamId?: string | null;
+    nativeQueue?: string[];
 };
 
 const decodePathPart = (part: string) => {
@@ -1076,6 +1077,33 @@ export const MediaPlayerDashboard: React.FC = () => {
                 }
             }
         }
+        // Native launch (localStorage smpNativeLaunch): after the version sheet above, so the questions are the page's own;
+        // the resume question was asked in playItem. Kotlin starts the player and walks the queue.
+        if (
+            nativeLaunchEnabled()
+            && !replacingInPlace
+            && !opts.watchTogether
+            && !opts.offlineLocal
+            && item.ratingKey
+            && (item.type === 'movie' || item.type === 'episode' || item.type === 'trailer' || item.type === 'clip')
+        ) {
+            const savedIndex = readVersionChoice(item);
+            const count = item.versions?.length || 0;
+            const index = opts.mediaIndex != null ? opts.mediaIndex : (savedIndex != null && (!count || savedIndex < count) ? savedIndex : undefined);
+            if (await launchTitleNatively(item, {
+                offsetMs: opts.offsetMs == null ? undefined : Number(opts.offsetMs),
+                askResume: false,
+                queue: opts.nativeQueue,
+                mediaIndex: index,
+                audioStreamId: opts.audioStreamId,
+                subtitleStreamId: opts.subtitleStreamId,
+            })) {
+                playNextBridgeRef.current = false;
+                setPlayNextBridge(false);
+                setPendingResume(null);
+                return;
+            }
+        }
         const gen = ++startPlaybackGenRef.current;
         startingPlayRef.current = true;
         if (isAndroidTvUi() && !replacingInPlace) captureTvFocusSnapshot();
@@ -1437,38 +1465,9 @@ export const MediaPlayerDashboard: React.FC = () => {
             return;
         }
         const playableType = target.type === 'movie' || target.type === 'episode' || target.type === 'clip' || target.type === 'trailer' || target.type === 'track';
-        // Experimental (localStorage smpNativeLaunch): Play of a film, episode or trailer starts in Kotlin, no page in the loop.
-        // The page's version / audio / subtitle picks go along; a queue this call built is walked by the player; a film played from
-        // the start gets its cinema trailers queued in front, as the page does.
-        if (
-            (target.type === 'movie' || target.type === 'episode' || target.type === 'trailer' || target.type === 'clip')
-            && (nativeQueue || (!opts.shuffle && !opts.shuffleUnwatched && !opts.playFromHere && !opts.playUnwatchedFromHere))
-            && !nextOpts.watchTogether && !nextOpts.offlineLocal
-            && nativeLaunchEnabled()
-        ) {
-            let launchTarget: PlayerItem = target;
-            let launchQueue = nativeQueue;
-            let launchOpts = nextOpts;
-            const cinema = Math.min(5, Math.max(0, Number(settings.cinemaTrailerCount) || 0));
-            if (!launchQueue && cinema > 0 && target.type === 'movie' && !(Number(nextOpts.offsetMs) > 0) && target.ratingKey && !isPlayerTrailer(target)) {
-                let extras = readPlayerItemCache(target.ratingKey, target.serverId)?.extras || [];
-                if (!extras.length) extras = (await fetchMediaPlayerItemMore(target.ratingKey, target.serverId).catch(() => null))?.extras || [];
-                const trailers = extras.filter((row) => isPlayerTrailer(row) && row.ratingKey).slice(0, cinema);
-                if (trailers.length) {
-                    launchQueue = [...trailers.map((row) => String(row.ratingKey)), String(target.ratingKey)];
-                    launchTarget = trailers[0];
-                    launchOpts = { ...nextOpts, skipResume: true, offsetMs: 0, mediaIndex: undefined, audioStreamId: undefined, subtitleStreamId: undefined };
-                }
-            }
-            if (await launchTitleNatively(launchTarget, {
-                offsetMs: launchOpts.offsetMs == null ? undefined : Number(launchOpts.offsetMs),
-                askResume: !launchOpts.skipResume,
-                queue: launchQueue,
-                mediaIndex: launchOpts.mediaIndex,
-                audioStreamId: launchOpts.audioStreamId,
-                subtitleStreamId: launchOpts.subtitleStreamId,
-            })) return;
-        }
+        // With the native launch on, a queue this call built goes along (startPlayback hands it to the native player after the
+        // page's own version and resume questions, so those sheets stay the web's).
+        if (nativeQueue && nativeLaunchEnabled()) nextOpts = { ...nextOpts, nativeQueue };
         if (!nextOpts.skipResume && playableType && shouldOfferResume(target, nextOpts.offsetMs)) {
             if (settings.skipResumePrompt) {
                 // Settings → Playback → Skip the resume prompt: carry straight on from where it was left.
@@ -1485,6 +1484,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                 mediaIndex: nextOpts.mediaIndex,
                 audioStreamId: nextOpts.audioStreamId,
                 subtitleStreamId: nextOpts.subtitleStreamId,
+                nativeQueue: nextOpts.nativeQueue,
             });
             return;
         }
@@ -1505,6 +1505,9 @@ export const MediaPlayerDashboard: React.FC = () => {
             const trailers = extras.filter((row) => isPlayerTrailer(row) && row.ratingKey).slice(0, trailerCount);
             if (trailers.length) {
                 setPlayNextQueue((prev) => [...trailers.slice(1), target, ...prev.filter((row) => row.ratingKey !== target.ratingKey)]);
+                if (nativeLaunchEnabled() && !nextOpts.nativeQueue && target.ratingKey) {
+                    nextOpts = { ...nextOpts, nativeQueue: [...trailers.map((row) => String(row.ratingKey)), String(target.ratingKey)] };
+                }
                 target = trailers[0];
                 nextOpts = { ...nextOpts, skipResume: true, offsetMs: 0 };
             }
@@ -2015,6 +2018,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                         mediaIndex: pendingResume.mediaIndex,
                         audioStreamId: pendingResume.audioStreamId,
                         subtitleStreamId: pendingResume.subtitleStreamId,
+                        nativeQueue: pendingResume.nativeQueue,
                         skipResume: true,
                     })}
                     onStartOver={() => void startPlayback(pendingResume.item, {
@@ -2022,6 +2026,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                         mediaIndex: pendingResume.mediaIndex,
                         audioStreamId: pendingResume.audioStreamId,
                         subtitleStreamId: pendingResume.subtitleStreamId,
+                        nativeQueue: pendingResume.nativeQueue,
                         skipResume: true,
                     })}
                     onClose={() => setPendingResume(null)}
