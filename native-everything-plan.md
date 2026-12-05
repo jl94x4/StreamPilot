@@ -151,7 +151,7 @@ Native settings store with the same keys and defaults, watch memory, spoiler rul
 | Downloads | `MediaPlayerDownloads` 0.5k | ✔ phone (5 Dec) | screen on the page container, behind the phone beta setting |
 | Insights | `MediaPlayerInsights` 0.7k | ✔ page container with touch, same setting (5 Dec); detail sheet stays web | native detail sheet, web Back button hidden under the page |
 | Live TV | 0.8k + `plan.md` | ✔ phone (5 Dec) | screen on the page container, behind the phone beta setting; TV still web |
-| Watch Together (lobby / invite) | web + `watchTogetherHost` | ☐ | screen + client |
+| Watch Together (lobby / invite) | web + `watchTogetherHost` | ◐ phone lobby (5 Dec): room / roster / setting-up on the page container; join-code typing still web | screen + client |
 | Tab bar / navigation | web menu | ☐ | native navigation |
 | What's New, onboarding, exit / still-watching dialogs | `ApkWhatsNew` 6.4k etc. | ☐ | native |
 
@@ -379,7 +379,7 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 ## Next steps (updated 5 Dec)
 
-1. Phone screens left: Watch Together lobby, tab bar / navigation, What's New and onboarding. Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
+1. Phone screens left: native join-code entry for the Watch Together lobby, tab bar / navigation, What's New and onboarding. Then close the phone gaps: Person grid with captions, native Back on Insights, native Insights detail sheet, native filter / sort sheet in Library.
 2. Phase 7: the player surfaces around playback (pickers, subtitle search / sync, info panels, Live TV, Watch Together sync), then Phase 8, removing the WebView.
 3. The 0.4 migration gate: the upgrade test from a real used WebView install, the native reader for the poster size, flipping `NativeUserData.NATIVE_ONLY`; a PIN-protected profile switch test.
 4. Parked: title page 4c / 4d, Hub cards in Kotlin, TV Watchlist as the template for the other TV screens, default-on decisions for the experimental screens (the phone beta setting stays off by default).
@@ -450,3 +450,5 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 - **Phone Downloads on the page container.** `DownloadsScreen.kt` builds the page from the downloads list (TV Shows / Movies tabs, poster grid, show view with season chips, episode rows with progress, Play / Retry / Remove, Remove season / all); the page supplies the words and the open show / season. `MediaPlayerDownloads` gates on `nativePhoneUi`, handles `railOpen` `page~...` actions through the web handlers and hides its own copy. Verified on Pixel_9_Pro_XL with fake rows pushed through the plugin (grid, season view, movies tab, progress, tap event); the emulator holds no real downloads. Differences: Back and trash icons are text buttons, no long-press. Unit test `DownloadsScreenTest`. Next: Live TV, Watch Together lobby, tab bar.
 
 - **Phone Live TV on the page container.** `LiveTvScreen.kt` lays out display-ready rows from `PlayerLiveTv` (it keeps the data, clock and tune): Guide tab = a channel list, each channel a sideways row of programme cells (the web pinned-column grid becomes per-row scrolling), On Now tab = On now and Up next poster rails with progress. A tap returns `air~<k>` and opens the web airing sheet (native page steps aside while it is open); keys `lt-back`, `tab~guide|onnow`. Verified on Pixel_9_Pro_XL: the empty state on the real route (this server has no DVR), and the guide / On Now views with fake rows through the plugin plus a tap event. Not tested: the real guide, the sheet and Watch (no DVR here). Differences: no hero panel, no synchronised time ruler or now line. Unit test `LiveTvScreenTest`. Next: Watch Together lobby, tab bar.
+
+- **Phone Watch Together lobby on the page container.** `WatchTogetherScreen.kt` draws the room (invite code, Copy code, hosting note, roster with avatars and Host label, Start watching), the setting-up card with its stage steps, and the error box with Try again; `WatchTogetherLobby` keeps the room logic and passes display-ready text. Keys `wt-back`, `wt-copy`, `wt-start`, `wt-retry`. The join-code form stays on the web screen (the page container has no text input): the native page is used only when that form is not showing. Verified on Pixel_9_Pro_XL with fake room data through the plugin (room, setting up, error) and a Start tap event; no real room was created. Not tested: the real create / join flow and Copy / Retry through the web handlers. Unit test `WatchTogetherScreenTest`. Next: native text entry for the join code, tab bar.

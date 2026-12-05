@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Copy, Loader2, RotateCcw, Users } from 'lucide-react';
 import { useDiscoverI18n } from './host';
-import { isAndroidTvUi } from '../plex-client/config';
+import { isAndroidTvUi, isPhoneUi } from '../plex-client/config';
+import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
+import { nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { loadKotlinWatchTogetherPage } from '../plex-client/nativePlexClient';
+import { usePlayerSettings } from './usePlayerSettings';
 import { isHostInAppSupported, onHostStage, type HostInfo, type HostStage } from '../plex-client/watchTogetherHost';
 import { plexBackdropUrl, plexImageUrl } from './playerUtils';
 import {
@@ -255,6 +259,66 @@ export const WatchTogetherLobby: React.FC<Props> = ({
         return t('mediaPlayerPage.watchTogetherWaitingHint');
     }, [mode, showJoinForm, t]);
 
+    // Phone (beta setting "Native phone screens"): the room, the roster and the setting-up steps are drawn by the shared native page
+    // container; typing a join code stays on the web form, which keeps the screen.
+    const [settings] = usePlayerSettings();
+    const phonePage = !tvShell && isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported() && !showJoinForm;
+    const [nativeShown, setNativeShown] = useState(false);
+    const hostingNow = mode === 'create' && isHostInAppSupported();
+    const phoneState = JSON.stringify({
+        title, subtitle, error, canRetry: mode === 'create', busy,
+        busyTitle: mode === 'join' ? t('mediaPlayerPage.watchTogetherJoining') : t('mediaPlayerPage.watchTogetherSettingUp'),
+        connecting: t('mediaPlayerPage.watchTogetherConnecting'),
+        stages: hostingNow ? [
+            { label: t('mediaPlayerPage.watchTogetherStageStarting'), idx: 0 },
+            { label: t('mediaPlayerPage.watchTogetherStageRouter'), idx: 1 },
+            { label: t('mediaPlayerPage.watchTogetherStageRoom'), idx: 2 },
+        ].map((row) => ({ label: row.label, state: (stage ? STAGE_ORDER.indexOf(stage) : -1) > row.idx ? 'done' : (stage ? STAGE_ORDER.indexOf(stage) : -1) === row.idx ? 'active' : 'todo' })) : [],
+        room: room ? {
+            code,
+            note: hostInfo ? (hostInfo.publicReachable ? t('mediaPlayerPage.watchTogetherHostedOpen') : t('mediaPlayerPage.watchTogetherHostedLan', { reason: hostInfo.reason })) : '',
+            noteOk: Boolean(hostInfo?.publicReachable),
+            roster: roster.map((row) => ({
+                name: row.displayName,
+                thumb: row.thumb || (me && row.displayName === me.name ? me.thumb : '') || '',
+                host: row.userId === room.hostUserId,
+            })),
+        } : null,
+    });
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        let cancelled = false;
+        const strings: Record<string, string> = {
+            watchTogether: t('mediaPlayerPage.watchTogether'), inviteCode: t('mediaPlayerPage.watchTogetherInviteCode'), copyCode: t('mediaPlayerPage.watchTogetherCopyCode'),
+            roster: t('mediaPlayerPage.watchTogetherRoster'), host: t('mediaPlayerPage.watchTogetherHost'), start: t('mediaPlayerPage.watchTogetherStart'), tryAgain: t('mediaPlayerPage.watchTogetherTryAgain'),
+        };
+        const extras = { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
+        void loadKotlinWatchTogetherPage({ data: JSON.parse(phoneState), strings, extras }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json, { touch: true, top: phoneHomeTop() });
+            setNativeShown(true);
+        });
+        return () => { cancelled = true; };
+    }, [phonePage, phoneState, t]);
+    useEffect(() => {
+        if (!phonePage) { void nativePageHide(); setNativeShown(false); }
+    }, [phonePage]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+    const nativeActions = useRef<(key: string) => void>(() => undefined);
+    nativeActions.current = (key: string) => {
+        if (key === 'wt-back') onLeave();
+        else if (key === 'wt-copy') void copyCode();
+        else if (key === 'wt-start') { if (!busy) onReadyStart(); }
+        else if (key === 'wt-retry') { setError(''); setAttempt((n) => n + 1); }
+    };
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        return onNativeHomeEvent('railOpen', (data) => {
+            const k = String(data.key || '');
+            if (k.startsWith('page~')) nativeActions.current(k.slice(5));
+        });
+    }, [phonePage]);
+
     const backdrop = item?.art ? plexBackdropUrl(item.art) : '';
     const poster = item?.thumb ? plexImageUrl(item.thumb, 360, 540) : '';
     const hosting = mode === 'create' && isHostInAppSupported();
@@ -270,6 +334,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
             className="relative flex min-h-screen flex-col gap-6 px-4 py-6 md:px-8"
             data-tv-watch-together="1"
             data-tv-screen="1"
+            style={phonePage && nativeShown ? { visibility: 'hidden' } : undefined}
         >
             {/* One full-screen backdrop behind everything, so the page is never half one colour. */}
             <div className="pointer-events-none fixed inset-0 z-0 bg-[#06080d]" aria-hidden="true">
