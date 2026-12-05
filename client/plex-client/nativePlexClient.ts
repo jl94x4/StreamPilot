@@ -413,7 +413,7 @@ export const nativeOwpEnabled = () => {
     try { return localStorage.getItem('smpNativeOwp') === '1'; } catch { return false; }
 };
 
-export type NativeLobby = { error?: string; busy?: boolean; offer?: { deltaMs: number }; room?: { code: string; roster: Array<{ name: string; thumb?: string; host: boolean }> } };
+export type NativeLobby = { error?: string; busy?: boolean; offer?: { deltaMs: number }; declined?: boolean; room?: { code: string; roster: Array<{ name: string; thumb?: string; host: boolean }> } };
 
 /** The plugin inside a holder: awaiting a Capacitor plugin itself calls its `then()`, which the plugin does not implement. */
 let owpHolder: { plugin: CapPlexClient } | null = null;

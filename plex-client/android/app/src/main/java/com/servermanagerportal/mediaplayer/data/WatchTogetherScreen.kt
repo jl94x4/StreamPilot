@@ -101,9 +101,10 @@ class WatchTogetherScreen {
                     JSONObject().put("type", "row").put("widths", JSONArray().put(0.0).put(0.0)).put("gap", 6.0).put("top", 8.0)
                         .put("children", arr(btn("wt-offer-yes", s("offerYes"), accent, "#FF18181B"), btn("wt-offer-no", s("offerNo"), "#14FFFFFF", white))), top = 14.0))
             }
-            val start = if (offer != null) null else JSONObject().put("type", "box").put("key", "wt-start").put("pad", 7.0).put("radius", 9.0).put("top", 14.0)
+            val start = if (offer != null || data.optBoolean("declined")) null else JSONObject().put("type", "box").put("key", "wt-start").put("pad", 7.0).put("radius", 9.0).put("top", 14.0)
                 .put("fill", if (data.optBoolean("busy")) accent.replace("#FF", "#80") else accent)
                 .put("children", arr(text(s("start").ifEmpty { "Start watching" }, 8.0, 800, "#FF18181B", 11.0, align = "center")))
+            if (data.optBoolean("declined")) blocks.put(card(text(s("declined"), 7.4, 600, muted, 10.5), top = 14.0))
             if (start != null) blocks.put(start)
         } else if (join == null && data.optBoolean("busy") && data.optString("error").isEmpty()) {
             val kids = arrayListOf(text(data.optString("busyTitle"), 8.6, 800, white, 11.0))

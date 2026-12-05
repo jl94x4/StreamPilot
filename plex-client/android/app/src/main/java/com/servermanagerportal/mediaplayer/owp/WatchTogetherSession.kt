@@ -41,6 +41,7 @@ object WatchTogetherSession {
     @Synchronized fun end() {
         val p = party
         party = null
+        declinedOffer = false
         playback?.detach(); playback = null; adapter = null; sharedKey = ""
         try { p?.close() } catch (_: Exception) { }
     }
@@ -90,18 +91,22 @@ object WatchTogetherSession {
         val roster = JSONArray()
         for (p in room.participants) roster.put(JSONObject().put("name", p.name).put("thumb", "").put("host", p.host))
         state.mismatch?.let { out.put("offer", JSONObject().put("deltaMs", it.deltaMs)) }
+        if (declinedOffer && state.mismatch == null && state.match?.state == "unavailable") out.put("declined", true)
         return out.put("room", JSONObject().put("code", RoomCode.format(room.code)).put("roster", roster))
     }
 
     /** Answers the offer of a file whose length differs from the host's: play it (`true`) or sit this one out. */
     fun answerOffer(accept: Boolean) {
         val p = party ?: return
+        declinedOffer = !accept
         if (accept) p.acceptMismatch() else p.declineMismatch()
     }
 
     // ---- The lobby's actions (what the screen's keys call). Results and changes come back through [onChange]. ----
 
     @Volatile private var lastError: String? = null
+    /** The viewer said no to the offered copy, so "unavailable" means "chose not to play", not "not in the library". */
+    @Volatile private var declinedOffer = false
     private var unsubscribe: (() -> Unit)? = null
     private var unsubscribeEvents: (() -> Unit)? = null
 

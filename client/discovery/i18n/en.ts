@@ -1058,6 +1058,7 @@ export const en = {
         watchTogetherStart: 'Start watching',
         watchTogetherOfferYes: 'Play my copy',
         watchTogetherOfferNo: 'Not now',
+        watchTogetherOfferDeclined: "You're sitting this one out. The room keeps playing for everyone else; leave and join again to change your mind.",
         watchTogetherOfferLonger: "Your copy is about {minutes} min longer than the host's, so the scenes may not line up. Play it anyway?",
         watchTogetherOfferShorter: "Your copy is about {minutes} min shorter than the host's, so the scenes may not line up. Play it anyway?",
         watchTogetherInviteCode: 'Invite code',
