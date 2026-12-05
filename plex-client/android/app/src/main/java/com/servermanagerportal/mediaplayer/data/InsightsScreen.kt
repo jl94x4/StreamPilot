@@ -70,8 +70,8 @@ class InsightsScreen {
                     .apply { if (c.optBoolean("watched", false)) put("badge", "tick") }))
             val kids = arr(ring)
             if (captions) {
-                kids.put(text(c.optString("title"), 7.9, 700, "#FFFFFFFF", 9.6, top = 3.0, maxLines = 2))
-                if (c.optString("year").isNotEmpty()) kids.put(text(c.optString("year"), 6.3, 600, "#B3FFFFFF", 8.0, top = 2.0))
+                kids.put(text(c.optString("title"), if (phone) 7.9 else 7.65, if (phone) 700 else 500, "#FFFFFFFF", if (phone) 9.6 else 9.5, top = if (phone) 3.0 else 5.0, maxLines = 2))
+                if (c.optString("year").isNotEmpty()) kids.put(text(c.optString("year"), 6.3, if (phone) 600 else 500, "#B3FFFFFF", if (phone) 8.0 else 11.5, top = if (phone) 2.0 else 1.0))
             }
             out.put(JSONObject().put("type", "stack").put("gap", 0).put("children", kids))
         }
@@ -81,8 +81,8 @@ class InsightsScreen {
     private fun rail(title: String, cards: JSONArray, accent: String, top: Double, note: String = ""): List<JSONObject> {
         val out = ArrayList<JSONObject>()
         out.add(heading(title, accent, top))
-        out.add(JSONObject().put("type", "hscroll").put("colW", railW).put("gap", 10.5).put("top", 10.0).put("children", railCards(cards, true)))
-        if (note.isNotEmpty()) out.add(text(note, 6.75, 400, mutedSoft, 9.0, top = 5.0))
+        out.add(JSONObject().put("type", "hscroll").put("colW", railW).put("gap", 10.5).put("top", if (phone) 10.0 else 17.5).apply { if (!phone) put("minH", 212.5) }.put("children", railCards(cards, true)))
+        if (note.isNotEmpty()) out.add(text(note, 6.75, 400, mutedSoft, 9.0, top = if (phone) 5.0 else 2.0))
         return out
     }
 
@@ -175,7 +175,7 @@ class InsightsScreen {
             columns(s("insightsWeekdays"), ins.weekdays.mapIndexed { d, v -> Triple(weekdayNames[d], v.toDouble(), d == ins.peakWeekday) }),
             columns(s("insightsTimeOfDay"), ins.partsOfDay.mapIndexed { p, v -> Triple(partNames[p], v.toDouble(), p == ins.peakPart) }),
             columns(s("insightsMonths"), ins.months.map { Triple(it.label, it.titles.toDouble(), false) })), 0.0).put("gap", 18.0)
-        blocks.put(JSONObject().put("type", "stack").put("gap", 0).put("top", tg).put("children", arr(heading(s("insightsWhen"), accent, 0.0),
+        blocks.put(JSONObject().put("type", "stack").put("gap", 0).put("top", if (phone) tg else tg + 1.5).put("children", arr(heading(s("insightsWhen"), accent, 0.0),
             card("card~when", arr(whenCols, text(s("insightsWhenNote"), 6.75, 400, mutedSoft, 9.0, top = 9.0)), top = 4.5))))
 
         // facts
@@ -190,10 +190,10 @@ class InsightsScreen {
                 else -> f.detail
             }
             ins.facts.chunked(if (phone) 2 else 4).forEachIndexed { i, row ->
-                blocks.put(JSONObject().put("type", "row").put("cols", if (phone) 2 else 4).put("fixed", true).put("gap", 6.75).put("top", if (i == 0) 4.5 else 6.75).put("children",
+                blocks.put(JSONObject().put("type", "row").put("cols", if (phone) 2 else 4).put("fixed", true).put("gap", if (phone) 6.75 else 6.5).put("top", if (phone) (if (i == 0) 4.5 else 6.75) else (if (i == 0) 6.0 else 6.5)).put("children",
                     JSONArray().also { a -> row.forEach { f ->
-                        a.put(card("fact~" + f.id, arr(text(s("insightsFact_" + f.id).uppercase(), 6.75, 900, muted, 9.0, spacing = 0.1),
-                            text(f.value, 13.5, 900, "#FFFFFFFF", 16.0, top = 2.25, maxLines = 1), text(factSub(f), 7.9, 400, muted, 11.0, top = 2.25, maxLines = if (phone) 2 else 1))))
+                        a.put(card("fact~" + f.id, arr(text(s("insightsFact_" + f.id).uppercase(), 6.75, 900, if (phone) muted else "#FFFFFFFF", 9.0, spacing = 0.1),
+                            text(f.value, 13.5, 900, "#FFFFFFFF", if (phone) 16.0 else 18.0, top = if (phone) 2.25 else 2.5, maxLines = 1), text(factSub(f), if (phone) 7.9 else 7.875, 400, muted, if (phone) 11.0 else 11.25, top = if (phone) 2.25 else 3.0, maxLines = if (phone) 2 else 1))))
                     } }))
             }
         }
@@ -214,7 +214,7 @@ class InsightsScreen {
         // recent history, grouped by the page
         val groups = extras.optJSONArray("groups") ?: groupHistory(items, strings, locale, nowMs, zone)
         if (groups != null && groups.length() > 0) {
-            blocks.put(text(s("insightsRecent"), 13.5, 900, "#FFFFFFFF", 16.0, top = 17.0))
+            blocks.put(text(s("insightsRecent"), 13.5, 900, "#FFFFFFFF", if (phone) 16.0 else 18.0, top = if (phone) 17.0 else 18.5))
             for (g in 0 until groups.length()) {
                 val gr = groups.getJSONObject(g)
                 rail(gr.optString("label"), gr.getJSONArray("cards"), accent, tg).forEach { blocks.put(it) }

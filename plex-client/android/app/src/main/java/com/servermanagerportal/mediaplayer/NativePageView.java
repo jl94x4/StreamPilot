@@ -740,7 +740,7 @@ final class NativePageView extends FrameLayout {
                     mh = Math.max(mh, measure(c, x + n.dx + cx, y, n.colW));
                     cx += n.colW + g;
                 }
-                n.height = mh;
+                n.height = Math.max(mh, n.minH);
                 n.h = Math.max(0f, cx - g) + n.endPad; // content width
                 break;
             }
