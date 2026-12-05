@@ -9,7 +9,7 @@ import java.util.concurrent.CompletionException
 /** What the UI shows, as one value (SDK.md 16.1); a new object on every change. */
 class OwpPartyState(
     val connection: String, val peerId: String?, val room: OwpRoom?, val media: JSONObject?, val match: OwpMatch?,
-    val choice: Candidate?, val mismatch: Any?, val candidates: List<Any>, val offsetMs: Long, val player: String,
+    val choice: Candidate?, val mismatch: OwpMismatch?, val candidates: List<OwpCandidateEntry>, val offsetMs: Long, val player: String,
     val endReason: String?, val me: OwpParticipant?, val isHost: Boolean, val canControl: Boolean,
 )
 
@@ -19,6 +19,10 @@ sealed class OwpEvent {
     class Action(val kind: String, val byPeerId: String?, val by: OwpParticipant?, val byMe: Boolean, val room: OwpRoom) : OwpEvent()
     class Error(val error: PartyException) : OwpEvent()
     class Ended(val reason: String, val error: PartyException?) : OwpEvent()
+    /** The resolver failed or took too long; the walk goes on with no candidates. */
+    class ResolveFailed(val error: Throwable) : OwpEvent()
+    /** The bound player refused to start (a browser wanting a gesture, say). */
+    class PlayBlocked(val error: Throwable) : OwpEvent()
 }
 
 /** An AbortSignal: listeners run once, in order, when it aborts. */
@@ -41,8 +45,8 @@ class OwpSignal {
  * One participant's session in a room (a port of party.js, SDK 1.1.0, SDK.md 16.2): create, join, resume after a drop,
  * the room state, status reports and the host's commands.
  *
- * Part one of the port: matching and player following are not in yet (there is no resolver and no adapter, so a party
- * ends up with an `unavailable` match for media it did not set itself, exactly as the SDK does without a resolver).
+ * Matching (the resolver, the walk, `choose`, mismatch offers) and following the room with an attached player follow
+ * the SDK's order of work; callbacks stand in for its promises, and [OwpEnv.post] for its microtasks.
  *
  * Threading: every entry point, timer and socket event takes [lock]. Pass the same lock to the environment's sockets if
  * they call back from their own threads (the links created here already share it). Listeners run under the lock, so a
@@ -54,6 +58,7 @@ class OwpParty(
     private val name: String,
     private val env: OwpEnv,
     private val random: () -> Double = { Math.random() },
+    private val resolver: OwpResolver? = null,
 ) {
     private val lock = Any()
     private val stateListeners = LinkedHashSet<(OwpPartyState) -> Unit>()
@@ -92,13 +97,37 @@ class OwpParty(
     private var reconnect: Reconnect? = null
     private val lingering: MutableSet<OwpLink> = Collections.newSetFromMap(WeakHashMap())
 
-    // Matching and player (part two).
+    // Matching.
     private var match: OwpMatch? = null
     private var choice: Candidate? = null
-    private var mismatch: Any? = null
-    private var candidates: List<Any> = NO_CANDIDATES
+    private var mismatch: OwpMismatch? = null
+    private var candidates: List<OwpCandidateEntry> = NO_CANDIDATES
+    private var matching: OwpSignal? = null
+    private var choosing: OwpSignal? = null
     private var offsetMs = 0L
+
+    // Player.
+    private var adapter: OwpPlayerAdapter? = null
+    private var adapterRef: Any? = null
+    private var away = false
+    private var bound = false
+    private var blocked = false
+    private var appliedRate = 1.0
+    private var nudging = false
+    private var lastSeekAt: Long? = null
+    private val lanes = java.util.IdentityHashMap<OwpPlayerAdapter, Lane>()
+    private var releasedIdle: CompletableFuture<Unit>? = null
+    private var stepWanted = false
     private var player = "idle"
+
+    private class Job(val run: (OwpPlayerAdapter, (Throwable?) -> Unit) -> Unit, val kind: String)
+    private class Lane { val jobs = ArrayDeque<Job>(); var busy = false; var seeking = false }
+    private sealed class Outcome {
+        object Cancelled : Outcome()
+        object Missed : Outcome()
+        class Ok(val value: Any?) : Outcome()
+        class Failed(val error: Throwable) : Outcome()
+    }
 
     // Timers and status.
     private var tickTimer: (() -> Unit)? = null
@@ -215,25 +244,150 @@ class OwpParty(
     }
 
     /** Leaves the room, if in one, and releases everything; the party can't be used again. */
-    fun close() {
+    fun close(): CompletableFuture<Unit> {
         synchronized(lock) {
             if (!closed) {
                 leave()
+                releaseAdapter()
                 closed = true
                 stateListeners.clear()
                 eventListeners.clear()
             }
+            return releasedSettled()
         }
     }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Player
+
+    /**
+     * Attaches the app's player together with [ref], the ref of the file it has open (normally `state.choice.ref`; as host
+     * the ref passed to `setMedia`). The party follows the room with it only while `state.choice.ref == ref` and the media
+     * matched (SDK.md 10.2). Attaching the same player again replaces its ref and keeps its commands.
+     */
+    fun attachPlayer(player: OwpPlayerAdapter, ref: Any?) {
+        synchronized(lock) {
+            usable()
+            if (player !== adapter) {
+                releaseAdapter()
+                lastSeekAt = null
+            }
+            adapter = player
+            adapterRef = ref
+            away = false
+            rebind()
+            // A released adapter attached again is no longer released.
+            settleReleased()
+            changed()
+            step()
+        }
+    }
+
+    /** Tells the party the user left the player, so the room does not wait for this participant. Completes once no released adapter has a command left. */
+    fun detachPlayer(player: OwpPlayerAdapter? = null): CompletableFuture<Unit> {
+        synchronized(lock) {
+            usable()
+            if (player == null || player === adapter) {
+                releaseAdapter()
+                away = true
+                changed()
+            }
+            return releasedSettled()
+        }
+    }
+
+    /** Tells the party the player's state changed, so it reports and follows without waiting for the next tick. */
+    fun playerChanged() { synchronized(lock) { usable(); changed(); step() } }
 
     // -----------------------------------------------------------------------------------------------------------------
     // Matching (the resolver-free parts)
 
     /** Plays the offered file of a mismatch. */
-    fun acceptMismatch() { synchronized(lock) { usable(); if (mismatch == null) return } }
+    fun acceptMismatch() {
+        synchronized(lock) {
+            usable()
+            val offered = mismatch ?: return
+            choice = offered.candidate
+            match = OwpMatch("mismatched", offered.deltaMs)
+            mismatch = null
+            rebind()
+            changed()
+            step()
+        }
+    }
 
-    /** Declines the offered file. */
-    fun declineMismatch() { synchronized(lock) { usable(); if (mismatch == null) return } }
+    /** Declines the offered file, so this participant does not play the media. */
+    fun declineMismatch() {
+        synchronized(lock) {
+            usable()
+            val offered = mismatch ?: return
+            match = OwpMatch("unavailable", offered.deltaMs)
+            mismatch = null
+            choice = null
+            rebind()
+            changed()
+        }
+    }
+
+    /**
+     * Takes a file the user picked by hand as the new `choice`. Completes false, changing nothing, when there is no media,
+     * the file has no known duration and no probe (or its probe fails), or a later `choose` or the end of matching cancels it.
+     */
+    fun choose(candidate: Candidate): CompletableFuture<Boolean> {
+        val result = CompletableFuture<Boolean>()
+        synchronized(lock) {
+            try { usable() } catch (e: Exception) { result.completeExceptionally(e); return result }
+            val current = media
+            if (current == null) { result.complete(false); return result }
+            // The latest call wins (SDK.md 9.6): an earlier one still probing is cancelled and completes false.
+            choosing?.abort()
+            choosing = null
+            fun accept(duration: Double) {
+                if (media !== current) { result.complete(false); return }
+                cancelMatching()
+                val delta = (duration - OwpJson.long(current.get("durationMs"))).toLong()
+                choice = candidate
+                mismatch = null
+                match = OwpMatch(if (Math.abs(delta) <= OwpMatching.MATCH_TOLERANCE_MS) "matched" else "mismatched", delta)
+                rebind()
+                changed()
+                step()
+                result.complete(true)
+            }
+            var duration = candidate.durationMs
+            if (!OwpMatching.durationCounts(duration)) {
+                val probe = candidate.probe
+                if (probe == null) { result.complete(false); return result }
+                val ctl = OwpSignal()
+                choosing = ctl
+                runCancellable({ sig, done -> probe(sig) { v, e -> done(v, e) } }, ctl, null) { out ->
+                    // Superseded after the probe answered, before this continuation ran.
+                    if (out is Outcome.Cancelled || choosing !== ctl) { result.complete(false); return@runCancellable }
+                    choosing = null
+                    val value = (out as? Outcome.Ok)?.value as? Double
+                    if (out !is Outcome.Ok || !OwpMatching.durationCounts(value)) result.complete(false) else accept(value!!)
+                }
+            } else accept(duration!!)
+        }
+        return result
+    }
+
+    /** Runs the resolver again for the current media: matching starts over without a choice; with one only `candidates` changes. */
+    fun resolveAgain() {
+        synchronized(lock) {
+            usable()
+            val m = media
+            if (m == null || isOwnMedia) return
+            cancelMatching()
+            if (choice == null) {
+                mismatch = null
+                candidates = NO_CANDIDATES
+                match = OwpMatch("searching", null)
+                startMatching(m, true)
+            } else startMatching(m, false)
+            changed()
+        }
+    }
 
     // -----------------------------------------------------------------------------------------------------------------
     // Commands (SDK.md 12)
@@ -243,7 +397,16 @@ class OwpParty(
     fun pause() {
         synchronized(lock) {
             member(); needMedia(); needControl()
-            link!!.send(JSONObject().put("type", "pause"))
+            val msg = JSONObject().put("type", "pause")
+            val a = if (bound) adapter else null
+            if (a != null) {
+                val pos = Math.floor(a.positionMs)
+                val local = pos - offsetMs
+                if (pos.isNaN() || pos.isInfinite() || Math.abs(local) > OwpJson.MAX_SAFE) throw PartyException("invalid_message", "the player's position minus the offset is not an int")
+                msg.put("positionMs", Math.max(0L, local.toLong()))
+                enqueue(a, { x, d -> x.pause(d) })
+            }
+            link!!.send(msg)
             holdFor("pause")
         }
     }
@@ -254,8 +417,16 @@ class OwpParty(
             member(); needMedia(); needControl()
             if (positionMs < 0 || positionMs > OwpJson.MAX_SAFE) throw PartyException("invalid_message", "positionMs must be an integer ≥ 0")
             val local = positionMs - offsetMs
+            val a = adapter
+            val seeks = a != null && bound
+            if (seeks) {
+                lastSeekAt = env.nowMs()
+                enqueue(a!!, { x, d -> x.seek(positionMs.toDouble(), d) }, "seek")
+            }
             link!!.send(JSONObject().put("type", "seek").put("positionMs", Math.max(0L, local)))
             holdFor("seek")
+            // The queued local seek is an SDK seek: the player is loading until it has run (SDK.md 10.2 rule 5, 12).
+            if (seeks) changed()
         }
     }
 
@@ -264,6 +435,11 @@ class OwpParty(
         synchronized(lock) {
             member(); needMedia(); needControl()
             if (!(rate >= 0.5 && rate <= 2.0)) throw PartyException("invalid_message", "rate must be between 0.5 and 2.0")
+            val a = adapter
+            if (a != null && bound && a.canSetRate) {
+                appliedRate = rate
+                enqueue(a, { x, d -> x.setRate(rate, d) })
+            }
             link!!.send(JSONObject().put("type", "rate").put("rate", rate))
             holdFor("rate")
         }
@@ -288,6 +464,7 @@ class OwpParty(
             if (positionMs < 0 || positionMs > OwpJson.MAX_SAFE) throw PartyException("invalid_message", "positionMs must be an integer ≥ 0")
             own = Own(mine, ref, positionMs)
             pendingSetMedia = true
+            rebind()
             link!!.send(JSONObject().put("type", "setMedia").put("media", mine).put("positionMs", positionMs))
             changed()
         }
@@ -506,7 +683,7 @@ class OwpParty(
             // The setMedia sent before the drop never reached the room (SDK.md 14): the host sends it again after the status.
             val host = joined.room.participants.any { it.peerId == joined.peerId && it.host }
             if (host) resend = JSONObject().put("type", "setMedia").put("media", own!!.media).put("positionMs", own!!.positionMs)
-            else pendingSetMedia = false
+            else { pendingSetMedia = false; rebind() }
         }
         connection = "connected"
         sent = null
@@ -578,7 +755,7 @@ class OwpParty(
     private fun relayError(error: PartyException) {
         val re = error.re
         hold?.let { if (re == it.re) releaseHold() }
-        if (re == "setMedia" && pendingSetMedia) pendingSetMedia = false
+        if (re == "setMedia" && pendingSetMedia) { pendingSetMedia = false; rebind() }
         changed()
         emit(OwpEvent.Error(error))
         step()
@@ -675,6 +852,8 @@ class OwpParty(
     /** Ends the party (SDK.md 7.4). */
     private fun end(reason: String, error: PartyException?) {
         if (connection == "ended" || connection == "idle") return
+        // Releases the adapter while the room's rate is still known; a restore queued earlier still runs (SDK.md 11.2).
+        releaseAdapter()
         reconnect?.let { rc ->
             reconnect = null
             rc.timer?.invoke()
@@ -698,6 +877,7 @@ class OwpParty(
         playTimer = null
         releaseHold()
         stopStatus()
+        cancelMatching()
         clock = null
         session = null
         peerId = null
@@ -712,6 +892,11 @@ class OwpParty(
         mismatch = null
         candidates = NO_CANDIDATES
         offsetMs = 0
+        away = false
+        bound = false
+        blocked = false
+        nudging = false
+        lastSeekAt = null
         player = "idle"
     }
 
@@ -719,6 +904,7 @@ class OwpParty(
     // Media and matching (SDK.md 9), without a resolver
 
     private fun newEpoch() {
+        cancelMatching()
         val m = media
         val mine = own?.takeIf { m != null && OwpMedia.equal(m, it.media) }
         isOwnMedia = mine != null
@@ -727,22 +913,269 @@ class OwpParty(
         mismatch = null
         candidates = NO_CANDIDATES
         when {
-            m == null -> match = null
+            m == null -> { match = null; unbindAndPause() }
             // The party's own file is the choice (SDK.md 9.1): a former host opens it again like any guest.
-            mine != null -> { choice = Candidate(durationMs = OwpJson.long(mine.media.get("durationMs")).toDouble(), tag = mine.ref); match = OwpMatch("matched", 0) }
-            // Part two adds the resolver; without one the walk ends `unavailable` at once.
-            else -> match = OwpMatch("unavailable", null)
+            mine != null -> {
+                choice = Candidate(durationMs = OwpJson.long(mine.media.get("durationMs")).toDouble(), tag = mine.ref, id = "")
+                match = OwpMatch("matched", 0)
+                unbind()
+                rebind()
+            }
+            else -> { unbindAndPause(); match = OwpMatch("searching", null); startMatching(m, true) }
+        }
+    }
+
+    /** Starts the resolver for [m], then the walk (SDK.md 9.5), or with [walk] false only the ranking. Without a resolver a walk ends `unavailable` at once. */
+    private fun startMatching(m: JSONObject, walk: Boolean) {
+        val r = resolver
+        if (r == null) {
+            candidates = NO_CANDIDATES
+            if (walk) match = OwpMatch("unavailable", null)
+            return
+        }
+        val ctl = OwpSignal()
+        matching = ctl
+        runMatching(r, m, walk, ctl)
+    }
+
+    /** Cancels the walk and any manual probe (SDK.md 9.1, 9.6). */
+    private fun cancelMatching() {
+        matching?.abort()
+        matching = null
+        choosing?.abort()
+        choosing = null
+    }
+
+    private fun runMatching(r: OwpResolver, m: JSONObject, walk: Boolean, signal: OwpSignal) {
+        runCancellable({ s, done -> r.resolve(m, s) { list, e -> done(list, e) } }, signal, RESOLVE_TIMEOUT_MS) { out ->
+            var found: List<Candidate> = emptyList()
+            when (out) {
+                is Outcome.Cancelled -> return@runCancellable
+                is Outcome.Missed -> emit(OwpEvent.ResolveFailed(java.util.concurrent.TimeoutException("the resolver took over $RESOLVE_TIMEOUT_MS ms")))
+                is Outcome.Failed -> emit(OwpEvent.ResolveFailed(out.error))
+                is Outcome.Ok -> @Suppress("UNCHECKED_CAST") (out.value as? List<Candidate>)?.let { found = it }
+            }
+            if (signal.aborted) return@runCancellable
+            val ranked = OwpMatching.rank(m, found)
+            val mdur = OwpJson.long(m.get("durationMs"))
+            candidates = ranked.map { c -> OwpCandidateEntry(c, if (OwpMatching.durationCounts(c.durationMs)) (c.durationMs!! - mdur).toLong() else null) }
+            if (!walk) { matching = null; publish(); return@runCancellable }
+            publish()
+            walkAsync(m, ranked, signal) { result ->
+                if (signal.aborted) return@walkAsync
+                matching = null
+                val delta = result.deltaMs ?: 0L
+                if (result.result == "matched") {
+                    choice = result.choice
+                    match = OwpMatch("matched", delta)
+                } else if (result.result == "mismatch" && result.choice != null) {
+                    mismatch = OwpMismatch(result.choice, delta)
+                    match = OwpMatch("searching", delta)
+                } else match = OwpMatch("unavailable", null)
+                rebind()
+                changed()
+                step()
+            }
+        }
+    }
+
+    /** `walkCandidates` with probes that answer later: the same decisions in the same order (SDK.md 9.5). */
+    private fun walkAsync(m: JSONObject, ranked: List<Candidate>, signal: OwpSignal, done: (OwpMatching.Walk) -> Unit) {
+        val probed = ArrayList<Candidate>()
+        var result = "unavailable"; var choice: Candidate? = null; var deltaMs: Long? = null
+        var probes = 0; var spent = 0L; var budgetGone = false
+        val mdur = OwpJson.long(m.get("durationMs"))
+        fun next(index: Int) {
+            if (index >= ranked.size) { done(OwpMatching.Walk(probed, result, choice, deltaMs)); return }
+            val c = ranked[index]
+            fun judged(duration: Double?) {
+                if (duration == null) { next(index + 1); return }
+                val delta = (duration - mdur).toLong()
+                learned(index, delta, signal)
+                if (Math.abs(delta) <= OwpMatching.MATCH_TOLERANCE_MS) { done(OwpMatching.Walk(probed, "matched", c, delta)); return }
+                if (deltaMs == null || Math.abs(delta) < Math.abs(deltaMs!!)) { result = "mismatch"; choice = c; deltaMs = delta }
+                next(index + 1)
+            }
+            if (OwpMatching.durationCounts(c.durationMs)) { judged(c.durationMs); return }
+            val probe = c.probe
+            if (c.hasProbe || probe != null) {
+                if (probes == WALK_MAX_PROBES || budgetGone) { next(index + 1); return }
+                val deadline = WALK_BUDGET_MS - spent
+                val started = env.nowMs()
+                runCancellable({ s, d -> if (probe == null) d(null, null) else probe(s) { v, e -> d(v, e) } }, signal, Math.max(0L, deadline) + 1) { out ->
+                    if (out is Outcome.Cancelled) return@runCancellable
+                    val took = env.nowMs() - started
+                    if (out is Outcome.Missed || took > deadline) { budgetGone = true; next(index + 1); return@runCancellable }
+                    val value = if (out is Outcome.Ok) out.value as? Double else null
+                    spent += took
+                    probes++
+                    probed.add(c)
+                    judged(if (OwpMatching.durationCounts(value)) value else null)
+                }
+            } else judged(null)
+        }
+        next(0)
+    }
+
+    private fun learned(i: Int, deltaMs: Long, signal: OwpSignal) {
+        val entry = candidates.getOrNull(i)
+        if (signal.aborted || entry == null || entry.deltaMs != null) return
+        candidates = candidates.mapIndexed { j, r -> if (j == i) OwpCandidateEntry(r.candidate, deltaMs) else r }
+        publish()
+    }
+
+    /**
+     * Runs cancellable work with its own signal: [done] gets its value or error, `Missed` (after aborting it) when
+     * [timeoutMs] passes first, or `Cancelled` when [parent] aborts.
+     */
+    private fun runCancellable(work: (OwpSignal, (Any?, Throwable?) -> Unit) -> Unit, parent: OwpSignal, timeoutMs: Long?, done: (Outcome) -> Unit) {
+        if (parent.aborted) { post { done(Outcome.Cancelled) }; return }
+        val child = OwpSignal()
+        var settled = false
+        var cancelTimer: () -> Unit = {}
+        var removeAbort: () -> Unit = {}
+        fun settle(finish: () -> Unit) {
+            if (settled) return
+            settled = true
+            cancelTimer(); removeAbort()
+            finish()
+        }
+        removeAbort = parent.listen { settle { child.abort(); post { done(Outcome.Cancelled) } } }
+        if (timeoutMs != null) cancelTimer = env.later(timeoutMs) { synchronized(lock) { settle { child.abort(); post { done(Outcome.Missed) } } } }
+        post {
+            val finished = { v: Any?, e: Throwable? -> post { settle { post { done(if (e != null) Outcome.Failed(e) else Outcome.Ok(v)) } } } }
+            try { work(child) { v, e -> synchronized(lock) { finished(v, e) } } } catch (e: Exception) { finished(null, e) }
         }
     }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // The player (part two): no adapter yet
+    // The player (SDK.md 10.2, 11)
+
+    /** Whether the attached adapter plays the current media's file (SDK.md 10.2). */
+    private fun bindable(): Boolean {
+        val state = match?.state
+        return adapter != null && !away && media != null && !pendingSetMedia && choice != null && choice!!.ref == adapterRef &&
+            (state == "matched" || state == "mismatched")
+    }
+
+    /** Re-evaluates binding after any of its inputs changed; binding and unbinding act only on a change. */
+    private fun rebind() {
+        val b = bindable()
+        if (b == bound) return
+        if (b) bind() else unbind()
+    }
+
+    /** Binds the attached adapter: nudging off, the room's rate applied. The caller runs a step afterwards. */
+    private fun bind() {
+        val a = adapter!!
+        bound = true
+        nudging = false
+        val rate = room?.rate ?: 1.0
+        appliedRate = rate
+        if (a.canSetRate) enqueue(a, { x, d -> x.setRate(rate, d) })
+    }
+
+    private fun unbind() {
+        bound = false
+        blocked = false
+        nudging = false
+        playTimer?.invoke()
+        playTimer = null
+    }
+
+    private fun unbindAndPause() {
+        unbind()
+        adapter?.let { a -> enqueue(a, { x, d -> x.pause(d) }) }
+    }
+
+    /** Releases the attached adapter (SDK.md 11.2): commands not started are dropped, a running one finishes, a nudged one gets the room's rate back once. */
+    private fun releaseAdapter() {
+        val a = adapter ?: return
+        val wasNudging = nudging
+        unbind()
+        adapter = null
+        adapterRef = null
+        stepWanted = false
+        lanes[a]?.let { lane -> val keep = lane.jobs.filter { it.kind == "restore" }; lane.jobs.clear(); lane.jobs.addAll(keep) }
+        val rate = room?.rate
+        if (wasNudging && rate != null && a.canSetRate) enqueue(a, { x, d -> x.setRate(rate, d) }, "restore")
+    }
+
+    private fun releasedSettled(): CompletableFuture<Unit> {
+        if (!releasedBusy()) return CompletableFuture.completedFuture(Unit)
+        return releasedIdle ?: CompletableFuture<Unit>().also { releasedIdle = it }
+    }
+
+    private fun releasedBusy() = lanes.entries.any { it.key !== adapter && it.value.busy }
+
+    private fun settleReleased() {
+        val idle = releasedIdle ?: return
+        if (releasedBusy()) return
+        idle.complete(Unit)
+        releasedIdle = null
+    }
+
+    private fun enqueue(a: OwpPlayerAdapter, run: (OwpPlayerAdapter, (Throwable?) -> Unit) -> Unit, kind: String = "command") {
+        var lane = lanes[a]
+        if (lane == null) { lane = Lane(); lanes[a] = lane }
+        lane.jobs.addLast(Job(run, kind))
+        if (!lane.busy) drain(a, lane)
+    }
+
+    // Each adapter's commands run one at a time, in order (SDK.md 11.1); lanes of different adapters never wait for each
+    // other. No step starts while the attached adapter's lane is busy.
+    private fun drain(a: OwpPlayerAdapter, lane: Lane) {
+        lane.busy = true
+        fun next() {
+            val job = lane.jobs.removeFirstOrNull()
+            if (job == null) {
+                lane.busy = false
+                lanes.remove(a)
+                if (a !== adapter) { settleReleased(); return }
+                if (connection == "connected" || connection == "reconnecting") changed()
+                if (stepWanted) { stepWanted = false; step() }
+                return
+            }
+            lane.seeking = job.kind == "seek"
+            val finished = { post { lane.seeking = false; next() } }
+            // A failed command is corrected by a later step.
+            var called = false
+            try { job.run(a) { _ -> synchronized(lock) { if (!called) { called = true; finished() } } } } catch (e: Exception) { if (!called) { called = true; finished() } }
+        }
+        next()
+    }
 
     private fun relayNow(): Long? = clock?.best()?.let { env.nowMs() + it.offsetMs }
 
+    private fun seekAccuracyOf(a: OwpPlayerAdapter): Double { val v = a.seekAccuracyMs; return if (v >= 0 && v == Math.floor(v) && !v.isInfinite()) v else 0.0 }
+
+    /** One reconciliation step (SDK.md 11.2) when the adapter is bound, the room has media and relay time is known. */
     private fun step() {
         playTimer?.invoke()
         playTimer = null
+        val a = adapter
+        val r = room
+        val m = media
+        if (!bound || a == null || r == null || m == null) return
+        val now = relayNow() ?: return
+        if (lanes[a]?.busy == true) { stepWanted = true; return }
+        if (hold != null) return
+        val local = env.nowMs()
+        val out = OwpReconcile.step(OwpReconcile.Input(
+            room = r.state(), durationMs = OwpJson.long(m.get("durationMs")).toDouble(), serverNowMs = now.toDouble(), offsetMs = offsetMs.toDouble(),
+            player = OwpReconcile.Player(Math.floor(a.positionMs), a.paused, a.buffering, a.durationMs, a.canSetRate, appliedRate, seekAccuracyOf(a)),
+            nudging = nudging, sinceSeekMs = lastSeekAt?.let { (local - it).toDouble() },
+        ))
+        nudging = out.nudging
+        for (action in out.actions) when (action.kind) {
+            "pause" -> enqueue(a, { x, d -> x.pause(d) })
+            "setRate" -> { appliedRate = action.rate!!; enqueue(a, { x, d -> x.setRate(action.rate, d) }) }
+            "seek" -> { lastSeekAt = local; enqueue(a, { x, d -> x.seek(action.positionMs!!, d) }, "seek") }
+            "play" -> enqueue(a, { x, d -> play(x, d) })
+        }
+        // A start further away than the longest timer (SDK.md 2) gets that timer; the step it runs works out the rest.
+        out.playInMs?.let { playTimer = env.later(it.toLong()) { synchronized(lock) { step() } } }
+        changed()
     }
 
     private fun startTick() {
@@ -755,13 +1188,50 @@ class OwpParty(
         tickTimer = env.later(TICK_MS) { synchronized(lock) { tick() } }
     }
 
-    /** The player state of SDK.md 10.2 (no adapter: never bound). */
+    /** The player state of SDK.md 10.2. */
     private fun computePlayer(): String {
-        if (media == null || match?.state == "unavailable") return "idle"
-        return "loading"
+        val a = adapter; val r = room; val m = media
+        if (m == null || match?.state == "unavailable" || away) return "idle"
+        if (!bound || a == null || r == null) return "loading"
+        // A seek the party issued is in flight from the moment it is queued.
+        val lane = lanes[a]
+        if (!a.firstFrameShown || lane?.seeking == true || lane?.jobs?.any { it.kind == "seek" } == true) return "loading"
+        val now = relayNow()
+        // Without relay time the party can't tell where a playing room is.
+        if (r.phase == "playing" && now == null) return "loading"
+        val hold = OwpReconcile.holdPoint(r.state(), offsetMs.toDouble(), (now ?: 0L).toDouble(), a.durationMs)
+        val heldLimit = OwpReconcile.seekThreshold(HELD_LOADING_MS.toDouble(), seekAccuracyOf(a))
+        if (hold != null && Math.abs(Math.floor(a.positionMs) - hold.holdAtMs) > heldLimit) return "loading"
+        if (blocked) return "loading"
+        if (a.buffering) return if (hold == null && now != null && Timeline.isRunning(r.state(), now)) "buffering" else "loading"
+        return "ready"
     }
 
-    private fun refreshPlayer() { player = computePlayer() }
+    private fun refreshPlayer() {
+        // Blocked ends once the player reads not paused or the room stops playing (SDK.md 10.2).
+        if (blocked && (adapter?.paused != true || room?.phase != "playing")) blocked = false
+        player = computePlayer()
+    }
+
+    /**
+     * A step's play. A play that fails while the bound adapter then reads paused means the player refused to start: the
+     * player is blocked, reported as loading, and the app hears it once (SDK.md 10.2).
+     */
+    private fun play(a: OwpPlayerAdapter, done: (Throwable?) -> Unit) {
+        a.play { error ->
+            synchronized(lock) {
+                if (error != null) {
+                    val refused = a === adapter && bound && a.paused && room?.phase == "playing"
+                    if (refused && !blocked) {
+                        blocked = true
+                        changed()
+                        emit(OwpEvent.PlayBlocked(error))
+                    }
+                }
+                done(null)
+            }
+        }
+    }
 
     /** Something the state or status shows changed: recompute, publish, report. */
     private fun changed() {
@@ -883,7 +1353,11 @@ class OwpParty(
 
     companion object {
         val CANCELLED = PartyException("cancelled", "cancelled by leave() or close()")
-        private val NO_CANDIDATES: List<Any> = emptyList()
+        private val NO_CANDIDATES: List<OwpCandidateEntry> = emptyList()
+        private const val RESOLVE_TIMEOUT_MS = 30_000L
+        private const val HELD_LOADING_MS = 500L
+        private const val WALK_MAX_PROBES = 4
+        private const val WALK_BUDGET_MS = 60_000L
         private const val HEARTBEAT_MS = 15_000L
         private const val STATUS_SPACING_MS = 250L
         private const val TICK_MS = 500L

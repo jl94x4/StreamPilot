@@ -155,12 +155,78 @@ add("invalidMessagesIgnored", custom, [
   ["recv", 0, { type: "closed" }], ["recv", 0, { type: "mystery" }], ["advance", 100],
 ]);
 
+
+// ---- part two: matching and following ----
+const gj = (extra = [], room = {}) => [["join", "K7MQ2X"], ["open", 0], ["advance", 50], ["recv", 0, joinedMsg({ room: guestRoom({ rev: 2, epoch: 1, phase: "paused", positionMs: 0, atMs: 100, ...room }), media: movie() })], ["advance", 100], ["pongLast", 0, 0], ["advance", 100], ...extra];
+const R = (cands, o = {}) => ({ delayMs: 130, candidates: cands, ...o });
+const A = { a1: { rate: true, durationMs: 10200000 }, a2: { rate: false, durationMs: 10200000 }, slow: { rate: true, durationMs: 10200000, cmdDelayMs: 700 }, nodur: { rate: true }, blocked: { rate: true, durationMs: 10200000, failPlay: true }, coarse: { rate: true, durationMs: 10200000, seekAccuracyMs: 1200 } };
+const addp = (name, extra, steps) => add(name, { ...pub(), ...extra }, steps);
+const full = { tag: "f1", durationMs: 10200000, name: "heat.mkv" };
+const playRoom = (rev, positionMs, atMs, o = {}) => ["recv", 0, roomMsg(guestRoom({ rev, epoch: 1, phase: "playing", positionMs, atMs, ...o }), { action: { kind: "play", by: "host" } })];
+
+addp("matchByDuration", { resolver: R([full]) }, gj([["advance", 300], ["attach", "a1", "f1"], ["advance", 600], ["adapterSet", "a1", { buffering: true }], ["playerChanged"], ["advance", 700], ["adapterSet", "a1", { buffering: false }], ["advance", 600]]));
+addp("matchWithinTolerance", { resolver: R([{ tag: "f1", durationMs: 10201400 }]) }, gj([["advance", 300]]));
+addp("matchOutsideTolerance", { resolver: R([{ tag: "f1", durationMs: 10201600 }]) }, gj([["advance", 300], ["cmd", "acceptMismatch"], ["attach", "a1", "f1"], ["advance", 600]]));
+addp("matchByProbe", { resolver: R([{ tag: "p1", probe: { delayMs: 400, value: 10200500 } }]) }, gj([["advance", 200], ["advance", 600]]));
+addp("matchProbeFails", { resolver: R([{ tag: "p1", probe: { delayMs: 100, error: true } }, { tag: "p2", probe: { delayMs: 100, value: null } }, { tag: "p3", probe: { delayMs: 100, value: -4 } }]) }, gj([["advance", 1200]]));
+addp("matchRankedWalk", { resolver: R([{ tag: "far", durationMs: 9000000 }, { tag: "near", durationMs: 10000000 }, { tag: "p1", probe: { delayMs: 200, value: 10200000 } }, { tag: "name", durationMs: 8000000, name: "HEAT.MKV" }]) }, gj([["advance", 1200]]));
+addp("matchProbeLimit", { resolver: R([1, 2, 3, 4, 5, 6].map((n) => ({ tag: "p" + n, probe: { delayMs: 100, value: 5000000 + n } }))) }, gj([["advance", 2000]]));
+addp("matchProbeBudget", { resolver: R([{ tag: "p1", probe: { delayMs: 40000, value: 5000000 } }, { tag: "p2", probe: { delayMs: 40000, value: 5000001 } }, { tag: "p3", probe: { delayMs: 10, value: 10200000 } }]) }, gj([["advance", 70000]]));
+addp("matchResolverFails", { resolver: R([], { error: true }) }, gj([["advance", 400]]));
+addp("matchResolverSilent", { resolver: R([], { never: true }) }, gj([["advance", 31000]]));
+addp("matchResolverEmpty", { resolver: R([]) }, gj([["advance", 400], ["cmd", "resolveAgain"], ["advance", 400]]));
+addp("matchMismatchAccept", { resolver: R([{ tag: "m1", durationMs: 10500000 }]) }, gj([["advance", 300], ["attach", "a1", "m1"], ["advance", 200], ["cmd", "acceptMismatch"], ["advance", 800], ["cmd", "acceptMismatch"]]));
+addp("matchMismatchDecline", { resolver: R([{ tag: "m1", durationMs: 10500000 }]) }, gj([["advance", 300], ["cmd", "declineMismatch"], ["advance", 600], ["cmd", "resolveAgain"], ["advance", 400]]));
+addp("matchEpochChangeCancels", { resolver: R([{ tag: "p1", probe: { delayMs: 5000, value: 10200000 } }]) }, gj([["advance", 400], ["recv", 0, roomMsg(guestRoom({ rev: 3, epoch: 2, phase: "paused" }), { media: other(), action: { kind: "setMedia", by: "host" } })], ["advance", 6000]]));
+addp("matchLeaveCancels", { resolver: R([{ tag: "p1", probe: { delayMs: 5000, value: 10200000 } }]) }, gj([["advance", 400], ["cmd", "leave"], ["advance", 6000]]));
+addp("chooseKnownDuration", { resolver: R([]) }, gj([["advance", 400], ["choose", { tag: "c1", durationMs: 10200000 }], ["advance", 100], ["choose", { tag: "c2", durationMs: 10250000 }], ["advance", 100], ["attach", "a1", "c2"], ["advance", 600]]));
+addp("chooseProbed", { resolver: R([]) }, gj([["advance", 400], ["choose", { tag: "c1", probe: { delayMs: 300, value: 10200100 } }], ["advance", 500], ["choose", { tag: "c2", probe: { delayMs: 300, error: true } }], ["advance", 500], ["choose", { tag: "c3" }], ["advance", 100]]));
+addp("chooseSuperseded", { resolver: R([]) }, gj([["advance", 400], ["choose", { tag: "c1", probe: { delayMs: 500, value: 10200000 } }], ["advance", 100], ["choose", { tag: "c2", probe: { delayMs: 200, value: 10200000 } }], ["advance", 800]]));
+addp("chooseCancelledByNewMedia", { resolver: R([]) }, gj([["advance", 400], ["choose", { tag: "c1", probe: { delayMs: 800, value: 10200000 } }], ["advance", 100], ["recv", 0, roomMsg(guestRoom({ rev: 3, epoch: 2 }), { media: other(), action: { kind: "setMedia", by: "host" } })], ["advance", 1000]]));
+addp("chooseNoMedia", { resolver: R([]) }, [["join", "K7MQ2X"], ["open", 0], ["advance", 50], ["recv", 0, joinedMsg({ room: guestRoom({ rev: 2 }), media: null })], ["advance", 100], ["choose", { tag: "c1", durationMs: 5 }], ["advance", 100]]);
+addp("resolveAgainWithChoice", { resolver: R([full, { tag: "g2", durationMs: 10200200 }]) }, gj([["advance", 400], ["cmd", "resolveAgain"], ["advance", 400]]));
+
+const follow = [["advance", 300], ["attach", "a1", "f1"], ["advance", 300]];
+addp("followPaused", { resolver: R([full]) }, gj([...follow, ["adapterSet", "a1", { positionMs: 5000 }], ["playerChanged"], ["advance", 1500], ["recv", 0, roomMsg(guestRoom({ rev: 3, epoch: 1, phase: "paused", positionMs: 60000, atMs: 3000 }), { action: { kind: "seek", by: "host" } })], ["advance", 1500]]));
+addp("followPlaying", { resolver: R([full]) }, gj([...follow, playRoom(3, 0, 1200), ["advance", 3000], ["adapterSet", "a1", { positionMs: 4800 }], ["advance", 3000]]));
+addp("followNudge", { resolver: R([full]) }, gj([...follow, playRoom(3, 0, 700), ["advance", 2000], ["adapterSet", "a1", { positionMs: 1100 }], ["advance", 3000], ["adapterSet", "a1", { positionMs: 5200 }], ["advance", 3000]]));
+addp("followNoRate", { resolver: R([full]) }, gj([["advance", 300], ["attach", "a2", "f1"], playRoom(3, 0, 700), ["advance", 2000], ["adapterSet", "a2", { positionMs: 1400 }], ["advance", 3000]]));
+addp("followFutureStart", { resolver: R([full]) }, gj([...follow, playRoom(3, 2000, 3400), ["advance", 4000]]));
+addp("followBlocked", { resolver: R([full]) }, gj([["advance", 300], ["attach", "blocked", "f1"], playRoom(3, 0, 500), ["advance", 2500], ["recv", 0, roomMsg(guestRoom({ rev: 4, epoch: 1, phase: "paused", positionMs: 2000, atMs: 3000 }), { action: { kind: "pause", by: "host" } })], ["advance", 1500]]));
+addp("followCoarseSeek", { resolver: R([full]) }, gj([["advance", 300], ["attach", "coarse", "f1"], ["adapterSet", "coarse", { positionMs: 1000 }], ["advance", 1500]]));
+addp("followNoFirstFrame", { resolver: R([full]) }, gj([["advance", 300], ["attach", "a1", "f1"], ["adapterSet", "a1", { firstFrame: false }], ["advance", 1000], ["adapterSet", "a1", { firstFrame: true }], ["advance", 1000]]));
+addp("followNoDuration", { resolver: R([full]) }, gj([["advance", 300], ["attach", "nodur", "f1"], playRoom(3, 0, 500), ["advance", 2500]]));
+addp("followWrongRef", { resolver: R([full]) }, gj([["advance", 300], ["attach", "a1", "other"], ["advance", 600], ["attach", "a1", "f1"], ["advance", 600]]));
+addp("followOffset", { resolver: R([full]) }, gj([...follow, ["cmd", "setOffset", 2000], playRoom(3, 0, 900), ["advance", 3000], ["cmd", "setOffset", -500], ["advance", 2000]]));
+addp("followWaiting", { resolver: R([full]) }, gj([...follow, ["recv", 0, roomMsg(guestRoom({ rev: 3, epoch: 1, phase: "waiting", positionMs: 3000, atMs: 800, waitingOn: ["me"] }), { action: { kind: "buffer", by: null } })], ["advance", 1500], ["adapterSet", "a1", { positionMs: 3000 }], ["advance", 1000]]));
+addp("followEnded", { resolver: R([full]) }, gj([...follow, playRoom(3, 10190000, 700), ["advance", 3000]]));
+addp("detachAndReattach", { resolver: R([full]) }, gj([...follow, ["detach", "a1"], ["advance", 800], ["attach", "a1", "f1"], ["advance", 800], ["detach", null], ["advance", 600], ["detach", "a1"], ["advance", 600]]));
+addp("swapAdapters", { resolver: R([full]) }, gj([["advance", 300], ["attach", "slow", "f1"], ["advance", 300], playRoom(3, 0, 700), ["advance", 2000], ["adapterSet", "slow", { positionMs: 1400 }], ["advance", 1500], ["attach", "a1", "f1"], ["advance", 1500]]));
+addp("hostWithAdapter", { resolver: R([]) }, [
+  ["create"], ["open", 0], ["advance", 50], ["recv", 0, joinedMsg()], ["advance", 100], ["pongLast", 0, 0], ["advance", 300],
+  ["cmd", "setMedia", movie(), "own-1", 4000], ["attach", "a1", "own-1"], ["advance", 100],
+  ["recv", 0, roomMsg(roomOf({ rev: 2, epoch: 1, phase: "paused", positionMs: 4000, atMs: 700 }), { media: movie(), action: { kind: "setMedia", by: "me" } })], ["advance", 1500],
+  ["cmd", "play"], ["recv", 0, roomMsg(roomOf({ rev: 3, epoch: 1, phase: "playing", positionMs: 4000, atMs: 2400 }), { action: { kind: "play", by: "me" } })], ["advance", 2500],
+  ["adapterSet", "a1", { positionMs: 20000 }], ["cmd", "seek", 20000], ["advance", 600], ["cmd", "setRate", 1.5], ["advance", 400], ["cmd", "pause"], ["advance", 2200],
+  ["recv", 0, roomMsg(roomOf({ rev: 4, epoch: 1, phase: "paused", positionMs: 21000, atMs: 6500 }), { action: { kind: "pause", by: "me" } })], ["advance", 1500],
+]);
+addp("hostSetMediaPending", { resolver: R([]) }, [
+  ["create"], ["open", 0], ["advance", 50], ["recv", 0, joinedMsg({ room: roomOf({ rev: 2, epoch: 1, phase: "paused" }), media: other() })], ["advance", 100], ["pongLast", 0, 0], ["advance", 300],
+  ["attach", "a1", "x"], ["cmd", "setMedia", movie(), "x", 0], ["advance", 300], ["recv", 0, err("setMedia", "forbidden")], ["advance", 300],
+]);
+addp("resumeWhileFollowing", { resolver: R([full]) }, gj([...follow, playRoom(3, 0, 700), ["advance", 1500], ["serverClose", 0, 1006], ["advance", 800], ["open", 1], ["advance", 50],
+  ["recv", 1, joinedMsg({ room: guestRoom({ rev: 6, epoch: 1, phase: "playing", positionMs: 0, atMs: 700 }), media: movie() })], ["advance", 100], ["pongLast", 1, 0], ["advance", 2000]]));
+addp("leaveReleasesNudgedAdapter", { resolver: R([full]) }, gj([...follow, playRoom(3, 0, 700), ["advance", 2000], ["adapterSet", "a1", { positionMs: 1100 }], ["advance", 800], ["cmd", "leave"], ["advance", 800]]));
+addp("closeWaitsForSlowAdapter", { resolver: R([full]) }, gj([["advance", 300], ["attach", "slow", "f1"], playRoom(3, 0, 700), ["advance", 1200]]));
+
+
 // ---- run ----
 function summary(s) {
   return {
     connection: s.connection, peerId: s.peerId, endReason: s.endReason, rev: s.room?.rev ?? null, epoch: s.room?.epoch ?? null, phase: s.room?.phase ?? null,
     host: s.isHost, ctl: s.canControl, match: s.match ? { state: s.match.state, deltaMs: s.match.deltaMs ?? null } : null, player: s.player, offsetMs: s.offsetMs,
     media: s.media ? s.media.title : null, choice: s.choice ? { id: s.choice.id, ref: s.choice.ref ?? null, d: s.choice.durationMs ?? null } : null, n: s.room?.participants.length ?? null,
+    cands: s.candidates.map((e) => ({ t: e.candidate.id, d: e.deltaMs })), mis: s.mismatch ? { t: s.mismatch.candidate.id, d: s.mismatch.deltaMs } : null,
   };
 }
 function eventSummary(e) {
@@ -169,6 +235,7 @@ function eventSummary(e) {
     case "action": return { type: e.type, kind: e.kind, by: e.byPeerId, byMe: e.byMe, rev: e.room.rev };
     case "error": return { type: e.type, code: e.error.code, re: e.error.re ?? null };
     case "ended": return { type: e.type, reason: e.reason, error: e.error?.code ?? null };
+    case "resolveFailed": return { type: e.type, name: e.error?.name ?? "Error" };
     default: return { type: e.type };
   }
 }
@@ -179,8 +246,40 @@ async function run(scn) {
   const log = []; let now = 0; const sockets = [];
   const http = [...(scn.opts.http ?? [])];
   const relays = scn.opts.relays === "public" ? Relays.public({ httpGet: async (url) => { log.push(["http", now, url]); return http.length ? http.shift() : ""; } }) : Relays.at(scn.opts.base);
+  const timer = (ms, f) => setTimeout(f, ms);
+  const probeOf = (c) => (signal) => new Promise((res, rej) => {
+    log.push(["probeStart", now, c.tag]);
+    const t = timer(c.probe.delayMs, () => (c.probe.error ? rej(new Error("probe")) : res(c.probe.value)));
+    signal.addEventListener("abort", () => { clearTimeout(t); log.push(["probeAbort", now, c.tag]); }, { once: true });
+  });
+  const candOf = (c) => ({ id: c.tag, ref: c.tag, ...(c.durationMs !== undefined ? { durationMs: c.durationMs } : {}), ...(c.sizeBytes !== undefined ? { sizeBytes: c.sizeBytes } : {}), ...(c.oshash ? { oshash: c.oshash } : {}), ...(c.name ? { name: c.name } : {}), ...(c.probe ? { probe: probeOf(c) } : {}) });
+  const spec = scn.opts.resolver;
+  const resolver = spec ? {
+    resolve: (media, signal) => new Promise((res, rej) => {
+      log.push(["resolveStart", now, media.title]);
+      if (spec.never) { signal.addEventListener("abort", () => log.push(["resolveAbort", now]), { once: true }); return; }
+      const t = timer(spec.delayMs, () => (spec.error ? rej(new Error("resolver")) : res(spec.candidates.map(candOf))));
+      signal.addEventListener("abort", () => { clearTimeout(t); log.push(["resolveAbort", now]); }, { once: true });
+    }),
+  } : undefined;
+  const adapters = {};
+  const adapterOf = (name) => {
+    const sp = A[name]; let base = 0, t0 = 0, paused = true, rate = 1, buffering = false, firstFrame = true;
+    const pos = () => (paused ? base : base + (now - t0) * rate);
+    const done = (f) => new Promise((res, rej) => { const run = () => { try { res(f()); } catch (e) { rej(e); } }; if (sp.cmdDelayMs) timer(sp.cmdDelayMs, run); else run(); });
+    const ad = {
+      get positionMs() { return pos(); }, get paused() { return paused; }, get buffering() { return buffering; }, get firstFrameShown() { return firstFrame; },
+      get durationMs() { return sp.durationMs; }, seekAccuracyMs: sp.seekAccuracyMs,
+      play() { log.push(["acmd", now, name, "play"]); if (sp.failPlay) return done(() => { throw new Error("blocked"); }); base = pos(); t0 = now; paused = false; return done(() => {}); },
+      pause() { log.push(["acmd", now, name, "pause"]); base = pos(); paused = true; return done(() => {}); },
+      seek(p) { log.push(["acmd", now, name, "seek", p]); base = p; t0 = now; return done(() => {}); },
+      set(o) { if (o.positionMs !== undefined) { base = o.positionMs; t0 = now; } if (o.buffering !== undefined) buffering = o.buffering; if (o.firstFrame !== undefined) firstFrame = o.firstFrame; },
+    };
+    if (sp.rate) ad.setRate = (r) => { log.push(["acmd", now, name, "setRate", r]); base = pos(); t0 = now; rate = r; return done(() => {}); };
+    return ad;
+  };
   const party = new WatchParty({
-    relays, client: "Test/1.0", name: "Ann", random: () => 0.5, nowMs: () => now,
+    relays, resolver, client: "Test/1.0", name: "Ann", random: () => 0.5, nowMs: () => now,
     connect: (url) => {
       const i = sockets.length;
       const ws = { i, url, readyState: 0, send(m) { log.push(["sent", now, i, JSON.parse(m)]); }, close(code) { log.push(["wsclose", now, i, code]); ws.readyState = 3; } };
@@ -189,7 +288,7 @@ async function run(scn) {
   });
   party.on("state", (s) => log.push(["state", now, summary(s)]));
   party.on("event", (e) => log.push(["event", now, eventSummary(e)]));
-  const settled = (what) => (p) => p.then((v) => log.push(["settled", now, what, "ok", v ?? null]), (e) => log.push(["settled", now, what, e.code ?? "Error", null]));
+  const settled = (what) => (p) => p.then((v) => log.push(["settled", now, what, "ok", typeof v === "string" ? v : null]), (e) => log.push(["settled", now, what, e.code ?? "Error", null]));
   let n = 0;
   for (const step of scn.steps) {
     const [op, ...a] = step;
@@ -204,6 +303,11 @@ async function run(scn) {
       const pings = log.filter((l) => l[0] === "sent" && l[2] === a[0] && l[3].type === "ping");
       const last = pings[pings.length - 1];
       if (last && ws.readyState === 1) ws.onmessage({ data: JSON.stringify({ type: "pong", id: last[3].id, serverTime: now + a[1] }) });
+    } else if (op === "attach") { adapters[a[0]] ??= adapterOf(a[0]); party.attachPlayer(adapters[a[0]], a[1]);
+    } else if (op === "detach") { settled("detach#" + n++)(a[0] === null ? party.detachPlayer() : party.detachPlayer(adapters[a[0]]));
+    } else if (op === "adapterSet") { adapters[a[0]].set(a[1]);
+    } else if (op === "playerChanged") { party.playerChanged();
+    } else if (op === "choose") { settled("choose#" + n++)(party.choose(candOf(a[0])).then((v) => String(v)));
     } else if (op === "advance") { for (let t = 0; t < a[0]; t += 50) { now += 50; mock.timers.tick(50); await flush(); } }
     else if (op === "cmd") {
       const [name, ...args] = a; let r = null; let error = null;
@@ -213,8 +317,9 @@ async function run(scn) {
     await flush(); await flush();
   }
   log.push(["final", now, summary(party.state)]);
-  party.close();
+  party.close().then(() => log.push(["closed", now]));
   await flush();
+  for (let t = 0; t < 1000; t += 50) { now += 50; mock.timers.tick(50); await flush(); }
   mock.timers.reset();
   return log;
 }

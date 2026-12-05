@@ -6,7 +6,14 @@ import org.json.JSONObject
 class Candidate(
     val durationMs: Double? = null, val sizeBytes: Double? = null, val oshash: String? = null, val name: String? = null,
     val hasProbe: Boolean = false, val tag: Any? = null,
-)
+    /** The app's `id` for the file (the party's own media has id ""). */
+    val id: String = "",
+    /** Learns the file's duration: calls back with the duration, or null / an error. Cancelled through its signal. */
+    val probe: ((OwpSignal, (Double?, Throwable?) -> Unit) -> Unit)? = null,
+) {
+    /** The app's value that reopens the file; the party follows a player attached with the same ref. */
+    val ref: Any? get() = tag
+}
 
 object OwpMatching {
     private val NAMESPACES = listOf("imdb", "tmdb", "tvdb", "plex", "anilist", "anidb", "kitsu", "mal")
