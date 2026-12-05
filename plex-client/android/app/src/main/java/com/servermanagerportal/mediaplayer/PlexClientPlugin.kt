@@ -327,4 +327,30 @@ class PlexClientPlugin : Plugin() {
             }
         }.start()
     }
+
+    /**
+     * Starts playback of a title straight from Kotlin (experimental, see [PlayerLauncher]): `{ratingKey, serverId?, offsetMs?}`.
+     * Nothing is sent to Plex by the call itself beyond what opening the player does: stream decision, then the player's own timeline.
+     */
+    @PluginMethod
+    fun playTitle(call: PluginCall) {
+        val key = call.getString("ratingKey", "") ?: ""
+        if (key.isEmpty()) { call.reject("ratingKey is required"); return }
+        val serverId = call.getString("serverId")
+        val offset = call.getLong("offsetMs")
+        Thread {
+            try {
+                val intent = PlayerLauncher.intent(context, key, serverId, offset)
+                if (intent == null) { call.reject("This title cannot be played natively"); return@Thread }
+                activity.runOnUiThread {
+                    PlayerBridge.get().setPlayerForeground(true)
+                    activity.startActivity(intent)
+                    activity.overridePendingTransition(0, 0)
+                    call.resolve(JSObject().put("started", true))
+                }
+            } catch (e: Exception) {
+                call.reject(e.message ?: "play failed")
+            }
+        }.start()
+    }
 }
