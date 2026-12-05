@@ -173,6 +173,13 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** `{accept}`: answers the lobby's offer of a copy whose length differs from the host's. */
+    @PluginMethod
+    fun watchTogetherOffer(call: PluginCall) {
+        com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.answerOffer(call.getBoolean("accept", false) == true)
+        call.resolve()
+    }
+
     /** Leaves and closes the native room. */
     @PluginMethod
     fun watchTogetherLeave(call: PluginCall) {

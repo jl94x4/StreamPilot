@@ -89,7 +89,14 @@ object WatchTogetherSession {
         }
         val roster = JSONArray()
         for (p in room.participants) roster.put(JSONObject().put("name", p.name).put("thumb", "").put("host", p.host))
+        state.mismatch?.let { out.put("offer", JSONObject().put("deltaMs", it.deltaMs)) }
         return out.put("room", JSONObject().put("code", RoomCode.format(room.code)).put("roster", roster))
+    }
+
+    /** Answers the offer of a file whose length differs from the host's: play it (`true`) or sit this one out. */
+    fun answerOffer(accept: Boolean) {
+        val p = party ?: return
+        if (accept) p.acceptMismatch() else p.declineMismatch()
     }
 
     // ---- The lobby's actions (what the screen's keys call). Results and changes come back through [onChange]. ----
@@ -146,7 +153,7 @@ object WatchTogetherSession {
         while (true) {
             val st = p.state
             itemOfRef(st.choice?.ref)?.let { return it }
-            if (st.match?.state == "unavailable" || System.nanoTime() > end) return null
+            if (st.mismatch != null || st.match?.state == "unavailable" || System.nanoTime() > end) return null
             Thread.sleep(100)
         }
     }

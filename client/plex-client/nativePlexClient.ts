@@ -17,6 +17,7 @@ type CapPlexClient = {
     watchTogetherCreate: (options: { name: string; labels: string; ratingKey: string; serverId?: string; positionMs?: number }) => Promise<void>;
     watchTogetherJoin: (options: { name: string; code: string; labels: string }) => Promise<void>;
     watchTogetherLeave: () => Promise<void>;
+    watchTogetherOffer: (options: { accept: boolean }) => Promise<void>;
     watchTogetherStart: () => Promise<{ started: boolean }>;
     addListener: (event: string, cb: (data: { json: string }) => void) => Promise<{ remove: () => void }> | { remove: () => void };
     insightsPage: (options: { items: string; strings: string; locale: string; extras: string }) => Promise<{ json: string }>;
@@ -412,7 +413,7 @@ export const nativeOwpEnabled = () => {
     try { return localStorage.getItem('smpNativeOwp') === '1'; } catch { return false; }
 };
 
-export type NativeLobby = { error?: string; busy?: boolean; room?: { code: string; roster: Array<{ name: string; thumb?: string; host: boolean }> } };
+export type NativeLobby = { error?: string; busy?: boolean; offer?: { deltaMs: number }; room?: { code: string; roster: Array<{ name: string; thumb?: string; host: boolean }> } };
 
 /** The plugin inside a holder: awaiting a Capacitor plugin itself calls its `then()`, which the plugin does not implement. */
 let owpHolder: { plugin: CapPlexClient } | null = null;
@@ -425,6 +426,10 @@ const owpPlugin = async (): Promise<{ plugin: CapPlexClient } | null> => {
 };
 
 /** Hears the native room's lobby changes; returns the stop function. */
+export const nativeOwpOffer = async (accept: boolean): Promise<void> => {
+    await (await owpPlugin())?.plugin.watchTogetherOffer({ accept });
+};
+
 export const onNativeOwpLobby = async (cb: (lobby: NativeLobby) => void): Promise<() => void> => {
     const held = await owpPlugin();
     if (!held) return () => undefined;

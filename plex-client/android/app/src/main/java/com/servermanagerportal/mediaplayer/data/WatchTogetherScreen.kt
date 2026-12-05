@@ -90,10 +90,21 @@ class WatchTogetherScreen {
                 blocks.put(JSONObject().put("type", "box").put("pad", 5.0).put("radius", 8.0).put("fill", "#4D000000").put("border", 0.5).put("borderColor", "#1AFFFFFF").put("top", if (i == 0) 5.0 else 4.0)
                     .put("children", arr(JSONObject().put("type", "row").put("widths", JSONArray().put(18.0).put(0.0)).put("gap", 7.0).put("vcenter", true).put("children", arr(avatar, label)))))
             }
-            val start = JSONObject().put("type", "box").put("key", "wt-start").put("pad", 7.0).put("radius", 9.0).put("top", 14.0)
+            val offer = data.optJSONObject("offer")
+            if (offer != null) {
+                val btn = { key: String, label: String, fill: String, ink: String ->
+                    JSONObject().put("type", "box").put("key", key).put("pad", 6.0).put("radius", 8.0).put("fill", fill).put("border", 0.5).put("borderColor", "#26FFFFFF")
+                        .put("children", arr(text(label, 7.4, 800, ink, 10.0, align = "center")))
+                }
+                blocks.put(card(
+                    text(offer.optString("text"), 7.4, 600, "#FFFCD34D", 10.5),
+                    JSONObject().put("type", "row").put("widths", JSONArray().put(0.0).put(0.0)).put("gap", 6.0).put("top", 8.0)
+                        .put("children", arr(btn("wt-offer-yes", s("offerYes"), accent, "#FF18181B"), btn("wt-offer-no", s("offerNo"), "#14FFFFFF", white))), top = 14.0))
+            }
+            val start = if (offer != null) null else JSONObject().put("type", "box").put("key", "wt-start").put("pad", 7.0).put("radius", 9.0).put("top", 14.0)
                 .put("fill", if (data.optBoolean("busy")) accent.replace("#FF", "#80") else accent)
                 .put("children", arr(text(s("start").ifEmpty { "Start watching" }, 8.0, 800, "#FF18181B", 11.0, align = "center")))
-            blocks.put(start)
+            if (start != null) blocks.put(start)
         } else if (join == null && data.optBoolean("busy") && data.optString("error").isEmpty()) {
             val kids = arrayListOf(text(data.optString("busyTitle"), 8.6, 800, white, 11.0))
             val stages = data.optJSONArray("stages")

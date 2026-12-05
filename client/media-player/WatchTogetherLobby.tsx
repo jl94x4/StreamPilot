@@ -5,7 +5,7 @@ import { isAndroidTvUi, isPhoneUi } from '../plex-client/config';
 import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
 import { nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
 import { nativePhonePrompt } from '../plex-client/nativePhoneDialog';
-import { loadKotlinWatchTogetherPage, nativeOwpCreate, nativeOwpEnabled, nativeOwpJoin, nativeOwpLeave, nativeOwpStart, onNativeOwpLobby } from '../plex-client/nativePlexClient';
+import { loadKotlinWatchTogetherPage, nativeOwpCreate, nativeOwpEnabled, nativeOwpJoin, nativeOwpLeave, nativeOwpOffer, nativeOwpStart, onNativeOwpLobby } from '../plex-client/nativePlexClient';
 import { usePlayerSettings } from './usePlayerSettings';
 import { isHostInAppSupported, onHostStage, type HostInfo, type HostStage } from '../plex-client/watchTogetherHost';
 import { plexBackdropUrl, plexImageUrl } from './playerUtils';
@@ -95,6 +95,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
     const [error, setError] = useState('');
     const [joinCode, setJoinCode] = useState(String(inviteCodeProp || '').toUpperCase());
     const [room, setRoom] = useState<WtRoomState | null>(null);
+    const [offerMs, setOfferMs] = useState<number | null>(null);
     const [previewTitle, setPreviewTitle] = useState('');
     /** Set when the room is hosted on this device: how far its invite reaches. */
     const [hostInfo, setHostInfo] = useState<HostInfo | null>(null);
@@ -113,6 +114,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
         let stop: (() => void) | null = null;
         let gone = false;
         void onNativeOwpLobby((lobby) => {
+            setOfferMs(lobby.offer ? lobby.offer.deltaMs : null);
             if (lobby.error) { setError(lobby.error); setBusy(false); return; }
             if (lobby.room) {
                 const host = lobby.room.roster.find((p) => p.host)?.name || '';
@@ -330,6 +332,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
     const phonePage = !tvShell && isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported();
     const [nativeShown, setNativeShown] = useState(false);
     const hostingNow = mode === 'create' && isHostInAppSupported();
+    const offerText = (deltaMs: number) => t(deltaMs >= 0 ? 'mediaPlayerPage.watchTogetherOfferLonger' : 'mediaPlayerPage.watchTogetherOfferShorter', { minutes: Math.max(1, Math.round(Math.abs(deltaMs) / 60000)) });
     const phoneState = JSON.stringify({
         title, subtitle, error, join: showJoinForm ? { code: joinCode } : null, canRetry: mode === 'create', busy,
         busyTitle: mode === 'join' ? t('mediaPlayerPage.watchTogetherJoining') : t('mediaPlayerPage.watchTogetherSettingUp'),
@@ -339,6 +342,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
             { label: t('mediaPlayerPage.watchTogetherStageRouter'), idx: 1 },
             { label: t('mediaPlayerPage.watchTogetherStageRoom'), idx: 2 },
         ].map((row) => ({ label: row.label, state: (stage ? STAGE_ORDER.indexOf(stage) : -1) > row.idx ? 'done' : (stage ? STAGE_ORDER.indexOf(stage) : -1) === row.idx ? 'active' : 'todo' })) : [],
+        offer: offerMs === null ? null : { text: offerText(offerMs) },
         room: room ? {
             code,
             note: hostInfo ? (hostInfo.publicReachable ? t('mediaPlayerPage.watchTogetherHostedOpen') : t('mediaPlayerPage.watchTogetherHostedLan', { reason: hostInfo.reason })) : '',
@@ -356,6 +360,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
         const strings: Record<string, string> = {
             watchTogether: t('mediaPlayerPage.watchTogether'), inviteCode: t('mediaPlayerPage.watchTogetherInviteCode'), copyCode: t('mediaPlayerPage.watchTogetherCopyCode'),
             roster: t('mediaPlayerPage.watchTogetherRoster'), host: t('mediaPlayerPage.watchTogetherHost'), start: t('mediaPlayerPage.watchTogetherStart'), join: t('mediaPlayerPage.watchTogetherJoin'), codeHint: 'ABC123', tryAgain: t('mediaPlayerPage.watchTogetherTryAgain'),
+            offerYes: t('mediaPlayerPage.watchTogetherOfferYes'), offerNo: t('mediaPlayerPage.watchTogetherOfferNo'),
         };
         const extras = { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
         void loadKotlinWatchTogetherPage({ data: JSON.parse(phoneState), strings, extras }).then((json) => {
@@ -379,6 +384,8 @@ export const WatchTogetherLobby: React.FC<Props> = ({
                 if (v !== null) setJoinCode(v.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 44));
             });
         } else if (key === 'wt-join') { if (!busy) void onJoinSubmit(); }
+        else if (key === 'wt-offer-yes') void nativeOwpOffer(true);
+        else if (key === 'wt-offer-no') void nativeOwpOffer(false);
         else if (key === 'wt-retry') { setError(''); setAttempt((n) => n + 1); }
     };
     useEffect(() => {
