@@ -74,6 +74,10 @@ class ItemSubRoutes(
             else try { items.childrenOf(key, server) } catch (_: Exception) { emptyList() }
     }
 
+    /** `/queue/row/:key`: one item as the queue lists it (mapped metadata, nothing else), for a native launch's next / previous. */
+    fun queueRow(key: String, serverId: String?): JSONObject? =
+        items.resolveServer(serverId, key)?.let { server -> meta(key, server)?.let { PlexItemMapper(server).mapItem(it) } }
+
     /** `/queue/shuffle/:key`. */
     fun queueShuffle(key: String, serverId: String?): JSONObject =
         items.resolveServer(serverId, key)?.let { JSONObject().put("items", JSONArray(PlayQueue.shuffleQueue(queueSource(it), key))) } ?: JSONObject().put("items", JSONArray())

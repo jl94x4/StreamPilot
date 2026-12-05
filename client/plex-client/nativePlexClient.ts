@@ -5,7 +5,7 @@
 type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; items?: Array<{ ratingKey?: string; heroArt?: string | null }> }>; libraries?: Array<{ key?: string }>; continueWatching?: Array<{ ratingKey?: string }>; partial?: boolean };
 
 type CapPlexClient = {
-    playTitle: (options: { ratingKey: string; serverId?: string; offsetMs?: number; askResume?: boolean }) => Promise<{ started: boolean }>;
+    playTitle: (options: { ratingKey: string; serverId?: string; offsetMs?: number; askResume?: boolean; queue?: string[] }) => Promise<{ started: boolean }>;
     playLive: (options: { item: Record<string, unknown> }) => Promise<{ started: boolean }>;
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
@@ -389,7 +389,7 @@ export const nativeLaunchEnabled = () => {
     try { return localStorage.getItem('smpNativeLaunch') === '1'; } catch { return false; }
 };
 
-export const launchTitleNatively = async (item: { ratingKey?: string; serverId?: string | null }, opts: { offsetMs?: number; askResume: boolean }): Promise<boolean> => {
+export const launchTitleNatively = async (item: { ratingKey?: string; serverId?: string | null }, opts: { offsetMs?: number; askResume: boolean; queue?: string[] }): Promise<boolean> => {
     if (!nativeLaunchEnabled() || !item.ratingKey) return false;
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
@@ -400,6 +400,7 @@ export const launchTitleNatively = async (item: { ratingKey?: string; serverId?:
             serverId: item.serverId || undefined,
             offsetMs: opts.offsetMs != null && Number.isFinite(opts.offsetMs) ? Math.max(0, Math.floor(opts.offsetMs)) : undefined,
             askResume: opts.askResume,
+            queue: opts.queue?.length ? opts.queue : undefined,
         });
         return answer?.started === true;
     } catch {

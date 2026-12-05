@@ -474,9 +474,10 @@ class PlexClientPlugin : Plugin() {
         if (key.isEmpty()) { call.reject("ratingKey is required"); return }
         val serverId = call.getString("serverId")
         val offset = call.getLong("offsetMs")
+        val queue = call.getArray("queue")?.toList<Any?>()?.map { it.toString() }?.filter { it.isNotEmpty() }
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, serverId, offset, DialogChooser(activity), true, call.getBoolean("askResume", true) != false)
+                val intent = PlayerLauncher.intent(context, key, serverId, offset, DialogChooser(activity), true, call.getBoolean("askResume", true) != false, queue)
                 if (intent == null) { call.reject("This title cannot be played natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)

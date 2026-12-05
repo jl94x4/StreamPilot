@@ -162,6 +162,8 @@ public class PlayerActivity extends AppCompatActivity {
     public static final String EXTRA_OPEN_PERSON = "openPerson";
     /** Set by PlayerLauncher: no page is listening for the close result, so this activity starts the next / previous title itself. */
     public static final String EXTRA_NATIVE_LAUNCH = "nativeLaunch";
+    /** JSON array of rating keys: the queue a native launch was started with (next / previous come from it, not from the title's neighbours). */
+    public static final String EXTRA_QUEUE = "nativeQueue";
     /** Native Live TV launch: the tuned channel as JSON, so channel changes and the stop on close stay in Kotlin. */
     public static final String EXTRA_LIVE_ITEM = "nativeLiveItem";
 
@@ -8063,7 +8065,7 @@ public class PlayerActivity extends AppCompatActivity {
             : (playPrevious && previousRatingKey != null && !previousRatingKey.isEmpty() ? previousRatingKey : null));
         if (chainKey != null) {
             // The next title starts from here (the page is not in the loop); the app stays underneath.
-            PlayerLauncher.chain(getApplicationContext(), chainKey);
+            PlayerLauncher.chain(getApplicationContext(), chainKey, getIntent() != null ? getIntent().getStringExtra(EXTRA_QUEUE) : null);
         }
         if (playNext && !musicMode && !liveStream && !nativeLaunch) PlaybackCover.show();
         if (!musicMode && chainKey == null) {

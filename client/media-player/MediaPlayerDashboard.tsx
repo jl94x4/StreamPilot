@@ -1362,6 +1362,8 @@ export const MediaPlayerDashboard: React.FC = () => {
         }
         let target = item;
         let nextOpts: PlayerPlayOptions = { ...opts };
+        // The keys of a queue this call built, for a native launch to walk (first is the title that starts).
+        let nativeQueue: string[] | undefined;
         if (opts.queue?.length) {
             const playable = opts.queue.filter((row) => row?.ratingKey);
             if (!playable.length) {
@@ -1371,6 +1373,7 @@ export const MediaPlayerDashboard: React.FC = () => {
             const [first, ...rest] = playable;
             setPlayNextQueue(rest);
             target = first;
+            nativeQueue = playable.map((row) => String(row.ratingKey));
             nextOpts = { ...opts, queue: undefined, shuffle: false, playFromHere: false };
         } else if ((
             opts.shuffle
@@ -1403,6 +1406,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                 const [first, ...rest] = rows;
                 setPlayNextQueue(rest);
                 target = first;
+                nativeQueue = rows.map((row) => String(row.ratingKey));
                 nextOpts = {
                     ...opts,
                     shuffle: false,
@@ -1436,10 +1440,10 @@ export const MediaPlayerDashboard: React.FC = () => {
         // Experimental (localStorage smpNativeLaunch): a plain Play of a film or episode starts in Kotlin, no page in the loop.
         if (
             (target.type === 'movie' || target.type === 'episode')
-            && !opts.shuffle && !opts.shuffleUnwatched && !opts.playFromHere && !opts.playUnwatchedFromHere
+            && (nativeQueue || (!opts.shuffle && !opts.shuffleUnwatched && !opts.playFromHere && !opts.playUnwatchedFromHere))
             && !nextOpts.watchTogether && !nextOpts.offlineLocal
             && nextOpts.mediaIndex == null && nextOpts.audioStreamId === undefined && nextOpts.subtitleStreamId === undefined
-            && await launchTitleNatively(target, { offsetMs: nextOpts.offsetMs == null ? undefined : Number(nextOpts.offsetMs), askResume: !nextOpts.skipResume })
+            && await launchTitleNatively(target, { offsetMs: nextOpts.offsetMs == null ? undefined : Number(nextOpts.offsetMs), askResume: !nextOpts.skipResume, queue: nativeQueue })
         ) {
             return;
         }

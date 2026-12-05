@@ -175,7 +175,7 @@ object PlayerLauncher {
 
     /** Builds the launch intent (blocking, network): null when the title cannot be played from a direct server. */
     @JvmStatic
-    fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?, chooser: Chooser? = null, pickVersion: Boolean = true, askResume: Boolean = true): Intent? {
+    fun intent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long?, chooser: Chooser? = null, pickVersion: Boolean = true, askResume: Boolean = true, queue: List<String>? = null): Intent? {
         val routes = playerRoutes(context)
         val settings = NativeSettings(CapacitorPrefs(context)).player()
         // A finished download plays from the device, as the page did.
@@ -225,7 +225,8 @@ object PlayerLauncher {
         val src = play.optString("src", "")
         if (src.isEmpty() || src.contains("/api/media-player/")) return null
         val neighbors = try {
-            routes.handle("/api/media-player/neighbors/${enc(ratingKey)}", "GET", if (serverId.isNullOrBlank()) "" else "server=${enc(serverId)}", JSONObject(), setOf("all"))
+            if (!queue.isNullOrEmpty()) queueNeighbors(routes, queue, ratingKey, serverId)
+            else routes.handle("/api/media-player/neighbors/${enc(ratingKey)}", "GET", if (serverId.isNullOrBlank()) "" else "server=${enc(serverId)}", JSONObject(), setOf("all"))
         } catch (e: Exception) { null }
         val clientId = CapacitorPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
         val sessionId = play.optString("sessionId", "")
@@ -239,6 +240,16 @@ object PlayerLauncher {
             autoplayNext = settings.optBoolean("autoplayNext", true), audioDelayMs = saved?.audioDelayMs?.toInt(), timeline = timeline(src, sessionId, clientId)))
         val item = play.optJSONObject("item")
         return makeIntent(context, src, item?.optString("title", "").orEmpty(), play.optLong("offsetMs", 0L), headers(src, clientId).toString(), session, settings)
+            .also { if (!queue.isNullOrEmpty()) it.putExtra(PlayerActivity.EXTRA_QUEUE, JSONArray(queue).toString()) }
+    }
+
+    /** The queue's own `previous` / `next` around [ratingKey] (as `/neighbors` answers), fetched as items; a key not in the queue has neither. */
+    private fun queueNeighbors(routes: com.servermanagerportal.mediaplayer.data.PlexRoutes, queue: List<String>, ratingKey: String, serverId: String?): JSONObject {
+        val at = queue.indexOf(ratingKey)
+        fun row(i: Int): Any = if (at < 0 || i !in queue.indices) JSONObject.NULL else within(6000) {
+            routes.handle("/api/media-player/queue/row/${enc(queue[i])}", "GET", if (serverId.isNullOrBlank()) "" else "server=${enc(serverId)}", JSONObject(), setOf("all"))
+        } ?: JSONObject.NULL
+        return JSONObject().put("previous", row(at - 1)).put("next", row(at + 1))
     }
 
     /** The play answer for a finished download, shaped like the server's (the page's offline session). Null when it has no file. */
@@ -403,9 +414,10 @@ object PlayerLauncher {
 
     /** Starts the next or previous title when a native launch closes into one. Builds on a worker; a title that cannot be started leaves the app showing. */
     @JvmStatic
-    fun chain(context: Context, ratingKey: String) {
+    fun chain(context: Context, ratingKey: String, queueJson: String? = null) {
+        val queue = try { queueJson?.let { j -> JSONArray(j).let { a -> (0 until a.length()).map { a.getString(it) } } } } catch (_: Exception) { null }
         Thread {
-            val intent = try { intent(context, ratingKey, null, 0L) } catch (e: Exception) { null }
+            val intent = try { intent(context, ratingKey, null, 0L, queue = queue) } catch (e: Exception) { null }
             if (intent != null) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 PlayerBridge.get().setPlayerForeground(true)
