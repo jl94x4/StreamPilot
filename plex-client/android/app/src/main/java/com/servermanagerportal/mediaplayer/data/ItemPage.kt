@@ -35,9 +35,9 @@ class ItemPage {
     private fun mirror(o: JSONObject, top: Double) = JSONObject().put("type", "mirror").put("h", o.optDouble("h", 0.0)).put("top", top).put("children", o.optJSONArray("kids") ?: JSONArray())
 
     private fun heading(label: String, accent: String, top: Double, more: Boolean = false) =
-        JSONObject().put("type", "row").put("widths", JSONArray().put(9.0).put(0.0).put(22.0)).put("gap", 5.0).put("vcenter", true).put("top", top).put("children", arr(
-            JSONObject().put("type", "icon").put("url", "play").put("iw", 9.0).put("ih", 9.0).put("color", accent),
-            text(label, 12.5, 900, "#FFFFFFFF", 16.0),
+        JSONObject().put("type", "row").put("widths", JSONArray().put(10.34).put(0.0).put(22.0)).put("gap", 6.3).put("vcenter", true).put("top", top).put("children", arr(
+            JSONObject().put("type", "icon").put("url", "play").put("iw", 10.34).put("ih", 10.34).put("color", accent),
+            text(label, 13.05, 800, "#FFFFFFFF", 15.66),
             JSONObject().put("type", "arrows").put("h", 10.0).put("on", more)))
 
     /** A thin rule across the page, as the web draws between its sections. */
@@ -170,7 +170,7 @@ class ItemPage {
                     blocks.put(rule(0.0))
                 }
                 blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_HEAD_TOP).put("adj", true))
-            } else if (!cast && !episodePage) blocks.put(rule(if (firstShelf) 12.0 else 14.0))
+            } else if (!cast && !episodePage) blocks.put(rule(if (firstShelf) 12.0 else 7.5))
             firstShelf = false
             val colW = if (cast) 98.0 else if (extra) 162.0 else 110.0
             val more = cards.size * (colW + 11.0) > 900.0
@@ -185,12 +185,12 @@ class ItemPage {
                 val image = JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", if (cast) 90.0 else if (extra) 162.0 else 110.0).put("ih", if (cast) 90.0 else if (extra) 91.0 else 165.0)
                     .put("radius", if (cast) 0.0 else if (extra) 6.0 else 4.0).apply { if (!cast && !extra) put("homeRadius", true); if (cast) { put("circle", true); put("align", "center") }; if (!cast && !extra && c.optBoolean("watched", false)) put("badge", "tick") }
                 val box = JSONObject().put("type", "box").put("key", key).put("radius", if (cast) 40.0 else 6.0).put("pad", 0.0).apply { if (!cast && !extra) put("homeRadius", true) }.put("children", arr(image))
-                val stack = arr(box, text(c.optString("title"), if (cast) 11.0 else if (extra) 9.0 else 7.5, if (cast) 600 else if (extra) 700 else 500, "#FFFFFFFF", if (cast) 13.0 else if (extra) 11.5 else 9.5, top = if (cast) 6.0 else if (extra) 5.0 else 5.0, maxLines = if (extra) 1 else 2, align = if (cast) "center" else ""))
-                if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), if (cast) 9.0 else if (extra) 7.75 else 6.0, 500, muted, if (cast) 11.0 else if (extra) 10.0 else 7.5, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
+                val stack = arr(box, text(c.optString("title"), if (cast) 11.0 else if (extra) 9.0 else 7.65, if (cast) 600 else if (extra) 700 else 500, "#FFFFFFFF", if (cast) 13.0 else if (extra) 11.5 else 9.55, top = if (cast) 6.0 else if (extra) 5.0 else 4.95, maxLines = if (extra) 1 else 2, align = if (cast) "center" else ""))
+                if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), if (cast) 9.0 else if (extra) 7.75 else 6.3, 500, muted, if (cast) 11.0 else if (extra) 10.0 else 7.5, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
                 kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", stack))
             }
             if (geo != null || seasons) blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_CARD_TOP).put("adj", true))
-            blocks.put(JSONObject().put("type", "hscroll").apply { if (geo != null || seasons) put("dx", HUB_CARD_LEFT - 61.0) }.put("colW", colW).put("gap", 11.0).put("top", if (geo != null || seasons) 0.0 else if (cast) (if (episodePage) 8.5 else 14.5) else if (extra) 20.0 else 10.0).put("children", kids))
+            blocks.put(JSONObject().put("type", "hscroll").apply { if (geo != null || seasons) put("dx", HUB_CARD_LEFT - 61.0) }.put("colW", colW).put("gap", 11.0).put("top", if (geo != null || seasons) 0.0 else if (cast) (if (episodePage) 8.5 else 14.5) else if (extra) 20.0 else 16.0).put("children", kids))
         }
         val out = JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", 61.0).put("padT", 0.0).put("padR", 27.0).put("bottomPad", 60.0).put("gap", 0)
             .put("accent", accent).put("blocks", blocks)
