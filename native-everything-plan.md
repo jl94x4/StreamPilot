@@ -342,6 +342,47 @@ To use the shadow compare: set the flag over CDP (wait about 20 s before restart
 
 - 5 Dec 2026: Title page 4b closed, 4c audited (no code). 4b has nothing left: chips, rating pills, tech pills and every heading are already built from item data in Kotlin (`chips`, `pills`, `techSpec`, `mhead`); only the old `mirror` leftovers and the `actions` / `hubGeo` measurements remain, and those belong to 4c / 4d. **4c scope, counted in `MediaPlayerDetails.tsx`:** the TV action row (`data-tv-action-row`, keys `play:`, `trailer:`, `watched:`, `playlist:`, `info:` plus the start-over, shuffle / radio, watchlist and Watch Together chips) is built from about ten pieces of page state (`canPlay`, `resumeFraction`, `showStartFromBeginning`, `watchedTarget`, `trailer`, `settings.showPlaylists`, the watchlist state, `canShuffle`, `playbackActive`, `playing`), with handlers `onPlayPress` (line ~2646), `onWatchedPress` (~1819), the watchlist / rate / playlist popups and Watch Together. A Kotlin row therefore needs, in order: (1) the visible-button spec (key, label, icon, accent / glass, order per type) from item state, with icon paths and sizes as constants instead of `rasterSvg` measurements; (2) Play / Resume / Start over / Trailer routed to the native player launch (read-only until playback starts, which writes progress); (3) Mark watched, Watchlist, Rate to `PlexWrites` with a refresh; (4) the playlist and Watch Together popups. Agreed with the user (5 Dec): build 4c, test display / focus / navigation only, no writes to the live server; (2)-(4) are covered by unit tests, not live runs. First cut to take: (1) as a spec emitted next to the measured `actions` and compared against it on the emulator before the measured copy is dropped.
 
+## Gap list to remove the WebView (5 Dec 2026)
+
+Written from this plan, the screen inventory and the Phase 5-7 tables, not re-audited line by line. Sizes are rough guesses in working sessions (S under 1, M 1-3, L 3-8, XL more), not promises. Order is by what blocks removal.
+
+**A. Gates (nothing ships without these)**
+| # | Gap | Size |
+|---|---|---|
+| A1 | Upgrade test from a real used WebView install (sign-in, settings, watch memory, downloads survive), then flip `NativeUserData.NATIVE_ONLY`; PIN-protected profile switch test | M, needs a real device or account |
+| A2 | Native owner of app state: the web page owns the optimistic page state (mark watched, rating, watchlist, progress) behind the title page and every grid; a Kotlin-owned page model (design not started) replaces it. Today the Kotlin routes only answer reads and writes the page asks for | XL, the largest item |
+| A3 | Every native screen needs its own loading / empty / failed state and its own retry (today they fall back to the web page when Kotlin returns nothing) | L |
+| A4 | A boot path with no web page: sign-in, server choice, first-run setup, profile switch all native (sign-in drawn natively already, the rest web) | L |
+
+**B. TV screens still web or half web**
+| Screen | State today | Size |
+|---|---|---|
+| Title page: Play / Start over / Trailer / watched / watchlist / playlist handlers, season and episode pages, version picker, skeletons | geometry native, handlers web | XL (part of A2) |
+| Person | page container exists (TV checked 5 Dec), data from the web | M |
+| Insights | native, lower sections matched; charts, favourites note, detail sheets unchecked | M |
+| Playlist page | landscape cards native (Kotlin screen behind the flag); spoiler blur, panels web | S |
+| Live TV (grid, channels, player controls) | web on TV, phone native | L |
+| Watch Together lobby | web on TV, phone lobby partly native | M |
+| Downloads | web on TV, phone native | M |
+| Library: A-Z jump, filter / options / manager sheets, Collections and Studios tab headers | partly native | M |
+| Mini-player chip (music now playing) | web only | M |
+| Small dialogs (exit, still watching, perf overlay, offline banner), What's New, screensaver chrome | mostly web on TV | M |
+| Settings: Logs tab and drawing from the native store instead of scanning the page | scan-drawn | M |
+
+**C. Phone leftovers**
+Item menu sub-views (add to playlist / collection, Manage, file info, audio / subtitle pickers, More details), Collections and Studios tabs, native search input with recent / popular, join-code typing in Watch Together, Insights detail sheet and hardware Back. Size L together.
+
+**D. Playback surfaces (Phase 7)**
+Native Play as the app's whole playback entry (replace `startPlayback` / `playItem`), Watch Together sync client in Kotlin, subtitle auto-sync, the minimised player, double-report check between the JS and native timeline reporters, and trying the stream rebuild, Previous, auto-advance and Up Next in the real player (each writes to the Plex server, so each needs an OK). Size L.
+
+**E. Logic and data still in JS**
+Person profile loader (Discover + Wikipedia), provider enrichment (`metadata.provider.plex.tv`), a few library routes (home, collections, filter facets), settings writes and the other MIGRATE stores' readers, string source (i18n) for native views, Portal calls outside discovery. Size L.
+
+**F. Removal itself (Phase 8)**
+Delete Capacitor, the web build and the web UI, audit the APK for `WebView`, adjust Play Store / signing, final upgrade-path test. Size M after A-E, but it cannot start before them.
+
+**Where that leaves us.** The data layer (Phase 2) is largely done and checked against recordings; phone screens are mostly native behind a beta setting; TV has the shared page container and the poster grids. The long poles are A2 (who owns page state), the TV title page handlers, and A1 (the migration test). Everything else is many medium screens that follow the patterns already built. The web page is also the safety net for every native screen today, which is why A3 has to precede removal. No date is given on purpose: the items marked XL have no design yet.
+
 ## Next audit steps
 
 - Walk the TV rows not yet walked: search, studio, collection, playlist, hub view-more, dialogs, screensaver.
