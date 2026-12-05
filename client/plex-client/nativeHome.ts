@@ -557,8 +557,12 @@ export const nativeDetailsLeave = (afterClear?: () => void, waitMs = 160): void 
     window.clearTimeout(detailsLeaveTimer);
     detailsLeaveTimer = window.setTimeout(() => {
         detailsActive = false;
+        // A poster grid (Collection, Playlist...) already took the native view back (Back from a title): letting go now
+        // hid it and made the page opaque again over a grid that was still drawn, leaving a blank screen.
+        const gridOwns = () => document.documentElement.dataset.nativeBrowse === '1';
+        if (gridOwns()) return;
         void nativeHomeHide().then(() => {
-            if (!detailsActive) {
+            if (!detailsActive && !gridOwns()) {
                 setNativeHomeStageClear(false);
                 // The page now showing skipped painting its own colour while the native view had it: paint it.
                 afterClear?.();

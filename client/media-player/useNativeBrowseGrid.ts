@@ -12,7 +12,7 @@ import {
     onNativeHomeEvent,
     setNativeHomeStageClear,
 } from '../plex-client/nativeHome';
-import { openTvSideNav, rememberTvFocusKey, restoreTvFocusWhenReady, setTvBrowseReturnPoster } from '../plex-client/useTvRemote';
+import { openTvSideNav, peekRememberedTvFocusKey, rememberTvFocusKey, restoreTvFocusWhenReady, setTvBrowseReturnPoster } from '../plex-client/useTvRemote';
 import { loadKotlinWatchlistScreen, loadKotlinWatchlistState, placeNativeTitle, type KotlinLibraryPage, type KotlinWatchlistScreen } from '../plex-client/nativePlexClient';
 import { buildNativeBrowsePayload, measureBrowseLayout, type BrowseCaptions, type BrowseLayoutMeasure } from './nativeBrowsePayload';
 import { measureStudiosLayout, buildStudiosPayload, type StudioSection } from './nativeStudiosPayload';
@@ -313,7 +313,10 @@ export const useNativeBrowseGrid = ({
                 if (firstShow && document.querySelector('[data-tv-browse-root="1"]')) {
                     const focused = document.activeElement as HTMLElement | null;
                     const idle = !focused || focused === document.body || focused === document.documentElement || focused.id === 'root';
-                    const first = studios ? '' : String((items as Array<{ ratingKey?: string }>)[0]?.ratingKey || '');
+                    // Back from a title lands on the card you opened (the page's remembered key), else the first card.
+                    const kept = peekRememberedTvFocusKey();
+                    const keptHere = Boolean(kept) && (items as Array<{ ratingKey?: string }>).some((row) => String(row.ratingKey || '') === kept);
+                    const first = studios ? '' : (keptHere ? kept : String((items as Array<{ ratingKey?: string }>)[0]?.ratingKey || ''));
                     if (idle && first) {
                         const take = () => {
                             const now = document.activeElement as HTMLElement | null;
