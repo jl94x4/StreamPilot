@@ -91,6 +91,22 @@ object PlayerLauncher {
             putExtra(PlayerActivity.EXTRA_SEEK_FORWARD_SEC, settings.optInt("seekForwardSec", 10))
             putExtra(PlayerActivity.EXTRA_CONTROLS_TIMEOUT_SEC, settings.optInt("controlsTimeoutSec", 5))
             putExtra(PlayerActivity.EXTRA_SHOW_CLOCK, settings.optBoolean("showClock", true))
+            putExtra(PlayerActivity.EXTRA_NATIVE_LAUNCH, true)
         }
+    }
+
+    /** Starts the next or previous title when a native launch closes into one. Builds on a worker; a title that cannot be started leaves the app showing. */
+    @JvmStatic
+    fun chain(context: Context, ratingKey: String) {
+        Thread {
+            val intent = try { intent(context, ratingKey, null, 0L) } catch (e: Exception) { null }
+            if (intent != null) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                PlayerBridge.get().setPlayerForeground(true)
+                context.startActivity(intent)
+            } else {
+                try { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+            }
+        }.start()
     }
 }

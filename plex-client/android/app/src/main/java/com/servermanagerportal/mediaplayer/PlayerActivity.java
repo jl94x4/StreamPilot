@@ -160,6 +160,8 @@ public class PlayerActivity extends AppCompatActivity {
     public static final String EXTRA_WATCHED_HANDLED = "watchedHandled";
     public static final String EXTRA_PREVIOUS_RATING_KEY = "previousRatingKey";
     public static final String EXTRA_OPEN_PERSON = "openPerson";
+    /** Set by PlayerLauncher: no page is listening for the close result, so this activity starts the next / previous title itself. */
+    public static final String EXTRA_NATIVE_LAUNCH = "nativeLaunch";
 
     private ExoPlayer player;
     private DefaultHttpDataSource.Factory httpFactory;
@@ -7994,8 +7996,16 @@ public class PlayerActivity extends AppCompatActivity {
         // window while JS starts the next episode (Back was dead during that gap).
         // Next episode: cover the app (its native rails and text too) until the next player opens, so the
         // episode page does not flash up in between.
-        if (playNext && !musicMode && !liveStream) PlaybackCover.show();
-        if (!musicMode) {
+        final boolean nativeLaunch = getIntent() != null && getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false);
+        final String chainKey = !nativeLaunch || musicMode || liveStream ? null
+            : (playNext && nextRatingKey != null && !nextRatingKey.isEmpty() ? nextRatingKey
+            : (playPrevious && previousRatingKey != null && !previousRatingKey.isEmpty() ? previousRatingKey : null));
+        if (chainKey != null) {
+            // The next title starts from here (the page is not in the loop); the app stays underneath.
+            PlayerLauncher.chain(getApplicationContext(), chainKey);
+        }
+        if (playNext && !musicMode && !liveStream && !nativeLaunch) PlaybackCover.show();
+        if (!musicMode && chainKey == null) {
             try {
                 Intent home = new Intent(this, MainActivity.class);
                 home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
