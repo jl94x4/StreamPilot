@@ -9,7 +9,7 @@ import {
     useDiscoverGridSize,
     useDiscoverI18n,
 } from './host';
-import { fetchMediaPlayerPlaylist, setMediaPlayerWatched } from './api';
+import { fetchMediaPlayerPlaylist, fetchMediaPlayerPlaylists, setMediaPlayerWatched } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import type { PlayerItem, PlayerPlayOptions } from './types';
@@ -45,11 +45,22 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
         document.documentElement?.dataset?.tv === '1' || window.__PLEX_CLIENT__?.isTv === true
     );
 
+    // The playlist route answers with the placeholder name "Playlist"; the real name is in the playlists list (cached by the client).
+    const realName = (data: { item?: { title?: string } }) => {
+        const name = data.item?.title;
+        if (name && name !== 'Playlist') return;
+        void fetchMediaPlayerPlaylists().then((all) => {
+            const hit = (all.items || []).find((row) => String(row.ratingKey) === String(ratingKey));
+            if (hit?.title) setTitle(hit.title);
+        }).catch(() => undefined);
+    };
+
     const load = () => {
         setLoading(true);
         fetchMediaPlayerPlaylist(ratingKey)
             .then((data) => {
                 setTitle(data.item?.title || t('mediaPlayerPage.playlists'));
+                realName(data);
                 setItems(data.children || []);
                 setError(null);
             })
@@ -64,6 +75,7 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
             .then((data) => {
                 if (cancelled) return;
                 setTitle(data.item?.title || t('mediaPlayerPage.playlists'));
+                realName(data);
                 setItems(data.children || []);
                 setError(null);
             })
