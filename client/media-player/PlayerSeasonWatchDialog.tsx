@@ -70,7 +70,7 @@ export const PlayerSeasonWatchDialog: React.FC<Props> = ({
         if (id === 'sheet:confirm:yes') onConfirm();
         else if (id === 'sheet:close') onClose();
     }, !tvShell);
-    const webOwned = phoneSheet === 'web';
+    const webOwned = phoneSheet === 'web' && !native;
 
     return createPortal(
         <div

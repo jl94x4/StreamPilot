@@ -109,11 +109,21 @@ final class NativeDialogView extends FrameLayout {
             setAlpha(0f);
             animate().alpha(1f).setDuration(140).start();
         }
-        post(() -> {
-            View target = focusKey.isEmpty() ? null : findViewWithTag(focusKey);
-            if (target == null) target = firstButton();
-            if (target != null) target.requestFocus();
-        });
+        post(this::takeFocus);
+        // Whatever opened the dialog (a native menu closing, the page's own focus restore) can hand the remote back to
+        // the WebView a moment later; a dialog that never has focus never sees the D-pad. Take it again if it was lost.
+        postDelayed(this::takeFocusIfLost, 150);
+        postDelayed(this::takeFocusIfLost, 450);
+    }
+
+    private void takeFocus() {
+        View target = focusKey.isEmpty() ? null : findViewWithTag(focusKey);
+        if (target == null) target = firstButton();
+        if (target != null) target.requestFocus();
+    }
+
+    private void takeFocusIfLost() {
+        if (getVisibility() == VISIBLE && findFocus() == null) takeFocus();
     }
 
     void clear() {
@@ -450,6 +460,7 @@ final class NativeDialogView extends FrameLayout {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (getVisibility() != VISIBLE) return super.dispatchKeyEvent(e);
+        if (findFocus() == null) takeFocus();
         if (moveFocus(e)) return true;
         int code = e.getKeyCode();
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {

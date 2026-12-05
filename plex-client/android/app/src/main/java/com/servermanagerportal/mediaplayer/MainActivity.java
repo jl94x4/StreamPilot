@@ -498,6 +498,18 @@ public class MainActivity extends BridgeActivity {
             startVoiceSearch();
             return true;
         }
+        // An open native dialog gets the remote first: the page can hand focus back to the WebView behind it a moment
+        // after it opens (a menu closing, a focus restore), and a dialog that is not focused never sees the D-pad.
+        android.view.ViewGroup content = findViewById(android.R.id.content);
+        if (content != null) {
+            for (int i = content.getChildCount() - 1; i >= 0; i--) {
+                android.view.View c = content.getChildAt(i);
+                if (c instanceof NativeDialogView && c.getVisibility() == android.view.View.VISIBLE) {
+                    if (c.dispatchKeyEvent(event)) return true;
+                    break;
+                }
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
