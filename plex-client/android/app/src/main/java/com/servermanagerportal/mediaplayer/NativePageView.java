@@ -56,6 +56,7 @@ final class NativePageView extends FrameLayout {
         int color = Color.WHITE;
         float line;
         float spacing;
+        boolean tnum; // tabular digits (the web's tabular-nums)
         int maxLines;
         // containers
         float gap = -1f;
@@ -329,6 +330,7 @@ final class NativePageView extends FrameLayout {
         n.color = color(o.optString("color"), Color.WHITE);
         n.line = (float) o.optDouble("line", 0);
         n.spacing = (float) o.optDouble("spacing", 0);
+        n.tnum = o.optBoolean("tnum", false);
         n.maxLines = o.optInt("maxLines", 0);
         n.gap = (float) o.optDouble("gap", -1);
         n.cols = Math.max(1, o.optInt("cols", 1));
@@ -572,6 +574,7 @@ final class NativePageView extends FrameLayout {
         p.setTextSize(n.size * k);
         p.setColor(n.color);
         if (n.spacing != 0f) p.setLetterSpacing(n.spacing);
+        if (n.tnum) p.setFontFeatureSettings("tnum");
         return p;
     }
 
@@ -1666,6 +1669,7 @@ final class NativePageView extends FrameLayout {
         private void drawStackedBars(Canvas canvas, Node n) {
             TextPaint label = paint(copyOf(n, n.size, 700, Color.WHITE));
             TextPaint value = paint(copyOf(n, n.size, 400, Color.argb(166, 255, 255, 255)));
+            value.setFontFeatureSettings("tnum");
             value.setTextAlign(Paint.Align.RIGHT);
             float max = 1f;
             for (float v : n.values) max = Math.max(max, v);
@@ -1713,6 +1717,7 @@ final class NativePageView extends FrameLayout {
         private void drawBars(Canvas canvas, Node n) {
             TextPaint label = paint(copyOf(n, n.size > 0 ? n.size : 6.5f, 600, Color.WHITE));
             TextPaint value = paint(copyOf(n, n.size > 0 ? n.size : 6.5f, 600, Color.argb(166, 255, 255, 255)));
+            value.setFontFeatureSettings("tnum");
             float max = 0f;
             for (float v : n.values) max = Math.max(max, v);
             if (max <= 0f) max = 1f;
