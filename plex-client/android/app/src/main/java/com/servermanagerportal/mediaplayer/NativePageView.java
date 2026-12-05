@@ -101,7 +101,8 @@ final class NativePageView extends FrameLayout {
         android.graphics.Bitmap ico, icoF;
         String vec = ""; // a Lucide icon name ("ring" = the resume ring) drawn from NativeActionIcons instead of a bitmap
         float vfrac;
-        float ix, iy, iw2, ih2, lx, lsize, bw;
+        float ix, iy, iw2, ih2, lx, lsize, bw, rpad;
+        boolean autoW; // the pill's width is its label's text width plus lx and rpad (the web's own padding)
         int lweight = 500;
         String lbl = "";
         String tag = ""; // a small label pill drawn on the picture (episode number)
@@ -285,6 +286,7 @@ final class NativePageView extends FrameLayout {
             if (wd != null && kids != null) for (int i = 0; i < wd.length(); i++) {
                 if (wd.optDouble(i, 0) < 0) {
                     JSONObject c = kids.optJSONObject(i);
+                    if (c != null && c.optBoolean("autoW", false)) continue; // a pill sized from its text at layout (pillTextWidth)
                     wd.put(i, c == null ? 0 : c.optDouble("w", 0));
                 }
             }
@@ -374,6 +376,8 @@ final class NativePageView extends FrameLayout {
             n.lsize = (float) o.optDouble("lsize", 8);
             n.lweight = o.optInt("lweight", 500);
             n.bw = (float) o.optDouble("bw", 0.5);
+            n.autoW = o.optBoolean("autoW", false);
+            n.rpad = (float) o.optDouble("rpad", 0);
         }
         n.tag = o.optString("tag");
         n.progress = (float) o.optDouble("progress", 0);
@@ -643,6 +647,14 @@ final class NativePageView extends FrameLayout {
         return Math.max(0f, x - 15f);
     }
 
+    /** An action pill's width in units: label x + the label's text width + the right padding. */
+    private float pillTextWidth(Node n) {
+        TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(NativeFonts.face(getContext(), n.lweight));
+        tp.setTextSize(n.lsize * 100f);
+        return n.lx + tp.measureText(n.lbl) / 100f + n.rpad;
+    }
+
     private float measure(Node n, float x, float y, float w) {
         n.x = x;
         n.y = y;
@@ -737,6 +749,10 @@ final class NativePageView extends FrameLayout {
                 float[] cwA = new float[cols], cxA = new float[cols];
                 float fixedSum = 0f;
                 int flex = 0;
+                for (int c = 0; c < n.widths.length && c < n.kids.size(); c++) {
+                    Node kid = n.kids.get(c);
+                    if (n.widths[c] == -2f && kid.btn && kid.autoW) n.widths[c] = pillTextWidth(kid);
+                }
                 for (int c = 0; c < cols; c++) {
                     if (n.widths.length > 0 && n.widths[c] > 0f) fixedSum += n.widths[c];
                     else if (n.widths.length > 0) flex++;
