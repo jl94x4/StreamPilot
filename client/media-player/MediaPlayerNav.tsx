@@ -38,7 +38,9 @@ import { applyLibraryNavOrder, PLAYER_SETTINGS_DRAFT_EVENT, PLAYER_SETTINGS_EVEN
 import { clearHeroSlidesCache, clearPlayerLibrariesCache, invalidatePlayerHomeCache } from './playerMemory';
 import { PLAYER_TV_NAV_EVENT } from './paths';
 import { PlayerLibraryManager } from './PlayerLibraryManager';
-import { NativeChromeBridge } from './NativeChromeBridge';
+import { argb, NativeChromeBridge, svgPaths } from './NativeChromeBridge';
+import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
+import { nativePhoneMenuHide, nativePhoneMenuShow, onNativePhoneMenuAction } from '../plex-client/nativePhoneMenu';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
 import { isNativeHomeSupported } from '../plex-client/nativeHome';
 import { TvButton } from '../shared/TvButton';
@@ -337,6 +339,72 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
     }, [mobileOpen]);
 
     const closeMobile = () => setMobileOpen(false);
+
+    // Phone (beta setting "Native phone screens"): the slide-in menu is drawn by the native menu overlay. The web panel stays mounted
+    // (hidden) as the source of truth: it is scanned into rows, and every native tap clicks the matching web item.
+    const phoneMenu = !isTvShell && isPhoneUi() && readPlayerSettings().nativePhoneUi === true && isNativePhoneHomeSupported();
+    const phoneRefs = React.useRef(new Map<string, HTMLElement>());
+    useEffect(() => {
+        if (!phoneMenu) return undefined;
+        if (!mobileOpen) {
+            void nativePhoneMenuHide();
+            return undefined;
+        }
+        const timer = window.setTimeout(() => {
+            const panel = document.querySelector<HTMLElement>('.player-phone-nav-panel nav');
+            if (!panel) return;
+            const clean = (v: string | null | undefined) => String(v || '').replace(/\s+/g, ' ').trim();
+            const refs = new Map<string, HTMLElement>();
+            const rows: Array<Record<string, unknown>> = [];
+            let ruled = false;
+            panel.querySelectorAll<HTMLElement>('button, p, [aria-live]').forEach((el, index) => {
+                if (el.tagName === 'P') {
+                    if (el.closest('button')) return;
+                    rows.push({ t: 'label', l: clean(el.textContent) });
+                    return;
+                }
+                if (el.tagName !== 'BUTTON') {
+                    if (!el.closest('button') && clean(el.textContent)) rows.push({ t: 'note', l: clean(el.textContent) });
+                    return;
+                }
+                if (!ruled && el.closest('.border-t')) {
+                    ruled = true;
+                    rows.push({ t: 'rule' });
+                }
+                const label = el.querySelector<HTMLElement>('.player-nav-label');
+                const title = clean(label?.textContent) || el.getAttribute('title') || el.getAttribute('aria-label') || `item${index}`;
+                const key = `${index}|${title}`;
+                refs.set(key, el);
+                const img = el.querySelector<HTMLImageElement>('img');
+                const fallback = !img ? Array.from(el.querySelectorAll<HTMLElement>('span.rounded-full')).find((x) => !x.querySelector('svg')) : null;
+                const badge = Array.from(el.querySelectorAll<HTMLElement>('span')).find((x) => x.className.includes('bg-plex') && !x.className.includes('rounded-full bg-plex/'));
+                rows.push({
+                    t: 'item', k: key, l: title,
+                    a: el.getAttribute('data-tv-nav-active') === '1',
+                    badge: badge ? clean(badge.textContent) : '',
+                    av: img?.currentSrc || img?.src || '',
+                    in: fallback ? clean(fallback.textContent) : '',
+                    sh: Array.from(el.querySelectorAll<SVGElement>('svg')).map((svg) => ({
+                        d: svgPaths(svg),
+                        c: argb(getComputedStyle(svg).color),
+                        sw: Number.parseFloat(svg.getAttribute('stroke-width') || '2') || 2,
+                        vb: Number((svg.getAttribute('viewBox') || '0 0 24 24').split(/\s+/)[2]) || 24,
+                    })),
+                });
+            });
+            phoneRefs.current = refs;
+            void nativePhoneMenuShow(JSON.stringify({ accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0', rows }));
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [phoneMenu, mobileOpen, activeDownloads, libraries, page, profile]);
+    useEffect(() => {
+        if (!phoneMenu) return undefined;
+        return onNativePhoneMenuAction((id) => {
+            if (id === 'close') { setMobileOpen(false); return; }
+            if (id.startsWith('item:')) phoneRefs.current.get(id.slice(5))?.click();
+        });
+    }, [phoneMenu]);
+    useEffect(() => () => { void nativePhoneMenuHide(); }, []);
 
     const go = (action: () => void) => {
         action();
@@ -702,7 +770,7 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
             </aside>
 
             {mobileOpen ? (
-                <div className="player-mobile-nav-sheet fixed inset-0 z-[80]">
+                <div className="player-mobile-nav-sheet fixed inset-0 z-[80]" style={phoneMenu ? { visibility: 'hidden' } : undefined}>
                     <button
                         type="button"
                         className="absolute inset-0 bg-black/60"

@@ -36,7 +36,7 @@ const num = (value: string | null | undefined, fallback: number) => {
 const clean = (value: string | null | undefined) => String(value || '').replace(/\s+/g, ' ').trim();
 
 /** "rgb(a)" → signed ARGB int (0 = transparent / unparsable). */
-const argb = (value: string): number => {
+export const argb = (value: string): number => {
     const m = String(value || '').match(/rgba?\(([^)]+)\)/);
     if (!m) return 0;
     const parts = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
@@ -55,7 +55,7 @@ const visualScale = (el: HTMLElement, r: DOMRect) => {
 };
 
 /** An svg's shapes as path data (Lucide icons are stroked circles, rects, lines and paths). */
-const svgPaths = (svg: SVGElement): string[] => {
+export const svgPaths = (svg: SVGElement): string[] => {
     const out: string[] = [];
     svg.querySelectorAll('*').forEach((el) => {
         const tag = el.tagName.toLowerCase();
