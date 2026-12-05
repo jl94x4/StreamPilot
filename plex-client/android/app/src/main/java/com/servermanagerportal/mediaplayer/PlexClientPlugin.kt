@@ -242,12 +242,31 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** Page model stage 3a shadow: Kotlin's play-request answers for Watch / Start over / Shuffle against what the page's handlers would pass to onPlay. Logs only. */
+    private fun shadowPlay(extras: org.json.JSONObject) {
+        try {
+            val shadow = extras.optJSONObject("playShadow") ?: return
+            val facts = com.servermanagerportal.mediaplayer.data.PlayRequests.factsFromJson(shadow.getJSONObject("facts"))
+            val web = shadow.getJSONObject("web")
+            val parts = listOf("play" to com.servermanagerportal.mediaplayer.data.PlayAction.PLAY, "startOver" to com.servermanagerportal.mediaplayer.data.PlayAction.START_OVER, "shuffle" to com.servermanagerportal.mediaplayer.data.PlayAction.SHUFFLE)
+            val diffs = parts.mapNotNull { (key, action) ->
+                val k = com.servermanagerportal.mediaplayer.data.PlayRequests.resolve(facts, action)
+                val w = com.servermanagerportal.mediaplayer.data.PlayRequests.decisionFromJson(web.getJSONObject(key))
+                com.servermanagerportal.mediaplayer.data.PlayRequests.diff(k, w)?.let { "$key: $it" }
+            }
+            android.util.Log.i("PlayShadow", if (diffs.isEmpty()) "same item=${facts.itemKey} ${facts.itemType} versions=${facts.versionCount}" else "DIFF item=${facts.itemKey} ${diffs.joinToString("; ")}")
+        } catch (e: Exception) {
+            android.util.Log.w("PlayShadow", "failed: ${e.message}")
+        }
+    }
+
     /** {extras} -> {json}: the TV movie page (backdrop, identity, meta, buttons, rails) for the shared native page container. */
     @PluginMethod
     fun itemPage(call: PluginCall) {
         try {
             val extras = org.json.JSONObject(call.getString("extras") ?: "{}")
             shadowActions(extras)
+            shadowPlay(extras)
             call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemPage().page(extras).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "itemPage failed")

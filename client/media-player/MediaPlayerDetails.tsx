@@ -1403,7 +1403,7 @@ const DetailsNativePage: React.FC<{
             const sorted = measured.sort((a, b) => Number(a.left) - Number(b.left));
             const actions = sorted.map((m) => m);
             const gap = sorted.length > 1 ? Number(sorted[1].left) - Number(sorted[0].left) - Number(sorted[0].w) : 6;
-            return loadKotlinItemPage({ ...content, actionsInput: shadowActionsInput, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
+            return loadKotlinItemPage({ ...content, actionsInput: shadowActionsInput, playShadow: shadowPlayInput, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
@@ -1623,6 +1623,7 @@ const touchTargetBlocksEpisodeSwipe = (target: EventTarget | null) => {
 
 /** Shadow mode (page model stage 1): written during render by the details page, read when the native page is built. */
 let shadowActionsInput: Record<string, unknown> | null = null;
+let shadowPlayInput: Record<string, unknown> | null = null;
 
 export const MediaPlayerDetails: React.FC<Props> = ({
     ratingKey,
@@ -2701,6 +2702,36 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         }
         return target;
     };
+    /**
+     * What the Watch / Start over / Shuffle buttons would hand to `onPlay`, decided in one place (the handlers below run it, and
+     * the Kotlin resolver in shadow mode is compared against it). `pick` means "ask which version first"; `index` is set when the
+     * press goes through the version / `mediaIndex` bookkeeping of `startPlay`.
+     */
+    const resolvePlay = (action: 'play' | 'startOver' | 'shuffle'): { kind: 'pick' } | { kind: 'play'; target: PlayerItem; opts?: PlayerPlayOptions; index?: number } => {
+        if (action === 'shuffle') {
+            return { kind: 'play', target: item as PlayerItem, opts: { shuffle: true, skipResume: true, offsetMs: 0 } };
+        }
+        if (action === 'startOver') {
+            const target = applyRememberedProgress(tvHubPlayTarget());
+            return {
+                kind: 'play',
+                target,
+                opts: { ...playOpts, skipResume: true, offsetMs: 0, playFromHere: target.type === 'episode' },
+            };
+        }
+        const withIndex = (index: number) => ({
+            kind: 'play' as const,
+            target: applyRememberedProgress(tvHubPlayTarget()),
+            opts: { ...playOpts, mediaIndex: index },
+            index,
+        });
+        if (versionChoices.length > 1) {
+            const saved = item ? readVersionChoice(item) : null;
+            return saved != null && saved < versionChoices.length ? withIndex(saved) : { kind: 'pick' };
+        }
+        if (item?.type === 'show' || item?.type === 'season') return { kind: 'play', target: item as PlayerItem };
+        return withIndex(mediaIndex);
+    };
     const startPlay = (index = mediaIndex) => {
         setVersionPickerOpen(false);
         setMediaIndex(index);
@@ -2729,36 +2760,25 @@ export const MediaPlayerDetails: React.FC<Props> = ({
     };
     const playNextNeighbor = neighbors.next;
     const onPlayPress = () => {
-        if (versionChoices.length > 1) {
-            const saved = item ? readVersionChoice(item) : null;
-            if (saved != null && saved < versionChoices.length) {
-                startPlay(saved);
-                return;
-            }
+        const decision = resolvePlay('play');
+        if (decision.kind === 'pick') {
             setVersionPickerOpen(true);
             return;
         }
-        if (item?.type === 'show' || item?.type === 'season') {
-            onPlay(item);
-            return;
-        }
-        startPlay(mediaIndex);
+        if (decision.index !== undefined) startPlay(decision.index);
+        else onPlay(decision.target, decision.opts);
     };
     const onStartFromBeginning = () => {
         if (!item) return;
         setVersionPickerOpen(false);
-        const target = applyRememberedProgress(tvHubPlayTarget());
-        onPlay(target, {
-            ...playOpts,
-            skipResume: true,
-            offsetMs: 0,
-            playFromHere: target.type === 'episode',
-        });
+        const decision = resolvePlay('startOver');
+        if (decision.kind === 'play') onPlay(decision.target, decision.opts);
     };
     const canShuffle = item?.type === 'show' || item?.type === 'season' || item?.type === 'playlist' || item?.type === 'collection' || item?.type === 'album' || item?.type === 'artist';
     const onShufflePress = () => {
         if (!item) return;
-        onPlay(item, { shuffle: true, skipResume: true, offsetMs: 0 });
+        const decision = resolvePlay('shuffle');
+        if (decision.kind === 'play') onPlay(decision.target, decision.opts);
     };
     const onWatchlistPress = async () => {
         if (!item) return;
@@ -3655,6 +3675,25 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         hasTrailer: !!trailer, showPlaylists: !!settings.showPlaylists, watchTogetherAvailable: !!(onWatchTogether && isWatchTogetherAvailable() && !isMusicPlayerItem(item)),
         busy: !!(playing || playbackActive), tv: true,
     } : null;
+    // Shadow mode (page model stage 3a): the facts Kotlin's play-request resolver needs, and what this page's own handlers would pass to onPlay.
+    shadowPlayInput = isTvShell ? (() => {
+        const webDecision = (action: 'play' | 'startOver' | 'shuffle') => {
+            const d = resolvePlay(action);
+            if (d.kind === 'pick') return { kind: 'pick' };
+            return { kind: 'play', target: String(d.target.ratingKey || ''), opts: d.opts ? JSON.parse(JSON.stringify(d.opts)) : {} };
+        };
+        const target = tvHubPlayTarget();
+        const saved = readVersionChoice(item);
+        return {
+            facts: {
+                itemKey: String(item.ratingKey || ''), itemType: item.type, targetKey: String(target?.ratingKey || ''), targetType: target?.type || '',
+                versionCount: versionChoices.length, savedVersion: saved == null ? null : saved, mediaIndex,
+                audioStreamId: audioStreamId || '', subtitleStreamId: subtitleStreamId || '',
+                playableType: item.type === 'movie' || item.type === 'episode',
+            },
+            web: { play: webDecision('play'), startOver: webDecision('startOver'), shuffle: webDecision('shuffle') },
+        };
+    })() : null;
     const actionWatchedLabel = item.watched ? t('mediaPlayerPage.markUnwatched') : t('mediaPlayerPage.markWatched');
     const actionPlaylistLabel = t('mediaPlayerPage.actionPlaylist');
     const phoneListEpisodes = phoneUi
