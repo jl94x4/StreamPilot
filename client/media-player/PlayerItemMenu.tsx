@@ -122,7 +122,7 @@ type Props = {
     onSubtitleChange?: (id: string) => void;
 };
 
-type MenuMode = 'main' | 'playlist' | 'collection' | 'manage';
+type MenuMode = 'main' | 'playlist' | 'collection' | 'manage' | 'download';
 
 const MENU_MIN_WIDTH = 220;
 const MENU_MAX_WIDTH = 420;
@@ -970,6 +970,74 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
         </>
     ) : null;
 
+    const renderDownloadOptions = () => DOWNLOAD_QUALITIES.map((option) => {
+                                const estimate = option.mbps && Number(item.durationMs) > 0
+                                    ? formatDownloadSize((Number(item.durationMs) / 1000) * (option.mbps * 1000 + 128) * 1000 / 8)
+                                    : '';
+                                return (
+                                    <TvButton
+                                        key={option.id}
+                                        type="button"
+                                        role="menuitem"
+                                        data-tv-item="1"
+                                        data-tv-menu-item="1"
+                                        className={`${itemClass} pl-10`}
+                                        disabled={downloadBusy}
+                                        onClick={() => choose(async () => {
+                                            setDownloadBusy(true);
+                                            try {
+                                                const source = await resolveMediaPlayerDownloadSource(item.ratingKey, {
+                                                    mediaIndex: mediaIndex || 0,
+                                                    serverId: item.serverId || null,
+                                                    quality: option.id,
+                                                });
+                                                const started = await startMediaDownload({
+                                                    url: source.url,
+                                                    headers: source.headers || {},
+                                                    ratingKey: source.ratingKey || item.ratingKey,
+                                                    title: source.title || item.title,
+                                                    type: source.type || item.type,
+                                                    serverId: source.serverId || String(item.serverId || ''),
+                                                    plexGuid: source.plexGuid || item.plexGuid || '',
+                                                    fileName: source.fileName,
+                                                    thumbUrl: source.thumb
+                                                        ? portalUrl(source.thumb)
+                                                        : (item.thumb ? portalUrl(item.thumb) : ''),
+                                                    bytes: source.bytes || 0,
+                                                    meta: {
+                                                        showTitle: item.showTitle || '',
+                                                        showRatingKey: item.grandparentRatingKey || '',
+                                                        seasonTitle: item.seasonTitle || '',
+                                                        seasonIndex: Number(item.parentIndex) || 0,
+                                                        episodeIndex: Number(item.index) || 0,
+                                                        episodeTitle: item.episodeTitle || (item.type === 'episode' ? item.title : ''),
+                                                        year: Number(item.year) || 0,
+                                                        summary: String(item.summary || '').slice(0, 600),
+                                                        durationMs: Number(item.durationMs) || 0,
+                                                        quality: option.short,
+                                                        qualityId: option.id,
+                                                        airDate: item.originallyAvailableAt || '',
+                                                        contentRating: item.contentRating || '',
+                                                        showPoster: item.type === 'episode' ? String(withShowPoster({ ...item, preferSeasonPoster: false }).thumb || '') : '',
+                                                        seasonPoster: item.type === 'episode' ? String(withShowPoster({ ...item, preferSeasonPoster: true }).thumb || '') : '',
+                                                    },
+                                                });
+                                                setDownloadRow(started);
+                                                setDownloadPickerOpen(false);
+                                                toast(t('mediaPlayerPage.downloadStarted'));
+                                            } catch (error: any) {
+                                                toast(String(error?.message || t('mediaPlayerPage.downloadError')), 'error');
+                                            } finally {
+                                                setDownloadBusy(false);
+                                            }
+                                        })}
+                                    >
+                                        <span className="flex-1 text-left">{option.label}</span>
+                                        {estimate ? <span className="text-xs text-white/50">~{estimate}</span> : null}
+                                    </TvButton>
+                                );
+                            });
+
     const actionRows = trailerRows && mode === 'main' ? trailerRows : mode === 'main' ? (
         <>
             {useContextSheet ? removeCwBtn : null}
@@ -1359,78 +1427,13 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                                 data-tv-menu-item="1"
                                 className={itemClass}
                                 disabled={downloadBusy}
-                                onClick={() => setDownloadPickerOpen((open) => !open)}
+                                onClick={() => (nativeMenuWanted ? setMode('download') : setDownloadPickerOpen((open) => !open))}
                             >
                                 <Download className={iconClass} />
-                                {t('mediaPlayerPage.download')}
+                                {nativeMenuWanted ? <span className="min-w-0 flex-1 whitespace-nowrap">{t('mediaPlayerPage.download')}</span> : t('mediaPlayerPage.download')}
+                                {nativeMenuWanted ? <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" /> : null}
                             </TvButton>
-                            {downloadPickerOpen ? DOWNLOAD_QUALITIES.map((option) => {
-                                const estimate = option.mbps && Number(item.durationMs) > 0
-                                    ? formatDownloadSize((Number(item.durationMs) / 1000) * (option.mbps * 1000 + 128) * 1000 / 8)
-                                    : '';
-                                return (
-                                    <TvButton
-                                        key={option.id}
-                                        type="button"
-                                        role="menuitem"
-                                        data-tv-item="1"
-                                        data-tv-menu-item="1"
-                                        className={`${itemClass} pl-10`}
-                                        disabled={downloadBusy}
-                                        onClick={() => choose(async () => {
-                                            setDownloadBusy(true);
-                                            try {
-                                                const source = await resolveMediaPlayerDownloadSource(item.ratingKey, {
-                                                    mediaIndex: mediaIndex || 0,
-                                                    serverId: item.serverId || null,
-                                                    quality: option.id,
-                                                });
-                                                const started = await startMediaDownload({
-                                                    url: source.url,
-                                                    headers: source.headers || {},
-                                                    ratingKey: source.ratingKey || item.ratingKey,
-                                                    title: source.title || item.title,
-                                                    type: source.type || item.type,
-                                                    serverId: source.serverId || String(item.serverId || ''),
-                                                    plexGuid: source.plexGuid || item.plexGuid || '',
-                                                    fileName: source.fileName,
-                                                    thumbUrl: source.thumb
-                                                        ? portalUrl(source.thumb)
-                                                        : (item.thumb ? portalUrl(item.thumb) : ''),
-                                                    bytes: source.bytes || 0,
-                                                    meta: {
-                                                        showTitle: item.showTitle || '',
-                                                        showRatingKey: item.grandparentRatingKey || '',
-                                                        seasonTitle: item.seasonTitle || '',
-                                                        seasonIndex: Number(item.parentIndex) || 0,
-                                                        episodeIndex: Number(item.index) || 0,
-                                                        episodeTitle: item.episodeTitle || (item.type === 'episode' ? item.title : ''),
-                                                        year: Number(item.year) || 0,
-                                                        summary: String(item.summary || '').slice(0, 600),
-                                                        durationMs: Number(item.durationMs) || 0,
-                                                        quality: option.short,
-                                                        qualityId: option.id,
-                                                        airDate: item.originallyAvailableAt || '',
-                                                        contentRating: item.contentRating || '',
-                                                        showPoster: item.type === 'episode' ? String(withShowPoster({ ...item, preferSeasonPoster: false }).thumb || '') : '',
-                                                        seasonPoster: item.type === 'episode' ? String(withShowPoster({ ...item, preferSeasonPoster: true }).thumb || '') : '',
-                                                    },
-                                                });
-                                                setDownloadRow(started);
-                                                setDownloadPickerOpen(false);
-                                                toast(t('mediaPlayerPage.downloadStarted'));
-                                            } catch (error: any) {
-                                                toast(String(error?.message || t('mediaPlayerPage.downloadError')), 'error');
-                                            } finally {
-                                                setDownloadBusy(false);
-                                            }
-                                        })}
-                                    >
-                                        <span className="flex-1 text-left">{option.label}</span>
-                                        {estimate ? <span className="text-xs text-white/50">~{estimate}</span> : null}
-                                    </TvButton>
-                                );
-                            }) : null}
+                            {downloadPickerOpen ? renderDownloadOptions() : null}
                             {downloadPickerOpen ? <div ref={downloadOptionsEndRef} aria-hidden className="h-px" /> : null}
                         </>
                     )}
@@ -1494,6 +1497,23 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                 </TvButton>
             ) : null}
         </>
+    ) : mode === 'download' ? (
+        <div className={`flex flex-col ${useContextSheet ? 'min-h-0 flex-1' : 'max-h-72'}`}>
+            <TvButton
+                type="button"
+                data-tv-item="1"
+                data-tv-menu-item="1"
+                className={useContextSheet
+                    ? 'mb-1 flex items-center gap-2 px-4 py-2.5 text-left text-sm font-bold uppercase tracking-wider text-white/55 hover:bg-white/[0.06]'
+                    : 'flex items-center gap-2 px-3.5 py-2 text-left text-xs font-bold uppercase tracking-wider text-muted hover:bg-white/5'}
+                onClick={() => setMode('main')}
+            >
+                {t('mediaPlayerPage.back')}
+            </TvButton>
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar" data-tv-overlay-scroll="1">
+                {renderDownloadOptions()}
+            </div>
+        </div>
     ) : mode === 'manage' ? (
         <div className={`flex flex-col ${useContextSheet ? 'min-h-0 flex-1' : 'max-h-72'}`}>
             <TvButton
