@@ -1318,6 +1318,7 @@ public class PlayerActivity extends AppCompatActivity {
                 .setWakeMode(localPlayback ? C.WAKE_MODE_LOCAL : C.WAKE_MODE_NETWORK)
                 .build();
             player.setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT);
+            owpPlayerReady();
             // Snap to the nearest keyframe so a seek does not download a long gap.
             player.setSeekParameters(SeekParameters.CLOSEST_SYNC);
             applySpeed(playbackSpeed);
@@ -2077,6 +2078,17 @@ public class PlayerActivity extends AppCompatActivity {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** Watch Together: hands the open player to the room, when a room is running (no effect otherwise). */
+    private void owpPlayerReady() {
+        try {
+            if (player == null || musicMode || liveStream) return;
+            String serverId = "";
+            String raw = getIntent().getStringExtra(EXTRA_SESSION_JSON);
+            if (raw != null && !raw.isEmpty()) serverId = new JSONObject(raw).optString("serverId", "");
+            com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.playerReady(this, player, ratingKey, serverId);
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:owp " + ignored.getClass().getSimpleName()); }
     }
 
     void applySessionJson(@Nullable String sessionJson) {
@@ -8158,6 +8170,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.playerGone();
         nativeLiveRelease();
         unregisterPipReceiver();
         PlayerBridge.get().detachActivity(this);
