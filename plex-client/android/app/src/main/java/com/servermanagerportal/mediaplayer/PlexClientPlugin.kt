@@ -237,8 +237,15 @@ class PlexClientPlugin : Plugin() {
             val input = extras.optJSONObject("actionsInput") ?: return
             val arr = extras.optJSONArray("actions")
             val keys = (0 until (arr?.length() ?: 0)).map { arr!!.optJSONObject(it)?.optString("key").orEmpty() }
-            val d = com.servermanagerportal.mediaplayer.data.ItemActions.diff(com.servermanagerportal.mediaplayer.data.ItemActions.fromJson(input), keys)
-            android.util.Log.i("ActionsShadow", if (d == null) "same ${keys.joinToString(",")}" else "DIFF $d")
+            val parsed = com.servermanagerportal.mediaplayer.data.ItemActions.fromJson(input)
+            val d = com.servermanagerportal.mediaplayer.data.ItemActions.diff(parsed, keys)
+            // the visible Play label (stage 4: the label text comes from the native string source)
+            val webPlay = (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it) }.firstOrNull { it.optString("key").startsWith("play") }?.optJSONObject("label")?.optString("t")
+            val ctx = context
+            val label = if (ctx == null) null else com.servermanagerportal.mediaplayer.data.ItemActions.actionsFor(parsed).firstOrNull { it.id == "play" }
+                ?.let { com.servermanagerportal.mediaplayer.data.ItemActions.labelText(it, parsed, com.servermanagerportal.mediaplayer.data.Strings.forLocale(ctx, input.optString("locale"))) }
+            val labelNote = if (webPlay == null || label == null) "" else if (webPlay.replace(Regex("""\s+"""), " ") == label) " label='$label'" else " LABEL kotlin='$label' web='$webPlay'"
+            android.util.Log.i("ActionsShadow", if (d == null) "same ${keys.joinToString(",")}$labelNote" else "DIFF $d$labelNote")
         } catch (e: Exception) {
             android.util.Log.w("ActionsShadow", "failed: ${e.message}")
         }

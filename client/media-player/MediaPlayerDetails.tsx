@@ -1,4 +1,5 @@
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
+import { readDiscoverUiLocale } from '../discovery/i18n/types';
 import { setNativeDetailActions, useNativePhoneDetails } from './useNativePhoneDetails';
 import { setNativeSurface, setNativeTitleData } from './nativeTitleData';
 import { ratingPillTexts } from '../discovery/MediaRatingPills';
@@ -3705,7 +3706,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
         resumeOffered: playLabel === t('mediaPlayerPage.resume'),
         playTargetDurationMs: Number(phonePlayTarget?.durationMs || 0), playTargetViewOffsetMs: Number(phonePlayTarget?.viewOffsetMs || 0),
         hasTrailer: !!trailer, showPlaylists: !!settings.showPlaylists, watchTogetherAvailable: !!(onWatchTogether && isWatchTogetherAvailable() && !isMusicPlayerItem(item)),
-        busy: !!(playing || playbackActive), tv: true,
+        busy: !!(playing || playbackActive), tv: true, locale: readDiscoverUiLocale(),
     } : null;
     // Shadow mode (page model stage 3a): the facts Kotlin's play-request resolver needs, and what this page's own handlers would pass to onPlay.
     shadowPlayInput = isTvShell ? (() => {

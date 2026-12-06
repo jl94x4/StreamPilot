@@ -87,6 +87,29 @@ object ItemActions {
         return out
     }
 
+    /** `formatPlayerDuration`: "45m", "1h", "1h 28m"; empty for nothing left. */
+    fun formatDuration(ms: Long): String {
+        val total = Math.round(ms / 60000.0)
+        if (total <= 0) return ""
+        if (total < 60) return "${total}m"
+        val h = total / 60
+        val m = total % 60
+        return if (m > 0) "${h}h ${m}m" else "${h}h"
+    }
+
+    /**
+     * The visible text on an action's pill, as the page builds it: the Play button's label, with "• 1h 28m left" appended
+     * when there is something to resume (TV: no episode code). Other buttons are icon-only or take their label as is.
+     */
+    fun labelText(spec: ActionSpec, i: ActionInput, strings: Strings): String {
+        val key = spec.labelKey ?: return ""
+        val base = strings.t("mediaPlayerPage.$key")
+        if (spec.id != "play") return base
+        val left = if (resumeLabelled(i) && i.playTargetDurationMs > 0 && i.playTargetViewOffsetMs > 0)
+            formatDuration(Math.max(0L, i.playTargetDurationMs - i.playTargetViewOffsetMs)) else ""
+        return if (left.isEmpty()) base else "$base • $left ${strings.t("mediaPlayerPage.remaining")}"
+    }
+
     fun fromJson(o: org.json.JSONObject) = ActionInput(
         type = o.optString("type"), canPlay = o.optBoolean("canPlay"), onDeck = o.optBoolean("onDeck"),
         watched = o.optBoolean("watched"), watchlisted = o.optBoolean("watchlisted"),
