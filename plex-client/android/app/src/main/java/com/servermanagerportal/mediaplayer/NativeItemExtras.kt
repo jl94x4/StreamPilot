@@ -91,6 +91,16 @@ object NativeItemExtras {
         val env = ItemChips.Env({ k, v -> strings.t(k, v) }, code, settings.optString("dateFormat", "long"))
         val onDeck = more?.optJSONObject("onDeck")
         val hdr = (if ((onDeck?.optJSONArray("mediaInfo")?.length() ?: 0) > 0) onDeck else item)?.optJSONArray("mediaInfo")
+        val extraRows = answer.optJSONArray("extras") ?: more?.optJSONArray("extras") ?: JSONArray()
+        extraRail(extraRows, strings)?.let { rail ->
+            val rails = extras.optJSONArray("rails") ?: JSONArray()
+            val at = (0 until rails.length()).firstOrNull { rails.getJSONObject(it).optString("kind") == "cast" }?.plus(1)
+                ?: (0 until rails.length()).count { rails.getJSONObject(it).optBoolean("seasons") }
+            val merged = JSONArray()
+            for (i in 0 until rails.length()) { if (i == at) merged.put(rail); merged.put(rails.get(i)) }
+            if (at >= rails.length()) merged.put(rail)
+            extras.put("rails", merged)
+        }
         extras.put("chips", ItemChips.derive(item, hdr, 0, env))
         extras.put("pills", ItemChips.ratingPills(item.optJSONObject("ratings"), settings.optJSONObject("ratingSources")))
         extras.put("premiere", ItemChips.premiere(item, settings.optBoolean("showNewSeasonBadge"), env))
@@ -100,6 +110,22 @@ object NativeItemExtras {
         val (audio, sub) = selectedTracks(item, mediaIndex, settings, memory)
         extras.put("techSpec", ItemExtras.techSpec(item, audio, sub))
         return extras
+    }
+
+    /** The "Extras" shelf (trailers and the like) of a movie / show page: `extraCards` of the page. */
+    fun extraRail(rows: JSONArray, strings: Strings): JSONObject? {
+        val cards = JSONArray()
+        for (i in 0 until rows.length()) {
+            val x = rows.optJSONObject(i) ?: continue
+            val kind = com.servermanagerportal.mediaplayer.data.Js.str(x.opt("extraType")).lowercase().let { e -> e == "1" || e == "trailer" } ||
+                com.servermanagerportal.mediaplayer.data.Js.str(x.opt("extraSubtype")).lowercase().contains("trailer")
+            val label = if (kind) strings.t("mediaPlayerPage.trailer") else com.servermanagerportal.mediaplayer.data.Js.str(if (com.servermanagerportal.mediaplayer.data.Js.truthy(x.opt("extraSubtype"))) x.opt("extraSubtype") else x.opt("type"))
+            val dur = if (com.servermanagerportal.mediaplayer.data.Js.truthy(x.opt("durationMs"))) com.servermanagerportal.mediaplayer.data.ItemChips.duration(x.opt("durationMs")).let { if (it.isEmpty()) "" else " · $it" } else ""
+            cards.put(JSONObject().put("key", com.servermanagerportal.mediaplayer.data.Js.str(x.opt("ratingKey")))
+                .put("img", ItemImages.person(com.servermanagerportal.mediaplayer.data.Js.str(x.opt("thumb"))) ?: "")
+                .put("title", com.servermanagerportal.mediaplayer.data.Js.str(x.opt("title"))).put("sub", label + dur))
+        }
+        return if (cards.length() == 0) null else JSONObject().put("title", "Extras").put("kind", "extra").put("cards", cards)
     }
 
     private fun subtitleDefault(rows: List<JSONObject>, mode: String, burn: String): JSONObject? {
@@ -134,7 +160,14 @@ object NativeItemExtras {
 
     /** Differences between the self-built extras and the page's, one short line each. */
     fun diff(own: JSONObject, page: JSONObject): List<String> {
-        val out = ArrayList<String>(ItemExtras.diff(own, page))
+        val ownRails = own.optJSONArray("rails") ?: JSONArray()
+        val ownExtra = (0 until ownRails.length()).mapNotNull { ownRails.optJSONObject(it) }.firstOrNull { it.optString("kind") == "extra" }
+        val ownPlain = JSONObject(own.toString()).also { o -> o.put("rails", JSONArray((0 until ownRails.length()).map { ownRails.get(it) }.filter { (it as JSONObject).optString("kind") != "extra" })) }
+        val out = ArrayList<String>(ItemExtras.diff(ownPlain, page))
+        val pageRails = page.optJSONArray("rails") ?: JSONArray()
+        val pageExtra = (0 until pageRails.length()).mapNotNull { pageRails.optJSONObject(it) }.firstOrNull { it.optString("kind") == "extra" }
+        fun cardsText(r: JSONObject?) = (0 until (r?.optJSONArray("cards")?.length() ?: 0)).map { r!!.getJSONArray("cards").getJSONObject(it).let { c -> "${c.optString("key")}|${c.optString("title")}|${c.optString("sub")}|${c.optString("img")}" } }
+        if (cardsText(ownExtra) != cardsText(pageExtra)) out.add("extras shelf own=${cardsText(ownExtra).take(2)} page=${cardsText(pageExtra).take(2)}")
         out.addAll(ItemChips.diff(own.optJSONArray("chips") ?: JSONArray(), page.optJSONArray("chips")))
         out.addAll(ItemChips.pillsDiff(own.optJSONArray("pills") ?: JSONArray(), page.optJSONArray("pills")))
         if (own.optString("premiere") != page.optString("premiere")) out.add("premiere own='${own.optString("premiere")}' page='${page.optString("premiere")}'")
@@ -151,8 +184,9 @@ object NativeItemExtras {
             extras.put("tech", JSONArray((0 until pills.length()).map { pills.getJSONObject(it).optString("l") }))
         }
         val pageRails = extras.optJSONArray("rails") ?: JSONArray()
-        val extra = (0 until pageRails.length()).mapNotNull { pageRails.optJSONObject(it) }.firstOrNull { it.optString("kind") == "extra" }
         val rails = own.optJSONArray("rails") ?: return
+        val ownHasExtra = (0 until rails.length()).any { rails.getJSONObject(it).optString("kind") == "extra" }
+        val extra = if (ownHasExtra) null else (0 until pageRails.length()).mapNotNull { pageRails.optJSONObject(it) }.firstOrNull { it.optString("kind") == "extra" }
         val merged = JSONArray()
         val castAt = (0 until rails.length()).firstOrNull { rails.getJSONObject(it).optString("kind") == "cast" }
         val extraAt = if (castAt != null) castAt + 1 else (0 until rails.length()).count { rails.getJSONObject(it).optBoolean("seasons") }
