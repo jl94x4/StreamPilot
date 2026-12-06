@@ -250,7 +250,7 @@ object NativeNavigator {
                     NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true
                 } catch (_: Exception) { true }.also { isAdminCache = it }
                 val allowDelete = NativeSettings(prefs).player().optBoolean("allowMenuDelete", true)
-                val built = NativeTitleMenu.build(strings, extras, input, admin, allowDelete)
+                val built = NativeTitleMenu.build(strings, extras, input, admin, allowDelete, NativeSettings(prefs).player().optJSONArray("spoilerShows"))
                 menuActs = built.acts
                 menuOpen = true
                 plugin.showMenuJson(built.json.toString())
@@ -263,6 +263,7 @@ object NativeNavigator {
         val act = menuActs.getOrNull(row) ?: return
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         if (act == "manage") { manageMenu(context); return }
+        if (act == "collection") { collectionMenu(context); return }
         if (act == "main") { menu(context); return }
         closeMenu()
         when {
@@ -272,7 +273,9 @@ object NativeNavigator {
             act == "watchlist" -> write(context, "watchlist", "act~more:${top.key}")
             act == "watched:1" || act == "watched:0" -> setWatched(context, act.endsWith("1"))
             act.startsWith("open:") -> openTitle(context, act.removePrefix("open:"))
+            act.startsWith("spoiler:") -> spoiler(context, act.removePrefix("spoiler:"))
             act == "refresh" -> refresh(context)
+            act.startsWith("coll:") -> addToCollection(context, act.removePrefix("coll:"))
             act == "play-version" -> picker(context, "version")
             act == "audio" -> picker(context, "audio")
             act == "subtitles" -> picker(context, "subtitles")
@@ -456,6 +459,42 @@ object NativeNavigator {
         NativeHomePlugin.instance?.showInfoJson(json.toString())
     }
 
+    /** Add to collection ›: the library's collections (a tick on the ones that already hold the title); picking one adds it. */
+    private fun collectionMenu(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val plugin = NativeHomePlugin.instance ?: return
+        Thread {
+            try {
+                val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val q = "ratingKey=" + java.net.URLEncoder.encode(top.key, "UTF-8") + (top.serverId?.let { "&serverId=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
+                val targets = NativeItemExtras.routes(context).handle("/api/media-player/collection-targets", "GET", q, JSONObject(), setOf("all"))?.optJSONArray("items") ?: org.json.JSONArray()
+                val items = org.json.JSONArray(); val acts = ArrayList<String>()
+                fun row(label: String, act: String, icon: String?, tick: Boolean = false) {
+                    items.put(JSONObject().put("k", "row").put("label", label).put("icon", icon?.let { NativeTitleMenu.icon(it) } ?: "").put("chev", false).put("dis", false).put("sub", false).put("cur", false).apply { if (tick) put("val", "✓") })
+                    acts.add(act)
+                }
+                row(strings.t("mediaPlayerPage.back"), "main", "chevron-left")
+                for (i in 0 until targets.length()) {
+                    val t = targets.optJSONObject(i) ?: continue
+                    row(t.optString("title"), if (t.optBoolean("hasItem")) "noop" else "coll:" + t.optString("ratingKey"), null, t.optBoolean("hasItem"))
+                }
+                menuActs = acts
+                menuOpen = true
+                plugin.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "collections failed: ${e.message}") }
+        }.start()
+    }
+
+    private fun addToCollection(context: Context, collection: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        Thread {
+            try {
+                NativeItemExtras.routes(context).handle("/api/media-player/collections/$collection/items", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: ""), setOf("all"))
+                android.util.Log.i("NativeNav", "added ${top.key} to collection $collection")
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "add to collection failed: ${e.message}") }
+        }.start()
+    }
+
     private fun analyze(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         Thread {
@@ -477,6 +516,25 @@ object NativeNavigator {
                 NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20") + "/rate", "POST", server, JSONObject().put("rating", rating), setOf("all"))
                 android.util.Log.i("NativeNav", "rated ${top.key} $rating")
             } catch (e: Exception) { android.util.Log.w("NativeNav", "rate failed: ${e.message}") } finally { busy = false }
+        }.start()
+    }
+
+    /** Hide / show spoilers for this show: the same list the web keeps in the player settings, then the page is built again (episode stills and summaries follow it). */
+    private fun spoiler(context: Context, show: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                val prefs = CapacitorPrefs(context)
+                val store = com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(prefs, com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+                val cur = store.read().optJSONArray("spoilerShows") ?: org.json.JSONArray()
+                val list = (0 until cur.length()).map { com.servermanagerportal.mediaplayer.data.Js.str(cur.opt(it)) }.toMutableList()
+                if (!list.remove(show)) list.add(show)
+                store.update(JSONObject().put("spoilerShows", org.json.JSONArray(list)))
+                android.util.Log.i("NativeNav", "spoilers for $show ${if (list.contains(show)) "hidden" else "shown"}")
+                open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "spoiler failed: ${e.message}") } finally { busy = false }
         }.start()
     }
 

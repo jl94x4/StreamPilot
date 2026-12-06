@@ -33,7 +33,7 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
         }
 
-        fun build(strings: com.servermanagerportal.mediaplayer.data.Strings, extras: JSONObject, input: JSONObject, isAdmin: Boolean, allowDelete: Boolean): NativeTitleMenu {
+        fun build(strings: com.servermanagerportal.mediaplayer.data.Strings, extras: JSONObject, input: JSONObject, isAdmin: Boolean, allowDelete: Boolean, spoilerShows: JSONArray? = null): NativeTitleMenu {
             val item = extras.optJSONObject("itemJson") ?: JSONObject()
             val type = input.optString("type")
             val items = JSONArray()
@@ -60,6 +60,11 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             val watchlisted = input.optBoolean("watchlisted")
             if (type == "movie" || type == "show" || ((type == "episode" || type == "season") && showKey.isNotEmpty()))
                 row(strings.t(if (watchlisted) "mediaPlayerPage.removeFromWatchlist" else "mediaPlayerPage.addToWatchlist"), "watchlist", if (watchlisted) "bookmark-check" else "bookmark")
+            val spoilerKey = com.servermanagerportal.mediaplayer.data.Js.str(when (type) { "show" -> item.opt("ratingKey"); "season" -> item.opt("parentRatingKey"); "episode" -> item.opt("grandparentRatingKey"); else -> null }).takeIf { it != "null" }.orEmpty()
+            if (spoilerKey.isNotEmpty()) {
+                val hidden = (0 until (spoilerShows?.length() ?: 0)).any { com.servermanagerportal.mediaplayer.data.Js.str(spoilerShows!!.opt(it)) == spoilerKey }
+                row(strings.t(if (hidden) "mediaPlayerPage.spoilersShow" else "mediaPlayerPage.spoilersHide"), "spoiler:$spoilerKey", if (hidden) "shield-check" else "shield")
+            }
             if (canPlay && resume) row(strings.t("mediaPlayerPage.startOver"), "start-over", "rotate-ccw")
             if (canPlay) {
                 row(strings.t("mediaPlayerPage.playNext"), "play-next", "list-video")
