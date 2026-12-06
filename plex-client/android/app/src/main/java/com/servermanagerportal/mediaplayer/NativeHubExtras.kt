@@ -78,6 +78,7 @@ object NativeHubPage {
         val strings = Strings.forLocale(context, locale)
         val dev = NativeItemExtras.device(context, settings.optBoolean("liteBillboard"))
         val out = com.servermanagerportal.mediaplayer.data.ItemExtras.derive(item, JSONArray(), strings.t("mediaPlayerPage.castAndCrew"), "", device = dev)
+        out.put("itemJson", item)
         out.put("season", item.optString("type") == "season").put("premiere", "").put("tagline", "")
         for (f in listOf("heading", "summary", "chips", "pills", "tabs", "episodes", "techSpec", "spotlight")) hub.opt(f)?.let { out.put(f, it) }
         val cast = hub.optJSONArray("cast")

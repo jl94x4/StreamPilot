@@ -33,7 +33,7 @@ object NativeNavigator {
     private fun homeInterceptor(context: Context) = NativeHomePlugin.Interceptor { event, rowId, key ->
         if (event != "open" || key.isEmpty()) return@Interceptor false
         Thread {
-            val ok = try { open(context, key, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $key failed: ${e.message}"); false }
+            val ok = try { openProgressive(context, key, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $key failed: ${e.message}"); false }
             if (!ok) NativeHomePlugin.instance?.emitRaw("open", rowId, key)
         }.start()
         true
@@ -42,8 +42,11 @@ object NativeNavigator {
     val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
 
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
-    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = ""): Boolean {
-        val extras = NativeItemExtras.build(context, key, serverId) ?: NativeHubPage.build(context, key, serverId, spotlight) ?: return false
+    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false): Boolean {
+        val t0 = System.currentTimeMillis()
+        val item = NativeItemExtras.build(context, key, serverId, skipMore = quick)
+        lastWasItem = item != null
+        val extras = item ?: NativeHubPage.build(context, key, serverId, spotlight) ?: return false
         val prefs = CapacitorPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
@@ -55,10 +58,11 @@ object NativeNavigator {
         }
         extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" })
         extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: "act~play:$key")
-        if (spotlight.isNotEmpty()) extras.put("keep", true)
+        if (spotlight.isNotEmpty() || (replace && focus != null) || refresh) extras.put("keep", true)
+        if (refresh) extras.remove("focusKey")
         drawnSpot = extras.optString("spotlight")
         val json = ItemPage().page(extras).toString()
-        android.util.Log.i("NativeNav", "open $key focus=${extras.optString("focusKey")} spotlight=${extras.optString("spotlight")} eps=${extras.optJSONArray("episodes")?.length()}")
+        android.util.Log.i("NativeNav", "open $key built in ${System.currentTimeMillis() - t0}ms focus=${extras.optString("focusKey")} spotlight=${extras.optString("spotlight")} eps=${extras.optJSONArray("episodes")?.length()}")
         val plugin = NativeHomePlugin.instance ?: return false
         synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(Entry(key, serverId, json, extras.optString("backdrop"), input, extras)) }
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
@@ -70,6 +74,21 @@ object NativeNavigator {
     fun redraw() {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         NativeHomePlugin.instance?.showPageJson(top.json, false, 0, if (top.person) "" else top.backdrop)
+    }
+
+    /** Movie / show: the page is drawn from the item alone (about a tenth of a second), then built again with the related shelves, extras and on-deck (the `/more` route takes seconds) without moving the remote. */
+    @Volatile private var lastWasItem = false
+
+    fun openProgressive(context: Context, key: String, serverId: String?): Boolean {
+        val ok = open(context, key, serverId, quick = true)
+        if (!ok || !lastWasItem) return ok
+        Thread {
+            try {
+                val top = synchronized(stack) { stack.lastOrNull() }
+                if (top != null && top.key == key) open(context, key, serverId, replace = true, refresh = true)
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "full build of $key failed: ${e.message}") }
+        }.start()
+        return true
     }
 
     private fun back() {
@@ -109,7 +128,7 @@ object NativeNavigator {
     }
 
     /** Watched / watchlist toggles through the Kotlin write routes (the same Plex calls the page made), then the page is built again from fresh loads. */
-    private fun write(context: Context, what: String) {
+    private fun write(context: Context, what: String, focusKey: String? = null) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         if (busy) return
         busy = true
@@ -126,7 +145,7 @@ object NativeNavigator {
                     else -> routes.handle("/api/media-player/watchlist", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: "").put("remove", on), setOf("all"))
                 }
                 android.util.Log.i("NativeNav", "$what ${if (on) "off" else "on"} for ${top.key}: ${done != null}")
-                open(context, top.key, top.serverId, replace = true, focus = "act~$what:${top.key}", spotlight = if (what == "watched") spot else "")
+                open(context, top.key, top.serverId, replace = true, focus = focusKey ?: "act~$what:${top.key}", spotlight = if (what == "watched") spot else "")
             } catch (e: Exception) {
                 android.util.Log.w("NativeNav", "$what failed: ${e.message}")
             } finally { busy = false }
@@ -203,10 +222,52 @@ object NativeNavigator {
         }.start()
     }
 
+    @Volatile private var menuOpen = false
+
+    private fun closeMenu() {
+        menuOpen = false
+        NativeHomePlugin.instance?.showDialogJson(null)
+    }
+
+    /** The "more" button: a menu built here from the page's own state (watched, watchlist, go to show / season, remove from Continue Watching). */
+    private fun menu(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val plugin = NativeHomePlugin.instance ?: return
+        val prefs = CapacitorPrefs(context)
+        val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+        val strings = Strings.forLocale(context, locale)
+        val input = top.actions ?: JSONObject()
+        val type = input.optString("type")
+        val buttons = org.json.JSONArray()
+        fun add(label: String, key: String) { buttons.put(JSONObject().put("l", label).put("k", "m~$key")) }
+        val watched = input.optBoolean("watched")
+        add(strings.t(if (watched) "mediaPlayerPage.markUnwatched" else "mediaPlayerPage.markWatched"), "watched")
+        if (type == "movie" || type == "show") add(strings.t(if (input.optBoolean("watchlisted")) "mediaPlayerPage.removeFromWatchlist" else "mediaPlayerPage.addToWatchlist"), "watchlist")
+        val item = top.extras?.optJSONObject("itemJson")
+        val showKey = com.servermanagerportal.mediaplayer.data.Js.str(if (type == "season") item?.opt("parentRatingKey") else item?.opt("grandparentRatingKey"))
+        if ((type == "episode" || type == "season") && showKey.isNotEmpty() && showKey != "null") add(strings.t("mediaPlayerPage.goToShow"), "show:$showKey")
+        if (type == "episode") item?.optString("parentRatingKey")?.takeIf { it.isNotEmpty() && it != "null" }?.let { add(strings.t("mediaPlayerPage.goToSeason"), "show:$it") }
+        add(strings.t("common.close"), "close")
+        val dialog = JSONObject().put("title", strings.t("mediaPlayerPage.moreActions")).put("buttons", buttons).put("focus", "m~watched")
+            .put("accent", top.extras?.optString("accent").orEmpty())
+        menuOpen = true
+        plugin.showDialogJson(dialog.toString())
+    }
+
+    private fun menuPick(context: Context, key: String) {
+        val k = key.removePrefix("m~")
+        closeMenu()
+        when {
+            k == "watched" -> write(context, "watched", "act~more:${stack.lastOrNull()?.key}")
+            k == "watchlist" -> write(context, "watchlist", "act~more:${stack.lastOrNull()?.key}")
+            k.startsWith("show:") -> openTitle(context, k.removePrefix("show:"))
+        }
+    }
+
     private fun openTitle(context: Context, target: String) {
         if (busy) return
         busy = true
-        Thread { try { open(context, target, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "open $target failed: ${e.message}") } finally { busy = false } }.start()
+        Thread { try { openProgressive(context, target, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "open $target failed: ${e.message}") } finally { busy = false } }.start()
     }
 
     /** A cast card: the person's page, from the name on the card. */
@@ -275,7 +336,8 @@ object NativeNavigator {
     private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
         if (!active) return false
         when (event) {
-            "back" -> back()
+            "dialogPick" -> menuPick(context, key)
+            "back" -> if (menuOpen) closeMenu() else back()
             "railOpen" -> {
                 val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }
@@ -284,6 +346,7 @@ object NativeNavigator {
                 if (k == "person-bio-more") { bio(context); return true }
                 if (k.startsWith("act~shuffle:")) { shuffle(context, k.substringAfter("act~shuffle:")); return true }
                 if (k.startsWith("ext~")) { play(context, k.removePrefix("ext~")); return true }
+                if (k.startsWith("act~more:")) { menu(context); return true }
                 if (k.startsWith("ep~")) { play(context, k.removePrefix("ep~")); return true }
                 if (k.startsWith("tab~")) { tab(context, k.removePrefix("tab~")); return true }
                 if (k.startsWith("act~watched:")) { write(context, "watched"); return true }
@@ -297,7 +360,7 @@ object NativeNavigator {
                 busy = true
                 Thread {
                     try {
-                        if (!open(context, target, stack.lastOrNull()?.serverId)) android.util.Log.i("NativeNav", "cannot open $target natively yet (not a movie / show)")
+                        if (!openProgressive(context, target, stack.lastOrNull()?.serverId)) android.util.Log.i("NativeNav", "cannot open $target natively yet (not a movie / show)")
                     } catch (e: Exception) {
                         android.util.Log.w("NativeNav", "open $target failed: ${e.message}")
                     } finally { busy = false }

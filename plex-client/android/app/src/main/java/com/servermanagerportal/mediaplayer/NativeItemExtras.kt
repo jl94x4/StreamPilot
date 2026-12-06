@@ -55,16 +55,19 @@ object NativeItemExtras {
     }
 
     /** The extras Kotlin derives for [key] (movie / show), or null when the title is not one of those or cannot be loaded. */
-    fun build(context: Context, key: String, serverId: String?): JSONObject? {
+    fun build(context: Context, key: String, serverId: String?, skipMore: Boolean = false): JSONObject? {
         val routes = routes(context)
         val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
         val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
         val groups = setOf("all")
+        val tA = System.currentTimeMillis()
         val answer = routes.handle("/api/media-player/item/$enc", "GET", q, JSONObject(), groups) ?: return null
         val item = answer.optJSONObject("item") ?: return null
         val type = item.optString("type")
         if (type != "movie" && type != "show") return null
-        val more = routes.handle("/api/media-player/item/$enc/more", "GET", q, JSONObject(), groups)
+        val tB = System.currentTimeMillis()
+        val more = if (skipMore) null else routes.handle("/api/media-player/item/$enc/more", "GET", q, JSONObject(), groups)
+        val tC = System.currentTimeMillis()
         val relatedRows = more?.optJSONArray("related") ?: JSONArray()
         val prefs = CapacitorPrefs(context)
         val settings = NativeSettings(prefs).player()

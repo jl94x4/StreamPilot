@@ -387,7 +387,7 @@ class PlexClientPlugin : Plugin() {
         val ctx = context
         Thread {
             try {
-                val shown = NativeNavigator.open(ctx, key, server)
+                val shown = NativeNavigator.openProgressive(ctx, key, server)
                 call.resolve(JSObject().put("shown", shown))
             } catch (e: Exception) {
                 call.reject(e.message ?: "navOpen failed")

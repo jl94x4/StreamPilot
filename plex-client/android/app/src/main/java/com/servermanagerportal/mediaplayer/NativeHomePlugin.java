@@ -1100,6 +1100,34 @@ public class NativeHomePlugin extends Plugin {
 
     private NativeDialogView dialogView;
 
+    /** `setDialog` without a PluginCall (the navigator's menu); [json] null / empty hides it. */
+    void showDialogJson(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                if (json == null || json.isEmpty()) {
+                    if (dialogView != null) {
+                        boolean had = dialogView.hasFocusInside();
+                        dialogView.clear();
+                        if (had && pageView != null) pageView.requestFocusInside();
+                    }
+                    return;
+                }
+                if (dialogView == null) {
+                    dialogView = new NativeDialogView(activity, key -> emit("dialogPick", "", key));
+                    ViewGroup parent = activity.findViewById(android.R.id.content);
+                    parent.addView(dialogView, new android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                dialogView.setData(new org.json.JSONObject(json));
+                dialogView.bringToFront();
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:showDialogJson " + t.getClass().getSimpleName());
+            }
+        });
+    }
+
     /** {data: "<json>"}: a centred confirm box (exit, still watching). Pressed keys come back as dialogPick. */
     @PluginMethod
     public void setDialog(PluginCall call) {
