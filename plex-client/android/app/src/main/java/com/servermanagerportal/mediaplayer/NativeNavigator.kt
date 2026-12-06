@@ -21,6 +21,23 @@ object NativeNavigator {
     private val stack = ArrayList<Entry>()
     @Volatile private var busy = false
 
+    /** Debug switch (`PlexClient.navEnable`): a press on a Home card opens the title here instead of in the page. */
+    @Volatile var homeHook = false
+        set(on) {
+            field = on
+            if (!active) NativeHomePlugin.interceptor = if (on && appContext != null) homeInterceptor(appContext!!) else null
+        }
+    @Volatile var appContext: Context? = null
+
+    private fun homeInterceptor(context: Context) = NativeHomePlugin.Interceptor { event, rowId, key ->
+        if (event != "open" || key.isEmpty()) return@Interceptor false
+        Thread {
+            val ok = try { open(context, key, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $key failed: ${e.message}"); false }
+            if (!ok) NativeHomePlugin.instance?.emitRaw("open", rowId, key)
+        }.start()
+        true
+    }
+
     val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
 
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
@@ -57,8 +74,9 @@ object NativeNavigator {
         val plugin = NativeHomePlugin.instance ?: return
         if (top != null) plugin.showPageJson(top.json, false, 0, top.backdrop)
         else {
-            NativeHomePlugin.interceptor = null
+            NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null
             plugin.hidePageNative()
+            plugin.restoreHome()
         }
     }
 

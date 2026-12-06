@@ -372,6 +372,14 @@ class PlexClientPlugin : Plugin() {
     }
 
     /** Debug entry for native navigation (stage 5): {ratingKey, serverId?} shows that movie / show page with no web page involved. */
+    /** Debug: `{on}` turns on opening Home cards in the native navigator. */
+    @PluginMethod
+    fun navEnable(call: PluginCall) {
+        NativeNavigator.appContext = context.applicationContext
+        NativeNavigator.homeHook = call.getBoolean("on", true) == true
+        call.resolve()
+    }
+
     @PluginMethod
     fun navOpen(call: PluginCall) {
         val key = call.getString("ratingKey", "") ?: ""

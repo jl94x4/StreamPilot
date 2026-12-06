@@ -132,9 +132,36 @@ public class NativeHomePlugin extends Plugin {
     }
 
     /** {rows: "<json>", focus?: bool}: bind the rows and bring the native Home up. */
+    /** The rows the web last bound, so the navigator can bring Home back when its last page closes. */
+    private volatile String lastRows = "";
+
+    /** Home again after the navigator's last page: the last rows, shown the way `show` does (focus back on the rows). */
+    void restoreHome() {
+        final Activity activity = getActivity();
+        final String json = lastRows;
+        if (activity == null || json.isEmpty()) return;
+        activity.runOnUiThread(() -> {
+            try {
+                ensureView(activity);
+                view.bind(view.parse(json));
+                view.leaveDetails();
+                view.leaveBrowse();
+                view.animate().cancel();
+                view.setAlpha(1f);
+                view.setVisibility(View.VISIBLE);
+                setWebTransparent(true);
+                backCallback.setEnabled(true);
+                view.restoreFocus();
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:restoreHome", t);
+            }
+        });
+    }
+
     @PluginMethod
     public void show(PluginCall call) {
         final String json = call.getString("rows", "");
+        if (!json.isEmpty()) lastRows = json;
         final boolean focus = !Boolean.FALSE.equals(call.getBoolean("focus", true));
         final Activity activity = getActivity();
         if (activity == null) {
@@ -1825,6 +1852,11 @@ public class NativeHomePlugin extends Plugin {
     private void emit(String event, String rowId, String key) {
         Interceptor hook = interceptor;
         if (hook != null && hook.handle(event, rowId, key)) return;
+        emitRaw(event, rowId, key);
+    }
+
+    /** An event straight to JS, past the navigator's interceptor (a press it could not handle itself). */
+    void emitRaw(String event, String rowId, String key) {
         JSObject data = new JSObject();
         data.put("rowId", rowId);
         data.put("key", key);
