@@ -59,12 +59,34 @@ object NativeNavigator {
         }
     }
 
+    /** Watch: the same direct launch `playTitle` makes (resume offset and tracks from what Kotlin remembers); shows and seasons are not wired yet. */
+    private fun play(context: Context, key: String) {
+        val activity = NativeHomePlugin.instance?.activity ?: return
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, null, null, true, false)
+                if (intent == null) { android.util.Log.i("NativeNav", "cannot play $key natively"); return@Thread }
+                activity.runOnUiThread {
+                    PlayerBridge.get().setPlayerForeground(true)
+                    activity.startActivity(intent)
+                    PlayerLauncher.prefetchRelated(context, intent)
+                    activity.overridePendingTransition(0, 0)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("NativeNav", "play $key failed: ${e.message}")
+            } finally { busy = false }
+        }.start()
+    }
+
     private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
         if (!active) return false
         when (event) {
             "back" -> back()
             "railOpen" -> {
-                val target = key.substringAfter("rel~", "")
+                val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
+                val target = k.substringAfter("rel~", "")
                 if (target.isEmpty()) {
                     android.util.Log.i("NativeNav", "ignored press on '$key' (buttons, cast, tabs are not wired yet)")
                     return true
