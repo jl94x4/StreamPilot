@@ -375,6 +375,9 @@ public class NativePhoneDialogPlugin extends Plugin {
         private final LinearLayout head;
         private final LinearLayout list;
         private final FrameLayout foot;
+        private ScrollView scrollView;
+        private boolean tv;
+        private float s = 1f;
         private int accent = 0xFFF7C600;
 
         DialogView(Context context) {
@@ -386,6 +389,18 @@ public class NativePhoneDialogPlugin extends Plugin {
             setFocusableInTouchMode(true);
             setOnClickListener(v -> emit("dismiss"));
             setOnKeyListener((v, keyCode, event) -> {
+                if (tv) {
+                    boolean up = event.getAction() == KeyEvent.ACTION_UP;
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                        if (up) emit("continue");
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                        if (!up && scrollView != null) scrollView.smoothScrollBy(0, Math.round((keyCode == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1) * 220 * s));
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+                }
                 if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
                     emit("dismiss");
                     return true;
@@ -408,6 +423,7 @@ public class NativePhoneDialogPlugin extends Plugin {
             ScrollView scroll = new ScrollView(context);
             scroll.setVerticalScrollBarEnabled(false);
             scroll.setOverScrollMode(OVER_SCROLL_NEVER);
+            scrollView = scroll;
             list = new LinearLayout(context);
             list.setOrientation(LinearLayout.VERTICAL);
             list.setPadding(dp(22), dp(2), dp(22), dp(10));
@@ -442,6 +458,16 @@ public class NativePhoneDialogPlugin extends Plugin {
                 bottom = ins.getSystemWindowInsetBottom();
             }
             int maxH = Math.min(dp(896), m.heightPixels - dp(48) - top - bottom);
+            if (tv) {
+                maxH = Math.min(Math.round(1120 * s), m.heightPixels - Math.round(60 * s));
+                LayoutParams tl = (LayoutParams) card.getLayoutParams();
+                tl.height = maxH;
+                tl.width = Math.min(Math.round(960 * s), m.widthPixels);
+                tl.topMargin = (m.heightPixels - maxH) / 2;
+                tl.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                super.onMeasure(w, h);
+                return;
+            }
             LayoutParams lp = (LayoutParams) card.getLayoutParams();
             lp.height = maxH;
             lp.width = Math.min(dp(768), m.widthPixels - dp(40));
@@ -459,9 +485,142 @@ public class NativePhoneDialogPlugin extends Plugin {
             return v;
         }
 
+        private TextView tx(String str, float px, int weight, int color) {
+            TextView v = new TextView(getContext());
+            v.setText(str);
+            v.setTextSize(TypedValue.COMPLEX_UNIT_PX, px * s);
+            v.setTextColor(color);
+            v.setTypeface(NativePhoneTheme.face(getContext(), weight));
+            v.setIncludeFontPadding(false);
+            return v;
+        }
+
+        private int q(float v) {
+            return Math.round(v * s);
+        }
+
+        /** TV: the web card at 1920 x 1080 (rem = 20): head, scrolling notes, one focused button; keys on the view. */
+        private void bindTv(JSONObject spec) throws Exception {
+            head.removeAllViews();
+            list.removeAllViews();
+            foot.removeAllViews();
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xFF070B11);
+            bg.setCornerRadius(q(30));
+            bg.setStroke(Math.max(1, q(1)), 0x1AFFFFFF);
+            card.setBackground(bg);
+            head.setPadding(q(35), q(38), q(35), q(15));
+            list.setPadding(q(35), 0, q(40), q(10));
+            foot.setPadding(q(35), q(25), q(35), q(25));
+            foot.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
+                new android.graphics.drawable.ColorDrawable(0x1AFFFFFF)}) {
+                @Override
+                public void draw(android.graphics.Canvas c) {
+                    android.graphics.Rect b = getBounds();
+                    android.graphics.Paint pt = new android.graphics.Paint();
+                    pt.setColor(0x1AFFFFFF);
+                    c.drawRect(b.left, b.top, b.right, b.top + Math.max(1, q(1)), pt);
+                }
+            });
+            TextView eyebrow = tx(spec.optString("eyebrow").toUpperCase(), 15, 700, accent);
+            eyebrow.setLetterSpacing(0.2f);
+            LinearLayout eyeRow = new LinearLayout(getContext());
+            eyeRow.setGravity(Gravity.CENTER_VERTICAL);
+            View spark = new View(getContext()) {
+                @Override
+                protected void onDraw(android.graphics.Canvas c) {
+                    android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    pt.setStyle(android.graphics.Paint.Style.STROKE);
+                    pt.setStrokeWidth(q(1.9f));
+                    pt.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                    pt.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                    pt.setColor(accent);
+                    float u = getWidth() / 24f;
+                    android.graphics.Path big = new android.graphics.Path();
+                    big.moveTo(9.9f * u, 4.2f * u);
+                    big.quadTo(10.7f * u, 10.4f * u, 15.5f * u, 12.3f * u);
+                    big.quadTo(10.7f * u, 14.2f * u, 9.9f * u, 20.4f * u);
+                    big.quadTo(9.1f * u, 14.2f * u, 4.3f * u, 12.3f * u);
+                    big.quadTo(9.1f * u, 10.4f * u, 9.9f * u, 4.2f * u);
+                    c.drawPath(big, pt);
+                    c.drawLine(19f * u, 3f * u, 19f * u, 7f * u, pt);
+                    c.drawLine(17f * u, 5f * u, 21f * u, 5f * u, pt);
+                    c.drawLine(20f * u, 17f * u, 20f * u, 19f * u, pt);
+                    c.drawLine(19f * u, 18f * u, 21f * u, 18f * u, pt);
+                }
+            };
+            eyeRow.addView(spark, new LinearLayout.LayoutParams(q(24), q(24)));
+            eyebrow.setPadding(q(11), 0, 0, 0);
+            eyeRow.addView(eyebrow);
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            el.bottomMargin = q(24);
+            head.addView(eyeRow, el);
+            TextView title = tx(spec.optString("title"), 30, 800, Color.WHITE);
+            title.setLetterSpacing(-0.025f);
+            head.addView(title);
+            JSONArray releases = spec.optJSONArray("releases");
+            for (int i = 0; releases != null && i < releases.length(); i++) {
+                JSONObject r = releases.getJSONObject(i);
+                if (i > 0) list.addView(new View(getContext()), new LinearLayout.LayoutParams(1, q(30)));
+                if (r.optBoolean("showVersion")) {
+                    LinearLayout line = new LinearLayout(getContext());
+                    line.setGravity(Gravity.CENTER_VERTICAL);
+                    line.addView(tx(r.optString("version"), 17.5f, 700, 0xB3FFFFFF));
+                    if (r.optBoolean("latest")) {
+                        TextView l = tx(spec.optString("latest", "Latest").toUpperCase(), 14, 700, accent);
+                        l.setLetterSpacing(0.16f);
+                        l.setPadding(q(10), 0, 0, 0);
+                        line.addView(l);
+                    }
+                    LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    ll.topMargin = q(6);
+                    ll.bottomMargin = q(25);
+                    list.addView(line, ll);
+                }
+                JSONArray sections = r.optJSONArray("sections");
+                for (int k = 0; sections != null && k < sections.length(); k++) {
+                    JSONObject sec = sections.getJSONObject(k);
+                    TextView h = tx(sec.optString("title").toUpperCase(), 15, 700, accent);
+                    h.setLetterSpacing(0.18f);
+                    LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    hl.topMargin = q(k == 0 ? 0 : 20);
+                    list.addView(h, hl);
+                    JSONArray items = sec.optJSONArray("items");
+                    for (int n = 0; items != null && n < items.length(); n++) {
+                        LinearLayout row = new LinearLayout(getContext());
+                        TextView dot = tx("\u2022", 17.5f, 700, accent);
+                        dot.setLayoutParams(new LinearLayout.LayoutParams(q(20), ViewGroup.LayoutParams.WRAP_CONTENT));
+                        dot.setLineSpacing(0, 1.4f);
+                        row.addView(dot);
+                        TextView body = tx(items.getString(n), 17.5f, 400, 0xD9FFFFFF);
+                        body.setLineSpacing(0, 1.4f);
+                        row.addView(body, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        rl.topMargin = q(12);
+                        list.addView(row, rl);
+                    }
+                }
+            }
+            TextView button = tx(spec.optString("button"), 20, 700, 0xFF111111);
+            button.setGravity(Gravity.CENTER);
+            button.setMinHeight(q(65));
+            GradientDrawable bb = new GradientDrawable();
+            bb.setColor(Color.WHITE);
+            bb.setCornerRadius(q(40));
+            button.setBackground(bb);
+            foot.addView(button, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (scrollView != null) scrollView.post(() -> scrollView.scrollTo(0, 0));
+        }
+
         void bind(JSONObject spec) throws Exception {
             String[] p = spec.optString("accent", "247 198 0").trim().split("[ ,]+");
             if (p.length >= 3) accent = Color.rgb(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+            tv = spec.optBoolean("tv");
+            s = getResources().getDisplayMetrics().widthPixels / 1920f;
+            if (tv) {
+                bindTv(spec);
+                return;
+            }
             head.removeAllViews();
             list.removeAllViews();
             foot.removeAllViews();

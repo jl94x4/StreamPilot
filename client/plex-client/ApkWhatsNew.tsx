@@ -7,7 +7,7 @@ import { getPlexClientAppVersion, isPhoneUi } from './config';
 import { isNativePhoneHomeSupported } from './nativePhoneHome';
 import { nativePhoneDialogHide, nativePhoneDialogShow, onNativePhoneDialogAction } from './nativePhoneDialog';
 import { readPlayerSettings } from '../media-player/playerSettings';
-import { nativeHomeReleaseFocus } from './nativeHome';
+import { isNativeHomeSupported, nativeHomeReleaseFocus } from './nativeHome';
 
 type WhatsNewSection = { title: string; items: string[] };
 type WhatsNewRelease = { version: string; sections: WhatsNewSection[] };
@@ -6285,6 +6285,7 @@ export const ApkWhatsNew: React.FC = () => {
     const { t } = useDiscoverI18n();
     const version = useMemo(() => getPlexClientAppVersion() || '', []);
     const [open, setOpen] = useState(false);
+    const tvNativeNotes = isNativeHomeSupported();
     const buttonRef = useRef<HTMLButtonElement>(null);
     const releases = useMemo(() => recentWhatsNewReleases(version, 10), [version]);
     const seenKey = useMemo(() => currentNotesSeenKey(version), [version]);
@@ -6297,7 +6298,7 @@ export const ApkWhatsNew: React.FC = () => {
     }, [releases.length, seenKey, version]);
 
     useEffect(() => {
-        if (!open) return undefined;
+        if (!open || tvNativeNotes) return undefined;
         const focusContinue = () => {
             const btn = buttonRef.current
                 || document.querySelector<HTMLElement>('[data-tv-whats-new-primary="1"]');
@@ -6334,7 +6335,7 @@ export const ApkWhatsNew: React.FC = () => {
             window.clearInterval(guard);
             document.removeEventListener('focusin', onFocusIn, true);
         };
-    }, [open]);
+    }, [open, tvNativeNotes]);
 
     const dismiss = () => {
         writeApkWhatsNewSeen(seenKey);
@@ -6344,7 +6345,7 @@ export const ApkWhatsNew: React.FC = () => {
     dismissRef.current = dismiss;
 
     // Phone (beta setting "Native phone screens"): the notes are drawn by the native dialog; the web modal below stays mounted, hidden.
-    const phoneNative = isPhoneUi() && readPlayerSettings().nativePhoneUi === true && isNativePhoneHomeSupported();
+    const phoneNative = (isPhoneUi() && readPlayerSettings().nativePhoneUi === true && isNativePhoneHomeSupported()) || tvNativeNotes;
     const [nativeShown, setNativeShown] = useState(false);
     useEffect(() => {
         if (!phoneNative || !open || !releases.length) {
@@ -6353,6 +6354,7 @@ export const ApkWhatsNew: React.FC = () => {
             return undefined;
         }
         const spec = {
+            tv: tvNativeNotes,
             accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
             eyebrow: t('mediaPlayerPage.apkWhatsNewTitle'),
             title: version,
