@@ -12,6 +12,7 @@ import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.ItemChips
 import com.servermanagerportal.mediaplayer.data.ItemExtras
 import com.servermanagerportal.mediaplayer.data.ItemImages
+import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.NativeUserData
@@ -101,6 +102,13 @@ object NativeItemExtras {
             if (at >= rails.length()) merged.put(rail)
             extras.put("rails", merged)
         }
+        // the page also marks a title that is on the Watchlist (its own request, same route)
+        val onWatchlist = try {
+            val wl = routes.handle("/api/media-player/watchlist", "GET", "", JSONObject(), groups)?.optJSONArray("items")
+            (0 until (wl?.length() ?: 0)).any { Js.str(wl!!.optJSONObject(it)?.opt("ratingKey")) == key }
+        } catch (_: Exception) { false }
+        if (onWatchlist) item.put("watchlisted", true)
+        extras.put("actionsInput", actionInput(item, answer.optJSONObject("onDeck") ?: onDeck, extraRows.length() > 0, settings, code))
         extras.put("chips", ItemChips.derive(item, hdr, 0, env))
         extras.put("pills", ItemChips.ratingPills(item.optJSONObject("ratings"), settings.optJSONObject("ratingSources")))
         extras.put("premiere", ItemChips.premiere(item, settings.optBoolean("showNewSeasonBadge"), env))
@@ -126,6 +134,24 @@ object NativeItemExtras {
                 .put("title", com.servermanagerportal.mediaplayer.data.Js.str(x.opt("title"))).put("sub", label + dur))
         }
         return if (cards.length() == 0) null else JSONObject().put("title", "Extras").put("kind", "extra").put("cards", cards)
+    }
+
+    /** The facts `ItemActions.actionsFor` needs for a movie / show page, from Kotlin's own data (the page's `shadowActionsInput`). */
+    fun actionInput(item: JSONObject, onDeck: JSONObject?, hasExtras: Boolean, settings: JSONObject, locale: String): JSONObject {
+        val type = item.optString("type")
+        val watchedLeaves = Js.number(item.opt("viewedLeafCount")).let { if (it.isNaN()) 0.0 else it }
+        val totalLeaves = Js.number(item.opt("leafCount")).let { if (it.isNaN()) 0.0 else it }
+        val showFullyWatched = Js.truthy(item.opt("watched")) || (totalLeaves > 0 && watchedLeaves >= totalLeaves)
+        val target = onDeck ?: item
+        fun long(o: JSONObject, f: String) = Js.number(o.opt(f)).let { if (it.isNaN()) 0L else it.toLong() }
+        val resume = if (type == "show" || type == "season") !showFullyWatched && watchedLeaves > 0
+            else com.servermanagerportal.mediaplayer.PlayerLauncher.shouldOfferResume(long(item, "viewOffsetMs"), long(item, "durationMs"), Js.truthy(item.opt("watched")))
+        return JSONObject().put("type", type).put("canPlay", Js.truthy(item.opt("canPlay"))).put("onDeck", onDeck != null)
+            .put("watched", Js.truthy(item.opt("watched"))).put("watchlisted", Js.truthy(item.opt("watchlisted")))
+            .put("viewedLeafCount", watchedLeaves.toLong()).put("leafCount", totalLeaves.toLong()).put("itemWatched", Js.truthy(item.opt("watched")))
+            .put("resumeOffered", resume).put("playTargetDurationMs", long(target, "durationMs")).put("playTargetViewOffsetMs", long(target, "viewOffsetMs"))
+            .put("hasTrailer", hasExtras).put("showPlaylists", settings.optBoolean("showPlaylists"))
+            .put("watchTogetherAvailable", type != "album" && type != "artist" && type != "track").put("busy", false).put("tv", true).put("locale", locale)
     }
 
     private fun subtitleDefault(rows: List<JSONObject>, mode: String, burn: String): JSONObject? {
@@ -168,6 +194,9 @@ object NativeItemExtras {
         val pageExtra = (0 until pageRails.length()).mapNotNull { pageRails.optJSONObject(it) }.firstOrNull { it.optString("kind") == "extra" }
         fun cardsText(r: JSONObject?) = (0 until (r?.optJSONArray("cards")?.length() ?: 0)).map { r!!.getJSONArray("cards").getJSONObject(it).let { c -> "${c.optString("key")}|${c.optString("title")}|${c.optString("sub")}|${c.optString("img")}" } }
         if (cardsText(ownExtra) != cardsText(pageExtra)) out.add("extras shelf own=${cardsText(ownExtra).take(2)} page=${cardsText(pageExtra).take(2)}")
+        val ownIn = own.optJSONObject("actionsInput"); val pageIn = page.optJSONObject("actionsInput")
+        if (ownIn != null && pageIn != null) for (f in listOf("type", "canPlay", "onDeck", "watched", "watchlisted", "viewedLeafCount", "leafCount", "itemWatched", "resumeOffered", "playTargetDurationMs", "playTargetViewOffsetMs", "hasTrailer", "showPlaylists", "watchTogetherAvailable"))
+            if (ownIn.opt(f).toString() != pageIn.opt(f).toString()) out.add("action input $f own=${ownIn.opt(f)} page=${pageIn.opt(f)}")
         out.addAll(ItemChips.diff(own.optJSONArray("chips") ?: JSONArray(), page.optJSONArray("chips")))
         out.addAll(ItemChips.pillsDiff(own.optJSONArray("pills") ?: JSONArray(), page.optJSONArray("pills")))
         if (own.optString("premiere") != page.optString("premiere")) out.add("premiere own='${own.optString("premiere")}' page='${page.optString("premiere")}'")
