@@ -6,6 +6,7 @@ import { plexImageUrl } from './playerUtils';
 import { isLivePosterArtUrl } from '../../lib/media-player/liveTv.js';
 import { isLanHttpImage, loadLanImage } from './lanImage';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { useNativeFailPanel } from './useNativeFailPanel';
 import { isPhoneUi } from '../plex-client/config';
 import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
 import { nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
@@ -601,6 +602,17 @@ export const PlayerLiveTv: React.FC<{
             if (k.startsWith('page~')) nativeActions.current(k.slice(5));
         });
     }, [phonePage]);
+
+    const failPanel = useNativeFailPanel({
+        active: isTvShell && !loading && !rows.length,
+        message: error || null,
+        title: t('mediaPlayerPage.loadError'),
+        retry: t('common.retry'),
+        close: t('common.back'),
+        onRetry: () => { void load(); },
+        onBack,
+    });
+    void failPanel;
 
     const sheetOnAir = sheet ? onAir(sheet, nowSec) : false;
     const sheetProgress = sheet && sheetOnAir

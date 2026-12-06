@@ -12,6 +12,7 @@ import {
 import { fetchMediaPlayerPlaylists } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { useNativeFailPanel } from './useNativeFailPanel';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
 import { usePhoneNativeList } from './usePhoneNativeList';
 import { loadKotlinWatchlistScreen, nativeScreenOn } from '../plex-client/nativePlexClient';
@@ -110,6 +111,17 @@ export const MediaPlayerPlaylists: React.FC<Props> = ({
             });
         return () => { cancelled = true; };
     }, [t]);
+
+    const failPanel = useNativeFailPanel({
+        active: tvShell && !loading,
+        message: error || null,
+        title: t('mediaPlayerPage.loadError'),
+        retry: t('common.retry'),
+        close: t('common.back'),
+        onRetry: () => { void load(); },
+        onBack,
+    });
+    void failPanel;
 
     const nativePanel = nativeOn && nativeDrawn;
     if (tvShell && error) {

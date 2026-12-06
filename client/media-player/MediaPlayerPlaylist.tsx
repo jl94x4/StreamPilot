@@ -12,6 +12,7 @@ import {
 import { fetchMediaPlayerPlaylist, fetchMediaPlayerPlaylists, setMediaPlayerWatched } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { useNativeFailPanel } from './useNativeFailPanel';
 import { loadKotlinCollectionScreen, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { useNativeBrowseGrid } from './useNativeBrowseGrid';
 import { usePlayerSettings } from './usePlayerSettings';
@@ -146,6 +147,17 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
         retryLabel: t('common.retry'),
         onRetry: load,
     });
+
+    const failPanel = useNativeFailPanel({
+        active: tvShell && !loading,
+        message: error || null,
+        title: t('mediaPlayerPage.loadError'),
+        retry: t('common.retry'),
+        close: t('common.back'),
+        onRetry: () => { void load(); },
+        onBack,
+    });
+    void failPanel;
 
     if (tvShell && error) {
         return (

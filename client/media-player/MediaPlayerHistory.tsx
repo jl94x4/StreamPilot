@@ -13,6 +13,7 @@ import {
 import { fetchMediaPlayerHistory, setMediaPlayerWatched } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { useNativeFailPanel } from './useNativeFailPanel';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 
 type Props = {
@@ -117,6 +118,17 @@ export const MediaPlayerHistory: React.FC<Props> = ({
             )));
         }
     };
+
+    const failPanel = useNativeFailPanel({
+        active: tvShell && !loading,
+        message: error || null,
+        title: t('mediaPlayerPage.loadError'),
+        retry: t('common.retry'),
+        close: t('common.back'),
+        onRetry: () => setAttempt((n) => n + 1),
+        onBack,
+    });
+    void failPanel;
 
     const heading = <h1 className={discoveryTheme.heading}>{t('mediaPlayerPage.navHistory')}</h1>;
 
