@@ -9,6 +9,7 @@ import { invalidatePlayerHomeCache } from './playerMemory';
 import { applyLibraryNavOrder, readPlayerSettings, writePlayerSettings, type PlayerSettings } from './playerSettings';
 import type { PlayerSection } from './types';
 import { TvButton } from '../shared/TvButton';
+import { NativeLibManagerBridge } from './NativeLibManagerBridge';
 
 let serverSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -151,6 +152,7 @@ export const PlayerLibraryManager: React.FC<Props> = ({ open, libraries, order, 
             aria-modal="true"
             aria-labelledby="player-library-manager-title"
         >
+            {isTvShell ? <NativeLibManagerBridge /> : null}
             <button
                 type="button"
                 tabIndex={-1}

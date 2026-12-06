@@ -33,7 +33,7 @@ Legend: ✔ done and checked, ◐ partly (or done behind a flag / beta setting),
 - ◐ Hub cards, Watchlist and Playlists panels: Kotlin cards exist, ordering rules and some panels web.
 - ◐ Watch Together: phone lobby partly native, TV lobby and the sync client JS.
 - ◐ Phase 7: the player's session payload partly built natively (`PlayerSessionPayload`, `PlayerLauncher`), the page still builds it for real Play buttons.
-- ◐ Library: Browse grid, header, A-Z letter rail and filter sheet native (stages 4a/4b); library manager panel and Collections / Studios tab headers still web.
+- ◐ Library: Browse grid, header, A-Z letter rail and filter sheet native (stages 4a/4b); Collections / Studios tab headers still web; library manager panel native on TV (6 Dec).
 - ◐ Settings: drawn by scanning the web page, not from the native store.
 
 ### Still to do (☐), in blocking order (full table in "Gap list to remove the WebView")
@@ -816,3 +816,6 @@ Extras cards (`ext~<key>`) on a navigator page play that extra (checked on Shrek
 - Offline banner: native (`AppBanner`) on TV.
 - Perf overlay: web diagnostic, dropped in Phase 8 rather than ported.
 - Mini-player chip: already drawn natively (`NativeChromeView`); geometry comes from the web measurement. Screensaver chrome still unchecked.
+
+### TV "All libraries" panel native (6 Dec)
+`NativeLibManager` (new) draws the scrim, panel, texts, rules and the name / heart / up / down buttons from boxes `NativeLibManagerBridge` measures off the web panel (wrap points included, so lines break at the same words). The web panel stays mounted and invisible (`html[data-native-libmgr]`); a native focus move is mirrored onto the web button and Enter clicks it, so hearts, reordering and saving still run in JS. Checked on the TV emulator against the web panel: identical layout, focus lands on the first row (before, the side menu kept the remote and the panel showed no focus at all), Down / Right move between rows and buttons, Back closes it and returns focus. Enter (heart / reorder) not pressed: it writes the user's saved settings. Focus look = white fill with dark ink, as on the library tabs (the web panel had no visible focus to copy).

@@ -492,6 +492,10 @@ public class NativeHomePlugin extends Plugin {
                 chromeView.focusKey(key);
                 found = true;
             }
+            if (!found && libManager != null && libManager.hasKey(key)) {
+                libManager.focusKey(key);
+                found = true;
+            }
             if (!found && libHeader != null && libHeader.hasKey(key)) {
                 libHeader.focusKey(key);
                 found = true;
@@ -654,7 +658,7 @@ public class NativeHomePlugin extends Plugin {
             // Any native screen showing now was built with the old font: tell the page, which reloads so every screen is
             // rebuilt (tearing them down alone left the current screen blank - it looked like a crash).
             boolean had = view != null || settingsView != null || detailActions != null || detailsText != null
-                || seasonTabs != null || libHeader != null || chromeView != null || searchView != null || rail != null
+                || seasonTabs != null || libHeader != null || libManager != null || chromeView != null || searchView != null || rail != null
                 || !detailRails.isEmpty() || menu != null;
             try {
                 resetViews(activity);
@@ -701,6 +705,11 @@ public class NativeHomePlugin extends Plugin {
             searchView.clear();
             if (searchView.getParent() instanceof ViewGroup) ((ViewGroup) searchView.getParent()).removeView(searchView);
             searchView = null;
+        }
+        if (libManager != null) {
+            libManager.clear();
+            if (libManager.getParent() instanceof ViewGroup) ((ViewGroup) libManager.getParent()).removeView(libManager);
+            libManager = null;
         }
         if (libHeader != null) {
             libHeader.clear();
@@ -971,6 +980,54 @@ public class NativeHomePlugin extends Plugin {
                 NativeBillboardView.headerAbove = false;
                 boolean had = libHeader.hasFocusInside();
                 libHeader.clear();
+                if (had) {
+                    WebView web = web();
+                    if (web != null) focusWebView(web);
+                }
+                call.resolve();
+            });
+        } else {
+            call.resolve();
+        }
+    }
+
+    private NativeLibManager libManager;
+
+    private NativeLibManager ensureLibManager(Activity activity) {
+        if (libManager != null) return libManager;
+        ensureView(activity);
+        libManager = new NativeLibManager(activity, railListener);
+        ViewGroup parent = activity.findViewById(android.R.id.content);
+        parent.addView(libManager, new android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (chromeView != null) chromeView.bringToFront();
+        return libManager;
+    }
+
+    /** {data: "<json>"}: the "All libraries" panel (boxes, texts, buttons), measured off the web panel. */
+    @PluginMethod
+    public void setLibManager(PluginCall call) {
+        final String json = call.getString("data", "");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                ensureLibManager(activity).setData(new org.json.JSONObject(json));
+            } catch (Throwable err) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:setLibManager", err); }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideLibManager(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && libManager != null) {
+            activity.runOnUiThread(() -> {
+                boolean had = libManager.hasFocusInside();
+                libManager.clear();
                 if (had) {
                     WebView web = web();
                     if (web != null) focusWebView(web);

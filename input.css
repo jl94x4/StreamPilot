@@ -4368,6 +4368,12 @@ html[data-tv="1"][data-native-chrome="1"] .player-desktop-nav [data-tv-nav-root=
 html[data-tv="1"][data-native-chrome="1"] .player-tv-clock {
   opacity: 0 !important;
 }
+/* Native "All libraries" panel: the web copy (scrim and panel) stays laid out and focusable, but unseen. */
+html[data-tv="1"][data-native-libmgr="1"] [data-tv-library-manager="1"],
+html[data-tv="1"][data-native-libmgr="1"] [data-tv-library-manager="1"] ~ *,
+html[data-tv="1"][data-native-libmgr="1"] [role="dialog"][aria-labelledby="player-library-manager-title"] > button {
+  opacity: 0 !important;
+}
 /* Native library header: the title and tab pills are drawn natively; the web copies stay laid out for focus / clicks. */
 html[data-tv="1"][data-native-libhdr="1"] [data-tv-library="1"] .player-library-title,
 html[data-tv="1"][data-native-libhdr="1"] [data-tv-library="1"] [data-tv-library-tabs="1"],

@@ -77,6 +77,8 @@ type CapNativeHome = {
     hideChrome: () => Promise<void>;
     setLibHeader: (opts: { data: string }) => Promise<void>;
     hideLibHeader: () => Promise<void>;
+    setLibManager: (opts: { data: string }) => Promise<void>;
+    hideLibManager: () => Promise<void>;
     setSeasonTabs: (opts: { data: string }) => Promise<void>;
     setSeasonTabsRect: (opts: { sy?: number; x: number; y: number; w: number; h: number; vw: number }) => Promise<void>;
     hideSeasonTabs: () => Promise<void>;
@@ -516,6 +518,15 @@ export const nativeLibHeaderSet = (data: string): void => {
 
 export const nativeLibHeaderHide = (): void => {
     void loadHolder().then(({ plugin }) => plugin?.hideLibHeader().catch(() => undefined));
+};
+
+/** The "All libraries" panel (TV), drawn natively from boxes measured off the web panel. */
+export const nativeLibManagerSet = (data: string): void => {
+    void loadHolder().then(({ plugin }) => plugin?.setLibManager({ data }).catch(() => undefined));
+};
+
+export const nativeLibManagerHide = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.hideLibManager().catch(() => undefined));
 };
 
 export const nativeChromeHide = (): void => {
