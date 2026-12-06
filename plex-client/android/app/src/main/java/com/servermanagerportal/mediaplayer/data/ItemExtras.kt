@@ -84,4 +84,124 @@ object ItemExtras {
         }
         return out
     }
+
+    // ---- technical pills (playerUtils fileInfoPills / MediaPlayerDetails trackChipLabels) ----
+
+    private fun scanLetter(scanType: String, existing: String): String {
+        Regex("""^(\d+)\s*([pi])$""").find(existing.lowercase())?.let { return it.groupValues[2] }
+        val scan = scanType.lowercase()
+        return if (scan.startsWith("i") || scan.contains("interlace")) "i" else "p"
+    }
+
+    /** `formatPlayerResolution(height, videoResolution, scanType)`. */
+    fun formatResolution(height: Any?, videoResolution: Any?, scanType: Any?): String {
+        val res = Js.str(videoResolution).lowercase()
+        val h = Js.number(height).let { if (it.isNaN()) 0.0 else it }
+        val letter = scanLetter(Js.str(scanType), res)
+        if (res.contains("4k") || res.contains("2160") || h >= 2160) return "4K"
+        if (res.contains("1080") || h >= 1080) return "1080$letter"
+        if (res.contains("720") || h >= 720) return "720$letter"
+        if (res.contains("576") || h >= 576) return "576$letter"
+        if (res.contains("480") || h >= 480) return "480$letter"
+        Regex("""^(\d+)\s*([pi])$""").find(res)?.let { return it.groupValues[1] + it.groupValues[2] }
+        if (Regex("""^\d+$""").matches(res)) return "$res$letter"
+        if (Js.truthy(videoResolution)) return Js.str(videoResolution)
+        if (h != 0.0) return "${h.toLong()}$letter"
+        return ""
+    }
+
+    private fun resolutionTone(label: String): String {
+        val v = label.lowercase()
+        return when {
+            v.contains("4k") || v.contains("2160") -> "4k"
+            v.contains("1080") -> "1080"
+            v.contains("720") -> "720"
+            else -> "sd"
+        }
+    }
+
+    private fun videoTone(codec: String): String {
+        val v = codec.lowercase()
+        return when {
+            Regex("""hevc|h\.?265|x265|hev1""").containsMatchIn(v) -> "hevc"
+            Regex("""av1|av01""").containsMatchIn(v) -> "av1"
+            Regex("""vp9""").containsMatchIn(v) -> "vp9"
+            Regex("""h\.?264|x264|avc""").containsMatchIn(v) -> "h264"
+            else -> "other"
+        }
+    }
+
+    private fun audioTone(codec: String): String {
+        val v = codec.lowercase()
+        return when {
+            Regex("""truehd|atmos|mlp""").containsMatchIn(v) -> "truehd"
+            Regex("""eac3|e-ac-3|ec-3""").containsMatchIn(v) -> "eac3"
+            Regex("""ac3|ac-3""").containsMatchIn(v) -> "ac3"
+            Regex("""dts|dca""").containsMatchIn(v) -> "dts"
+            Regex("""\baac\b|mp4a""").containsMatchIn(v) -> "aac"
+            Regex("""flac""").containsMatchIn(v) -> "flac"
+            else -> "other"
+        }
+    }
+
+    private fun codecLabel(codec: String) = codec.replace('_', '-').uppercase()
+
+    /** `fileInfoPills(item)`: [{l, tone}] for resolution, video codec, audio codec (first version / media). */
+    fun techPills(item: JSONObject): JSONArray {
+        val version = item.optJSONArray("versions")?.optJSONObject(0)
+        val media = item.optJSONArray("mediaInfo")?.optJSONObject(0)
+        fun pick(a: Any?, b: Any?): Any? = if (Js.truthy(a)) a else b
+        val scan = pick(version?.opt("scanType"), media?.opt("scanType"))
+        val resolution = formatResolution(pick(version?.opt("height"), media?.opt("height")), pick(version?.opt("resolution"), media?.opt("videoResolution")), scan)
+        val video = Js.str(pick(version?.opt("videoCodec"), media?.opt("videoCodec"))).trim()
+        val audio = Js.str(pick(version?.opt("audioCodec"), media?.opt("audioCodec"))).trim()
+        val out = JSONArray()
+        if (resolution.isNotEmpty()) out.put(JSONObject().put("l", resolution).put("tone", resolutionTone(resolution)))
+        if (video.isNotEmpty()) out.put(JSONObject().put("l", codecLabel(video)).put("tone", videoTone(video)))
+        if (audio.isNotEmpty()) out.put(JSONObject().put("l", codecLabel(audio)).put("tone", audioTone(audio)))
+        return out
+    }
+
+    private fun channelLayout(channels: Any?): String {
+        val n = Js.number(channels).let { if (it.isNaN()) 0.0 else it }
+        return when (n) { 1.0 -> "Mono"; 2.0 -> "2.0"; 6.0 -> "5.1"; 8.0 -> "7.1"; else -> if (n > 0) "${n.toLong()}ch" else "" }
+    }
+
+    private fun trackLang(t: JSONObject): String = Js.str(if (Js.truthy(t.opt("language"))) t.opt("language") else t.opt("languageTag")).trim()
+    private fun trackCodec(t: JSONObject): String = codecLabel(Js.str(t.opt("codec")))
+
+    /** `trackChipLabels(audio, sub)` -> {audio, subs}. */
+    fun trackChips(audio: JSONObject?, sub: JSONObject?): JSONObject {
+        val audioLabel = if (audio == null) "" else {
+            val detail = listOf(trackCodec(audio), channelLayout(audio.opt("channels"))).filter { it.isNotEmpty() }.joinToString(" ")
+            listOf(trackLang(audio).ifEmpty { "Unknown" }, if (detail.isNotEmpty()) "($detail)" else "").filter { it.isNotEmpty() }.joinToString(" ")
+        }
+        val subLabel = if (sub == null) "Off" else {
+            val name = listOf(trackLang(sub).ifEmpty { "Unknown" }, if (sub.optBoolean("forced")) "Forced" else "").filter { it.isNotEmpty() }.joinToString(" ")
+            listOf(name, if (trackCodec(sub).isNotEmpty()) "(${trackCodec(sub)})" else "").filter { it.isNotEmpty() }.joinToString(" ")
+        }
+        return JSONObject().put("audio", audioLabel).put("subs", subLabel)
+    }
+
+    /** The page's `techSpec` ({pills, audio, subs, tracks}) for a movie page. */
+    fun techSpec(item: JSONObject, audio: JSONObject?, sub: JSONObject?): JSONObject {
+        val pills = techPills(item)
+        val chips = if (pills.length() > 0) trackChips(audio, sub) else null
+        return JSONObject().put("pills", pills).put("audio", chips?.optString("audio") ?: "").put("subs", chips?.optString("subs") ?: "").put("tracks", chips != null)
+    }
+
+    fun techDiff(kotlin: JSONObject, page: JSONObject?): List<String> {
+        if (page == null) return emptyList()
+        val out = ArrayList<String>()
+        val a = kotlin.optJSONArray("pills") ?: JSONArray()
+        val b = page.optJSONArray("pills") ?: JSONArray()
+        if (a.length() != b.length()) out.add("tech pills kotlin=$a page=$b")
+        else for (i in 0 until a.length()) {
+            val x = a.getJSONObject(i); val y = b.getJSONObject(i)
+            if (x.optString("l") != y.optString("l") || x.optString("tone") != y.optString("tone")) out.add("tech pill $i kotlin=$x page=$y")
+        }
+        for (f in listOf("audio", "subs")) if (kotlin.optString(f) != page.optString(f)) out.add("tech $f kotlin='${kotlin.optString(f)}' page='${page.optString(f)}'")
+        if (kotlin.optBoolean("tracks") != page.optBoolean("tracks")) out.add("tech tracks")
+        return out
+    }
 }

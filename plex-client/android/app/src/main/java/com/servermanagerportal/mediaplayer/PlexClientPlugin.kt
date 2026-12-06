@@ -269,8 +269,12 @@ class PlexClientPlugin : Plugin() {
             val mine = com.servermanagerportal.mediaplayer.data.ItemExtras.derive(
                 facts.getJSONObject("item"), facts.optJSONArray("related") ?: org.json.JSONArray(), facts.optString("castTitle"), facts.optString("directedBy"),
             )
-            val d = com.servermanagerportal.mediaplayer.data.ItemExtras.diff(mine, extras)
-            android.util.Log.i("ItemShadow", if (d.isEmpty()) "same title='${mine.optString("title")}' rails=${mine.optJSONArray("rails")?.length()}" else "DIFF title='${mine.optString("title")}' ${d.take(8).joinToString("; ")}")
+            val d = com.servermanagerportal.mediaplayer.data.ItemExtras.diff(mine, extras).toMutableList()
+            facts.optJSONObject("tech")?.let { t ->
+                val spec = com.servermanagerportal.mediaplayer.data.ItemExtras.techSpec(t.getJSONObject("item"), t.optJSONObject("audio"), t.optJSONObject("sub"))
+                d.addAll(com.servermanagerportal.mediaplayer.data.ItemExtras.techDiff(spec, extras.optJSONObject("techSpec")))
+            }
+            android.util.Log.i("ItemShadow", if (d.isEmpty()) "same title='${mine.optString("title")}' rails=${mine.optJSONArray("rails")?.length()} tech=${extras.optJSONObject("techSpec")?.optJSONArray("pills")?.length() ?: "-"}/${if (facts.has("tech")) "checked" else "n/a"}" else "DIFF title='${mine.optString("title")}' ${d.take(8).joinToString("; ")}")
         } catch (e: Exception) {
             android.util.Log.w("ItemShadow", "failed: ${e.message}")
         }

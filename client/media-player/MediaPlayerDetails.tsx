@@ -1208,6 +1208,8 @@ const DetailsNativePage: React.FC<{
     /** The heading aside on a movie / show cast shelf ("Directed by ..."). */
     castSub?: string;
     techSpec?: { pills: Array<{ l: string; tone: string }>; audio: string; subs: string; tracks: boolean };
+    /** The audio / subtitle track the chips describe (movie pages), handed to the native shadow check. */
+    techTracks?: { audio: unknown; sub: unknown };
     cast: PlayerItem['cast'];
     related: Array<{ identifier?: string; title: string; items: PlayerItem[] }>;
     castTitle: string;
@@ -1221,7 +1223,7 @@ const DetailsNativePage: React.FC<{
     onSpotlight?: (key: string) => void;
     /** Trailers and other extras (movie / show pages): drawn as a rail between the cast and the related shelves. */
     extraCards?: Array<{ key: string; img: string; title: string; sub: string }>;
-}> = ({ item, logoFailed, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, techSpec, castSub, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
+}> = ({ item, logoFailed, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, techSpec, techTracks, castSub, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
     const itemKey = String(item.ratingKey);
     const brand = useNativeBrandMark(item);
     const tabsRef = useRef(tabs);
@@ -1407,6 +1409,11 @@ const DetailsNativePage: React.FC<{
                 castTitle,
                 // the page's localised line with the names put back as {names}, so Kotlin re-picks the names itself
                 directedBy: (castSub || '').replace((item.directors || []).filter(Boolean).slice(0, 2).join(', '), '{names}'),
+                tech: item.type === 'movie' && techSpec ? {
+                    item: { versions: (item.versions || []).slice(0, 1), mediaInfo: (item.mediaInfo || []).slice(0, 1).map((m) => ({ height: m.height, videoResolution: m.videoResolution, scanType: m.scanType, videoCodec: m.videoCodec, audioCodec: m.audioCodec })) },
+                    audio: techTracks?.audio || null,
+                    sub: techTracks?.sub || null,
+                } : undefined,
             } : undefined;
             return loadKotlinItemPage({ ...content, itemShadow, actionRowKotlin: (() => { try { return localStorage.getItem('smpActionRowKotlin') !== '0'; } catch { return true; } })(), actionsInput: shadowActionsInput, playShadow: shadowPlayInput, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
@@ -5518,6 +5525,10 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             const tracks = item.type === 'movie' ? movieTrackChips : isEpisodeHub ? hubTrackChips : null;
                             return { pills: pills.map((pill) => ({ l: pill.label, tone: String(pill.tone || '') })), audio: tracks?.audio || '', subs: tracks?.subtitles || '', tracks: !!tracks };
                         })()}
+                        techTracks={item.type === 'movie' ? {
+                            audio: audioTrackOptions.find((row) => String(row.id) === String(audioStreamId)) || audioTrackOptions[0] || null,
+                            sub: subtitleTrackOptions.find((row) => String(row.id) === String(subtitleStreamId)) || null,
+                        } : undefined}
                         tech={item.type === 'movie' ? movieTechPills.map((pill) => pill.label) : isEpisodeHub ? hubTechPills.map((pill) => pill.label) : []}
                         cast={isEpisodeHub ? hubCastPeople : cast}
                         heading={isEpisodeHub ? String(hubItem.title || '') : undefined}
