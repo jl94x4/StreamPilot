@@ -114,7 +114,7 @@ object NativeNavigator {
         busy = true
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, offsetMs, null, true, false, null, pick)
+                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, offsetMs, null, true, false, takeQueue(key), pick)
                 if (intent == null) { android.util.Log.i("NativeNav", "cannot play $key natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)
@@ -223,6 +223,13 @@ object NativeNavigator {
         }.start()
     }
 
+    /** "Play next": titles queued from the menu; the next title you play takes them as its queue (the player's next / previous follow it). */
+    private val playNextQueue = java.util.ArrayList<String>()
+
+    private fun takeQueue(key: String): List<String>? = synchronized(playNextQueue) {
+        if (playNextQueue.isEmpty()) null else (listOf(key) + playNextQueue.filter { it != key }).also { playNextQueue.clear() }
+    }
+
     @Volatile private var menuOpen = false
     @Volatile private var menuActs: List<String> = emptyList()
     @Volatile private var isAdminCache: Boolean? = null
@@ -274,6 +281,7 @@ object NativeNavigator {
             act == "watched:1" || act == "watched:0" -> setWatched(context, act.endsWith("1"))
             act.startsWith("open:") -> openTitle(context, act.removePrefix("open:"))
             act.startsWith("spoiler:") -> spoiler(context, act.removePrefix("spoiler:"))
+            act == "play-next" -> synchronized(playNextQueue) { playNextQueue.remove(top.key); playNextQueue.add(0, top.key); android.util.Log.i("NativeNav", "queued ${top.key} to play next") }
             act == "refresh" -> refresh(context)
             act.startsWith("coll:") -> addToCollection(context, act.removePrefix("coll:"))
             act == "play-version" -> picker(context, "version")
