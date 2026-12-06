@@ -1,0 +1,114 @@
+package com.servermanagerportal.mediaplayer
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.HttpUrlBodySender
+import com.servermanagerportal.mediaplayer.data.HttpUrlPoster
+import com.servermanagerportal.mediaplayer.data.HttpUrlSender
+import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
+import com.servermanagerportal.mediaplayer.data.ItemChips
+import com.servermanagerportal.mediaplayer.data.ItemExtras
+import com.servermanagerportal.mediaplayer.data.ItemImages
+import com.servermanagerportal.mediaplayer.data.MirroredPlexState
+import com.servermanagerportal.mediaplayer.data.NativeSettings
+import com.servermanagerportal.mediaplayer.data.NativeUserData
+import com.servermanagerportal.mediaplayer.data.PlexClient
+import com.servermanagerportal.mediaplayer.data.PlexRoutes
+import com.servermanagerportal.mediaplayer.data.Strings
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Page-model stage 4c, first form: a movie / show title page's extras built from Kotlin's own data only (the item and its related
+ * shelves from the item routes, the exported settings, the stored UI locale, the device) with nothing handed over by the web page.
+ * Used as a second shadow next to the page's facts check; the page still draws until this matches everywhere.
+ */
+object NativeItemExtras {
+    /** Chromium's `navigator.deviceMemory`: total RAM rounded to the nearest power of two, capped at 8 GB. */
+    fun approxDeviceMemoryGb(totalMb: Long): Double {
+        var lower = 1L
+        while (lower * 2 <= totalMb) lower *= 2
+        val upper = lower * 2
+        val mb = if (totalMb - lower < upper - totalMb) lower else upper
+        return Math.min(8.0, mb / 1024.0)
+    }
+
+    fun device(context: Context, liteSetting: Boolean): ItemImages.Device {
+        val tv = (context.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
+        val info = ActivityManager.MemoryInfo()
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
+        val memory = approxDeviceMemoryGb(info.totalMem / (1024 * 1024))
+        val fireTv = Build.MODEL.startsWith("AFT") || Build.MANUFACTURER.equals("Amazon", true)
+        val drawn = context.resources.displayMetrics.widthPixels.toDouble()
+        return ItemImages.Device(tv, !tv, tv && liteSetting, drawn, memory, fireTv || (memory > 0 && memory <= 1))
+    }
+
+    private fun routes(context: Context): PlexRoutes {
+        val state = MirroredPlexState(CapacitorPrefs(context))
+        val transport = HttpUrlTransport()
+        return PlexRoutes(PlexClient(state, transport), state, transport, HttpUrlSender(), HttpUrlBodySender(), HttpUrlPoster(),
+            PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken, state::homeUserId, state::portalUrl), { emptySet() }, NativeSettings(CapacitorPrefs(context)), CapacitorPrefs(context))
+    }
+
+    /** The extras Kotlin derives for [key] (movie / show), or null when the title is not one of those or cannot be loaded. */
+    fun build(context: Context, key: String, serverId: String?): JSONObject? {
+        val routes = routes(context)
+        val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
+        val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
+        val groups = setOf("all")
+        val answer = routes.handle("/api/media-player/item/$enc", "GET", q, JSONObject(), groups) ?: return null
+        val item = answer.optJSONObject("item") ?: return null
+        val type = item.optString("type")
+        if (type != "movie" && type != "show") return null
+        val more = routes.handle("/api/media-player/item/$enc/more", "GET", q, JSONObject(), groups)
+        val relatedRows = more?.optJSONArray("related") ?: JSONArray()
+        val prefs = CapacitorPrefs(context)
+        val settings = NativeSettings(prefs).player()
+        val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+        val strings = Strings.forLocale(context, locale)
+        val code = Strings.match(locale)
+        val dev = device(context, settings.optBoolean("liteBillboard"))
+        // a show's seasons are a shelf of their own, ahead of Plex's related shelves (the page's `seasonChildren`)
+        val related = JSONArray()
+        if (type == "show") {
+            val kids = answer.optJSONArray("children") ?: JSONArray()
+            val seasons = (0 until kids.length()).mapNotNull { kids.optJSONObject(it) }.filter {
+                it.optString("type") == "season" && !(com.servermanagerportal.mediaplayer.data.Js.number(it.opt("index")) == -1.0 || Regex("""^all\s+episodes$""", RegexOption.IGNORE_CASE).matches(it.optString("title").trim()))
+            }.map { row ->
+                JSONObject(row.toString()).also { r ->
+                    if (!com.servermanagerportal.mediaplayer.data.Js.truthy(r.opt("thumb"))) r.put("thumb", item.opt("thumb"))
+                }
+            }
+            if (seasons.isNotEmpty()) related.put(JSONObject().put("identifier", "seasons")
+                .put("title", strings.t("common.seasonCount", mapOf("count" to seasons.size))).put("items", JSONArray(seasons)))
+        }
+        for (i in 0 until relatedRows.length()) related.put(relatedRows.get(i))
+        val directedBy = strings.t("mediaPlayerPage.directedByNames", mapOf("names" to "{names}"))
+        val extras = ItemExtras.derive(item, related, strings.t("media.topCast"), directedBy, device = dev)
+        val env = ItemChips.Env({ k, v -> strings.t(k, v) }, code, settings.optString("dateFormat", "long"))
+        val onDeck = more?.optJSONObject("onDeck")
+        val hdr = (if ((onDeck?.optJSONArray("mediaInfo")?.length() ?: 0) > 0) onDeck else item)?.optJSONArray("mediaInfo")
+        extras.put("chips", ItemChips.derive(item, hdr, 0, env))
+        extras.put("pills", ItemChips.ratingPills(item.optJSONObject("ratings"), settings.optJSONObject("ratingSources")))
+        extras.put("premiere", ItemChips.premiere(item, settings.optBoolean("showNewSeasonBadge"), env))
+        val tech = ItemExtras.techPills(item)
+        extras.put("techSpec", JSONObject().put("pills", tech))
+        return extras
+    }
+
+    /** Differences between the self-built extras and the page's, one short line each. Track chips are not compared (the selection is page state for now). */
+    fun diff(own: JSONObject, page: JSONObject): List<String> {
+        val out = ArrayList<String>(ItemExtras.diff(own, page))
+        out.addAll(ItemChips.diff(own.optJSONArray("chips") ?: JSONArray(), page.optJSONArray("chips")))
+        out.addAll(ItemChips.pillsDiff(own.optJSONArray("pills") ?: JSONArray(), page.optJSONArray("pills")))
+        if (own.optString("premiere") != page.optString("premiere")) out.add("premiere own='${own.optString("premiere")}' page='${page.optString("premiere")}'")
+        val ownTech = own.optJSONObject("techSpec")?.optJSONArray("pills") ?: JSONArray()
+        val pageTech = page.optJSONObject("techSpec")?.optJSONArray("pills") ?: JSONArray()
+        out.addAll(ItemExtras.techDiff(JSONObject().put("pills", ownTech).put("audio", "").put("subs", "").put("tracks", false),
+            JSONObject().put("pills", pageTech).put("audio", "").put("subs", "").put("tracks", false)))
+        return out
+    }
+}

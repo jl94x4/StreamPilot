@@ -263,6 +263,8 @@ class PlexClientPlugin : Plugin() {
     }
 
     /** Page model stage 4a shadow: derive the plain extras from the item facts the page used and log any field that differs from the page's own. */
+    private val ownBuilt = java.util.concurrent.ConcurrentHashMap<String, org.json.JSONObject>()
+
     private fun shadowItemExtras(extras: org.json.JSONObject) {
         try {
             val facts = extras.optJSONObject("itemShadow") ?: return
@@ -286,6 +288,22 @@ class PlexClientPlugin : Plugin() {
                 d.addAll(com.servermanagerportal.mediaplayer.data.ItemExtras.techDiff(spec, extras.optJSONObject("techSpec")))
             }
             android.util.Log.i("ItemShadow", if (d.isEmpty()) "same title='${mine.optString("title")}' rails=${mine.optJSONArray("rails")?.length()} chips=${extras.optJSONArray("chips")?.length() ?: 0} pills=${extras.optJSONArray("pills")?.length() ?: 0} tech=${extras.optJSONObject("techSpec")?.optJSONArray("pills")?.length() ?: "-"}/${if (facts.has("tech")) "checked" else "n/a"}" else "DIFF title='${mine.optString("title")}' ${d.take(8).joinToString("; ")}")
+            val ownKey = facts.optString("key")
+            val appCtx = this.context
+            if (ownKey.isNotEmpty() && appCtx != null) {
+                val pageExtras = org.json.JSONObject(extras.toString())
+                Thread {
+                    try {
+                        // built once per title (it fetches from the server); every page extras after that is compared to it
+                        val own = ownBuilt[ownKey] ?: synchronized(ownBuilt) { ownBuilt[ownKey] ?: NativeItemExtras.build(appCtx, ownKey, facts.optString("serverId").ifEmpty { null })?.also { ownBuilt[ownKey] = it } }
+                        if (own == null) { android.util.Log.i("OwnItem", "skipped $ownKey (not a movie / show or not loadable)"); return@Thread }
+                        val od = NativeItemExtras.diff(own, pageExtras)
+                        android.util.Log.i("OwnItem", if (od.isEmpty()) "same title='${own.optString("title")}' rails=${own.optJSONArray("rails")?.length()} chips=${own.optJSONArray("chips")?.length()}" else "DIFF title='${own.optString("title")}' ${od.take(8).joinToString("; ")}")
+                    } catch (e: Exception) {
+                        android.util.Log.w("OwnItem", "failed: ${e.message}")
+                    }
+                }.start()
+            }
         } catch (e: Exception) {
             android.util.Log.w("ItemShadow", "failed: ${e.message}")
         }
