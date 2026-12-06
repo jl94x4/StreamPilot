@@ -36,11 +36,45 @@ object NativeNavigator {
             if (save) "Couldn't save that. Check your connection and try again." else "Couldn't load that. Check your connection and try again.", true)
     }
 
+    @Volatile private var failRetry: (() -> Unit)? = null
+    private val NO_INTERCEPTOR = NativeHomePlugin.Interceptor { _, _, _ -> false }
+    private var failPrev: NativeHomePlugin.Interceptor? = null
+
+    /** A title or person that would not load: a full-screen panel with Retry and Close (the same shell as the Manage dialogs). */
+    fun failPanel(retry: () -> Unit) {
+        failRetry = retry
+        // From Home no native page is open, so nothing is listening for the panel's keys yet: listen for them here until it closes.
+        if (failPrev == null) failPrev = NativeHomePlugin.interceptor ?: NO_INTERCEPTOR
+        NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, _, key ->
+            if (event == "manageKey") { failKey(key); true } else false
+        }
+        val json = JSONObject()
+            .put("eyebrow", "Plex")
+            .put("title", "Couldn't load this")
+            .put("body", JSONObject().put("t", "msg").put("text", "Check your connection and that your Plex server is on, then try again."))
+            .put("bar", JSONObject().put("buttons", org.json.JSONArray()
+                .put(JSONObject().put("l", "Retry").put("k", "fail-retry").put("p", true))
+                .put(JSONObject().put("l", "Close").put("k", "close"))))
+        NativeHomePlugin.instance?.showManageJson(json.toString())
+    }
+
+    private fun failKey(key: String) {
+        val retry = failRetry
+        failRetry = null
+        failPrev?.let { NativeHomePlugin.interceptor = if (it === NO_INTERCEPTOR) null else it }
+        failPrev = null
+        NativeHomePlugin.instance?.showManageJson(null)
+        menuClosedAt = System.currentTimeMillis()
+        if (key == "fail-retry" && retry != null) retry()
+    }
+
     private fun homeInterceptor(context: Context) = NativeHomePlugin.Interceptor { event, rowId, key ->
         if (event != "open" || key.isEmpty()) return@Interceptor false
         Thread {
-            val ok = try { openProgressive(context, key, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $key failed: ${e.message}"); failed(); false }
-            if (!ok) NativeHomePlugin.instance?.emitRaw("open", rowId, key)
+            var threw = false
+            val ok = try { openProgressive(context, key, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $key failed: ${e.message}"); threw = true; false }
+            if (threw) failPanel { Thread { try { openProgressive(context, key, null) } catch (e: Exception) { failPanel { NativeHomePlugin.instance?.emitRaw("open", rowId, key) } } }.start() }
+            else if (!ok) NativeHomePlugin.instance?.emitRaw("open", rowId, key)
         }.start()
         true
     }
@@ -633,7 +667,7 @@ object NativeNavigator {
     private fun openTitle(context: Context, target: String) {
         if (busy) return
         busy = true
-        Thread { try { openProgressive(context, target, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "open $target failed: ${e.message}"); failed() } finally { busy = false } }.start()
+        Thread { try { openProgressive(context, target, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "open $target failed: ${e.message}"); failPanel { openTitle(context, target) } } finally { busy = false } }.start()
     }
 
     /** A cast card: the person's page, from the name on the card. */
@@ -646,7 +680,7 @@ object NativeNavigator {
         }
         if (name.isEmpty() || busy) return
         busy = true
-        Thread { try { openPerson(context, id, name, false, false) } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${e.message}"); failed() } finally { busy = false } }.start()
+        Thread { try { openPerson(context, id, name, false, false) } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${e.message}"); failPanel { castOpen(context, id) } } finally { busy = false } }.start()
     }
 
     private var bioOpen = false
@@ -705,10 +739,10 @@ object NativeNavigator {
             "activity" -> return false
             "menuPick" -> { menuPick(context, rowId.toIntOrNull() ?: -1, key); return true }
             "menuBack" -> { closeMenu(); return true }
-            "manageKey" -> { manage?.onKey(key); return true }
+            "manageKey" -> { if (failRetry != null) failKey(key) else manage?.onKey(key); return true }
             "infoClose" -> { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null); return true }
             "dialogPick" -> { pickerPick(context, key); return true }
-            "back" -> if (manageOpen) manage?.onKey("close") else if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
+            "back" -> if (failRetry != null) failKey("close") else if (manageOpen) manage?.onKey("close") else if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
             "railOpen" -> {
                 val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }
@@ -739,7 +773,7 @@ object NativeNavigator {
                     try {
                         if (!openProgressive(context, target, stack.lastOrNull()?.serverId)) android.util.Log.i("NativeNav", "cannot open $target natively yet (not a movie / show)")
                     } catch (e: Exception) {
-                        android.util.Log.w("NativeNav", "open $target failed: ${e.message}"); failed()
+                        android.util.Log.w("NativeNav", "open $target failed: ${e.message}"); failPanel { openTitle(context, target) }
                     } finally { busy = false }
                 }.start()
             }
