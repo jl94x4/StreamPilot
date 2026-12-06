@@ -81,13 +81,13 @@ object NativeNavigator {
     }
 
     /** Watch: the same direct launch `playTitle` makes (resume offset and tracks from what Kotlin remembers); shows and seasons are not wired yet. */
-    private fun play(context: Context, key: String) {
+    private fun play(context: Context, key: String, offsetMs: Long? = null) {
         val activity = NativeHomePlugin.instance?.activity ?: return
         if (busy) return
         busy = true
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, null, null, true, false)
+                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, offsetMs, null, true, false)
                 if (intent == null) { android.util.Log.i("NativeNav", "cannot play $key natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)
@@ -160,6 +160,7 @@ object NativeNavigator {
             "back" -> back()
             "railOpen" -> {
                 val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
+                if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }
                 if (k.startsWith("ep~")) { play(context, k.removePrefix("ep~")); return true }
                 if (k.startsWith("tab~")) { tab(context, k.removePrefix("tab~")); return true }
                 if (k.startsWith("act~watched:")) { write(context, "watched"); return true }
