@@ -48,3 +48,13 @@ class ItemChipsTest {
         assertEquals(emptyList<String>(), ItemChips.diff(out, out))
     }
 }
+
+class RatingPillsTest {
+    @Test fun pills() {
+        val r = JSONObject("""{"rottenTomatoes":{"percent":88,"fresh":true},"popcorn":{"percent":60,"fresh":false},"imdb":{"value":79},"tmdb":{"percent":77},"tvdb":{"value":8.25}}""")
+        val p = ItemChips.ratingPills(r, JSONObject("""{"imdb":true,"rtCritics":true,"rtAudience":true,"tmdb":true,"tvdb":true}"""))
+        assertEquals("rt=88%+, rta=60%-, imdb=7.9, tmdb=77%, tvdb=8.3".replace(", ", ","), (0 until p.length()).joinToString(",") { val o = p.getJSONObject(it); "${o.getString("k")}=${o.getString("s")}${if (o.has("f")) (if (o.getBoolean("f")) "+" else "-") else ""}" })
+        val off = ItemChips.ratingPills(r, JSONObject("""{"imdb":false,"rtCritics":false,"rtAudience":true,"tmdb":false,"tvdb":false}"""))
+        assertEquals(1, off.length())
+    }
+}

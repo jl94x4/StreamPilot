@@ -176,4 +176,49 @@ object ItemChips {
         }
         return out
     }
+
+    // ---- rating pills (toCombinedRatings + the pills block of DetailsNativePage) ----
+
+    private fun finite(v: Any?): Boolean = Js.number(v).let { !it.isNaN() && !it.isInfinite() }
+    private fun source(sources: JSONObject?, key: String) = sources?.opt(key) != false
+
+    /** Rating pills [{k, s, f?}]: rt, rta, imdb, tmdb, tvdb, for the sources switched on in Settings -> Ratings shown. */
+    fun ratingPills(ratings: JSONObject?, sources: JSONObject?): JSONArray {
+        val out = JSONArray()
+        if (ratings == null) return out
+        fun pill(k: String, s: String, f: Boolean? = null) { out.put(JSONObject().put("k", k).put("s", s).also { if (f != null) it.put("f", f) }) }
+        val critics = if (source(sources, "rtCritics")) ratings.optJSONObject("rottenTomatoes") else null
+        val audience = if (source(sources, "rtAudience")) ratings.optJSONObject("popcorn") else null
+        fun pct(o: JSONObject?): Any? = o?.opt("percent")?.takeIf { !Js.isNullish(it) }
+        if (critics != null || audience != null) {
+            val cs = pct(critics)
+            val au = pct(audience)
+            // Number(undefined) is NaN (no pill); a score that is there is always finite
+            if (cs != null && finite(cs)) pill("rt", "${Js.str(Js.json(Js.number(cs)))}%", critics?.opt("fresh") != false)
+            if (au != null && finite(au)) pill("rta", "${Js.str(Js.json(Js.number(au)))}%", audience?.opt("fresh") != false)
+        }
+        val imdbRow = if (source(sources, "imdb")) ratings.optJSONObject("imdb") else null
+        if (imdbRow != null) {
+            val raw = Js.number(imdbRow.opt("value"))
+            val v = if (raw > 10) raw / 10 else raw
+            if (!v.isNaN()) pill("imdb", if (v == Math.rint(v)) v.toLong().toString() else String.format(Locale.US, "%.1f", v))
+        }
+        if (source(sources, "tmdb")) pct(ratings.optJSONObject("tmdb"))?.let { pill("tmdb", "${Js.str(Js.json(Js.number(it)))}%") }
+        if (source(sources, "tvdb")) {
+            val tv = ratings.optJSONObject("tvdb")
+            val value = tv?.opt("value")
+            if (tv != null && !Js.isNullish(value)) {
+                val n = Js.number(value)
+                pill("tvdb", if (n <= 10) String.format(Locale.US, "%.1f", n) else "${Js.str(pct(tv) ?: Math.round(n))}%")
+            }
+        }
+        return out
+    }
+
+    fun pillsDiff(kotlin: JSONArray, page: JSONArray?): List<String> {
+        val b = page ?: JSONArray()
+        fun txt(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it).let { o -> "${o.optString("k")}=${o.optString("s")}${if (o.has("f")) (if (o.optBoolean("f")) "+" else "-") else ""}" } }
+        val x = txt(kotlin); val y = txt(b)
+        return if (x == y) emptyList() else listOf("pills kotlin=$x page=$y")
+    }
 }

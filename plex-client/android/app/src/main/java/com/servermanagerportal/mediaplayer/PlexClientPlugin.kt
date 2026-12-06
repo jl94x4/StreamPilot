@@ -276,12 +276,13 @@ class PlexClientPlugin : Plugin() {
                 val env = com.servermanagerportal.mediaplayer.data.ItemChips.Env({ k, v -> strings.t(k, v) }, c.optString("locale"), c.optString("dateFormat"))
                 val chips = com.servermanagerportal.mediaplayer.data.ItemChips.derive(c.getJSONObject("item"), c.optJSONArray("hdrMedia"), c.optInt("mediaIndex"), env)
                 d.addAll(com.servermanagerportal.mediaplayer.data.ItemChips.diff(chips, extras.optJSONArray("chips")))
+                d.addAll(com.servermanagerportal.mediaplayer.data.ItemChips.pillsDiff(com.servermanagerportal.mediaplayer.data.ItemChips.ratingPills(c.optJSONObject("ratings"), c.optJSONObject("ratingSources")), extras.optJSONArray("pills")))
             }
             facts.optJSONObject("tech")?.let { t ->
                 val spec = com.servermanagerportal.mediaplayer.data.ItemExtras.techSpec(t.getJSONObject("item"), t.optJSONObject("audio"), t.optJSONObject("sub"))
                 d.addAll(com.servermanagerportal.mediaplayer.data.ItemExtras.techDiff(spec, extras.optJSONObject("techSpec")))
             }
-            android.util.Log.i("ItemShadow", if (d.isEmpty()) "same title='${mine.optString("title")}' rails=${mine.optJSONArray("rails")?.length()} tech=${extras.optJSONObject("techSpec")?.optJSONArray("pills")?.length() ?: "-"}/${if (facts.has("tech")) "checked" else "n/a"}" else "DIFF title='${mine.optString("title")}' ${d.take(8).joinToString("; ")}")
+            android.util.Log.i("ItemShadow", if (d.isEmpty()) "same title='${mine.optString("title")}' rails=${mine.optJSONArray("rails")?.length()} chips=${extras.optJSONArray("chips")?.length() ?: 0} pills=${extras.optJSONArray("pills")?.length() ?: 0} tech=${extras.optJSONObject("techSpec")?.optJSONArray("pills")?.length() ?: "-"}/${if (facts.has("tech")) "checked" else "n/a"}" else "DIFF title='${mine.optString("title")}' ${d.take(8).joinToString("; ")}")
         } catch (e: Exception) {
             android.util.Log.w("ItemShadow", "failed: ${e.message}")
         }

@@ -1211,7 +1211,7 @@ const DetailsNativePage: React.FC<{
     /** The audio / subtitle track the chips describe (movie pages), handed to the native shadow check. */
     techTracks?: { audio: unknown; sub: unknown };
     /** What the chips derive from (media for the HDR badge, locale, date format), handed to the native shadow check. */
-    chipFacts?: { hdrMedia: unknown; mediaIndex: number; locale: string; dateFormat: string };
+    chipFacts?: { hdrMedia: unknown; mediaIndex: number; locale: string; dateFormat: string; ratingSources: unknown };
     cast: PlayerItem['cast'];
     related: Array<{ identifier?: string; title: string; items: PlayerItem[] }>;
     castTitle: string;
@@ -1415,6 +1415,8 @@ const DetailsNativePage: React.FC<{
                     item: { type: item.type, contentRating: item.contentRating || '', originallyAvailableAt: item.originallyAvailableAt ?? null, year: item.year ?? null, durationMs: item.durationMs ?? null, leafCount: item.leafCount ?? null, viewedLeafCount: item.viewedLeafCount ?? null, audienceRating: item.audienceRating ?? null, commonSenseMedia: item.commonSenseMedia?.ageLabel ? { ageLabel: item.commonSenseMedia.ageLabel } : null },
                     hdrMedia: (chipFacts?.hdrMedia as Array<{ parts?: Array<{ fileName?: string; video?: Record<string, unknown> }> }> | undefined || []).map((m) => ({ parts: (m.parts || []).map((part) => ({ fileName: part.fileName || '', video: part.video ? { displayTitle: part.video.displayTitle, videoDynamicRange: part.video.videoDynamicRange, videoDynamicRangeType: part.video.videoDynamicRangeType, colorTrc: part.video.colorTrc, colorPrimaries: part.video.colorPrimaries, DOVIPresent: part.video.DOVIPresent, DOVIProfile: part.video.DOVIProfile } : null })) })),
                     mediaIndex: chipFacts?.mediaIndex || 0,
+                    ratings: item.ratings || null,
+                    ratingSources: chipFacts?.ratingSources || null,
                     locale: chipFacts?.locale || 'en',
                     dateFormat: chipFacts?.dateFormat || 'long',
                 },
@@ -5534,7 +5536,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             const tracks = item.type === 'movie' ? movieTrackChips : isEpisodeHub ? hubTrackChips : null;
                             return { pills: pills.map((pill) => ({ l: pill.label, tone: String(pill.tone || '') })), audio: tracks?.audio || '', subs: tracks?.subtitles || '', tracks: !!tracks };
                         })()}
-                        chipFacts={{ hdrMedia: (onDeck?.mediaInfo?.length ? onDeck : item)?.mediaInfo, mediaIndex, locale, dateFormat: settings.dateFormat }}
+                        chipFacts={{ hdrMedia: (onDeck?.mediaInfo?.length ? onDeck : item)?.mediaInfo, mediaIndex, locale, dateFormat: settings.dateFormat, ratingSources: settings.ratingSources }}
                         techTracks={item.type === 'movie' ? {
                             audio: audioTrackOptions.find((row) => String(row.id) === String(audioStreamId)) || audioTrackOptions[0] || null,
                             sub: subtitleTrackOptions.find((row) => String(row.id) === String(subtitleStreamId)) || null,
