@@ -714,6 +714,12 @@ object NativeNavigator {
                 if (k.startsWith("act~more:")) { if (System.currentTimeMillis() - menuClosedAt > 700) menu(context); return true }
                 if (k.startsWith("ep~")) { play(context, k.removePrefix("ep~")); return true }
                 if (k.startsWith("tab~")) { tab(context, k.removePrefix("tab~")); return true }
+                if (k.startsWith("act~info")) { if (System.currentTimeMillis() - menuClosedAt > 700) fileInfo(context); return true }
+                if (k.startsWith("act~trailer-label")) {
+                    val trailer = Regex(""""ext~(\d+)"""").find(stack.lastOrNull()?.json.orEmpty())?.groupValues?.get(1)
+                    if (trailer != null) play(context, trailer) else android.util.Log.i("NativeNav", "no trailer on this page")
+                    return true
+                }
                 if (k.startsWith("act~watched:")) { write(context, "watched"); return true }
                 if (k.startsWith("act~watchlist:")) { write(context, "watchlist"); return true }
                 val target = k.substringAfter("rel~", "")
