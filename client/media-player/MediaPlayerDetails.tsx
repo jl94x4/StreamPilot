@@ -1408,7 +1408,7 @@ const DetailsNativePage: React.FC<{
                 // the page's localised line with the names put back as {names}, so Kotlin re-picks the names itself
                 directedBy: (castSub || '').replace((item.directors || []).filter(Boolean).slice(0, 2).join(', '), '{names}'),
             } : undefined;
-            return loadKotlinItemPage({ ...content, itemShadow, actionsInput: shadowActionsInput, playShadow: shadowPlayInput, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
+            return loadKotlinItemPage({ ...content, itemShadow, actionRowKotlin: (() => { try { return localStorage.getItem('smpActionRowKotlin') !== '0'; } catch { return true; } })(), actionsInput: shadowActionsInput, playShadow: shadowPlayInput, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);

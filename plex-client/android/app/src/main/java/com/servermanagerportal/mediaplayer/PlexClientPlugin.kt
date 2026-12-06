@@ -232,9 +232,9 @@ class PlexClientPlugin : Plugin() {
     }
 
     /** Shadow mode (page model stage 1): compare Kotlin's action row with the web's measured one and log any difference. Never changes the page. */
-    private fun shadowActions(extras: org.json.JSONObject) {
+    private fun shadowActions(extras: org.json.JSONObject): org.json.JSONArray? {
         try {
-            val input = extras.optJSONObject("actionsInput") ?: return
+            val input = extras.optJSONObject("actionsInput") ?: return null
             val arr = extras.optJSONArray("actions")
             val keys = (0 until (arr?.length() ?: 0)).map { arr!!.optJSONObject(it)?.optString("key").orEmpty() }
             val parsed = com.servermanagerportal.mediaplayer.data.ItemActions.fromJson(input)
@@ -246,9 +246,20 @@ class PlexClientPlugin : Plugin() {
                 ?.let { com.servermanagerportal.mediaplayer.data.ItemActions.labelText(it, parsed, com.servermanagerportal.mediaplayer.data.Strings.forLocale(ctx, input.optString("locale"))) }
             val labelNote = if (webPlay == null || label == null) "" else if (webPlay.replace(Regex("""\s+"""), " ") == label) " label='$label'" else " LABEL kotlin='$label' web='$webPlay'"
             android.util.Log.i("ActionsShadow", if (d == null) "same ${keys.joinToString(",")}$labelNote" else "DIFF $d$labelNote")
+            if (ctx != null && arr != null) {
+                val rk = keys.firstOrNull { it.startsWith("play") }?.substringAfter(':').orEmpty()
+                val synth = com.servermanagerportal.mediaplayer.data.ItemActions.rows(parsed, rk, com.servermanagerportal.mediaplayer.data.Strings.forLocale(ctx, input.optString("locale")))
+                val rd = com.servermanagerportal.mediaplayer.data.ItemActions.rowsDiff(synth, arr)
+                val hs = (0 until arr.length()).map { arr.optJSONObject(it)?.optDouble("h") }.distinct()
+                val bws = (0 until arr.length()).map { arr.optJSONObject(it)?.optDouble("bw") }.distinct()
+                android.util.Log.i("ActionRowShadow", (if (rd.isEmpty()) "same ${synth.length()} buttons" else "DIFF ${rd.take(8).joinToString("; ")}") + " gap=${extras.optDouble("actionGap")} h=$hs bw=$bws")
+                return if (rd.isEmpty()) synth else null
+            }
+            return null
         } catch (e: Exception) {
             android.util.Log.w("ActionsShadow", "failed: ${e.message}")
         }
+        return null
     }
 
     /** Page model stage 4a shadow: derive the plain extras from the item facts the page used and log any field that differs from the page's own. */
@@ -288,7 +299,8 @@ class PlexClientPlugin : Plugin() {
     fun itemPage(call: PluginCall) {
         try {
             val extras = org.json.JSONObject(call.getString("extras") ?: "{}")
-            shadowActions(extras)
+            // stage 4: when Kotlin's own action row equals the page's measured one, the native page draws Kotlin's (no rects from the hidden row)
+            if (extras.optBoolean("actionRowKotlin", true)) shadowActions(extras)?.let { extras.put("actions", it).put("actionGap", 4.5) } else shadowActions(extras)
             shadowPlay(extras)
             shadowItemExtras(extras)
             call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemPage().page(extras).toString()))

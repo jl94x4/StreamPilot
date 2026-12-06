@@ -41,3 +41,31 @@ class ItemActionLabelTest {
         assertEquals("Shuffle", ItemActions.labelText(shuffle, i, strings))
     }
 }
+
+class ItemActionRowsTest {
+    private val en = mapOf("mediaPlayerPage.watch" to "Watch", "mediaPlayerPage.resume" to "Resume", "mediaPlayerPage.remaining" to "left")
+    private val strings = Strings(en, en)
+
+    @Test fun rowsHaveKeysIconsAndOnlyThePlayLabelAndEndWithMore() {
+        val i = ActionInput(type = "movie", canPlay = true, resumeOffered = true, playTargetDurationMs = 90 * 60_000L, playTargetViewOffsetMs = 30 * 60_000L, hasTrailer = true)
+        val rows = ItemActions.rows(i, "42", strings)
+        val keys = (0 until rows.length()).map { rows.getJSONObject(it).getString("key") }
+        assertEquals(listOf("play:42", "start-over:42", "trailer-label:42", "watched:42", "watchlist:42", "info:42", "more:42"), keys)
+        val play = rows.getJSONObject(0)
+        assertEquals("Resume • 1h left", play.getJSONObject("label").getString("t"))
+        assertEquals("ring", play.getJSONObject("icon").getString("v"))
+        assertEquals(true, play.getBoolean("primary"))
+        assertEquals(false, rows.getJSONObject(1).has("label"))
+        assertEquals("ellipsis-vertical", rows.getJSONObject(6).getJSONObject("icon").getString("v"))
+        assertEquals(28.34, rows.getJSONObject(3).getDouble("w"), 0.001)
+    }
+
+    @Test fun diffIsEmptyForTheSameRowsAndNamesAMismatch() {
+        val i = ActionInput(type = "movie", canPlay = true)
+        val rows = ItemActions.rows(i, "7", strings)
+        assertEquals(emptyList<String>(), ItemActions.rowsDiff(rows, org.json.JSONArray(rows.toString())))
+        val other = org.json.JSONArray(rows.toString())
+        other.getJSONObject(1).getJSONObject("icon").put("v", "eye-off")
+        assertEquals(1, ItemActions.rowsDiff(rows, other).size)
+    }
+}
