@@ -336,6 +336,7 @@ class PlexClientPlugin : Plugin() {
             if (extras.optBoolean("actionRowKotlin", true)) shadowActions(extras)?.let { extras.put("actions", it).put("actionGap", 4.5) } else shadowActions(extras)
             shadowPlay(extras)
             shadowItemExtras(extras)
+            extras.optJSONObject("itemShadow")?.let { f -> if (f.optBoolean("adopt")) ownBuilt[f.optString("key")]?.let { NativeItemExtras.adopt(extras, it) } }
             call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemPage().page(extras).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "itemPage failed")

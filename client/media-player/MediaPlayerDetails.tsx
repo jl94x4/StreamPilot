@@ -1407,7 +1407,9 @@ const DetailsNativePage: React.FC<{
             // Page model stage 4a shadow: the facts the page derived its plain extras from, for Kotlin to derive and compare (movie / show pages).
             const itemShadow = (item.type === 'movie' || item.type === 'show') && !heading ? {
                 // Kotlin's own load of this title for a second shadow check (extra server requests, so opt-in: smpOwnItemShadow=1)
-                key: (() => { try { return localStorage.getItem('smpOwnItemShadow') === '1' ? String(item.ratingKey) : ''; } catch { return ''; } })(), serverId: (item as { serverId?: string }).serverId || '',
+                key: (() => { try { return localStorage.getItem('smpOwnItemShadow') === '1' || localStorage.getItem('smpOwnItemPage') === '1' ? String(item.ratingKey) : ''; } catch { return ''; } })(),
+                // the native page draws Kotlin's own extras once they are ready (smpOwnItemPage=1)
+                adopt: (() => { try { return localStorage.getItem('smpOwnItemPage') === '1'; } catch { return false; } })(), serverId: (item as { serverId?: string }).serverId || '',
                 item: { art: item.art || '', thumb: item.thumb || '', logo: logoFailed ? '' : (item.logo || ''), title: item.title || '', tagline: item.tagline || '', summary: item.summary || '', directors: item.directors || [], guestStars: (item.guestStars || []).map((g) => ({ name: g.name })), cast: item.cast || [] },
                 related: related.map((hub) => ({ identifier: hub.identifier || '', title: hub.title, items: hub.items.map((row) => ({ ratingKey: row.ratingKey, title: row.title || '', year: row.year, watched: row.watched === true, thumb: row.thumb || '', type: row.type || '', heroCard: row.heroCard === true })) })),
                 // what the page reads from the device to pick artwork sizes

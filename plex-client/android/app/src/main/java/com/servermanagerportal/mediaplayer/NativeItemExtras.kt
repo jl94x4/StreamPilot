@@ -111,4 +111,27 @@ object NativeItemExtras {
             JSONObject().put("pills", pageTech).put("audio", "").put("subs", "").put("tracks", false)))
         return out
     }
+
+    /** Put Kotlin's own fields into the page's extras (the page keeps the track chips, the trailer shelf and the measured parts). */
+    fun adopt(extras: JSONObject, own: JSONObject) {
+        for (f in listOf("backdrop", "logo", "title", "tagline", "summary", "castSub", "chips", "pills", "premiere")) if (own.has(f)) extras.put(f, own.get(f))
+        val ownPills = own.optJSONObject("techSpec")?.optJSONArray("pills")
+        val spec = extras.optJSONObject("techSpec")
+        if (ownPills != null && spec != null) {
+            spec.put("pills", ownPills)
+            extras.put("tech", JSONArray((0 until ownPills.length()).map { ownPills.getJSONObject(it).optString("l") }))
+        }
+        val pageRails = extras.optJSONArray("rails") ?: JSONArray()
+        val extra = (0 until pageRails.length()).mapNotNull { pageRails.optJSONObject(it) }.firstOrNull { it.optString("kind") == "extra" }
+        val rails = own.optJSONArray("rails") ?: return
+        val merged = JSONArray()
+        val castAt = (0 until rails.length()).firstOrNull { rails.getJSONObject(it).optString("kind") == "cast" }
+        val extraAt = if (castAt != null) castAt + 1 else (0 until rails.length()).count { rails.getJSONObject(it).optBoolean("seasons") }
+        for (i in 0 until rails.length()) {
+            if (extra != null && i == extraAt) merged.put(extra)
+            merged.put(rails.get(i))
+        }
+        if (extra != null && extraAt >= rails.length()) merged.put(extra)
+        extras.put("rails", merged)
+    }
 }
