@@ -1211,6 +1211,8 @@ const DetailsNativePage: React.FC<{
     /** The audio / subtitle track the chips describe (movie pages), handed to the native shadow check. */
     techTracks?: { audio: unknown; sub: unknown };
     /** What the chips derive from (media for the HDR badge, locale, date format), handed to the native shadow check. */
+    /** Episode / season pages: the focused episode, show seasons and episode rows the page derived from, for the native shadow check. */
+    hubFacts?: Record<string, unknown>;
     chipFacts?: { hdrMedia: unknown; mediaIndex: number; locale: string; dateFormat: string; ratingSources: unknown; showNewSeasonBadge: boolean };
     cast: PlayerItem['cast'];
     related: Array<{ identifier?: string; title: string; items: PlayerItem[] }>;
@@ -1225,7 +1227,7 @@ const DetailsNativePage: React.FC<{
     onSpotlight?: (key: string) => void;
     /** Trailers and other extras (movie / show pages): drawn as a rail between the cast and the related shelves. */
     extraCards?: Array<{ key: string; img: string; title: string; sub: string }>;
-}> = ({ item, logoFailed, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, techSpec, techTracks, chipFacts, castSub, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
+}> = ({ item, logoFailed, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, techSpec, techTracks, chipFacts, hubFacts, castSub, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
     const itemKey = String(item.ratingKey);
     const brand = useNativeBrandMark(item);
     const tabsRef = useRef(tabs);
@@ -1405,7 +1407,7 @@ const DetailsNativePage: React.FC<{
             const actions = sorted.map((m) => m);
             const gap = sorted.length > 1 ? Number(sorted[1].left) - Number(sorted[0].left) - Number(sorted[0].w) : 6;
             // Page model stage 4a shadow: the facts the page derived its plain extras from, for Kotlin to derive and compare (movie / show pages).
-            const itemShadow = (item.type === 'movie' || item.type === 'show') && !heading ? {
+            const itemShadow = hubFacts && heading != null ? { hub: hubFacts, locale: chipFacts?.locale || 'en', dateFormat: chipFacts?.dateFormat || 'long', ratingSources: chipFacts?.ratingSources || null } : (item.type === 'movie' || item.type === 'show') && !heading ? {
                 // Kotlin's own load of this title for a second shadow check (extra server requests, so opt-in: smpOwnItemShadow=1)
                 key: (() => { try { return localStorage.getItem('smpOwnItemShadow') === '1' || localStorage.getItem('smpOwnItemPage') === '1' ? String(item.ratingKey) : ''; } catch { return ''; } })(),
                 // the native page draws Kotlin's own extras once they are ready (smpOwnItemPage=1)
@@ -5549,6 +5551,15 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             const tracks = item.type === 'movie' ? movieTrackChips : isEpisodeHub ? hubTrackChips : null;
                             return { pills: pills.map((pill) => ({ l: pill.label, tone: String(pill.tone || '') })), audio: tracks?.audio || '', subs: tracks?.subtitles || '', tracks: !!tracks };
                         })()}
+                        hubFacts={isEpisodeHub ? {
+                            item: { type: item.type, ratingKey: item.ratingKey, parentRatingKey: item.parentRatingKey || '', contentRating: item.contentRating || '', leafCount: item.leafCount ?? null, viewedLeafCount: item.viewedLeafCount ?? null, commonSenseMedia: item.commonSenseMedia?.ageLabel ? { ageLabel: item.commonSenseMedia.ageLabel } : null, ratings: item.ratings || null },
+                            hub: { type: hubItem.type, ratingKey: hubItem.ratingKey, index: hubItem.index ?? null, parentIndex: hubItem.parentIndex ?? null, title: hubItem.title || '', summary: hubItem.summary || '', contentRating: hubItem.contentRating || '', originallyAvailableAt: hubItem.originallyAvailableAt ?? null, year: hubItem.year ?? null, durationMs: hubItem.durationMs ?? null, audienceRating: hubItem.audienceRating ?? null, watched: hubItem.watched === true, grandparentRatingKey: hubItem.grandparentRatingKey || '', commonSenseMedia: hubItem.commonSenseMedia?.ageLabel ? { ageLabel: hubItem.commonSenseMedia.ageLabel } : null, ratings: hubItem.ratings || null, guestStars: hubItem.guestStars || [], cast: hubItem.cast || [] },
+                            showKey: showKey || '',
+                            seasons: showSeasons.map((s) => ({ ratingKey: s.ratingKey, title: s.title || '', index: s.index ?? null })),
+                            activeKey: String(pendingSeasonKey || (item.type === 'season' ? item.ratingKey : (item.parentRatingKey || ''))),
+                            rows: tvEpisodeRows.map((raw) => { const r = raw.type === 'episode' ? applyRememberedProgress(raw) : raw; return { ratingKey: r.ratingKey, type: r.type, thumb: r.thumb || '', index: r.index ?? null, watched: r.watched === true, viewOffsetMs: r.viewOffsetMs ?? null, durationMs: r.durationMs ?? null, grandparentRatingKey: r.grandparentRatingKey || '' }; }),
+                            spoilerShows: settings.spoilerShows,
+                        } : undefined}
                         chipFacts={{ hdrMedia: (onDeck?.mediaInfo?.length ? onDeck : item)?.mediaInfo, mediaIndex, locale, dateFormat: settings.dateFormat, ratingSources: settings.ratingSources, showNewSeasonBadge: settings.showNewSeasonBadge }}
                         techTracks={item.type === 'movie' ? {
                             audio: audioTrackOptions.find((row) => String(row.id) === String(audioStreamId)) || audioTrackOptions[0] || null,

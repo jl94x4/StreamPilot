@@ -183,7 +183,7 @@ object ItemChips {
     private fun source(sources: JSONObject?, key: String) = sources?.opt(key) != false
 
     /** Rating pills [{k, s, f?}]: rt, rta, imdb, tmdb, tvdb, for the sources switched on in Settings -> Ratings shown. */
-    fun ratingPills(ratings: JSONObject?, sources: JSONObject?): JSONArray {
+    fun ratingPills(ratings: JSONObject?, sources: JSONObject?, scores: JSONObject? = ratings): JSONArray {
         val out = JSONArray()
         if (ratings == null) return out
         fun pill(k: String, s: String, f: Boolean? = null) { out.put(JSONObject().put("k", k).put("s", s).also { if (f != null) it.put("f", f) }) }
@@ -203,9 +203,9 @@ object ItemChips {
             val v = if (raw > 10) raw / 10 else raw
             if (!v.isNaN()) pill("imdb", if (v == Math.rint(v)) v.toLong().toString() else String.format(Locale.US, "%.1f", v))
         }
-        if (source(sources, "tmdb")) pct(ratings.optJSONObject("tmdb"))?.let { pill("tmdb", "${Js.str(Js.json(Js.number(it)))}%") }
+        if (source(sources, "tmdb")) pct(scores?.optJSONObject("tmdb"))?.let { pill("tmdb", "${Js.str(Js.json(Js.number(it)))}%") }
         if (source(sources, "tvdb")) {
-            val tv = ratings.optJSONObject("tvdb")
+            val tv = scores?.optJSONObject("tvdb")
             val value = tv?.opt("value")
             if (tv != null && !Js.isNullish(value)) {
                 val n = Js.number(value)

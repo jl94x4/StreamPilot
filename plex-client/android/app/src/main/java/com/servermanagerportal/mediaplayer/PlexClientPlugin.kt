@@ -263,11 +263,36 @@ class PlexClientPlugin : Plugin() {
     }
 
     /** Page model stage 4a shadow: derive the plain extras from the item facts the page used and log any field that differs from the page's own. */
+    /** Page model stage 7 shadow: the episode / season page's derived parts against Kotlin's `ItemHub`. Logs only. */
+    private fun shadowHub(extras: org.json.JSONObject, facts: org.json.JSONObject, hub: org.json.JSONObject) {
+        val ctx = this.context
+        val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(ctx, facts.optString("locale"))
+        val t = { k: String, v: Map<String, Any?> -> strings.t(k, v) }
+        val env = com.servermanagerportal.mediaplayer.data.ItemChips.Env(t, facts.optString("locale"), facts.optString("dateFormat"))
+        val item = hub.getJSONObject("item"); val focus = hub.getJSONObject("hub")
+        val spoilers = hub.optJSONArray("spoilerShows")
+        val rows = hub.optJSONArray("rows") ?: org.json.JSONArray()
+        val seasons = (0 until (hub.optJSONArray("seasons")?.length() ?: 0)).mapNotNull { hub.optJSONArray("seasons")!!.optJSONObject(it) }
+        val H = com.servermanagerportal.mediaplayer.data.ItemHub
+        val own = org.json.JSONObject()
+            .put("heading", focus.optString("title"))
+            .put("summary", H.summary(focus, H.hideSpoilers(spoilers, focus), t("mediaPlayerPage.spoilerSummaryHidden", emptyMap())))
+            .put("chips", H.chips(item, focus, env))
+            .put("pills", com.servermanagerportal.mediaplayer.data.ItemChips.ratingPills(
+                (focus.optJSONObject("ratings") ?: item.optJSONObject("ratings")), facts.optJSONObject("ratingSources"), focus.optJSONObject("ratings")))
+            .put("tabs", H.tabs(hub.optString("showKey"), seasons, hub.optString("activeKey"), t))
+            .put("episodes", H.episodes((0 until rows.length()).mapNotNull { rows.optJSONObject(it) }, spoilers))
+            .put("cast", H.cast(focus))
+        val d = H.diff(own, extras)
+        android.util.Log.i("HubShadow", if (d.isEmpty()) "same ${focus.optString("type")} '${focus.optString("title").take(30)}' chips=${own.optJSONArray("chips")?.length()} tabs=${own.optJSONArray("tabs")?.length()} eps=${own.optJSONArray("episodes")?.length()} cast=${own.optJSONArray("cast")?.length()}" else "DIFF '${focus.optString("title").take(30)}' ${d.take(8).joinToString("; ")}")
+    }
+
     private val ownBuilt = java.util.concurrent.ConcurrentHashMap<String, org.json.JSONObject>()
 
     private fun shadowItemExtras(extras: org.json.JSONObject) {
         try {
             val facts = extras.optJSONObject("itemShadow") ?: return
+            facts.optJSONObject("hub")?.let { shadowHub(extras, facts, it); return }
             val mine = com.servermanagerportal.mediaplayer.data.ItemExtras.derive(
                 facts.getJSONObject("item"), facts.optJSONArray("related") ?: org.json.JSONArray(), facts.optString("castTitle"), facts.optString("directedBy"),
                 device = facts.optJSONObject("device")?.let { com.servermanagerportal.mediaplayer.data.ItemImages.Device.fromJson(it) },
