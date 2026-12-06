@@ -276,6 +276,8 @@ class PlexClientPlugin : Plugin() {
                 val env = com.servermanagerportal.mediaplayer.data.ItemChips.Env({ k, v -> strings.t(k, v) }, c.optString("locale"), c.optString("dateFormat"))
                 val chips = com.servermanagerportal.mediaplayer.data.ItemChips.derive(c.getJSONObject("item"), c.optJSONArray("hdrMedia"), c.optInt("mediaIndex"), env)
                 d.addAll(com.servermanagerportal.mediaplayer.data.ItemChips.diff(chips, extras.optJSONArray("chips")))
+                val premiere = com.servermanagerportal.mediaplayer.data.ItemChips.premiere(c.getJSONObject("item"), c.optBoolean("showNewSeasonBadge"), env, java.util.Locale.forLanguageTag(c.optString("dayLocale", "en")))
+                if (premiere != extras.optString("premiere")) d.add("premiere kotlin='$premiere' page='${extras.optString("premiere")}'")
                 d.addAll(com.servermanagerportal.mediaplayer.data.ItemChips.pillsDiff(com.servermanagerportal.mediaplayer.data.ItemChips.ratingPills(c.optJSONObject("ratings"), c.optJSONObject("ratingSources")), extras.optJSONArray("pills")))
             }
             facts.optJSONObject("tech")?.let { t ->

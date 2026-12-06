@@ -221,4 +221,24 @@ object ItemChips {
         val x = txt(kotlin); val y = txt(b)
         return if (x == y) emptyList() else listOf("pills kotlin=$x page=$y")
     }
+
+    // ---- premiere line (newSeasonInfo + premiereLineText) ----
+
+    /** "Premieres Today" and friends for a movie / show about to arrive or just arrived; "" when none. [dayLocale] is the device locale (the page asks the browser's). */
+    fun premiere(item: JSONObject, enabled: Boolean, env: Env, dayLocale: Locale = Locale.getDefault()): String {
+        if (!enabled) return ""
+        val type = item.optString("type")
+        if (type != "movie" && type != "show") return ""
+        val m = Regex("""^(\d{4})-(\d{2})-(\d{2})""").find(Js.str(item.opt("originallyAvailableAt")).trim()) ?: return ""
+        val aired = runCatching { LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) }.getOrNull() ?: return ""
+        val days = java.time.temporal.ChronoUnit.DAYS.between(aired, env.today)
+        if (days > 14 || days < -7) return ""
+        if (days > 0) return ""
+        val day = aired.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, dayLocale)
+        return when {
+            days == 0L -> env.t("mediaPlayerPage.premieresToday", emptyMap())
+            days < 0 -> env.t("mediaPlayerPage.premieresOn", mapOf("day" to day))
+            else -> ""
+        }
+    }
 }

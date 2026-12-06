@@ -58,3 +58,18 @@ class RatingPillsTest {
         assertEquals(1, off.length())
     }
 }
+
+class PremiereLineTest {
+    private val env = ItemChips.Env({ k, v -> k + v.toString() }, "en", "long", java.time.LocalDate.of(2026, 12, 6))
+    private fun line(date: String, type: String = "movie", on: Boolean = true) =
+        ItemChips.premiere(JSONObject("""{"type":"$type","originallyAvailableAt":"$date"}"""), on, env, java.util.Locale.ENGLISH)
+
+    @Test fun lines() {
+        assertEquals("mediaPlayerPage.premieresToday{}", line("2026-12-06"))
+        assertEquals("mediaPlayerPage.premieresOn{day=Wednesday}", line("2026-12-09"))
+        assertEquals("", line("2026-12-05"))
+        assertEquals("", line("2026-12-20"))
+        assertEquals("", line("2026-12-06", on = false))
+        assertEquals("", line("2026-12-06", type = "episode"))
+    }
+}
