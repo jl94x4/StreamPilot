@@ -176,7 +176,7 @@ class ItemPage {
             val extra = kind == "extra"
             val hm = extras.optJSONObject(if (extra) "extrasHeading" else "castHeading")
             val episodePage = episodes.isNotEmpty()
-            val geo = if (!cast && !extra && !episodePage) list(extras.optJSONArray("hubGeo")).firstOrNull { it.optString("title") == rail.optString("title") } else null
+            val geo: JSONObject? = null // stage 4b: related shelves no longer take their heading / position from the hidden web page (checked pixel-identical on Shrek and Eight Nights for Love)
             // a show's seasons shelf sits at fixed web offsets and its heading is built here; other shelves still copy the web heading
             val seasons = rail.optBoolean("seasons", false) && !episodePage
             // a shelf the web page measured: its rule, heading and first card sit at the web's own y, copied from the hidden page

@@ -1383,12 +1383,8 @@ const DetailsNativePage: React.FC<{
         const castHeadRow = Array.from(details?.querySelectorAll<HTMLElement>('h3') || []).find((h) => (h.textContent || '').trim() === castTitle)?.parentElement || null;
         const extrasSection = details?.querySelector<HTMLElement>('[data-tv-row-id^="extras:"]') || null;
         const movieOrShow = item.type === 'movie' || item.type === 'show';
-        // each related shelf (a show's seasons, similar titles): where the web page puts its heading and first card
-        const hubEls = movieOrShow ? (related || []).filter((h) => h.items.length).map((h) => {
-            const h3 = Array.from(details?.querySelectorAll<HTMLElement>('h3') || []).find((x) => (x.textContent || '').trim().toLowerCase() === String(h.title || '').trim().toLowerCase()) || null;
-            const sec = h3?.closest('section') || null;
-            return { title: h.title, row: h3?.parentElement || null, sec, card: sec?.querySelector<HTMLElement>('[data-tv-key]') || null };
-        }) : [];
+        // related shelves are laid out natively (stage 4b): nothing is measured from the hidden page for them any more
+        const hubEls: Array<{ title: string; row: HTMLElement | null; sec: Element | null; card: HTMLElement | null }> = [];
         void Promise.all([Promise.resolve(chipRow && null), Promise.resolve(ratingRow && null), mirrorRow(techRow, accentRgb), mirrorRow(movieOrShow ? castHeadRow : null, accentRgb, [castHeadRow?.closest('section')?.querySelector('.player-rail-arrows') || null]), mirrorRow(movieOrShow ? extrasSection?.querySelector('h3')?.parentElement || null : null, accentRgb, [extrasSection?.querySelector('.player-rail-arrows') || null]), ...hubEls.map((e) => mirrorRow(e.row, accentRgb, [e.sec?.querySelector('.player-rail-arrows') || null])), ...buttons.filter((el) => el.getAttribute('data-tv-key')).map(measure)]).then(([chipsM, ratingsM, techM, castHeadM, extrasHeadM, ...rest]) => {
             if (cancelled) return null;
             const hubHeads = rest.slice(0, hubEls.length) as Array<unknown>;
