@@ -80,6 +80,7 @@ object NativeNavigator {
     @Volatile private var lastWasItem = false
 
     fun openProgressive(context: Context, key: String, serverId: String?): Boolean {
+        if (isAdminCache == null) Thread { try { isAdminCache = NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) } catch (_: Exception) { } }.start()
         val ok = open(context, key, serverId, quick = true)
         if (!ok || !lastWasItem) return ok
         Thread {
@@ -107,13 +108,13 @@ object NativeNavigator {
     }
 
     /** Watch: the same direct launch `playTitle` makes (resume offset and tracks from what Kotlin remembers); shows and seasons are not wired yet. */
-    private fun play(context: Context, key: String, offsetMs: Long? = null) {
+    private fun play(context: Context, key: String, offsetMs: Long? = null, pick: PlayerLauncher.Picks? = null) {
         val activity = NativeHomePlugin.instance?.activity ?: return
         if (busy) return
         busy = true
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, offsetMs, null, true, false)
+                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, offsetMs, null, true, false, null, pick)
                 if (intent == null) { android.util.Log.i("NativeNav", "cannot play $key natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)
@@ -226,8 +227,11 @@ object NativeNavigator {
     @Volatile private var menuActs: List<String> = emptyList()
     @Volatile private var isAdminCache: Boolean? = null
 
+    @Volatile private var menuClosedAt = 0L
+
     private fun closeMenu() {
         menuOpen = false
+        menuClosedAt = System.currentTimeMillis()
         NativeHomePlugin.instance?.showMenuJson(null)
     }
 
@@ -258,6 +262,8 @@ object NativeNavigator {
     private fun menuPick(context: Context, row: Int, sub: String) {
         val act = menuActs.getOrNull(row) ?: return
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        if (act == "manage") { manageMenu(context); return }
+        if (act == "main") { menu(context); return }
         closeMenu()
         when {
             act == "play" -> play(context, top.key)
@@ -267,9 +273,114 @@ object NativeNavigator {
             act == "watched:1" || act == "watched:0" -> setWatched(context, act.endsWith("1"))
             act.startsWith("open:") -> openTitle(context, act.removePrefix("open:"))
             act == "refresh" -> refresh(context)
+            act == "play-version" -> picker(context, "version")
+            act == "audio" -> picker(context, "audio")
+            act == "subtitles" -> picker(context, "subtitles")
+            act == "manage" -> manageMenu(context)
+            act == "analyze" -> analyze(context)
             act == "season-watched" -> seasonWatched(context)
             else -> android.util.Log.i("NativeNav", "menu row '$act' is not native yet")
         }
+    }
+
+    @Volatile private var pickerOpen = false
+    @Volatile private var pickerKind = ""
+
+    private fun closePicker() {
+        pickerOpen = false
+        NativeHomePlugin.instance?.showDialogJson(null)
+    }
+
+    /** Play version / Select Audio / Select Subtitles: a list over the page (the web's dialog), rows from the play route's own answer. */
+    private fun picker(context: Context, kind: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        Thread {
+            try {
+                val prefs = CapacitorPrefs(context)
+                val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+                val play = NativeItemExtras.routes(context).handle("/api/media-player/play/" + top.key, "GET", q, JSONObject(), setOf("all")) ?: return@Thread
+                val item = top.extras?.optJSONObject("itemJson")
+                val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(prefs, NativeUserData.dataPrefix())
+                val saved = memory.readAvChoice(item?.optString("grandparentRatingKey")?.takeIf { it != "null" }.orEmpty().ifEmpty { item?.optString("parentRatingKey")?.takeIf { it != "null" }.orEmpty() }, top.key)
+                val resolved = memory.resolve(saved, com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("audioTracks")), com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("subtitles")))
+                val buttons = org.json.JSONArray()
+                var curId = ""
+                when (kind) {
+                    "version" -> { val v = play.optJSONArray("versions") ?: org.json.JSONArray(); for (i in 0 until v.length()) buttons.put(JSONObject().put("l", v.optJSONObject(i)?.optString("label").orEmpty().ifEmpty { "Version ${i + 1}" }).put("k", "pk~v:$i")) }
+                    "audio" -> { curId = resolved["audioStreamId"] ?: play.optString("audioStreamId"); val a = play.optJSONArray("audioTracks") ?: org.json.JSONArray(); for (i in 0 until a.length()) { val id = a.getJSONObject(i).optString("id"); buttons.put(JSONObject().put("l", a.getJSONObject(i).optString("label")).put("k", "pk~a:$id").apply { if (id == curId) put("r", "✓") }) } }
+                    else -> { curId = resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId").ifEmpty { "0" }; buttons.put(JSONObject().put("l", strings.t("mediaPlayerPage.subtitlesOff")).put("k", "pk~s:0").apply { if (curId == "0") put("r", "✓") })
+                        val a = play.optJSONArray("subtitles") ?: org.json.JSONArray(); for (i in 0 until a.length()) { val id = a.getJSONObject(i).optString("id"); buttons.put(JSONObject().put("l", a.getJSONObject(i).optString("label")).put("k", "pk~s:$id").apply { if (id == curId) put("r", "✓") }) } }
+                }
+                buttons.put(JSONObject().put("l", strings.t("common.close")).put("k", "pk~close"))
+                val dialog = JSONObject().put("eyebrow", strings.t(if (kind == "audio") "mediaPlayerPage.selectAudio" else if (kind == "subtitles") "mediaPlayerPage.selectSubtitles" else "mediaPlayerPage.playVersion").trimEnd('…'))
+                    .put("title", top.extras?.optString("title").orEmpty()).put("buttons", buttons).put("accent", top.extras?.optString("accent").orEmpty())
+                    .put("focus", buttons.optJSONObject(maxOf(0, (0 until buttons.length()).firstOrNull { buttons.getJSONObject(it).has("r") } ?: 0))?.optString("k").orEmpty())
+                pickerKind = kind
+                pickerOpen = true
+                NativeHomePlugin.instance?.showDialogJson(dialog.toString())
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "picker $kind failed: ${e.message}") }
+        }.start()
+    }
+
+    private fun pickerPick(context: Context, key: String) {
+        if (!pickerOpen) return
+        val k = key.removePrefix("pk~")
+        closePicker()
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        when {
+            k == "back" || k == "close" -> Unit
+            k.startsWith("v:") -> play(context, top.key, null, PlayerLauncher.Picks(k.removePrefix("v:").toIntOrNull(), null, null))
+            k.startsWith("a:") || k.startsWith("s:") -> Thread {
+                try {
+                    val prefs = CapacitorPrefs(context)
+                    val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+                    val play = NativeItemExtras.routes(context).handle("/api/media-player/play/" + top.key, "GET", q, JSONObject(), setOf("all")) ?: return@Thread
+                    val item = top.extras?.optJSONObject("itemJson")
+                    val show = item?.optString("grandparentRatingKey")?.takeIf { it != "null" }.orEmpty().ifEmpty { item?.optString("parentRatingKey")?.takeIf { it != "null" }.orEmpty() }
+                    val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(prefs, NativeUserData.dataPrefix())
+                    val aT = com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("audioTracks"))
+                    val sT = com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("subtitles"))
+                    val saved = memory.readAvChoice(show, top.key)
+                    val resolved = memory.resolve(saved, aT, sT)
+                    val audio = if (k.startsWith("a:")) k.removePrefix("a:") else resolved["audioStreamId"] ?: play.optString("audioStreamId")
+                    val sub = if (k.startsWith("s:")) k.removePrefix("s:") else resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId").ifEmpty { "0" }
+                    memory.writeAvChoiceFromTracks(show, top.key, audio, sub, aT, sT)
+                    android.util.Log.i("NativeNav", "tracks for ${top.key}: audio=$audio sub=$sub")
+                    open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
+                } catch (e: Exception) { android.util.Log.w("NativeNav", "track pick failed: ${e.message}") }
+            }.start()
+        }
+    }
+
+    /** Manage ›: the web's sub-list (edit metadata, artwork, fix match, refresh, analyze, play history). */
+    private fun manageMenu(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val plugin = NativeHomePlugin.instance ?: return
+        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val type = top.actions?.optString("type").orEmpty()
+        val items = org.json.JSONArray(); val acts = ArrayList<String>()
+        fun row(label: String, act: String, icon: String) { items.put(JSONObject().put("k", "row").put("label", label).put("icon", NativeTitleMenu.icon(icon)).put("chev", false).put("dis", false).put("sub", false).put("cur", false)); acts.add(act) }
+        row(strings.t("mediaPlayerPage.back"), "main", "chevron-left")
+        row(strings.t("mediaPlayerPage.manageEditMetadata"), "manage-edit", "pencil")
+        row(strings.t("mediaPlayerPage.manageChangeArtwork"), "manage-artwork", "image")
+        if (type == "movie" || type == "show") row(strings.t("mediaPlayerPage.manageFixMatch"), "manage-match", "link-2")
+        row(strings.t("mediaPlayerPage.refreshMetadata"), "refresh", "refresh-cw")
+        row(strings.t("mediaPlayerPage.manageAnalyze"), "analyze", "activity")
+        row(strings.t("mediaPlayerPage.managePlayHistory"), "manage-history", "history")
+        menuActs = acts
+        menuOpen = true
+        plugin.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
+    }
+
+    private fun analyze(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        Thread {
+            try {
+                NativeItemExtras.routes(context).handle("/api/media-player/item/" + top.key + "/manage/analyze", "POST", "", JSONObject().put("serverId", top.serverId ?: ""), setOf("all"))
+                android.util.Log.i("NativeNav", "analyze started for ${top.key}")
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "analyze failed: ${e.message}") }
+        }.start()
     }
 
     /** Rating from the menu's stars (0 clears): the same route the web menu used, then the page is built again. */
@@ -414,7 +525,8 @@ object NativeNavigator {
         when (event) {
             "menuPick" -> { menuPick(context, rowId.toIntOrNull() ?: -1, key); return true }
             "menuBack" -> { closeMenu(); return true }
-            "back" -> if (menuOpen) closeMenu() else back()
+            "dialogPick" -> { pickerPick(context, key); return true }
+            "back" -> if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
             "railOpen" -> {
                 val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }
@@ -423,7 +535,7 @@ object NativeNavigator {
                 if (k == "person-bio-more") { bio(context); return true }
                 if (k.startsWith("act~shuffle:")) { shuffle(context, k.substringAfter("act~shuffle:")); return true }
                 if (k.startsWith("ext~")) { play(context, k.removePrefix("ext~")); return true }
-                if (k.startsWith("act~more:")) { menu(context); return true }
+                if (k.startsWith("act~more:")) { if (System.currentTimeMillis() - menuClosedAt > 700) menu(context); return true }
                 if (k.startsWith("ep~")) { play(context, k.removePrefix("ep~")); return true }
                 if (k.startsWith("tab~")) { tab(context, k.removePrefix("tab~")); return true }
                 if (k.startsWith("act~watched:")) { write(context, "watched"); return true }
