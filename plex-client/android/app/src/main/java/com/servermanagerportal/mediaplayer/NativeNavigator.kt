@@ -66,6 +66,12 @@ object NativeNavigator {
         return true
     }
 
+    /** The activity came back (the player closed): draw the page on top again, with its backdrop; the page keeps its focus. */
+    fun redraw() {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        NativeHomePlugin.instance?.showPageJson(top.json, false, 0, if (top.person) "" else top.backdrop)
+    }
+
     private fun back() {
         val top: Entry?
         synchronized(stack) {
@@ -112,12 +118,15 @@ object NativeNavigator {
                 val routes = NativeItemExtras.routes(context)
                 val server = top.serverId?.let { "?server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
                 val on = top.actions?.optBoolean(what) ?: false
+                // a season / episode page marks the episode in focus
+                val spot = top.extras?.optString("spotlight").orEmpty()
+                val target = if (what == "watched" && spot.isNotEmpty()) spot else top.key
                 val done = when (what) {
-                    "watched" -> routes.handle("/api/media-player/" + (if (on) "unscrobble" else "scrobble") + "/" + top.key, "POST", server.removePrefix("?"), JSONObject(), setOf("all"))
+                    "watched" -> routes.handle("/api/media-player/" + (if (on) "unscrobble" else "scrobble") + "/" + target, "POST", server.removePrefix("?"), JSONObject(), setOf("all"))
                     else -> routes.handle("/api/media-player/watchlist", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: "").put("remove", on), setOf("all"))
                 }
                 android.util.Log.i("NativeNav", "$what ${if (on) "off" else "on"} for ${top.key}: ${done != null}")
-                open(context, top.key, top.serverId, replace = true, focus = "act~$what:${top.key}")
+                open(context, top.key, top.serverId, replace = true, focus = "act~$what:${top.key}", spotlight = if (what == "watched") spot else "")
             } catch (e: Exception) {
                 android.util.Log.w("NativeNav", "$what failed: ${e.message}")
             } finally { busy = false }
@@ -144,6 +153,8 @@ object NativeNavigator {
         Thread {
             try {
                 Thread.sleep(350)
+                var waited = 0
+                while (busy && waited < 6000) { Thread.sleep(200); waited += 200 }
                 if (wantedSpot != episode || drawnSpot == episode || busy) return@Thread
                 val top = synchronized(stack) { stack.lastOrNull() } ?: return@Thread
                 busy = true
@@ -152,6 +163,43 @@ object NativeNavigator {
                     open(context, top.key, top.serverId, replace = true, focus = "ep~$episode", spotlight = episode)
                 } finally { busy = false }
             } catch (e: Exception) { android.util.Log.w("NativeNav", "spotlight $episode failed: ${e.message}") }
+        }.start()
+    }
+
+    /** Shuffle a show or season: its episodes in random order as the player's queue (the page's `shuffle` option did the same from its own loads). */
+    private fun shuffle(context: Context, key: String) {
+        val activity = NativeHomePlugin.instance?.activity ?: return
+        if (busy) return
+        busy = true
+        val serverId = stack.lastOrNull()?.serverId
+        Thread {
+            try {
+                val routes = NativeItemExtras.routes(context)
+                val q = serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+                fun children(k: String) = routes.handle("/api/media-player/item/" + java.net.URLEncoder.encode(k, "UTF-8"), "GET", q, JSONObject(), setOf("all"))?.optJSONArray("children")
+                val episodes = ArrayList<String>()
+                fun collect(rows: org.json.JSONArray?) {
+                    for (i in 0 until (rows?.length() ?: 0)) {
+                        val r = rows!!.optJSONObject(i) ?: continue
+                        val id = com.servermanagerportal.mediaplayer.data.Js.str(r.opt("ratingKey"))
+                        when (r.optString("type")) {
+                            "episode" -> episodes.add(id)
+                            "season" -> if (id.isNotEmpty() && com.servermanagerportal.mediaplayer.data.Js.number(r.opt("index")) != -1.0) collect(children(id))
+                        }
+                    }
+                }
+                collect(children(key))
+                episodes.shuffle()
+                if (episodes.isEmpty()) { android.util.Log.i("NativeNav", "nothing to shuffle in $key"); return@Thread }
+                val intent = PlayerLauncher.intent(context, episodes[0], serverId, 0L, null, true, false, episodes)
+                if (intent == null) return@Thread
+                activity.runOnUiThread {
+                    PlayerBridge.get().setPlayerForeground(true)
+                    activity.startActivity(intent)
+                    PlayerLauncher.prefetchRelated(context, intent)
+                    activity.overridePendingTransition(0, 0)
+                }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "shuffle $key failed: ${e.message}") } finally { busy = false }
         }.start()
     }
 
@@ -234,6 +282,7 @@ object NativeNavigator {
                 if (k.startsWith("cast~")) { castOpen(context, k.removePrefix("cast~")); return true }
                 if (k.startsWith("rail~") && stack.lastOrNull()?.person == true) { openTitle(context, k.removePrefix("rail~")); return true }
                 if (k == "person-bio-more") { bio(context); return true }
+                if (k.startsWith("act~shuffle:")) { shuffle(context, k.substringAfter("act~shuffle:")); return true }
                 if (k.startsWith("ep~")) { play(context, k.removePrefix("ep~")); return true }
                 if (k.startsWith("tab~")) { tab(context, k.removePrefix("tab~")); return true }
                 if (k.startsWith("act~watched:")) { write(context, "watched"); return true }
