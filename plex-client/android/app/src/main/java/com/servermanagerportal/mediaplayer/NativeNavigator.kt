@@ -325,6 +325,7 @@ object NativeNavigator {
             act == "play-next" -> synchronized(playNextQueue) { playNextQueue.remove(top.key); playNextQueue.add(0, top.key); android.util.Log.i("NativeNav", "queued ${top.key} to play next") }
             act == "refresh" -> refresh(context)
             act.startsWith("coll:") -> addToCollection(context, act.removePrefix("coll:"))
+            act == "collnew" -> createCollection(context)
             act == "play-version" -> picker(context, "version")
             act == "audio" -> picker(context, "audio")
             act == "subtitles" -> picker(context, "subtitles")
@@ -551,11 +552,49 @@ object NativeNavigator {
                     val t = targets.optJSONObject(i) ?: continue
                     row(t.optString("title"), if (t.optBoolean("hasItem")) "noop" else "coll:" + t.optString("ratingKey"), null, t.optBoolean("hasItem"))
                 }
+                row(strings.t("mediaPlayerPage.createCollection"), "collnew", "folder-plus")
                 menuActs = acts
                 menuOpen = true
                 plugin.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
             } catch (e: Exception) { android.util.Log.w("NativeNav", "collections failed: ${e.message}") }
         }.start()
+    }
+
+    /** Create ›: asks for a name (Android's text box and keyboard), then makes the collection holding this title. */
+    private fun createCollection(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val activity = NativeHomePlugin.instance?.activity ?: return
+        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        activity.runOnUiThread {
+            val input = android.widget.EditText(activity)
+            input.setSingleLine(true)
+            input.hint = strings.t("mediaPlayerPage.collectionName")
+            input.setTextColor(android.graphics.Color.WHITE)
+            input.setHintTextColor(android.graphics.Color.argb(120, 255, 255, 255))
+            val box = android.widget.FrameLayout(activity)
+            val pad = (24 * activity.resources.displayMetrics.density).toInt()
+            box.setPadding(pad, pad / 2, pad, 0)
+            box.addView(input)
+            val dlg = android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(strings.t("mediaPlayerPage.createCollection"))
+                .setView(box)
+                .setPositiveButton(strings.t("mediaPlayerPage.createCollection")) { _, _ ->
+                    val name = input.text.toString().trim()
+                    if (name.isEmpty()) return@setPositiveButton
+                    Thread {
+                        try {
+                            NativeItemExtras.routes(context).handle("/api/media-player/collections", "POST", "", JSONObject().put("title", name).put("ratingKey", top.key).put("serverId", top.serverId ?: ""), setOf("all"))
+                            android.util.Log.i("NativeNav", "created collection $name with ${top.key}")
+                        } catch (e: Exception) { android.util.Log.w("NativeNav", "create collection failed: ${e.message}"); failed(true) }
+                    }.start()
+                }
+                .setNegativeButton(strings.t("common.cancel"), null)
+                .create()
+            dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF14181F.toInt()))
+            dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            dlg.show()
+            input.requestFocus()
+        }
     }
 
     private fun addToCollection(context: Context, collection: String) {
