@@ -24,8 +24,8 @@ object NativeNavigator {
     val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
 
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
-    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null): Boolean {
-        val extras = NativeItemExtras.build(context, key, serverId) ?: return false
+    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = ""): Boolean {
+        val extras = NativeItemExtras.build(context, key, serverId) ?: NativeHubPage.build(context, key, serverId, spotlight) ?: return false
         val prefs = CapacitorPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
@@ -36,8 +36,11 @@ object NativeNavigator {
             extras.put("actions", ItemActions.rows(parsed, key, strings)).put("actionGap", 4.5)
         }
         extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" })
-        extras.put("focusKey", focus ?: "act~play:$key")
+        extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: "act~play:$key")
+        if (spotlight.isNotEmpty()) extras.put("keep", true)
+        drawnSpot = extras.optString("spotlight")
         val json = ItemPage().page(extras).toString()
+        android.util.Log.i("NativeNav", "open $key focus=${extras.optString("focusKey")} spotlight=${extras.optString("spotlight")} eps=${extras.optJSONArray("episodes")?.length()}")
         val plugin = NativeHomePlugin.instance ?: return false
         synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(Entry(key, serverId, json, extras.optString("backdrop"), input)) }
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
@@ -102,12 +105,45 @@ object NativeNavigator {
         }.start()
     }
 
+    /** A season pill (`season:<key>`) swaps the page in place; the Show pill (`show:<key>`) opens the show on top. */
+    private fun tab(context: Context, tab: String) {
+        val target = tab.substringAfter(":", "")
+        if (target.isEmpty() || busy) return
+        val replace = tab.startsWith("season:")
+        busy = true
+        Thread {
+            try { open(context, target, stack.lastOrNull()?.serverId, replace = replace, focus = "tab~$tab") } catch (e: Exception) { android.util.Log.w("NativeNav", "tab $tab failed: ${e.message}") } finally { busy = false }
+        }.start()
+    }
+
+    @Volatile private var wantedSpot = ""
+    @Volatile private var drawnSpot = ""
+
+    /** The episode rail spotlights as the remote moves: the page is built again for that episode once the remote rests on it (about a third of a second). */
+    private fun spotlight(context: Context, episode: String) {
+        wantedSpot = episode
+        Thread {
+            try {
+                Thread.sleep(350)
+                if (wantedSpot != episode || drawnSpot == episode || busy) return@Thread
+                val top = synchronized(stack) { stack.lastOrNull() } ?: return@Thread
+                busy = true
+                try {
+                    drawnSpot = episode
+                    open(context, top.key, top.serverId, replace = true, focus = "ep~$episode", spotlight = episode)
+                } finally { busy = false }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "spotlight $episode failed: ${e.message}") }
+        }.start()
+    }
+
     private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
         if (!active) return false
         when (event) {
             "back" -> back()
             "railOpen" -> {
                 val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
+                if (k.startsWith("ep~")) { play(context, k.removePrefix("ep~")); return true }
+                if (k.startsWith("tab~")) { tab(context, k.removePrefix("tab~")); return true }
                 if (k.startsWith("act~watched:")) { write(context, "watched"); return true }
                 if (k.startsWith("act~watchlist:")) { write(context, "watchlist"); return true }
                 val target = k.substringAfter("rel~", "")
@@ -124,6 +160,10 @@ object NativeNavigator {
                         android.util.Log.w("NativeNav", "open $target failed: ${e.message}")
                     } finally { busy = false }
                 }.start()
+            }
+            "railFocus" -> {
+                val ep = key.removePrefix("page~").takeIf { it.startsWith("ep~") }?.removePrefix("ep~")
+                if (ep != null) spotlight(context, ep)
             }
             else -> Unit
         }

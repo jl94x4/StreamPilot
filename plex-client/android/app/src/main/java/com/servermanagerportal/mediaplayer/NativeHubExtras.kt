@@ -49,6 +49,8 @@ object NativeHubExtras {
         val H = ItemHub
         val activeKey = if (type == "season") item.optString("ratingKey") else item.optString("parentRatingKey")
         return JSONObject()
+            .put("itemJson", item)
+            .put("focusJson", focus)
             .put("heading", focus.optString("title"))
             .put("summary", H.summary(focus, H.hideSpoilers(spoilers, focus), t("mediaPlayerPage.spoilerSummaryHidden", emptyMap())))
             .put("chips", H.chips(item, focus, env))
@@ -58,5 +60,31 @@ object NativeHubExtras {
             .put("cast", H.cast(focus))
             .put("techSpec", H.techSpec(focus, settings, PlayerMemory(prefs, NativeUserData.dataPrefix())))
             .put("spotlight", spot)
+    }
+}
+
+/**
+ * What the shared native page container draws for an episode / season page: [NativeHubExtras.build]'s derived parts on top of the
+ * base a movie page has (backdrop, logo, title, accent), plus the action row inputs for the episode in focus.
+ */
+object NativeHubPage {
+    fun build(context: Context, key: String, serverId: String?, spotlightKey: String = ""): JSONObject? {
+        val hub = NativeHubExtras.build(context, key, serverId, spotlightKey) ?: return null
+        val item = hub.getJSONObject("itemJson")
+        val focus = hub.getJSONObject("focusJson")
+        val prefs = CapacitorPrefs(context)
+        val settings = NativeSettings(prefs).player()
+        val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+        val strings = Strings.forLocale(context, locale)
+        val dev = NativeItemExtras.device(context, settings.optBoolean("liteBillboard"))
+        val out = com.servermanagerportal.mediaplayer.data.ItemExtras.derive(item, JSONArray(), strings.t("mediaPlayerPage.castAndCrew"), "", device = dev)
+        out.put("season", item.optString("type") == "season").put("premiere", "").put("tagline", "")
+        for (f in listOf("heading", "summary", "chips", "pills", "tabs", "episodes", "techSpec", "spotlight")) hub.opt(f)?.let { out.put(f, it) }
+        val cast = hub.optJSONArray("cast")
+        out.put("rails", JSONArray().also { r -> if (cast != null && cast.length() > 0) r.put(JSONObject().put("title", strings.t("mediaPlayerPage.castAndCrew")).put("kind", "cast").put("cards", cast)) })
+        val input = NativeItemExtras.actionInput(item, null, false, settings, locale)
+        input.put("canPlay", true).put("watched", Js.truthy(focus.opt("watched"))).put("itemWatched", Js.truthy(item.opt("watched")))
+        out.put("actionsInput", input)
+        return out
     }
 }

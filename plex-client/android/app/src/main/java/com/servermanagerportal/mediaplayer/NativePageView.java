@@ -135,6 +135,8 @@ final class NativePageView extends FrameLayout {
     private ValueAnimator scrollAnim;
     private Node focused;
     private String memoKey = "";
+    /** The key setData wanted focused while the view had no width yet (the first layout applies it). */
+    private String pendingFocus = "";
     private String sig = "";
     private int laidOutW = -1;
     private boolean suppressed;
@@ -479,6 +481,7 @@ final class NativePageView extends FrameLayout {
         relayout();
         focused = null;
         if (!keep.isEmpty()) for (Node f : focusables) if (f.key.equals(keep)) focused = f;
+        pendingFocus = focused == null && focusables.isEmpty() ? keep : "";
         if (focused == null && !focusables.isEmpty()) focused = focusables.get(0);
         if (!reset && focused != null && focused.key.equals(keep)) reveal(focused, true); // a refreshed page keeps the card you are on in view
         if (reset) {
@@ -874,7 +877,8 @@ final class NativePageView extends FrameLayout {
         super.onLayout(changed, l, t, r, b);
         if (getWidth() > 0 && getWidth() != laidOutW && !roots.isEmpty()) {
             Node keep = focused;
-            String key = keep == null ? "" : keep.key;
+            String key = keep == null ? pendingFocus : keep.key;
+            pendingFocus = "";
             relayout();
             focused = null;
             for (Node f : focusables) if (f.key.equals(key)) focused = f;
