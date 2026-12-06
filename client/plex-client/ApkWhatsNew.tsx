@@ -90,6 +90,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             title: 'TV',
             items: [
                 'Show and movie descriptions wrap over as many lines as they need (up to eight) instead of being cut off, and end about half way across the screen',
+                'Play, Resume, Start over, Shuffle and trailers now start the player straight from the app, with the same resume, version, audio and subtitle choices as before',
             ],
         },
     ],

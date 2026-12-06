@@ -383,10 +383,10 @@ export const loadKotlinLibraryPage = async (
 /**
  * localStorage `smpNativeLaunch` = '1': a plain Play on a film or episode starts the player from Kotlin (`PlayerLauncher`, no page
  * in the loop: stream, tracks, memory, resume / version questions, next-episode hand-over) instead of this page's own launch.
- * Experimental, off by default. Resolves true when the player was started; false means "carry on with the page's launch".
+ * On by default (6 Dec); `smpNativeLaunch` = '0' opts out. Resolves true when the player was started; false means "carry on with the page's launch".
  */
 export const nativeLaunchEnabled = () => {
-    try { return localStorage.getItem('smpNativeLaunch') === '1'; } catch { return false; }
+    try { return localStorage.getItem('smpNativeLaunch') !== '0'; } catch { return true; }
 };
 
 export const launchTitleNatively = async (item: { ratingKey?: string; serverId?: string | null }, opts: { offsetMs?: number; askResume: boolean; queue?: string[]; mediaIndex?: number; audioStreamId?: string | null; subtitleStreamId?: string | null }): Promise<boolean> => {
