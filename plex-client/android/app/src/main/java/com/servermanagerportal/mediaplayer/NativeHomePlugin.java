@@ -41,6 +41,9 @@ public class NativeHomePlugin extends Plugin {
     @Override
     public void load() {
         instance = this;
+        // Home cards open in the native navigator by default (PlexClient.navEnable({on:false}) turns it off)
+        NativeNavigator.INSTANCE.setAppContext(getContext().getApplicationContext());
+        NativeNavigator.INSTANCE.setHomeHook(true);
     }
 
     /** `setPage` without a PluginCall: a page of the shared native page container, shown now. */
