@@ -96,6 +96,51 @@ object ItemHub {
         return out
     }
 
+    private fun subtitleDefault(rows: List<JSONObject>, mode: String, burn: String): JSONObject? {
+        val value = mode.ifEmpty { "forced" }
+        if (value == "off" || rows.isEmpty()) return null
+        val text = rows.filter { !PlayService.subtitleCodecNeedsBurn(it.opt("codec"), burn.ifEmpty { "auto" }, native = true) }
+        if (value == "forced") return text.firstOrNull { it.optBoolean("forced") } ?: rows.firstOrNull { it.optBoolean("forced") }
+        return text.firstOrNull { !it.optBoolean("forced") } ?: rows.firstOrNull { !it.optBoolean("forced") } ?: text.firstOrNull() ?: rows.firstOrNull()
+    }
+
+    /** `episodeTrackChips(ep, prefs)`: the audio / subtitle this episode plays, as {audio, subs}; null before its streams are known. */
+    fun trackChips(ep: JSONObject, settings: JSONObject, memory: PlayerMemory): JSONObject? {
+        val part = ep.optJSONArray("mediaInfo")?.optJSONObject(0)?.optJSONArray("parts")?.optJSONObject(0) ?: return null
+        fun rows(name: String) = part.optJSONArray(name)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+        val audioRows = rows("audio")
+        if (audioRows.isEmpty()) return null
+        val subRows = rows("subtitles")
+        val saved = memory.readAvChoice(Js.str(if (Js.truthy(ep.opt("grandparentRatingKey"))) ep.opt("grandparentRatingKey") else ep.opt("parentRatingKey")), Js.str(ep.opt("ratingKey")))
+        val withId = { r: List<JSONObject> -> JSONArray(r.filter { Js.truthy(it.opt("id")) }) }
+        val resolved = memory.resolve(saved, PlayerMemory.tracks(withId(audioRows)), PlayerMemory.tracks(withId(subRows)))
+        fun byId(r: List<JSONObject>, id: String?) = if (id.isNullOrEmpty()) null else r.firstOrNull { Js.str(it.opt("id")) == id }
+        val lang = settings.optString("audioLanguage").lowercase().trim()
+        val base = lang.split(Regex("[-_]"))[0]
+        val byLang = if (lang.isEmpty()) null else audioRows.firstOrNull { row ->
+            val blob = Js.str(if (Js.truthy(row.opt("languageTag"))) row.opt("languageTag") else row.opt("language")).lowercase()
+            blob == lang || (base.isNotEmpty() && (blob.startsWith(base) || blob.contains(base)))
+        }
+        val audio = byId(audioRows, resolved["audioStreamId"]) ?: byLang ?: audioRows.firstOrNull { it.optBoolean("selected") } ?: audioRows.firstOrNull()
+        val sub: JSONObject? = when {
+            resolved["subtitleStreamId"] == "0" -> null
+            !resolved["subtitleStreamId"].isNullOrEmpty() -> byId(subRows, resolved["subtitleStreamId"])
+            else -> {
+                val mode = settings.optString("subtitleMode", "forced").ifEmpty { "forced" }
+                val plex = subRows.firstOrNull { it.optBoolean("selected") }
+                if (mode == "off" || subRows.isEmpty()) null else plex ?: subtitleDefault(subRows, mode, settings.optString("burnSubtitles", "auto"))
+            }
+        }
+        return ItemExtras.trackChips(audio, sub)
+    }
+
+    /** The page's `techSpec` for the focused episode. */
+    fun techSpec(ep: JSONObject, settings: JSONObject, memory: PlayerMemory): JSONObject {
+        val pills = ItemExtras.techPills(ep)
+        val chips = trackChips(ep, settings, memory)
+        return JSONObject().put("pills", pills).put("audio", chips?.optString("audio") ?: "").put("subs", chips?.optString("subs") ?: "").put("tracks", chips != null)
+    }
+
     /** Differences from the page's extras, one short line each. */
     fun diff(own: JSONObject, page: JSONObject): List<String> {
         val out = ArrayList<String>()
@@ -108,6 +153,7 @@ object ItemHub {
         if (tabsA != tabsB) out.add("tabs own=${tabsA.take(3)} page=${tabsB.take(3)}")
         val epA = text(own.optJSONArray("episodes"), "key", "img", "label", "watched", "progress", "spoiler"); val epB = text(page.optJSONArray("episodes"), "key", "img", "label", "watched", "progress", "spoiler")
         if (epA != epB) out.add("episodes own=${epA.size} page=${epB.size} first-diff own=${epA.zip(epB).firstOrNull { it.first != it.second }?.first?.takeLast(400)} page=${epA.zip(epB).firstOrNull { it.first != it.second }?.second?.takeLast(400)}")
+        out.addAll(ItemExtras.techDiff(own.optJSONObject("techSpec") ?: JSONObject(), page.optJSONObject("techSpec")))
         val rails = page.optJSONArray("rails") ?: JSONArray()
         val cast = (0 until rails.length()).mapNotNull { rails.optJSONObject(it) }.firstOrNull { it.optString("kind") == "cast" }
         val castA = text(own.optJSONArray("cast"), "key", "title", "sub", "img"); val castB = text(cast?.optJSONArray("cards"), "key", "title", "sub", "img")

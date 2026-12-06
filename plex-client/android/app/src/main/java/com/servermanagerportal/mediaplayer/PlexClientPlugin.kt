@@ -283,8 +283,10 @@ class PlexClientPlugin : Plugin() {
             .put("tabs", H.tabs(hub.optString("showKey"), seasons, hub.optString("activeKey"), t))
             .put("episodes", H.episodes((0 until rows.length()).mapNotNull { rows.optJSONObject(it) }, spoilers))
             .put("cast", H.cast(focus))
+            .put("techSpec", H.techSpec(focus, com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(ctx)).player(),
+                com.servermanagerportal.mediaplayer.data.PlayerMemory(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(ctx), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())))
         val d = H.diff(own, extras)
-        android.util.Log.i("HubShadow", if (d.isEmpty()) "same ${focus.optString("type")} '${focus.optString("title").take(30)}' chips=${own.optJSONArray("chips")?.length()} tabs=${own.optJSONArray("tabs")?.length()} eps=${own.optJSONArray("episodes")?.length()} cast=${own.optJSONArray("cast")?.length()}" else "DIFF '${focus.optString("title").take(30)}' ${d.take(8).joinToString("; ")}")
+        android.util.Log.i("HubShadow", if (d.isEmpty()) "same ${focus.optString("type")} '${focus.optString("title").take(30)}' chips=${own.optJSONArray("chips")?.length()} tabs=${own.optJSONArray("tabs")?.length()} eps=${own.optJSONArray("episodes")?.length()} cast=${own.optJSONArray("cast")?.length()} tech=${own.optJSONObject("techSpec")?.optJSONArray("pills")?.length()}/${own.optJSONObject("techSpec")?.optString("audio")}/${own.optJSONObject("techSpec")?.optString("subs")}" else "DIFF '${focus.optString("title").take(30)}' ${d.take(8).joinToString("; ")}")
     }
 
     private val ownBuilt = java.util.concurrent.ConcurrentHashMap<String, org.json.JSONObject>()
