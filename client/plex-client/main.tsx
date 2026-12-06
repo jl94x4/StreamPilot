@@ -30,11 +30,11 @@ import { installMediaDownloadsBridge } from './mediaDownloads';
 import { installNativeMediaPlayerBridge } from './nativePlayer';
 import { useTvRemote } from './useTvRemote';
 
-// Test aid: localStorage smpHideWeb='1' stops the WebView drawing anything (layout, focus and keys still run) so only the native screens show.
+// Test aid: localStorage smpHideWeb='1' stops the WebView drawing anything (layout, focus and keys still run; opacity not visibility, which would make the page unfocusable) so only the native screens show.
 try {
     if (localStorage.getItem('smpHideWeb') === '1') {
         const st = document.createElement('style');
-        st.textContent = 'html, body, #root { visibility: hidden !important; background: #000 !important; }';
+        st.textContent = 'html, body, #root { opacity: 0 !important; background: #000 !important; }';
         document.head.appendChild(st);
     }
 } catch { /* ignore */ }
