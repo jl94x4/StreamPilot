@@ -33,7 +33,7 @@ Legend: ✔ done and checked, ◐ partly (or done behind a flag / beta setting),
 - ◐ Hub cards, Watchlist and Playlists panels: Kotlin cards exist, ordering rules and some panels web.
 - ◐ Watch Together: phone lobby partly native, TV lobby and the sync client JS.
 - ◐ Phase 7: the player's session payload partly built natively (`PlayerSessionPayload`, `PlayerLauncher`), the page still builds it for real Play buttons.
-- ◐ Library: Browse grid and header native, A-Z letter rail, filter / options / manager sheets and Collections / Studios tab headers web.
+- ◐ Library: Browse grid, header, A-Z letter rail and filter sheet native (stages 4a/4b); library manager panel and Collections / Studios tab headers still web.
 - ◐ Settings: drawn by scanning the web page, not from the native store.
 
 ### Still to do (☐), in blocking order (full table in "Gap list to remove the WebView")
@@ -401,7 +401,7 @@ Written from this plan, the screen inventory and the Phase 5-7 tables, not re-au
 | Live TV (grid, channels, player controls) | native on both (TV 6 Dec) | ✔ |
 | Watch Together lobby | web on TV, phone lobby partly native | M |
 | Downloads | not a TV screen (the nav button is `!isTvShell`); phone native | none |
-| Library: A-Z jump, filter / options / manager sheets, Collections and Studios tab headers | partly native | M |
+| Library: manager panel (hearts / reorder), Collections and Studios tab headers (A-Z and filter sheet already native) | partly native | M |
 | Mini-player chip (music now playing) | web only | M |
 | Small dialogs (exit, still watching, resume, season watch, version, perf overlay, offline banner), What's New, screensaver chrome | exit / still watching / resume / season / version already native (`MediaPlayerDashboard` `nativeDialogs`, `useNativeDialog`); perf overlay, offline banner, What's New, screensaver chrome not checked | S |
 | Settings: Logs tab and drawing from the native store instead of scanning the page | scan-drawn | M |
