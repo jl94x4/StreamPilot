@@ -266,6 +266,8 @@ object NativeNavigator {
             act == "watchlist" -> write(context, "watchlist", "act~more:${top.key}")
             act == "watched:1" || act == "watched:0" -> setWatched(context, act.endsWith("1"))
             act.startsWith("open:") -> openTitle(context, act.removePrefix("open:"))
+            act == "refresh" -> refresh(context)
+            act == "season-watched" -> seasonWatched(context)
             else -> android.util.Log.i("NativeNav", "menu row '$act' is not native yet")
         }
     }
@@ -281,6 +283,43 @@ object NativeNavigator {
                 NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20") + "/rate", "POST", server, JSONObject().put("rating", rating), setOf("all"))
                 android.util.Log.i("NativeNav", "rated ${top.key} $rating")
             } catch (e: Exception) { android.util.Log.w("NativeNav", "rate failed: ${e.message}") } finally { busy = false }
+        }.start()
+    }
+
+    /** Refresh Metadata: Plex rescans the title, then the page is built again. */
+    private fun refresh(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                val key = top.key.removePrefix("person:")
+                NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20") + "/refresh", "POST", "", JSONObject().put("serverId", top.serverId ?: ""), setOf("all"))
+                android.util.Log.i("NativeNav", "refreshed $key")
+                Thread.sleep(2500)
+                open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "refresh failed: ${e.message}") } finally { busy = false }
+        }.start()
+    }
+
+    /** "Mark season watched" on an episode page: every episode of its season. */
+    private fun seasonWatched(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val season = top.extras?.optJSONObject("itemJson")?.optString("parentRatingKey").orEmpty()
+        if (season.isEmpty() || season == "null" || busy) return
+        busy = true
+        Thread {
+            try {
+                val routes = NativeItemExtras.routes(context)
+                val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+                val kids = routes.handle("/api/media-player/item/$season", "GET", q, JSONObject(), setOf("all"))?.optJSONArray("children") ?: return@Thread
+                for (i in 0 until kids.length()) {
+                    val k = com.servermanagerportal.mediaplayer.data.Js.str(kids.optJSONObject(i)?.opt("ratingKey"))
+                    if (k.isNotEmpty()) routes.handle("/api/media-player/scrobble/$k", "POST", q, JSONObject(), setOf("all"))
+                }
+                android.util.Log.i("NativeNav", "season $season watched (${kids.length()} episodes)")
+                open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "season watched failed: ${e.message}") } finally { busy = false }
         }.start()
     }
 
