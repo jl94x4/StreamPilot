@@ -13,8 +13,12 @@ import org.json.JSONObject
  */
 object ItemExtras {
     /** `directedBy` is the page's localised "Directed by {names}" template (`{names}` is replaced). */
-    fun derive(item: JSONObject, related: JSONArray, castTitle: String, directedBy: String, hubSummary: String? = null): JSONObject {
+    fun derive(item: JSONObject, related: JSONArray, castTitle: String, directedBy: String, hubSummary: String? = null, device: ItemImages.Device? = null): JSONObject {
         val out = JSONObject()
+        if (device != null) {
+            ItemImages.backdrop(Js.str(if (Js.truthy(item.opt("art"))) item.opt("art") else item.opt("thumb")), device)?.let { out.put("backdrop", it) }
+            ItemImages.logo(Js.str(item.opt("logo")))?.let { out.put("logo", it) }
+        }
         out.put("title", Js.str(item.opt("title")))
         out.put("tagline", Js.str(item.opt("tagline")))
         out.put("summary", hubSummary ?: Js.str(item.opt("summary")))
@@ -29,11 +33,11 @@ object ItemExtras {
             val cards = JSONArray()
             for (i in 0 until items.length()) {
                 val row = items.optJSONObject(i) ?: continue
-                cards.put(
-                    JSONObject().put("key", Js.str(row.opt("ratingKey"))).put("title", Js.str(row.opt("title")))
+                val card = JSONObject().put("key", Js.str(row.opt("ratingKey"))).put("title", Js.str(row.opt("title")))
                         .put("sub", if (Js.truthy(row.opt("year"))) Js.str(row.opt("year")) else "")
-                        .put("watched", row.opt("watched") == true),
-                )
+                        .put("watched", row.opt("watched") == true)
+                if (device != null) ItemImages.card(row)?.let { card.put("img", it) }
+                cards.put(card)
             }
             rails.put(JSONObject().put("title", Js.str(hub.opt("title"))).put("seasons", hub.optString("identifier") == "seasons").put("kind", "poster").put("cards", cards))
         }
@@ -42,10 +46,10 @@ object ItemExtras {
         val guests = Js.list(item.opt("guestStars")).map { Js.str(it.opt("name")).lowercase() }.toSet()
         val cast = JSONArray()
         Js.list(item.opt("cast")).filter { Js.str(it.opt("name")).lowercase() !in guests }.take(15).forEach { actor ->
-            cast.put(
-                JSONObject().put("key", Js.str(if (Js.truthy(actor.opt("id"))) actor.opt("id") else actor.opt("name")))
-                    .put("title", Js.str(actor.opt("name"))).put("sub", Js.str(actor.opt("role"))),
-            )
+            val c = JSONObject().put("key", Js.str(if (Js.truthy(actor.opt("id"))) actor.opt("id") else actor.opt("name")))
+                .put("title", Js.str(actor.opt("name"))).put("sub", Js.str(actor.opt("role")))
+            if (device != null) ItemImages.person(Js.str(actor.opt("thumb")))?.let { c.put("img", it) }
+            cast.put(c)
         }
         if (cast.length() > 0) rails.put(JSONObject().put("title", castTitle).put("kind", "cast").put("cards", cast))
         hubs.filter { it.optString("identifier") != "seasons" }.forEach { addHub(it) }
@@ -56,7 +60,8 @@ object ItemExtras {
     /** Every difference between this derivation and the page's extras, one short line each; empty when they agree. */
     fun diff(kotlin: JSONObject, page: JSONObject): List<String> {
         val out = ArrayList<String>()
-        for (f in listOf("title", "tagline", "summary", "castSub")) {
+        for (f in listOf("title", "tagline", "summary", "castSub", "backdrop", "logo")) {
+            if (!kotlin.has(f)) continue
             val a = kotlin.optString(f)
             val b = page.optString(f)
             if (a != b) out.add("$f kotlin='${a.take(60)}' page='${b.take(60)}'")
@@ -78,7 +83,7 @@ object ItemExtras {
             for (j in 0 until ca.length()) {
                 val x = ca.getJSONObject(j)
                 val y = cb.getJSONObject(j)
-                for (f in listOf("key", "title", "sub")) if (x.optString(f) != y.optString(f)) out.add("rail $i card $j $f kotlin='${x.optString(f)}' page='${y.optString(f)}'")
+                for (f in listOf("key", "title", "sub", "img")) if (x.has(f) && x.optString(f) != y.optString(f)) out.add("rail $i card $j $f kotlin='${x.optString(f)}' page='${y.optString(f)}'")
                 if (a.optString("kind") == "poster" && x.optBoolean("watched") != y.optBoolean("watched")) out.add("rail $i card $j watched")
             }
         }

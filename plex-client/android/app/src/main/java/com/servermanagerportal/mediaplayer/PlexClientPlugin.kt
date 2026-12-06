@@ -268,6 +268,7 @@ class PlexClientPlugin : Plugin() {
             val facts = extras.optJSONObject("itemShadow") ?: return
             val mine = com.servermanagerportal.mediaplayer.data.ItemExtras.derive(
                 facts.getJSONObject("item"), facts.optJSONArray("related") ?: org.json.JSONArray(), facts.optString("castTitle"), facts.optString("directedBy"),
+                device = facts.optJSONObject("device")?.let { com.servermanagerportal.mediaplayer.data.ItemImages.Device.fromJson(it) },
             )
             val d = com.servermanagerportal.mediaplayer.data.ItemExtras.diff(mine, extras).toMutableList()
             val ctx = this.context
