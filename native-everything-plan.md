@@ -400,10 +400,10 @@ Written from this plan, the screen inventory and the Phase 5-7 tables, not re-au
 | Playlist page | landscape cards native (Kotlin screen behind the flag); spoiler blur, panels web | S |
 | Live TV (grid, channels, player controls) | web on TV, phone native | L |
 | Watch Together lobby | web on TV, phone lobby partly native | M |
-| Downloads | web on TV, phone native | M |
+| Downloads | not a TV screen (the nav button is `!isTvShell`); phone native | none |
 | Library: A-Z jump, filter / options / manager sheets, Collections and Studios tab headers | partly native | M |
 | Mini-player chip (music now playing) | web only | M |
-| Small dialogs (exit, still watching, perf overlay, offline banner), What's New, screensaver chrome | mostly web on TV | M |
+| Small dialogs (exit, still watching, resume, season watch, version, perf overlay, offline banner), What's New, screensaver chrome | exit / still watching / resume / season / version already native (`MediaPlayerDashboard` `nativeDialogs`, `useNativeDialog`); perf overlay, offline banner, What's New, screensaver chrome not checked | S |
 | Settings: Logs tab and drawing from the native store instead of scanning the page | scan-drawn | M |
 
 **C. Phone leftovers**
@@ -804,3 +804,5 @@ Extras cards (`ext~<key>`) on a navigator page play that extra (checked on Shrek
 - **A3 part 3 (6 Dec):** `showFailPanel` / `hideFailPanel` plugin methods and `useNativeFailPanel` give web-driven screens the same native "couldn't load" panel (Retry focused first). Library (all tabs) uses it on the TV app when a load fails; Retry reruns that tab's load, Close goes back. Verified on the emulator that the panel shows and Enter on Retry reaches the page as `fail-retry`; a real Library failure was not triggered. The panel now also defaults to Retry in the navigator's version. Hub, Collection, Studio and Watchlist already had native empty/failed panels. Search has no failure state; Settings saves toast an error. Other web-driven screens (Playlists, History, Insights, Live TV, Downloads) can adopt the same hook.
 
 - **A3 part 4 (6 Dec):** `useNativeFailPanel` also wired into Playlists, Playlist, History and Live TV (TV app only; same Retry-first panel). Insights already drew its failed state natively. Type-check and emulator boot pass; no real failure triggered on these screens. Downloads has no network load. A3 is done for failed loads except the removal of the web fallback (Phase 8).
+
+- **TV leftovers audit (6 Dec):** Downloads is not a TV screen, and the small dialogs were already native, so the table above was out of date (fixed). The real TV leftovers are Live TV (guide grid, hero with backdrop lookup, On Now posters, action sheet: a new native view, L), the Watch Together lobby (needs a second participant to verify), the mini-player chip (drawn from `data-np-*` attributes; not checked) and the unchecked small overlays. Nothing built this step.
