@@ -278,6 +278,7 @@ object NativeNavigator {
             act == "subtitles" -> picker(context, "subtitles")
             act == "manage" -> manageMenu(context)
             act == "analyze" -> analyze(context)
+            act == "details" -> details(context)
             act == "season-watched" -> seasonWatched(context)
             else -> android.util.Log.i("NativeNav", "menu row '$act' is not native yet")
         }
@@ -285,6 +286,7 @@ object NativeNavigator {
 
     @Volatile private var pickerOpen = false
     @Volatile private var pickerKind = ""
+    @Volatile private var pickerOpenedAt = 0L
 
     private fun closePicker() {
         pickerOpen = false
@@ -318,6 +320,7 @@ object NativeNavigator {
                     .put("focus", buttons.optJSONObject(maxOf(0, (0 until buttons.length()).firstOrNull { buttons.getJSONObject(it).has("r") } ?: 0))?.optString("k").orEmpty())
                 pickerKind = kind
                 pickerOpen = true
+                pickerOpenedAt = System.currentTimeMillis()
                 NativeHomePlugin.instance?.showDialogJson(dialog.toString())
             } catch (e: Exception) { android.util.Log.w("NativeNav", "picker $kind failed: ${e.message}") }
         }.start()
@@ -325,6 +328,7 @@ object NativeNavigator {
 
     private fun pickerPick(context: Context, key: String) {
         if (!pickerOpen) return
+        if (System.currentTimeMillis() - pickerOpenedAt < 600) return // the Select key-up that opened it
         val k = key.removePrefix("pk~")
         closePicker()
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
@@ -371,6 +375,23 @@ object NativeNavigator {
         menuActs = acts
         menuOpen = true
         plugin.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
+    }
+
+    /** More details: the full description in a box (the web's dialog: title, tagline, summary, Close). */
+    private val NL = String(charArrayOf((10).toChar(), (10).toChar()))
+
+    private fun details(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val item = top.extras?.optJSONObject("itemJson")
+        val tagline = item?.optString("tagline")?.takeIf { it != "null" }.orEmpty().trim()
+        val summary = item?.optString("summary")?.takeIf { it != "null" }.orEmpty().trim().ifEmpty { strings.t("mediaPlayerPage.noDescription") }
+        val buttons = org.json.JSONArray().put(JSONObject().put("l", strings.t("common.close")).put("k", "pk~close"))
+        val dialog = JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("body", if (tagline.isNotEmpty()) tagline + NL + summary else summary)
+            .put("buttons", buttons).put("accent", top.extras?.optString("accent").orEmpty()).put("focus", "pk~close")
+        pickerOpen = true
+        pickerOpenedAt = System.currentTimeMillis()
+        NativeHomePlugin.instance?.showDialogJson(dialog.toString())
     }
 
     private fun analyze(context: Context) {
