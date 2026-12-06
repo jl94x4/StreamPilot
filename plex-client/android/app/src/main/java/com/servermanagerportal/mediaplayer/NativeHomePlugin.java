@@ -1485,6 +1485,52 @@ public class NativeHomePlugin extends Plugin {
         if (web != null) focusWebView(web);
     }
 
+    private void buildMenu(Activity activity) {
+        if (menu != null) return;
+        ensureView(activity);
+        if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+        menu = new NativeMenuView(activity, images, new NativeMenuView.Listener() {
+            @Override
+            public void onPick(int index, String sub) {
+                emit("menuPick", String.valueOf(index), sub);
+            }
+
+            @Override
+            public void onBack() {
+                emit("menuBack", "", "");
+            }
+
+            @Override
+            public void onActivity() {
+                emit("activity", "", "");
+            }
+        });
+        ViewGroup parent = activity.findViewById(android.R.id.content);
+        parent.addView(menu, new android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** The navigator's title menu: [json] shows it (the native copy of the web context sheet), null / empty hides it and gives the page the remote back. */
+    void showMenuJson(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                if (json == null || json.isEmpty()) {
+                    if (menu != null) {
+                        menu.hideMenu();
+                        if (pageView != null) pageView.requestFocusInside();
+                    }
+                    return;
+                }
+                buildMenu(activity);
+                menu.setData(json);
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:showMenuJson " + t.getClass().getSimpleName());
+            }
+        });
+    }
+
     /** {data: "<json>"}: the title context menu, drawn above the page. Called again when its rows change. */
     @PluginMethod
     public void setMenu(PluginCall call) {
@@ -1496,29 +1542,7 @@ public class NativeHomePlugin extends Plugin {
         }
         activity.runOnUiThread(() -> {
             try {
-                if (menu == null) {
-                    ensureView(activity);
-                    if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
-                    menu = new NativeMenuView(activity, images, new NativeMenuView.Listener() {
-                        @Override
-                        public void onPick(int index, String sub) {
-                            emit("menuPick", String.valueOf(index), sub);
-                        }
-
-                        @Override
-                        public void onBack() {
-                            emit("menuBack", "", "");
-                        }
-
-                        @Override
-                        public void onActivity() {
-                            emit("activity", "", "");
-                        }
-                    });
-                    ViewGroup parent = activity.findViewById(android.R.id.content);
-                    parent.addView(menu, new android.widget.FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                }
+                buildMenu(activity);
                 menu.setData(json);
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:1158" + " " + ignored.getClass().getSimpleName()); }
             call.resolve();

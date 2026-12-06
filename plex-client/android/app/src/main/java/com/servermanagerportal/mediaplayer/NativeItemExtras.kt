@@ -120,6 +120,7 @@ object NativeItemExtras {
         val mediaIndex = memory.readVersionChoice(item.optString("ratingKey"), type, null, versions) ?: 0
         val (audio, sub) = selectedTracks(item, mediaIndex, settings, memory)
         extras.put("techSpec", ItemExtras.techSpec(item, audio, sub))
+        extras.put("itemJson", item).put("hasAudio", audio != null)
         return extras
     }
 
