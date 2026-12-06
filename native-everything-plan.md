@@ -187,7 +187,7 @@ Native settings store with the same keys and defaults, watch memory, spoiler rul
 | History (the route is Insights in the app) | `MediaPlayerInsights` | see Insights; the grouped History grid (`MediaPlayerHistory`) is portal-web only | |
 | Downloads | `MediaPlayerDownloads` 0.5k | ✔ phone (5 Dec) | screen on the page container, behind the phone beta setting |
 | Insights | `MediaPlayerInsights` 0.7k | ✔ page container with touch, same setting (5 Dec); detail sheet stays web | native detail sheet, web Back button hidden under the page |
-| Live TV | 0.8k + `plan.md` | ✔ phone (5 Dec) | screen on the page container, behind the phone beta setting; TV still web |
+| Live TV | 0.8k + `plan.md` | ✔ phone (5 Dec) | screen on the page container, behind the phone beta setting; TV native since 6 Dec (`NativeLiveTvView`) |
 | Watch Together (lobby / invite) | web + `watchTogetherHost` | ◐ phone lobby (5 Dec): room / roster / setting-up on the page container; join-code typing still web | screen + client |
 | Tab bar / navigation | web menu | ✔ phone (5 Dec): top bar + menu panel native | native navigation |
 | What's New, onboarding, exit / still-watching dialogs | `ApkWhatsNew` 6.4k etc. | ◐ phone: What's New, onboarding and "Still watching?" native (5 Dec); exit prompt is TV-only and already native | native |
@@ -252,7 +252,7 @@ Phone / TV columns: **N** = native view (draws itself), **N+W** = native drawn b
 | History (the route shows Insights in the app; `MediaPlayerHistory`, date-grouped poster grids, only without a direct server) | `MediaPlayerInsights` / `MediaPlayerHistory` | W | W | web |
 | Downloads | `MediaPlayerDownloads` (service + plugin are native) | W | - (confirm) | native store, web screen |
 | Insights | `MediaPlayerInsights` | W | W | Portal API |
-| Live TV | `PlayerLiveTv` | W | W | web (`plan.md`) |
+| Live TV | `PlayerLiveTv` | W | N (6 Dec) | native on TV (`NativeLiveTvView`), page keeps data + actions |
 | Settings (8 tabs, Logs, Save / Discard) | `MediaPlayerSettings` | N+W (scan-drawn; Logs tab W) | N+W (`NativeSettingsBridge`) | web (`localStorage`) |
 | Watch Together lobby / invite | `WatchTogetherLobby`, `watchTogetherClient` | W | W | web + native host plugin |
 | Screensaver | `PlayerTvScreensaver` | - | N+W (`NativeScreensaverView`) | web |
@@ -398,7 +398,7 @@ Written from this plan, the screen inventory and the Phase 5-7 tables, not re-au
 | Person | page container exists (TV checked 5 Dec), data from the web | M |
 | Insights | native, lower sections matched; charts, favourites note, detail sheets unchecked | M |
 | Playlist page | landscape cards native (Kotlin screen behind the flag); spoiler blur, panels web | S |
-| Live TV (grid, channels, player controls) | web on TV, phone native | L |
+| Live TV (grid, channels, player controls) | native on both (TV 6 Dec) | ✔ |
 | Watch Together lobby | web on TV, phone lobby partly native | M |
 | Downloads | not a TV screen (the nav button is `!isTvShell`); phone native | none |
 | Library: A-Z jump, filter / options / manager sheets, Collections and Studios tab headers | partly native | M |
@@ -806,3 +806,5 @@ Extras cards (`ext~<key>`) on a navigator page play that extra (checked on Shrek
 - **A3 part 4 (6 Dec):** `useNativeFailPanel` also wired into Playlists, Playlist, History and Live TV (TV app only; same Retry-first panel). Insights already drew its failed state natively. Type-check and emulator boot pass; no real failure triggered on these screens. Downloads has no network load. A3 is done for failed loads except the removal of the web fallback (Phase 8).
 
 - **TV leftovers audit (6 Dec):** Downloads is not a TV screen, and the small dialogs were already native, so the table above was out of date (fixed). The real TV leftovers are Live TV (guide grid, hero with backdrop lookup, On Now posters, action sheet: a new native view, L), the Watch Together lobby (needs a second participant to verify), the mini-player chip (drawn from `data-np-*` attributes; not checked) and the unchecked small overlays. Nothing built this step.
+
+- **Native TV Live TV (6 Dec):** `NativeLiveTvView` draws the whole TV Live TV screen on a canvas in 1920 x 1080 design units (header and Guide / On Now tabs, hero with backdrop and poster, time ruler, channel column, programme cells, now line, On now / Up next posters). `PlayerLiveTv` sends one JSON document (`setLiveTv`) and gets keys back as `liveTvKey` (`lt-tab`, `lt-open`, `lt-watch`, `lt-focus`); the page still owns the data, the airing sheet (now the native dialog; the hidden web copy keeps Back working through `data-tv-resume-dialog`), Watch via `onPlay`, the wide-backdrop lookup (`setLiveTvArt` pushes it back) and the failed-load panel. Left at the sidebar goes through `edgeLeft`. Measured against the web page on the emulator (Guide and On Now, same data): text, boxes and positions within a few px; Guide up / down moves the hero, Enter opens the sheet, Back closes it and returns to the cell, On Now posters focus, scroll to Up next. Also fixed: JPEGs with a trailing block after the end marker (Tunarr posters) were rejected by `NativeHomeImages.complete`, so they never drew natively. Known small differences: ellipsis wording on some narrow cells, the radio icon on picture-less posters, sheet progress row has an empty label line. Not tried: Watch on a real channel (starts a tuner), a failed load on this screen, a real remote on the stick.

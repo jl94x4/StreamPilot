@@ -482,7 +482,12 @@ final class NativeHomeImages {
                 raf.readFully(tail);
                 for (int i = tail.length - 1; i >= 1; i--) {
                     if (tail[i] == 0) continue; // padding after the marker
-                    return (tail[i - 1] & 0xFF) == 0xFF && (tail[i] & 0xFF) == 0xD9;
+                    if ((tail[i - 1] & 0xFF) == 0xFF && (tail[i] & 0xFF) == 0xD9) return true;
+                    break;
+                }
+                // Some servers (Tunarr) append a small trailer after the end marker: the picture is whole when the marker sits just before it.
+                for (int i = tail.length - 1; i >= 1; i--) {
+                    if ((tail[i - 1] & 0xFF) == 0xFF && (tail[i] & 0xFF) == 0xD9) return true;
                 }
                 return false;
             }

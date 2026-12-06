@@ -13,7 +13,7 @@ const logNativeError = (what: string) => (err: unknown) => {
 };
 
 export type NativeHomeEvent = 'open' | 'longPress' | 'back' | 'edgeLeft' | 'focus' | 'activity' | 'holdEnd'
-    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'browseWindow' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack' | 'authPick' | 'manageKey' | 'bootAuthDone' | 'dialogPick' | 'screensaverPick';
+    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'browseWindow' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack' | 'authPick' | 'manageKey' | 'bootAuthDone' | 'dialogPick' | 'screensaverPick' | 'liveTvKey';
 /** rowId carries the key direction ('up' | 'down' | 'left') on railHandoff. */
 export type NativeHomeEventData = { rowId?: string; key?: string };
 
@@ -54,6 +54,10 @@ type CapNativeHome = {
     hideSettings: () => Promise<void>;
     setPage: (opts: { data: string; touch?: boolean; top?: number }) => Promise<void>;
     hidePage: () => Promise<void>;
+    setLiveTv: (opts: { data: string }) => Promise<void>;
+    setLiveTvArt: (opts: { a: number; url: string }) => Promise<void>;
+    focusLiveTv: () => Promise<void>;
+    hideLiveTv: () => Promise<void>;
     showFailPanel: (opts: { title: string; message: string; retry: string; close: string }) => Promise<void>;
     hideFailPanel: () => Promise<void>;
     showToast: (opts: { text: string; kind?: string }) => Promise<void>;
@@ -444,6 +448,20 @@ export const nativeFailPanelShow = (opts: { title: string; message: string; retr
 };
 export const nativeFailPanelHide = (): void => {
     void loadHolder().then(({ plugin }) => plugin?.hideFailPanel().catch(() => undefined));
+};
+
+/** The TV Live TV screen, drawn natively (NativeLiveTvView): the page sends one JSON document, keys come back as 'liveTvKey'. */
+export const nativeLiveTvSet = (data: string): void => {
+    void loadHolder().then(({ plugin }) => plugin?.setLiveTv({ data }).catch(logNativeError('livetv')));
+};
+export const nativeLiveTvArt = (a: number, url: string): void => {
+    void loadHolder().then(({ plugin }) => plugin?.setLiveTvArt({ a, url }).catch(() => undefined));
+};
+export const nativeLiveTvFocus = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.focusLiveTv().catch(() => undefined));
+};
+export const nativeLiveTvHide = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.hideLiveTv().catch(() => undefined));
 };
 
 export const nativePageHide = (): void => {

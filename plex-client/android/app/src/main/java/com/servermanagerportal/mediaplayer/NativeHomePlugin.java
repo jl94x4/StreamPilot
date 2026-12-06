@@ -1112,7 +1112,8 @@ public class NativeHomePlugin extends Plugin {
                     if (dialogView != null) {
                         boolean had = dialogView.hasFocusInside();
                         dialogView.clear();
-                        if (had && pageView != null) pageView.requestFocusInside();
+                        if (had && liveTv != null && liveTv.getVisibility() == View.VISIBLE) liveTv.requestFocusInside();
+                        else if (had && pageView != null) pageView.requestFocusInside();
                     }
                     return;
                 }
@@ -1163,7 +1164,9 @@ public class NativeHomePlugin extends Plugin {
             activity.runOnUiThread(() -> {
                 boolean had = dialogView.hasFocusInside();
                 dialogView.clear();
-                if (had) {
+                if (had && liveTv != null && liveTv.getVisibility() == View.VISIBLE) {
+                    liveTv.requestFocusInside();
+                } else if (had) {
                     WebView web = web();
                     if (web != null) focusWebView(web);
                 }
@@ -1434,6 +1437,91 @@ public class NativeHomePlugin extends Plugin {
             }
             call.resolve();
         });
+    }
+
+    private NativeLiveTvView liveTv;
+
+    private NativeLiveTvView ensureLiveTv(Activity activity) {
+        if (liveTv != null) return liveTv;
+        ensureView(activity);
+        if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+        liveTv = new NativeLiveTvView(activity, images, new NativeLiveTvView.Listener() {
+            @Override
+            public void onKey(String key) {
+                emit("liveTvKey", "", key);
+            }
+
+            @Override
+            public void onActivity() {
+                emit("activity", "", "");
+            }
+
+            @Override
+            public void onEdgeLeft() {
+                if (backCallback != null) backCallback.setEnabled(false);
+                focusWeb();
+                emit("edgeLeft", "", "");
+            }
+        });
+        ViewGroup parent = activity.findViewById(android.R.id.content);
+        parent.addView(liveTv, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (chromeView != null) chromeView.bringToFront();
+        return liveTv;
+    }
+
+    /** {data: "<json>"}: the TV Live TV screen (see NativeLiveTvView). Keys come back as liveTvKey events. */
+    @PluginMethod
+    public void setLiveTv(PluginCall call) {
+        final String json = call.getString("data", "");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                NativeLiveTvView v = ensureLiveTv(activity);
+                v.setData(new JSONObject(json));
+                if (!v.hasFocusInside() && (dialogView == null || !dialogView.hasFocusInside())) v.requestFocusInside();
+            } catch (Throwable err) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:setLiveTv", err);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setLiveTvArt(PluginCall call) {
+        final int a = call.getInt("a", -1);
+        final String url = call.getString("url", "");
+        final Activity activity = getActivity();
+        if (activity != null && liveTv != null) activity.runOnUiThread(() -> liveTv.setArt(a, url));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void focusLiveTv(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && liveTv != null) activity.runOnUiThread(() -> liveTv.requestFocusInside());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void hideLiveTv(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && liveTv != null) {
+            activity.runOnUiThread(() -> {
+                boolean had = liveTv.hasFocusInside();
+                liveTv.hideLiveTv();
+                if (had) {
+                    WebView web = web();
+                    if (web != null) focusWebView(web);
+                }
+                call.resolve();
+            });
+        } else {
+            call.resolve();
+        }
     }
 
     /** A full-screen "couldn't load" panel (title, message, Retry, Close) for the web-driven screens; keys come back as manageKey events ("fail-retry", "close"). */
