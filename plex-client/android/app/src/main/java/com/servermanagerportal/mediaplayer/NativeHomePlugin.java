@@ -1219,6 +1219,8 @@ public class NativeHomePlugin extends Plugin {
         ViewGroup parent = activity.findViewById(android.R.id.content);
         parent.addView(pageView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pageView.setSuppressed(detailSuppressed);
+        // the menu panel sits above a page that was added after it (the page's text and rails drew over the open menu)
+        if (chromeView != null) chromeView.bringToFront();
         return pageView;
     }
 
@@ -1281,6 +1283,7 @@ public class NativeHomePlugin extends Plugin {
         ViewGroup parent = activity.findViewById(android.R.id.content);
         parent.addView(detailsText, new android.widget.FrameLayout.LayoutParams(1, 1));
         detailsText.setSuppressed(detailSuppressed);
+        if (chromeView != null) chromeView.bringToFront();
         return detailsText;
     }
 
