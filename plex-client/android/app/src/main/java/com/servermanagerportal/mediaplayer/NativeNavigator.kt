@@ -16,7 +16,7 @@ import org.json.JSONObject
  * for now), Back goes to the page before, and the last Back hands the remote to the web page again. Buttons are not wired yet (ignored).
  */
 object NativeNavigator {
-    private class Entry(val key: String, val serverId: String?, val json: String, val backdrop: String)
+    private class Entry(val key: String, val serverId: String?, val json: String, val backdrop: String, val actions: JSONObject?)
 
     private val stack = ArrayList<Entry>()
     @Volatile private var busy = false
@@ -24,7 +24,7 @@ object NativeNavigator {
     val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
 
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
-    fun open(context: Context, key: String, serverId: String?): Boolean {
+    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null): Boolean {
         val extras = NativeItemExtras.build(context, key, serverId) ?: return false
         val prefs = CapacitorPrefs(context)
         val settings = NativeSettings(prefs).player()
@@ -36,10 +36,10 @@ object NativeNavigator {
             extras.put("actions", ItemActions.rows(parsed, key, strings)).put("actionGap", 4.5)
         }
         extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" })
-        extras.put("focusKey", "act~play:$key")
+        extras.put("focusKey", focus ?: "act~play:$key")
         val json = ItemPage().page(extras).toString()
         val plugin = NativeHomePlugin.instance ?: return false
-        synchronized(stack) { stack.add(Entry(key, serverId, json, extras.optString("backdrop"))) }
+        synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(Entry(key, serverId, json, extras.optString("backdrop"), input)) }
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
         plugin.showPageJson(json, false, 0, extras.optString("backdrop"))
         return true
@@ -80,12 +80,36 @@ object NativeNavigator {
         }.start()
     }
 
+    /** Watched / watchlist toggles through the Kotlin write routes (the same Plex calls the page made), then the page is built again from fresh loads. */
+    private fun write(context: Context, what: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                val routes = NativeItemExtras.routes(context)
+                val server = top.serverId?.let { "?server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+                val on = top.actions?.optBoolean(what) ?: false
+                val done = when (what) {
+                    "watched" -> routes.handle("/api/media-player/" + (if (on) "unscrobble" else "scrobble") + "/" + top.key, "POST", server.removePrefix("?"), JSONObject(), setOf("all"))
+                    else -> routes.handle("/api/media-player/watchlist", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: "").put("remove", on), setOf("all"))
+                }
+                android.util.Log.i("NativeNav", "$what ${if (on) "off" else "on"} for ${top.key}: ${done != null}")
+                open(context, top.key, top.serverId, replace = true, focus = "act~$what:${top.key}")
+            } catch (e: Exception) {
+                android.util.Log.w("NativeNav", "$what failed: ${e.message}")
+            } finally { busy = false }
+        }.start()
+    }
+
     private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
         if (!active) return false
         when (event) {
             "back" -> back()
             "railOpen" -> {
                 val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
+                if (k.startsWith("act~watched:")) { write(context, "watched"); return true }
+                if (k.startsWith("act~watchlist:")) { write(context, "watchlist"); return true }
                 val target = k.substringAfter("rel~", "")
                 if (target.isEmpty()) {
                     android.util.Log.i("NativeNav", "ignored press on '$key' (buttons, cast, tabs are not wired yet)")
