@@ -1376,6 +1376,18 @@ public class NativeHomePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void showBanner(PluginCall call) {
+        AppBanner.show(getActivity(), call.getString("title", ""), call.getString("sub", ""), call.getString("retrying", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void hideBanner(PluginCall call) {
+        AppBanner.hide(getActivity());
+        call.resolve();
+    }
+
+    @PluginMethod
     public void hideSettings(PluginCall call) {
         final Activity activity = getActivity();
         if (activity != null && settingsView != null) {

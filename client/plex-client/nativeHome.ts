@@ -54,6 +54,8 @@ type CapNativeHome = {
     hideSettings: () => Promise<void>;
     setPage: (opts: { data: string; touch?: boolean; top?: number }) => Promise<void>;
     hidePage: () => Promise<void>;
+    showBanner: (opts: { title: string; sub: string; retrying: string }) => Promise<void>;
+    hideBanner: () => Promise<void>;
     setLiveTv: (opts: { data: string }) => Promise<void>;
     setLiveTvArt: (opts: { a: number; url: string }) => Promise<void>;
     focusLiveTv: () => Promise<void>;
@@ -462,6 +464,13 @@ export const nativeLiveTvFocus = (): void => {
 };
 export const nativeLiveTvHide = (): void => {
     void loadHolder().then(({ plugin }) => plugin?.hideLiveTv().catch(() => undefined));
+};
+
+export const nativeBannerShow = (title: string, sub: string, retrying: string): void => {
+    void loadHolder().then(({ plugin }) => plugin?.showBanner({ title, sub, retrying }).catch(() => undefined));
+};
+export const nativeBannerHide = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.hideBanner().catch(() => undefined));
 };
 
 export const nativePageHide = (): void => {

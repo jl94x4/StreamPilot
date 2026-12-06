@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Loader2, RefreshCw, WifiOff } from 'lucide-react';
 import { useDiscoverI18n } from './host';
+import { isNativeHomeSupported, nativeBannerHide, nativeBannerShow } from '../plex-client/nativeHome';
 
 type Props = {
     /** Names of the servers that did not answer; empty when the connection itself is down. */
@@ -20,6 +21,16 @@ export const PlayerOfflineBanner: React.FC<Props> = ({ names, checking, tv, onRe
     const title = names.length
         ? t('mediaPlayerPage.offlineServers', { servers: names.join(', ') })
         : t('mediaPlayerPage.offlineNoConnection');
+    // TV app: the pill is drawn natively (AppBanner); the page keeps the logic.
+    const native = tv && isNativeHomeSupported();
+    const sub = t('mediaPlayerPage.offlineSaved');
+    const retrying = t('mediaPlayerPage.offlineRetrying');
+    useEffect(() => {
+        if (!native) return undefined;
+        nativeBannerShow(title, sub, retrying);
+        return () => nativeBannerHide();
+    }, [native, title, sub, retrying]);
+    if (native) return null;
     return (
         <div
             role="status"
