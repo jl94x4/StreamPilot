@@ -244,6 +244,20 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** Page model stage 4a shadow: derive the plain extras from the item facts the page used and log any field that differs from the page's own. */
+    private fun shadowItemExtras(extras: org.json.JSONObject) {
+        try {
+            val facts = extras.optJSONObject("itemShadow") ?: return
+            val mine = com.servermanagerportal.mediaplayer.data.ItemExtras.derive(
+                facts.getJSONObject("item"), facts.optJSONArray("related") ?: org.json.JSONArray(), facts.optString("castTitle"), facts.optString("directedBy"),
+            )
+            val d = com.servermanagerportal.mediaplayer.data.ItemExtras.diff(mine, extras)
+            android.util.Log.i("ItemShadow", if (d.isEmpty()) "same title='${mine.optString("title")}' rails=${mine.optJSONArray("rails")?.length()}" else "DIFF title='${mine.optString("title")}' ${d.take(8).joinToString("; ")}")
+        } catch (e: Exception) {
+            android.util.Log.w("ItemShadow", "failed: ${e.message}")
+        }
+    }
+
     /** Page model stage 3a shadow: Kotlin's play-request answers for Watch / Start over / Shuffle against what the page's handlers would pass to onPlay. Logs only. */
     private fun shadowPlay(extras: org.json.JSONObject) {
         try {
@@ -269,6 +283,7 @@ class PlexClientPlugin : Plugin() {
             val extras = org.json.JSONObject(call.getString("extras") ?: "{}")
             shadowActions(extras)
             shadowPlay(extras)
+            shadowItemExtras(extras)
             call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.ItemPage().page(extras).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "itemPage failed")

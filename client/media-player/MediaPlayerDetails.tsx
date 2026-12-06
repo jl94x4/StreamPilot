@@ -1403,7 +1403,15 @@ const DetailsNativePage: React.FC<{
             const sorted = measured.sort((a, b) => Number(a.left) - Number(b.left));
             const actions = sorted.map((m) => m);
             const gap = sorted.length > 1 ? Number(sorted[1].left) - Number(sorted[0].left) - Number(sorted[0].w) : 6;
-            return loadKotlinItemPage({ ...content, actionsInput: shadowActionsInput, playShadow: shadowPlayInput, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
+            // Page model stage 4a shadow: the facts the page derived its plain extras from, for Kotlin to derive and compare (movie / show pages).
+            const itemShadow = (item.type === 'movie' || item.type === 'show') && !heading ? {
+                item: { title: item.title || '', tagline: item.tagline || '', summary: item.summary || '', directors: item.directors || [], guestStars: (item.guestStars || []).map((g) => ({ name: g.name })), cast: item.cast || [] },
+                related: related.map((hub) => ({ identifier: hub.identifier || '', title: hub.title, items: hub.items.map((row) => ({ ratingKey: row.ratingKey, title: row.title || '', year: row.year, watched: row.watched === true })) })),
+                castTitle,
+                // the page's localised line with the names put back as {names}, so Kotlin re-picks the names itself
+                directedBy: (castSub || '').replace((item.directors || []).filter(Boolean).slice(0, 2).join(', '), '{names}'),
+            } : undefined;
+            return loadKotlinItemPage({ ...content, itemShadow, actionsInput: shadowActionsInput, playShadow: shadowPlayInput, hubGeo, mirror, castHeading: castHeadM, extrasHeading: extrasHeadM, actions, actionGap: Math.max(0, gap), focusKey, keep: setOnceRef.current === itemKey && !first && !opened });
         }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json);
