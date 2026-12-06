@@ -27,6 +27,7 @@ import {
     fetchMediaPlayerLibraryStudios,
     setMediaPlayerWatched,
 } from './api';
+import { useNativeFailPanel } from './useNativeFailPanel';
 import { loadKotlinLibraryPage,
     setKotlinLibraryState, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { discoveryLogoUrl } from '../discovery/discoveryLogoUtils';
@@ -1695,6 +1696,24 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             setPhoneMenu((prev) => ({ item, seq: (prev?.seq || 0) + 1 }));
         },
     });
+
+    // TV app: a failed load is a native full-screen panel (Retry / Close) instead of the web status panel under it.
+    const failPanelOn = useNativeFailPanel({
+        active: Boolean(active) && tvShell && !loading,
+        message: error,
+        title: t('mediaPlayerPage.loadError'),
+        retry: t('common.retry'),
+        close: t('common.back'),
+        onRetry: () => {
+            setError(null);
+            if (tab === 'collections') void loadCollections();
+            else if (tab === 'studios') void loadStudios();
+            else if (tab === 'home') void loadHome();
+            else void loadBrowse(0, false);
+        },
+        onBack,
+    });
+    void failPanelOn;
 
     if (tvShell && tab === 'home') {
         const homeBusy = loading && !tvRecommendedRows.length;

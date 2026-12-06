@@ -13,7 +13,7 @@ const logNativeError = (what: string) => (err: unknown) => {
 };
 
 export type NativeHomeEvent = 'open' | 'longPress' | 'back' | 'edgeLeft' | 'focus' | 'activity' | 'holdEnd'
-    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'browseWindow' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack' | 'authPick' | 'bootAuthDone' | 'dialogPick' | 'screensaverPick';
+    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'browseWindow' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack' | 'authPick' | 'manageKey' | 'bootAuthDone' | 'dialogPick' | 'screensaverPick';
 /** rowId carries the key direction ('up' | 'down' | 'left') on railHandoff. */
 export type NativeHomeEventData = { rowId?: string; key?: string };
 
@@ -54,6 +54,8 @@ type CapNativeHome = {
     hideSettings: () => Promise<void>;
     setPage: (opts: { data: string; touch?: boolean; top?: number }) => Promise<void>;
     hidePage: () => Promise<void>;
+    showFailPanel: (opts: { title: string; message: string; retry: string; close: string }) => Promise<void>;
+    hideFailPanel: () => Promise<void>;
     showToast: (opts: { text: string; kind?: string }) => Promise<void>;
     hideBootSplash: () => Promise<void>;
     setSearch: (opts: { data: string }) => Promise<void>;
@@ -434,6 +436,14 @@ export const nativeSettingsSet = (data: string): void => {
 /** `touch` + `top` (device px below the web header): the phone page, scrolled by finger instead of the D-pad. */
 export const nativePageSet = (data: string, phone?: { touch: boolean; top: number }): void => {
     void loadHolder().then(({ plugin }) => plugin?.setPage(phone ? { data, touch: phone.touch, top: phone.top } : { data }).catch(logNativeError('page')));
+};
+
+/** A full-screen failed-load panel (Retry / Close) drawn natively; keys come back as 'manageKey'. */
+export const nativeFailPanelShow = (opts: { title: string; message: string; retry: string; close: string }): void => {
+    void loadHolder().then(({ plugin }) => plugin?.showFailPanel(opts).catch(() => undefined));
+};
+export const nativeFailPanelHide = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.hideFailPanel().catch(() => undefined));
 };
 
 export const nativePageHide = (): void => {

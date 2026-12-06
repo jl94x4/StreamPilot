@@ -1,5 +1,7 @@
 package com.servermanagerportal.mediaplayer;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.app.Activity;
 import android.graphics.Color;
 import android.view.View;
@@ -1432,6 +1434,32 @@ public class NativeHomePlugin extends Plugin {
             }
             call.resolve();
         });
+    }
+
+    /** A full-screen "couldn't load" panel (title, message, Retry, Close) for the web-driven screens; keys come back as manageKey events ("fail-retry", "close"). */
+    @PluginMethod
+    public void showFailPanel(PluginCall call) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("eyebrow", call.getString("eyebrow", "Plex"));
+            o.put("focus", "fail-retry");
+            o.put("title", call.getString("title", ""));
+            o.put("body", new JSONObject().put("t", "msg").put("text", call.getString("message", "")));
+            JSONArray bs = new JSONArray();
+            bs.put(new JSONObject().put("l", call.getString("retry", "Retry")).put("k", "fail-retry").put("p", true));
+            bs.put(new JSONObject().put("l", call.getString("close", "Close")).put("k", "close"));
+            o.put("bar", new JSONObject().put("buttons", bs));
+            showManageJson(o.toString());
+        } catch (Exception ignored) {
+            /* no panel */
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void hideFailPanel(PluginCall call) {
+        showManageJson(null);
+        call.resolve();
     }
 
     @PluginMethod

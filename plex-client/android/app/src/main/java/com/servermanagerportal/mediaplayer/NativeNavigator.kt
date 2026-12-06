@@ -50,6 +50,7 @@ object NativeNavigator {
         }
         val json = JSONObject()
             .put("eyebrow", "Plex")
+            .put("focus", "fail-retry")
             .put("title", "Couldn't load this")
             .put("body", JSONObject().put("t", "msg").put("text", "Check your connection and that your Plex server is on, then try again."))
             .put("bar", JSONObject().put("buttons", org.json.JSONArray()
