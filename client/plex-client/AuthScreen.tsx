@@ -3,6 +3,8 @@ import { ArrowLeft, Film, History, Loader2, Lock, Play, Zap } from 'lucide-react
 import { apiFetch } from '../shared/api';
 import { PlexHomeSwitchModal } from '../shared/PlexHomeSwitchModal';
 import { nativeAuthSupported, useNativeAuth } from './useNativeAuth';
+import { nativeBootAuthStart, nativeBootAuthStop, onNativeHomeEvent } from './nativeHome';
+import { applyNativeAuthWrites } from './plexDirect';
 import {
     clearPlexClientPortal,
     getPlexClientAppVersion,
@@ -128,6 +130,24 @@ export const PlexClientAuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
     const [homeSwitchError, setHomeSwitchError] = useState('');
     const pollRef = useRef<number | null>(null);
     const isTv = isAndroidTvUi();
+    // On the TV app the whole sign-in (code, waiting, profile pick) runs in Kotlin; the page only stores what it reports.
+    // null = not decided yet, false = this app has no Kotlin flow (the code below runs it).
+    const [kotlinFlow, setKotlinFlow] = useState<boolean | null>(isTv && nativeAuthSupported() ? null : false);
+    useEffect(() => {
+        if (kotlinFlow === false) return undefined;
+        let cancelled = false;
+        const off = onNativeHomeEvent('bootAuthDone', (data) => {
+            let writes: Record<string, string | null> = {};
+            try { writes = JSON.parse(String(data?.key || '{}')); } catch { /* none */ }
+            applyNativeAuthWrites(writes);
+            const token = String((writes as Record<string, string | null>)['plexClient.sessionToken'] || '');
+            if (token) writeStoredSessionToken(token);
+            onAuthenticated();
+        });
+        void nativeBootAuthStart().then((ok) => { if (!cancelled) setKotlinFlow(ok); });
+        return () => { cancelled = true; off(); nativeBootAuthStop(); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const stopPoll = useCallback(() => {
         if (pollRef.current != null) {
@@ -325,7 +345,7 @@ export const PlexClientAuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
             : 'Sign in with your Plex account. This device talks to your Plex server directly.';
 
     useNativeAuth(
-        nativeAuthSupported()
+        nativeAuthSupported() && kotlinFlow === false
             ? (stage === 'home'
                 ? {
                     stage: 'profiles',

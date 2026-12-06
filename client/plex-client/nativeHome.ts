@@ -13,7 +13,7 @@ const logNativeError = (what: string) => (err: unknown) => {
 };
 
 export type NativeHomeEvent = 'open' | 'longPress' | 'back' | 'edgeLeft' | 'focus' | 'activity' | 'holdEnd'
-    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'browseWindow' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack' | 'authPick' | 'dialogPick' | 'screensaverPick';
+    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'browseWindow' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack' | 'authPick' | 'bootAuthDone' | 'dialogPick' | 'screensaverPick';
 /** rowId carries the key direction ('up' | 'down' | 'left') on railHandoff. */
 export type NativeHomeEventData = { rowId?: string; key?: string };
 
@@ -497,6 +497,22 @@ export const nativeDialogHide = (): void => {
 /** The sign-in / profile picker, drawn natively over the page (TV). */
 export const nativeAuthSet = (data: string): void => {
     void loadHolder().then(({ plugin }) => plugin?.setAuth({ data }).catch(() => undefined));
+};
+
+/** Runs the TV sign-in flow in Kotlin; resolves true when it started (false on an app without it). */
+export const nativeBootAuthStart = async (): Promise<boolean> => {
+    try {
+        const { plugin } = await loadHolder();
+        if (!plugin || typeof (plugin as { bootAuthStart?: unknown }).bootAuthStart !== 'function') return false;
+        await (plugin as unknown as { bootAuthStart: () => Promise<void> }).bootAuthStart();
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const nativeBootAuthStop = (): void => {
+    void loadHolder().then(({ plugin }) => (plugin as unknown as { bootAuthStop?: () => Promise<void> } | undefined)?.bootAuthStop?.().catch(() => undefined));
 };
 
 export const nativeAuthHide = (): void => {

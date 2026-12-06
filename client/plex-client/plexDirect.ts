@@ -3110,7 +3110,7 @@ const switchHomeProfile = async (userId: string, pin?: string) => {
 };
 
 /** Store the key changes a Kotlin sign-in call reported, the way the JS writers do (local copy first, then the native mirror). */
-const applyNativeAuthWrites = (writes: Record<string, string | null>, { resetDiscovery = true } = {}) => {
+export const applyNativeAuthWrites = (writes: Record<string, string | null>, { resetDiscovery = true } = {}) => {
     if (resetDiscovery) {
         resetServerDiscovery();
         homeUsersCache = null;

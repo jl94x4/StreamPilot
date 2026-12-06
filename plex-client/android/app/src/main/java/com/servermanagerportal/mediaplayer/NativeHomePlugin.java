@@ -1247,6 +1247,43 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    /** The Kotlin-driven sign-in screen: [json] shows / updates it, null hides it. */
+    void showAuthJson(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                if (json == null) {
+                    if (authView != null) authView.clear();
+                    return;
+                }
+                if (authView == null) {
+                    authView = new NativeAuthView(activity, key -> emit("authPick", "", key));
+                    ViewGroup parent = activity.findViewById(android.R.id.content);
+                    parent.addView(authView, new android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                authView.setData(new org.json.JSONObject(json));
+                authView.bringToFront();
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:showAuthJson " + t.getClass().getSimpleName());
+            }
+        });
+    }
+
+    /** Starts the Kotlin sign-in flow; the page hears `bootAuthDone` (key = the stored key changes as JSON) when it finishes. */
+    @PluginMethod
+    public void bootAuthStart(PluginCall call) {
+        NativeBootAuth.INSTANCE.start(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void bootAuthStop(PluginCall call) {
+        NativeBootAuth.INSTANCE.stop();
+        call.resolve();
+    }
+
     @PluginMethod
     public void hideAuth(PluginCall call) {
         final Activity activity = getActivity();
