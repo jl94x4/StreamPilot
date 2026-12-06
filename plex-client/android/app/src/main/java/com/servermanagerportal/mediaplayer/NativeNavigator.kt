@@ -1,0 +1,86 @@
+package com.servermanagerportal.mediaplayer
+
+import android.content.Context
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.ItemActions
+import com.servermanagerportal.mediaplayer.data.ItemPage
+import com.servermanagerportal.mediaplayer.data.NativeSettings
+import com.servermanagerportal.mediaplayer.data.NativeUserData
+import com.servermanagerportal.mediaplayer.data.Strings
+import org.json.JSONObject
+
+/**
+ * Page-model stage 5, first form: opens a movie / show page with no page involved (extras from [NativeItemExtras], the action row from
+ * `ItemActions`, drawn by the shared native page container through [NativeHomePlugin.showPageJson]) and keeps a back stack of the
+ * pages it opened. While a page of its own is up it takes the native page's events: opening a card opens that title (movie / show only
+ * for now), Back goes to the page before, and the last Back hands the remote to the web page again. Buttons are not wired yet (ignored).
+ */
+object NativeNavigator {
+    private class Entry(val key: String, val serverId: String?, val json: String, val backdrop: String)
+
+    private val stack = ArrayList<Entry>()
+    @Volatile private var busy = false
+
+    val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
+
+    /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
+    fun open(context: Context, key: String, serverId: String?): Boolean {
+        val extras = NativeItemExtras.build(context, key, serverId) ?: return false
+        val prefs = CapacitorPrefs(context)
+        val settings = NativeSettings(prefs).player()
+        val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+        val strings = Strings.forLocale(context, locale)
+        val input = extras.optJSONObject("actionsInput")
+        if (input != null) {
+            val parsed = ItemActions.fromJson(input)
+            extras.put("actions", ItemActions.rows(parsed, key, strings)).put("actionGap", 4.5)
+        }
+        extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" })
+        extras.put("focusKey", "act~play:$key")
+        val json = ItemPage().page(extras).toString()
+        val plugin = NativeHomePlugin.instance ?: return false
+        synchronized(stack) { stack.add(Entry(key, serverId, json, extras.optString("backdrop"))) }
+        NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
+        plugin.showPageJson(json, false, 0, extras.optString("backdrop"))
+        return true
+    }
+
+    private fun back() {
+        val top: Entry?
+        synchronized(stack) {
+            if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
+            top = stack.lastOrNull()
+        }
+        val plugin = NativeHomePlugin.instance ?: return
+        if (top != null) plugin.showPageJson(top.json, false, 0, top.backdrop)
+        else {
+            NativeHomePlugin.interceptor = null
+            plugin.hidePageNative()
+        }
+    }
+
+    private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
+        if (!active) return false
+        when (event) {
+            "back" -> back()
+            "railOpen" -> {
+                val target = key.substringAfter("rel~", "")
+                if (target.isEmpty()) {
+                    android.util.Log.i("NativeNav", "ignored press on '$key' (buttons, cast, tabs are not wired yet)")
+                    return true
+                }
+                if (busy) return true
+                busy = true
+                Thread {
+                    try {
+                        if (!open(context, target, stack.lastOrNull()?.serverId)) android.util.Log.i("NativeNav", "cannot open $target natively yet (not a movie / show)")
+                    } catch (e: Exception) {
+                        android.util.Log.w("NativeNav", "open $target failed: ${e.message}")
+                    } finally { busy = false }
+                }.start()
+            }
+            else -> Unit
+        }
+        return true
+    }
+}

@@ -371,6 +371,22 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** Debug entry for native navigation (stage 5): {ratingKey, serverId?} shows that movie / show page with no web page involved. */
+    @PluginMethod
+    fun navOpen(call: PluginCall) {
+        val key = call.getString("ratingKey", "") ?: ""
+        val server = call.getString("serverId")?.ifEmpty { null }
+        val ctx = context
+        Thread {
+            try {
+                val shown = NativeNavigator.open(ctx, key, server)
+                call.resolve(JSObject().put("shown", shown))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "navOpen failed")
+            }
+        }.start()
+    }
+
     /** {extras} -> {json}: the TV movie page (backdrop, identity, meta, buttons, rails) for the shared native page container. */
     @PluginMethod
     fun itemPage(call: PluginCall) {

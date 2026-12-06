@@ -28,6 +28,90 @@ public class NativeHomePlugin extends Plugin {
 
     private static final int WEB_BG = 0xFF07080C;
 
+    /** The live plugin, so Kotlin can drive the native views without a JS call (see NativeNavigator). */
+    static volatile NativeHomePlugin instance;
+
+    /** Native navigation: sees every event before it goes to JS; true = handled, nothing is emitted. */
+    interface Interceptor {
+        boolean handle(String event, String rowId, String key);
+    }
+
+    static volatile Interceptor interceptor;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    /** `setPage` without a PluginCall: a page of the shared native page container, shown now. */
+    void showPageJson(final String json, final boolean touch, final int top) {
+        showPageJson(json, touch, top, "");
+    }
+
+    /** With [backdrop], the picture is drawn behind the page by the native details surface (as the web page asks for with enterDetails). */
+    void showPageJson(final String json, final boolean touch, final int top, final String backdrop) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                NativePageView v = ensurePage(activity);
+                ensureView(activity);
+                // the page covers the screen: Home's native layers (rows, billboard copy) go
+                if (rail != null) rail.clear();
+                for (NativeDetailRail r : detailRails.values()) r.clear();
+                if (detailsText != null) detailsText.clear();
+                if (detailActions != null) detailActions.clear();
+                if (seasonTabs != null) seasonTabs.clear();
+                if (view != null) {
+                    view.clearBillboard();
+                    view.leaveDetails();
+                    view.leaveBrowse();
+                    view.setVisibility(View.GONE);
+                }
+                setWebTransparent(false);
+                if (backdrop != null && !backdrop.isEmpty() && view != null) {
+                    view.animate().cancel();
+                    view.setAlpha(1f);
+                    view.setVisibility(View.VISIBLE);
+                    view.enterDetails(backdrop, "", true, false);
+                    setWebTransparent(true);
+                }
+                // Back goes to the navigator while its page is up
+                if (backCallback != null) backCallback.setEnabled(true);
+                v.setTouch(touch);
+                android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+                if (lp instanceof android.widget.FrameLayout.LayoutParams && ((android.widget.FrameLayout.LayoutParams) lp).topMargin != top) {
+                    ((android.widget.FrameLayout.LayoutParams) lp).topMargin = top;
+                    v.setLayoutParams(lp);
+                }
+                v.setData(new org.json.JSONObject(json));
+                if (!touch && !v.hasFocusInside()) v.requestFocusInside();
+            } catch (Throwable err) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:showPageJson", err);
+            }
+        });
+    }
+
+    /** `hidePage` without a PluginCall; the remote goes back to the web page. */
+    void hidePageNative() {
+        final Activity activity = getActivity();
+        if (activity == null || pageView == null) return;
+        activity.runOnUiThread(() -> {
+            boolean had = pageView.hasFocusInside();
+            pageView.clear();
+            if (backCallback != null) backCallback.setEnabled(false);
+            if (view != null) {
+                view.leaveDetails();
+                view.setVisibility(View.GONE);
+            }
+            setWebTransparent(false);
+            if (had) {
+                WebView web = web();
+                if (web != null) focusWebView(web);
+            }
+        });
+    }
+
     private NativeHomeView view;
     private OnBackPressedCallback backCallback;
     private NativeHomeImages images;
@@ -1739,6 +1823,8 @@ public class NativeHomePlugin extends Plugin {
     }
 
     private void emit(String event, String rowId, String key) {
+        Interceptor hook = interceptor;
+        if (hook != null && hook.handle(event, rowId, key)) return;
         JSObject data = new JSObject();
         data.put("rowId", rowId);
         data.put("key", key);
