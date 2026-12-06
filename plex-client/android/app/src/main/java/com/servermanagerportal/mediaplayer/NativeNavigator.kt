@@ -283,6 +283,7 @@ object NativeNavigator {
                 if (k.startsWith("rail~") && stack.lastOrNull()?.person == true) { openTitle(context, k.removePrefix("rail~")); return true }
                 if (k == "person-bio-more") { bio(context); return true }
                 if (k.startsWith("act~shuffle:")) { shuffle(context, k.substringAfter("act~shuffle:")); return true }
+                if (k.startsWith("ext~")) { play(context, k.removePrefix("ext~")); return true }
                 if (k.startsWith("ep~")) { play(context, k.removePrefix("ep~")); return true }
                 if (k.startsWith("tab~")) { tab(context, k.removePrefix("tab~")); return true }
                 if (k.startsWith("act~watched:")) { write(context, "watched"); return true }
