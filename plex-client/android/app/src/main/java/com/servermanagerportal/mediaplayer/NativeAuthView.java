@@ -154,7 +154,214 @@ final class NativeAuthView extends FrameLayout {
         String stage = data.optString("stage", "text");
         if (pinUser != null) renderPin();
         else if ("profiles".equals(stage)) renderProfiles();
+        else if ("setup".equals(stage)) renderSetup();
         else renderText();
+    }
+
+    /** First-run "Make Home yours": the intro on the left, server chips and library hearts on the right. */
+    private void renderSetup() {
+        column.setGravity(Gravity.CENTER_VERTICAL);
+        column.setPadding(dp(80), dp(30), dp(80), dp(30));
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
+        LinearLayout left = new LinearLayout(getContext());
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.setGravity(Gravity.CENTER_VERTICAL);
+        left.setClipChildren(false);
+        ImageView mark = new ImageView(getContext());
+        mark.setScaleType(ImageView.ScaleType.FIT_START);
+        try (InputStream in = getContext().getAssets().open("public/logo.png")) {
+            Bitmap b = BitmapFactory.decodeStream(in);
+            if (b != null) mark.setImageBitmap(b);
+        } catch (Throwable ignored) {
+            /* no logo */
+        }
+        left.addView(mark, lp(dp(240), dp(52), 0));
+        String eyebrow = data.optString("eyebrow", "");
+        if (!eyebrow.isEmpty()) left.addView(eyebrowPill(eyebrow), lp(-2, -2, 28));
+        TextView h = px(data.optString("title"), 52, Color.WHITE, 900);
+        h.setLetterSpacing(-0.02f);
+        left.addView(h, lp(-2, -2, 18));
+        TextView a = gradientLine(data.optString("titleAccent"), 52);
+        a.setLetterSpacing(-0.02f);
+        left.addView(a, lp(-2, -2, 2));
+        TextView sub = px(data.optString("subtitle"), 18, Color.rgb(161, 161, 170), 400);
+        sub.setLineSpacing(0, 1.3f);
+        sub.setMaxWidth(dp(420));
+        left.addView(sub, lp(-2, -2, 16));
+        String count = data.optString("count", "");
+        if (!count.isEmpty()) left.addView(px("\u2665  " + count, 17, Color.WHITE, 700), lp(-2, -2, 18));
+        JSONArray buttons = data.optJSONArray("buttons");
+        if (buttons != null) {
+            for (int i = 0; i < buttons.length(); i++) {
+                JSONObject b = buttons.optJSONObject(i);
+                if (b == null) continue;
+                View v = b.optBoolean("p", false) ? primaryButton(b.optString("l"), b.optString("k"))
+                    : button(b.optString("l"), b.optString("k"), false, 200);
+                left.addView(v, lp(-2, dp(i == 0 ? 60 : 50), i == 0 ? 24 : 12));
+            }
+        }
+        String note = data.optString("note", "");
+        if (!note.isEmpty()) left.addView(px(note, 14, Color.rgb(113, 113, 122), 400), lp(-2, -2, 16));
+        row.addView(left, new LinearLayout.LayoutParams(dp(440), ViewGroup.LayoutParams.MATCH_PARENT));
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(getContext());
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+        LinearLayout right = new LinearLayout(getContext());
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setClipChildren(false);
+        right.setPadding(dp(30), dp(26), dp(30), dp(26));
+        right.setBackground(roundRect(Color.argb(205, 12, 14, 20), 30, 1, Color.argb(22, 255, 255, 255)));
+        if (data.optBoolean("loading")) {
+            right.addView(px(data.optString("loadingLabel", "Loading"), 18, Color.rgb(161, 161, 170), 400), lp(-2, -2, 40));
+        } else {
+            JSONArray servers = data.optJSONArray("servers");
+            if (servers != null && servers.length() > 1) {
+                right.addView(label(data.optString("serversLabel")), lp(-2, -2, 0));
+                LinearLayout chips = new LinearLayout(getContext());
+                chips.setOrientation(LinearLayout.HORIZONTAL);
+                chips.setClipChildren(false);
+                for (int i = 0; i < servers.length(); i++) {
+                    JSONObject sv = servers.optJSONObject(i);
+                    if (sv == null) continue;
+                    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, dp(48));
+                    if (i > 0) cp.leftMargin = dp(10);
+                    chips.addView(setupChip(sv), cp);
+                }
+                right.addView(chips, lp(-2, -2, 10));
+            }
+            right.addView(label(data.optString("libsLabel")), lp(-2, -2, servers != null && servers.length() > 1 ? 26 : 0));
+            JSONArray libs = data.optJSONArray("libs");
+            if (libs == null || libs.length() == 0) {
+                right.addView(px(data.optString("empty"), 16, Color.rgb(161, 161, 170), 400), lp(-2, -2, 10));
+            } else {
+                for (int i = 0; i < libs.length(); i += 2) {
+                    LinearLayout line = new LinearLayout(getContext());
+                    line.setOrientation(LinearLayout.HORIZONTAL);
+                    line.setClipChildren(false);
+                    for (int j = 0; j < 2; j++) {
+                        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(84), 1f);
+                        if (j > 0) cp.leftMargin = dp(12);
+                        JSONObject lib = i + j < libs.length() ? libs.optJSONObject(i + j) : null;
+                        if (lib == null) line.addView(new View(getContext()), cp);
+                        else line.addView(setupCard(lib, i + j), cp);
+                    }
+                    right.addView(line, lp(-1, -2, 12));
+                }
+            }
+        }
+        FrameLayout pad = new FrameLayout(getContext());
+        pad.setPadding(dp(8), dp(10), dp(8), dp(10));
+        pad.addView(right, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        scroll.addView(pad, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(scroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** A heart drawn as a path, so it takes the accent colour (the heart character comes out as a red emoji). */
+    private static final class HeartView extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path path = new android.graphics.Path();
+        private final boolean filled;
+
+        HeartView(Context c, boolean filled, int color) {
+            super(c);
+            this.filled = filled;
+            paint.setColor(color);
+            paint.setStyle(filled ? android.graphics.Paint.Style.FILL : android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(2.2f * c.getResources().getDisplayMetrics().density);
+            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas cv) {
+            float w = getWidth();
+            float h = getHeight();
+            float s = Math.min(w, h) * 0.5f;
+            float cx = w / 2f;
+            float cy = h / 2f + s * 0.08f;
+            path.reset();
+            path.moveTo(cx, cy + s * 0.9f);
+            path.cubicTo(cx - s * 1.5f, cy - s * 0.1f, cx - s * 0.9f, cy - s * 1.1f, cx, cy - s * 0.35f);
+            path.cubicTo(cx + s * 0.9f, cy - s * 1.1f, cx + s * 1.5f, cy - s * 0.1f, cx, cy + s * 0.9f);
+            path.close();
+            cv.drawPath(path, paint);
+        }
+    }
+
+    private TextView label(String s) {
+        TextView t = px(s.toUpperCase(), 12, Color.rgb(113, 113, 122), 800);
+        t.setLetterSpacing(0.16f);
+        return t;
+    }
+
+    private int tint(int a) {
+        return Color.argb(a, Color.red(accent), Color.green(accent), Color.blue(accent));
+    }
+
+    private View setupChip(JSONObject sv) {
+        final String key = "fr-server~" + sv.optString("id");
+        final boolean on = sv.optBoolean("enabled");
+        TextView t = px((on ? "\u2713  " : "") + sv.optString("name"), 16, Color.WHITE, 700);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(dp(18), 0, dp(18), 0);
+        t.setTag(key);
+        t.setFocusable(true);
+        t.setClickable(true);
+        t.setBackground(roundRect(on ? tint(51) : Color.argb(15, 255, 255, 255), 24, 1, on ? accent : Color.argb(38, 255, 255, 255)));
+        t.setOnFocusChangeListener((v, has) -> {
+            if (has) focusKey = key;
+            t.setBackground(roundRect(on ? tint(51) : Color.argb(15, 255, 255, 255), 24, has ? 3 : 1, has ? Color.WHITE : (on ? accent : Color.argb(38, 255, 255, 255))));
+        });
+        t.setOnClickListener(v -> pick.onPick(key));
+        return t;
+    }
+
+    private View setupCard(JSONObject lib, int index) {
+        final String key = "fr-lib~" + index;
+        final boolean on = lib.optBoolean("shown");
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(16), 0, dp(16), 0);
+        card.setTag(key);
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setBackground(roundRect(on ? tint(26) : Color.argb(13, 255, 255, 255), 16, 1, on ? accent : Color.argb(26, 255, 255, 255)));
+        String type = lib.optString("type");
+        int c1 = "movie".equals(type) ? Color.rgb(251, 191, 36) : "show".equals(type) ? Color.rgb(129, 140, 248) : Color.rgb(244, 114, 182);
+        int c2 = "movie".equals(type) ? Color.rgb(234, 128, 12) : "show".equals(type) ? Color.rgb(139, 92, 246) : Color.rgb(225, 29, 100);
+        TextView tile = px("movie".equals(type) ? "▦" : "show".equals(type) ? "▭" : "♫", 26, Color.WHITE, 700);
+        tile.setGravity(Gravity.CENTER);
+        GradientDrawable tg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {c1, c2});
+        tg.setCornerRadius(dp(14));
+        tile.setBackground(tg);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(54), dp(54));
+        tp.rightMargin = dp(16);
+        card.addView(tile, tp);
+        LinearLayout names = new LinearLayout(getContext());
+        names.setOrientation(LinearLayout.VERTICAL);
+        TextView title = px(lib.optString("title"), 18, Color.WHITE, 700);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        names.addView(title, lp(-2, -2, 0));
+        TextView sub = px(lib.optString("sub"), 13, Color.rgb(161, 161, 170), 400);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        names.addView(sub, lp(-2, -2, 3));
+        card.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView heart = px(on ? "\u2665" : "\u2661", 28, on ? accent : Color.rgb(113, 113, 122), 700);
+        card.addView(heart, new LinearLayout.LayoutParams(-2, -2));
+        card.setOnFocusChangeListener((v, has) -> {
+            if (has) focusKey = key;
+            card.setBackground(roundRect(on ? tint(26) : Color.argb(13, 255, 255, 255), 16, has ? 3 : 1, has ? Color.WHITE : (on ? accent : Color.argb(26, 255, 255, 255))));
+        });
+        card.setOnClickListener(v -> pick.onPick(key));
+        return card;
     }
 
     private TextView text(String s, float sp, int color, boolean bold) {

@@ -4,7 +4,7 @@ import { isNativeHomeSupported, nativeAuthHide, nativeAuthSet, onNativeHomeEvent
 export type NativeAuthButton = { k: string; l: string; p?: boolean };
 export type NativeAuthUser = { id: string; name: string; thumb?: string | null; prot?: boolean };
 export type NativeAuthPayload = {
-    stage: 'text' | 'profiles';
+    stage: 'text' | 'profiles' | 'setup';
     eyebrow?: string;
     title?: string;
     titleAccent?: string;
@@ -18,6 +18,15 @@ export type NativeAuthPayload = {
     error?: string;
     buttons?: NativeAuthButton[];
     users?: NativeAuthUser[];
+    /** First-run setup ("setup" stage). */
+    count?: string;
+    loading?: boolean;
+    loadingLabel?: string;
+    serversLabel?: string;
+    libsLabel?: string;
+    empty?: string;
+    servers?: { id: string; name: string; enabled: boolean }[];
+    libs?: { title: string; sub: string; type: string; shown: boolean }[];
 };
 
 /** True on the Android TV app, where the sign-in and profile picker are drawn natively over the page. */
@@ -34,9 +43,13 @@ export const useNativeAuth = (payload: NativeAuthPayload | null, onPick: (key: s
 
     useEffect(() => {
         if (!nativeAuthSupported()) return undefined;
-        if (json) nativeAuthSet(json);
-        else nativeAuthHide();
-        return undefined;
+        if (!json) {
+            nativeAuthHide();
+            return undefined;
+        }
+        // One tick late: when one screen replaces another (picker -> setup) the old screen's hide must not land after this set.
+        const id = window.setTimeout(() => nativeAuthSet(json), 0);
+        return () => window.clearTimeout(id);
     }, [json]);
 
     useEffect(() => {

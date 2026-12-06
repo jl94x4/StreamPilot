@@ -12,6 +12,7 @@ import { isAndroidTvUi, isPhoneUi } from './config';
 import { isNativePhoneHomeSupported } from './nativePhoneHome';
 import { nativePageHide, nativePageSet, onNativeHomeEvent } from './nativeHome';
 import { loadKotlinFirstRunPage } from './nativePlexClient';
+import { nativeAuthSupported, useNativeAuth } from './useNativeAuth';
 
 /** Set by a fresh sign-in; cleared once the picker is done (survives a restart mid-way). */
 export const FIRST_RUN_SETUP_KEY = 'plexClient.firstRunSetup';
@@ -185,6 +186,47 @@ export const PlexClientFirstRunSetup: React.FC<{ onDone: () => void }> = ({ onDo
             ? t('mediaPlayerPage.homeLibraryMovies')
             : type === 'show' ? t('mediaPlayerPage.homeLibraryShows') : t('mediaPlayerPage.homeLibraryMusic')
     );
+
+    // TV: the native sign-in view draws the whole screen (intro, server chips, library hearts); the web copy below stays for the web build.
+    const tvNative = isTv && nativeAuthSupported();
+    useNativeAuth(
+        tvNative
+            ? {
+                stage: 'setup',
+                eyebrow: 'Almost there',
+                title: 'Make Home',
+                titleAccent: 'yours.',
+                subtitle: 'Heart the libraries you want on Home. Empty a heart to keep that library’s pinned rows out of sight.',
+                count: !loading && choices.length ? `${shownCount} of ${choices.length} on Home` : '',
+                note: 'You can change all of this later in Settings → Home.',
+                loading,
+                loadingLabel: t('mediaPlayerPage.loading'),
+                serversLabel: t('mediaPlayerPage.plexServers'),
+                libsLabel: t('mediaPlayerPage.homeLibraries'),
+                empty: t('mediaPlayerPage.homeLibrariesEmpty'),
+                buttons: [
+                    { k: 'fr-continue', l: 'Continue to Home  →', p: true },
+                    ...(!loading && choices.length > 1 ? [{ k: 'fr-all', l: shownCount < choices.length ? 'Heart all' : 'Clear all' }] : []),
+                ],
+                servers: servers.map((server) => ({ id: server.id, name: server.name, enabled: server.enabled })),
+                libs: choices.map((library) => {
+                    const type = String(library.type || '');
+                    const server = manyServers ? serverName(library.serverId) : '';
+                    return { title: library.title, type, sub: `${typeLabel(type)}${server ? ` · ${server}` : ''}`, shown: homeLibraryShown(picks, library.serverId, library.key) };
+                }),
+            }
+            : null,
+        (key) => {
+            if (key === 'fr-continue') { if (!loading && !savingServers) finish(); }
+            else if (key === 'fr-all') setAll(shownCount < choices.length);
+            else if (key.startsWith('fr-server~')) void toggleServer(key.slice('fr-server~'.length));
+            else if (key.startsWith('fr-lib~')) {
+                const library = choices[Number(key.slice('fr-lib~'.length))];
+                if (library) setPicks(toggleHomeLibraryPick(picks, libraries, library));
+            }
+        },
+    );
+
 
     return (
         <div className="smp-auth smp-setup relative min-h-screen overflow-x-hidden overflow-y-auto bg-[#06070b] text-zinc-100" data-tv-auth="1" data-tv-first-run="1" style={phonePage && nativeShown ? { visibility: 'hidden' } : undefined}>
