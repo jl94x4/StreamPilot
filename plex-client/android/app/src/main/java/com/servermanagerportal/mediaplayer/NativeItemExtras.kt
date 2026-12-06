@@ -94,32 +94,61 @@ object NativeItemExtras {
         extras.put("chips", ItemChips.derive(item, hdr, 0, env))
         extras.put("pills", ItemChips.ratingPills(item.optJSONObject("ratings"), settings.optJSONObject("ratingSources")))
         extras.put("premiere", ItemChips.premiere(item, settings.optBoolean("showNewSeasonBadge"), env))
-        val tech = ItemExtras.techPills(item)
-        extras.put("techSpec", JSONObject().put("pills", tech))
+        val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(prefs, NativeUserData.dataPrefix())
+        val versions = item.optJSONArray("versions")?.length() ?: 0
+        val mediaIndex = memory.readVersionChoice(item.optString("ratingKey"), type, null, versions) ?: 0
+        val (audio, sub) = selectedTracks(item, mediaIndex, settings, memory)
+        extras.put("techSpec", ItemExtras.techSpec(item, audio, sub))
         return extras
     }
 
-    /** Differences between the self-built extras and the page's, one short line each. Track chips are not compared (the selection is page state for now). */
+    private fun subtitleDefault(rows: List<JSONObject>, mode: String, burn: String): JSONObject? {
+        val value = mode.ifEmpty { "forced" }
+        if (value == "off" || rows.isEmpty()) return null
+        val text = rows.filter { !com.servermanagerportal.mediaplayer.data.PlayService.subtitleCodecNeedsBurn(it.opt("codec"), burn.ifEmpty { "auto" }, native = true) }
+        fun forced(r: JSONObject) = r.optBoolean("forced")
+        if (value == "forced") return text.firstOrNull { forced(it) } ?: rows.firstOrNull { forced(it) }
+        return text.firstOrNull { !forced(it) } ?: rows.firstOrNull { !forced(it) } ?: text.firstOrNull() ?: rows.firstOrNull()
+    }
+
+    /** The audio / subtitle track the movie page's chips describe: the saved choice for this title, else Plex's pick, else the Subtitles setting (the page's `useEffect`). */
+    fun selectedTracks(item: JSONObject, mediaIndex: Int, settings: JSONObject, memory: com.servermanagerportal.mediaplayer.data.PlayerMemory): Pair<JSONObject?, JSONObject?> {
+        val infos = item.optJSONArray("mediaInfo") ?: JSONArray()
+        if (infos.length() == 0) return null to null
+        val media = infos.optJSONObject(Math.min(Math.max(0, mediaIndex), infos.length() - 1)) ?: infos.optJSONObject(0)
+        val part = media?.optJSONArray("parts")?.optJSONObject(0) ?: return null to null
+        fun rows(name: String): List<JSONObject> = part.optJSONArray(name)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+            .filter { com.servermanagerportal.mediaplayer.data.Js.truthy(it.opt("id")) }
+        val audioRows = rows("audio")
+        val subRows = rows("subtitles")
+        val preferredAudio = audioRows.firstOrNull { it.optBoolean("selected") } ?: audioRows.firstOrNull()
+        val preferredSub = subRows.firstOrNull { it.optBoolean("selected") } ?: subtitleDefault(subRows, settings.optString("subtitleMode", "forced"), settings.optString("burnSubtitles", "auto"))
+        val saved = memory.readAvChoice(item.optString("grandparentRatingKey").ifEmpty { item.optString("parentRatingKey") }, item.optString("ratingKey"))
+        val resolved = memory.resolve(saved, com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(JSONArray(audioRows)), com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(JSONArray(subRows)))
+        val audioId = resolved["audioStreamId"]?.takeIf { it.isNotEmpty() } ?: preferredAudio?.opt("id")?.let { com.servermanagerportal.mediaplayer.data.Js.str(it) }.orEmpty()
+        val subId = resolved["subtitleStreamId"] ?: preferredSub?.opt("id")?.let { com.servermanagerportal.mediaplayer.data.Js.str(it) }.orEmpty()
+        val audio = audioRows.firstOrNull { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("id")) == audioId } ?: audioRows.firstOrNull()
+        val sub = subRows.firstOrNull { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("id")) == subId }
+        return audio to sub
+    }
+
+    /** Differences between the self-built extras and the page's, one short line each. */
     fun diff(own: JSONObject, page: JSONObject): List<String> {
         val out = ArrayList<String>(ItemExtras.diff(own, page))
         out.addAll(ItemChips.diff(own.optJSONArray("chips") ?: JSONArray(), page.optJSONArray("chips")))
         out.addAll(ItemChips.pillsDiff(own.optJSONArray("pills") ?: JSONArray(), page.optJSONArray("pills")))
         if (own.optString("premiere") != page.optString("premiere")) out.add("premiere own='${own.optString("premiere")}' page='${page.optString("premiere")}'")
-        val ownTech = own.optJSONObject("techSpec")?.optJSONArray("pills") ?: JSONArray()
-        val pageTech = page.optJSONObject("techSpec")?.optJSONArray("pills") ?: JSONArray()
-        out.addAll(ItemExtras.techDiff(JSONObject().put("pills", ownTech).put("audio", "").put("subs", "").put("tracks", false),
-            JSONObject().put("pills", pageTech).put("audio", "").put("subs", "").put("tracks", false)))
+        out.addAll(ItemExtras.techDiff(own.optJSONObject("techSpec") ?: JSONObject(), page.optJSONObject("techSpec")))
         return out
     }
 
-    /** Put Kotlin's own fields into the page's extras (the page keeps the track chips, the trailer shelf and the measured parts). */
+    /** Put Kotlin's own fields into the page's extras (the page keeps the trailer shelf and the measured parts). */
     fun adopt(extras: JSONObject, own: JSONObject) {
         for (f in listOf("backdrop", "logo", "title", "tagline", "summary", "castSub", "chips", "pills", "premiere")) if (own.has(f)) extras.put(f, own.get(f))
-        val ownPills = own.optJSONObject("techSpec")?.optJSONArray("pills")
-        val spec = extras.optJSONObject("techSpec")
-        if (ownPills != null && spec != null) {
-            spec.put("pills", ownPills)
-            extras.put("tech", JSONArray((0 until ownPills.length()).map { ownPills.getJSONObject(it).optString("l") }))
+        own.optJSONObject("techSpec")?.let { spec ->
+            extras.put("techSpec", spec)
+            val pills = spec.optJSONArray("pills") ?: JSONArray()
+            extras.put("tech", JSONArray((0 until pills.length()).map { pills.getJSONObject(it).optString("l") }))
         }
         val pageRails = extras.optJSONArray("rails") ?: JSONArray()
         val extra = (0 until pageRails.length()).mapNotNull { pageRails.optJSONObject(it) }.firstOrNull { it.optString("kind") == "extra" }
