@@ -842,7 +842,7 @@ final class NativePageView extends FrameLayout {
             TextPaint wp = paint(r);
             StaticLayout.Builder wb = StaticLayout.Builder.obtain(r.text, 0, r.text.length(), wp, Math.max(1, Math.round(342f * k)))
                 .setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
-            int lines = Math.min(5, Math.max(1, wb.build().getLineCount()));
+            int lines = Math.min(8, Math.max(1, wb.build().getLineCount()));
             synShift = 1.41f * (lines - 3);
             r.minH = lines > 3 && r.maxLines <= 3 ? 37.5f + 14.79f * (lines - 3) : 0f;
         }
