@@ -1407,7 +1407,7 @@ const DetailsNativePage: React.FC<{
             const actions = sorted.map((m) => m);
             const gap = sorted.length > 1 ? Number(sorted[1].left) - Number(sorted[0].left) - Number(sorted[0].w) : 6;
             // Page model stage 4a shadow: the facts the page derived its plain extras from, for Kotlin to derive and compare (movie / show pages).
-            const itemShadow = hubFacts && heading != null ? { hub: hubFacts, locale: chipFacts?.locale || 'en', dateFormat: chipFacts?.dateFormat || 'long', ratingSources: chipFacts?.ratingSources || null } : (item.type === 'movie' || item.type === 'show') && !heading ? {
+            const itemShadow = hubFacts && heading != null ? { hub: hubFacts, key: (() => { try { return localStorage.getItem('smpOwnItemShadow') === '1' ? String(item.ratingKey) : ''; } catch { return ''; } })(), serverId: (item as { serverId?: string }).serverId || '', locale: chipFacts?.locale || 'en', dateFormat: chipFacts?.dateFormat || 'long', ratingSources: chipFacts?.ratingSources || null } : (item.type === 'movie' || item.type === 'show') && !heading ? {
                 // Kotlin's own load of this title for a second shadow check (extra server requests, so opt-in: smpOwnItemShadow=1)
                 key: (() => { try { return localStorage.getItem('smpOwnItemShadow') === '1' || localStorage.getItem('smpOwnItemPage') === '1' ? String(item.ratingKey) : ''; } catch { return ''; } })(),
                 // the native page draws Kotlin's own extras once they are ready (smpOwnItemPage=1)

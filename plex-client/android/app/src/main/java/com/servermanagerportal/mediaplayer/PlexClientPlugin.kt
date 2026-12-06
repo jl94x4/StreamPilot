@@ -286,9 +286,26 @@ class PlexClientPlugin : Plugin() {
             .put("techSpec", H.techSpec(focus, com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(ctx)).player(),
                 com.servermanagerportal.mediaplayer.data.PlayerMemory(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(ctx), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())))
         val d = H.diff(own, extras)
+        val hubKey = facts.optString("key")
+        if (hubKey.isNotEmpty()) {
+            val focusKey = focus.optString("ratingKey")
+            val pageExtras = org.json.JSONObject(extras.toString())
+            val id = "$hubKey|$focusKey"
+            if (ownHubBuilt.putIfAbsent(id, org.json.JSONObject()) == null) Thread {
+                try {
+                    val ownHub = NativeHubExtras.build(ctx, hubKey, facts.optString("serverId").ifEmpty { null }, focusKey)
+                    if (ownHub != null) ownHubBuilt[id] = ownHub else ownHubBuilt.remove(id)
+                } catch (e: Exception) { ownHubBuilt.remove(id); android.util.Log.w("OwnHub", "failed: ${e.message}") }
+            }.start()
+            ownHubBuilt[id]?.takeIf { it.length() > 0 }?.let { oh ->
+                val od = com.servermanagerportal.mediaplayer.data.ItemHub.diff(oh, pageExtras)
+                android.util.Log.i("OwnHub", if (od.isEmpty()) "same '${focus.optString("title").take(30)}' spotlight=${oh.optString("spotlight")} eps=${oh.optJSONArray("episodes")?.length()}" else "DIFF '${focus.optString("title").take(30)}' ${od.take(8).joinToString("; ")}")
+            }
+        }
         android.util.Log.i("HubShadow", if (d.isEmpty()) "same ${focus.optString("type")} '${focus.optString("title").take(30)}' chips=${own.optJSONArray("chips")?.length()} tabs=${own.optJSONArray("tabs")?.length()} eps=${own.optJSONArray("episodes")?.length()} cast=${own.optJSONArray("cast")?.length()} tech=${own.optJSONObject("techSpec")?.optJSONArray("pills")?.length()}/${own.optJSONObject("techSpec")?.optString("audio")}/${own.optJSONObject("techSpec")?.optString("subs")}" else "DIFF '${focus.optString("title").take(30)}' ${d.take(8).joinToString("; ")}")
     }
 
+    private val ownHubBuilt = java.util.concurrent.ConcurrentHashMap<String, org.json.JSONObject>()
     private val ownBuilt = java.util.concurrent.ConcurrentHashMap<String, org.json.JSONObject>()
 
     private fun shadowItemExtras(extras: org.json.JSONObject) {

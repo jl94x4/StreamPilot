@@ -46,7 +46,7 @@ object NativeItemExtras {
         return ItemImages.Device(tv, !tv, tv && liteSetting, drawn, memory, fireTv || (memory > 0 && memory <= 1))
     }
 
-    private fun routes(context: Context): PlexRoutes {
+    internal fun routes(context: Context): PlexRoutes {
         val state = MirroredPlexState(CapacitorPrefs(context))
         val transport = HttpUrlTransport()
         return PlexRoutes(PlexClient(state, transport), state, transport, HttpUrlSender(), HttpUrlBodySender(), HttpUrlPoster(),

@@ -1,0 +1,62 @@
+package com.servermanagerportal.mediaplayer
+
+import android.content.Context
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.ItemChips
+import com.servermanagerportal.mediaplayer.data.ItemHub
+import com.servermanagerportal.mediaplayer.data.Js
+import com.servermanagerportal.mediaplayer.data.NativeSettings
+import com.servermanagerportal.mediaplayer.data.NativeUserData
+import com.servermanagerportal.mediaplayer.data.PlayerMemory
+import com.servermanagerportal.mediaplayer.data.Strings
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Page-model stage 7, first form: a TV episode / season page's derived parts built from Kotlin's own loads (the episode or
+ * season, its season's episodes, the show's seasons, the focused episode's detail), settings, locale and memory. Nothing from the page
+ * except which episode is in focus (`spotlightKey`; empty = the page's starting choice). Shadow only for now.
+ */
+object NativeHubExtras {
+    private fun rows(a: JSONArray?): List<JSONObject> = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) }
+    private fun isAllEpisodes(r: JSONObject) = Js.number(r.opt("index")) == -1.0 || Regex("""^all\s+episodes$""", RegexOption.IGNORE_CASE).matches(r.optString("title").trim())
+
+    fun build(context: Context, key: String, serverId: String?, spotlightKey: String): JSONObject? {
+        val routes = NativeItemExtras.routes(context)
+        val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
+        fun load(k: String): JSONObject? = routes.handle("/api/media-player/item/" + java.net.URLEncoder.encode(k, "UTF-8").replace("+", "%20"), "GET", q, JSONObject(), setOf("all"))
+        val answer = load(key) ?: return null
+        val item = answer.optJSONObject("item") ?: return null
+        val type = item.optString("type")
+        if (type != "episode" && type != "season") return null
+        val showKey = Js.str(if (type == "season") item.opt("parentRatingKey") else item.opt("grandparentRatingKey"))
+        val seasons = if (showKey.isEmpty()) emptyList() else rows(load(showKey)?.optJSONArray("children")).filter { it.optString("type") == "season" && Js.truthy(it.opt("ratingKey")) && !isAllEpisodes(it) }
+        val episodes = if (type == "episode") rows(load(item.optString("parentRatingKey"))?.optJSONArray("children")).filter { it.optString("type") == "episode" }
+            else rows(answer.optJSONArray("children")).filter { it.optString("type") == "episode" }
+        val spot = when {
+            spotlightKey.isNotEmpty() && episodes.any { Js.str(it.opt("ratingKey")) == spotlightKey } -> spotlightKey
+            type == "episode" -> item.optString("ratingKey")
+            else -> Js.str((episodes.firstOrNull { !Js.truthy(it.opt("watched")) } ?: episodes.firstOrNull())?.opt("ratingKey"))
+        }
+        val focus = if (spot == item.optString("ratingKey")) item else (if (spot.isNotEmpty()) load(spot)?.optJSONObject("item") else null) ?: item
+        val prefs = CapacitorPrefs(context)
+        val settings = NativeSettings(prefs).player()
+        val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+        val strings = Strings.forLocale(context, locale)
+        val t = { k: String, v: Map<String, Any?> -> strings.t(k, v) }
+        val env = ItemChips.Env(t, Strings.match(locale), settings.optString("dateFormat", "long"))
+        val spoilers = settings.optJSONArray("spoilerShows")
+        val H = ItemHub
+        val activeKey = if (type == "season") item.optString("ratingKey") else item.optString("parentRatingKey")
+        return JSONObject()
+            .put("heading", focus.optString("title"))
+            .put("summary", H.summary(focus, H.hideSpoilers(spoilers, focus), t("mediaPlayerPage.spoilerSummaryHidden", emptyMap())))
+            .put("chips", H.chips(item, focus, env))
+            .put("pills", ItemChips.ratingPills(focus.optJSONObject("ratings") ?: item.optJSONObject("ratings"), settings.optJSONObject("ratingSources"), focus.optJSONObject("ratings")))
+            .put("tabs", H.tabs(showKey, seasons, activeKey, t))
+            .put("episodes", H.episodes(episodes, spoilers))
+            .put("cast", H.cast(focus))
+            .put("techSpec", H.techSpec(focus, settings, PlayerMemory(prefs, NativeUserData.dataPrefix())))
+            .put("spotlight", spot)
+    }
+}
