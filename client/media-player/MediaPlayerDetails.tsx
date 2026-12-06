@@ -1210,6 +1210,8 @@ const DetailsNativePage: React.FC<{
     techSpec?: { pills: Array<{ l: string; tone: string }>; audio: string; subs: string; tracks: boolean };
     /** The audio / subtitle track the chips describe (movie pages), handed to the native shadow check. */
     techTracks?: { audio: unknown; sub: unknown };
+    /** What the chips derive from (media for the HDR badge, locale, date format), handed to the native shadow check. */
+    chipFacts?: { hdrMedia: unknown; mediaIndex: number; locale: string; dateFormat: string };
     cast: PlayerItem['cast'];
     related: Array<{ identifier?: string; title: string; items: PlayerItem[] }>;
     castTitle: string;
@@ -1223,7 +1225,7 @@ const DetailsNativePage: React.FC<{
     onSpotlight?: (key: string) => void;
     /** Trailers and other extras (movie / show pages): drawn as a rail between the cast and the related shelves. */
     extraCards?: Array<{ key: string; img: string; title: string; sub: string }>;
-}> = ({ item, logoFailed, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, techSpec, techTracks, castSub, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
+}> = ({ item, logoFailed, chips, ratings, tmdbScore, tvdbScore, premiere, summary, tech, techSpec, techTracks, chipFacts, castSub, cast, related, castTitle, onOpenItem, onOpenPerson, heading, tabs, episodes, initialFocus, onSpotlight, extraCards }) => {
     const itemKey = String(item.ratingKey);
     const brand = useNativeBrandMark(item);
     const tabsRef = useRef(tabs);
@@ -1409,6 +1411,13 @@ const DetailsNativePage: React.FC<{
                 castTitle,
                 // the page's localised line with the names put back as {names}, so Kotlin re-picks the names itself
                 directedBy: (castSub || '').replace((item.directors || []).filter(Boolean).slice(0, 2).join(', '), '{names}'),
+                chips: {
+                    item: { type: item.type, contentRating: item.contentRating || '', originallyAvailableAt: item.originallyAvailableAt ?? null, year: item.year ?? null, durationMs: item.durationMs ?? null, leafCount: item.leafCount ?? null, viewedLeafCount: item.viewedLeafCount ?? null, audienceRating: item.audienceRating ?? null, commonSenseMedia: item.commonSenseMedia?.ageLabel ? { ageLabel: item.commonSenseMedia.ageLabel } : null },
+                    hdrMedia: (chipFacts?.hdrMedia as Array<{ parts?: Array<{ fileName?: string; video?: Record<string, unknown> }> }> | undefined || []).map((m) => ({ parts: (m.parts || []).map((part) => ({ fileName: part.fileName || '', video: part.video ? { displayTitle: part.video.displayTitle, videoDynamicRange: part.video.videoDynamicRange, videoDynamicRangeType: part.video.videoDynamicRangeType, colorTrc: part.video.colorTrc, colorPrimaries: part.video.colorPrimaries, DOVIPresent: part.video.DOVIPresent, DOVIProfile: part.video.DOVIProfile } : null })) })),
+                    mediaIndex: chipFacts?.mediaIndex || 0,
+                    locale: chipFacts?.locale || 'en',
+                    dateFormat: chipFacts?.dateFormat || 'long',
+                },
                 tech: item.type === 'movie' && techSpec ? {
                     item: { versions: (item.versions || []).slice(0, 1), mediaInfo: (item.mediaInfo || []).slice(0, 1).map((m) => ({ height: m.height, videoResolution: m.videoResolution, scanType: m.scanType, videoCodec: m.videoCodec, audioCodec: m.audioCodec })) },
                     audio: techTracks?.audio || null,
@@ -5525,6 +5534,7 @@ export const MediaPlayerDetails: React.FC<Props> = ({
                             const tracks = item.type === 'movie' ? movieTrackChips : isEpisodeHub ? hubTrackChips : null;
                             return { pills: pills.map((pill) => ({ l: pill.label, tone: String(pill.tone || '') })), audio: tracks?.audio || '', subs: tracks?.subtitles || '', tracks: !!tracks };
                         })()}
+                        chipFacts={{ hdrMedia: (onDeck?.mediaInfo?.length ? onDeck : item)?.mediaInfo, mediaIndex, locale, dateFormat: settings.dateFormat }}
                         techTracks={item.type === 'movie' ? {
                             audio: audioTrackOptions.find((row) => String(row.id) === String(audioStreamId)) || audioTrackOptions[0] || null,
                             sub: subtitleTrackOptions.find((row) => String(row.id) === String(subtitleStreamId)) || null,

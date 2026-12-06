@@ -270,6 +270,13 @@ class PlexClientPlugin : Plugin() {
                 facts.getJSONObject("item"), facts.optJSONArray("related") ?: org.json.JSONArray(), facts.optString("castTitle"), facts.optString("directedBy"),
             )
             val d = com.servermanagerportal.mediaplayer.data.ItemExtras.diff(mine, extras).toMutableList()
+            val ctx = this.context
+            facts.optJSONObject("chips")?.let { c ->
+                val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(ctx, c.optString("locale"))
+                val env = com.servermanagerportal.mediaplayer.data.ItemChips.Env({ k, v -> strings.t(k, v) }, c.optString("locale"), c.optString("dateFormat"))
+                val chips = com.servermanagerportal.mediaplayer.data.ItemChips.derive(c.getJSONObject("item"), c.optJSONArray("hdrMedia"), c.optInt("mediaIndex"), env)
+                d.addAll(com.servermanagerportal.mediaplayer.data.ItemChips.diff(chips, extras.optJSONArray("chips")))
+            }
             facts.optJSONObject("tech")?.let { t ->
                 val spec = com.servermanagerportal.mediaplayer.data.ItemExtras.techSpec(t.getJSONObject("item"), t.optJSONObject("audio"), t.optJSONObject("sub"))
                 d.addAll(com.servermanagerportal.mediaplayer.data.ItemExtras.techDiff(spec, extras.optJSONObject("techSpec")))
