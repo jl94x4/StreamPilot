@@ -279,6 +279,7 @@ object NativeNavigator {
             act == "manage" -> manageMenu(context)
             act == "analyze" -> analyze(context)
             act == "details" -> details(context)
+            act == "file-info" -> fileInfo(context)
             act == "season-watched" -> seasonWatched(context)
             else -> android.util.Log.i("NativeNav", "menu row '$act' is not native yet")
         }
@@ -392,6 +393,67 @@ object NativeNavigator {
         pickerOpen = true
         pickerOpenedAt = System.currentTimeMillis()
         NativeHomePlugin.instance?.showDialogJson(dialog.toString())
+    }
+
+    @Volatile private var infoOpen = false
+
+    /** File Info (web PlayerFileInfo): file, size, video, audio and subtitle lines for the chosen version. */
+    private fun fileInfo(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val item = top.extras?.optJSONObject("itemJson") ?: return
+        val infos = item.optJSONArray("mediaInfo") ?: org.json.JSONArray()
+        val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+        val idx = memory.readVersionChoice(item.optString("ratingKey"), item.optString("type"), null, item.optJSONArray("versions")?.length() ?: 0) ?: 0
+        val media = infos.optJSONObject(Math.min(Math.max(0, idx), Math.max(0, infos.length() - 1))) ?: infos.optJSONObject(0)
+        fun num(v: Any?) = com.servermanagerportal.mediaplayer.data.Js.number(v).let { if (it.isNaN()) 0.0 else it }
+        fun mbps(b: Double) = if (b <= 0) "" else String.format(java.util.Locale.US, "%.1f Mbps", if (b >= 100000) b / 1e6 else b / 1000).replace(".0 Mbps", " Mbps")
+        fun mbpsFull(b: Double) = if (b <= 0) "" else String.format(java.util.Locale.US, "%.1f Mbps", if (b >= 100000) b / 1e6 else b / 1000)
+        fun bytes(n: Double) = if (n >= 1e9) String.format(java.util.Locale.US, "%.2f GB", n / 1e9) else if (n >= 1e6) "${Math.round(n / 1e6)} MB" else if (n >= 1e3) "${Math.round(n / 1e3)} KB" else if (n > 0) "${n.toLong()} B" else ""
+        fun title(v: String) = Regex("""\b\w""").replace(v.trim()) { it.value.uppercase() }
+        fun videoLine(v: JSONObject?): String {
+            if (v == null) return ""
+            val dims = if (num(v.opt("width")) > 0 && num(v.opt("height")) > 0) "${num(v.opt("width")).toInt()}x${num(v.opt("height")).toInt()}" else ""
+            val fps = v.optString("frameRate").takeIf { it != "null" }.orEmpty().trim()
+            val fpsL = if (fps.isEmpty()) "" else if (Regex("fps|p$", RegexOption.IGNORE_CASE).containsMatchIn(fps)) fps else "$fps fps"
+            val codec = listOf(v.optString("codec").takeIf { it != "null" }.orEmpty().uppercase(), v.optString("level").takeIf { it != "null" }.orEmpty(), title(v.optString("profile").takeIf { it != "null" }.orEmpty())).filter { it.isNotEmpty() }.joinToString(" ")
+            return listOf(dims, fpsL, mbpsFull(num(v.opt("bitrate"))), codec).filter { it.isNotEmpty() }.joinToString(" · ")
+        }
+        fun audioLine(a: JSONObject): String {
+            val lang = a.optString("language").takeIf { it != "null" }.orEmpty().trim()
+            val language = if (lang.isNotEmpty() && !Regex("^[a-z]{2,3}$", RegexOption.IGNORE_CASE).matches(lang)) lang else a.optString("displayTitle").takeIf { it != "null" }.orEmpty().substringBefore("(").trim().ifEmpty { lang }
+            val layout = a.optString("channelLayout").takeIf { it != "null" }.orEmpty().trim().replace("(", " (").ifEmpty { if (num(a.opt("channels")) > 0) num(a.opt("channels")).toInt().toString() else "" }
+            val n = num(a.opt("bitrate"))
+            val kbps = if (n > 0) "${if (n >= 100000) Math.round(n / 1000) else Math.round(n)} kbps" else ""
+            val sr = num(a.opt("samplingRate"))
+            return listOf(language, a.optString("codec").takeIf { it != "null" }.orEmpty().uppercase(), layout, kbps, if (sr > 0) "${sr.toLong()} kHz" else "").filter { it.isNotEmpty() }.joinToString(" · ")
+        }
+        val files = org.json.JSONArray()
+        val parts = media?.optJSONArray("parts") ?: org.json.JSONArray()
+        for (p in 0 until parts.length()) {
+            val part = parts.optJSONObject(p) ?: continue
+            val lines = org.json.JSONArray()
+            fun line(l: String, v: String, sel: Boolean = false) { if (v.isNotEmpty()) lines.put(JSONObject().put("l", l).put("v", v).put("sel", sel).put("selLabel", strings.t("mediaPlayerPage.fileInfoSelected"))) }
+            line(strings.t("mediaPlayerPage.file"), part.optString("fileName").takeIf { it != "null" }.orEmpty())
+            line(strings.t("mediaPlayerPage.size"), listOf(bytes(num(part.opt("size"))), mbps(num(media?.opt("bitrate"))), (part.optString("container").takeIf { it != "null" && it.isNotEmpty() } ?: media?.optString("container")?.takeIf { it != "null" }.orEmpty()).uppercase()).filter { it.isNotEmpty() }.joinToString(" · "))
+            line(strings.t("mediaPlayerPage.video"), videoLine(part.optJSONObject("video")).ifEmpty { videoLine(JSONObject().put("width", media?.opt("width")).put("height", media?.opt("height")).put("bitrate", media?.opt("bitrate")).put("codec", media?.opt("videoCodec"))) })
+            val audios = part.optJSONArray("audio") ?: org.json.JSONArray()
+            val rows = (0 until audios.length()).mapNotNull { audios.optJSONObject(it) }.sortedByDescending { if (it.optBoolean("selected")) 1 else 0 }
+            for (a in rows) line(strings.t("mediaPlayerPage.audio"), audioLine(a).ifEmpty { a.optString("displayTitle").takeIf { it != "null" }.orEmpty() }, rows.size > 1 && a.optBoolean("selected"))
+            val subs = part.optJSONArray("subtitles") ?: org.json.JSONArray()
+            val sub = (0 until subs.length()).mapNotNull { subs.optJSONObject(it) }.let { r -> r.firstOrNull { it.optBoolean("selected") } ?: r.firstOrNull() }
+            lines.put(JSONObject().put("l", strings.t("mediaPlayerPage.subtitles")).put("v", sub?.optString("displayTitle")?.takeIf { it.isNotEmpty() && it != "null" } ?: strings.t("mediaPlayerPage.subtitlesOff")).put("sel", false))
+            files.put(lines)
+        }
+        val avail = item.optString("originallyAvailableAt").takeIf { it != "null" }.orEmpty()
+        val released = Regex("^(\\d{4})-(\\d{2})-(\\d{2})").find(avail)?.let {
+            val cal = java.util.Calendar.getInstance(); cal.set(it.groupValues[1].toInt(), it.groupValues[2].toInt() - 1, it.groupValues[3].toInt())
+            java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, java.util.Locale.getDefault()).format(cal.time)
+        } ?: avail
+        val json = JSONObject().put("art", top.extras?.optString("backdrop").orEmpty()).put("title", top.extras?.optString("title").orEmpty()).put("summary", item.optString("summary").takeIf { it != "null" }.orEmpty())
+            .put("released", released).put("releasedLabel", strings.t("mediaPlayerPage.released")).put("files", files)
+        infoOpen = true
+        NativeHomePlugin.instance?.showInfoJson(json.toString())
     }
 
     private fun analyze(context: Context) {
@@ -546,8 +608,9 @@ object NativeNavigator {
         when (event) {
             "menuPick" -> { menuPick(context, rowId.toIntOrNull() ?: -1, key); return true }
             "menuBack" -> { closeMenu(); return true }
+            "infoClose" -> { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null); return true }
             "dialogPick" -> { pickerPick(context, key); return true }
-            "back" -> if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
+            "back" -> if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
             "railOpen" -> {
                 val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }

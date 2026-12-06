@@ -1485,6 +1485,35 @@ public class NativeHomePlugin extends Plugin {
         if (web != null) focusWebView(web);
     }
 
+    private NativeInfoView infoView;
+
+    /** The navigator's File Info screen: [json] shows it, null / empty hides it and gives the page the remote back. */
+    void showInfoJson(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                if (json == null || json.isEmpty()) {
+                    if (infoView != null) {
+                        infoView.hideInfo();
+                        if (pageView != null) pageView.requestFocusInside();
+                    }
+                    return;
+                }
+                if (infoView == null) {
+                    ensureView(activity);
+                    if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+                    infoView = new NativeInfoView(activity, images, () -> emit("infoClose", "", ""));
+                    ViewGroup parent = activity.findViewById(android.R.id.content);
+                    parent.addView(infoView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                infoView.setData(new org.json.JSONObject(json));
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:showInfoJson " + t.getClass().getSimpleName());
+            }
+        });
+    }
+
     private void buildMenu(Activity activity) {
         if (menu != null) return;
         ensureView(activity);
