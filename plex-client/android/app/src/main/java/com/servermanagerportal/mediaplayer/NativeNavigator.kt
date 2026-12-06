@@ -288,12 +288,36 @@ object NativeNavigator {
             act == "audio" -> picker(context, "audio")
             act == "subtitles" -> picker(context, "subtitles")
             act == "manage" -> manageMenu(context)
+            act.startsWith("manage-") -> openManage(context, act.removePrefix("manage-"))
             act == "analyze" -> analyze(context)
             act == "details" -> details(context)
             act == "file-info" -> fileInfo(context)
             act == "season-watched" -> seasonWatched(context)
             else -> android.util.Log.i("NativeNav", "menu row '$act' is not native yet")
         }
+    }
+
+    @Volatile private var manageOpen = false
+    private var manage: NativeManage? = null
+
+    /** Edit metadata / Change artwork / Fix match / Play history: the native Manage dialog over the page; a change reloads the page on close. */
+    private fun openManage(context: Context, view: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val item = top.extras?.optJSONObject("itemJson") ?: return
+        val m = NativeManage(context, view, top.key.removePrefix("person:"), top.serverId, item, top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty()) { changed ->
+            manageOpen = false
+            manage = null
+            menuClosedAt = System.currentTimeMillis()
+            if (changed) Thread {
+                try {
+                    Thread.sleep(if (view == "match") 2500 else 300)
+                    open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
+                } catch (e: Exception) { android.util.Log.w("NativeNav", "reload after manage failed: ${e.message}") }
+            }.start()
+        }
+        manage = m
+        manageOpen = true
+        m.open()
     }
 
     @Volatile private var pickerOpen = false
@@ -672,11 +696,13 @@ object NativeNavigator {
     private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
         if (!active) return false
         when (event) {
+            "activity" -> return false
             "menuPick" -> { menuPick(context, rowId.toIntOrNull() ?: -1, key); return true }
             "menuBack" -> { closeMenu(); return true }
+            "manageKey" -> { manage?.onKey(key); return true }
             "infoClose" -> { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null); return true }
             "dialogPick" -> { pickerPick(context, key); return true }
-            "back" -> if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
+            "back" -> if (manageOpen) manage?.onKey("close") else if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
             "railOpen" -> {
                 val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }

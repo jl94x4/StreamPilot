@@ -1514,6 +1514,45 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    private NativeManageView manageView;
+
+    /** The navigator's Manage dialogs (artwork, metadata, match, history): [json] shows / updates it, null / empty hides it. */
+    void showManageJson(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                if (json == null || json.isEmpty()) {
+                    if (manageView != null) {
+                        manageView.hideManage();
+                        if (pageView != null) pageView.requestFocusInside();
+                    }
+                    return;
+                }
+                if (manageView == null) {
+                    ensureView(activity);
+                    if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+                    manageView = new NativeManageView(activity, images, new NativeManageView.Listener() {
+                        @Override
+                        public void onKey(String key) {
+                            emit("manageKey", "", key);
+                        }
+
+                        @Override
+                        public void onActivity() {
+                            emit("activity", "", "");
+                        }
+                    });
+                    ViewGroup parent = activity.findViewById(android.R.id.content);
+                    parent.addView(manageView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                manageView.setData(new org.json.JSONObject(json));
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:showManageJson " + t.getClass().getSimpleName() + " " + t.getMessage());
+            }
+        });
+    }
+
     private void buildMenu(Activity activity) {
         if (menu != null) return;
         ensureView(activity);
