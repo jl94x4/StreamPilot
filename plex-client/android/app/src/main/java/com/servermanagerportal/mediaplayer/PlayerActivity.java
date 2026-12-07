@@ -4895,6 +4895,26 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void requestSubtitleAutoSync() {
+        toast(getString(R.string.player_subs_auto_sync_working));
+        final String syncKey = ratingKey == null ? "" : ratingKey;
+        final String syncSidecar = sidecarSubtitleUrl == null ? "" : sidecarSubtitleUrl;
+        final android.content.Context appCtx = getApplicationContext();
+        new Thread(() -> {
+            int[] answer = NativeSubtitleSync.run(appCtx, syncKey, syncSidecar);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || !syncKey.equals(ratingKey)) return;
+                if (answer == null) { requestSubtitleAutoSyncFromPage(); return; }
+                subtitleAutoSync = true;
+                subtitleAutoSyncAvailable = answer[0] == 1;
+                subtitleAutoSyncOffsetMs = Math.max(-5000, Math.min(5000, answer[1]));
+                applySubtitleDelay();
+                emitSettings();
+            });
+        }, "subtitle-auto-sync").start();
+    }
+
+    /** The old route: the page does the sync and sends the answer back with a session update (only when the native lookup failed). */
+    private void requestSubtitleAutoSyncFromPage() {
         JSObject data = new JSObject();
         data.put("ratingKey", ratingKey == null ? "" : ratingKey);
         data.put("subtitleStreamId", subtitleStreamId == null ? "" : subtitleStreamId);
