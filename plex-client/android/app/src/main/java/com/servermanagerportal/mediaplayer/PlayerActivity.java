@@ -6427,7 +6427,9 @@ public class PlayerActivity extends AppCompatActivity {
     private void emitProgress(String state) {
         boolean seekBuffer = "buffering".equals(state)
             && (seekingUi || android.os.SystemClock.elapsedRealtime() - lastSeekAtMs < 4_000);
-        if (!seekBuffer) pingPlexTimeline(state);
+        // Closing: finishWithResult sends the one "stopped" ping itself (with the final position); a second one here doubled it.
+        boolean closingStop = finishing && "stopped".equals(state);
+        if (!seekBuffer && !closingStop) pingPlexTimeline(state);
         if (player == null) return;
         JSObject data = new JSObject();
         data.put("state", state);
