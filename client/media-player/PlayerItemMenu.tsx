@@ -617,7 +617,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     const [nativeMenu, setNativeMenu] = useState<'idle' | 'failed'>('idle');
     // Add to playlist / Add to collection: the same native bottom sheet the Filters list uses (rows, Back, a Create row that asks for the
     // name in the native prompt). The hidden web list stays the source of truth: a tap clicks the matching web row.
-    const subOn = open && nativeMenuWanted && (mode === 'playlist' || mode === 'collection') && nativeMenu !== 'failed';
+    const subOn = open && nativeMenuWanted && (mode === 'playlist' || mode === 'collection' || mode === 'manage') && nativeMenu !== 'failed';
     const hideWebMenu = (menuOnMain && nativeMenu !== 'failed') || subOn;
     useEffect(() => {
         if (!open) setNativeMenu('idle');
@@ -652,17 +652,27 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [menuOnMain]);
 
-    const subRows = mode === 'collection'
+    const manageLabels = [
+        t('mediaPlayerPage.manageEditMetadata'),
+        t('mediaPlayerPage.manageChangeArtwork'),
+        ...(item.type === 'movie' || item.type === 'show' ? [t('mediaPlayerPage.manageFixMatch')] : []),
+        t('mediaPlayerPage.refreshMetadata'),
+        t('mediaPlayerPage.manageAnalyze'),
+        t('mediaPlayerPage.managePlayHistory'),
+    ];
+    const subRows = mode === 'manage'
+        ? manageLabels.map((label, index) => ({ id: `row:${index}`, label }))
+        : mode === 'collection'
         ? collectionTargets.map((target) => ({ id: `row:${target.ratingKey}`, label: target.title, check: Boolean(target.hasItem), on: Boolean(target.hasItem) }))
         : playlists.map((playlist) => ({ id: `row:${playlist.ratingKey}`, label: playlist.title }));
     const subSpec = subOn ? JSON.stringify({
-        title: mode === 'collection' ? t('mediaPlayerPage.addToCollection') : t('mediaPlayerPage.addToPlaylist'),
+        title: mode === 'manage' ? t('mediaPlayerPage.manage') : mode === 'collection' ? t('mediaPlayerPage.addToCollection') : t('mediaPlayerPage.addToPlaylist'),
         back: true,
         accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
         keepScroll: true,
         rows: [
             ...subRows,
-            { id: 'create', label: mode === 'collection' ? t('mediaPlayerPage.createCollection') : t('mediaPlayerPage.createPlaylist'), chev: true },
+            ...(mode === 'manage' ? [] : [{ id: 'create', label: mode === 'collection' ? t('mediaPlayerPage.createCollection') : t('mediaPlayerPage.createPlaylist'), chev: true }]),
         ],
     }) : '';
     useEffect(() => {
