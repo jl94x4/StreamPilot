@@ -7169,6 +7169,13 @@ public class PlayerActivity extends AppCompatActivity {
         // became 50:43 on the server when the first "playing" report went out before the screen's tick).
         reconcileTranscodeOrigin();
         long pos = player != null ? Math.max(0, player.getCurrentPosition()) : 0;
+        // A rebuilt stream is queued at its resume point (origin) while the player can still report the old stream's
+        // position for a moment; origin + that stale position went out as a ping 28 s ahead (35 s read as 63 s).
+        // A stream that counts from 0 cannot have played longer than the time since it was queued.
+        if (transcodeAnchorMs >= 5000 && transcodeQueuedAtMs > 0 && PlaybackUrls.isTranscodeUrl(currentUrl)) {
+            long sinceQueued = android.os.SystemClock.elapsedRealtime() - transcodeQueuedAtMs;
+            if (pos > sinceQueued + 5000) pos = Math.max(0, sinceQueued);
+        }
         return Math.max(0, timelineOriginMs + pos);
     }
 
