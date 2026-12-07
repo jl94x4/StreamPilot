@@ -149,7 +149,7 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
     });
 
     const failPanel = useNativeFailPanel({
-        active: tvShell && !loading,
+        active: !loading,
         message: error || null,
         title: t('mediaPlayerPage.loadError'),
         retry: t('common.retry'),

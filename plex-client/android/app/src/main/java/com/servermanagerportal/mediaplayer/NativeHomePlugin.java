@@ -1618,14 +1618,48 @@ public class NativeHomePlugin extends Plugin {
             bs.put(new JSONObject().put("l", call.getString("close", "Close")).put("k", "close"));
             o.put("bar", new JSONObject().put("buttons", bs));
             showManageJson(o.toString());
+            armFailBack();
         } catch (Exception ignored) {
             /* no panel */
         }
         call.resolve();
     }
 
+    private OnBackPressedCallback failBack;
+
+    /** Phone: the system Back closes the fail panel (TV gets Back as a key inside the panel). */
+    private void armFailBack() {
+        final Activity activity = getActivity();
+        if (activity == null || !(activity instanceof androidx.activity.ComponentActivity)) return;
+        if ((activity.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return;
+        activity.runOnUiThread(() -> {
+            if (failBack != null) return;
+            failBack = new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    disarmFailBack();
+                    showManageJson(null);
+                    emit("manageKey", "", "close");
+                }
+            };
+            ((androidx.activity.ComponentActivity) activity).getOnBackPressedDispatcher().addCallback((androidx.activity.ComponentActivity) activity, failBack);
+        });
+    }
+
+    private void disarmFailBack() {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (failBack != null) {
+                failBack.remove();
+                failBack = null;
+            }
+        });
+    }
+
     @PluginMethod
     public void hideFailPanel(PluginCall call) {
+        disarmFailBack();
         showManageJson(null);
         call.resolve();
     }

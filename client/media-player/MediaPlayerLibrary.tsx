@@ -1699,7 +1699,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
 
     // TV app: a failed load is a native full-screen panel (Retry / Close) instead of the web status panel under it.
     const failPanelOn = useNativeFailPanel({
-        active: Boolean(active) && tvShell && !loading,
+        active: Boolean(active) && !loading,
         message: error,
         title: t('mediaPlayerPage.loadError'),
         retry: t('common.retry'),

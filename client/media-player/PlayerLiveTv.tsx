@@ -779,7 +779,7 @@ export const PlayerLiveTv: React.FC<{
     }, [tvNative]);
 
     const failPanel = useNativeFailPanel({
-        active: isTvShell && !loading && !rows.length,
+        active: !loading && !rows.length,
         message: error || null,
         title: t('mediaPlayerPage.loadError'),
         retry: t('common.retry'),
