@@ -48,6 +48,7 @@ final class NativeManageView extends FrameLayout {
     private final Listener listener;
     private final NativeHomeImages images;
     private final float s;
+    private final boolean phone;
     private final LinearLayout panel;
     private final LinearLayout titleBox;
     private final TextView eyebrow;
@@ -68,7 +69,12 @@ final class NativeManageView extends FrameLayout {
         this.images = images;
         this.listener = listener;
         android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
-        s = dm.widthPixels / 1920f;
+        // The layout is drawn for a 1920-wide TV; a phone gets the same layout scaled so it reads at phone sizes.
+        final boolean tv = (context.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+        phone = !tv;
+        s = tv ? dm.widthPixels / 1920f : Math.min(dm.widthPixels, dm.heightPixels) / 520f;
+        int sbId = context.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        final int statusBar = tv || sbId == 0 ? 0 : context.getResources().getDimensionPixelSize(sbId);
         setVisibility(GONE);
         setClickable(true);
         setBackgroundColor(Color.argb(179, 0, 0, 0));
@@ -85,7 +91,7 @@ final class NativeManageView extends FrameLayout {
             }
         });
         LayoutParams plp = new LayoutParams(-1, -1);
-        plp.setMargins(px(27), px(27), px(27), px(27));
+        plp.setMargins(px(27), px(27) + statusBar, px(27), px(27));
         addView(panel, plp);
 
         LinearLayout header = new LinearLayout(context);
@@ -347,12 +353,13 @@ final class NativeManageView extends FrameLayout {
 
     private void addBody(JSONObject body, String wantFocus) {
         String t = body.optString("t");
-        int contentW = px(1792);
+        // TV: the panel's inner width at 1920; phone: the real screen width less the panel margins and padding.
+        int contentW = phone ? getResources().getDisplayMetrics().widthPixels - 2 * px(27) - 2 * px(37) : px(1792);
         if ("msg".equals(t)) {
             column.addView(muted(body.optString("text")), new LinearLayout.LayoutParams(-1, -2));
         } else if ("grid".equals(t)) {
             JSONArray tiles = body.optJSONArray("tiles");
-            int cols = body.optInt("cols", 4);
+            int cols = phone ? 2 : body.optInt("cols", 4);
             String ratio = body.optString("ratio", "art");
             int gap = px(18);
             int w = (contentW - gap * (cols - 1)) / cols;
@@ -435,7 +442,7 @@ final class NativeManageView extends FrameLayout {
             for (int i = 0; fields != null && i < fields.length(); i++) {
                 JSONObject f = fields.optJSONObject(i);
                 boolean full = f.optBoolean("full");
-                if (line == null || full || used >= 2) {
+                if (line == null || full || phone || used >= 2) {
                     line = new LinearLayout(getContext());
                     line.setOrientation(LinearLayout.HORIZONTAL);
                     column.addView(line, lp(-1, -2, column.getChildCount() == 0 ? 0 : 22.5f));
@@ -449,7 +456,7 @@ final class NativeManageView extends FrameLayout {
                 cell.addView(label, new LinearLayout.LayoutParams(-2, -2));
                 EditText e = input(f.optString("k"), f.optString("v"), f.optString("hint"), f.optBoolean("area"), false);
                 cell.addView(e, lp(-1, f.optBoolean("area") ? px(129) : px(49), 9));
-                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(full ? -1 : half, -2);
+                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(full || phone ? -1 : half, -2);
                 if (!full && used == 1) cl.leftMargin = px(22);
                 line.addView(cell, cl);
                 used += full ? 2 : 1;

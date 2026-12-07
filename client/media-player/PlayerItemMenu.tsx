@@ -61,6 +61,7 @@ import {
     setSeasonEpisodesWatched,
     resolveMediaPlayerDownloadSource,
     startMediaPlayerDownload,
+    refreshAfterManageChange,
 } from './api';
 import { PLAYER_SCROLL_ID } from './paths';
 import type { PlayerItem, PlayerPlayOptions } from './types';
@@ -76,6 +77,7 @@ import { readPlayerSettings } from './playerSettings';
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { nativePhoneDetailsDismissSheet, nativePhoneDetailsSheet, onNativePhoneDetailsAction } from '../plex-client/nativePhoneDetails';
 import { scrapeMenuSheet } from './phoneMenuScrape';
+import { nativeManageOpen, onNativeHomeEvent } from '../plex-client/nativeHome';
 import { nativePhonePrompt, nativePhoneSheetHide, nativePhoneSheetShow, onNativePhoneSheet } from '../plex-client/nativePhoneDialog';
 import { isSpoilerShow, spoilerShowKey, toggleSpoilerShow } from './spoilers';
 import { applyRememberedProgress, isMusicPlayerItem, plexLogoUrl, shouldOfferResume, withShowPoster } from './playerUtils';
@@ -690,7 +692,9 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     }, [subOn, subSpec]);
     useEffect(() => () => { if (subOn) void nativePhoneSheetHide(); }, [subOn]);
     const subActions = useRef<(id: string) => void>(() => undefined);
-    subActions.current = (id: string) => {
+    subActions.current = (rawId: string) => {
+        // The native sheet reports a tapped row as 'row:' + the row's own id.
+        const id = rawId.startsWith('row:') ? rawId.slice(4) : rawId;
         if (id === 'dismiss') { close(); return; }
         if (id === 'back') { setMode('main'); return; }
         const root = menuRef.current;
@@ -719,6 +723,34 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
         return onNativePhoneSheet((id) => subActions.current(id));
     }, [subOn]);
 
+    // Edit metadata / Change artwork / Fix match / Play history on the phone: the native Manage dialog (same one the TV page uses).
+    // 'manageClosed' brings the page back; a change refreshes the item like the web dialog does.
+    const manageNative = nativeMenuWanted && manageView !== null;
+    const manageNativeFailed = useRef(false);
+    useEffect(() => {
+        if (!manageNative || !manageView) return undefined;
+        let live = true;
+        manageNativeFailed.current = false;
+        const off = onNativeHomeEvent('manageClosed', (data) => {
+            if (!live) return;
+            if (data.key === '1') void refreshAfterManageChange(item.ratingKey, { serverId: item.serverId, baseline: item });
+            setManageView(null);
+        });
+        void nativeManageOpen({
+            view: manageView,
+            key: String(item.ratingKey),
+            serverId: String(item.serverId || ''),
+            item,
+            title: String(item.title || ''),
+            logo: '',
+        }).then((ok) => {
+            if (!ok && live) { manageNativeFailed.current = true; setNativeManageFailed(true); }
+        });
+        return () => { live = false; off(); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [manageNative, manageView]);
+    const [nativeManageFailed, setNativeManageFailed] = useState(false);
+
     // Select Audio / Select Subtitles on the phone: the same native sheet, ticked row = current track. A tap runs the web row's change.
     const trackOn = nativeMenuWanted && trackPicker !== null && !open;
     const trackRows = trackPicker === 'audio'
@@ -742,7 +774,8 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     }, [trackOn, trackSpec]);
     useEffect(() => () => { if (trackOn) void nativePhoneSheetHide(); }, [trackOn]);
     const trackActions = useRef<(id: string) => void>(() => undefined);
-    trackActions.current = (id: string) => {
+    trackActions.current = (rawId: string) => {
+        const id = rawId.startsWith('row:') ? rawId.slice(4) : rawId;
         if (id === 'dismiss' || id === 'back') { setTrackPicker(null); return; }
         const m = /^track:(.*)$/.exec(id);
         if (!m) return;
@@ -2131,7 +2164,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
             </TvButton>
             {menu}
             {moreDetailsOpen ? <PlayerMoreDetails item={item} onClose={() => setMoreDetailsOpen(false)} /> : null}
-            {manageView ? (
+            {manageView && !(manageNative && !nativeManageFailed) ? (
                 <PlayerManageDialog
                     item={item}
                     view={manageView}

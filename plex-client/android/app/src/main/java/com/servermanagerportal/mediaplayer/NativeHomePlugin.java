@@ -1737,6 +1737,31 @@ public class NativeHomePlugin extends Plugin {
     }
 
     private NativeManageView manageView;
+    private NativeManage standaloneManage;
+
+    /** The phone page's Manage dialogs: the navigator's native ones, opened from JS. {view, key, serverId, item (json), title, logo}; 'manageClosed' follows (key "1" = changed). */
+    @PluginMethod
+    public void openManage(final PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("no activity");
+            return;
+        }
+        try {
+            final org.json.JSONObject item = new org.json.JSONObject(call.getString("item", "{}"));
+            standaloneManage = new NativeManage(activity, call.getString("view", "edit"), call.getString("key", ""), call.getString("serverId", ""), item,
+                call.getString("title", ""), call.getString("logo", ""), changed -> {
+                    standaloneManage = null;
+                    emitRaw("manageClosed", "", changed ? "1" : "0");
+                    return kotlin.Unit.INSTANCE;
+                });
+            standaloneManage.open();
+            call.resolve();
+        } catch (Throwable t) {
+            standaloneManage = null;
+            call.reject(String.valueOf(t.getMessage()));
+        }
+    }
 
     /** The navigator's Manage dialogs (artwork, metadata, match, history): [json] shows / updates it, null / empty hides it. */
     void showManageJson(final String json) {
@@ -1757,6 +1782,10 @@ public class NativeHomePlugin extends Plugin {
                     manageView = new NativeManageView(activity, images, new NativeManageView.Listener() {
                         @Override
                         public void onKey(String key) {
+                            if (standaloneManage != null) {
+                                standaloneManage.onKey(key);
+                                return;
+                            }
                             emit("manageKey", "", key);
                         }
 

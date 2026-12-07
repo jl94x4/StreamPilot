@@ -13,7 +13,7 @@ const logNativeError = (what: string) => (err: unknown) => {
 };
 
 export type NativeHomeEvent = 'open' | 'longPress' | 'back' | 'edgeLeft' | 'focus' | 'activity' | 'holdEnd'
-    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'browseWindow' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack' | 'authPick' | 'manageKey' | 'bootAuthDone' | 'dialogPick' | 'screensaverPick' | 'liveTvKey' | 'navBack' | 'navPage';
+    | 'edgeUp' | 'browseOpen' | 'browseLongPress' | 'browseFocus' | 'browseHandoff' | 'browseScroll' | 'browseWindow' | 'railOpen' | 'railLongPress' | 'railFocus' | 'railHandoff' | 'railVertical' | 'railActivity' | 'detailsSurface' | 'railHoldEnd' | 'menuPick' | 'menuBack' | 'authPick' | 'manageKey' | 'bootAuthDone' | 'dialogPick' | 'screensaverPick' | 'liveTvKey' | 'navBack' | 'navPage' | 'manageClosed';
 /** rowId carries the key direction ('up' | 'down' | 'left') on railHandoff. */
 export type NativeHomeEventData = { rowId?: string; key?: string };
 
@@ -86,6 +86,7 @@ type CapNativeHome = {
     focusDetailRail: (opts: { key: string }) => Promise<{ found?: boolean }>;
     injectKey: (opts: { dir: string }) => Promise<void>;
     setMenu: (opts: { data: string }) => Promise<void>;
+    openManage: (opts: { view: string; key: string; serverId: string; item: string; title: string; logo: string }) => Promise<void>;
     setBillboard: (opts: { data: string }) => Promise<void>;
     clearBillboard: () => Promise<void>;
     hideMenu: (opts: { focusWeb: boolean }) => Promise<void>;
@@ -659,6 +660,18 @@ export const nativeMenuSet = async (data: string): Promise<boolean> => {
     if (!plugin) return false;
     try {
         await plugin.setMenu({ data });
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+/** The native Manage dialogs (artwork, metadata, match, history) over the page; a 'manageClosed' event (key '1' = something changed) follows. */
+export const nativeManageOpen = async (opts: { view: string; key: string; serverId: string; item: unknown; title: string; logo: string }): Promise<boolean> => {
+    const { plugin } = await loadHolder();
+    if (!plugin) return false;
+    try {
+        await plugin.openManage({ ...opts, item: JSON.stringify(opts.item || {}) });
         return true;
     } catch {
         return false;
