@@ -5440,7 +5440,28 @@ public class PlayerActivity extends AppCompatActivity {
         return null;
     }
 
+    /** Keep the audio / subtitle pick for this show or title (the web page does it from the stream event; no page is mounted here). */
+    private void rememberAvChoice(String audioId, String subtitleId) {
+        if (musicMode || liveStream || ratingKey == null || ratingKey.isEmpty()) return;
+        final java.util.List<String[]> audioRows = new ArrayList<>();
+        for (OptionItem item : audioTracks) audioRows.add(new String[] { nz(item.id), nz(item.language), nz(item.label) });
+        final java.util.List<String[]> subRows = new ArrayList<>();
+        for (OptionItem item : subtitles) subRows.add(new String[] { nz(item.id), nz(item.language), nz(item.label) });
+        final android.content.Context appCtx = getApplicationContext();
+        final String show = showKey;
+        final String key = ratingKey;
+        final String a = audioId == null ? "" : audioId;
+        final String s = subtitleId == null ? "" : subtitleId;
+        new Thread(() -> com.servermanagerportal.mediaplayer.data.PlayerAvChoice.remember(appCtx, show, key, a, s, audioRows, subRows),
+            "av-choice-save").start();
+    }
+
+    private static String nz(@Nullable String value) {
+        return value == null ? "" : value;
+    }
+
     private void notifyTracksOnlyChange() {
+        rememberAvChoice(audioStreamId, subtitleStreamId);
         JSObject data = new JSObject();
         data.put("qualityId", qualityId == null ? "" : qualityId);
         data.put("audioStreamId", audioStreamId == null ? "" : audioStreamId);
@@ -5670,6 +5691,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Tells the page the choice; with `src` set the stream is already swapped and the page only keeps its state in step. */
     private void emitStreamChange(String q, String a, String s, int mi, long positionMs, @Nullable String reason, @Nullable String src, @Nullable String sessionId) {
+        rememberAvChoice(a, s);
         JSObject data = new JSObject();
         data.put("qualityId", q == null ? "" : q);
         data.put("audioStreamId", a == null ? "" : a);
