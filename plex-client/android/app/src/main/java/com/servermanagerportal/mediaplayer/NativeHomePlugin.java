@@ -175,6 +175,12 @@ public class NativeHomePlugin extends Plugin {
         }
         activity.runOnUiThread(() -> {
             try {
+                // The navigator's page is up (rows finished loading behind it): keep the rows for restoreHome(), but do not
+                // bring Home's layers back over the page.
+                if (pageView != null && pageView.getVisibility() == View.VISIBLE) {
+                    call.resolve();
+                    return;
+                }
                 ensureView(activity);
                 List<NativeHomeView.Row> rows = view.parse(json);
                 view.bind(rows);
@@ -791,6 +797,11 @@ public class NativeHomePlugin extends Plugin {
         }
         activity.runOnUiThread(() -> {
             try {
+                // A late billboard from the web's Home must not draw over the navigator's page.
+                if (pageView != null && pageView.getVisibility() == View.VISIBLE) {
+                    call.resolve();
+                    return;
+                }
                 home.setBillboard(json);
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:666" + " " + ignored.getClass().getSimpleName()); }
             call.resolve();
