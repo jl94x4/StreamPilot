@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Film, History, Loader2, Lock, Play, Zap } from 'lucide-react';
 import { apiFetch } from '../shared/api';
 import { PlexHomeSwitchModal } from '../shared/PlexHomeSwitchModal';
-import { nativeAuthSupported, useNativeAuth } from './useNativeAuth';
+import { nativeAuthPhoneSupported, nativeAuthSupported, useNativeAuth } from './useNativeAuth';
 import { nativeBootAuthStart, nativeBootAuthStop, onNativeHomeEvent } from './nativeHome';
 import { applyNativeAuthWrites } from './plexDirect';
 import {
@@ -345,7 +345,7 @@ export const PlexClientAuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
             : 'Sign in with your Plex account. This device talks to your Plex server directly.';
 
     useNativeAuth(
-        nativeAuthSupported() && kotlinFlow === false
+        (nativeAuthSupported() || nativeAuthPhoneSupported()) && kotlinFlow === false
             ? (stage === 'home'
                 ? {
                     stage: 'profiles',
@@ -394,10 +394,11 @@ export const PlexClientAuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
                 if (user) void confirmHomeUser(user, pinValue || undefined);
             }
         },
+        true,
     );
 
     return (
-        <div className="smp-auth relative min-h-screen overflow-x-hidden overflow-y-auto bg-[#06070b] text-zinc-100" data-tv-auth="1">
+        <div className="smp-auth relative min-h-screen overflow-x-hidden overflow-y-auto bg-[#06070b] text-zinc-100" data-tv-auth="1" style={nativeAuthPhoneSupported() ? { visibility: 'hidden' } : undefined}>
             <AuthMediaWall />
             <div className="smp-auth-shell relative z-10 flex min-h-screen items-start px-6 pb-8 pt-[max(3.5rem,9vh)] sm:items-center sm:px-12 sm:py-12 lg:px-20">
                 <div className="smp-auth-col w-full max-w-xl lg:max-w-[36rem]">

@@ -479,12 +479,12 @@ final class NativeAuthView extends FrameLayout {
 
     /** The page's amber Sign in button; a white ring shows it is selected. */
     private View primaryButton(String label, String key) {
-        TextView b = px(label, 19, Color.rgb(24, 24, 27), 800);
+        TextView b = px(label, phone ? 16 : 19, Color.rgb(24, 24, 27), 800);
         b.setGravity(Gravity.CENTER);
         b.setTag(key);
         b.setFocusable(true);
         b.setClickable(true);
-        b.setMinWidth(dp(380));
+        b.setMinWidth(dp(phone ? 0 : 380));
         b.setPadding(dp(32), 0, dp(32), 0);
         b.setBackground(amberPill(false));
         b.setOnFocusChangeListener((v, has) -> {
@@ -506,7 +506,7 @@ final class NativeAuthView extends FrameLayout {
     /** Connect and "enter this code" screens: left-aligned copy over the poster wall, as the page had it. */
     private void renderText() {
         column.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        column.setPadding(dp(110), dp(40), dp(96), dp(40));
+        column.setPadding(dp(phone ? 24 : 110), dp(phone ? 56 : 40), dp(phone ? 24 : 96), dp(phone ? 32 : 40));
         ImageView mark = new ImageView(getContext());
         mark.setScaleType(ImageView.ScaleType.FIT_START);
         try (InputStream in = getContext().getAssets().open("public/logo.png")) {
@@ -515,33 +515,33 @@ final class NativeAuthView extends FrameLayout {
         } catch (Throwable ignored) {
             /* no logo */
         }
-        column.addView(mark, lp(dp(300 * BIG), dp(66 * BIG), 0));
+        column.addView(mark, lp(dp(phone ? 200 : 300 * BIG), dp(phone ? 44 : 66 * BIG), 0));
         String eyebrow = data.optString("eyebrow", "");
         String title = data.optString("title", "");
         String accentLine = data.optString("titleAccent", "");
         if (!eyebrow.isEmpty()) column.addView(eyebrowPill(eyebrow), lp(-2, -2, 34));
-        TextView h = px(title, accentLine.isEmpty() ? 52 : 64, Color.WHITE, 900);
+        TextView h = px(title, phone ? (accentLine.isEmpty() ? 30 : 34) : (accentLine.isEmpty() ? 52 : 64), Color.WHITE, 900);
         h.setLetterSpacing(-0.02f);
         column.addView(h, lp(-2, -2, eyebrow.isEmpty() ? 34 : 22));
         if (!accentLine.isEmpty()) {
-            TextView a = gradientLine(accentLine, 64);
+            TextView a = gradientLine(accentLine, phone ? 34 : 64);
             a.setLetterSpacing(-0.02f);
             column.addView(a, lp(-2, -2, 4));
         }
         String sub = data.optString("subtitle", "");
         if (!sub.isEmpty()) {
-            TextView s = px(sub, 20, Color.rgb(161, 161, 170), 400);
-            s.setMaxWidth(dp(640));
+            TextView s = px(sub, phone ? 15 : 20, Color.rgb(161, 161, 170), 400);
+            s.setMaxWidth(dp(phone ? 2000 : 640));
             s.setLineSpacing(0, 1.3f);
             column.addView(s, lp(-2, -2, 20));
         }
         JSONArray features = data.optJSONArray("features");
         if (features != null && features.length() > 0) {
             LinearLayout row = new LinearLayout(getContext());
-            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setOrientation(phone ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
             for (int i = 0; i < features.length(); i++) {
                 LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2);
-                if (i > 0) fp.leftMargin = dp(12);
+                if (i > 0) { if (phone) fp.topMargin = dp(8); else fp.leftMargin = dp(12); }
                 row.addView(featureChip(features.optString(i)), fp);
             }
             column.addView(row, lp(-2, -2, 26));
@@ -551,7 +551,7 @@ final class NativeAuthView extends FrameLayout {
             LinearLayout tiles = new LinearLayout(getContext());
             tiles.setOrientation(LinearLayout.HORIZONTAL);
             for (int i = 0; i < code.length(); i++) {
-                TextView t = px(String.valueOf(code.charAt(i)), 44, Color.WHITE, 700);
+                TextView t = px(String.valueOf(code.charAt(i)), phone ? 28 : 44, Color.WHITE, 700);
                 t.setGravity(Gravity.CENTER);
                 t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
                 GradientDrawable d = new GradientDrawable();
@@ -559,13 +559,13 @@ final class NativeAuthView extends FrameLayout {
                 d.setCornerRadius(dp(16));
                 d.setStroke(dp(1.5f), Color.argb(120, Color.red(accent), Color.green(accent), Color.blue(accent)));
                 t.setBackground(d);
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(70), dp(92));
-                if (i > 0) p.leftMargin = dp(12);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(phone ? 44 : 70), dp(phone ? 62 : 92));
+                if (i > 0) p.leftMargin = dp(phone ? 8 : 12);
                 tiles.addView(t, p);
             }
             column.addView(tiles, lp(-2, -2, 28));
             String where = data.optString("codeHint", "");
-            if (!where.isEmpty()) column.addView(px(where, 18, Color.rgb(212, 212, 216), 500), lp(-2, -2, 18));
+            if (!where.isEmpty()) column.addView(px(where, phone ? 15 : 18, Color.rgb(212, 212, 216), 500), lp(-2, -2, 18));
         }
         String status = data.optString("status", "");
         if (!status.isEmpty()) {
@@ -581,11 +581,11 @@ final class NativeAuthView extends FrameLayout {
                 boolean primary = b.optBoolean("p", false);
                 View v = primary ? primaryButton(b.optString("l"), b.optString("k"))
                     : button(b.optString("l"), b.optString("k"), false, 380);
-                column.addView(v, lp(-2, dp(62), i == 0 ? 32 : 14));
+                column.addView(v, lp(phone ? -1 : -2, dp(phone ? 54 : 62), i == 0 ? 32 : 14));
             }
         }
         String note = data.optString("note", "");
-        if (!note.isEmpty()) column.addView(px(note, 15, Color.rgb(113, 113, 122), 400), lp(-2, -2, 18));
+        if (!note.isEmpty()) column.addView(px(note, phone ? 13 : 15, Color.rgb(113, 113, 122), 400), lp(-2, -2, 18));
         errorLine(column, false);
     }
 
@@ -593,7 +593,7 @@ final class NativeAuthView extends FrameLayout {
         String err = data == null ? "" : data.optString("error", "");
         if (err.isEmpty()) return;
         TextView e = text(err, 14, Color.rgb(254, 202, 202), false);
-        e.setMaxWidth(dp(520));
+        e.setMaxWidth(dp(phone ? 2000 : 520));
         e.setGravity(center ? Gravity.CENTER : Gravity.START);
         GradientDrawable d = new GradientDrawable();
         d.setColor(Color.argb(100, 127, 29, 29));
@@ -854,7 +854,7 @@ final class NativeAuthView extends FrameLayout {
         b.setTag(key);
         b.setFocusable(true);
         b.setClickable(true);
-        b.setMinWidth(dp(widthDp));
+        b.setMinWidth(dp(phone ? 0 : widthDp));
         b.setPadding(dp(28), 0, dp(28), 0);
         b.setBackground(pill(false));
         b.setOnFocusChangeListener((v, has) -> {
