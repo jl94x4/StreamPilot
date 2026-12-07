@@ -617,7 +617,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     const [nativeMenu, setNativeMenu] = useState<'idle' | 'failed'>('idle');
     // Add to playlist / Add to collection: the same native bottom sheet the Filters list uses (rows, Back, a Create row that asks for the
     // name in the native prompt). The hidden web list stays the source of truth: a tap clicks the matching web row.
-    const subOn = open && nativeMenuWanted && (mode === 'playlist' || mode === 'collection' || mode === 'manage') && nativeMenu !== 'failed';
+    const subOn = open && nativeMenuWanted && (mode === 'playlist' || mode === 'collection' || mode === 'manage' || mode === 'download') && nativeMenu !== 'failed';
     const hideWebMenu = (menuOnMain && nativeMenu !== 'failed') || subOn;
     useEffect(() => {
         if (!open) setNativeMenu('idle');
@@ -660,19 +660,27 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
         t('mediaPlayerPage.manageAnalyze'),
         t('mediaPlayerPage.managePlayHistory'),
     ];
-    const subRows = mode === 'manage'
+    const downloadRows = DOWNLOAD_QUALITIES.map((option) => {
+        const estimate = option.mbps && Number(item.durationMs) > 0
+            ? formatDownloadSize((Number(item.durationMs) / 1000) * (option.mbps * 1000 + 128) * 1000 / 8)
+            : '';
+        return { id: `row:${option.id}`, label: option.label, ...(estimate ? { value: `~${estimate}` } : {}) };
+    });
+    const subRows = mode === 'download'
+        ? downloadRows
+        : mode === 'manage'
         ? manageLabels.map((label, index) => ({ id: `row:${index}`, label }))
         : mode === 'collection'
         ? collectionTargets.map((target) => ({ id: `row:${target.ratingKey}`, label: target.title, check: Boolean(target.hasItem), on: Boolean(target.hasItem) }))
         : playlists.map((playlist) => ({ id: `row:${playlist.ratingKey}`, label: playlist.title }));
     const subSpec = subOn ? JSON.stringify({
-        title: mode === 'manage' ? t('mediaPlayerPage.manage') : mode === 'collection' ? t('mediaPlayerPage.addToCollection') : t('mediaPlayerPage.addToPlaylist'),
+        title: mode === 'download' ? t('mediaPlayerPage.download') : mode === 'manage' ? t('mediaPlayerPage.manage') : mode === 'collection' ? t('mediaPlayerPage.addToCollection') : t('mediaPlayerPage.addToPlaylist'),
         back: true,
         accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
         keepScroll: true,
         rows: [
             ...subRows,
-            ...(mode === 'manage' ? [] : [{ id: 'create', label: mode === 'collection' ? t('mediaPlayerPage.createCollection') : t('mediaPlayerPage.createPlaylist'), chev: true }]),
+            ...(mode === 'manage' || mode === 'download' ? [] : [{ id: 'create', label: mode === 'collection' ? t('mediaPlayerPage.createCollection') : t('mediaPlayerPage.createPlaylist'), chev: true }]),
         ],
     }) : '';
     useEffect(() => {
