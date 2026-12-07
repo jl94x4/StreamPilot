@@ -2829,6 +2829,11 @@ html.branded-skeleton .skeleton-base::after {
   animation: skeleton-shimmer 1.8s ease-in-out infinite;
 }
 
+/* Phone with native screens: NativePhoneHome draws these blocks; the web ones only hold the layout. */
+html[data-native-skel="1"] .skeleton-base {
+  visibility: hidden;
+}
+
 html[data-tv="1"] .skeleton-base,
 html[data-phone="1"] .skeleton-base {
   animation: none !important;

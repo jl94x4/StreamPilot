@@ -173,6 +173,66 @@ public class NativePhoneHomePlugin extends Plugin {
         call.resolve();
     }
 
+    private View skeletonView;
+    private float[] skeletonRects = new float[0];
+
+    /** {rects: "[[x,y,w,h,radius],...]"} (device px): the page's loading placeholders, static, drawn above the page. */
+    @PluginMethod
+    public void setSkeleton(PluginCall call) {
+        final String json = call.getString("rects", "[]");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                JSONArray a = new JSONArray(json);
+                float[] out = new float[a.length() * 5];
+                for (int i = 0; i < a.length(); i++) {
+                    JSONArray r = a.getJSONArray(i);
+                    for (int k = 0; k < 5; k++) out[i * 5 + k] = (float) r.optDouble(k, 0);
+                }
+                skeletonRects = out;
+                ensureSkeleton(activity);
+                skeletonView.setVisibility(View.VISIBLE);
+                skeletonView.invalidate();
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativePhoneHome:skeleton " + ignored); }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideSkeleton(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && skeletonView != null) activity.runOnUiThread(() -> skeletonView.setVisibility(View.GONE));
+        call.resolve();
+    }
+
+    private void ensureSkeleton(Activity activity) {
+        if (skeletonView != null) return;
+        skeletonView = new View(activity) {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.RectF rf = new android.graphics.RectF();
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                p.setColor(0x14FFFFFF);
+                float[] r = skeletonRects;
+                for (int i = 0; i + 4 < r.length; i += 5) {
+                    rf.set(r[i], r[i + 1], r[i] + r[i + 2], r[i + 1] + r[i + 3]);
+                    c.drawRoundRect(rf, r[i + 4], r[i + 4], p);
+                }
+            }
+        };
+        skeletonView.setClickable(false);
+        skeletonView.setVisibility(View.GONE);
+        android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+        ViewGroup parent = web != null && web.getParent() instanceof ViewGroup
+            ? (ViewGroup) web.getParent()
+            : activity.findViewById(android.R.id.content);
+        parent.addView(skeletonView, new ViewGroup.MarginLayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
     private FrameLayout searchField;
     private android.widget.EditText searchEdit;
     private boolean searchSetting;

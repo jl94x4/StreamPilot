@@ -12,6 +12,8 @@ type PhoneHomePlugin = {
     hideGrid: () => Promise<void>;
     setSearchField: (opts: PhoneSearchFieldOpts) => Promise<void>;
     hideSearchField: () => Promise<void>;
+    setSkeleton: (opts: { rects: string }) => Promise<void>;
+    hideSkeleton: () => Promise<void>;
     addListener: (event: 'open' | 'longPress' | 'gridOpen' | 'gridLongPress' | 'gridEnd' | 'gridScroll' | 'searchText', cb: (data: { rowId?: string; key?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
 };
 
@@ -138,4 +140,13 @@ export const onNativePhoneSearchText = (cb: (text: string) => void): (() => void
         removed = true;
         if (handle) void handle.remove();
     };
+};
+
+/** Loading placeholders: [[x, y, w, h, radius], ...] in device px, drawn above the page. */
+export const nativePhoneSkeletonSet = (rects: string): void => {
+    void load().then(({ plugin }) => plugin?.setSkeleton({ rects }).catch(() => undefined));
+};
+
+export const nativePhoneSkeletonHide = (): void => {
+    void load().then(({ plugin }) => plugin?.hideSkeleton().catch(() => undefined));
 };

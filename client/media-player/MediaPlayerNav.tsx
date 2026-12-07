@@ -1,4 +1,5 @@
 import { isPhoneUi } from '../plex-client/config';
+import { NativePhoneSkeletonBridge } from './NativePhoneSkeletonBridge';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { listMediaDownloads, mediaDownloadsAvailable, onMediaDownloadChange } from '../plex-client/mediaDownloads';
 import {
@@ -791,6 +792,7 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
 
     return (
         <>
+            {phoneMenu ? <NativePhoneSkeletonBridge /> : null}
             {!isTvShell && page !== 'other' ? (
                 <div className="player-phone-topbar" style={phoneMenu && barShown ? { visibility: 'hidden' } : undefined}>
                     <button
