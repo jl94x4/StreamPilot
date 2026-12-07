@@ -42,7 +42,7 @@ Legend: ✔ done and checked, ◐ partly (or done behind a flag / beta setting),
 3. ☐ **A3 Own loading / empty / failed states** and retry on every native screen (remove the web fallback).
 4. ☐ **A4 Boot path without the web**: first-run setup, profile switch, server choice natively.
 5. ☐ TV screens: title page handlers, season / episode / version picker, Live TV, Watch Together lobby, Downloads, Library sheets and A-Z, mini-player chip, small dialogs, Settings Logs and settings-from-store.
-6. ☐ Phone leftovers: item menu sub-views, Collections / Studios tabs, search input, join-code typing, Insights detail sheet.
+6. ◐ Phone leftovers: audited 7 Dec on Pixel_9_Pro_XL. Item menu sub-views, Download, Manage, Collections / Studios tabs, join-code typing (native dialog, uppercases) and Insights detail are all native. Only the phone search text field is still a web `<input>` (results rails are native; the web has no recent / popular on phone, so nothing to match).
 7. ☐ Playback: native Play as the whole entry, Watch Together sync client, subtitle auto-sync, minimised player, double-report check, untried writes (stream rebuild, Previous, auto-advance, Up Next).
 8. ☐ Logic still in JS: Person profile loader, provider enrichment, remaining library routes, settings writes and other stores' readers, native string source, other Portal calls.
 9. ☐ Phase 8 removal: delete Capacitor / web build / web UI, audit the APK for `WebView`, final upgrade-path test.
