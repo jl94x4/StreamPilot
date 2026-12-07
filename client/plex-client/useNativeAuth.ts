@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isNativeHomeSupported, nativeAuthHide, nativeAuthSet, onNativeHomeEvent } from './nativeHome';
+import { isNativePhoneHomeSupported } from './nativePhoneHome';
+import { readPlayerSettings } from '../media-player/playerSettings';
 
 export type NativeAuthButton = { k: string; l: string; p?: boolean };
 export type NativeAuthUser = { id: string; name: string; thumb?: string | null; prot?: boolean };
@@ -32,17 +34,21 @@ export type NativeAuthPayload = {
 /** True on the Android TV app, where the sign-in and profile picker are drawn natively over the page. */
 export const nativeAuthSupported = (): boolean => isNativeHomeSupported();
 
+/** The phone app with native phone screens on: the "Who's watching?" picker is drawn natively there too. */
+export const nativeAuthPhoneSupported = (): boolean => !nativeAuthSupported() && isNativePhoneHomeSupported() && readPlayerSettings().nativePhoneUi === true;
+
 /**
  * Sends the screen to the native view while mounted and feeds its key presses to onPick
  * ("auth-plex", "start-over", "back", "user:<id>", "user:<id>:<pin>").
  */
-export const useNativeAuth = (payload: NativeAuthPayload | null, onPick: (key: string) => void): void => {
+export const useNativeAuth = (payload: NativeAuthPayload | null, onPick: (key: string) => void, allowPhone = false): void => {
     const pickRef = useRef(onPick);
     pickRef.current = onPick;
-    const json = payload && nativeAuthSupported() ? JSON.stringify(payload) : '';
+    const supported = () => nativeAuthSupported() || (allowPhone && nativeAuthPhoneSupported());
+    const json = payload && supported() ? JSON.stringify(payload) : '';
 
     useEffect(() => {
-        if (!nativeAuthSupported()) return undefined;
+        if (!supported()) return undefined;
         if (!json) {
             nativeAuthHide();
             return undefined;
@@ -53,7 +59,7 @@ export const useNativeAuth = (payload: NativeAuthPayload | null, onPick: (key: s
     }, [json]);
 
     useEffect(() => {
-        if (!nativeAuthSupported()) return undefined;
+        if (!supported()) return undefined;
         const off = onNativeHomeEvent('authPick', (data) => {
             if (data?.key) pickRef.current(String(data.key));
         });

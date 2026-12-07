@@ -17,7 +17,7 @@ import { hydratePlexClientAuthStorage } from './authPersistence';
 import { startUserDataExport } from './userDataExport';
 import { withBootTimeout } from './bootTimeout';
 import { nativeBootDone } from './nativeHome';
-import { nativeAuthSupported, useNativeAuth } from './useNativeAuth';
+import { nativeAuthPhoneSupported, nativeAuthSupported, useNativeAuth } from './useNativeAuth';
 import {
     bootstrapPlexClientConfig,
     clearPlexClientSession,
@@ -235,7 +235,7 @@ const PlexClientApp: React.FC = () => {
 
     const pickerShowing = ready && !checking && authed && !homePickerDone && homePickerUsers.length > 1;
     useNativeAuth(
-        pickerShowing && nativeAuthSupported()
+        pickerShowing && (nativeAuthSupported() || nativeAuthPhoneSupported())
             ? {
                 stage: 'profiles',
                 title: 'Who’s watching?',
@@ -259,6 +259,7 @@ const PlexClientApp: React.FC = () => {
                 if (user && !homePickerBusy) void handleHomePickerSelect(user, pinValue || undefined);
             }
         },
+        true,
     );
 
     if (!ready || checking) {
@@ -271,7 +272,7 @@ const PlexClientApp: React.FC = () => {
 
     if (!homePickerDone && homePickerUsers.length > 1) {
         return (
-            <div className="min-h-screen bg-[#07080c] text-zinc-100">
+            <div className="min-h-screen bg-[#07080c] text-zinc-100" style={nativeAuthPhoneSupported() ? { visibility: 'hidden' } : undefined}>
                 <PlexHomeSwitchModal
                     open
                     loginMode

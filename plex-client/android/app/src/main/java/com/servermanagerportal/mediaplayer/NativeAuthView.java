@@ -48,6 +48,8 @@ final class NativeAuthView extends FrameLayout {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final LinearLayout column;
     private final float density;
+    /** Phone: profiles wrap two to a row and everything is a little smaller (the TV layout is one wide row). */
+    private final boolean phone;
     private int accent = Color.rgb(247, 198, 0);
     private String sig = "";
     private JSONObject data;
@@ -60,6 +62,8 @@ final class NativeAuthView extends FrameLayout {
         super(context);
         this.pick = pick;
         this.density = context.getResources().getDisplayMetrics().density;
+        this.phone = (context.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK)
+            != android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
         setVisibility(GONE);
         setClickable(true);
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {Color.rgb(16, 19, 30), Color.rgb(6, 7, 11)});
@@ -391,7 +395,7 @@ final class NativeAuthView extends FrameLayout {
         } catch (Throwable ignored) {
             /* no logo */
         }
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(300), dp(66));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(phone ? 210 : 300), dp(phone ? 46 : 66));
         if (center) p.gravity = Gravity.CENTER_HORIZONTAL;
         into.addView(logo, p);
     }
@@ -603,29 +607,49 @@ final class NativeAuthView extends FrameLayout {
 
     private void renderProfiles() {
         column.setGravity(Gravity.CENTER);
-        column.setPadding(dp(60), dp(30), dp(60), dp(30));
+        column.setPadding(dp(phone ? 16 : 60), dp(phone ? 48 : 30), dp(phone ? 16 : 60), dp(30));
         logo(column, true);
-        TextView t = text(data.optString("title", "Who’s watching?"), 34, Color.WHITE, true);
+        TextView t = text(data.optString("title", "Who’s watching?"), phone ? 26 : 34, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         column.addView(t, lp(-2, -2, 26));
         String sub = data.optString("subtitle", "");
         if (!sub.isEmpty()) {
-            TextView s = text(sub, 15, Color.rgb(161, 161, 170), false);
+            TextView s = text(sub, phone ? 14 : 15, Color.rgb(161, 161, 170), false);
+            s.setGravity(Gravity.CENTER);
             column.addView(s, lp(-2, -2, 8));
         }
-        LinearLayout row = new LinearLayout(getContext());
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER);
-        row.setClipChildren(false);
-        row.setClipToPadding(false);
         JSONArray users = data.optJSONArray("users");
-        if (users != null) {
-            for (int i = 0; i < users.length(); i++) {
+        if (phone) {
+            // Two to a row, each cell half of the screen width.
+            int cellW = Math.round(getResources().getDisplayMetrics().widthPixels - dp(32)) / 2;
+            LinearLayout rowL = null;
+            for (int i = 0; users != null && i < users.length(); i++) {
                 JSONObject u = users.optJSONObject(i);
-                if (u != null) row.addView(profile(u), new LinearLayout.LayoutParams(dp(220), ViewGroup.LayoutParams.WRAP_CONTENT));
+                if (u == null) continue;
+                if (rowL == null || rowL.getChildCount() == 2) {
+                    rowL = new LinearLayout(getContext());
+                    rowL.setOrientation(LinearLayout.HORIZONTAL);
+                    rowL.setGravity(Gravity.CENTER);
+                    rowL.setClipChildren(false);
+                    rowL.setClipToPadding(false);
+                    column.addView(rowL, lp(-2, -2, i == 0 ? 24 : 12));
+                }
+                rowL.addView(profile(u), new LinearLayout.LayoutParams(cellW, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
+        } else {
+            LinearLayout row = new LinearLayout(getContext());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            row.setClipChildren(false);
+            row.setClipToPadding(false);
+            if (users != null) {
+                for (int i = 0; i < users.length(); i++) {
+                    JSONObject u = users.optJSONObject(i);
+                    if (u != null) row.addView(profile(u), new LinearLayout.LayoutParams(dp(220), ViewGroup.LayoutParams.WRAP_CONTENT));
+                }
+            }
+            column.addView(row, lp(-2, -2, 30));
         }
-        column.addView(row, lp(-2, -2, 30));
         JSONArray buttons = data.optJSONArray("buttons");
         if (buttons != null) {
             for (int i = 0; i < buttons.length(); i++) {
@@ -656,10 +680,11 @@ final class NativeAuthView extends FrameLayout {
         FrameLayout ring = new FrameLayout(getContext());
         ring.setPadding(dp(5), dp(5), dp(5), dp(5));
         ring.setBackground(ovalRing(Color.TRANSPARENT));
-        ImageView av = avatarView(u.optString("thumb"), name, 150);
-        ring.addView(av, new FrameLayout.LayoutParams(dp(150), dp(150)));
-        cell.addView(ring, new LinearLayout.LayoutParams(dp(160), dp(160)));
-        TextView n = text(name + (prot ? "  🔒" : ""), 19, Color.rgb(212, 212, 216), true);
+        final int avDp = phone ? 104 : 150;
+        ImageView av = avatarView(u.optString("thumb"), name, avDp);
+        ring.addView(av, new FrameLayout.LayoutParams(dp(avDp), dp(avDp)));
+        cell.addView(ring, new LinearLayout.LayoutParams(dp(avDp + 10), dp(avDp + 10)));
+        TextView n = text(name + (prot ? "  🔒" : ""), phone ? 16 : 19, Color.rgb(212, 212, 216), true);
         n.setGravity(Gravity.CENTER);
         // Long account names (e-mail style) wrap onto a second line instead of being cut off.
         n.setMaxLines(2);
