@@ -1749,6 +1749,7 @@ public class NativeHomePlugin extends Plugin {
 
     private NativeManageView manageView;
     private NativeManage standaloneManage;
+    private OnBackPressedCallback manageBack;
 
     /** The phone page's Manage dialogs: the navigator's native ones, opened from JS. {view, key, serverId, item (json), title, logo}; 'manageClosed' follows (key "1" = changed). */
     @PluginMethod
@@ -1758,11 +1759,30 @@ public class NativeHomePlugin extends Plugin {
             call.reject("no activity");
             return;
         }
+        activity.runOnUiThread(() -> {
         try {
             final org.json.JSONObject item = new org.json.JSONObject(call.getString("item", "{}"));
+            // The phone's Back gesture / button closes the dialog (and does not also leave the title page behind it).
+            if (manageBack != null) manageBack.remove();
+            if (activity instanceof androidx.activity.ComponentActivity) {
+                manageBack = new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        NativeManage m = standaloneManage;
+                        if (m != null) m.onKey("close");
+                    }
+                };
+                ((androidx.activity.ComponentActivity) activity).getOnBackPressedDispatcher().addCallback((androidx.activity.ComponentActivity) activity, manageBack);
+            }
             standaloneManage = new NativeManage(activity, call.getString("view", "edit"), call.getString("key", ""), call.getString("serverId", ""), item,
                 call.getString("title", ""), call.getString("logo", ""), changed -> {
                     standaloneManage = null;
+                    activity.runOnUiThread(() -> {
+                        if (manageBack != null) {
+                            manageBack.remove();
+                            manageBack = null;
+                        }
+                    });
                     emitRaw("manageClosed", "", changed ? "1" : "0");
                     return kotlin.Unit.INSTANCE;
                 });
@@ -1772,6 +1792,7 @@ public class NativeHomePlugin extends Plugin {
             standaloneManage = null;
             call.reject(String.valueOf(t.getMessage()));
         }
+        });
     }
 
     /** The navigator's Manage dialogs (artwork, metadata, match, history): [json] shows / updates it, null / empty hides it. */
