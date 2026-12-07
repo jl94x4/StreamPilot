@@ -71,19 +71,24 @@ object NativeNavigator {
 
     /** Where the first page was opened from: Home's last Back brings Home's rows back, a Library grid's gives the remote back to the grid. */
     @Volatile private var fromBrowse = false
+    /** The web card that opened the first page (a Person card's `page~...` key): sent back with navBack so the screen refocuses it. */
+    @Volatile private var fromCardKey = ""
 
     private fun homeInterceptor(context: Context) = NativeHomePlugin.Interceptor { event, rowId, key ->
-        val browse = event == "browseOpen"
+        // The web Person page's cards (page~rail~<key>, page~credit~<key>) open their title here too and return like a grid does.
+        val personCard = if (event == "railOpen") Regex("""page~(?:rail|credit)~(\d+)""").matchEntire(key)?.groupValues?.get(1) else null
+        val browse = event == "browseOpen" || personCard != null
         if ((event != "open" && !browse) || key.isEmpty()) return@Interceptor false
         // A Library grid's Retry / studio tiles are not titles: only plain rating keys go to the navigator.
-        if (browse && !key.all { it.isDigit() }) return@Interceptor false
-        if (!active) fromBrowse = browse
+        if (event == "browseOpen" && !key.all { it.isDigit() }) return@Interceptor false
+        val ratingKey = personCard ?: key
+        if (!active) { fromBrowse = browse; fromCardKey = if (personCard != null) key else "" }
         Thread {
             var threw = false
-            val ok = try { openProgressive(context, key, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $key failed: ${e.message}"); threw = true; false }
-            val raw = if (browse) "browseOpen" else "open"
+            val ok = try { openProgressive(context, ratingKey, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $ratingKey failed: ${e.message}"); threw = true; false }
+            val raw = if (personCard != null) "railOpen" else if (browse) "browseOpen" else "open"
             if (ok && browse) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
-            if (threw) failPanel { Thread { try { openProgressive(context, key, null) } catch (e: Exception) { failPanel { NativeHomePlugin.instance?.emitRaw(raw, rowId, key) } } }.start() }
+            if (threw) failPanel { Thread { try { openProgressive(context, ratingKey, null) } catch (e: Exception) { failPanel { NativeHomePlugin.instance?.emitRaw(raw, rowId, key) } } }.start() }
             else if (!ok) NativeHomePlugin.instance?.emitRaw(raw, rowId, key)
         }.start()
         true
@@ -153,7 +158,7 @@ object NativeNavigator {
         else {
             NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null
             plugin.hidePageNative()
-            if (fromBrowse) { plugin.emitRaw("navPage", "", "0"); plugin.emitRaw("navBack", "", "") } else plugin.restoreHome()
+            if (fromBrowse) { plugin.emitRaw("navPage", "", "0"); plugin.emitRaw("navBack", "", fromCardKey) } else plugin.restoreHome()
         }
     }
 

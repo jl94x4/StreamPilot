@@ -300,6 +300,8 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
     const phonePage = !isTvShell && isPhoneUi() && phoneSettings.nativePhoneUi && isNativePhoneHomeSupported();
     const nativePage = nativeTv || phonePage;
     const [nativeShown, setNativeShown] = useState(false);
+    // A title opened off this page by the native navigator (Kotlin takes the card press): redraw the page and refocus that card when it closes.
+    const [navTick, setNavTick] = useState(0);
     useEffect(() => {
         if (!nativePage || loading || error) { setNativeShown(false); return undefined; }
         let cancelled = false;
@@ -329,7 +331,20 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             if (lastOpened && lastOpened.title === title) lastOpened = null;
         });
         return () => { cancelled = true; };
-    }, [nativePage, loading, error, title, profile, items, filmography, locale, bioExpanded, t, photoUrl, backdropUrl, backdropFailed, phonePage]);
+    }, [nativePage, loading, error, title, profile, items, filmography, locale, bioExpanded, t, photoUrl, backdropUrl, backdropFailed, phonePage, navTick]);
+    useEffect(() => {
+        if (!nativePage) return undefined;
+        const offPage = onNativeHomeEvent('navPage', (data) => {
+            if (data.key === '1') document.documentElement.dataset.nativeNavPage = '1';
+            else delete document.documentElement.dataset.nativeNavPage;
+        });
+        const offBack = onNativeHomeEvent('navBack', (data) => {
+            const card = String(data.key || '').replace(/^page~/, '');
+            if (card) lastOpened = { title, key: card };
+            setNavTick((n) => n + 1);
+        });
+        return () => { offPage(); offBack(); };
+    }, [nativePage, title]);
     useEffect(() => () => { void nativePageHide(); }, []);
     useEffect(() => {
         if (!nativePage) return undefined;
