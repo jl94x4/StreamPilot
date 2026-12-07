@@ -1726,7 +1726,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void wireControls() {
         if (playPauseBtn != null) playPauseBtn.setOnClickListener(v -> togglePlayPause());
         if (prevEpisodeBtn != null) prevEpisodeBtn.setOnClickListener(v -> finishForPlayPrevious());
-        if (nextEpisodeBtn != null) nextEpisodeBtn.setOnClickListener(v -> finishForPlayNext());
+        if (nextEpisodeBtn != null) nextEpisodeBtn.setOnClickListener(v -> finishForPlayNextPressed());
         if (settingsBtn != null) settingsBtn.setOnClickListener(v -> showSettingsRoot());
         if (chaptersQuickBtn != null) chaptersQuickBtn.setOnClickListener(v -> showChaptersMenu());
         if (subsQuickBtn != null) subsQuickBtn.setOnClickListener(v -> {
@@ -1745,9 +1745,9 @@ public class PlayerActivity extends AppCompatActivity {
         if (skipIntroBtn != null) skipIntroBtn.setOnClickListener(v -> doSkipIntro());
         if (skipCreditsBtn != null) skipCreditsBtn.setOnClickListener(v -> doSkipCredits());
         View upNextPlay = findViewById(R.id.player_up_next_play);
-        if (upNextPlay != null) upNextPlay.setOnClickListener(v -> finishForPlayNext());
+        if (upNextPlay != null) upNextPlay.setOnClickListener(v -> finishForPlayNextPressed());
         if (qualityBtn != null) qualityBtn.setOnClickListener(v -> showOptionMenu(R.string.player_quality, "quality", qualities, qualityId));
-        if (upNextPlayBtn != null) upNextPlayBtn.setOnClickListener(v -> finishForPlayNext());
+        if (upNextPlayBtn != null) upNextPlayBtn.setOnClickListener(v -> finishForPlayNextPressed());
         if (upNextCreditsBtn != null) upNextCreditsBtn.setOnClickListener(v -> dismissUpNextWatchCredits());
         audioBtn.setOnClickListener(v -> showOptionMenu(R.string.player_audio, "audio", audioTracks, audioStreamId == null ? "" : audioStreamId));
         subsBtn.setOnClickListener(v -> showSubtitleMenu());
@@ -6281,7 +6281,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
             if (upNextPlayBtn != null) {
                 upNextPlayBtn.setText(R.string.player_play_now);
-                upNextPlayBtn.setOnClickListener(v -> finishForPlayNext());
+                upNextPlayBtn.setOnClickListener(v -> finishForPlayNextPressed());
             }
         }
         // Safety net for autoplay: the player normally reports "ended" and advances, but a stream that
@@ -7634,16 +7634,25 @@ public class PlayerActivity extends AppCompatActivity {
         } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6941" + " " + ignored.getClass().getSimpleName()); }
     }
 
+    /** A press on Next / Play now: like the web player, the skipped episode counts as watched only if its position does. */
+    private void finishForPlayNextPressed() {
+        finishForPlayNext(false);
+    }
+
     private void finishForPlayNext() {
+        finishForPlayNext(true);
+    }
+
+    private void finishForPlayNext(boolean ended) {
         if (finishing) return;
         if (nextRatingKey == null || nextRatingKey.isEmpty()) return;
         if (shouldStopForSleepEpisodes()) {
             clearSleepPrefs();
-            finishWithResult(true, false);
+            finishWithResult(ended, false);
             return;
         }
         persistSleepPrefs();
-        finishWithResult(true, true);
+        finishWithResult(ended, true);
     }
 
     private void finishForPlayPrevious() {
