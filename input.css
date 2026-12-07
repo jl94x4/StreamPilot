@@ -8338,3 +8338,9 @@ html[data-tv="1"] .player-mood-pill {
   background: transparent !important;
   color: rgba(255, 255, 255, 0.82) !important;
 }
+
+/* Phone: More details / File Info are drawn by the native sheet; the web dialogs stay mounted, invisible, as the source of truth. */
+html[data-native-info-sheet="1"] [data-tv-more-details="1"],
+html[data-native-info-sheet="1"] [data-tv-file-info="1"] {
+  visibility: hidden !important;
+}

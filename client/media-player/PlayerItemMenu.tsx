@@ -746,6 +746,67 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
         return onNativePhoneSheet((id) => trackActions.current(id));
     }, [trackOn]);
 
+    // More details / File Info on the phone: a native sheet of read-only text rows (the hidden web dialog stays the source of truth for File Info's lines).
+    const infoKind = nativeMenuWanted && !open ? (moreDetailsOpen ? 'details' : fileInfoItem ? 'file' : null) : null;
+    const [infoRows, setInfoRows] = useState<Array<{ k: string; label: string; val: string }>>([]);
+    useEffect(() => {
+        if (infoKind !== 'file') return undefined;
+        const id = window.setTimeout(() => {
+            const copy = document.querySelector('[data-tv-file-info-copy="1"]');
+            if (!copy) return;
+            const rows: Array<{ k: string; label: string; val: string }> = [];
+            copy.querySelectorAll('p').forEach((p) => {
+                const clone = p.cloneNode(true) as HTMLElement;
+                const first = clone.querySelector(':scope > span:first-child');
+                const badge = clone.querySelector('span[class*="bg-plex"]');
+                const badgeText = badge ? (badge.textContent || '').trim() : '';
+                badge?.remove();
+                let label = '';
+                if (first) { label = (first.textContent || '').trim(); first.remove(); }
+                let val = (clone.textContent || '').replace(/^\s*:\s*/, '').replace(/\s+/g, ' ').trim();
+                if (!label && !p.hasAttribute('data-tv-file-info-summary')) {
+                    const at = val.indexOf(': ');
+                    if (at > 0 && at < 24) { label = val.slice(0, at); val = val.slice(at + 2); }
+                }
+                if (badgeText) label = label + ' · ' + badgeText;
+                if (val) rows.push({ k: 'text', label, val });
+            });
+            setInfoRows(rows);
+        }, 60);
+        return () => window.clearTimeout(id);
+    }, [infoKind, fileInfoLoading, fileInfoItem]);
+    const infoSpec = infoKind ? JSON.stringify({
+        title: infoKind === 'details' ? t('mediaPlayerPage.moreDetails') : t('mediaPlayerPage.fileInfo'),
+        back: true,
+        accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+        rows: infoKind === 'details'
+            ? [
+                ...(String(item.tagline || '').trim() ? [{ k: 'text', label: '', val: String(item.tagline).trim() }] : []),
+                { k: 'text', label: '', val: String(item.summary || '').trim() || t('mediaPlayerPage.noDescription') },
+            ]
+            : infoRows,
+    }) : '';
+    useEffect(() => {
+        if (!infoKind) return undefined;
+        document.documentElement.dataset.nativeInfoSheet = '1';
+        return () => { delete document.documentElement.dataset.nativeInfoSheet; };
+    }, [infoKind]);
+    useEffect(() => {
+        if (!infoKind) return undefined;
+        void nativePhoneSheetShow(infoSpec);
+        return undefined;
+    }, [infoKind, infoSpec]);
+    useEffect(() => () => { if (infoKind) void nativePhoneSheetHide(); }, [infoKind]);
+    const infoActions = useRef<(id: string) => void>(() => undefined);
+    infoActions.current = (id: string) => {
+        if (id !== 'dismiss' && id !== 'back') return;
+        if (infoKind === 'details') setMoreDetailsOpen(false); else setFileInfoItem(null);
+    };
+    useEffect(() => {
+        if (!infoKind) return undefined;
+        return onNativePhoneSheet((id) => infoActions.current(id));
+    }, [infoKind]);
+
     const loadPlaylists = async () => {
         try {
             const data = await fetchMediaPlayerPlaylists();

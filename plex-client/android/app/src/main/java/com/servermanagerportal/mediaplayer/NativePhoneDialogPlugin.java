@@ -310,6 +310,23 @@ public class NativePhoneDialogPlugin extends Plugin {
             JSONArray rows = spec.optJSONArray("rows");
             for (int i = 0; rows != null && i < rows.length(); i++) {
                 final JSONObject r = rows.getJSONObject(i);
+                if ("text".equals(r.optString("k"))) {
+                    LinearLayout box = new LinearLayout(getContext());
+                    box.setOrientation(LinearLayout.VERTICAL);
+                    box.setPadding(dp(20), dp(10), dp(20), dp(10));
+                    String cap = r.optString("label");
+                    if (!cap.isEmpty()) {
+                        TextView c = text(cap.toUpperCase(), 11, 700, 0x73FFFFFF);
+                        c.setLetterSpacing(0.12f);
+                        box.addView(c);
+                    }
+                    TextView body = text(r.optString("val"), 15, 500, 0xE6FFFFFF);
+                    body.setLineSpacing(0, 1.25f);
+                    body.setPadding(0, dp(cap.isEmpty() ? 0 : 4), 0, 0);
+                    box.addView(body);
+                    list.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    continue;
+                }
                 LinearLayout row = new LinearLayout(getContext());
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
