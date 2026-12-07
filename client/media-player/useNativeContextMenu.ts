@@ -9,7 +9,8 @@ import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
  * sub-menu (playlists, collections, tracks) behaves exactly as before.
  */
 
-const SHEET = '[data-tv-item-menu="1"][data-tv-context-sheet="1"]';
+// The title menu sheet, and the audio / subtitle picker (a centred dialog whose rows are the same kind of list).
+const SHEET = '[data-tv-item-menu="1"][data-tv-context-sheet="1"], [data-tv-track-dialog="1"]';
 
 type Ref = { kind: 'row'; el: HTMLElement } | { kind: 'stars'; stars: HTMLElement[]; clear: HTMLElement | null };
 
@@ -87,7 +88,7 @@ const scrape = async (sheet: HTMLElement): Promise<Scraped> => {
         const valueEl = spans.length >= 2 && !spans[0].querySelector('svg') ? spans[1] : null;
         const label = valueEl ? labelOf(spans[0]) : labelOf(el);
         if (!label) return;
-        const svg = el.querySelector<SVGElement>('svg:not([class*="chevron"])');
+        const svg = el.querySelector<SVGElement>('svg:not([class*="chevron"]):not([data-nm-skip])');
         const entry: Record<string, unknown> = {
             k: el.hasAttribute('data-tv-menu-watch') ? 'pill' : 'row',
             label,
@@ -161,7 +162,8 @@ export const useNativeContextMenu = (enabled: boolean): void => {
         let lastJson = '';
 
         const hideWeb = (sheet: HTMLElement | null, on: boolean) => {
-            const backdrop = sheet?.closest<HTMLElement>('[data-tv-context-backdrop="1"]') || null;
+            const backdrop = sheet?.closest<HTMLElement>('[data-tv-context-backdrop="1"]')
+                || (sheet?.hasAttribute('data-tv-track-dialog') ? sheet : null);
             if (!backdrop) return;
             if (on) backdrop.setAttribute('data-nm-hide', '1');
             else backdrop.removeAttribute('data-nm-hide');

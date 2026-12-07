@@ -711,6 +711,41 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
         return onNativePhoneSheet((id) => subActions.current(id));
     }, [subOn]);
 
+    // Select Audio / Select Subtitles on the phone: the same native sheet, ticked row = current track. A tap runs the web row's change.
+    const trackOn = nativeMenuWanted && trackPicker !== null && !open;
+    const trackRows = trackPicker === 'audio'
+        ? audioTracks
+        : [{ id: '0', label: t('mediaPlayerPage.subtitlesOff') }, ...subtitleTracks];
+    const trackSpec = trackOn ? JSON.stringify({
+        title: trackPicker === 'audio' ? t('mediaPlayerPage.selectAudio') : t('mediaPlayerPage.selectSubtitles'),
+        back: false,
+        accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+        rows: trackRows.map((row) => {
+            const selected = trackPicker === 'audio'
+                ? String(row.id) === String(audioStreamId || audioTracks[0]?.id)
+                : String(row.id) === String(subtitleStreamId || '0');
+            return { id: `track:${row.id}`, label: row.label, check: selected, on: selected };
+        }),
+    }) : '';
+    useEffect(() => {
+        if (!trackOn) return undefined;
+        void nativePhoneSheetShow(trackSpec);
+        return undefined;
+    }, [trackOn, trackSpec]);
+    useEffect(() => () => { if (trackOn) void nativePhoneSheetHide(); }, [trackOn]);
+    const trackActions = useRef<(id: string) => void>(() => undefined);
+    trackActions.current = (id: string) => {
+        if (id === 'dismiss' || id === 'back') { setTrackPicker(null); return; }
+        const m = /^track:(.*)$/.exec(id);
+        if (!m) return;
+        if (trackPicker === 'audio') onAudioChange?.(m[1]); else onSubtitleChange?.(m[1]);
+        setTrackPicker(null);
+    };
+    useEffect(() => {
+        if (!trackOn) return undefined;
+        return onNativePhoneSheet((id) => trackActions.current(id));
+    }, [trackOn]);
+
     const loadPlaylists = async () => {
         try {
             const data = await fetchMediaPlayerPlaylists();
@@ -2046,7 +2081,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
             ) : null}
             {trackPicker && typeof document !== 'undefined' ? createPortal(
                 <div
-                    className="fixed inset-0 z-[3600] flex items-center justify-center bg-black/85 p-4"
+                    className={`fixed inset-0 z-[3600] flex items-center justify-center bg-black/85 p-4${trackOn ? ' invisible' : ''}`}
                     role="dialog"
                     aria-modal="true"
                     data-tv-track-dialog="1"
@@ -2076,6 +2111,8 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                                             type="button"
                                             data-tv-item="1"
                                             data-tv-action="1"
+                                            data-tv-menu-item="1"
+                                            aria-checked={selected}
                                             data-tv-track-primary={selected ? '1' : undefined}
                                             onClick={() => {
                                                 if (trackPicker === 'audio') onAudioChange?.(row.id);
@@ -2090,7 +2127,7 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
                                         >
                                             <span className="min-w-0 truncate">{row.label}</span>
                                             {/* A tick, not a fill: a filled row read as a second focus ring on TV. */}
-                                            {selected ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> : null}
+                                            {selected ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden data-nm-skip="1" /> : null}
                                         </TvButton>
                                     );
                                 })}
