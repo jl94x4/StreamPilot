@@ -349,6 +349,13 @@ final class NativeMenuView extends FrameLayout {
             row.addView(v, vlp);
             cell.value = v;
         }
+        if (it.optBoolean("tick", false)) {
+            TextView tick = text("✓", 30, 0xF2FFFFFF, false);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.rightMargin = px(6);
+            row.addView(tick, tlp);
+            cell.chev = tick;
+        }
         if (it.optBoolean("chev", false)) {
             TextView chev = text("›", 34, 0x99FFFFFF, false);
             row.addView(chev);

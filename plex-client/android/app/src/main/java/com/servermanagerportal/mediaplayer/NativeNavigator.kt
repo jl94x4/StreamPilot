@@ -323,6 +323,7 @@ object NativeNavigator {
         if (act == "collection") { collectionMenu(context); return }
         if (act == "main") { menu(context); return }
         closeMenu()
+        if (act.startsWith("pk:")) { applyPick(context, act.removePrefix("pk:")); return }
         when {
             act == "play" -> play(context, top.key)
             act == "start-over" -> play(context, top.key, 0L)
@@ -393,22 +394,18 @@ object NativeNavigator {
                 val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(prefs, NativeUserData.dataPrefix())
                 val saved = memory.readAvChoice(item?.optString("grandparentRatingKey")?.takeIf { it != "null" }.orEmpty().ifEmpty { item?.optString("parentRatingKey")?.takeIf { it != "null" }.orEmpty() }, top.key)
                 val resolved = memory.resolve(saved, com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("audioTracks")), com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("subtitles")))
-                val buttons = org.json.JSONArray()
-                var curId = ""
+                val items = org.json.JSONArray(); val acts = ArrayList<String>()
+                fun row(label: String, act: String, icon: String, cur: Boolean = false) { items.put(JSONObject().put("k", "row").put("label", label).put("icon", if (icon.isEmpty()) "" else NativeTitleMenu.icon(icon)).put("chev", false).put("dis", false).put("sub", false).put("cur", cur).put("tick", cur)); acts.add(act) }
+                row(strings.t("mediaPlayerPage.back"), "main", "chevron-left")
                 when (kind) {
-                    "version" -> { val v = play.optJSONArray("versions") ?: org.json.JSONArray(); for (i in 0 until v.length()) buttons.put(JSONObject().put("l", v.optJSONObject(i)?.optString("label").orEmpty().ifEmpty { "Version ${i + 1}" }).put("k", "pk~v:$i")) }
-                    "audio" -> { curId = resolved["audioStreamId"] ?: play.optString("audioStreamId"); val a = play.optJSONArray("audioTracks") ?: org.json.JSONArray(); for (i in 0 until a.length()) { val id = a.getJSONObject(i).optString("id"); buttons.put(JSONObject().put("l", a.getJSONObject(i).optString("label")).put("k", "pk~a:$id").apply { if (id == curId) put("r", "✓") }) } }
-                    else -> { curId = resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId").ifEmpty { "0" }; buttons.put(JSONObject().put("l", strings.t("mediaPlayerPage.subtitlesOff")).put("k", "pk~s:0").apply { if (curId == "0") put("r", "✓") })
-                        val a = play.optJSONArray("subtitles") ?: org.json.JSONArray(); for (i in 0 until a.length()) { val id = a.getJSONObject(i).optString("id"); buttons.put(JSONObject().put("l", a.getJSONObject(i).optString("label")).put("k", "pk~s:$id").apply { if (id == curId) put("r", "✓") }) } }
+                    "version" -> { val v = play.optJSONArray("versions") ?: org.json.JSONArray(); for (i in 0 until v.length()) row(v.optJSONObject(i)?.optString("label").orEmpty().ifEmpty { "Version ${i + 1}" }, "pk:v:$i", "") }
+                    "audio" -> { val curId = resolved["audioStreamId"] ?: play.optString("audioStreamId"); val a = play.optJSONArray("audioTracks") ?: org.json.JSONArray(); for (i in 0 until a.length()) { val id = a.getJSONObject(i).optString("id"); row(a.getJSONObject(i).optString("label"), "pk:a:$id", "", id == curId) } }
+                    else -> { val curId = resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId").ifEmpty { "0" }; row(strings.t("mediaPlayerPage.subtitlesOff"), "pk:s:0", "", curId == "0")
+                        val a = play.optJSONArray("subtitles") ?: org.json.JSONArray(); for (i in 0 until a.length()) { val id = a.getJSONObject(i).optString("id"); row(a.getJSONObject(i).optString("label"), "pk:s:$id", "", id == curId) } }
                 }
-                buttons.put(JSONObject().put("l", strings.t("common.close")).put("k", "pk~close"))
-                val dialog = JSONObject().put("eyebrow", strings.t(if (kind == "audio") "mediaPlayerPage.selectAudio" else if (kind == "subtitles") "mediaPlayerPage.selectSubtitles" else "mediaPlayerPage.playVersion").trimEnd('…'))
-                    .put("title", top.extras?.optString("title").orEmpty()).put("buttons", buttons).put("accent", top.extras?.optString("accent").orEmpty())
-                    .put("focus", buttons.optJSONObject(maxOf(0, (0 until buttons.length()).firstOrNull { buttons.getJSONObject(it).has("r") } ?: 0))?.optString("k").orEmpty())
-                pickerKind = kind
-                pickerOpen = true
-                pickerOpenedAt = System.currentTimeMillis()
-                NativeHomePlugin.instance?.showDialogJson(dialog.toString())
+                menuActs = acts
+                menuOpen = true
+                NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", strings.t(if (kind == "audio") "mediaPlayerPage.selectAudio" else if (kind == "subtitles") "mediaPlayerPage.selectSubtitles" else "mediaPlayerPage.playVersion").trimEnd('…')).put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
             } catch (e: Exception) { android.util.Log.w("NativeNav", "picker $kind failed: ${e.message}") }
         }.start()
     }
@@ -418,6 +415,11 @@ object NativeNavigator {
         if (System.currentTimeMillis() - pickerOpenedAt < 600) return // the Select key-up that opened it
         val k = key.removePrefix("pk~")
         closePicker()
+        applyPick(context, k)
+    }
+
+    /** A version / audio / subtitle row was picked (from the menu sub-list or a dialog): [k] is "v:i", "a:id" or "s:id". */
+    private fun applyPick(context: Context, k: String) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         when {
             k == "back" || k == "close" -> Unit
