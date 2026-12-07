@@ -76,6 +76,7 @@ import { readPlayerSettings } from './playerSettings';
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { nativePhoneDetailsDismissSheet, nativePhoneDetailsSheet, onNativePhoneDetailsAction } from '../plex-client/nativePhoneDetails';
 import { scrapeMenuSheet } from './phoneMenuScrape';
+import { nativePhonePrompt, nativePhoneSheetHide, nativePhoneSheetShow, onNativePhoneSheet } from '../plex-client/nativePhoneDialog';
 import { isSpoilerShow, spoilerShowKey, toggleSpoilerShow } from './spoilers';
 import { applyRememberedProgress, isMusicPlayerItem, plexLogoUrl, shouldOfferResume, withShowPoster } from './playerUtils';
 import {
@@ -614,7 +615,10 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
     const nativeMenuWanted = useMobileModal && isNativePhoneHomeSupported() && readPlayerSettings().nativePhoneUi === true;
     const menuOnMain = open && mode === 'main' && nativeMenuWanted;
     const [nativeMenu, setNativeMenu] = useState<'idle' | 'failed'>('idle');
-    const hideWebMenu = menuOnMain && nativeMenu !== 'failed';
+    // Add to playlist / Add to collection: the same native bottom sheet the Filters list uses (rows, Back, a Create row that asks for the
+    // name in the native prompt). The hidden web list stays the source of truth: a tap clicks the matching web row.
+    const subOn = open && nativeMenuWanted && (mode === 'playlist' || mode === 'collection') && nativeMenu !== 'failed';
+    const hideWebMenu = (menuOnMain && nativeMenu !== 'failed') || subOn;
     useEffect(() => {
         if (!open) setNativeMenu('idle');
     }, [open]);
@@ -647,6 +651,55 @@ export const PlayerItemMenu = forwardRef<PlayerItemMenuHandle, Props>(({
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [menuOnMain]);
+
+    const subRows = mode === 'collection'
+        ? collectionTargets.map((target) => ({ id: `row:${target.ratingKey}`, label: target.title, check: Boolean(target.hasItem), on: Boolean(target.hasItem) }))
+        : playlists.map((playlist) => ({ id: `row:${playlist.ratingKey}`, label: playlist.title }));
+    const subSpec = subOn ? JSON.stringify({
+        title: mode === 'collection' ? t('mediaPlayerPage.addToCollection') : t('mediaPlayerPage.addToPlaylist'),
+        back: true,
+        accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+        keepScroll: true,
+        rows: [
+            ...subRows,
+            { id: 'create', label: mode === 'collection' ? t('mediaPlayerPage.createCollection') : t('mediaPlayerPage.createPlaylist'), chev: true },
+        ],
+    }) : '';
+    useEffect(() => {
+        if (!subOn) return undefined;
+        void nativePhoneSheetShow(subSpec);
+        return undefined;
+    }, [subOn, subSpec]);
+    useEffect(() => () => { if (subOn) void nativePhoneSheetHide(); }, [subOn]);
+    const subActions = useRef<(id: string) => void>(() => undefined);
+    subActions.current = (id: string) => {
+        if (id === 'dismiss') { close(); return; }
+        if (id === 'back') { setMode('main'); return; }
+        const root = menuRef.current;
+        if (id === 'create') {
+            const isCollection = mode === 'collection';
+            void nativePhonePrompt({
+                title: isCollection ? t('mediaPlayerPage.createCollection') : t('mediaPlayerPage.createPlaylist'),
+                value: '',
+                ok: isCollection ? t('mediaPlayerPage.createCollection') : t('mediaPlayerPage.createPlaylist'),
+                cancel: t('common.cancel'),
+            }).then((name) => {
+                const title = String(name || '').trim();
+                if (!title) return;
+                if (isCollection) setNewCollectionName(title); else setNewPlaylistName(title);
+                window.setTimeout(() => root?.querySelector('form')?.requestSubmit(), 80);
+            });
+            return;
+        }
+        if (!id.startsWith('row:')) return;
+        const index = subRows.findIndex((row) => row.id === id);
+        const buttons = Array.from(root?.querySelectorAll<HTMLElement>('[data-tv-overlay-scroll="1"] [data-tv-menu-item="1"]') || []);
+        buttons[index]?.click();
+    };
+    useEffect(() => {
+        if (!subOn) return undefined;
+        return onNativePhoneSheet((id) => subActions.current(id));
+    }, [subOn]);
 
     const loadPlaylists = async () => {
         try {
