@@ -2396,6 +2396,7 @@ public class PlayerActivity extends AppCompatActivity {
                     applySubtitleLook(view);
                     applyFrameRate(view);
                 }
+                probeSubtitleAutoSyncAvailability();
                 if (subtitleAutoSync && subtitleAutoSyncAvailable && externalSrtSelected()
                     && subtitleAutoSyncOffsetMs == 0) {
                     requestSubtitleAutoSync();
@@ -4892,6 +4893,23 @@ public class PlayerActivity extends AppCompatActivity {
         if (row == null) return false;
         String codec = row.codec == null ? "" : row.codec.trim().toLowerCase(Locale.US);
         return codec.contains("srt") || codec.contains("subrip") || codec.equals("webvtt") || codec.equals("vtt");
+    }
+
+    private boolean subtitleAutoSyncProbed;
+
+    /** The native launch carries no page answer, so ask the server once whether this title has speech data for auto-sync. */
+    private void probeSubtitleAutoSyncAvailability() {
+        if (subtitleAutoSyncProbed || subtitleAutoSyncAvailable || ratingKey == null || ratingKey.isEmpty()) return;
+        subtitleAutoSyncProbed = true;
+        final String probeKey = ratingKey;
+        final android.content.Context appCtx = getApplicationContext();
+        new Thread(() -> {
+            int[] answer = NativeSubtitleSync.run(appCtx, probeKey, "");
+            if (answer == null || answer[0] != 1) return;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed() && probeKey.equals(ratingKey)) subtitleAutoSyncAvailable = true;
+            });
+        }, "subtitle-auto-sync-probe").start();
     }
 
     private void requestSubtitleAutoSync() {
