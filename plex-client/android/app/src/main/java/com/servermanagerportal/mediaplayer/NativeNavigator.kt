@@ -69,13 +69,22 @@ object NativeNavigator {
         if (key == "fail-retry" && retry != null) retry()
     }
 
+    /** Where the first page was opened from: Home's last Back brings Home's rows back, a Library grid's gives the remote back to the grid. */
+    @Volatile private var fromBrowse = false
+
     private fun homeInterceptor(context: Context) = NativeHomePlugin.Interceptor { event, rowId, key ->
-        if (event != "open" || key.isEmpty()) return@Interceptor false
+        val browse = event == "browseOpen"
+        if ((event != "open" && !browse) || key.isEmpty()) return@Interceptor false
+        // A Library grid's Retry / studio tiles are not titles: only plain rating keys go to the navigator.
+        if (browse && !key.all { it.isDigit() }) return@Interceptor false
+        if (!active) fromBrowse = browse
         Thread {
             var threw = false
             val ok = try { openProgressive(context, key, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $key failed: ${e.message}"); threw = true; false }
-            if (threw) failPanel { Thread { try { openProgressive(context, key, null) } catch (e: Exception) { failPanel { NativeHomePlugin.instance?.emitRaw("open", rowId, key) } } }.start() }
-            else if (!ok) NativeHomePlugin.instance?.emitRaw("open", rowId, key)
+            val raw = if (browse) "browseOpen" else "open"
+            if (ok && browse) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
+            if (threw) failPanel { Thread { try { openProgressive(context, key, null) } catch (e: Exception) { failPanel { NativeHomePlugin.instance?.emitRaw(raw, rowId, key) } } }.start() }
+            else if (!ok) NativeHomePlugin.instance?.emitRaw(raw, rowId, key)
         }.start()
         true
     }
@@ -144,7 +153,7 @@ object NativeNavigator {
         else {
             NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null
             plugin.hidePageNative()
-            plugin.restoreHome()
+            if (fromBrowse) { plugin.emitRaw("navPage", "", "0"); plugin.emitRaw("navBack", "", "") } else plugin.restoreHome()
         }
     }
 

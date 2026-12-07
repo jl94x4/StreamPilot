@@ -24,7 +24,7 @@ const TABS = '[data-tv-library-tabs="1"]';
 const FILTERS = '[data-tv-library-filters="1"]';
 const BTN = '[data-tv-key]';
 const PREFIX = 'lh~';
-const OVERLAY = '[data-tv-item-menu="1"], [data-tv-select-menu="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-whats-new="1"], [data-tv-home-switch="1"], [data-tv-library-manager="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [data-tv-filter-sheet="1"], [data-native-player-open="1"], [role="dialog"]';
+const OVERLAY = '[data-tv-item-menu="1"], [data-tv-select-menu="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-whats-new="1"], [data-tv-home-switch="1"], [data-tv-library-manager="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [data-tv-filter-sheet="1"], [data-native-player-open="1"], [data-native-nav-page="1"], [role="dialog"]';
 
 const num = (value: string | null | undefined, fallback: number) => {
     const n = Number.parseFloat(String(value || ''));

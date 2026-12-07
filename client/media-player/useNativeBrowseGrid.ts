@@ -466,6 +466,22 @@ export const useNativeBrowseGrid = ({
             const item = find(key);
             if (item) openRef.current(item);
         });
+        // The native title page opened from a poster closed (its last Back): the remote goes back to that poster.
+        const offNavPage = onNativeHomeEvent('navPage', (data) => {
+            if (data.key === '1') document.documentElement.dataset.nativeNavPage = '1';
+            else delete document.documentElement.dataset.nativeNavPage;
+        });
+        const offNavBack = onNativeHomeEvent('navBack', () => {
+            if (!showingRef.current) return;
+            // The page tore the native grid down when the title page covered it: draw it again, then put the remote on the poster.
+            // The redraw focuses the first card, which would overwrite the remembered key: take it now.
+            const back = lastKeyRef.current || '';
+            payloadRef.current = '';
+            shownRef.current = false;
+            setLayoutTick((n) => n + 1);
+            window.setTimeout(() => { void nativeBrowseFocus(back); }, 450);
+            window.setTimeout(() => { void nativeBrowseFocus(back); }, 1100);
+        });
         const offFocus = onNativeHomeEvent('browseFocus', (data) => {
             if (!showingRef.current) return;
             const key = String(data.key || '');
@@ -674,6 +690,9 @@ export const useNativeBrowseGrid = ({
             offWindow();
             offOpen();
             offFocus();
+            offNavBack();
+            offNavPage();
+            delete document.documentElement.dataset.nativeNavPage;
             offLong();
             offHandoff();
             offBack();

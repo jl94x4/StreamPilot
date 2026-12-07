@@ -4368,6 +4368,10 @@ html[data-tv="1"][data-native-chrome="1"] .player-desktop-nav [data-tv-nav-root=
 html[data-tv="1"][data-native-chrome="1"] .player-tv-clock {
   opacity: 0 !important;
 }
+/* A native title page opened from a Library poster covers the screen: the web page under it (A-Z column...) must not show through. */
+html[data-tv="1"][data-native-nav-page="1"] #root {
+  opacity: 0 !important;
+}
 /* Native "All libraries" panel: the web copy (scrim and panel) stays laid out and focusable, but unseen. */
 html[data-tv="1"][data-native-libmgr="1"] [data-tv-library-manager="1"],
 html[data-tv="1"][data-native-libmgr="1"] [data-tv-library-manager="1"] ~ *,
