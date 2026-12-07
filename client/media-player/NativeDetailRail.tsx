@@ -219,6 +219,16 @@ const syncRect = (entry: Entry) => {
     }
 };
 
+/** A native page drew over the rails and went away (Kotlin hid them without telling the page): send every rail in full again. */
+export const redrawNativeDetailRails = () => {
+    entries.forEach((entry) => {
+        entry.sent = '';
+        entry.rectSig = '';
+        syncPayload(entry);
+        syncRect(entry);
+    });
+};
+
 const entryOfKey = (nativeKey: string) => {
     const at = nativeKey.indexOf(SEP);
     if (at < 0) return null;

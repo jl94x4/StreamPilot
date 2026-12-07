@@ -1,10 +1,10 @@
-import { nativeScreenOn, warmKotlinWatchlist } from '../plex-client/nativePlexClient';
+import { nativeNavOpenFrom, nativeScreenOn, warmKotlinWatchlist } from '../plex-client/nativePlexClient';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { buildNativeHomePayload, nativeCardImage } from './nativeHomePayload';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
 import { isNativePhoneHomeSupported, nativePhoneHomeHide, nativePhoneHomeShow, onNativePhoneHomeOpen } from '../plex-client/nativePhoneHome';
 import { openNativePlayer } from '../plex-client/nativePlayer';
-import { nativeHomeOwner, nativeDetailsHandOverToHome, nativeHomeSetBlocked, nativeHomeSetShift, isNativeHomeSupported, nativeHomeExitApp, nativeExpectDetails, nativeHomeFocusRows, nativeHomeHide, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeHomeShow, HOME_SURFACE_EVENT, onNativeHomeEvent, setNativeHomeStageClear, nativeBillboardSet, nativeBillboardClear, NATIVE_HOME_FOCUS_EVENT, type NativeHomeEventData } from '../plex-client/nativeHome';
+import { nativeHomeOwner, nativeDetailsHandOverToHome, nativeHomeSetBlocked, nativeHomeSetShift, isNativeHomeSupported, nativeDetailRailFocus, nativeHomeExitApp, nativeExpectDetails, nativeHomeFocusRows, nativeHomeHide, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeHomeShow, HOME_SURFACE_EVENT, onNativeHomeEvent, setNativeHomeStageClear, nativeBillboardSet, nativeBillboardClear, NATIVE_HOME_FOCUS_EVENT, type NativeHomeEventData } from '../plex-client/nativeHome';
 import { Check, Film, Music, Search, Tv, Users } from 'lucide-react';
 import {
     DiscoverGridSizeSelect,
@@ -93,7 +93,7 @@ import { discoveryLogoUrl } from '../discovery/discoveryLogoUtils';
 import { PlayerTvScreensaver } from './PlayerTvScreensaver';
 import { NativeSearchBridge } from './NativeSearchBridge';
 import { NativePhoneSearchField, PHONE_SEARCH_FOCUS_EVENT } from './NativePhoneSearchField';
-import { NativeDetailRail, type DetailRailItem } from './NativeDetailRail';
+import { NativeDetailRail, redrawNativeDetailRails, type DetailRailItem } from './NativeDetailRail';
 import { nativeAbsoluteUrl } from './nativeHomePayload';
 import { PlayerTvSearch, PlayerTvSearchHistory, PlayerTvSearchNotice, TV_SEARCH_FIRST_KEY } from './PlayerTvSearch';
 import { itemHasBillboardBrandMeta } from './studioLogo.js';
@@ -3500,9 +3500,37 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             onPlay(item, { skipResume: true, offsetMs: 0 });
             return;
         }
+        // Android TV: the native navigator draws the title (the page keeps the search state and the recent-search memory above).
+        const ratingKey = String(item.ratingKey || '');
+        if (nativeHomeOn && /^\d+$/.test(ratingKey) && ['movie', 'show', 'season', 'episode'].includes(String(item.type || ''))) {
+            const group = searchGroups.find((candidate) => candidate.items.some((row) => String(row.ratingKey || '') === ratingKey));
+            const from = group ? `search-${group.id}~${ratingKey}` : '';
+            if (from) {
+                void nativeNavOpenFrom(ratingKey, from).then((shown) => { if (!shown) onOpenItem(item); });
+                return;
+            }
+        }
         onOpenItem(item);
     };
     openFromSearchRef.current = openFromSearch;
+    // The native title page opened from a search result closed (its last Back): the remote goes back to that card.
+    useEffect(() => {
+        if (!nativeHomeOn) return undefined;
+        const offPage = onNativeHomeEvent('navPage', (data) => {
+            if (data.key === '1') document.documentElement.dataset.nativeNavPage = '1';
+            else delete document.documentElement.dataset.nativeNavPage;
+        });
+        const offBack = onNativeHomeEvent('navBack', (data) => {
+            const card = String(data.key || '');
+            if (!card.startsWith('search-')) return;
+            const focus = (tries: number) => {
+                void nativeDetailRailFocus(card).then((found) => { if (!found && tries > 1) window.setTimeout(() => focus(tries - 1), 150); });
+            };
+            redrawNativeDetailRails();
+            window.setTimeout(() => focus(8), 350);
+        });
+        return () => { offPage(); offBack(); };
+    }, [nativeHomeOn]);
 
     const searchResultsNode = query.trim().length >= 2 ? (
         <div

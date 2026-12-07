@@ -387,7 +387,8 @@ class PlexClientPlugin : Plugin() {
         val ctx = context
         Thread {
             try {
-                val shown = NativeNavigator.openProgressive(ctx, key, server)
+                val from = call.getString("from") ?: ""
+                val shown = if (from.isNotEmpty()) NativeNavigator.openFromScreen(ctx, key, server, from) else NativeNavigator.openProgressive(ctx, key, server)
                 call.resolve(JSObject().put("shown", shown))
             } catch (e: Exception) {
                 NativeNavigator.failPanel { Thread { try { NativeNavigator.openProgressive(ctx, key, server) } catch (_: Exception) { NativeNavigator.failPanel { } } }.start() }

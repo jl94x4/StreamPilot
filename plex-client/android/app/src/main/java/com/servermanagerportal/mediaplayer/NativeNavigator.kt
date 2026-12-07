@@ -96,6 +96,17 @@ object NativeNavigator {
 
     val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
 
+    /**
+     * A web-driven screen (Search results) asks to open a title here: the page keeps its own state and side effects, `cardKey` (the
+     * native rail card it was opened from) comes back with navBack so the screen can refocus it. False when the page cannot be built.
+     */
+    fun openFromScreen(context: Context, key: String, serverId: String?, cardKey: String): Boolean {
+        if (!active) { fromBrowse = true; fromCardKey = cardKey }
+        val ok = openProgressive(context, key, serverId)
+        if (ok) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
+        return ok
+    }
+
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
     fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false): Boolean {
         val t0 = System.currentTimeMillis()

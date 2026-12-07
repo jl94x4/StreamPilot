@@ -22,6 +22,7 @@ type CapPlexClient = {
     watchTogetherStart: () => Promise<{ started: boolean }>;
     addListener: (event: string, cb: (data: { json: string }) => void) => Promise<{ remove: () => void }> | { remove: () => void };
     insightsPage: (options: { items: string; strings: string; locale: string; extras: string }) => Promise<{ json: string }>;
+    navOpen: (options: { ratingKey: string; serverId?: string; from?: string }) => Promise<{ shown: boolean }>;
     personPage: (options: { name: string; profile: string; items: string; filmography: string; strings: string; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: string }) => Promise<{ json: string }>;
     watchlistCards: (options: { source?: string; menuOpen?: boolean; title?: string; state?: 'loading' | 'empty' | 'failed'; message?: string; retry?: string }) => Promise<{ json: string }>;
     collectionCards: (options: { ratingKey: string; sectionKey?: string; menuOpen?: boolean; eyebrow?: string; title?: string; playlist?: boolean }) => Promise<{ json: string }>;
@@ -294,6 +295,17 @@ export const loadKotlinInsightDetail = async (input: { items: unknown[]; strings
         return answer.json || null;
     } catch {
         return null;
+    }
+};
+
+/** Open a title in the native navigator from a web-driven screen (`from` = the native card to refocus on Back); false: the page opens it itself. */
+export const nativeNavOpenFrom = async (ratingKey: string, from: string, serverId?: string): Promise<boolean> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return false;
+        return Boolean((await registerPlugin<CapPlexClient>('PlexClient').navOpen({ ratingKey, from, ...(serverId ? { serverId } : {}) })).shown);
+    } catch {
+        return false;
     }
 };
 
