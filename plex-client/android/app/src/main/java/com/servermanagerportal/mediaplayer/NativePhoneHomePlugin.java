@@ -173,6 +173,170 @@ public class NativePhoneHomePlugin extends Plugin {
         call.resolve();
     }
 
+    private FrameLayout searchField;
+    private android.widget.EditText searchEdit;
+    private boolean searchSetting;
+
+    private static int argb(String css, int fallback) {
+        try {
+            return Color.parseColor(css);
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    /**
+     * {x, y, w, h (device px), text, placeholder, accent (#rrggbb), focus}: the phone search box, drawn natively over
+     * the web input's place. The web input stays laid out (invisible) and stays the source of truth: typing is
+     * reported as `searchText` and the page sets its query from it.
+     */
+    @PluginMethod
+    public void setSearchField(PluginCall call) {
+        final int x = call.getInt("x", 0);
+        final int y = call.getInt("y", 0);
+        final int w = call.getInt("w", 0);
+        final int h = call.getInt("h", 0);
+        final String text = call.getString("text", "");
+        final String placeholder = call.getString("placeholder", "");
+        final String accent = call.getString("accent", "#F5F5F5");
+        final boolean focus = Boolean.TRUE.equals(call.getBoolean("focus", false));
+        final Activity activity = getActivity();
+        if (activity == null || w < 2 || h < 2) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                ensureSearchField(activity, accent);
+                searchEdit.setHint(placeholder);
+                String now = String.valueOf(searchEdit.getText());
+                if (!now.equals(text)) {
+                    searchSetting = true;
+                    searchEdit.setText(text);
+                    searchEdit.setSelection(searchEdit.length());
+                    searchSetting = false;
+                }
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) searchField.getLayoutParams();
+                if (lp.leftMargin != x || lp.topMargin != y || lp.width != w || lp.height != h) {
+                    lp.leftMargin = x;
+                    lp.topMargin = y;
+                    lp.width = w;
+                    lp.height = h;
+                    searchField.setLayoutParams(lp);
+                }
+                searchField.setVisibility(View.VISIBLE);
+                if (focus && !searchEdit.hasFocus()) {
+                    searchEdit.requestFocus();
+                    android.view.inputmethod.InputMethodManager imm =
+                        (android.view.inputmethod.InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.showSoftInput(searchEdit, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativePhoneHome:searchField " + ignored); }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideSearchField(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && searchField != null) {
+            activity.runOnUiThread(() -> {
+                if (searchEdit != null && searchEdit.hasFocus()) {
+                    android.view.inputmethod.InputMethodManager imm =
+                        (android.view.inputmethod.InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.hideSoftInputFromWindow(searchEdit.getWindowToken(), 0);
+                    searchEdit.clearFocus();
+                }
+                searchField.setVisibility(View.GONE);
+            });
+        }
+        call.resolve();
+    }
+
+    private void ensureSearchField(Activity activity, String accent) {
+        final float d = activity.getResources().getDisplayMetrics().density;
+        final int accentColor = argb(accent, 0xFFF5F5F5);
+        if (searchField != null) {
+            ((android.graphics.drawable.GradientDrawable) searchField.getBackground()).setStroke(
+                Math.round(2 * d), searchEdit.hasFocus() ? accentColor : 0xCC30363D);
+            searchField.setTag(accentColor);
+            return;
+        }
+        searchField = new FrameLayout(activity);
+        searchField.setTag(accentColor);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xE60D1117);
+        bg.setCornerRadius(12 * d);
+        bg.setStroke(Math.round(2 * d), 0xCC30363D);
+        searchField.setBackground(bg);
+        searchField.setVisibility(View.GONE);
+
+        searchEdit = new android.widget.EditText(activity);
+        searchEdit.setBackground(null);
+        searchEdit.setSingleLine(true);
+        searchEdit.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+        searchEdit.setTextColor(0xFFC9D1D9);
+        searchEdit.setHintTextColor(0x8C8B949E);
+        searchEdit.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        searchEdit.setGravity(Gravity.CENTER_VERTICAL);
+        searchEdit.setPadding(Math.round(44 * d), 0, Math.round(44 * d), 0);
+        searchEdit.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        searchEdit.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        searchEdit.setHighlightColor(0x55FFFFFF);
+        searchEdit.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable s) {
+                if (searchSetting) return;
+                JSObject data = new JSObject();
+                data.put("key", s.toString());
+                notifyListeners("searchText", data);
+            }
+        });
+        searchEdit.setOnEditorActionListener((v, action, ev) -> {
+            if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+                v.clearFocus();
+                return true;
+            }
+            return false;
+        });
+        searchEdit.setOnFocusChangeListener((v, has) -> {
+            Object tag = searchField.getTag();
+            int c = tag instanceof Integer ? (Integer) tag : 0xFFF5F5F5;
+            ((android.graphics.drawable.GradientDrawable) searchField.getBackground()).setStroke(
+                Math.round(2 * d), has ? c : 0xCC30363D);
+        });
+        searchField.addView(searchEdit, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // The magnifier: 16dp at left 14dp, the muted text colour, as the web icon.
+        View icon = new View(activity) {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                float s = getWidth();
+                p.setStyle(android.graphics.Paint.Style.STROKE);
+                p.setColor(0xFF8B949E);
+                p.setStrokeWidth(s * 0.125f);
+                p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                c.drawCircle(s * 0.46f, s * 0.46f, s * 0.33f, p);
+                c.drawLine(s * 0.70f, s * 0.70f, s * 0.92f, s * 0.92f, p);
+            }
+        };
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(Math.round(16 * d), Math.round(16 * d));
+        ilp.gravity = Gravity.CENTER_VERTICAL | Gravity.START;
+        ilp.leftMargin = Math.round(14 * d);
+        searchField.addView(icon, ilp);
+
+        android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+        ViewGroup parent = web != null && web.getParent() instanceof ViewGroup
+            ? (ViewGroup) web.getParent()
+            : activity.findViewById(android.R.id.content);
+        parent.addView(searchField, new ViewGroup.MarginLayoutParams(1, 1));
+    }
+
     private static final class Item {
         String key = "";
         String img = "";

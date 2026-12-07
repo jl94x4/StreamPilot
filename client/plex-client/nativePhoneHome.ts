@@ -1,10 +1,18 @@
 /** Native phone Home (beta): poster rows drawn by Java below the web header. Touch only. */
+/** Device px rect of the web search input, plus what the native box shows. */
+export type PhoneSearchFieldOpts = {
+    x: number; y: number; w: number; h: number;
+    text: string; placeholder: string; accent: string; focus: boolean;
+};
+
 type PhoneHomePlugin = {
     show: (opts: { rows: string; top: number }) => Promise<void>;
     hide: () => Promise<void>;
     showGrid: (opts: { items: string; top: number; right: number; collapse: number; reset: boolean }) => Promise<void>;
     hideGrid: () => Promise<void>;
-    addListener: (event: 'open' | 'longPress' | 'gridOpen' | 'gridLongPress' | 'gridEnd' | 'gridScroll', cb: (data: { rowId?: string; key?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
+    setSearchField: (opts: PhoneSearchFieldOpts) => Promise<void>;
+    hideSearchField: () => Promise<void>;
+    addListener: (event: 'open' | 'longPress' | 'gridOpen' | 'gridLongPress' | 'gridEnd' | 'gridScroll' | 'searchText', cb: (data: { rowId?: string; key?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
 };
 
 // Wrapped in an object: a Capacitor plugin proxy must never be returned from a promise (JS would call .then on it).
@@ -101,6 +109,29 @@ export const onNativePhoneHomeOpen = (cb: (data: { rowId?: string; key?: string 
     void load().then(async ({ plugin }) => {
         if (!plugin || removed) return;
         handle = await plugin.addListener(event, cb);
+        if (removed) void handle.remove();
+    });
+    return () => {
+        removed = true;
+        if (handle) void handle.remove();
+    };
+};
+
+export const nativePhoneSearchFieldSet = (opts: PhoneSearchFieldOpts): void => {
+    void load().then(({ plugin }) => plugin?.setSearchField(opts).catch(() => undefined));
+};
+
+export const nativePhoneSearchFieldHide = (): void => {
+    void load().then(({ plugin }) => plugin?.hideSearchField().catch(() => undefined));
+};
+
+/** The native search box's text, after every edit. */
+export const onNativePhoneSearchText = (cb: (text: string) => void): (() => void) => {
+    let removed = false;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void load().then(async ({ plugin }) => {
+        if (!plugin || removed) return;
+        handle = await plugin.addListener('searchText', (data) => cb(String(data.key ?? '')));
         if (removed) void handle.remove();
     });
     return () => {

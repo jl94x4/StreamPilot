@@ -92,6 +92,7 @@ import { PlayerServiceBrandMark, useServiceBrandPick } from './PlayerServiceBran
 import { discoveryLogoUrl } from '../discovery/discoveryLogoUtils';
 import { PlayerTvScreensaver } from './PlayerTvScreensaver';
 import { NativeSearchBridge } from './NativeSearchBridge';
+import { NativePhoneSearchField, PHONE_SEARCH_FOCUS_EVENT } from './NativePhoneSearchField';
 import { NativeDetailRail, type DetailRailItem } from './NativeDetailRail';
 import { nativeAbsoluteUrl } from './nativeHomePayload';
 import { PlayerTvSearch, PlayerTvSearchHistory, PlayerTvSearchNotice, TV_SEARCH_FIRST_KEY } from './PlayerTvSearch';
@@ -1128,6 +1129,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     const phoneHome = !isTvShell && isPhoneUi();
     // Native phone Home (beta setting): Java draws the poster rows below the web header.
     const nativePhoneOn = phoneHome && settings.nativePhoneUi && isNativePhoneHomeSupported();
+    const nativePhoneOnRef = useRef(nativePhoneOn);
+    nativePhoneOnRef.current = nativePhoneOn;
     // TV Home is a stacked row that always uses onOpenItem. On Now cards must tune,
     // not open details (there is no library page for a live airing).
     // A Trailers-row card plays its trailer in the app's own player (Plex hosts the stream; no YouTube).
@@ -1185,6 +1188,10 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 if (isTvShell) {
                     const key = document.querySelector<HTMLElement>(`[data-tv-search-key="${TV_SEARCH_FIRST_KEY}"]`);
                     key?.focus();
+                    return;
+                }
+                if (nativePhoneOnRef.current) {
+                    window.dispatchEvent(new Event(PHONE_SEARCH_FOCUS_EVENT));
                     return;
                 }
                 searchRef.current?.focus({ preventScroll: false });
@@ -3796,7 +3803,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     </div>
                 </div>
             ) : searchActive ? (
-            <div className="relative">
+            <div className="relative" style={nativePhoneOn && active && !phoneNavOpen ? { visibility: 'hidden' } : undefined}>
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                     id={PLAYER_SEARCH_INPUT_ID}
@@ -3810,6 +3817,16 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     className={discoveryTheme.searchInput}
                 />
             </div>
+            ) : null}
+
+            {nativePhoneOn && searchActive && !isTvShell ? (
+                <NativePhoneSearchField
+                    inputId={PLAYER_SEARCH_INPUT_ID}
+                    query={query}
+                    placeholder={t('mediaPlayerPage.searchPlaceholder')}
+                    visible={active && !phoneNavOpen}
+                    onChange={setQuery}
+                />
             ) : null}
 
             {isTvShell && searchActive ? null : searchResultsNode}
