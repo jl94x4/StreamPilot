@@ -173,6 +173,95 @@ public class NativePhoneHomePlugin extends Plugin {
         call.resolve();
     }
 
+    private View emptyView;
+    private JSONObject emptyData = new JSONObject();
+
+    /** {data: json}: empty / notice panels (box + title / body text) measured off the page, device px, drawn above it. */
+    @PluginMethod
+    public void setEmpty(PluginCall call) {
+        final String json = call.getString("data", "{}");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                emptyData = new JSONObject(json);
+                ensureEmpty(activity);
+                emptyView.setVisibility(View.VISIBLE);
+                emptyView.invalidate();
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativePhoneHome:empty " + ignored); }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideEmpty(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && emptyView != null) activity.runOnUiThread(() -> emptyView.setVisibility(View.GONE));
+        call.resolve();
+    }
+
+    private void ensureEmpty(Activity activity) {
+        if (emptyView != null) return;
+        final Context ctx = activity;
+        emptyView = new View(activity) {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.RectF rf = new android.graphics.RectF();
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                JSONArray boxes = emptyData.optJSONArray("boxes");
+                if (boxes != null) {
+                    for (int i = 0; i < boxes.length(); i++) {
+                        JSONObject b = boxes.optJSONObject(i);
+                        if (b == null) continue;
+                        float x = (float) b.optDouble("x"), y = (float) b.optDouble("y"), w = (float) b.optDouble("w"), h = (float) b.optDouble("h");
+                        float r = (float) b.optDouble("r"), sw = (float) b.optDouble("sw");
+                        p.setStyle(android.graphics.Paint.Style.FILL);
+                        p.setColor(b.optInt("fill"));
+                        rf.set(x, y, x + w, y + h);
+                        c.drawRoundRect(rf, r, r, p);
+                        if (sw > 0) {
+                            p.setStyle(android.graphics.Paint.Style.STROKE);
+                            p.setStrokeWidth(sw);
+                            p.setColor(b.optInt("stroke"));
+                            rf.set(x + sw / 2, y + sw / 2, x + w - sw / 2, y + h - sw / 2);
+                            c.drawRoundRect(rf, Math.max(0, r - sw / 2), Math.max(0, r - sw / 2), p);
+                        }
+                    }
+                }
+                JSONArray texts = emptyData.optJSONArray("texts");
+                if (texts != null) {
+                    for (int i = 0; i < texts.length(); i++) {
+                        JSONObject o = texts.optJSONObject(i);
+                        if (o == null) continue;
+                        android.text.TextPaint tp = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                        tp.setTextSize((float) o.optDouble("size", 16));
+                        tp.setColor(o.optInt("color"));
+                        tp.setTypeface(NativePhoneTheme.face(ctx, o.optInt("weight", 400)));
+                        int w = Math.max(1, Math.round((float) o.optDouble("w")));
+                        android.text.StaticLayout layout = android.text.StaticLayout.Builder
+                            .obtain(o.optString("t"), 0, o.optString("t").length(), tp, w)
+                            .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build();
+                        float x = (float) o.optDouble("x"), y = (float) o.optDouble("y"), h = (float) o.optDouble("h");
+                        c.save();
+                        c.translate(x, y + Math.max(0f, (h - layout.getHeight()) / 2f));
+                        layout.draw(c);
+                        c.restore();
+                    }
+                }
+            }
+        };
+        emptyView.setClickable(false);
+        emptyView.setVisibility(View.GONE);
+        android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+        ViewGroup parent = web != null && web.getParent() instanceof ViewGroup
+            ? (ViewGroup) web.getParent()
+            : activity.findViewById(android.R.id.content);
+        parent.addView(emptyView, new ViewGroup.MarginLayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
     private View skeletonView;
     private float[] skeletonRects = new float[0];
 

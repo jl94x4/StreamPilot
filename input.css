@@ -2834,6 +2834,15 @@ html[data-native-skel="1"] .skeleton-base {
   visibility: hidden;
 }
 
+/* Phone with native screens: NativePhoneHome draws the empty panel's box and text; an icon inside stays web. */
+html[data-native-empty="1"] .sp-empty {
+  visibility: hidden;
+}
+
+html[data-native-empty="1"] .sp-empty svg {
+  visibility: visible;
+}
+
 html[data-tv="1"] .skeleton-base,
 html[data-phone="1"] .skeleton-base {
   animation: none !important;

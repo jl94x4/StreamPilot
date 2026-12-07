@@ -17,9 +17,9 @@ export const discoveryTheme = {
     filterChipActive: 'bg-plex/15 border-plex/40 text-text',
     filterChipCount: 'text-[11px] px-1.5 py-0.5 rounded-full bg-white/5 text-muted',
     filterChipCountActive: 'bg-plex/20 text-plex',
-    emptyState: 'rounded-xl border border-border bg-white/[0.03] px-6 py-12 text-center',
-    emptyTitle: 'text-text/80 font-semibold',
-    emptyBody: 'text-sm text-muted mt-2',
+    emptyState: 'sp-empty rounded-xl border border-border bg-white/[0.03] px-6 py-12 text-center',
+    emptyTitle: 'sp-empty-title text-text/80 font-semibold',
+    emptyBody: 'sp-empty-body text-sm text-muted mt-2',
     // text-base (16px) everywhere: iOS Safari zooms the page when focusing inputs below 16px.
     searchInput: 'w-full appearance-none bg-background/90 border-2 border-border/80 focus:border-plex focus:bg-background rounded-xl py-2.5 sm:py-3 pl-11 sm:pl-12 pr-11 text-[16px] leading-5 text-text font-medium outline-none transition-all placeholder:text-muted/55',
     searchDropdown: 'max-h-[min(420px,50vh)] overflow-y-auto custom-scrollbar rounded-xl border border-border bg-card',

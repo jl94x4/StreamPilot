@@ -14,6 +14,8 @@ type PhoneHomePlugin = {
     hideSearchField: () => Promise<void>;
     setSkeleton: (opts: { rects: string }) => Promise<void>;
     hideSkeleton: () => Promise<void>;
+    setEmpty: (opts: { data: string }) => Promise<void>;
+    hideEmpty: () => Promise<void>;
     addListener: (event: 'open' | 'longPress' | 'gridOpen' | 'gridLongPress' | 'gridEnd' | 'gridScroll' | 'searchText', cb: (data: { rowId?: string; key?: string }) => void) => Promise<{ remove: () => Promise<void> }>;
 };
 
@@ -149,4 +151,13 @@ export const nativePhoneSkeletonSet = (rects: string): void => {
 
 export const nativePhoneSkeletonHide = (): void => {
     void load().then(({ plugin }) => plugin?.hideSkeleton().catch(() => undefined));
+};
+
+/** Empty / notice panels: {boxes: [{x,y,w,h,r,fill,stroke,sw}], texts: [{x,y,w,h,t,size,weight,color}]} in device px. */
+export const nativePhoneEmptySet = (data: string): void => {
+    void load().then(({ plugin }) => plugin?.setEmpty({ data }).catch(() => undefined));
+};
+
+export const nativePhoneEmptyHide = (): void => {
+    void load().then(({ plugin }) => plugin?.hideEmpty().catch(() => undefined));
 };
