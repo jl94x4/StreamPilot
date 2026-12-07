@@ -261,6 +261,7 @@ final class NativeMenuView extends FrameLayout {
             cell.disabled = it.optBoolean("dis", false);
             if ("stars".equals(kind)) buildStars(cell, it);
             else if ("pill".equals(kind)) buildPill(cell, it);
+            else if ("text".equals(kind)) buildText(cell, it);
             else buildRow(cell, it);
             cells.add(cell);
         }
@@ -316,6 +317,26 @@ final class NativeMenuView extends FrameLayout {
         lp.bottomMargin = px(12);
         column.addView(row, lp);
         cell.view = row;
+    }
+
+    /** A read-only block: a small dim caption over wrapped text. It takes the remote (so a long block scrolls into view) but never lights up or picks. */
+    private void buildText(Cell cell, JSONObject it) {
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(22), px(10), px(18), px(10));
+        String cap = it.optString("label", "");
+        if (!cap.isEmpty()) {
+            TextView c = text(cap.toUpperCase(), 17, 0x99FFFFFF, true);
+            c.setLetterSpacing(0.08f);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.bottomMargin = px(6);
+            box.addView(c, clp);
+        }
+        TextView body = text(it.optString("val", ""), 23, 0xF2FFFFFF, false);
+        body.setLineSpacing(0f, 1.15f);
+        box.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        column.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        cell.view = box;
     }
 
     private void buildRow(Cell cell, JSONObject it) {
@@ -438,6 +459,7 @@ final class NativeMenuView extends FrameLayout {
             }
             return;
         }
+        if ("text".equals(cell.kind)) return;
         boolean pill = "pill".equals(cell.kind);
         if (focused) cell.view.setBackground(fillShape(Color.WHITE, px(pill ? 40 : 30)));
         else cell.view.setBackground(pill ? fillShape(0x29FFFFFF, px(40)) : null);
@@ -527,7 +549,7 @@ final class NativeMenuView extends FrameLayout {
     private void pick() {
         if (sel < 0 || sel >= cells.size()) return;
         Cell cell = cells.get(sel);
-        if (cell.disabled) return;
+        if (cell.disabled || "text".equals(cell.kind)) return;
         if ("stars".equals(cell.kind)) {
             listener.onPick(cell.index, cell.starAt >= 5 ? "clear" : String.valueOf(cell.starAt + 1));
         } else {

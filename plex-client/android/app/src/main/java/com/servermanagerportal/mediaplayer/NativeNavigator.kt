@@ -322,6 +322,9 @@ object NativeNavigator {
         if (act == "manage") { manageMenu(context); return }
         if (act == "collection") { collectionMenu(context); return }
         if (act == "main") { menu(context); return }
+        if (act == "details") { details(context); return }
+        if (act == "file-info") { fileInfo(context); return }
+        if (act == "noop") return
         closeMenu()
         if (act.startsWith("pk:")) { applyPick(context, act.removePrefix("pk:")); return }
         when {
@@ -466,6 +469,17 @@ object NativeNavigator {
         plugin.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
     }
 
+    /** A read-only sub-list of the context menu (More details, File Info): a Back row, then caption + text blocks. */
+    private fun textMenu(title: String, logo: String, heading: String, blocks: List<Pair<String, String>>, strings: com.servermanagerportal.mediaplayer.data.Strings) {
+        val plugin = NativeHomePlugin.instance ?: return
+        val items = org.json.JSONArray(); val acts = ArrayList<String>()
+        items.put(JSONObject().put("k", "row").put("label", strings.t("mediaPlayerPage.back")).put("icon", NativeTitleMenu.icon("chevron-left")).put("chev", false).put("dis", false).put("sub", false).put("cur", false)); acts.add("main")
+        for ((cap, text) in blocks) { items.put(JSONObject().put("k", "text").put("label", cap).put("val", text).put("dis", false)); acts.add("noop") }
+        menuActs = acts
+        menuOpen = true
+        plugin.showMenuJson(JSONObject().put("title", title).put("server", heading).put("logoUrl", logo).put("logoData", "").put("items", items).toString())
+    }
+
     /** More details: the full description in a box (the web's dialog: title, tagline, summary, Close). */
     private val NL = String(charArrayOf((10).toChar(), (10).toChar()))
 
@@ -475,12 +489,8 @@ object NativeNavigator {
         val item = top.extras?.optJSONObject("itemJson")
         val tagline = item?.optString("tagline")?.takeIf { it != "null" }.orEmpty().trim()
         val summary = item?.optString("summary")?.takeIf { it != "null" }.orEmpty().trim().ifEmpty { strings.t("mediaPlayerPage.noDescription") }
-        val buttons = org.json.JSONArray().put(JSONObject().put("l", strings.t("common.close")).put("k", "pk~close"))
-        val dialog = JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("body", if (tagline.isNotEmpty()) tagline + NL + summary else summary)
-            .put("buttons", buttons).put("accent", top.extras?.optString("accent").orEmpty()).put("focus", "pk~close")
-        pickerOpen = true
-        pickerOpenedAt = System.currentTimeMillis()
-        NativeHomePlugin.instance?.showDialogJson(dialog.toString())
+        val body = if (tagline.isNotEmpty()) tagline + NL + summary else summary
+        textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.moreDetails"), listOf(Pair("", body)), strings)
     }
 
     @Volatile private var infoOpen = false
@@ -538,10 +548,18 @@ object NativeNavigator {
             val cal = java.util.Calendar.getInstance(); cal.set(it.groupValues[1].toInt(), it.groupValues[2].toInt() - 1, it.groupValues[3].toInt())
             java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, java.util.Locale.getDefault()).format(cal.time)
         } ?: avail
-        val json = JSONObject().put("art", top.extras?.optString("backdrop").orEmpty()).put("title", top.extras?.optString("title").orEmpty()).put("summary", item.optString("summary").takeIf { it != "null" }.orEmpty())
-            .put("released", released).put("releasedLabel", strings.t("mediaPlayerPage.released")).put("files", files)
-        infoOpen = true
-        NativeHomePlugin.instance?.showInfoJson(json.toString())
+        val blocks = ArrayList<Pair<String, String>>()
+        val summaryText = item.optString("summary").takeIf { it != "null" }.orEmpty()
+        if (summaryText.isNotEmpty()) blocks.add(Pair("", summaryText))
+        if (released.isNotEmpty()) blocks.add(Pair(strings.t("mediaPlayerPage.released"), released))
+        for (f in 0 until files.length()) {
+            val lines = files.getJSONArray(f)
+            for (n in 0 until lines.length()) {
+                val ln = lines.getJSONObject(n)
+                blocks.add(Pair(ln.optString("l") + if (ln.optBoolean("sel")) " · " + ln.optString("selLabel") else "", ln.optString("v")))
+            }
+        }
+        textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.fileInfo"), blocks, strings)
     }
 
     /** Add to collection ›: the library's collections (a tick on the ones that already hold the title); picking one adds it. */
