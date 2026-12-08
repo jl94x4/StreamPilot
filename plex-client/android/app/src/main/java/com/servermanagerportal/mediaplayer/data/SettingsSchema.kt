@@ -41,7 +41,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             return if (n > 1) "$base#$n" else base
         }
         fun heading(title: String) { out.put(JSONObject().put("k", "h").put("t", title)) }
-        fun note(text: String) { out.put(JSONObject().put("k", "p").put("t", text).put("err", false)) }
+        fun note(text: String, err: Boolean = false) { out.put(JSONObject().put("k", "p").put("t", text).put("err", err)) }
         fun choice(title: String, hint: String, value: String, options: List<Option>, act: Act? = null) {
             val key = key("choice", title)
             if (act != null) acts[key] = Act(act.run, options.map { it.value })
@@ -61,10 +61,10 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             out.put(JSONObject().put("k", "heart").put("t", title).put("d", type).put("on", on)
                 .put("keys", JSONArray().put(key)).put("labels", JSONArray().put(title)).put("dis", JSONArray().put(false)))
         }
-        fun button(label: String, act: Act? = null) {
+        fun button(label: String, act: Act? = null, style: String = "") {
             val key = key("btn", label)
             if (act != null) acts[key] = act
-            out.put(JSONObject().put("k", "btn").put("t", label).put("style", "")
+            out.put(JSONObject().put("k", "btn").put("t", label).put("style", style)
                 .put("keys", JSONArray().put(key)).put("labels", JSONArray().put(label)).put("dis", JSONArray().put(false)))
         }
         fun reorder(label: String, n: Int, last: Boolean, up: Act? = null, down: Act? = null) {
@@ -273,6 +273,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
 
     /** `formatPlayerDate` for the date-format picker's example (21 Oct 2026), in the catalog's language. */
     private fun exampleDate(format: String, locale: Locale): String {
+        DateExamples.of(locale.toLanguageTag(), format)?.let { return it }
         val date = LocalDate.of(2026, 10, 21)
         val day = date.dayOfMonth
         val year = date.year
@@ -426,6 +427,38 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         return acts[rowKey]?.values ?: emptyList()
     }
 
+    /** One Plex server of the account (Settings > Account). */
+    class Server(val id: String, val name: String, val enabled: Boolean)
+
+    /** What the Account tab shows that is not a player setting: the page's own device state. */
+    class AccountInfo(val showAutoSignIn: Boolean, val autoSignIn: Boolean, val servers: List<Server>, val showPortal: Boolean,
+                      val portalUrl: String, val portalSaved: Boolean, val portalError: String, val joinAvailable: Boolean)
+
+    /**
+     * The Account tab on a TV: auto sign-in, the server list (more than one server) and the connection block (portal address, Watch Together join).
+     * These write at once (device stores and the server list), not through the draft, so the rows carry no actions here.
+     */
+    fun account(a: AccountInfo): JSONArray {
+        val r = Rows("account", acts)
+        if (a.showAutoSignIn) r.tg("homeAutoSignIn", on = a.autoSignIn)
+        if (a.servers.size > 1) {
+            r.heading(t("plexServers"))
+            r.note(t("plexServersHint"))
+            a.servers.forEach { r.toggle(it.name, "", it.enabled) }
+        }
+        if (a.showPortal) {
+            r.input(t("settingsPortalUrl"), a.portalUrl, t("settingsPortalUrlPlaceholder"))
+            if (a.portalError.isNotEmpty()) r.note(a.portalError, err = true)
+            else r.note(if (a.portalSaved) t("settingsPortalUrlSaved") else t("settingsPortalUrlOptionalHint"))
+            if (a.portalUrl.isNotEmpty() || a.portalSaved) r.button(t("settingsPortalUrlClear"))
+        }
+        if (a.joinAvailable) {
+            if (a.showPortal) r.note(t("settingsWatchTogetherJoinHint"))
+            r.button(t("settingsWatchTogetherJoin"), style = "accent")
+        }
+        return r.out
+    }
+
     /** The Menu & libraries tab on a TV. [libraries] are the account's libraries as the page lists them (the saved order is applied here, to the order list only). */
     fun layout(libraries: List<Library>): JSONArray {
         val r = Rows("layout", acts)
@@ -471,6 +504,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.note(t("homeLibrariesHint"))
         val picks = settings.optJSONObject("homeLibraries")
         val choices = libraries.filter { it.type in kinds && it.serverId.isNotEmpty() && it.key.filter { c -> c.isDigit() }.isNotEmpty() }
+        if (choices.isEmpty()) r.note(t("homeLibrariesEmpty"))
         val groups = LinkedHashMap<String, MutableList<Library>>()
         choices.forEach { groups.getOrPut(it.serverId) { ArrayList() }.add(it) }
         groups.forEach { (serverId, rows) ->

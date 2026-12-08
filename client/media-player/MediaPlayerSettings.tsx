@@ -816,6 +816,16 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
             locale,
             cwSeasonPoster,
             libraries: libraries.map((library) => ({ key: library.key, title: library.title, type: library.type, serverId: library.serverId || '', serverName: library.serverName || '' })),
+            account: {
+                showAutoSignIn: showHomeAutoSignIn,
+                autoSignIn: homeAutoSignIn,
+                servers: servers.map((server) => ({ id: server.id, name: server.name, enabled: server.enabled })),
+                showPortal: showPortalUrlField,
+                portalUrl: portalUrlDraft,
+                portalSaved: Boolean(portalUrlBaseline),
+                portalError,
+                joinAvailable: isWatchTogetherAvailable(),
+            },
         };
     }
     // Hearts apply the moment they change (sidebar, library row, Home rows): no Save needed.

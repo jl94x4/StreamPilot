@@ -99,4 +99,73 @@ class SettingsSchemaTest {
         val search = all.filter { it.getString("k") == "toggle" && it.getString("t").contains(" · ") }.map { it.getString("t") }
         assertEquals(libs[0].title + " · " + libs[0].serverName, search.first())
     }
+
+    private fun titles(rows: JSONArray, kind: String) = (0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.getString("k") == kind }.map { it.getString("t") }
+
+    @Test fun oneLibraryHasNoSearchSectionAndOneServerNoServerHeading() {
+        assumeTrue("generated i18n catalog missing", catalog.exists())
+        val s = strings()
+        val rows = SettingsSchema(device(), s).layout(listOf(SettingsSchema.Library("srv::1", "Films", "movie", "srv", "Home")))
+        val headings = titles(rows, "h")
+        assertEquals(false, headings.contains(s.t("mediaPlayerPage.settingsSectionSearchLibraries")))
+        assertEquals(listOf("Films"), titles(rows, "heart"))
+        // with one server the hearts have no server heading: the last heading is the "Libraries to show" one
+        assertEquals(s.t("mediaPlayerPage.homeLibraries"), headings.last())
+    }
+
+    @Test fun noLibrariesShowsTheEmptyLineAndNoOrderList() {
+        assumeTrue("generated i18n catalog missing", catalog.exists())
+        val s = strings()
+        val rows = SettingsSchema(device(), s).layout(emptyList())
+        assertEquals(0, titles(rows, "heart").size)
+        assertEquals(s.t("mediaPlayerPage.homeLibrariesEmpty"), titles(rows, "p").last())
+    }
+
+    /** The date-format picker's examples in every shipped language against `toLocaleDateString` as the page computes them (recorded from Node's ICU, which Chromium shares). */
+    @Test fun dateExamplesMatchThePagesAcrossLanguages() {
+        assumeTrue("generated i18n catalog missing", catalog.exists())
+        val expected = JSONObject(SettingsSchemaTest::class.java.getResourceAsStream("/fixtures/date_examples.json")!!.bufferedReader().use { it.readText() })
+        val bad = ArrayList<String>()
+        for (lang in expected.keys()) {
+            val formats = expected.getJSONObject(lang)
+            for (format in formats.keys()) {
+                val rows = SettingsSchema(device().put("dateFormat", format), strings()).display(java.util.Locale.forLanguageTag(lang))
+                val shown = (0 until rows.length()).map { rows.getJSONObject(it) }.first { it.optString("t") == strings().t("mediaPlayerPage.dateFormat") }.getString("v")
+                // ICU adds a no-break space before some suffixes; compare with all spaces folded
+                fun fold(x: String) = x.map { if (it.isWhitespace() || it.code == 0xA0 || it.code == 0x202F) ' ' else it }.joinToString("").trim()
+                if (fold(shown) != fold(formats.getString(format))) bad.add("$lang/$format: native='$shown' page='${formats.getString(format)}'")
+            }
+        }
+        assertEquals(bad.joinToString("\n"), 0, bad.size)
+    }
+
+    private fun accountInfo(portal: String = "", saved: Boolean = false, error: String = "", servers: Int = 2) = SettingsSchema.AccountInfo(
+        showAutoSignIn = true, autoSignIn = true, servers = listOf("SubZero", "BKFTV").take(servers).map { SettingsSchema.Server(it, it, true) },
+        showPortal = true, portalUrl = portal, portalSaved = saved, portalError = error, joinAvailable = true)
+
+    @Test fun theAccountTabIsTheRecordedScan() {
+        assumeTrue("generated i18n catalog missing", catalog.exists())
+        val all = JSONObject(SettingsSchemaTest::class.java.getResourceAsStream("/fixtures/settings_account_rows.json")!!.bufferedReader().use { it.readText() }).getJSONArray("rows")
+        val body = JSONArray()
+        var on = false
+        for (i in 0 until all.length()) {
+            val row = all.getJSONObject(i)
+            if (row.getString("k") == "save") break
+            if (on) body.put(row)
+            if (row.getString("k") == "tabs") on = true
+        }
+        assertNull(Fixture.same(body, SettingsSchema(device(), strings()).account(accountInfo())))
+    }
+
+    @Test fun accountBranchesFollowThePageState() {
+        assumeTrue("generated i18n catalog missing", catalog.exists())
+        val s = strings()
+        val one = SettingsSchema(device(), s).account(accountInfo(servers = 1))
+        assertEquals(false, titles(one, "h").contains(s.t("mediaPlayerPage.plexServers")))
+        val typed = SettingsSchema(device(), s).account(accountInfo(portal = "https://p.example", saved = true))
+        assertEquals(s.t("mediaPlayerPage.settingsPortalUrlClear"), titles(typed, "btn").first())
+        assertEquals(true, titles(typed, "p").contains(s.t("mediaPlayerPage.settingsPortalUrlSaved")))
+        val bad = SettingsSchema(device(), s).account(accountInfo(portal = "x", error = "Enter a full address"))
+        assertEquals(true, (0 until bad.length()).map { bad.getJSONObject(it) }.any { it.getString("k") == "p" && it.getBoolean("err") })
+    }
 }

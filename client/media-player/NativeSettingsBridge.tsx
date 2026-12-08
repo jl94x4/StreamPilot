@@ -213,20 +213,20 @@ export const NativeSettingsBridge: React.FC = () => {
 
         // Shadow check (W1): Kotlin builds the same tab's rows from the page's draft; any difference from the scan is logged, nothing is drawn from it.
         let shadowSig = '';
-        const COVERED = new Set(['home', 'layout', 'playback', 'audio', 'titles', 'display', 'screensaver']);
+        const COVERED = new Set(['home', 'layout', 'playback', 'audio', 'titles', 'display', 'screensaver', 'account']);
         const shadowCheck = (rows: Array<Record<string, unknown>>) => {
-            const info = (window as unknown as { __SMP_SETTINGS_SHADOW?: { settings: unknown; locale: string; cwSeasonPoster: boolean; libraries: unknown } }).__SMP_SETTINGS_SHADOW;
+            const info = (window as unknown as { __SMP_SETTINGS_SHADOW?: { settings: unknown; locale: string; cwSeasonPoster: boolean; libraries: unknown; account?: unknown } }).__SMP_SETTINGS_SHADOW;
             const tabsRow = rows.find((row) => row.k === 'tabs') as { keys?: string[]; sel?: number } | undefined;
             const tab = String(tabsRow?.keys?.[tabsRow.sel ?? 0] || '').replace('tab:', '');
             if (!info || !COVERED.has(tab)) return;
-            const start = rows.findIndex((row) => row.k === 'h');
+            const start = tab === 'account' ? rows.findIndex((row) => row.k === 'tabs') + 1 : rows.findIndex((row) => row.k === 'h');
             let end = rows.findIndex((row, i) => i > start && (row.k === 'status' || row.k === 'save' || row.k === 'ver'));
             if (end < 0) end = rows.length;
             const scanned = rows.slice(start, end);
-            const sig = JSON.stringify([tab, info.settings, info.libraries, info.cwSeasonPoster, scanned]);
+            const sig = JSON.stringify([tab, info.settings, info.libraries, info.cwSeasonPoster, info.account, scanned]);
             if (sig === shadowSig) return;
             shadowSig = sig;
-            void loadKotlinSettingsRows({ tab, settings: info.settings, libraries: info.libraries, cwSeasonPoster: info.cwSeasonPoster, perf: readPerfFlags(), locale: info.locale }).then((mine) => {
+            void loadKotlinSettingsRows({ tab, settings: info.settings, libraries: info.libraries, cwSeasonPoster: info.cwSeasonPoster, perf: readPerfFlags(), locale: info.locale, account: info.account }).then((mine) => {
                 if (!mine) return;
                 let at = -1;
                 const n = Math.max(mine.length, scanned.length);

@@ -8,7 +8,7 @@ type CapPlexClient = {
     playTitle: (options: { ratingKey: string; serverId?: string; offsetMs?: number; askResume?: boolean; queue?: string[]; mediaIndex?: number; audioStreamId?: string; subtitleStreamId?: string }) => Promise<{ started: boolean }>;
     playLive: (options: { item: Record<string, unknown> }) => Promise<{ started: boolean }>;
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
-    settingsRows: (options: { tab: string; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string }) => Promise<{ json: string }>;
+    settingsRows: (options: { tab: string; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string; account?: string }) => Promise<{ json: string }>;
     settingsPress: (options: { tab: string; rowKey: string; value?: string; index?: number; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string }) => Promise<{ json: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     itemWrite: (options: { input: string }) => Promise<{ json: string }>;
@@ -484,7 +484,7 @@ export const nativeOwpStart = async (): Promise<void> => {
 };
 
 /** The rows of a TV Settings tab built by Kotlin from the page's draft settings (`SettingsSchema`); null when Kotlin has none for that tab. */
-export const loadKotlinSettingsRows = async (options: { tab: string; settings: unknown; libraries: unknown; cwSeasonPoster: boolean; perf: unknown; locale: string }): Promise<Array<Record<string, unknown>> | null> => {
+export const loadKotlinSettingsRows = async (options: { tab: string; settings: unknown; libraries: unknown; cwSeasonPoster: boolean; perf: unknown; locale: string; account?: unknown }): Promise<Array<Record<string, unknown>> | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
@@ -495,6 +495,7 @@ export const loadKotlinSettingsRows = async (options: { tab: string; settings: u
             cwSeasonPoster: options.cwSeasonPoster,
             perf: JSON.stringify(options.perf),
             locale: options.locale,
+            account: JSON.stringify(options.account ?? {}),
         });
         return answer.json ? (JSON.parse(answer.json) as Array<Record<string, unknown>>) : null;
     } catch {

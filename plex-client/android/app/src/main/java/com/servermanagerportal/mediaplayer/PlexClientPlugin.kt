@@ -480,6 +480,13 @@ class PlexClientPlugin : Plugin() {
                 "titles" -> schema.titles()
                 "display" -> schema.display(java.util.Locale.forLanguageTag(locale), perf)
                 "screensaver" -> schema.screensaver()
+                "account" -> org.json.JSONObject(call.getString("account") ?: "{}").let { o ->
+                    val servers = o.optJSONArray("servers") ?: org.json.JSONArray()
+                    schema.account(com.servermanagerportal.mediaplayer.data.SettingsSchema.AccountInfo(
+                        o.optBoolean("showAutoSignIn"), o.optBoolean("autoSignIn"),
+                        (0 until servers.length()).map { i -> servers.getJSONObject(i).let { x -> com.servermanagerportal.mediaplayer.data.SettingsSchema.Server(x.optString("id"), x.optString("name"), x.optBoolean("enabled")) } },
+                        o.optBoolean("showPortal"), o.optString("portalUrl"), o.optBoolean("portalSaved"), o.optString("portalError"), o.optBoolean("joinAvailable")))
+                }
                 else -> { call.resolve(JSObject().put("json", "")); return }
             }
             call.resolve(JSObject().put("json", rows.toString()))
