@@ -508,10 +508,18 @@ class PlexClientPlugin : Plugin() {
                 com.servermanagerportal.mediaplayer.data.SettingsSchema.PerfFlags(it.optBoolean("overlay"), it.optBoolean("noBillboard"), it.optBoolean("noFocusFx"))
             }
             val cw = call.getBoolean("cwSeasonPoster", false) == true
-            val patch = schema.press(call.getString("tab") ?: "", call.getString("rowKey") ?: "", call.getString("value") ?: "", libs, cw, perf, java.util.Locale.forLanguageTag(locale))
+            val tab = call.getString("tab") ?: ""
+            val rowKey = call.getString("rowKey") ?: ""
+            val loc = java.util.Locale.forLanguageTag(locale)
+            // "index": the picked option's place in the picker (the web option that was pressed), turned into its value here
+            val index = call.getInt("index", -1) ?: -1
+            val value = if (index >= 0) schema.choices(tab, rowKey, libs, cw, perf, loc).getOrNull(index) ?: run { call.resolve(JSObject().put("json", "")); return } else call.getString("value") ?: ""
+            val patch = schema.press(tab, rowKey, value, libs, cw, perf, loc)
             if (patch == null) { call.resolve(JSObject().put("json", "")); return }
             val out = org.json.JSONObject().put("settings", patch.settings).put("cwSeasonPoster", patch.cwSeasonPoster ?: cw).put("immediate", patch.immediate)
             patch.sound?.let { out.put("sound", it) }
+            // the perf meter flags live outside the draft: the page keeps those rows
+            patch.perf?.let { out.put("perf", true) }
             call.resolve(JSObject().put("json", out.toString()))
         } catch (e: Exception) {
             call.reject("settingsPress failed: ${e.message}")

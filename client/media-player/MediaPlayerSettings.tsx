@@ -828,6 +828,16 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
         void saveMediaPlayerSettings(saved).catch(() => undefined);
     };
 
+    // Kotlin computed what a row press changes (NativeSettingsBridge, smpNativeScreens=settingsPress): take it as the draft, like the row's own onChange would.
+    if (tvShell && typeof window !== 'undefined') {
+        (window as unknown as { __SMP_SETTINGS_APPLY?: unknown }).__SMP_SETTINGS_APPLY = (patch: { settings: Record<string, unknown>; cwSeasonPoster: boolean; immediate: boolean; sound?: string }) => {
+            updateSettings(patch.settings as Partial<typeof settings>);
+            if (patch.cwSeasonPoster !== cwSeasonPoster) setCwSeasonPoster(patch.cwSeasonPoster);
+            if (patch.immediate) saveLibraryPicks(patch.settings.homeLibraries as HomeLibraryPicks);
+            if (patch.sound) previewNavSound(patch.sound as PlayerNavigationSound);
+        };
+    }
+
     const hiddenRows = new Set<string>();
     if (!settings.showContinueWatching) hiddenRows.add('continueWatching');
     if (!settings.showOnNowHome) hiddenRows.add('onNow');

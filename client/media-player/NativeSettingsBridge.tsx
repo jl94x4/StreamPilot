@@ -9,7 +9,7 @@ import {
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
-import { loadKotlinSettingsPress, loadKotlinSettingsRows } from '../plex-client/nativePlexClient';
+import { loadKotlinSettingsPress, loadKotlinSettingsRows, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { readPerfFlags } from './PlayerPerfOverlay';
 import { nativeRectVh, nativeRectVw } from '../shared/ui';
 
@@ -268,6 +268,43 @@ export const NativeSettingsBridge: React.FC = () => {
             });
         };
 
+        // Kotlin runs the presses (smpNativeScreens=settingsPress): a toggle, heart, arrow, reset or picked option is worked out by SettingsSchema.press and handed to the page as its new draft. Rows Kotlin has no action for (and the perf meter rows) fall back to the web click.
+        type Applied = { settings: Record<string, unknown>; cwSeasonPoster: boolean; immediate: boolean; sound?: string; perf?: boolean };
+        const kotlinPress = async (key: string, pick?: { index: number }): Promise<boolean> => {
+            const info = (window as unknown as { __SMP_SETTINGS_SHADOW?: { settings: Record<string, unknown>; locale: string; cwSeasonPoster: boolean; libraries: unknown } }).__SMP_SETTINGS_SHADOW;
+            const apply = (window as unknown as { __SMP_SETTINGS_APPLY?: (patch: Applied) => void }).__SMP_SETTINGS_APPLY;
+            const tab = key.split('|')[0];
+            if (!info || !apply || !COVERED.has(tab)) return false;
+            const patch = await loadKotlinSettingsPress({ tab, rowKey: key, index: pick?.index, settings: info.settings, libraries: info.libraries, cwSeasonPoster: info.cwSeasonPoster, perf: readPerfFlags(), locale: info.locale });
+            if (!patch || patch.perf) return false;
+            apply(patch);
+            (window as unknown as { __kotlinPresses?: string[] }).__kotlinPresses = [...((window as unknown as { __kotlinPresses?: string[] }).__kotlinPresses || []), pick ? `${key}#${pick.index}` : key];
+            return true;
+        };
+        // A picker the person opened from a choice row: its options are the page's, the pick is Kotlin's.
+        let pickKey = '';
+        let pickBypass = false;
+        const onPickerClick = (event: MouseEvent) => {
+            if (!pickKey || pickBypass) return;
+            const item = (event.target as Element | null)?.closest?.('[data-tv-settings-choice="1"] [role="menuitem"]') as HTMLElement | null;
+            if (!item) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const key = pickKey;
+            pickKey = '';
+            const items = Array.from(item.closest('[data-tv-settings-choice="1"]')?.querySelectorAll('[role="menuitem"]') || []);
+            void kotlinPress(key, { index: items.indexOf(item) }).then((done) => {
+                if (done) {
+                    window.dispatchEvent(new Event('smp-tv-overlay-close'));
+                    return;
+                }
+                pickBypass = true;
+                item.click();
+                pickBypass = false;
+            });
+        };
+        document.addEventListener('click', onPickerClick, true);
+
         const syncRect = () => {
             const page = pageEl();
             if (!page || !sentOnce) return;
@@ -399,8 +436,9 @@ export const NativeSettingsBridge: React.FC = () => {
                 });
                 return;
             }
-            if (kind === 'choice' || kind === 'btn') {
+            const webPress = () => {
                 if (kind === 'btn') pressShadow(key);
+                pickKey = kind === 'choice' && nativeScreenOn('settingsPress') ? key : '';
                 void nativeHomeReleaseFocus().then(() => {
                     el.click();
                     // A button that stays on this page (reset, clear): native takes the remote back.
@@ -410,10 +448,20 @@ export const NativeSettingsBridge: React.FC = () => {
                         giveToNative(key);
                     }, 380);
                 });
+            };
+            if (kind === 'choice' || kind === 'btn') {
+                if (kind === 'btn' && nativeScreenOn('settingsPress')) void kotlinPress(key).then((done) => { if (!done) webPress(); });
+                else webPress();
                 return;
             }
             // Toggles, hearts, reorder arrows, Save / Discard: native keeps the remote.
-            if (kind === 'toggle' || kind === 'heart' || kind === 'reorder') pressShadow(key);
+            if (kind === 'toggle' || kind === 'heart' || kind === 'reorder') {
+                if (nativeScreenOn('settingsPress')) {
+                    void kotlinPress(key).then((done) => { if (!done) el.click(); });
+                    return;
+                }
+                pressShadow(key);
+            }
             el.click();
         });
         const offActivity = onNativeHomeEvent('railActivity', () => {
@@ -485,6 +533,7 @@ export const NativeSettingsBridge: React.FC = () => {
 
         return () => {
             delete root.dataset.nativeSettings;
+            document.removeEventListener('click', onPickerClick, true);
             document.removeEventListener('focusin', onFocusIn, true);
             document.removeEventListener('keydown', onInputKey, true);
             document.removeEventListener('focusout', onFocusOut, true);
