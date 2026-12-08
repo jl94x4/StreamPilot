@@ -1,3 +1,4 @@
+import { getNativeFact } from '../discovery/nativeFact';
 import { getNativeSurface, getNativeTitleData, type NativeTitleText } from './nativeTitleData';
 import { buildNativeBlocks, buildNativePayloadTop } from './nativePayload';
 import { iconPng, nativeIcons, playRingPng } from './nativeIcons';
@@ -203,3 +204,11 @@ export const buildNativePayload = async (): Promise<Record<string, any> | null> 
     return flowify(page);
 };
 
+
+/** Debug: the inputs and the result of the data-built phone title page, for recording fixtures (window.__smpPhoneTitle()). */
+if (typeof window !== 'undefined') {
+    (window as unknown as { __smpPhoneTitle?: () => Promise<unknown> }).__smpPhoneTitle = async () => ({
+        data: getNativeTitleData(), profile: readProfile(), fact: getNativeFact(), surface: getNativeSurface(),
+        tint: readPlayerSettings().detailsArtworkTint !== false, payload: await buildNativePayload(),
+    });
+}
