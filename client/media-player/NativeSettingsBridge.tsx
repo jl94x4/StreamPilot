@@ -281,6 +281,7 @@ export const NativeSettingsBridge: React.FC = () => {
             (window as unknown as { __kotlinPresses?: string[] }).__kotlinPresses = [...((window as unknown as { __kotlinPresses?: string[] }).__kotlinPresses || []), pick ? `${key}#${pick.index}` : key];
             return true;
         };
+        (window as unknown as { __smpKotlinPress?: unknown }).__smpKotlinPress = kotlinPress; // debug: drive a press without the remote
         // A picker the person opened from a choice row: its options are the page's, the pick is Kotlin's.
         let pickKey = '';
         let pickBypass = false;
