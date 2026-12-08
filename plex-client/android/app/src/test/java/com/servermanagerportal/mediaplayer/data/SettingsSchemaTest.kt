@@ -14,8 +14,8 @@ class SettingsSchemaTest {
     private fun strings(): Strings { val en = Strings.parse(catalog.readText()); return Strings(en, en) }
 
     /** The recorded payload without the page's own rows: from the first heading to the row before Save / Discard. */
-    private fun recorded(): JSONArray {
-        val all = JSONObject(SettingsSchemaTest::class.java.getResourceAsStream("/fixtures/settings_screensaver_rows.json")!!.bufferedReader().use { it.readText() }).getJSONArray("rows")
+    private fun recorded(tab: String = "screensaver"): JSONArray {
+        val all = JSONObject(SettingsSchemaTest::class.java.getResourceAsStream("/fixtures/settings_${tab}_rows.json")!!.bufferedReader().use { it.readText() }).getJSONArray("rows")
         val out = JSONArray()
         var on = false
         for (i in 0 until all.length()) {
@@ -48,5 +48,19 @@ class SettingsSchemaTest {
         val rows = SettingsSchema(PlayerSettingsModel.defaults().put("screensaverDim", "bogus"), strings()).screensaver()
         val dim = (0 until rows.length()).map { rows.getJSONObject(it) }.first { it.optString("t") == "Shading" }
         assertEquals("Light", dim.getString("v"))
+    }
+
+    private fun device() = PlayerSettingsModel.normalize(JSONObject(SettingsSchemaTest::class.java.getResourceAsStream("/fixtures/settings_device_blob.json")!!.bufferedReader().use { it.readText() }))
+
+    private fun same(tab: String, actual: JSONArray) = assertNull("$tab: " + Fixture.same(recorded(tab), actual), Fixture.same(recorded(tab), actual))
+
+    @Test fun everyPureSettingTabIsTheRecordedScanOfTheSameDevice() {
+        assumeTrue("generated i18n catalog missing", catalog.exists())
+        val schema = SettingsSchema(device(), strings())
+        same("screensaver", schema.screensaver())
+        same("home", schema.home(cwSeasonPoster = false))
+        same("playback", schema.playback())
+        same("audio", schema.audio())
+        same("titles", schema.titles())
     }
 }

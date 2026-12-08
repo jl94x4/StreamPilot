@@ -47,6 +47,127 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
 
     private fun str(key: String, fallback: String) = settings.optString(key, fallback).ifEmpty { fallback }
 
+    /** A hint the page passes as `description` (empty when the page passes none: the key itself coming back means there is no such string). */
+    private fun hint(key: String): String = t(key).let { if (it == "mediaPlayerPage.$key") "" else it }
+    private fun Rows.tg(key: String, on: Boolean = settings.optBoolean(key, false), hintKey: String? = "${key}Hint") =
+        toggle(t(key), if (hintKey == null) "" else hint(hintKey), on)
+    private fun Rows.ch(key: String, value: String, options: List<Option>, hintKey: String? = "${key}Hint") =
+        choice(t(key), if (hintKey == null) "" else hint(hintKey), value, options)
+    private fun secondsOf(values: List<Int>) = values.map { Option(it.toString(), t("secondsValue", mapOf("count" to it))) }
+    private fun pick(prefix: String, values: List<String>) = options(prefix, values)
+    private fun offManualAuto() = listOf(Option("off", t("skipMarkerOff")), Option("manual", t("skipMarkerManual")), Option("auto", t("skipMarkerAuto")))
+
+    private val sortValues = listOf("releaseDate", "plex", "recentlyWatched", "title", "titleDesc", "oldestReleased", "oldestWatched",
+        "recentlyAdded", "mostProgress", "leastProgress", "timeLeft", "moviesFirst", "showsFirst")
+    private val seriesOrSeason get() = listOf(Option("series", t("posterChoiceSeries")), Option("season", t("posterChoiceSeason")))
+    private val trailerSources = listOf("trending", "new", "blockbuster", "watchlist", "soon")
+
+    /** The Home tab on a TV. [cwSeasonPoster] is the Home setting kept on the portal (not in the player settings). */
+    fun home(cwSeasonPoster: Boolean): JSONArray {
+        val r = Rows("home")
+        r.heading(t("settingsSectionContinueWatching"))
+        r.tg("showContinueWatching")
+        r.ch("continueWatchingSort", str("continueWatchingSort", "releaseDate"),
+            sortValues.map { Option(it, t("continueWatchingSort" + it.replaceFirstChar { c -> c.uppercase() })) })
+        r.choice(t("continueWatchingPosterChoice"), hint("posterChoiceHint"), if (cwSeasonPoster) "season" else "series", seriesOrSeason)
+        r.tg("continueWatchingTapResumes")
+        r.heading(t("settingsSectionHomeRows"))
+        r.tg("plexNavigation")
+        r.tg("showWatchlist")
+        r.tg("showOnNowHome")
+        val trailers = str("homeTrailers", "off")
+        r.ch("homeTrailers", trailers, pick("homeTrailers", listOf("off", "tv", "movies", "both")))
+        if (trailers != "off") {
+            r.ch("homeTrailersArt", str("homeTrailersArt", "tmdb"), pick("homeTrailersArt", listOf("tmdb", "plex")))
+            val on = settings.optJSONArray("homeTrailersSources")
+            trailerSources.forEachIndexed { i, source ->
+                val picked = (0 until (on?.length() ?: 0)).any { on!!.optString(it) == source }
+                r.toggle(t("homeTrailerSource_$source"), if (i == 0) hint("homeTrailersSources") else "", picked)
+            }
+            r.tg("homeTrailersHideOwned")
+            r.tg("homeTrailersUpcomingOnly")
+        }
+        r.tg("showBecauseYouWatched")
+        r.tg("hideWatchedFromRecents", hintKey = "hideWatchedFromRecentsHint")
+        r.choice(t("recentlyAddedPosterChoice"), hint("posterChoiceHint"), if (settings.optBoolean("recentlyAddedSeasonPoster", false)) "season" else "series", seriesOrSeason)
+        return r.out
+    }
+
+    private val qualityChoices = listOf("original" to "Original", "1080-20" to "1080p · 20 Mbps", "1080-12" to "1080p · 12 Mbps",
+        "1080-8" to "1080p · 8 Mbps", "720-4" to "720p · 4 Mbps", "720-2" to "720p · 2 Mbps", "480-1.5" to "480p · 1.5 Mbps", "360-0.7" to "360p · 0.7 Mbps")
+    private fun qualityOptions() = listOf(Option("auto", t("qualityAuto")), Option("original", t("qualityOriginal"))) +
+        qualityChoices.filter { it.first != "original" }.map { Option(it.first, it.second) }
+
+    /** The Playback tab on a TV (Plex-direct mode, as the app always is). */
+    fun playback(): JSONArray {
+        val r = Rows("playback")
+        r.heading(t("settingsSectionPlayer"))
+        r.tg("playerInfoChips")
+        r.tg("skipResumePrompt")
+        r.ch("seekBackSec", settings.optInt("seekBackSec", 10).toString(), secondsOf(listOf(5, 10, 15, 30, 60)))
+        r.ch("seekForwardSec", settings.optInt("seekForwardSec", 10).toString(), secondsOf(listOf(5, 10, 15, 30, 60)))
+        r.ch("controlsTimeoutSec", settings.optInt("controlsTimeoutSec", 5).toString(), secondsOf(listOf(3, 5, 10, 15)))
+        r.heading(t("settingsSectionQuality"))
+        r.ch("defaultQuality", str("defaultQualityId", "auto"), qualityOptions())
+        r.ch("remoteQuality", settings.optString("remoteQualityId", ""), listOf(Option("", t("remoteQualitySame"))) + qualityOptions())
+        r.tg("autoQuality")
+        r.heading(t("settingsSectionUpNext"))
+        r.tg("autoplayNext")
+        r.ch("stillWatchingAfter", settings.optInt("stillWatchingAfter", 3).toString(),
+            listOf(Option("0", t("stillWatchingAfterOff"))) + listOf(2, 3, 4, 5, 6, 8, 10).map { Option(it.toString(), t("stillWatchingAfterN", mapOf("count" to it))) })
+        r.ch("autoSkipIntro", str("skipIntroMode", "manual"), offManualAuto())
+        r.ch("autoSkipCredits", str("skipCreditsMode", "manual"), offManualAuto())
+        r.ch("cinemaTrailers", settings.optInt("cinemaTrailerCount", 0).toString(),
+            (0..5).map { Option(it.toString(), if (it == 0) t("skipMarkerOff") else it.toString()) })
+        r.heading(t("settingsSectionPicture"))
+        r.tg("showChapters")
+        r.tg("matchFrameRate")
+        val who = if (!settings.optBoolean("whoIsOnScreen", false)) "off" else if (settings.optBoolean("whoIsOnScreenButton", false)) "button" else "auto"
+        r.ch("whoIsOnScreen", who, listOf(Option("off", t("whoIsOnScreenOff")), Option("auto", t("whoIsOnScreenAuto")), Option("button", t("whoIsOnScreenButton"))))
+        return r.out
+    }
+
+    private val audioLanguages = listOf("en" to "English", "es" to "Spanish", "fr" to "French", "de" to "German", "it" to "Italian",
+        "pt" to "Portuguese", "ja" to "Japanese", "ko" to "Korean", "zh" to "Chinese", "ru" to "Russian", "nl" to "Dutch", "pl" to "Polish",
+        "sv" to "Swedish", "no" to "Norwegian", "da" to "Danish", "fi" to "Finnish", "ar" to "Arabic", "hi" to "Hindi", "tr" to "Turkish")
+
+    /** The Audio & Subtitles tab. */
+    fun audio(): JSONArray {
+        val r = Rows("audio")
+        r.heading(t("settingsSectionAudio"))
+        r.ch("audioLanguage", settings.optString("audioLanguage", ""), listOf(Option("", t("audioLanguageDefault"))) + audioLanguages.map { Option(it.first, it.second) })
+        r.tg("audioPassthrough")
+        r.tg("boostDialog")
+        r.tg("normalizeLoudness")
+        r.tg("nightMode")
+        r.heading(t("settingsSectionSubtitles"))
+        r.ch("subtitleMode", str("subtitleMode", "forced"), listOf(Option("off", t("subtitleModeOff")), Option("forced", t("subtitleModeForced")), Option("always", t("subtitleModeAlways"))))
+        r.ch("subtitleSize", settings.optInt("subtitleSize", 100).toString(), listOf(50, 60, 75, 100, 125, 150, 200).map { Option(it.toString(), "$it%") })
+        r.ch("subtitleColor", str("subtitleColor", "#ffffff"), listOf(Option("#ffffff", "White"), Option("#ffe566", "Yellow"), Option("#7dd3fc", "Cyan")))
+        r.ch("subtitleBackground", str("subtitleBackground", "none"), listOf(Option("none", t("subtitleBackgroundNone")), Option("dim", t("subtitleBackgroundDim")), Option("solid", t("subtitleBackgroundSolid"))))
+        r.ch("subtitlePosition", str("subtitlePosition", "bottom"), listOf(Option("bottom", t("subtitlePositionBottom")), Option("middle", t("subtitlePositionMiddle")), Option("top", t("subtitlePositionTop"))))
+        return r.out
+    }
+
+    /** The Title pages tab on a TV. */
+    fun titles(): JSONArray {
+        val r = Rows("titles")
+        r.heading(t("settingsSectionTitlePage"))
+        r.tg("playThemeTunes")
+        r.tg("trailerPreview")
+        r.tg("skipSingleSeason")
+        r.tg("showEpisodeFilePills")
+        r.tg("cinematicIntro")
+        r.tg("actionButtonNames")
+        r.heading(t("settingsSectionRatings"))
+        val sources = settings.optJSONObject("ratingSources")
+        listOf("imdb", "rtCritics", "rtAudience", "tmdb", "tvdb").forEach { key ->
+            r.toggle(t("ratingSource_$key"), if (key == "imdb") hint("ratingSourcesHint") else "", sources?.optBoolean(key, true) ?: true)
+        }
+        r.tg("flatRatings")
+        return r.out
+    }
+
     /** The Screensaver tab's rows, from the first section heading to the last row (the tab bar and Save / Discard are the page's). */
     fun screensaver(): JSONArray {
         val r = Rows("screensaver")
