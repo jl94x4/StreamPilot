@@ -1,5 +1,6 @@
 package com.servermanagerportal.mediaplayer
 
+import com.servermanagerportal.mediaplayer.data.MirroredPlexState
 import android.content.Context
 import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
 import com.servermanagerportal.mediaplayer.data.ItemActions
@@ -571,6 +572,13 @@ object NativeNavigator {
         val summaryText = item.optString("summary").takeIf { it != "null" }.orEmpty()
         if (summaryText.isNotEmpty()) blocks.add(Pair("", summaryText))
         if (released.isNotEmpty()) blocks.add(Pair(strings.t("mediaPlayerPage.released"), released))
+        // which server owns the title (web: playerServerNameFor): the one the item came from, else the only server there is
+        val serverName = run {
+            val servers = MirroredPlexState(CapacitorPrefs(context)).allServers()
+            val id = item.optString("serverId").takeIf { it != "null" }.orEmpty().ifEmpty { top.serverId.orEmpty() }
+            servers.firstOrNull { id.isNotEmpty() && it.id == id }?.name ?: servers.map { it.name }.distinct().singleOrNull().orEmpty()
+        }.trim()
+        if (serverName.isNotEmpty()) blocks.add(Pair(strings.t("mediaPlayerPage.fileInfoServer"), serverName))
         for (f in 0 until files.length()) {
             val lines = files.getJSONArray(f)
             for (n in 0 until lines.length()) {
