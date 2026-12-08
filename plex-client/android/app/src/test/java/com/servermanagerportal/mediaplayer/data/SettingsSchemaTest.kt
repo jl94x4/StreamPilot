@@ -62,5 +62,6 @@ class SettingsSchemaTest {
         same("playback", schema.playback())
         same("audio", schema.audio())
         same("titles", schema.titles())
+        same("display", schema.display())
     }
 }

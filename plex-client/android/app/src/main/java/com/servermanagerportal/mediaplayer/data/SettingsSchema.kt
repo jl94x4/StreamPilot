@@ -2,6 +2,11 @@ package com.servermanagerportal.mediaplayer.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.util.Locale
 
 /**
  * The rows of a TV Settings tab built from the native settings and the native string source, in the shape
@@ -210,6 +215,75 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
                 options("screensaverWeatherPos", listOf("bottomRight", "bottomLeft")))
             r.choice(t("screensaverWeatherUnit"), t("screensaverWeatherUnitHint"), str("screensaverWeatherUnit", "auto"),
                 options("screensaverWeatherUnit", listOf("auto", "c", "f")))
+        }
+        return r.out
+    }
+
+    /** `formatPlayerDate` for the date-format picker's example (21 Oct 2026), in the catalog's language. */
+    private fun exampleDate(format: String, locale: Locale): String {
+        val date = LocalDate.of(2026, 10, 21)
+        val day = date.dayOfMonth
+        val year = date.year
+        fun month(style: TextStyle) = date.month.getDisplayName(style, locale)
+        fun pad(n: Int) = n.toString().padStart(2, '0')
+        fun styled(style: FormatStyle) = DateTimeFormatter.ofLocalizedDate(style).withLocale(locale).format(date)
+        return when (format) {
+            "longDayFirst" -> "$day ${month(TextStyle.FULL)} $year"
+            "ordinal" -> if (locale.language == "en") {
+                val tens = day % 100
+                val suffix = if (tens in 11..13) "th" else when (day % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
+                "$day$suffix ${month(TextStyle.FULL)} $year"
+            } else "$day ${month(TextStyle.FULL)} $year"
+            "weekday" -> styled(FormatStyle.FULL)
+            "short" -> styled(FormatStyle.MEDIUM)
+            "shortDayFirst" -> "$day ${month(TextStyle.SHORT)} $year"
+            "numericDMY" -> "${pad(day)}/${pad(date.monthValue)}/$year"
+            "numericMDY" -> "${pad(date.monthValue)}/${pad(day)}/$year"
+            "iso" -> "$year-${pad(date.monthValue)}-${pad(day)}"
+            else -> styled(FormatStyle.LONG)
+        }
+    }
+
+    private val fonts = listOf("default", "switzer", "circular", "inter", "roboto", "nunito", "montserrat", "lexend", "lora", "playfair", "slab", "mono",
+        "oswald", "comfortaa", "orbitron", "caveat", "cinzel", "merriweather", "script", "fredoka", "typewriter", "marker", "comic", "creato",
+        "liberation", "altone", "codec", "justsans", "romance")
+
+    /** The performance meter's own flags (they live apart from the player settings). */
+    class PerfFlags(val overlay: Boolean = false, val noBillboard: Boolean = false, val noFocusFx: Boolean = false)
+
+    /** The Appearance tab on a TV. [locale] is the catalog language (the date examples follow it). */
+    fun display(locale: Locale = Locale.ENGLISH, perf: PerfFlags = PerfFlags()): JSONArray {
+        val r = Rows("display")
+        r.heading(t("settingsSectionColourText"))
+        r.ch("accentColor", str("accentColor", "gold"), pick("accentColor", listOf("gold", "orange", "red", "pink", "purple", "blue", "teal", "green", "white")))
+        r.ch("appFont", str("appFont", "default"), pick("appFont", fonts))
+        r.ch("textSize", str("textSize", "medium"), pick("textSize", listOf("small", "medium", "large")))
+        r.ch("focusRingWidth", str("focusRingWidth", "normal"), pick("focusRingWidth", listOf("thin", "normal", "thick")))
+        r.tg("detailsArtworkTint")
+        r.heading(t("settingsSectionPostersRows"))
+        r.ch("posterCorners", str("posterCorners", "slight"), pick("posterCorners", listOf("square", "slight", "rounded")))
+        r.ch("watchedTickPosition", str("watchedTickPosition", "bottom-left"), listOf(
+            Option("top-right", t("watchedTickTopRight")), Option("top-left", t("watchedTickTopLeft")),
+            Option("bottom-right", t("watchedTickBottomRight")), Option("bottom-left", t("watchedTickBottomLeft"))))
+        r.ch("rowMarker", str("rowMarker", "play"), pick("rowMarker", listOf("play", "bar", "dot", "ring", "diamond", "square", "star", "chevron", "bolt", "none")))
+        r.ch("viewMoreStyle", str("viewMoreStyle", "backdrop"), pick("viewMoreStyle", listOf("backdrop", "mosaic", "deck", "minimal")))
+        r.tg("showServiceBrandLogos")
+        r.tg("serviceLogoPlates")
+        r.tg("showNewSeasonBadge")
+        r.heading(t("settingsSectionClockDates"))
+        val clock = if (!settings.optBoolean("showClock", true)) "off" else if (settings.optBoolean("clockBackground", true)) "on" else "plain"
+        r.ch("showClock", clock, listOf(Option("on", t("clockOn")), Option("plain", t("clockOnPlain")), Option("off", t("clockOff"))))
+        r.tg("clock24Hour")
+        r.choice(t("dateFormat"), hint("dateFormatHint"), str("dateFormat", "long"),
+            listOf("long", "longDayFirst", "ordinal", "weekday", "short", "shortDayFirst", "numericDMY", "numericMDY", "iso").map { Option(it, exampleDate(it, locale)) })
+        r.heading(t("settingsSectionSoundPerformance"))
+        r.ch("navigationSound", str("navigationSound", "off"), pick("navigationSound", listOf("off", "soft", "click", "pop", "chime", "retro")))
+        r.tg("reduceMotion")
+        r.tg("liteBillboard")
+        r.toggle(t("perfOverlay"), hint("perfOverlayHint"), perf.overlay)
+        if (perf.overlay) {
+            r.toggle(t("perfNoBillboard"), hint("perfNoBillboardHint"), perf.noBillboard)
+            r.toggle(t("perfNoFocusFx"), hint("perfNoFocusFxHint"), perf.noFocusFx)
         }
         return r.out
     }
