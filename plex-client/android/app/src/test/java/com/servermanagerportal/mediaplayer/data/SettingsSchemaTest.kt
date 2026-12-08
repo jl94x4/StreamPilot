@@ -64,4 +64,26 @@ class SettingsSchemaTest {
         same("titles", schema.titles())
         same("display", schema.display())
     }
+
+    /** The libraries behind the recorded Menu & libraries tab, read back off its heart rows (titles, type labels, server groups). */
+    private fun recordedLibraries(): List<SettingsSchema.Library> {
+        val rows = JSONObject(SettingsSchemaTest::class.java.getResourceAsStream("/fixtures/settings_layout_rows.json")!!.bufferedReader().use { it.readText() }).getJSONArray("rows")
+        val out = ArrayList<SettingsSchema.Library>()
+        var seenLibrariesToShow = false
+        var server = ""
+        for (i in 0 until rows.length()) {
+            val row = rows.getJSONObject(i)
+            val k = row.getString("k")
+            if (k == "h" && row.getString("t") == "Libraries to show") seenLibrariesToShow = true
+            else if (seenLibrariesToShow && k == "h") server = row.getString("t")
+            else if (seenLibrariesToShow && k == "heart") out.add(SettingsSchema.Library("${out.size + 1}", row.getString("t"),
+                when (row.getString("d")) { "Movies" -> "movie"; "TV shows" -> "show"; else -> "artist" }, "srv-$server", server))
+        }
+        return out
+    }
+
+    @Test fun theMenuAndLibrariesTabIsTheRecordedScan() {
+        assumeTrue("generated i18n catalog missing", catalog.exists())
+        same("layout", SettingsSchema(device(), strings()).layout(recordedLibraries()))
+    }
 }

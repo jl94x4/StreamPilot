@@ -43,6 +43,22 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             out.put(JSONObject().put("k", "toggle").put("t", title).put("d", hint).put("on", on)
                 .put("keys", JSONArray().put(key)).put("labels", JSONArray().put(title)).put("dis", JSONArray().put(false)))
         }
+        fun heart(title: String, type: String, on: Boolean) {
+            val key = key("heart", title)
+            out.put(JSONObject().put("k", "heart").put("t", title).put("d", type).put("on", on)
+                .put("keys", JSONArray().put(key)).put("labels", JSONArray().put(title)).put("dis", JSONArray().put(false)))
+        }
+        fun button(label: String) {
+            val key = key("btn", label)
+            out.put(JSONObject().put("k", "btn").put("t", label).put("style", "")
+                .put("keys", JSONArray().put(key)).put("labels", JSONArray().put(label)).put("dis", JSONArray().put(false)))
+        }
+        fun reorder(label: String, n: Int, last: Boolean) {
+            val base = key("reorder", label)
+            out.put(JSONObject().put("k", "reorder").put("t", label).put("n", n)
+                .put("keys", JSONArray().put("$base~up").put("$base~down")).put("labels", JSONArray().put("up").put("down"))
+                .put("dis", JSONArray().put(n == 1).put(last)))
+        }
         fun input(label: String, value: String, placeholder: String) {
             val key = key("input", label)
             out.put(JSONObject().put("k", "input").put("t", label).put("v", value).put("d", placeholder)
@@ -284,6 +300,78 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         if (perf.overlay) {
             r.toggle(t("perfNoBillboard"), hint("perfNoBillboardHint"), perf.noBillboard)
             r.toggle(t("perfNoFocusFx"), hint("perfNoFocusFxHint"), perf.noFocusFx)
+        }
+        return r.out
+    }
+
+    /** One library of the account as the page lists it (already in the page's order: `applyLibraryNavOrder`). */
+    class Library(val key: String, val title: String, val type: String, val serverId: String, val serverName: String)
+
+    private fun Rows.reorderList(title: String, description: String, labels: List<String>, hasOrder: Boolean) {
+        if (labels.isEmpty()) return
+        heading(title)
+        if (description.isNotEmpty()) note(description)
+        if (hasOrder) button(t("homeRowReset"))
+        labels.forEachIndexed { i, label -> reorder(label, i + 1, i == labels.size - 1) }
+    }
+
+    /** `applyHomeRowOrder(defaultHomeRowIds(), order)`: the saved order first, then whatever it leaves out. */
+    private fun homeRows(): List<String> {
+        val defaults = listOf("continueWatching", "onNow", "recents")
+        val saved = settings.optJSONArray("homeRowOrder")
+        val out = ArrayList<String>()
+        for (i in 0 until (saved?.length() ?: 0)) saved!!.optString(i).let { if (it in defaults && it !in out) out.add(it) }
+        defaults.forEach { if (it !in out) out.add(it) }
+        return out
+    }
+
+    /** The Menu & libraries tab on a TV. [libraries] are in the page's order; [cwSeasonPoster]-style portal settings do not appear here. */
+    fun layout(libraries: List<Library>): JSONArray {
+        val r = Rows("layout")
+        r.heading(t("settingsSectionSideMenu"))
+        val hidden = settings.optJSONArray("hiddenNavItems")
+        val isHidden = { item: String -> (0 until (hidden?.length() ?: 0)).any { hidden!!.optString(it) == item } }
+        listOf("watchlist" to "navWatchlist", "history" to "navInsights", "livetv" to "navLiveTv", "search" to "navSearch").forEach { (item, label) ->
+            r.toggle(t("sidebarItemShow", mapOf("name" to t(label))), hint("sidebarItemsHint"), !isHidden(item))
+        }
+        r.tg("showPlaylists")
+        r.tg("showHistory")
+        r.ch("navStyle", str("navStyle", "labels"), pick("navStyle", listOf("labels", "icons")))
+        r.ch("navClosedStyle", str("navClosedStyle", "blend"), pick("navClosedStyle", listOf("blend", "panel")))
+        r.heading(t("settingsSectionOrder"))
+        r.reorderList(t("libraryNavOrder"), hint("libraryNavOrderHint"), libraries.map { it.title }, (settings.optJSONArray("libraryNavOrder")?.length() ?: 0) > 0)
+        val rowLabels = mapOf("continueWatching" to t("continueWatching"), "onNow" to t("liveTvOnNow"), "recents" to t("recents"))
+        r.reorderList(t("homeRowOrder"), hint("homeRowOrderHint"), homeRows().map { rowLabels[it] ?: it }, (settings.optJSONArray("homeRowOrder")?.length() ?: 0) > 0)
+        r.heading(t("settingsSectionLibraryPages"))
+        r.ch("libraryStartTab", str("libraryStartTab", "remember"), listOf(Option("remember", t("libraryRemember")), Option("recommended", t("libraryTabRecommended")), Option("browse", t("libraryTabBrowse"))))
+        r.ch("libraryDefaultSort", str("libraryDefaultSort", "remember"), listOf(Option("remember", t("libraryRemember")), Option("addedAt:desc", t("sortAdded")),
+            Option("titleSort", t("sortTitle")), Option("year:desc", t("sortYear")), Option("originallyAvailableAt:desc", t("sortReleased")),
+            Option("audienceRating:desc", t("sortRating")), Option("lastViewedAt:desc", t("sortLastPlayed"))))
+        r.tg("allowMenuDelete", on = settings.optBoolean("allowMenuDelete", true))
+        val kinds = setOf("movie", "show", "artist")
+        if (libraries.size > 1) {
+            r.heading(t("settingsSectionSearchLibraries"))
+            val excluded = settings.optJSONArray("searchExcludedLibraries")
+            val many = libraries.map { it.serverId }.toSet().size > 1
+            libraries.filter { it.type in kinds }.forEach { lib ->
+                val id = "${lib.serverId}:${lib.key}"
+                val off = (0 until (excluded?.length() ?: 0)).any { excluded!!.optString(it) == id }
+                r.toggle(if (many && lib.serverName.isNotEmpty()) "${lib.title} · ${lib.serverName}" else lib.title, "", !off)
+            }
+        }
+        r.heading(t("homeLibraries"))
+        r.note(t("homeLibrariesHint"))
+        val picks = settings.optJSONObject("homeLibraries")
+        val choices = libraries.filter { it.type in kinds && it.serverId.isNotEmpty() && it.key.filter { c -> c.isDigit() }.isNotEmpty() }
+        val groups = LinkedHashMap<String, MutableList<Library>>()
+        choices.forEach { groups.getOrPut(it.serverId) { ArrayList() }.add(it) }
+        groups.forEach { (serverId, rows) ->
+            if (groups.size > 1) r.heading(rows.first().serverName.ifEmpty { serverId })
+            rows.forEach { lib ->
+                val pick = "$serverId::" + lib.key.substringAfterLast("::").filter { it.isDigit() }
+                val typeLabel = when (lib.type) { "movie" -> t("homeLibraryMovies"); "show" -> t("homeLibraryShows"); else -> t("homeLibraryMusic") }
+                r.heart(lib.title, typeLabel, picks?.optBoolean(pick, true) != false)
+            }
         }
         return r.out
     }
