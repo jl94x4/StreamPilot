@@ -408,10 +408,11 @@ const InsightsPage: React.FC<Props> = (props) => {
     const phonePage = !tvShell && isPhoneUi() && phoneSettings.nativePhoneUi && isNativePhoneHomeSupported() && isPlexDirectMode();
     const nativeAny = nativePage || phonePage;
     const [nativeShown, setNativeShown] = useState(false);
+    const [navTick, setNavTick] = useState(0);
     useEffect(() => {
         if (!nativeAny) return undefined;
         let cancelled = false;
-        const img = (row: PlayerItem) => nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 }));
+        const img =(row: PlayerItem) => nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 }));
         const detailNames = ['insightsHours', 'insightsTitles', 'insightsEpisodes', 'insightsMovies', 'insightsShowsFinished', 'insightsRewatches', 'insightsGenres', 'insightsDecades',
             'insightsStudios', 'insightsCertificates', 'insightsCountries', 'insightsWhen', 'insightsWhenNote', 'insightsMonths', 'insightsMorning', 'insightsAfternoon', 'insightsEvening',
             'insightsNight', 'insightsFactDays', 'insightsTitlesShort', 'insightsHoursShort', 'insightsEpisodesShort', 'insightsPlaysShort', 'insightsTopRated',
@@ -453,7 +454,21 @@ const InsightsPage: React.FC<Props> = (props) => {
             if (!detailKind && !loading && !error) lastOpenedKey = '';
         });
         return () => { cancelled = true; };
-    }, [nativeAny, nativePage, phonePage, loading, error, detailKind, items, readingMore, incomplete, locale, t]);
+    }, [nativeAny, nativePage, phonePage, loading, error, detailKind, items, readingMore, incomplete, locale, t, navTick]);
+    // A title opened from a rail card shows in the native navigator (TV): its last Back hands the screen back, drawn again with that card focused.
+    useEffect(() => {
+        if (!nativePage) return undefined;
+        const offPage = onNativeHomeEvent('navPage', (data) => {
+            if (data.key === '1') document.documentElement.dataset.nativeNavPage = '1';
+            else delete document.documentElement.dataset.nativeNavPage;
+        });
+        const offBack = onNativeHomeEvent('navBack', (data) => {
+            const card = String(data.key || '').replace(/^page~/, '');
+            if (card) lastOpenedKey = card;
+            setNavTick((n) => n + 1);
+        });
+        return () => { offPage(); offBack(); };
+    }, [nativePage]);
     useEffect(() => {
         if (detailKind && !nativePage) void nativePageHide();
     }, [detailKind, nativePage]);
