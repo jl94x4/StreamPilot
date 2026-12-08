@@ -44,6 +44,8 @@ type Options = {
     onOpenTile?: (key: string) => void;
     captions: BrowseCaptions;
     tickPosition: string;
+    /** Changes when a setting the cards depend on changes (spoiler shows): the grid asks Kotlin for its cards again. */
+    redrawKey?: string;
     /** Changes when a different library starts. */
     resetKey: string;
     onOpenItem: (item: PlayerItem) => void;
@@ -135,6 +137,7 @@ export const useNativeBrowseGrid = ({
     onOpenTile,
     captions,
     tickPosition,
+    redrawKey = '',
     resetKey,
     onOpenItem,
     kotlinWatchlist = false,
@@ -200,7 +203,7 @@ export const useNativeBrowseGrid = ({
     const retryRef = useRef(0);
     const tokenRef = useRef<object>({});
     // Kotlin-built Watchlist cards: fetched once per list of items (the layout for the open and closed menu comes with them).
-    const kotlinRef = useRef<{ items: PlayerItem[]; data: KotlinWatchlistScreen | null } | null>(null);
+    const kotlinRef = useRef<{ items: PlayerItem[]; redraw: string; data: KotlinWatchlistScreen | null } | null>(null);
     const drawGenRef = useRef(0);
     const titleCbRef = useRef(onTitleDrawn);
     titleCbRef.current = onTitleDrawn;
@@ -383,11 +386,11 @@ export const useNativeBrowseGrid = ({
                 draw(JSON.stringify({ items: data.cards, layout, title }), data.vw || measured.vw);
             }
             const have = kotlinRef.current;
-            if (have && have.items === items && have.data) {
+            if (have && have.items === items && have.redraw === redrawKey && have.data) {
                 build(have.data);
             } else {
                 void (kotlinCards ? kotlinCards() : loadKotlinWatchlistScreen(kotlinTitle)).then((data) => {
-                    kotlinRef.current = { items, data };
+                    kotlinRef.current = { items, redraw: redrawKey, data };
                     if (data && data.cards.length === items.length) build(data);
                     else draw(jsJson(), measured.vw); // Kotlin has no answer (or a different list): the page's own build
                 });
@@ -395,7 +398,7 @@ export const useNativeBrowseGrid = ({
             return;
         }
         draw(jsJson(), measured.vw);
-    }, [showing, skeleton, statusKind, statusMessage, retryLabel, items, studios, resetKey, tickPosition, layoutTick, logoTick]);
+    }, [showing, skeleton, statusKind, statusMessage, retryLabel, items, studios, resetKey, tickPosition, redrawKey, layoutTick, logoTick]);
 
     // Studios: make the white logos once, then redraw (batched, so a few updates at most).
     useEffect(() => {

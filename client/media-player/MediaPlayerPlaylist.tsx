@@ -141,6 +141,7 @@ export const MediaPlayerPlaylist: React.FC<Props> = ({
             note: () => '',
         },
         tickPosition: settings.watchedTickPosition,
+        redrawKey: settings.spoilerShows.join('|'),
         resetKey: `playlist:${ratingKey}`,
         onOpenItem,
         statusMessage: error || t('mediaPlayerPage.emptyPlaylist'),
