@@ -134,7 +134,7 @@ object BrowseCards {
     )
 
     /** `buildNativeBrowsePayload`'s `items`. */
-    fun cards(items: List<JSONObject>, square: Boolean, captions: Captions, tickPosition: String = "bottom-left", landscape: Boolean = false): JSONArray = JSONArray(items.map { item ->
+    fun cards(items: List<JSONObject>, square: Boolean, captions: Captions, tickPosition: String = "bottom-left", landscape: Boolean = false, spoilerShows: JSONArray? = null): JSONArray = JSONArray(items.map { item ->
         val music = isMusic(item)
         val still = landscape && Js.str(item.opt("type")) == "episode"
         val lines = if (still) episodeLines(item) else null
@@ -150,5 +150,7 @@ object BrowseCards {
             .put("progress", if (music) 0 else Js.json(Js.round(percent) / 100))
             .put("watched", item.opt("watched") == true && !music)
             .put("tick", if (Js.str(item.opt("type")) == "episode") "top-right" else tickPosition)
+            // a landscape episode still of an unwatched episode of a show with spoiler hiding on is drawn blurred
+            .apply { if (still && ItemHub.hideSpoilers(spoilerShows, item)) put("spoiler", true) }
     })
 }

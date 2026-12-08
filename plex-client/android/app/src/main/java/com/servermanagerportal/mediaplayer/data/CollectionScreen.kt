@@ -27,7 +27,7 @@ class CollectionScreen(
         val landscape = items.isNotEmpty() && items.all { Js.str(it.opt("type")) == "episode" }
         val cards = BrowseCards.cards(items, square = false, landscape = landscape,
             captions = BrowseCards.watchlistCaptions(s.optBoolean("showNewSeasonBadge", false), now()),
-            tickPosition = Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
+            tickPosition = Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" }, spoilerShows = s.optJSONArray("spoilerShows"))
         return JSONObject().put("count", cards.length()).put("cards", cards).put("music", music)
             .put("title", BrowseLayout.tvCollectionTitle(name, eyebrow, menuOpen))
             .put("layout", BrowseLayout.tvCollection(menuOpen, landscape).toJson()).put("vw", BrowseLayout.TV_VW)

@@ -1,6 +1,8 @@
 import type { PlayerItem } from './types';
 import { nativeCardImage } from './nativeHomePayload';
 import { progressPercent } from './playerUtils';
+import { readPlayerSettings } from './playerSettings';
+import { hideEpisodeSpoilers } from './spoilers';
 import { isMusicPlayerItem as isMusicItemForBrowse } from './playerUtils';
 import { visibleEl } from './nativeScan';
 import { nativeRectVw, rectZoomFix } from '../shared/ui';
@@ -104,7 +106,9 @@ export const buildNativeBrowsePayload = (
     layout: BrowseLayoutMeasure,
     captions: BrowseCaptions,
     tickPosition = 'bottom-left',
-): string => JSON.stringify({
+): string => {
+    const spoilerSettings = readPlayerSettings();
+    return JSON.stringify({
     layout,
     items: items.map((item) => ({
         key: String(item.ratingKey || ''),
@@ -116,5 +120,8 @@ export const buildNativeBrowsePayload = (
         progress: isMusicItemForBrowse(item) ? 0 : Math.round(progressPercent(item)) / 100,
         watched: item.watched === true && !isMusicItemForBrowse(item),
         tick: item.type === 'episode' ? 'top-right' : tickPosition,
+        // An unwatched episode still of a show with spoiler hiding on is drawn blurred (landscape grids only).
+        spoiler: item.type === 'episode' && layout.posterH < layout.cardW && !layout.square && hideEpisodeSpoilers(spoilerSettings, item),
     })),
-});
+    });
+};

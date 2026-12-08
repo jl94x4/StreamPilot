@@ -32,6 +32,17 @@ class BrowseCardsTest {
     @Test fun postersWithoutNotesAndATopTick() = replay("posters_notes_off")
     @Test fun aSquareGrid() = replay("square_grid")
 
+    @Test fun anUnwatchedEpisodeStillOfASpoilerShowIsMarkedForBlur() {
+        val ep = { watched: Boolean, show: String -> JSONObject().put("ratingKey", "1").put("type", "episode").put("title", "E").put("grandparentRatingKey", show).put("watched", watched) }
+        val caps = BrowseCards.Captions(sub = { "" }, note = { "" })
+        val shows = JSONArray().put("77")
+        fun spoiler(item: JSONObject, landscape: Boolean = true) = BrowseCards.cards(listOf(item), false, caps, landscape = landscape, spoilerShows = shows).getJSONObject(0).optBoolean("spoiler", false)
+        assertEquals(true, spoiler(ep(false, "77")))
+        assertEquals(false, spoiler(ep(true, "77")))
+        assertEquals(false, spoiler(ep(false, "88")))
+        assertEquals(false, spoiler(ep(false, "77"), landscape = false))
+    }
+
     @Test fun artworkOnlyResizesPlexTranscodeAndPortalUrls() {
         assertEquals("https://x.example/a.jpg", BrowseCards.resizeArtUrl("https://x.example/a.jpg", 300, 450, 90))
         assertEquals("", BrowseCards.resizeArtUrl(null, 300, 450, 90))

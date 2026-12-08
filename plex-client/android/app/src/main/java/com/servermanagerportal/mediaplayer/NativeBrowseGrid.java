@@ -204,6 +204,8 @@ final class NativeBrowseGrid extends FrameLayout {
         String note = "";
         float progress;
         boolean watched;
+        /** An unwatched episode still of a show with spoiler hiding on: drawn blurred and dimmed. */
+        boolean spoiler;
         String tick = "bottom-left";
         /** "poster" (default), "tile" (Studios: tinted backdrop + logo) or "header" (a section title). */
         String type = "poster";
@@ -780,6 +782,7 @@ final class NativeBrowseGrid extends FrameLayout {
             it.note = o.optString("note");
             it.progress = (float) o.optDouble("progress", 0);
             it.watched = o.optBoolean("watched", false);
+            it.spoiler = o.optBoolean("spoiler", false);
             it.tick = o.optString("tick", "bottom-left");
             it.type = o.optString("type", "poster");
             String tint = o.optString("tint", "");
@@ -798,7 +801,7 @@ final class NativeBrowseGrid extends FrameLayout {
 
     private static boolean sameItem(Item a, Item b) {
         return a.key.equals(b.key) && a.img.equals(b.img) && a.title.equals(b.title) && a.sub.equals(b.sub)
-            && a.note.equals(b.note) && a.progress == b.progress && a.watched == b.watched && a.tick.equals(b.tick)
+            && a.note.equals(b.note) && a.progress == b.progress && a.watched == b.watched && a.spoiler == b.spoiler && a.tick.equals(b.tick)
             && a.type.equals(b.type) && a.tint == b.tint && a.logo.equals(b.logo) && a.wantLogo == b.wantLogo && a.top == b.top;
     }
 
@@ -1539,7 +1542,8 @@ final class NativeBrowseGrid extends FrameLayout {
             ((View) image.getParent()).invalidateOutline();
             tileLook = "tile".equals(item.type);
             bindTile(item, w, h);
-            images.load(item.img, image, w, h);
+            if (item.spoiler) images.loadStill(item.img, image, w, h, true);
+            else images.load(item.img, image, w, h);
             int barH = px(8f);
             ((LayoutParams) barTrack.getLayoutParams()).height = barH;
             if (item.progress > 0f) {
