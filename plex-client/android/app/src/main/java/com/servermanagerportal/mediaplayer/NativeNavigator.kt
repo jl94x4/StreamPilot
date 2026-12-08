@@ -76,7 +76,10 @@ object NativeNavigator {
 
     private fun homeInterceptor(context: Context) = NativeHomePlugin.Interceptor { event, rowId, key ->
         // The web Person page's cards (page~rail~<key>, page~credit~<key>) open their title here too and return like a grid does.
-        val personCard = if (event == "railOpen") Regex("""page~(?:rail|credit)~(\d+)""").matchEntire(key)?.groupValues?.get(1) else null
+        // Insights' detail-sheet rows are page~row~<n>~<serverId>:<ratingKey>
+        val rowCard = if (event == "railOpen") Regex("""page~row~\d+~([^~:]*):(\d+)""").matchEntire(key) else null
+        val personCard = if (event == "railOpen") (Regex("""page~(?:rail|credit)~(\d+)""").matchEntire(key)?.groupValues?.get(1) ?: rowCard?.groupValues?.get(2)) else null
+        val rowServer = rowCard?.groupValues?.get(1)?.takeIf { it.isNotEmpty() }
         val browse = event == "browseOpen" || personCard != null
         if ((event != "open" && !browse) || key.isEmpty()) return@Interceptor false
         // A Library grid's Retry / studio tiles are not titles: only plain rating keys go to the navigator.
@@ -85,10 +88,10 @@ object NativeNavigator {
         if (!active) { fromBrowse = browse; fromCardKey = if (personCard != null) key else "" }
         Thread {
             var threw = false
-            val ok = try { openProgressive(context, ratingKey, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $ratingKey failed: ${e.message}"); threw = true; false }
+            val ok = try { openProgressive(context, ratingKey, rowServer) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $ratingKey failed: ${e.message}"); threw = true; false }
             val raw = if (personCard != null) "railOpen" else if (browse) "browseOpen" else "open"
             if (ok && browse) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
-            if (threw) failPanel { Thread { try { openProgressive(context, ratingKey, null) } catch (e: Exception) { failPanel { NativeHomePlugin.instance?.emitRaw(raw, rowId, key) } } }.start() }
+            if (threw) failPanel { Thread { try { openProgressive(context, ratingKey, rowServer) } catch (e: Exception) { failPanel { NativeHomePlugin.instance?.emitRaw(raw, rowId, key) } } }.start() }
             else if (!ok) NativeHomePlugin.instance?.emitRaw(raw, rowId, key)
         }.start()
         true
