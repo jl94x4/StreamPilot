@@ -43,7 +43,7 @@ Most of what is left cannot be finished by writing code alone. **Needs you:** (1
 1. ◐ **A2 Kotlin-owned page model** (stages 0 and 1 built and shadow-checked 5 Dec) (`native-page-model-design.md`: shared `ItemStore`, pure `actionsFor`, reducer + effects, `Navigator` / `PlaybackPort`; stages 0-7).
 2. ☐ **A1 Upgrade test** from a real used WebView install, then flip `NATIVE_ONLY`.
 3. ☐ **A3 Own loading / empty / failed states** and retry on every native screen (remove the web fallback).
-4. ☐ **A4 Boot path without the web**: first-run setup, profile switch, server choice natively.
+4. ◐ **A4 Boot path without the web**: sign-in, profile picker and first-run setup are native (6-7 Dec); the in-session profile switch and server toggles still go through the page.
 5. ☐ TV screens: title page handlers, season / episode / version picker, Live TV, Watch Together lobby, Downloads, Library sheets and A-Z, mini-player chip, small dialogs, Settings Logs and settings-from-store.
 6. ✅ Phone leftovers (7 Dec, Pixel_9_Pro_XL): the phone search box is now native too (see the note at the end). Audit: Item menu sub-views, Download, Manage, Collections / Studios tabs, join-code typing (native dialog, uppercases) and Insights detail are all native. The web has no recent / popular on phone, so nothing extra to match.
 7. ☐ Playback: native Play as the whole entry, Watch Together sync client, subtitle auto-sync, minimised player, double-report check, untried writes (stream rebuild, Previous, auto-advance, Up Next).
@@ -392,7 +392,7 @@ Written from this plan, the screen inventory and the Phase 5-7 tables, not re-au
 | A1 | Upgrade test from a real used WebView install (sign-in, settings, watch memory, downloads survive), then flip `NativeUserData.NATIVE_ONLY`; PIN-protected profile switch test | M, needs a real device or account |
 | A2 | (design written: `native-page-model-design.md`) Native owner of app state: the web page owns the optimistic page state (mark watched, rating, watchlist, progress) behind the title page and every grid; a Kotlin-owned page model (design not started) replaces it. Today the Kotlin routes only answer reads and writes the page asks for | XL, the largest item |
 | A3 | Every native screen needs its own loading / empty / failed state and its own retry (today they fall back to the web page when Kotlin returns nothing) | L |
-| A4 | A boot path with no web page: sign-in, server choice, first-run setup, profile switch all native (sign-in drawn natively already, the rest web) | L |
+| A4 | A boot path with no web page: sign-in, server choice, first-run setup, profile switch all native | L. **Mostly done (6-7 Dec, re-read 9 Dec):** TV and phone sign-in, the Home profile picker and first-run setup run in Kotlin (`NativeBootAuth.kt`, `NativeAuthView`). Left: the in-session profile switch and server toggles (Settings > Account) still run through the web page's handlers |
 
 **B. TV screens still web or half web**
 | Screen | State today | Size |
