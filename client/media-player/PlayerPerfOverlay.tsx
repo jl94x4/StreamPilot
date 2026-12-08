@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isNativeHomeSupported, nativePerfOverlaySet } from '../plex-client/nativeHome';
 
 /**
  * Diagnostics for TV row changes (Settings → Display → Diagnostics): an on-screen frame
@@ -113,7 +114,16 @@ export const PlayerPerfOverlay: React.FC = () => {
         };
     }, [flags.overlay]);
 
-    if (!flags.overlay) return null;
+    // TV app: the meter is drawn and measured natively (it also times presses on native screens); the page only
+    // passes the switch and the line of active effects.
+    const native = isNativeHomeSupported();
+    const flagsLine = `${flags.noBillboard ? 'Billboard off · ' : ''}${flags.noFocusFx ? 'Focus effect off · ' : ''}${motionLabel()}`;
+    useEffect(() => {
+        if (!native) return undefined;
+        nativePerfOverlaySet(flags.overlay, flagsLine);
+        return () => nativePerfOverlaySet(false, '');
+    }, [native, flags.overlay, flagsLine]);
+    if (native || !flags.overlay) return null;
     const avg = (pick: (row: PressStats) => number) => (
         history.length ? Math.round(history.reduce((sum, row) => sum + pick(row), 0) / history.length) : 0
     );

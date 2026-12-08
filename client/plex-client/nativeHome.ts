@@ -71,6 +71,7 @@ type CapNativeHome = {
     hideDialog: () => Promise<void>;
     setScreensaver: (opts: { data: string }) => Promise<void>;
     hideScreensaver: () => Promise<void>;
+    setPerfOverlay: (opts: { on: boolean; flags: string }) => Promise<void>;
     setAuth: (opts: { data: string }) => Promise<void>;
     hideAuth: () => Promise<void>;
     setChrome: (opts: { data: string }) => Promise<{ ok?: boolean } | void>;
@@ -743,6 +744,11 @@ export const setNativeHomeStageClear = (on: boolean, anchor = '.player-home-stag
 /** The TV screensaver, drawn natively over everything (TV). */
 export const nativeScreensaverSet = (data: string): void => {
     void loadHolder().then(({ plugin }) => plugin?.setScreensaver({ data }).catch(() => undefined));
+};
+
+/** The TV diagnostics frame meter, drawn natively (TV). */
+export const nativePerfOverlaySet = (on: boolean, flags: string): void => {
+    void loadHolder().then(({ plugin }) => plugin?.setPerfOverlay({ on, flags }).catch(() => undefined));
 };
 
 export const nativeScreensaverHide = (): void => {

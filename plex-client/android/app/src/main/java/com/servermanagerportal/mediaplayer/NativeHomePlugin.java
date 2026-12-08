@@ -1245,6 +1245,13 @@ public class NativeHomePlugin extends Plugin {
         }
     }
 
+    /** {on, flags}: the TV frame meter from Settings → Display → Diagnostics. `flags` is the line under the numbers. */
+    @PluginMethod
+    public void setPerfOverlay(PluginCall call) {
+        NativePerfOverlay.set(getActivity(), call.getBoolean("on", false), call.getString("flags", ""));
+        call.resolve();
+    }
+
     private NativeScreensaverView screensaverView;
 
     /** {data: "<json>"}: the TV screensaver, drawn over everything. Any key comes back as screensaverPick (dismiss / up). */

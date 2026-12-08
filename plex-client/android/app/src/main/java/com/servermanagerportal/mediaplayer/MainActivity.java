@@ -492,6 +492,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        NativePerfOverlay.onKey(event);
         int code = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_DOWN
             && (code == KeyEvent.KEYCODE_SEARCH || code == KeyEvent.KEYCODE_VOICE_ASSIST)
