@@ -809,6 +809,15 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
 
     const orderedRowIds = applyHomeRowOrder(defaultHomeRowIds(), settings.homeRowOrder);
     const orderedLibraries = applyLibraryNavOrder(libraries, settings.libraryNavOrder);
+    // What the native Settings shadow check (NativeSettingsBridge) needs to ask Kotlin for the same rows: the draft on screen and the page's own lists.
+    if (tvShell && typeof window !== 'undefined') {
+        (window as unknown as { __SMP_SETTINGS_SHADOW?: unknown }).__SMP_SETTINGS_SHADOW = {
+            settings,
+            locale,
+            cwSeasonPoster,
+            libraries: libraries.map((library) => ({ key: library.key, title: library.title, type: library.type, serverId: library.serverId || '', serverName: library.serverName || '' })),
+        };
+    }
     // Hearts apply the moment they change (sidebar, library row, Home rows): no Save needed.
     // On a TV it is easy to change one and press Back, which used to drop it unsaved.
     const saveLibraryPicks = (next: HomeLibraryPicks) => {

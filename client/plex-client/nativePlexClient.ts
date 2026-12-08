@@ -8,6 +8,7 @@ type CapPlexClient = {
     playTitle: (options: { ratingKey: string; serverId?: string; offsetMs?: number; askResume?: boolean; queue?: string[]; mediaIndex?: number; audioStreamId?: string; subtitleStreamId?: string }) => Promise<{ started: boolean }>;
     playLive: (options: { item: Record<string, unknown> }) => Promise<{ started: boolean }>;
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
+    settingsRows: (options: { tab: string; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string }) => Promise<{ json: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     itemWrite: (options: { input: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string; extras?: string }) => Promise<{ json: string }>;
@@ -479,4 +480,23 @@ export const nativeOwpLeave = async (): Promise<void> => {
 /** Opens the native player on the viewer's copy at the room's position; rejects with `not_in_library` when there is none. */
 export const nativeOwpStart = async (): Promise<void> => {
     await (await owpPlugin())?.plugin.watchTogetherStart();
+};
+
+/** The rows of a TV Settings tab built by Kotlin from the page's draft settings (`SettingsSchema`); null when Kotlin has none for that tab. */
+export const loadKotlinSettingsRows = async (options: { tab: string; settings: unknown; libraries: unknown; cwSeasonPoster: boolean; perf: unknown; locale: string }): Promise<Array<Record<string, unknown>> | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsRows({
+            tab: options.tab,
+            settings: JSON.stringify(options.settings),
+            libraries: JSON.stringify(options.libraries),
+            cwSeasonPoster: options.cwSeasonPoster,
+            perf: JSON.stringify(options.perf),
+            locale: options.locale,
+        });
+        return answer.json ? (JSON.parse(answer.json) as Array<Record<string, unknown>>) : null;
+    } catch {
+        return null;
+    }
 };

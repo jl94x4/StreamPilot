@@ -86,4 +86,17 @@ class SettingsSchemaTest {
         assumeTrue("generated i18n catalog missing", catalog.exists())
         same("layout", SettingsSchema(device(), strings()).layout(recordedLibraries()))
     }
+
+    @Test fun aSavedLibraryOrderMovesOnlyTheOrderListAndAddsReset() {
+        assumeTrue("generated i18n catalog missing", catalog.exists())
+        val libs = recordedLibraries()
+        val third = libs[2].title
+        val rows = SettingsSchema(device().put("libraryNavOrder", JSONArray().put("3")), strings()).layout(libs)
+        val all = (0 until rows.length()).map { rows.getJSONObject(it) }
+        val reorders = all.filter { it.getString("k") == "reorder" }
+        assertEquals(third, reorders.first().getString("t"))
+        assertEquals(true, all.any { it.getString("k") == "btn" })
+        val search = all.filter { it.getString("k") == "toggle" && it.getString("t").contains(" · ") }.map { it.getString("t") }
+        assertEquals(libs[0].title + " · " + libs[0].serverName, search.first())
+    }
 }

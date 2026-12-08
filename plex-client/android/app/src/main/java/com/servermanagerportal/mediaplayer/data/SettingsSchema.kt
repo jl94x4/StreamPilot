@@ -325,7 +325,27 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         return out
     }
 
-    /** The Menu & libraries tab on a TV. [libraries] are in the page's order; [cwSeasonPoster]-style portal settings do not appear here. */
+    /** `applyLibraryNavOrder`: the saved order first (matched by key, or by the section number alone), then the libraries it leaves out. */
+    private fun inNavOrder(libraries: List<Library>): List<Library> {
+        val list = libraries.filter { it.key.trim().isNotEmpty() }
+        val byKey = LinkedHashMap<String, Library>()
+        list.forEach { if (it.key !in byKey) byKey[it.key] = it }
+        fun bare(key: String) = key.substringAfterLast("::").filter { c -> c.isDigit() }
+        val byBare = HashMap<String, Library>()
+        list.forEach { val b = bare(it.key); if (b.isNotEmpty() && b !in byBare) byBare[b] = it }
+        val seen = HashSet<String>()
+        val out = ArrayList<Library>()
+        val order = settings.optJSONArray("libraryNavOrder")
+        for (i in 0 until (order?.length() ?: 0)) {
+            val key = order!!.optString(i)
+            val row = byKey[key] ?: bare(key).takeIf { it.isNotEmpty() }?.let { byBare[it] } ?: continue
+            if (seen.add(row.key)) out.add(row)
+        }
+        list.forEach { if (seen.add(it.key)) out.add(it) }
+        return out
+    }
+
+    /** The Menu & libraries tab on a TV. [libraries] are the account's libraries as the page lists them (the saved order is applied here, to the order list only). */
     fun layout(libraries: List<Library>): JSONArray {
         val r = Rows("layout")
         r.heading(t("settingsSectionSideMenu"))
@@ -339,7 +359,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.ch("navStyle", str("navStyle", "labels"), pick("navStyle", listOf("labels", "icons")))
         r.ch("navClosedStyle", str("navClosedStyle", "blend"), pick("navClosedStyle", listOf("blend", "panel")))
         r.heading(t("settingsSectionOrder"))
-        r.reorderList(t("libraryNavOrder"), hint("libraryNavOrderHint"), libraries.map { it.title }, (settings.optJSONArray("libraryNavOrder")?.length() ?: 0) > 0)
+        r.reorderList(t("libraryNavOrder"), hint("libraryNavOrderHint"), inNavOrder(libraries).map { it.title }, (settings.optJSONArray("libraryNavOrder")?.length() ?: 0) > 0)
         val rowLabels = mapOf("continueWatching" to t("continueWatching"), "onNow" to t("liveTvOnNow"), "recents" to t("recents"))
         r.reorderList(t("homeRowOrder"), hint("homeRowOrderHint"), homeRows().map { rowLabels[it] ?: it }, (settings.optJSONArray("homeRowOrder")?.length() ?: 0) > 0)
         r.heading(t("settingsSectionLibraryPages"))

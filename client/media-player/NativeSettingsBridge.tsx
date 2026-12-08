@@ -9,6 +9,8 @@ import {
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
+import { loadKotlinSettingsRows } from '../plex-client/nativePlexClient';
+import { readPerfFlags } from './PlayerPerfOverlay';
 import { nativeRectVh, nativeRectVw } from '../shared/ui';
 
 /**
@@ -208,6 +210,37 @@ export const NativeSettingsBridge: React.FC = () => {
             return { accent, editing, rows };
         };
 
+
+        // Shadow check (W1): Kotlin builds the same tab's rows from the page's draft; any difference from the scan is logged, nothing is drawn from it.
+        let shadowSig = '';
+        const COVERED = new Set(['home', 'layout', 'playback', 'audio', 'titles', 'display', 'screensaver']);
+        const shadowCheck = (rows: Array<Record<string, unknown>>) => {
+            const info = (window as unknown as { __SMP_SETTINGS_SHADOW?: { settings: unknown; locale: string; cwSeasonPoster: boolean; libraries: unknown } }).__SMP_SETTINGS_SHADOW;
+            const tabsRow = rows.find((row) => row.k === 'tabs') as { keys?: string[]; sel?: number } | undefined;
+            const tab = String(tabsRow?.keys?.[tabsRow.sel ?? 0] || '').replace('tab:', '');
+            if (!info || !COVERED.has(tab)) return;
+            const start = rows.findIndex((row) => row.k === 'h');
+            let end = rows.findIndex((row, i) => i > start && (row.k === 'status' || row.k === 'save' || row.k === 'ver'));
+            if (end < 0) end = rows.length;
+            const scanned = rows.slice(start, end);
+            const sig = JSON.stringify([tab, info.settings, info.libraries, info.cwSeasonPoster, scanned]);
+            if (sig === shadowSig) return;
+            shadowSig = sig;
+            void loadKotlinSettingsRows({ tab, settings: info.settings, libraries: info.libraries, cwSeasonPoster: info.cwSeasonPoster, perf: readPerfFlags(), locale: info.locale }).then((mine) => {
+                if (!mine) return;
+                let at = -1;
+                const n = Math.max(mine.length, scanned.length);
+                for (let i = 0; i < n; i += 1) {
+                    if (JSON.stringify(mine[i]) !== JSON.stringify(scanned[i])) { at = i; break; }
+                }
+                const out = at < 0
+                    ? `same tab=${tab} rows=${scanned.length}`
+                    : `DIFF tab=${tab} row=${at} native=${JSON.stringify(mine[at])} page=${JSON.stringify(scanned[at])} counts=${mine.length}/${scanned.length}`;
+                (window as unknown as { __settingsShadow?: string }).__settingsShadow = out;
+                console.info('SettingsShadow', out);
+            });
+        };
+
         const syncRect = () => {
             const page = pageEl();
             if (!page || !sentOnce) return;
@@ -228,6 +261,7 @@ export const NativeSettingsBridge: React.FC = () => {
                 lastSet = payload;
                 nativeSettingsSet(payload);
             }
+            shadowCheck(data.rows);
             if (!sentOnce) {
                 sentOnce = true;
                 root.dataset.nativeSettings = '1';

@@ -453,6 +453,41 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /**
+     * {tab, settings, libraries, cwSeasonPoster?, perf?, locale?} (JSON strings for the objects) -> {json}: the rows of a TV Settings tab built from
+     * the page's own draft settings (`SettingsSchema`). Used to check the native rows against the page's scan before anything is drawn from them.
+     */
+    @PluginMethod
+    fun settingsRows(call: PluginCall) {
+        try {
+            val locale = call.getString("locale") ?: "en"
+            val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, locale)
+            val draft = com.servermanagerportal.mediaplayer.data.PlayerSettingsModel.normalize(org.json.JSONObject(call.getString("settings") ?: "{}"))
+            val schema = com.servermanagerportal.mediaplayer.data.SettingsSchema(draft, strings)
+            val libs = org.json.JSONArray(call.getString("libraries") ?: "[]").let { a ->
+                (0 until a.length()).map { i -> a.getJSONObject(i).let { o ->
+                    com.servermanagerportal.mediaplayer.data.SettingsSchema.Library(o.optString("key"), o.optString("title"), o.optString("type"), o.optString("serverId"), o.optString("serverName"))
+                } }
+            }
+            val perf = org.json.JSONObject(call.getString("perf") ?: "{}").let {
+                com.servermanagerportal.mediaplayer.data.SettingsSchema.PerfFlags(it.optBoolean("overlay"), it.optBoolean("noBillboard"), it.optBoolean("noFocusFx"))
+            }
+            val rows = when (call.getString("tab")) {
+                "home" -> schema.home(call.getBoolean("cwSeasonPoster", false) == true)
+                "layout" -> schema.layout(libs)
+                "playback" -> schema.playback()
+                "audio" -> schema.audio()
+                "titles" -> schema.titles()
+                "display" -> schema.display(java.util.Locale.forLanguageTag(locale), perf)
+                "screensaver" -> schema.screensaver()
+                else -> { call.resolve(JSObject().put("json", "")); return }
+            }
+            call.resolve(JSObject().put("json", rows.toString()))
+        } catch (e: Exception) {
+            call.reject("settingsRows failed: ${e.message}")
+        }
+    }
+
     /** {menuOpen?: bool, title?: string, state?: 'loading' | 'empty' | 'failed', message?: string, retry?: string} -> {json: "{count, cards, layout, vw}"}: the native Watchlist screen's cards and layout, from Plex and the native settings only. */
     @PluginMethod
     fun watchlistCards(call: PluginCall) {
