@@ -9,7 +9,7 @@ import {
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
-import { loadKotlinSettingsRows } from '../plex-client/nativePlexClient';
+import { loadKotlinSettingsPress, loadKotlinSettingsRows } from '../plex-client/nativePlexClient';
 import { readPerfFlags } from './PlayerPerfOverlay';
 import { nativeRectVh, nativeRectVw } from '../shared/ui';
 
@@ -241,6 +241,33 @@ export const NativeSettingsBridge: React.FC = () => {
             });
         };
 
+        // Press shadow (W3): for a press that completes on its own (toggle, heart, arrows, reset), Kotlin computes the changed draft from the draft before the press; after the page has applied the press its draft is compared. Logged only.
+        const pressShadow = (key: string) => {
+            type Info = { settings: Record<string, unknown>; locale: string; cwSeasonPoster: boolean; libraries: unknown };
+            const read = () => (window as unknown as { __SMP_SETTINGS_SHADOW?: Info }).__SMP_SETTINGS_SHADOW;
+            const before = read();
+            const tab = key.split('|')[0];
+            if (!before || !COVERED.has(tab)) return;
+            const snap = JSON.parse(JSON.stringify(before)) as Info;
+            void loadKotlinSettingsPress({ tab, rowKey: key, settings: snap.settings, libraries: snap.libraries, cwSeasonPoster: snap.cwSeasonPoster, perf: readPerfFlags(), locale: snap.locale }).then((patch) => {
+                if (!patch) return;
+                window.setTimeout(() => {
+                    const after = read();
+                    if (!after) return;
+                    const canon = (value: unknown): string => JSON.stringify(value, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v)
+                        ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+                    const mine = patch.settings as Record<string, unknown>;
+                    const theirs = after.settings;
+                    const fields = Array.from(new Set([...Object.keys(mine), ...Object.keys(theirs)])).filter((f) => canon(mine[f]) !== canon(theirs[f]));
+                    const out = !fields.length && patch.cwSeasonPoster === after.cwSeasonPoster
+                        ? `same key=${key}`
+                        : `DIFF key=${key} fields=${fields.map((f) => `${f}: native=${canon(mine[f])} page=${canon(theirs[f])}`).join('; ')} cw=${patch.cwSeasonPoster}/${after.cwSeasonPoster}`;
+                    (window as unknown as { __pressShadow?: string }).__pressShadow = out;
+                    console.info('SettingsPressShadow', out);
+                }, 450);
+            });
+        };
+
         const syncRect = () => {
             const page = pageEl();
             if (!page || !sentOnce) return;
@@ -373,6 +400,7 @@ export const NativeSettingsBridge: React.FC = () => {
                 return;
             }
             if (kind === 'choice' || kind === 'btn') {
+                if (kind === 'btn') pressShadow(key);
                 void nativeHomeReleaseFocus().then(() => {
                     el.click();
                     // A button that stays on this page (reset, clear): native takes the remote back.
@@ -385,6 +413,7 @@ export const NativeSettingsBridge: React.FC = () => {
                 return;
             }
             // Toggles, hearts, reorder arrows, Save / Discard: native keeps the remote.
+            if (kind === 'toggle' || kind === 'heart' || kind === 'reorder') pressShadow(key);
             el.click();
         });
         const offActivity = onNativeHomeEvent('railActivity', () => {

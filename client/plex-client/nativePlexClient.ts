@@ -9,6 +9,7 @@ type CapPlexClient = {
     playLive: (options: { item: Record<string, unknown> }) => Promise<{ started: boolean }>;
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     settingsRows: (options: { tab: string; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string }) => Promise<{ json: string }>;
+    settingsPress: (options: { tab: string; rowKey: string; value?: string; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string }) => Promise<{ json: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     itemWrite: (options: { input: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string; extras?: string }) => Promise<{ json: string }>;
@@ -496,6 +497,27 @@ export const loadKotlinSettingsRows = async (options: { tab: string; settings: u
             locale: options.locale,
         });
         return answer.json ? (JSON.parse(answer.json) as Array<Record<string, unknown>>) : null;
+    } catch {
+        return null;
+    }
+};
+
+/** What one press on a Settings row changes, computed by Kotlin (`SettingsSchema.press`); null when the row has no native action. */
+export const loadKotlinSettingsPress = async (options: { tab: string; rowKey: string; value?: string; settings: unknown; libraries: unknown; cwSeasonPoster: boolean; perf: unknown; locale: string }): Promise<{ settings: Record<string, unknown>; cwSeasonPoster: boolean; immediate: boolean; sound?: string } | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsPress({
+            tab: options.tab,
+            rowKey: options.rowKey,
+            value: options.value,
+            settings: JSON.stringify(options.settings),
+            libraries: JSON.stringify(options.libraries),
+            cwSeasonPoster: options.cwSeasonPoster,
+            perf: JSON.stringify(options.perf),
+            locale: options.locale,
+        });
+        return answer.json ? JSON.parse(answer.json) : null;
     } catch {
         return null;
     }

@@ -488,6 +488,36 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /**
+     * {tab, rowKey, value?, settings, libraries, cwSeasonPoster?, perf?, locale?} -> {json: "{settings, cwSeasonPoster, perf?, immediate, sound?}"} (empty when the row has no action):
+     * what one press on a Settings row changes, computed natively (`SettingsSchema.press`). Used to check the native draft against the page's own.
+     */
+    @PluginMethod
+    fun settingsPress(call: PluginCall) {
+        try {
+            val locale = call.getString("locale") ?: "en"
+            val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, locale)
+            val draft = com.servermanagerportal.mediaplayer.data.PlayerSettingsModel.normalize(org.json.JSONObject(call.getString("settings") ?: "{}"))
+            val schema = com.servermanagerportal.mediaplayer.data.SettingsSchema(draft, strings)
+            val libs = org.json.JSONArray(call.getString("libraries") ?: "[]").let { a ->
+                (0 until a.length()).map { i -> a.getJSONObject(i).let { o ->
+                    com.servermanagerportal.mediaplayer.data.SettingsSchema.Library(o.optString("key"), o.optString("title"), o.optString("type"), o.optString("serverId"), o.optString("serverName"))
+                } }
+            }
+            val perf = org.json.JSONObject(call.getString("perf") ?: "{}").let {
+                com.servermanagerportal.mediaplayer.data.SettingsSchema.PerfFlags(it.optBoolean("overlay"), it.optBoolean("noBillboard"), it.optBoolean("noFocusFx"))
+            }
+            val cw = call.getBoolean("cwSeasonPoster", false) == true
+            val patch = schema.press(call.getString("tab") ?: "", call.getString("rowKey") ?: "", call.getString("value") ?: "", libs, cw, perf, java.util.Locale.forLanguageTag(locale))
+            if (patch == null) { call.resolve(JSObject().put("json", "")); return }
+            val out = org.json.JSONObject().put("settings", patch.settings).put("cwSeasonPoster", patch.cwSeasonPoster ?: cw).put("immediate", patch.immediate)
+            patch.sound?.let { out.put("sound", it) }
+            call.resolve(JSObject().put("json", out.toString()))
+        } catch (e: Exception) {
+            call.reject("settingsPress failed: ${e.message}")
+        }
+    }
+
     /** {menuOpen?: bool, title?: string, state?: 'loading' | 'empty' | 'failed', message?: string, retry?: string} -> {json: "{count, cards, layout, vw}"}: the native Watchlist screen's cards and layout, from Plex and the native settings only. */
     @PluginMethod
     fun watchlistCards(call: PluginCall) {
