@@ -79,6 +79,13 @@ public class NativePhoneDetailsPlugin extends Plugin {
         });
     }
 
+    /** Runs a script in the page (the hand-over to a web screen). */
+    void evalJs(String js) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> getBridge().eval(js, null));
+    }
+
     /** Opens a bottom sheet from Kotlin (its result comes to the interceptor as "sheet:..."). */
     void sheetNative(String spec) {
         final Activity activity = getActivity();

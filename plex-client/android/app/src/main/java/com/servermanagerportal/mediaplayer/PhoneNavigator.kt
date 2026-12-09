@@ -15,7 +15,7 @@ import org.json.JSONObject
  * Flag: `PlexClient.phoneNavEnable({on:true})` (debug) for now.
  */
 object PhoneNavigator {
-    private class Entry(val key: String, val serverId: String?, val json: String, val inputs: PhoneTitleData.Inputs, val keys: List<List<String>>) { var scroll = 0 }
+    private class Entry(val key: String, val serverId: String?, val json: String, val inputs: PhoneTitleData.Inputs, val keys: List<List<String>>, val kinds: List<String> = emptyList()) { var scroll = 0 }
 
     private val stack = ArrayList<Entry>()
     private val icons = PhoneTitleIcons()
@@ -72,7 +72,7 @@ object PhoneNavigator {
         val tint = inputs.settings.optBoolean("detailsArtworkTint", true)
         // the page colour the web samples from the artwork is not ported yet: the web's default backdrop colour
         val payload = PhoneTitlePayload.build(data, profile, null, "38 41 48", tint, icons) ?: return null
-        return Entry(key, serverId, payload.toString(), inputs, keys)
+        return Entry(key, serverId, payload.toString(), inputs, keys, data.optJSONArray("rails")?.let { r -> (0 until r.length()).map { r.optJSONObject(it)?.optString("kind").orEmpty() } } ?: emptyList())
     }
 
     private fun show(entry: Entry, replace: Boolean = false): Boolean {
@@ -123,7 +123,8 @@ object PhoneNavigator {
             id.startsWith("item:") -> id.split(":").let { p ->
                 val key = top.keys.getOrNull(p[1].toInt())?.getOrNull(p[2].toInt()).orEmpty()
                 val kind = railKind(top, p[1].toInt())
-                if (key.isNotEmpty() && kind == "extras") playKey(context, key, top.serverId, null)
+                if (key.isNotEmpty() && kind == "cast") person(top, key)
+                else if (key.isNotEmpty() && kind == "extras") playKey(context, key, top.serverId, null)
                 else if (key.isNotEmpty() && kind != "cast") async { open(context, key, top.serverId) }
             }
             id.startsWith("ep:") -> id.substring(3).toIntOrNull()?.let { i -> top.inputs.episodes.getOrNull(i)?.optString("ratingKey")?.takeIf { it.isNotEmpty() }?.let { k -> async { open(context, k, top.serverId) } } }
@@ -143,13 +144,7 @@ object PhoneNavigator {
         return true
     }
 
-    private fun railKind(top: Entry, index: Int): String = try {
-        JSONObject(top.json).getJSONArray("blocks").let { b ->
-            var n = -1; var kind = ""
-            for (i in 0 until b.length()) { val o = b.getJSONObject(i); if (o.optString("k") == "rail") { n += 1; if (n == index) kind = o.optString("kind") } }
-            kind
-        }
-    } catch (_: Exception) { "" }
+    private fun railKind(top: Entry, index: Int): String = top.kinds.getOrNull(index).orEmpty()
 
     private fun async(block: () -> Unit) = Thread { try { block() } catch (e: Exception) { android.util.Log.w("PhoneNav", "failed: ${e.message}") } }.start()
 
@@ -317,7 +312,43 @@ object PhoneNavigator {
                 if (Js.truthy(top.inputs.item.opt("watched")) != want) chip(context, top, "watched")
             }
             act.startsWith("open:") -> open(context, act.removePrefix("open:"), top.serverId)
+            act.startsWith("spoiler:") -> spoilerToggle(context, top, act.removePrefix("spoiler:"))
+            act == "refresh" -> refresh(context, top)
             else -> android.util.Log.i("PhoneNav", "menu row '$act' is not native yet")
         }
+    }
+
+    /** The person page is a web screen: the native pages step aside and the page's router opens it, like a tap on the web cast rail. */
+    private fun person(top: Entry, id: String) {
+        val cast = top.inputs.item.optJSONArray("cast")
+        val c = (0 until (cast?.length() ?: 0)).mapNotNull { cast!!.optJSONObject(it) }.firstOrNull { Js.str(if (it.has("id") && !it.isNull("id")) it.opt("id") else it.opt("name")) == id }
+        val qs = StringBuilder()
+        c?.optString("name")?.takeIf { it.isNotEmpty() }?.let { qs.append("name=").append(java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")) }
+        c?.optString("thumb")?.takeIf { it.isNotEmpty() }?.let { qs.append(if (qs.isEmpty()) "" else "&").append("thumb=").append(java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")) }
+        val url = "/media-player/person/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20") + (if (qs.isEmpty()) "" else "?$qs")
+        val plugin = NativePhoneDetailsPlugin.instance ?: return
+        synchronized(stack) { stack.clear() }
+        NativePhoneDetailsPlugin.interceptor = null
+        plugin.hideNative()
+        plugin.evalJs("history.pushState({}, '', " + JSONObject.quote(url) + "); window.dispatchEvent(new PopStateEvent('popstate', {state: {}}));")
+    }
+
+    /** Hide / show spoilers for a show: the player setting list the web keeps, then the page is built again. */
+    private fun spoilerToggle(context: Context, top: Entry, show: String) = async {
+        val store = com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+        val cur = store.read().optJSONArray("spoilerShows") ?: org.json.JSONArray()
+        val list = (0 until cur.length()).map { Js.str(cur.opt(it)) }.toMutableList()
+        if (!list.remove(show)) list.add(show)
+        store.update(JSONObject().put("spoilerShows", org.json.JSONArray(list)))
+        android.util.Log.i("PhoneNav", "spoilers for $show ${if (list.contains(show)) "hidden" else "shown"}")
+        open(context, top.key, top.serverId, replace = true)
+    }
+
+    /** Refresh Metadata: Plex rescans the title, then the page is built again. */
+    private fun refresh(context: Context, top: Entry) = async {
+        NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20") + "/refresh", "POST", "", JSONObject().put("serverId", top.serverId ?: ""), setOf("all"))
+        android.util.Log.i("PhoneNav", "refreshed ${top.key}")
+        Thread.sleep(2500)
+        open(context, top.key, top.serverId, replace = true)
     }
 }
