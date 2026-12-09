@@ -125,7 +125,11 @@ object NativeItemExtras {
     }
 
     /** The phone title page's text data for a movie / show, from Kotlin's own loads (null for other types). */
-    fun phoneData(context: Context, key: String, serverId: String?): JSONObject? {
+    fun phoneData(context: Context, key: String, serverId: String?): JSONObject? =
+        phoneInputs(context, key, serverId)?.let { com.servermanagerportal.mediaplayer.data.PhoneTitleData.derive(it) }
+
+    /** What the phone title page is derived from (see `PhoneTitleData`), or null for a type it does not draw. */
+    fun phoneInputs(context: Context, key: String, serverId: String?): com.servermanagerportal.mediaplayer.data.PhoneTitleData.Inputs? {
         val routes = routes(context)
         val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
         val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
@@ -161,7 +165,7 @@ object NativeItemExtras {
             item, onDeck, more?.optJSONArray("related") ?: JSONArray(), (answer.optJSONArray("extras")?.takeIf { it.length() > 0 } ?: more?.optJSONArray("extras") ?: JSONArray()), seasons, settings, strings,
             ItemChips.Env({ k, v -> strings.t(k, v) }, Strings.match(locale), settings.optString("dateFormat", "long")),
             device(context, settings.optBoolean("liteBillboard")), state.allServers(), audio, sub, mediaIndex, offer, episodes)
-        return com.servermanagerportal.mediaplayer.data.PhoneTitleData.derive(inputs)
+        return inputs
     }
 
     /** The "Extras" shelf (trailers and the like) of a movie / show page: `extraCards` of the page. */

@@ -167,6 +167,7 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (PhoneNavigator.INSTANCE.handleBack()) return;
                 if (bridge == null || bridge.getWebView() == null) {
                     finishIfUnhandled(this);
                     return;

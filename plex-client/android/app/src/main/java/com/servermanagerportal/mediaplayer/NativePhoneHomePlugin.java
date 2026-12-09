@@ -79,6 +79,32 @@ public class NativePhoneHomePlugin extends Plugin {
 
     private NativePhoneGridView grid;
 
+    /** The live plugin and a navigation hook (PhoneNavigator): sees opens before they go to JS; true = handled. */
+    static volatile NativePhoneHomePlugin instance;
+
+    interface Interceptor {
+        boolean handle(String event, String rowId, String key);
+    }
+
+    static volatile Interceptor interceptor;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    /** An open straight to JS, past the interceptor (a title the navigator could not draw). */
+    void emitRaw(String event, String rowId, String key) {
+        JSObject data = new JSObject();
+        if ("gridOpen".equals(event)) {
+            data.put("key", key);
+        } else {
+            data.put("rowId", rowId);
+            data.put("key", key);
+        }
+        notifyListeners(event, data);
+    }
+
     /** {items: "<json>", top: px, reset: bool}: the Library poster grid, from `top` px down. */
     @PluginMethod
     public void showGrid(PluginCall call) {
@@ -99,6 +125,8 @@ public class NativePhoneHomePlugin extends Plugin {
                     grid = new NativePhoneGridView(activity, images, new NativePhoneGridView.Listener() {
                         @Override
                         public void onOpen(String key) {
+                            Interceptor hook = interceptor;
+                            if (hook != null && hook.handle("gridOpen", "", key)) return;
                             JSObject data = new JSObject();
                             data.put("key", key);
                             notifyListeners("gridOpen", data);
@@ -562,6 +590,8 @@ public class NativePhoneHomePlugin extends Plugin {
     }
 
     private void emit(String rowId, String key) {
+        Interceptor hook = interceptor;
+        if (hook != null && hook.handle("open", rowId, key)) return;
         JSObject data = new JSObject();
         data.put("rowId", rowId);
         data.put("key", key);

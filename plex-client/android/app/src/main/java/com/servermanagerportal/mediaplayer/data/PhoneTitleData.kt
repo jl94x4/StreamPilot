@@ -91,7 +91,8 @@ object PhoneTitleData {
         return if (d <= 0 || v <= 0) 0.0 else Math.min(100.0, Math.max(2.0, v / d * 100))
     }
 
-    fun derive(i: Inputs): JSONObject {
+    /** @param keys when given, receives per rail (in page order) the id each card opens: a rating key, or a person id for cast. */
+    fun derive(i: Inputs, keys: MutableList<List<String>>? = null): JSONObject {
         val item = i.item
         val t = i.strings
         val type = item.str("type")
@@ -180,7 +181,7 @@ object PhoneTitleData {
             "pills" to pills, "chips" to chips,
             "info" to streamRows(i),
             "episodes" to episodes(i, tt),
-            "rails" to rails(i, tt),
+            "rails" to rails(i, tt, keys),
         )
     }
 
@@ -238,10 +239,11 @@ object PhoneTitleData {
         return rows
     }
 
-    private fun rails(i: Inputs, tt: (String, Map<String, Any?>) -> String): JSONArray {
+    private fun rails(i: Inputs, tt: (String, Map<String, Any?>) -> String, keys: MutableList<List<String>>?): JSONArray {
         val item = i.item
         val out = JSONArray()
         if (i.seasons.isNotEmpty() && i.episodes.isEmpty()) {
+            keys?.add(i.seasons.map { it.str("ratingKey") })
             out.put(o("kind" to "seasons", "head" to tt("mediaPlayerPage.seasonCountHeading", mapOf("count" to i.seasons.size)), "aside" to "",
                 "items" to JSONArray().also { a -> i.seasons.forEach { r -> a.put(JSONArray().put(r.str("title")).also { x -> if (r.truthy("leafCount")) x.put(tt("common.episodeCount", mapOf("count" to Js.number(r.opt("leafCount")).toLong()))) }) } },
                 "imgs" to JSONArray().also { a -> i.seasons.forEach { r -> a.put(if (r.truthy("thumb")) (ItemImages.person(r.str("thumb")) ?: "") else "") } },
@@ -252,6 +254,7 @@ object PhoneTitleData {
                 } }))
         }
         val guestRows = list(item.optJSONArray("guestStars")).take(15)
+        if (guestRows.isNotEmpty()) keys?.add(guestRows.map { Js.str(if (it.truthy("id")) it.opt("id") else it.opt("name")) })
         if (guestRows.isNotEmpty()) out.put(o("kind" to "cast", "head" to tt("mediaPlayerPage.guestStars", emptyMap()), "aside" to "",
             "items" to JSONArray().also { a -> guestRows.forEach { c -> a.put(JSONArray().put(c.str("name")).also { x -> if (c.truthy("role")) x.put(c.str("role")) }) } },
             "imgs" to JSONArray().also { a -> guestRows.forEach { c -> a.put(if (c.truthy("thumb")) (ItemImages.person(c.str("thumb")) ?: "") else "") } },
@@ -259,6 +262,7 @@ object PhoneTitleData {
         val guests = list(item.optJSONArray("guestStars")).map { it.str("name").lowercase() }.toSet()
         val cast = list(item.optJSONArray("cast")).filter { it.str("name").lowercase() !in guests }.take(15)
         if (cast.isNotEmpty()) {
+            keys?.add(cast.map { Js.str(if (it.truthy("id")) it.opt("id") else it.opt("name")) })
             val dirs = item.optJSONArray("directors")?.let { d -> (0 until d.length()).map { Js.str(d.opt(it)) } }.orEmpty().filter { it.isNotEmpty() }
             out.put(o("kind" to "cast", "head" to tt("mediaPlayerPage.castAndCrew", emptyMap()),
                 "aside" to if (dirs.isNotEmpty()) tt("mediaPlayerPage.directedByNames", mapOf("names" to dirs.take(2).joinToString(", "))) else "",
@@ -268,6 +272,7 @@ object PhoneTitleData {
         }
         val extras = list(i.extras)
         if (extras.isNotEmpty()) {
+            keys?.add(extras.map { it.str("ratingKey") })
             fun isTrailer(x: JSONObject) = Js.str(x.opt("extraType")).lowercase().let { e -> e == "1" || e == "trailer" } || Js.str(x.opt("extraSubtype")).lowercase().contains("trailer")
             out.put(o("kind" to "extras", "head" to tt("mediaPlayerPage.extras", emptyMap()), "aside" to "",
                 "items" to JSONArray().also { a -> extras.forEach { x ->
@@ -280,6 +285,7 @@ object PhoneTitleData {
         }
         list(i.related).filter { (it.optJSONArray("items")?.length() ?: 0) > 0 && it.optString("identifier") != "seasons" }.forEach { hub ->
             val rows = list(hub.optJSONArray("items"))
+            keys?.add(rows.map { it.str("ratingKey") })
             out.put(o("kind" to "related", "head" to hub.str("title"), "aside" to serverName(rows, i.servers),
                 "items" to JSONArray().also { a -> rows.forEach { r -> a.put(JSONArray(caption(r))) } },
                 "imgs" to JSONArray().also { a -> rows.forEach { r -> a.put(ItemImages.card(r) ?: "") } },

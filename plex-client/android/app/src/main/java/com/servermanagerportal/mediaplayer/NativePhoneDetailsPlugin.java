@@ -46,6 +46,59 @@ public class NativePhoneDetailsPlugin extends Plugin {
     private DetailsView view;
     private NativeHomeImages images;
 
+    /** The live plugin, so Kotlin (PhoneNavigator) can draw a page and sees taps without the web page. */
+    static volatile NativePhoneDetailsPlugin instance;
+
+    /** Native navigation: sees every tap (`back`, `play`, `item:r:i`, ...) before it goes to JS; true = handled, nothing is emitted. */
+    interface Interceptor {
+        boolean handle(String id);
+    }
+
+    static volatile Interceptor interceptor;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    /** Shows a page built by Kotlin (no PluginCall); `done` runs on the UI thread with whether it was drawn. */
+    void showNative(String json, int scrollTo, java.util.function.Consumer<Boolean> done) {
+        final Activity activity = getActivity();
+        if (activity == null) { done.accept(false); return; }
+        activity.runOnUiThread(() -> {
+            try {
+                ensureView(activity);
+                if (scrollTo >= 0) view.setScroll(0);
+                view.bind(new JSONObject(json));
+                view.setVisibility(View.VISIBLE);
+                if (scrollTo > 0) view.post(() -> view.setScroll(scrollTo));
+                done.accept(true);
+            } catch (Throwable t) {
+                done.accept(false);
+            }
+        });
+    }
+
+    /** The page's scroll position now (blocks the caller until the UI thread answers). */
+    int scrollNow() {
+        final Activity activity = getActivity();
+        if (activity == null) return 0;
+        final int[] out = {0};
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        activity.runOnUiThread(() -> { if (view != null) out[0] = view.scrollNow(); latch.countDown(); });
+        try { latch.await(1, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+        return out[0];
+    }
+
+    void hideNative() {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (view != null) view.setVisibility(View.GONE);
+            closeSheet();
+        });
+    }
+
     @PluginMethod
     public void show(PluginCall call) {
         final String json = call.getString("page", "");
@@ -134,6 +187,8 @@ public class NativePhoneDetailsPlugin extends Plugin {
     }
 
     private void emit(String id) {
+        Interceptor hook = interceptor;
+        if (hook != null && hook.handle(id)) return;
         JSObject data = new JSObject();
         data.put("id", id);
         notifyListeners("action", data);
@@ -440,6 +495,10 @@ public class NativePhoneDetailsPlugin extends Plugin {
             p.gravity = Gravity.CENTER_HORIZONTAL;
             return p;
         }
+
+        int scrollNow() { return scroll.getScrollY(); }
+
+        void setScroll(int y) { scroll.scrollTo(0, y); }
 
         void bind(JSONObject o) throws Exception {
             lastJson = o.toString();

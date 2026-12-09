@@ -380,6 +380,23 @@ class PlexClientPlugin : Plugin() {
         call.resolve()
     }
 
+    /** Debug: `{on}` turns on opening phone Home / Library cards in the native phone navigator. */
+    @PluginMethod
+    fun phoneNavEnable(call: PluginCall) {
+        PhoneNavigator.enable(context, call.getBoolean("on", true) == true)
+        call.resolve()
+    }
+
+    /** Debug: `{ratingKey, serverId?}` draws that title in the native phone navigator. */
+    @PluginMethod
+    fun phoneNavOpen(call: PluginCall) {
+        val key = call.getString("ratingKey", "") ?: ""
+        val server = call.getString("serverId")?.ifEmpty { null }
+        val ctx = context
+        PhoneNavigator.enable(ctx, true)
+        Thread { try { call.resolve(JSObject().put("shown", PhoneNavigator.open(ctx, key, server))) } catch (e: Exception) { call.reject(e.message ?: "phoneNavOpen failed") } }.start()
+    }
+
     /** {ratingKey, serverId?} -> {data}: the phone title page's text data from Kotlin's own loads (shadow check against the page). */
     @PluginMethod
     fun phoneTitleData(call: PluginCall) {
