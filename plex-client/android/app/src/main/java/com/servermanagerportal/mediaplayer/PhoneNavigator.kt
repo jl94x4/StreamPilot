@@ -126,15 +126,15 @@ object PhoneNavigator {
                 val kind = railKind(top, p[1].toInt())
                 if (key.isNotEmpty() && kind == "cast") person(top, key)
                 else if (key.isNotEmpty() && kind == "extras") playKey(context, key, top.serverId, null)
-                else if (key.isNotEmpty() && kind != "cast") async { open(context, key, top.serverId) }
+                else if (key.isNotEmpty() && kind != "cast") async { openFromTap(context, key, top.serverId) }
             }
-            id.startsWith("ep:") -> id.substring(3).toIntOrNull()?.let { i -> top.inputs.episodes.getOrNull(i)?.optString("ratingKey")?.takeIf { it.isNotEmpty() }?.let { k -> async { open(context, k, top.serverId) } } }
+            id.startsWith("ep:") -> id.substring(3).toIntOrNull()?.let { i -> top.inputs.episodes.getOrNull(i)?.optString("ratingKey")?.takeIf { it.isNotEmpty() }?.let { k -> async { openFromTap(context, k, top.serverId) } } }
             id.startsWith("chip:") -> chip(context, top, id.split(":")[1])
             id == "swipe:next" || id == "swipe:prev" -> async { swipe(context, top, id.endsWith("next")) }
             id.startsWith("sheet:menu:") && trackActs.isNotEmpty() && trackFor == top.key -> id.substring(11).toIntOrNull()?.let { i -> async { applyPick(context, top, trackActs.getOrNull(i) ?: "") } }
             id.startsWith("sheet:menu:") -> id.substring(11).toIntOrNull()?.let { i -> async { moreAct(context, top, moreActs.getOrNull(i) ?: "") } }
             id == "picker" -> async { picker(context, top) }
-            id.startsWith("sheet:pick:") -> id.substring(11).takeIf { it.isNotEmpty() && it != top.key }?.let { k -> async { open(context, k, top.serverId) } }
+            id.startsWith("sheet:pick:") -> id.substring(11).takeIf { it.isNotEmpty() && it != top.key }?.let { k -> async { openFromTap(context, k, top.serverId) } }
             id == "sheet:foot:season" || id == "sheet:foot:show" -> async {
                 val k = top.inputs.item.optString(if (id.endsWith("season")) "parentRatingKey" else "grandparentRatingKey").ifEmpty { if (id.endsWith("show")) top.inputs.item.optString("parentRatingKey") else "" }
                 if (k.isNotEmpty()) open(context, k, top.serverId)
@@ -149,7 +149,17 @@ object PhoneNavigator {
 
     private fun railKind(top: Entry, index: Int): String = top.kinds.getOrNull(index).orEmpty()
 
-    private fun async(block: () -> Unit) = Thread { try { block() } catch (e: Exception) { android.util.Log.w("PhoneNav", "failed: ${e.message}") } }.start()
+    private fun async(block: () -> Unit) = Thread { try { block() } catch (e: Exception) { android.util.Log.w("PhoneNav", "failed: ${e.message}"); failToast() } }.start()
+
+    /** A tap that could not finish (offline, server down): the web's "Something went wrong" toast, so the page never just sits there. */
+    private fun failToast() {
+        val context = appContext ?: return
+        val t = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        AppToast.show(NativePhoneDetailsPlugin.instance?.activity, t.t("mediaPlayerPage.actionError", emptyMap()), true)
+    }
+
+    /** Opens a title from a tap on the page; a title that will not load says so instead of doing nothing. */
+    private fun openFromTap(context: Context, key: String, serverId: String?) { if (!open(context, key, serverId)) failToast() }
 
     private fun play(context: Context, top: Entry, offsetMs: Long?) {
         val type = top.inputs.item.optString("type")
@@ -190,6 +200,7 @@ object PhoneNavigator {
                     val on = Js.truthy(top.inputs.item.opt("watched"))
                     val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
                     routes.handle("/api/media-player/" + (if (on) "unscrobble" else "scrobble") + "/" + top.key, "POST", q, JSONObject(), setOf("all"))
+                    toast(top, if (on) "mediaPlayerPage.markedUnwatched" else "mediaPlayerPage.markedWatched")
                     busy = false
                     open(context, top.key, top.serverId, replace = true)
                 } finally { busy = false }
@@ -230,7 +241,7 @@ object PhoneNavigator {
         val eps = (0 until kids.length()).mapNotNull { kids.optJSONObject(it) }.filter { it.optString("type") == "episode" }
         val at = eps.indexOfFirst { it.optString("ratingKey") == top.key }
         val target = eps.getOrNull(if (next) at + 1 else at - 1)?.optString("ratingKey")?.takeIf { it.isNotEmpty() && at >= 0 } ?: return
-        open(context, target, top.serverId)
+        openFromTap(context, target, top.serverId)
     }
 
     private fun toast(top: Entry, key: String) {
