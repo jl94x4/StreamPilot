@@ -1500,7 +1500,7 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
                                 title={t('mediaPlayerPage.nativePhoneUi')}
                                 description={t('mediaPlayerPage.nativePhoneUiHint')}
                                 checked={settings.nativePhoneUi}
-                                onChange={(checked) => updateSettings({ nativePhoneUi: checked })}
+                                onChange={(checked) => updateSettings({ nativePhoneUi: checked, nativePhoneUiChosen: true })}
                             />
                         ) : null}
                         <TvToggleRow

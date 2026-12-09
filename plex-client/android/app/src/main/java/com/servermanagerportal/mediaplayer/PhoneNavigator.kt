@@ -38,7 +38,7 @@ object PhoneNavigator {
     }
 
     private fun settingOn(context: Context): Boolean =
-        try { com.servermanagerportal.mediaplayer.data.NativeSettings(CapacitorPrefs(context)).player().optBoolean("nativePhoneUi") } catch (_: Exception) { false }
+        try { com.servermanagerportal.mediaplayer.data.NativeSettings(CapacitorPrefs(context)).player().let { if (it.optBoolean("nativePhoneUiChosen")) it.optBoolean("nativePhoneUi") else true } } catch (_: Exception) { true }
 
     private fun homeOpen(event: String, rowId: String, key: String): Boolean {
         val context = appContext ?: return false

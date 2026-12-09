@@ -686,6 +686,8 @@ export type PlayerSettings = {
     plexNavigation: boolean;
     /** Phone: use the native (Java) screens instead of the web ones, where a native phone screen exists. Off by default. */
     nativePhoneUi: boolean;
+    /** True once the viewer has used the switch: until then the native phone screens are on (default since 9 Dec). */
+    nativePhoneUiChosen: boolean;
     /** TV title pages: the picture drifts in slowly and the logo and text fade up (off by default). */
     cinematicIntro: boolean;
     /** Plex-style "New Season" ribbon and premiere line on show posters. Off by default. */
@@ -1170,7 +1172,8 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
     showEpisodeFilePills: true,
     actionButtonNames: false,
     plexNavigation: false,
-    nativePhoneUi: false,
+    nativePhoneUi: true,
+    nativePhoneUiChosen: false,
     cinematicIntro: false,
     showNewSeasonBadge: false,
     watchedTickPosition: 'bottom-left',
@@ -1327,7 +1330,8 @@ export const normalizePlayerSettings = (raw: Partial<PlayerSettings> | Record<st
         showEpisodeFilePills: raw?.showEpisodeFilePills !== false,
         actionButtonNames: raw?.actionButtonNames === true,
         plexNavigation: raw?.plexNavigation === true,
-        nativePhoneUi: raw?.nativePhoneUi === true,
+        nativePhoneUiChosen: raw?.nativePhoneUiChosen === true,
+        nativePhoneUi: raw?.nativePhoneUiChosen === true ? raw?.nativePhoneUi === true : true,
         cinematicIntro: raw?.cinematicIntro === true,
         showNewSeasonBadge: raw?.showNewSeasonBadge === true,
         watchedTickPosition: isPlayerWatchedTickPosition(raw?.watchedTickPosition)
@@ -1467,6 +1471,7 @@ export const playerSettingsEqual = (a: PlayerSettings, b: PlayerSettings) => (
     && a.actionButtonNames === b.actionButtonNames
     && a.plexNavigation === b.plexNavigation
     && a.nativePhoneUi === b.nativePhoneUi
+    && a.nativePhoneUiChosen === b.nativePhoneUiChosen
     && a.cinematicIntro === b.cinematicIntro
     && a.showNewSeasonBadge === b.showNewSeasonBadge
     && a.watchedTickPosition === b.watchedTickPosition
