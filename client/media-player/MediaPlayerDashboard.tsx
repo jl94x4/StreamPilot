@@ -14,6 +14,7 @@ import { MediaPlayerPlaylists } from './MediaPlayerPlaylists';
 import { MediaPlayerInsights } from './MediaPlayerInsights';
 import { getMediaDownloadLocalUrl, isMediaDownloadsSupported } from '../plex-client/mediaDownloads';
 import { isPhoneUi } from '../plex-client/config';
+import { isNativePlayerAvailable } from '../plex-client/nativePlayer';
 import { launchLiveNatively, launchTitleNatively, nativeLaunchEnabled, nativeNavOpenFrom, nativeOwpEnabled } from '../plex-client/nativePlexClient';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
 import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
@@ -972,6 +973,62 @@ export const MediaPlayerDashboard: React.FC = () => {
             if (window.__SMP_OPEN_ITEM__ === openItem) delete window.__SMP_OPEN_ITEM__;
         };
     }, [navigate, openSearch]);
+
+    // A song started from Kotlin (no page session): the player's own events drive the now-playing chip.
+    useEffect(() => {
+        let removers: Array<() => void> = [];
+        let cancelled = false;
+        let minimized = false;
+        let paused = false;
+        let key = '';
+        let positionMs = 0;
+        let durationMs = 0;
+        let title = '';
+        let item: PlayerItem | null = null;
+        const publish = () => {
+            if (!minimized || !item || playSessionRef.current) {
+                window.dispatchEvent(new CustomEvent(MUSIC_NOW_PLAYING_EVENT, { detail: null }));
+                return;
+            }
+            window.dispatchEvent(new CustomEvent(MUSIC_NOW_PLAYING_EVENT, { detail: { item, paused, positionMs, durationMs, minimized: true } }));
+        };
+        const load = async (ratingKey: string, fallbackTitle: string) => {
+            if (!ratingKey || playSessionRef.current) return;
+            key = ratingKey;
+            const page = await fetchMediaPlayerItem(ratingKey, { core: true }).catch(() => null);
+            if (cancelled || key !== ratingKey) return;
+            item = (page?.item as PlayerItem | undefined) || ({ ratingKey, title: fallbackTitle, type: 'track' } as PlayerItem);
+            publish();
+        };
+        void (async () => {
+            if (!(await isNativePlayerAvailable())) return;
+            const bridge = window.NativeMediaPlayer;
+            if (!bridge?.addListener || cancelled) return;
+            const add = async (event: string, handler: (data: Record<string, unknown>) => void) => {
+                try { const h = await bridge.addListener(event, handler); removers.push(() => { try { h.remove(); } catch { /* ignore */ } }); } catch { /* ignore */ }
+            };
+            await add('minimized', (d) => {
+                if (playSessionRef.current) return;
+                minimized = true;
+                paused = d.state === 'paused';
+                positionMs = Number(d.positionMs) || 0;
+                durationMs = Number(d.durationMs) || 0;
+                title = String(d.title || '');
+                void load(String(d.ratingKey || ''), title);
+            });
+            await add('advanced', (d) => { if (minimized) void load(String(d.ratingKey || ''), ''); });
+            await add('progress', (d) => {
+                if (!minimized || playSessionRef.current) return;
+                const nowPaused = d.state === 'paused';
+                positionMs = Number(d.positionMs) || 0;
+                durationMs = Number(d.durationMs) || durationMs;
+                if (nowPaused !== paused) { paused = nowPaused; publish(); }
+            });
+            await add('restored', () => { minimized = false; publish(); });
+            await add('closed', () => { minimized = false; item = null; publish(); });
+        })();
+        return () => { cancelled = true; removers.forEach((r) => r()); removers = []; };
+    }, []);
 
     useEffect(() => {
         const onNowPlaying = (event: Event) => {

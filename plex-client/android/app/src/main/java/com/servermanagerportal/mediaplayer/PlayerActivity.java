@@ -8056,6 +8056,9 @@ public class PlayerActivity extends AppCompatActivity {
                 }
                 applyUpdateSrc(result.getStringExtra(EXTRA_URL), result.getStringExtra(EXTRA_HEADERS_JSON), 0L);
                 if (sessionJson != null && !sessionJson.isEmpty()) applySessionJson(sessionJson);
+                JSObject advanced = new JSObject();
+                advanced.put("ratingKey", key);
+                PlayerBridge.get().emit("advanced", advanced);
             });
         }, "music-swap").start();
         return true;
