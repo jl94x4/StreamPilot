@@ -221,3 +221,42 @@ if (typeof window !== 'undefined') {
         return { kotlin, page: getNativeTitleData() };
     };
 }
+
+/** Debug: the web's icon PNGs next to Kotlin's, as pixel differences per icon (window.__smpIconShadow()). */
+if (typeof window !== 'undefined') {
+    (window as unknown as { __smpIconShadow?: () => Promise<unknown> }).__smpIconShadow = async () => {
+        const kotlin = (window as unknown as { Capacitor?: { Plugins?: Record<string, { phoneIcons: (o: { names: string[] }) => Promise<{ icons: Record<string, string> }> }> } }).Capacitor?.Plugins?.PlexClient;
+        const chips = ['watchlist', 'trailer', 'rate', 'watched', 'more'].map((k) => ({ key: `${k}:1` }));
+        const web = await nativeIcons({ chips });
+        const wanted: Record<string, string> = {
+            back: web.back, play: web.play, startOver: web.startOver, picker: web.picker, dyk: web.dyk, epTick: web.epTick, cardTick: web.cardTick,
+            castPh: await iconPng(Users, 48, 'rgb(113, 113, 122)'), extraPh: await iconPng(Play, 32, 'rgba(255, 255, 255, 0.7)', true),
+            'ring:0.35': await playRingPng(0.35), 'ring:0.8': await playRingPng(0.8),
+            'rt:false:true': await markupToPng(rtMarkup(false, true), RT_SIZE, 'rt-fresh'), 'rt:false:false': await markupToPng(rtMarkup(false, false), RT_SIZE, 'rt-rotten'),
+            'rt:true:true': await markupToPng(rtMarkup(true, true), RT_SIZE, 'rt-fresh-a'), 'rt:true:false': await markupToPng(rtMarkup(true, false), RT_SIZE, 'rt-rotten-a'),
+        };
+        chips.forEach((c) => { wanted[`chip:${c.key.split(':')[0]}`] = web.chips[c.key]; });
+        const mine = kotlin ? (await kotlin.phoneIcons({ names: Object.keys(wanted) })).icons : {};
+        const pixels = async (b64: string) => {
+            const img = new Image();
+            await new Promise((ok) => { img.onload = ok; img.onerror = ok; img.src = `data:image/png;base64,${b64}`; });
+            const c = document.createElement('canvas');
+            c.width = img.naturalWidth || 1; c.height = img.naturalHeight || 1;
+            const x = c.getContext('2d')!;
+            x.drawImage(img, 0, 0);
+            return { w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data };
+        };
+        const out: Record<string, string> = {};
+        for (const name of Object.keys(wanted)) {
+            const a = await pixels(wanted[name]); const b = await pixels(mine[name] || '');
+            if (a.w !== b.w || a.h !== b.h) { out[name] = `size web=${a.w}x${a.h} kotlin=${b.w}x${b.h}`; continue; }
+            let sum = 0; let max = 0; let alpha = 0; let alphaK = 0;
+            for (let i = 0; i < a.d.length; i += 4) {
+                const da = Math.abs(a.d[i + 3] - b.d[i + 3]);
+                sum += da; if (da > max) max = da; alpha += a.d[i + 3]; alphaK += b.d[i + 3];
+            }
+            out[name] = `alpha mean diff ${(sum / (a.d.length / 4)).toFixed(2)} max ${max} coverage web ${(alpha / (a.d.length)).toFixed(1)} kotlin ${(alphaK / a.d.length).toFixed(1)}`;
+        }
+        return out;
+    };
+}

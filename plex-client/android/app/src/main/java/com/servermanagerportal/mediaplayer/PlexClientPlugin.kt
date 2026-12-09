@@ -396,6 +396,16 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
+    /** {names} -> {icons}: the phone title page's icons drawn by Kotlin (base64 PNG per name), for the on-device comparison with the web's. */
+    @PluginMethod
+    fun phoneIcons(call: PluginCall) {
+        val icons = PhoneTitleIcons()
+        val out = JSObject()
+        val names = call.getArray("names")
+        for (i in 0 until (names?.length() ?: 0)) { val n = names!!.getString(i); out.put(n, icons.get(n)) }
+        call.resolve(JSObject().put("icons", out))
+    }
+
     @PluginMethod
     fun navOpen(call: PluginCall) {
         val key = call.getString("ratingKey", "") ?: ""
