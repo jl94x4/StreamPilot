@@ -124,6 +124,39 @@ object NativeItemExtras {
         return extras
     }
 
+    /** The phone title page's text data for a movie / show, from Kotlin's own loads (null for other types). */
+    fun phoneData(context: Context, key: String, serverId: String?): JSONObject? {
+        val routes = routes(context)
+        val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
+        val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
+        val groups = setOf("all")
+        val answer = routes.handle("/api/media-player/item/$enc", "GET", q, JSONObject(), groups) ?: return null
+        val item = answer.optJSONObject("item") ?: return null
+        val type = item.optString("type")
+        if (type != "movie" && type != "show") return null
+        val more = routes.handle("/api/media-player/item/$enc/more", "GET", q, JSONObject(), groups)
+        val prefs = CapacitorPrefs(context)
+        val settings = NativeSettings(prefs).player()
+        val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+        val strings = Strings.forLocale(context, locale)
+        val state = MirroredPlexState(prefs)
+        val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(prefs, NativeUserData.dataPrefix())
+        val mediaIndex = memory.readVersionChoice(item.optString("ratingKey"), type, null, item.optJSONArray("versions")?.length() ?: 0) ?: 0
+        val (audio, sub) = selectedTracks(item, mediaIndex, settings, memory)
+        val kids = answer.optJSONArray("children") ?: JSONArray()
+        val seasons = if (type == "show") (0 until kids.length()).mapNotNull { kids.optJSONObject(it) }.filter {
+            it.optString("type") == "season" && !(Js.number(it.opt("index")) == -1.0 || Regex("""^all\s+episodes$""", RegexOption.IGNORE_CASE).matches(it.optString("title").trim()))
+        }.map { row -> JSONObject(row.toString()).also { r -> if (!Js.truthy(r.opt("thumb"))) r.put("thumb", item.opt("thumb")) } } else emptyList()
+        val onDeck = answer.optJSONObject("onDeck") ?: more?.optJSONObject("onDeck")
+        val long = { o: JSONObject, f: String -> Js.number(o.opt(f)).let { if (it.isNaN()) 0L else it.toLong() } }
+        val offer = com.servermanagerportal.mediaplayer.PlayerLauncher.shouldOfferResume(long(item, "viewOffsetMs"), long(item, "durationMs"), Js.truthy(item.opt("watched")))
+        val inputs = com.servermanagerportal.mediaplayer.data.PhoneTitleData.Inputs(
+            item, onDeck, more?.optJSONArray("related") ?: JSONArray(), answer.optJSONArray("extras") ?: more?.optJSONArray("extras") ?: JSONArray(), seasons, settings, strings,
+            ItemChips.Env({ k, v -> strings.t(k, v) }, Strings.match(locale), settings.optString("dateFormat", "long")),
+            device(context, settings.optBoolean("liteBillboard")), state.allServers(), audio, sub, mediaIndex, offer)
+        return com.servermanagerportal.mediaplayer.data.PhoneTitleData.derive(inputs)
+    }
+
     /** The "Extras" shelf (trailers and the like) of a movie / show page: `extraCards` of the page. */
     fun extraRail(rows: JSONArray, strings: Strings): JSONObject? {
         val cards = JSONArray()

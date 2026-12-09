@@ -212,3 +212,12 @@ if (typeof window !== 'undefined') {
         tint: readPlayerSettings().detailsArtworkTint !== false, payload: await buildNativePayload(),
     });
 }
+
+/** Debug: Kotlin's own text data for a title next to the page's (window.__smpPhoneTitleShadow(ratingKey)). */
+if (typeof window !== 'undefined') {
+    (window as unknown as { __smpPhoneTitleShadow?: (ratingKey: string) => Promise<unknown> }).__smpPhoneTitleShadow = async (ratingKey: string) => {
+        const cap = (window as unknown as { Capacitor?: { Plugins?: Record<string, { phoneTitleData: (o: { ratingKey: string }) => Promise<{ data: unknown }> }> } }).Capacitor?.Plugins?.PlexClient;
+        const kotlin = cap ? (await cap.phoneTitleData({ ratingKey })).data : null;
+        return { kotlin, page: getNativeTitleData() };
+    };
+}
