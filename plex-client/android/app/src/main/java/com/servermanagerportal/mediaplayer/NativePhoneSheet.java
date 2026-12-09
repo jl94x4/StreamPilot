@@ -557,7 +557,15 @@ final class NativePhoneSheet extends FrameLayout {
         if (!body.isEmpty()) {
             TextView b = text(body, 14f * sc, 0xD9FFFFFF, 400);
             b.setLineSpacing(0, 1.25f);
-            card.addView(b, stack(12));
+            android.widget.ScrollView bs = new android.widget.ScrollView(context) {
+                @Override
+                protected void onMeasure(int w, int h) {
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec((int) (getResources().getDisplayMetrics().heightPixels * 0.55f), MeasureSpec.AT_MOST));
+                }
+            };
+            bs.setVerticalScrollBarEnabled(false);
+            bs.addView(b);
+            card.addView(bs, stack(12));
         }
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);

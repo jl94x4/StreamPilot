@@ -287,6 +287,7 @@ object PhoneNavigator {
 
     /** The More chip: the TV page's menu rows (same conditions as the web's PlayerItemMenu) in the phone sheet; the Rate stars live on their own chip. */
     private fun more(context: Context, top: Entry) {
+        trackActs = emptyList()
         val item = top.inputs.item
         val prefs = CapacitorPrefs(context)
         val admin = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true } catch (_: Exception) { true }
@@ -318,6 +319,14 @@ object PhoneNavigator {
             act == "play-next" -> synchronized(playNextQueue) { playNextQueue.remove(top.key); playNextQueue.add(0, top.key); android.util.Log.i("PhoneNav", "queued ${top.key} to play next"); toast(top, "mediaPlayerPage.playNext") }
             act == "play-version" || act == "audio" || act == "subtitles" -> trackSheet(context, top, act)
             act == "details" -> details(top)
+            act == "file-info" -> fileInfo(context, top)
+            act == "season-watched" -> seasonWatched(context, top)
+            act == "collection" -> collections(context, top)
+            act == "manage" -> manageSheet(context, top)
+            act == "analyze" -> analyze(context, top)
+            act.startsWith("coll:") -> addToCollection(context, top, act.removePrefix("coll:"))
+            act == "collnew" -> createCollection(context, top)
+            act == "main" -> more(context, top)
             act.startsWith("spoiler:") -> spoilerToggle(context, top, act.removePrefix("spoiler:"))
             act == "refresh" -> refresh(context, top)
             else -> android.util.Log.i("PhoneNav", "menu row '$act' is not native yet")
@@ -392,6 +401,107 @@ object PhoneNavigator {
         trackActs = acts
         trackFor = top.key
         NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "menu").put("title", item.optString("title")).put("subtitle", t.t(if (kind == "audio") "mediaPlayerPage.selectAudio" else if (kind == "subtitles") "mediaPlayerPage.selectSubtitles" else "mediaPlayerPage.playVersion", emptyMap())).put("rows", rows).toString())
+    }
+
+    private fun serverQ(top: Entry) = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+
+    /** File Info: the TV page's text blocks (summary, release date, server, file / size / video / audio / subtitle lines) in a scrolling card. */
+    private fun fileInfo(context: Context, top: Entry) {
+        val t = top.inputs.strings
+        val blocks = NativeNavigator.fileInfoBlocks(context, top.inputs.item, top.serverId, t)
+        val body = blocks.joinToString("\n\n") { (cap, text) -> if (cap.isEmpty()) text else cap + "\n" + text }
+        NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "confirm").put("title", top.inputs.item.optString("title")).put("body", body)
+            .put("cancelLabel", t.t("common.close", emptyMap())).put("confirmLabel", "").toString())
+    }
+
+    /** "Mark season watched" on an episode page: every episode of its season, then the page is built again. */
+    private fun seasonWatched(context: Context, top: Entry) = async {
+        val season = top.inputs.item.optString("parentRatingKey")
+        if (season.isEmpty() || season == "null") return@async
+        val routes = NativeItemExtras.routes(context)
+        val kids = routes.handle("/api/media-player/item/$season", "GET", serverQ(top), JSONObject(), setOf("all"))?.optJSONArray("children") ?: return@async
+        for (i in 0 until kids.length()) {
+            val k = Js.str(kids.optJSONObject(i)?.opt("ratingKey"))
+            if (k.isNotEmpty()) routes.handle("/api/media-player/scrobble/$k", "POST", serverQ(top), JSONObject(), setOf("all"))
+        }
+        android.util.Log.i("PhoneNav", "season $season watched (${kids.length()} episodes)")
+        open(context, top.key, top.serverId, replace = true)
+    }
+
+    /** Add to collection: the library's collections (tick on those that hold the title) and Create. */
+    private fun collections(context: Context, top: Entry) {
+        trackActs = emptyList()
+        val t = top.inputs.strings
+        val q = "ratingKey=" + java.net.URLEncoder.encode(top.key, "UTF-8") + (top.serverId?.let { "&serverId=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
+        val targets = NativeItemExtras.routes(context).handle("/api/media-player/collection-targets", "GET", q, JSONObject(), setOf("all"))?.optJSONArray("items") ?: org.json.JSONArray()
+        val rows = org.json.JSONArray(); val acts = ArrayList<String>()
+        fun row(label: String, act: String, icon: String, cur: Boolean = false) { rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", label).put("icon", if (icon.isEmpty()) "" else NativeTitleMenu.icon(icon)).put("current", cur)); acts.add(act) }
+        row(t.t("mediaPlayerPage.back", emptyMap()), "main", "chevron-left")
+        for (i in 0 until targets.length()) { val c = targets.optJSONObject(i) ?: continue; row(c.optString("title"), if (c.optBoolean("hasItem")) "noop" else "coll:" + c.optString("ratingKey"), "", c.optBoolean("hasItem")) }
+        row(t.t("mediaPlayerPage.createCollection", emptyMap()), "collnew", "folder-plus")
+        moreActs = acts
+        NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "menu").put("title", top.inputs.item.optString("title")).put("rows", rows).toString())
+    }
+
+    private fun addToCollection(context: Context, top: Entry, collection: String) = async {
+        NativeItemExtras.routes(context).handle("/api/media-player/collections/$collection/items", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: ""), setOf("all"))
+        android.util.Log.i("PhoneNav", "added ${top.key} to collection $collection")
+    }
+
+    /** Create: asks for a name (Android's text box and keyboard), then makes the collection holding this title. */
+    private fun createCollection(context: Context, top: Entry) {
+        val activity = NativePhoneDetailsPlugin.instance?.activity ?: return
+        val t = top.inputs.strings
+        activity.runOnUiThread {
+            val input = android.widget.EditText(activity)
+            input.setSingleLine(true)
+            input.hint = t.t("mediaPlayerPage.collectionName", emptyMap())
+            input.setTextColor(android.graphics.Color.WHITE)
+            input.setHintTextColor(android.graphics.Color.argb(120, 255, 255, 255))
+            val box = android.widget.FrameLayout(activity)
+            val pad = (24 * activity.resources.displayMetrics.density).toInt()
+            box.setPadding(pad, pad / 2, pad, 0)
+            box.addView(input)
+            val dlg = android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(t.t("mediaPlayerPage.createCollection", emptyMap()))
+                .setView(box)
+                .setPositiveButton(t.t("mediaPlayerPage.createCollection", emptyMap())) { _, _ ->
+                    val name = input.text.toString().trim()
+                    if (name.isNotEmpty()) async {
+                        NativeItemExtras.routes(context).handle("/api/media-player/collections", "POST", "", JSONObject().put("title", name).put("ratingKey", top.key).put("serverId", top.serverId ?: ""), setOf("all"))
+                        android.util.Log.i("PhoneNav", "created collection $name with ${top.key}")
+                    }
+                }
+                .setNegativeButton(t.t("common.cancel", emptyMap()), null)
+                .create()
+            dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF14181F.toInt()))
+            dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            dlg.show()
+            input.requestFocus()
+        }
+    }
+
+    /** Manage: the web's sub-list. Refresh and Analyze run here; the edit / artwork / match / history dialogs are not drawn for touch yet. */
+    private fun manageSheet(context: Context, top: Entry) {
+        trackActs = emptyList()
+        val t = top.inputs.strings
+        val type = top.inputs.item.optString("type")
+        val rows = org.json.JSONArray(); val acts = ArrayList<String>()
+        fun row(label: String, act: String, icon: String) { rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", label).put("icon", NativeTitleMenu.icon(icon))); acts.add(act) }
+        row(t.t("mediaPlayerPage.back", emptyMap()), "main", "chevron-left")
+        row(t.t("mediaPlayerPage.manageEditMetadata", emptyMap()), "manage-edit", "pencil")
+        row(t.t("mediaPlayerPage.manageChangeArtwork", emptyMap()), "manage-artwork", "image")
+        if (type == "movie" || type == "show") row(t.t("mediaPlayerPage.manageFixMatch", emptyMap()), "manage-match", "link-2")
+        row(t.t("mediaPlayerPage.refreshMetadata", emptyMap()), "refresh", "refresh-cw")
+        row(t.t("mediaPlayerPage.manageAnalyze", emptyMap()), "analyze", "activity")
+        row(t.t("mediaPlayerPage.managePlayHistory", emptyMap()), "manage-history", "history")
+        moreActs = acts
+        NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "menu").put("title", top.inputs.item.optString("title")).put("rows", rows).toString())
+    }
+
+    private fun analyze(context: Context, top: Entry) = async {
+        NativeItemExtras.routes(context).handle("/api/media-player/item/" + top.key + "/manage/analyze", "POST", "", JSONObject().put("serverId", top.serverId ?: ""), setOf("all"))
+        android.util.Log.i("PhoneNav", "analyze started for ${top.key}")
     }
 
     private fun applyPick(context: Context, top: Entry, k: String) {

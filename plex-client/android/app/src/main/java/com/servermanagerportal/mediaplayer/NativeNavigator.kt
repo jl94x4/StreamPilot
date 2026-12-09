@@ -520,6 +520,11 @@ object NativeNavigator {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val item = top.extras?.optJSONObject("itemJson") ?: return
+        textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.fileInfo"), fileInfoBlocks(context, item, top.serverId, strings), strings)
+    }
+
+    /** The File Info text blocks (caption, text) for a title: summary, release date, server, then file / size / video / audio / subtitle lines of the chosen version. */
+    fun fileInfoBlocks(context: Context, item: JSONObject, serverId: String?, strings: com.servermanagerportal.mediaplayer.data.Strings): List<Pair<String, String>> {
         val infos = item.optJSONArray("mediaInfo") ?: org.json.JSONArray()
         val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
         val idx = memory.readVersionChoice(item.optString("ratingKey"), item.optString("type"), null, item.optJSONArray("versions")?.length() ?: 0) ?: 0
@@ -575,7 +580,7 @@ object NativeNavigator {
         // which server owns the title (web: playerServerNameFor): the one the item came from, else the only server there is
         val serverName = run {
             val servers = MirroredPlexState(CapacitorPrefs(context)).allServers()
-            val id = item.optString("serverId").takeIf { it != "null" }.orEmpty().ifEmpty { top.serverId.orEmpty() }
+            val id = item.optString("serverId").takeIf { it != "null" }.orEmpty().ifEmpty { serverId.orEmpty() }
             servers.firstOrNull { id.isNotEmpty() && it.id == id }?.name ?: servers.map { it.name }.distinct().singleOrNull().orEmpty()
         }.trim()
         if (serverName.isNotEmpty()) blocks.add(Pair(strings.t("mediaPlayerPage.fileInfoServer"), serverName))
@@ -586,7 +591,7 @@ object NativeNavigator {
                 blocks.add(Pair(ln.optString("l") + if (ln.optBoolean("sel")) " · " + ln.optString("selLabel") else "", ln.optString("v")))
             }
         }
-        textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.fileInfo"), blocks, strings)
+        return blocks
     }
 
     /** Add to collection ›: the library's collections (a tick on the ones that already hold the title); picking one adds it. */
