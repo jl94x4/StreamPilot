@@ -168,4 +168,25 @@ class SettingsSchemaTest {
         val bad = SettingsSchema(device(), s).account(accountInfo(portal = "x", error = "Enter a full address"))
         assertEquals(true, (0 until bad.length()).map { bad.getJSONObject(it) }.any { it.getString("k") == "p" && it.getBoolean("err") })
     }
+
+    private fun keyOf(rows: JSONArray, kind: String, title: String): String =
+        (0 until rows.length()).map { rows.getJSONObject(it) }.first { it.getString("k") == kind && it.optString("t") == title }.getJSONArray("keys").getString(0)
+
+    @Test fun accountPressesDoWhatThePageDoes() {
+        assumeTrue("generated i18n catalog missing", catalog.exists())
+        val s = strings()
+        val schema = SettingsSchema(device(), s)
+        val info = accountInfo(portal = "https://p.example", saved = true)
+        val rows = schema.account(info)
+        assertEquals(false, schema.accountPress(info, keyOf(rows, "toggle", s.t("mediaPlayerPage.homeAutoSignIn")))!!.autoSignIn)
+        assertEquals(listOf("BKFTV"), schema.accountPress(info, keyOf(rows, "toggle", "SubZero"))!!.serverIds)
+        assertEquals(true, schema.accountPress(info, keyOf(rows, "btn", s.t("mediaPlayerPage.settingsPortalUrlClear")))!!.clearPortal)
+        assertEquals("/media-player/watch-together/join", schema.accountPress(info, keyOf(rows, "btn", s.t("mediaPlayerPage.settingsWatchTogetherJoin")))!!.navigate)
+        // the last enabled server cannot be switched off
+        val lone = SettingsSchema.AccountInfo(true, true, listOf(SettingsSchema.Server("a", "A", true), SettingsSchema.Server("b", "B", false)), false, "", false, "", false)
+        val loneRows = schema.account(lone)
+        val e = schema.accountPress(lone, keyOf(loneRows, "toggle", "A"))!!
+        assertNull(e.serverIds); assertNull(e.autoSignIn)
+        assertEquals(listOf("a", "b"), schema.accountPress(lone, keyOf(loneRows, "toggle", "B"))!!.serverIds)
+    }
 }

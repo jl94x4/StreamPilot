@@ -10,6 +10,7 @@ type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     settingsRows: (options: { tab: string; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string; account?: string }) => Promise<{ json: string }>;
     settingsPress: (options: { tab: string; rowKey: string; value?: string; index?: number; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string }) => Promise<{ json: string }>;
+    settingsAccountPress: (options: { rowKey: string; account: string; locale: string }) => Promise<{ json: string }>;
     settingsSave: (options: { state: string }) => Promise<{ json: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     itemWrite: (options: { input: string }) => Promise<{ json: string }>;
@@ -532,6 +533,18 @@ export const loadKotlinSettingsSave = async (state: unknown): Promise<{ ok: bool
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
         const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsSave({ state: JSON.stringify(state) });
+        return answer.json ? JSON.parse(answer.json) : null;
+    } catch {
+        return null;
+    }
+};
+
+/** What a press on an Account row does, worked out by Kotlin (`SettingsSchema.accountPress`); null when the row has no native action. */
+export const loadKotlinAccountPress = async (options: { rowKey: string; account: unknown; locale: string }): Promise<{ autoSignIn?: boolean; serverIds?: string[]; clearPortal: boolean; navigate?: string } | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsAccountPress({ rowKey: options.rowKey, account: JSON.stringify(options.account), locale: options.locale });
         return answer.json ? JSON.parse(answer.json) : null;
     } catch {
         return null;

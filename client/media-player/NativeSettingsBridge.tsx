@@ -9,7 +9,7 @@ import {
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
-import { loadKotlinSettingsPress, loadKotlinSettingsRows, loadKotlinSettingsSave, nativeScreenOn } from '../plex-client/nativePlexClient';
+import { loadKotlinSettingsPress, loadKotlinSettingsRows, loadKotlinSettingsSave, loadKotlinAccountPress, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { readPerfFlags } from './PlayerPerfOverlay';
 import { nativeRectVh, nativeRectVw } from '../shared/ui';
 
@@ -300,6 +300,34 @@ export const NativeSettingsBridge: React.FC = () => {
             });
         };
 
+        // Account shadow: Kotlin says what an Account row press does; 700 ms after the page ran it the outcome is compared (console `SettingsAccountShadow`, `window.__accountShadow`).
+        const accountShadow = (key: string) => {
+            type Acc = { autoSignIn: boolean; servers: Array<{ id: string; enabled: boolean }>; portalUrl: string };
+            type Info = { locale: string; account?: Acc };
+            const read = () => (window as unknown as { __SMP_SETTINGS_SHADOW?: Info }).__SMP_SETTINGS_SHADOW;
+            const before = read();
+            if (!before?.account || key.split('|')[0] !== 'account') return;
+            const account = JSON.parse(JSON.stringify(before.account)) as Acc;
+            const path = window.location.pathname;
+            void loadKotlinAccountPress({ rowKey: key, account, locale: before.locale }).then((effect) => {
+                if (!effect) return;
+                window.setTimeout(() => {
+                    const after = read()?.account;
+                    if (!after) return;
+                    const enabled = (a: Acc) => a.servers.filter((s) => s.enabled).map((s) => s.id).join(',');
+                    const diffs: string[] = [];
+                    if (effect.autoSignIn !== undefined && after.autoSignIn !== effect.autoSignIn) diffs.push(`autoSignIn native=${effect.autoSignIn} page=${after.autoSignIn}`);
+                    if (effect.serverIds && effect.serverIds.join(',') !== enabled(after)) diffs.push(`servers native=${effect.serverIds.join(',')} page=${enabled(after)}`);
+                    if (!effect.serverIds && effect.autoSignIn === undefined && !effect.clearPortal && !effect.navigate && enabled(after) !== enabled(account)) diffs.push('native left servers alone but the page changed them');
+                    if (effect.clearPortal && after.portalUrl !== '') diffs.push(`portal draft native='' page=${after.portalUrl}`);
+                    if (effect.navigate && window.location.pathname !== effect.navigate) diffs.push(`navigate native=${effect.navigate} page=${window.location.pathname} (was ${path})`);
+                    const out = diffs.length ? `DIFF key=${key} ${diffs.join('; ')}` : `same key=${key}`;
+                    (window as unknown as { __accountShadow?: string }).__accountShadow = out;
+                    console.info('SettingsAccountShadow', out);
+                }, 700);
+            });
+        };
+
         // Kotlin runs the presses (smpNativeScreens=settingsPress): a toggle, heart, arrow, reset or picked option is worked out by SettingsSchema.press and handed to the page as its new draft. Rows Kotlin has no action for (and the perf meter rows) fall back to the web click.
         type Applied = { settings: Record<string, unknown>; cwSeasonPoster: boolean; immediate: boolean; sound?: string; perf?: boolean };
         const kotlinPress = async (key: string, pick?: { index: number }): Promise<boolean> => {
@@ -469,6 +497,7 @@ export const NativeSettingsBridge: React.FC = () => {
                 });
                 return;
             }
+            accountShadow(key);
             const webPress = () => {
                 if (kind === 'btn') pressShadow(key);
                 pickKey = kind === 'choice' && nativeScreenOn('settingsPress') ? key : '';

@@ -459,6 +459,36 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         return r.out
     }
 
+    /**
+     * What a press on an Account row does (these write at once, not through the draft). [autoSignIn]: the new device flag; [serverIds]: the enabled
+     * servers to save (`toggleServer`: the last enabled server cannot be switched off, so a press that would do that gives null effects); [clearPortal]:
+     * the portal draft is emptied (not saved until Save); [navigate]: the route to open (Watch Together join). All null when the row has no action.
+     */
+    class AccountEffect(val autoSignIn: Boolean? = null, val serverIds: List<String>? = null, val clearPortal: Boolean = false, val navigate: String? = null)
+
+    fun accountPress(a: AccountInfo, rowKey: String): AccountEffect? {
+        val rows = account(a)
+        for (i in 0 until rows.length()) {
+            val row = rows.getJSONObject(i)
+            val keys = row.optJSONArray("keys") ?: continue
+            if ((0 until keys.length()).none { keys.getString(it) == rowKey }) continue
+            val title = row.optString("t")
+            return when (row.optString("k")) {
+                "toggle" -> when {
+                    a.showAutoSignIn && title == t("homeAutoSignIn") -> AccountEffect(autoSignIn = !a.autoSignIn)
+                    else -> {
+                        val server = a.servers.firstOrNull { it.name == title } ?: return null
+                        val next = a.servers.map { if (it.id == server.id) !it.enabled else it.enabled }
+                        if (next.none { it }) AccountEffect() else AccountEffect(serverIds = a.servers.filterIndexed { n, _ -> next[n] }.map { it.id })
+                    }
+                }
+                "btn" -> if (title == t("settingsPortalUrlClear")) AccountEffect(clearPortal = true) else AccountEffect(navigate = "/media-player/watch-together/join")
+                else -> null
+            }
+        }
+        return null
+    }
+
     /** The Menu & libraries tab on a TV. [libraries] are the account's libraries as the page lists them (the saved order is applied here, to the order list only). */
     fun layout(libraries: List<Library>): JSONArray {
         val r = Rows("layout", acts)

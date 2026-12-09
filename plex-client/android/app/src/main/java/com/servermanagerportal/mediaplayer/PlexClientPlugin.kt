@@ -577,6 +577,34 @@ class PlexClientPlugin : Plugin() {
     }
 
     /**
+     * {rowKey, account, locale} -> {json: "{autoSignIn?, serverIds?, clearPortal, navigate?}"} (empty when the row has no action): what a press on an Account row does
+     * (`SettingsSchema.accountPress`), used to check the native logic against the page's own.
+     */
+    @PluginMethod
+    fun settingsAccountPress(call: PluginCall) {
+        try {
+            val locale = call.getString("locale") ?: "en"
+            val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, locale)
+            val schema = com.servermanagerportal.mediaplayer.data.SettingsSchema(com.servermanagerportal.mediaplayer.data.PlayerSettingsModel.defaults(), strings)
+            val o = org.json.JSONObject(call.getString("account") ?: "{}")
+            val servers = o.optJSONArray("servers") ?: org.json.JSONArray()
+            val info = com.servermanagerportal.mediaplayer.data.SettingsSchema.AccountInfo(
+                o.optBoolean("showAutoSignIn"), o.optBoolean("autoSignIn"),
+                (0 until servers.length()).map { i -> servers.getJSONObject(i).let { x -> com.servermanagerportal.mediaplayer.data.SettingsSchema.Server(x.optString("id"), x.optString("name"), x.optBoolean("enabled")) } },
+                o.optBoolean("showPortal"), o.optString("portalUrl"), o.optBoolean("portalSaved"), o.optString("portalError"), o.optBoolean("joinAvailable"))
+            val e = schema.accountPress(info, call.getString("rowKey") ?: "")
+            if (e == null) { call.resolve(JSObject().put("json", "")); return }
+            val out = org.json.JSONObject().put("clearPortal", e.clearPortal)
+            e.autoSignIn?.let { out.put("autoSignIn", it) }
+            e.serverIds?.let { out.put("serverIds", org.json.JSONArray(it)) }
+            e.navigate?.let { out.put("navigate", it) }
+            call.resolve(JSObject().put("json", out.toString()))
+        } catch (e: Exception) {
+            call.reject("settingsAccountPress failed: ${e.message}")
+        }
+    }
+
+    /**
      * {state} -> {json: "{ok, field?, error?, writes}"}: what Save would write for the page's Settings draft, worked out natively (`SettingsSave`) on an
      * in-memory copy of the stores, so the bridge can compare it with what the page really wrote. `state` carries the draft and saved player settings, the
      * direct store as it is now, the hero draft and saved values, and the two address drafts and saved values. `writes` maps each localStorage key to its new value.
