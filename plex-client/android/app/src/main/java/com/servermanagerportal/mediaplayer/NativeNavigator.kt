@@ -675,7 +675,7 @@ object NativeNavigator {
     private fun deleteConfirm(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
-        val title = top.extras?.optString("title").orEmpty()
+        val title = top.extras?.optJSONObject("itemJson")?.optString("title")?.takeIf { it.isNotEmpty() && it != "null" } ?: top.extras?.optString("title").orEmpty()
         deleteArmed = true
         val json = JSONObject()
             .put("eyebrow", strings.t("mediaPlayerPage.delete"))
@@ -695,7 +695,7 @@ object NativeNavigator {
         if (key != "delete-yes") return
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
-        val title = top.extras?.optString("title").orEmpty()
+        val title = top.extras?.optJSONObject("itemJson")?.optString("title")?.takeIf { it.isNotEmpty() && it != "null" } ?: top.extras?.optString("title").orEmpty()
         Thread {
             try {
                 NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20"), "DELETE", top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "", JSONObject(), setOf("all"))
