@@ -11,7 +11,7 @@ The Android app (phone and TV) runs with **no WebView at all**: no Capacitor, no
 - Existing users keep their sign-in, settings, watch memory and downloads across the update.
 - **Pixel for pixel (owner's rule, 5 Dec):** every native screen, dialog, box (resolution / stream-info chips and the like) and the video player's context menus match the WebView version exactly. A visible difference is a bug in the slice that caused it, not a later follow-up; check by screenshotting both on the same emulator.
 
-## At a glance: done and still to do (5 Dec 2026)
+## At a glance: done and still to do (5 Dec 2026, phone navigator and Delete entries added 9 Dec)
 
 Legend: ✔ done and checked, ◐ partly (or done behind a flag / beta setting), ☐ not started. Details and dates live in the phase tables and the Progress log below; this is the one-page summary.
 
@@ -29,6 +29,8 @@ Most of what is left cannot be finished by writing code alone. **Needs you:** (1
 - ✔ TV: Home rows, billboard, menu chrome, Browse grid, search, Settings, detail rails, screensaver, auth view; shared native page container; Title page geometry (rails, action-row icons as vectors, glass and Play pill geometry as constants, Trailer pill); Person page (TV checked); Insights page (top and lower sections match the web within 1-3 px); Watchlist, Playlists and Playlist (landscape episode cards) from Kotlin behind `smpNativeScreens`; Studio / Collection / Hub grids; Back from a title lands on the opened card on Collection, Studio, Hub (flag on), Playlist and Library Browse; blank-screen race after Back fixed.
 
 ### Partly done (◐)
+- ◐ **Phone title navigator (9 Dec, debug switch or the "Native phone screens" setting):** the phone title page's data, geometry and icons are all built in Kotlin (`PhoneTitleData`, `PhoneTitleGeometry`, `PhoneTitleIcons`, `PhoneTitlePayload`) and `PhoneNavigator` drives it with its own back stack, so no page scrape is needed. Handled natively: open from Home / Library, back and scroll restore, Watch / Start over, Trailer, Watched, Rate (stars sheet), Watchlist, episode swipe paging, season / episode pickers, cast tap (hands over to the web person page), and the More sheet (Watch, Start over, Watchlist, Spoilers, Play next, Play version, collection add / create, Mark (un)watched, Mark season watched, Audio, Subtitles, More details, Refresh, Manage and its four dialogs, File info, Delete). Still open: the season picker and "Go to Show" never run on a multi-season show, Create / Add to collection / Mark season watched / Delete / Manage saves were never pressed (no native undo), poster-mode and music pages, page colour sampling, the Lanterns subtitle language name ("Deutsch" vs "German"), root font size and watched-tick position unchecked against the web, no pixel diff of the pickers, and the navigator's own Home-to-title taps through the real setting were not walked. Details: the "Phone navigator" stage notes in the Progress log.
+- ◐ **Delete (9 Dec):** Kotlin route `PlexWrites.deleteItem` plus confirm panels on TV (seen on TV_Android11, not pressed) and phone (card seen, not pressed).
 - ◐ Migration gate: importer wired behind `NativeUserData.NATIVE_ONLY` (false); real-install upgrade test not done.
 - ◐ TV Title page: display native, handlers and page state web (see `native-page-model-design.md`).
 - ◐ TV Insights: charts, favourites note, detail sheets, lower-card focus rings unchecked.
