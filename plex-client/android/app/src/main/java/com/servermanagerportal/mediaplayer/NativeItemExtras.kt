@@ -133,7 +133,7 @@ object NativeItemExtras {
         val answer = routes.handle("/api/media-player/item/$enc", "GET", q, JSONObject(), groups) ?: return null
         val item = answer.optJSONObject("item") ?: return null
         val type = item.optString("type")
-        if (type != "movie" && type != "show") return null
+        if (type != "movie" && type != "show" && type != "season" && type != "episode") return null
         val more = routes.handle("/api/media-player/item/$enc/more", "GET", q, JSONObject(), groups)
         val prefs = CapacitorPrefs(context)
         val settings = NativeSettings(prefs).player()
@@ -148,12 +148,19 @@ object NativeItemExtras {
             it.optString("type") == "season" && !(Js.number(it.opt("index")) == -1.0 || Regex("""^all\s+episodes$""", RegexOption.IGNORE_CASE).matches(it.optString("title").trim()))
         }.map { row -> JSONObject(row.toString()).also { r -> if (!Js.truthy(r.opt("thumb"))) r.put("thumb", item.opt("thumb")) } } else emptyList()
         val onDeck = answer.optJSONObject("onDeck") ?: more?.optJSONObject("onDeck")
+        // a season lists its episodes; a show with a single season (and "skip single season" on) lists that season's episodes
+        fun episodesOf(a: JSONObject?) = (0 until (a?.optJSONArray("children")?.length() ?: 0)).mapNotNull { a!!.optJSONArray("children")!!.optJSONObject(it) }.filter { it.optString("type") == "episode" }
+        var episodes = if (type == "season") episodesOf(answer) else emptyList()
+        if (type == "show" && settings.optBoolean("skipSingleSeason") && seasons.size == 1 && seasons[0].optString("ratingKey").isNotEmpty()) {
+            val sk = java.net.URLEncoder.encode(seasons[0].optString("ratingKey"), "UTF-8").replace("+", "%20")
+            episodes = episodesOf(routes.handle("/api/media-player/item/$sk", "GET", q, JSONObject(), groups))
+        }
         val long = { o: JSONObject, f: String -> Js.number(o.opt(f)).let { if (it.isNaN()) 0L else it.toLong() } }
         val offer = com.servermanagerportal.mediaplayer.PlayerLauncher.shouldOfferResume(long(item, "viewOffsetMs"), long(item, "durationMs"), Js.truthy(item.opt("watched")))
         val inputs = com.servermanagerportal.mediaplayer.data.PhoneTitleData.Inputs(
-            item, onDeck, more?.optJSONArray("related") ?: JSONArray(), answer.optJSONArray("extras") ?: more?.optJSONArray("extras") ?: JSONArray(), seasons, settings, strings,
+            item, onDeck, more?.optJSONArray("related") ?: JSONArray(), (answer.optJSONArray("extras")?.takeIf { it.length() > 0 } ?: more?.optJSONArray("extras") ?: JSONArray()), seasons, settings, strings,
             ItemChips.Env({ k, v -> strings.t(k, v) }, Strings.match(locale), settings.optString("dateFormat", "long")),
-            device(context, settings.optBoolean("liteBillboard")), state.allServers(), audio, sub, mediaIndex, offer)
+            device(context, settings.optBoolean("liteBillboard")), state.allServers(), audio, sub, mediaIndex, offer, episodes)
         return com.servermanagerportal.mediaplayer.data.PhoneTitleData.derive(inputs)
     }
 

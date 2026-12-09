@@ -29,6 +29,8 @@ object PhoneTitleData {
         val sub: JSONObject?,
         val mediaIndex: Int,
         val offerResume: Boolean,
+        /** The episode rows the page lists: a season's episodes, or the only season's when "skip single season" is on. */
+        val episodes: List<JSONObject> = emptyList(),
     )
 
     private fun JSONObject.str(k: String) = Js.str(opt(k))
@@ -95,6 +97,7 @@ object PhoneTitleData {
         val type = item.str("type")
         val tt: (String, Map<String, Any?>) -> String = { k, v -> t.t(k, v) }
         val releaseRaw = if (item.truthy("originallyAvailableAt")) item.opt("originallyAvailableAt") else null
+        val pageDate = type != "episode" && type != "season"
         val releaseDate = if (releaseRaw != null) ItemChips.date(releaseRaw, i.env) else ""
         val future = releaseRaw != null && ItemChips.isFuture(releaseRaw, i.env)
         val genres = item.optJSONArray("genres")?.let { g -> (0 until g.length()).map { Js.str(g.opt(it)) } }.orEmpty().take(2)
@@ -104,32 +107,39 @@ object PhoneTitleData {
 
         val meta = JSONArray()
         fun m(text: String, box: Boolean) = meta.put(o("t" to text, "box" to box))
-        if (releaseDate.isEmpty() && item.truthy("year")) m(item.str("year"), false)
-        if (item.truthy("durationMs")) dur(Js.number(item.opt("durationMs"))).takeIf { it.isNotEmpty() }?.let { m(it, false) }
-        if (genres.isNotEmpty()) m(genres.joinToString(", "), false)
-        if (type == "show" && totalLeaves > 0) m(tt("common.episodeCount", mapOf("count" to totalLeaves.toLong())), false)
-        if (item.truthy("contentRating")) m(item.str("contentRating"), true)
-        if (resolution.isNotEmpty() && type == "movie") m(resolution, true)
+        if (type != "season") {
+            if (type == "episode" && item.opt("parentIndex") != null && !item.isNull("parentIndex") && item.opt("index") != null && !item.isNull("index"))
+                m("S${Js.str(item.opt("parentIndex"))} \u2022 E${Js.str(item.opt("index"))}", false)
+            if (type == "episode") { if (item.truthy("originallyAvailableAt")) ItemChips.date(item.opt("originallyAvailableAt"), i.env).takeIf { it.isNotEmpty() }?.let { m(it, false) } }
+            else if (releaseDate.isEmpty() && item.truthy("year")) m(item.str("year"), false)
+            if (item.truthy("durationMs")) dur(Js.number(item.opt("durationMs"))).takeIf { it.isNotEmpty() }?.let { m(it, false) }
+            if (type != "episode" && genres.isNotEmpty()) m(genres.joinToString(", "), false)
+            if (type == "show" && totalLeaves > 0) m(tt("common.episodeCount", mapOf("count" to totalLeaves.toLong())), false)
+            if (item.truthy("contentRating")) m(item.str("contentRating"), true)
+            if (resolution.isNotEmpty() && (type == "movie" || type == "episode")) m(resolution, true)
+        }
 
-        val summary = Js.str(item.opt("summary")).ifEmpty { tt("media.noDescription", emptyMap()) }
+        val spoilerHidden = type == "episode" && spoiler(i, item)
+        val hub = if (spoilerHidden) tt("mediaPlayerPage.spoilerSummaryHidden", emptyMap()) else Js.str(item.opt("summary"))
+        val summary = if (hub.isNotEmpty()) hub else if (type == "season") "" else tt("media.noDescription", emptyMap())
         val directors = (list(item.optJSONArray("directorPeople")).map { it.str("name") } + (item.optJSONArray("directors")?.let { d -> (0 until d.length()).map { Js.str(d.opt(it)) } } ?: emptyList())).filter { it.isNotEmpty() }
-        val canPlay = item.truthy("canPlay") || type == "show" || i.onDeck != null
+        val canPlay = item.truthy("canPlay") || type == "show" || type == "season" || i.onDeck != null
 
         // Watch label: Resume while something is half watched; the show / season label carries the next episode
-        val resume = if (type == "show") !(item.truthy("watched") || (totalLeaves > 0 && watchedLeaves >= totalLeaves)) && watchedLeaves > 0 else i.offerResume
-        val target = (if (type == "show") i.onDeck else null) ?: item
+        val resume = if (type == "show" || type == "season") !(item.truthy("watched") || (totalLeaves > 0 && watchedLeaves >= totalLeaves)) && watchedLeaves > 0 else i.offerResume
+        val target = i.onDeck ?: item
         val targetDur = Js.number(target.opt("durationMs")).let { if (it.isNaN()) 0.0 else it }
         val targetOffset = Js.number(target.opt("viewOffsetMs")).let { if (it.isNaN()) 0.0 else it }
         val label = if (resume) tt("mediaPlayerPage.resume", emptyMap()) else tt("mediaPlayerPage.watch", emptyMap())
         val left = if (resume) dur(Math.max(0.0, targetDur - targetOffset)) else ""
-        val code = if (type == "show") episodeCode(i.onDeck ?: target) else ""
+        val code = if (type == "show" || type == "season") episodeCode(target) else ""
         val remaining = tt("mediaPlayerPage.remaining", emptyMap())
         val playLabel = if (left.isNotEmpty()) (if (code.isNotEmpty()) "$label $code • $left $remaining" else "$label • $left $remaining") else (if (code.isNotEmpty()) "$label $code" else label)
         val ring = if (left.isNotEmpty() && targetDur > 0) Math.min(1.0, Math.max(0.0, targetOffset / targetDur)) else 0.0
 
         val sources = i.settings.optJSONObject("ratingSources")
         val pills = JSONArray()
-        list(ItemChips.ratingPills(item.optJSONObject("ratings"), sources)).forEach { p ->
+        if (type != "season") list(ItemChips.ratingPills(item.optJSONObject("ratings"), sources)).forEach { p ->
             val k = p.str("k")
             val fresh = p.optBoolean("f", true)
             pills.put(when (k) {
@@ -146,30 +156,56 @@ object PhoneTitleData {
         fun chip(kind: String, text: String) = chips.put(o("key" to "$kind:$key", "label" to text))
         if (type == "movie" || type == "show") chip("watchlist", tt("mediaPlayerPage.navWatchlist", emptyMap()))
         if (i.extras.length() > 0) chip("trailer", tt("mediaPlayerPage.trailer", emptyMap()))
-        chip("rate", tt("mediaPlayerPage.rate", emptyMap()))
-        chip("watched", tt(if (item.truthy("watched")) "mediaPlayerPage.markUnwatched" else "mediaPlayerPage.markWatched", emptyMap()))
+        if (type == "movie" || type == "show" || type == "episode" || type == "season") {
+            chip("rate", tt("mediaPlayerPage.rate", emptyMap()))
+            chip("watched", tt(if (item.truthy("watched")) "mediaPlayerPage.markUnwatched" else "mediaPlayerPage.markWatched", emptyMap()))
+        }
         chip("more", tt("mediaPlayerPage.actionMore", emptyMap()))
 
         return o(
-            "title" to item.str("title"),
+            "title" to (if (type == "season" || type == "episode") item.str("showTitle").ifEmpty { item.str("title") } else item.str("title")),
             "tagline" to item.str("tagline").takeIf { type == "movie" || type == "show" }.orEmpty(),
-            "date" to if (releaseDate.isNotEmpty()) (if (future) tt("mediaPlayerPage.releasingOn", mapOf("date" to releaseDate)) else releaseDate) else "",
+            "date" to if (pageDate && releaseDate.isNotEmpty()) (if (future) tt("mediaPlayerPage.releasingOn", mapOf("date" to releaseDate)) else releaseDate) else "",
             "meta" to meta, "summary" to summary,
-            "directed" to if ((type == "movie") && directors.isNotEmpty()) tt("mediaPlayerPage.directedBy", emptyMap()) + " " + directors[0] else "",
+            "directed" to if ((type == "movie" || type == "episode") && directors.isNotEmpty()) tt("mediaPlayerPage.directedBy", emptyMap()) + " " + directors[0] else "",
             "playLabel" to playLabel,
             "urls" to o(
                 "backdrop" to (squareArtUrl(item, i.device) ?: ""), "logo" to (ItemImages.logo(item.str("logo")) ?: ""),
-                "posterMode" to (i.settings.optBoolean("phoneOverviewPoster") && (item.truthy("thumb") || item.truthy("parentRatingKey"))),
+                "posterMode" to (i.settings.optBoolean("phoneOverviewPoster") && (if (type == "episode" && item.truthy("grandparentRatingKey")) true else (item.truthy("thumb") || item.truthy("parentRatingKey")))),
             ),
             "dateFuture" to future,
             "play" to if (canPlay) o("label" to playLabel, "disabled" to false, "ring" to ring) else null,
-            "startOver" to resume,
-            "picker" to null,
+            "startOver" to (resume && type != "episode"),
+            "picker" to (if (type == "season" && item.str("title").isNotEmpty()) item.str("title") else if (type == "episode" && item.truthy("parentRatingKey")) item.str("title") else null),
             "pills" to pills, "chips" to chips,
             "info" to streamRows(i),
-            "episodes" to null,
+            "episodes" to episodes(i, tt),
             "rails" to rails(i, tt),
         )
+    }
+
+    private fun spoiler(i: Inputs, ep: JSONObject): Boolean {
+        if (ep.str("type") != "episode" || ep.truthy("watched")) return false
+        val show = ep.str("grandparentRatingKey")
+        val shows = i.settings.optJSONArray("spoilerShows") ?: return false
+        return show.isNotEmpty() && (0 until shows.length()).any { Js.str(shows.opt(it)) == show }
+    }
+
+    private fun episodes(i: Inputs, tt: (String, Map<String, Any?>) -> String): Any? {
+        if (i.episodes.isEmpty()) return null
+        val rows = JSONArray()
+        i.episodes.forEach { row ->
+            val sp = spoiler(i, row)
+            val pr = progress(row)
+            rows.put(o(
+                "img" to (if (row.truthy("thumb")) (ItemImages.person(row.str("thumb")) ?: "") else ""),
+                "badge" to (if (row.opt("index") != null && !row.isNull("index")) "E" + Js.str(row.opt("index")) else ""),
+                "title" to row.str("title"),
+                "date" to (if (row.truthy("originallyAvailableAt")) ItemChips.date(row.opt("originallyAvailableAt"), i.env) else ""),
+                "summary" to (if (row.truthy("summary") && !sp) row.str("summary") else ""),
+                "watched" to row.truthy("watched"), "progress" to (if (pr > 0) pr / 100 else 0.0), "spoiler" to sp))
+        }
+        return o("head" to tt("mediaPlayerPage.episodeCountHeading", mapOf("count" to i.episodes.size)), "rows" to rows)
     }
 
     private fun episodeCode(row: JSONObject): String {
@@ -205,7 +241,7 @@ object PhoneTitleData {
     private fun rails(i: Inputs, tt: (String, Map<String, Any?>) -> String): JSONArray {
         val item = i.item
         val out = JSONArray()
-        if (i.seasons.isNotEmpty()) {
+        if (i.seasons.isNotEmpty() && i.episodes.isEmpty()) {
             out.put(o("kind" to "seasons", "head" to tt("mediaPlayerPage.seasonCountHeading", mapOf("count" to i.seasons.size)), "aside" to "",
                 "items" to JSONArray().also { a -> i.seasons.forEach { r -> a.put(JSONArray().put(r.str("title")).also { x -> if (r.truthy("leafCount")) x.put(tt("common.episodeCount", mapOf("count" to Js.number(r.opt("leafCount")).toLong()))) }) } },
                 "imgs" to JSONArray().also { a -> i.seasons.forEach { r -> a.put(if (r.truthy("thumb")) (ItemImages.person(r.str("thumb")) ?: "") else "") } },
@@ -215,6 +251,11 @@ object PhoneTitleData {
                     a.put(o("img" to (r.truthy("thumb")), "watched" to (r.truthy("watched") || (leaves > 0 && viewed >= leaves)), "progress" to 0))
                 } }))
         }
+        val guestRows = list(item.optJSONArray("guestStars")).take(15)
+        if (guestRows.isNotEmpty()) out.put(o("kind" to "cast", "head" to tt("mediaPlayerPage.guestStars", emptyMap()), "aside" to "",
+            "items" to JSONArray().also { a -> guestRows.forEach { c -> a.put(JSONArray().put(c.str("name")).also { x -> if (c.truthy("role")) x.put(c.str("role")) }) } },
+            "imgs" to JSONArray().also { a -> guestRows.forEach { c -> a.put(if (c.truthy("thumb")) (ItemImages.person(c.str("thumb")) ?: "") else "") } },
+            "state" to JSONArray().also { a -> guestRows.forEach { c -> a.put(o("img" to c.truthy("thumb"), "watched" to false, "progress" to 0)) } }))
         val guests = list(item.optJSONArray("guestStars")).map { it.str("name").lowercase() }.toSet()
         val cast = list(item.optJSONArray("cast")).filter { it.str("name").lowercase() !in guests }.take(15)
         if (cast.isNotEmpty()) {
