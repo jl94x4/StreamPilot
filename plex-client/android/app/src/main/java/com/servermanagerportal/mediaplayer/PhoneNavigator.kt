@@ -119,6 +119,9 @@ object PhoneNavigator {
             }
             id.startsWith("ep:") -> id.substring(3).toIntOrNull()?.let { i -> top.inputs.episodes.getOrNull(i)?.optString("ratingKey")?.takeIf { it.isNotEmpty() }?.let { k -> async { open(context, k, top.serverId) } } }
             id.startsWith("chip:") -> chip(context, top, id.split(":")[1])
+            id == "swipe:next" || id == "swipe:prev" -> async { swipe(context, top, id.endsWith("next")) }
+            id.startsWith("sheet:rate:") -> id.substring(11).toIntOrNull()?.let { stars -> rate(context, top, stars) }
+            id == "sheet:close" -> Unit
             else -> android.util.Log.i("PhoneNav", "tap $id is not handled natively yet")
         }
         return true
@@ -175,7 +178,39 @@ object PhoneNavigator {
                     open(context, top.key, top.serverId, replace = true)
                 } finally { busy = false }
             }
+            "rate" -> {
+                val stars = Math.max(0, Math.min(5, Math.round(Js.number(top.inputs.item.opt("userRating")).let { if (it.isNaN()) 0.0 else it } / 2).toInt()))
+                val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "stars").put("title", top.inputs.item.optString("title")).put("stars", stars).put("clearLabel", strings.t("mediaPlayerPage.clearRating", emptyMap())).toString())
+            }
+            "watchlist" -> async {
+                val routes = NativeItemExtras.routes(context)
+                val wl = routes.handle("/api/media-player/watchlist", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("items")
+                val on = (0 until (wl?.length() ?: 0)).any { Js.str(wl!!.optJSONObject(it)?.opt("ratingKey")) == top.key }
+                routes.handle("/api/media-player/watchlist", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: "").put("remove", on), setOf("all"))
+                android.util.Log.i("PhoneNav", "watchlist ${if (on) "off" else "on"} for ${top.key}")
+            }
             else -> android.util.Log.i("PhoneNav", "chip $kind is not handled natively yet")
         }
+    }
+
+    /** Stars (1-5, 0 clears) go to the rate route as 0-10, like the web page; the page keeps its rating for the next sheet. */
+    private fun rate(context: Context, top: Entry, stars: Int) = async {
+        val server = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+        NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20") + "/rate", "POST", server, JSONObject().put("rating", stars * 2), setOf("all"))
+        top.inputs.item.put("userRating", stars * 2)
+        android.util.Log.i("PhoneNav", "rated ${top.key} $stars")
+    }
+
+    /** An episode page's swipe steps through the season's episodes (the web page's neighbours): left = next, right = previous. */
+    private fun swipe(context: Context, top: Entry, next: Boolean) {
+        val item = top.inputs.item
+        if (item.optString("type") != "episode" || item.optString("parentRatingKey").isEmpty()) return
+        val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+        val kids = NativeItemExtras.routes(context).handle("/api/media-player/item/" + item.optString("parentRatingKey"), "GET", q, JSONObject(), setOf("all"))?.optJSONArray("children") ?: return
+        val eps = (0 until kids.length()).mapNotNull { kids.optJSONObject(it) }.filter { it.optString("type") == "episode" }
+        val at = eps.indexOfFirst { it.optString("ratingKey") == top.key }
+        val target = eps.getOrNull(if (next) at + 1 else at - 1)?.optString("ratingKey")?.takeIf { it.isNotEmpty() && at >= 0 } ?: return
+        open(context, target, top.serverId)
     }
 }

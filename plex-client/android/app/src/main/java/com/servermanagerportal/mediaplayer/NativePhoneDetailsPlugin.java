@@ -79,6 +79,25 @@ public class NativePhoneDetailsPlugin extends Plugin {
         });
     }
 
+    /** Opens a bottom sheet from Kotlin (its result comes to the interceptor as "sheet:..."). */
+    void sheetNative(String spec) {
+        final Activity activity = getActivity();
+        if (activity == null || view == null || view.getVisibility() != View.VISIBLE) return;
+        activity.runOnUiThread(() -> {
+            try {
+                closeSheet();
+                final NativePhoneSheet s = new NativePhoneSheet(activity, new JSONObject(spec), images, id -> {
+                    if (sheet != null) sheet = null;
+                    emit(id);
+                });
+                sheet = s;
+                ViewGroup parent = (ViewGroup) view.getParent();
+                parent.addView(s, new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                s.open();
+            } catch (Throwable ignored) { }
+        });
+    }
+
     /** The page's scroll position now (blocks the caller until the UI thread answers). */
     int scrollNow() {
         final Activity activity = getActivity();
