@@ -10,6 +10,7 @@ type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     settingsRows: (options: { tab: string; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string; account?: string }) => Promise<{ json: string }>;
     settingsPress: (options: { tab: string; rowKey: string; value?: string; index?: number; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string }) => Promise<{ json: string }>;
+    textPrompt: (options: { title: string; value: string; hint?: string; ok?: string; cancel?: string }) => Promise<{ text: string; cancelled: boolean }>;
     settingsAccountPress: (options: { rowKey: string; account: string; locale: string }) => Promise<{ json: string }>;
     settingsSave: (options: { state: string }) => Promise<{ json: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
@@ -546,6 +547,18 @@ export const loadKotlinAccountPress = async (options: { rowKey: string; account:
         if (!Capacitor.isNativePlatform()) return null;
         const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsAccountPress({ rowKey: options.rowKey, account: JSON.stringify(options.account), locale: options.locale });
         return answer.json ? JSON.parse(answer.json) : null;
+    } catch {
+        return null;
+    }
+};
+
+/** Android's own text box and keyboard; null when the person cancels or the plugin is missing. */
+export const nativeTextPrompt = async (options: { title: string; value: string; hint?: string; ok?: string; cancel?: string }): Promise<string | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').textPrompt(options);
+        return answer.cancelled ? null : answer.text;
     } catch {
         return null;
     }

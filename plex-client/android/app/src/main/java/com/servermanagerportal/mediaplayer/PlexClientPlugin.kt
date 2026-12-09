@@ -577,6 +577,52 @@ class PlexClientPlugin : Plugin() {
     }
 
     /**
+     * {title, value, hint?} -> {text} (empty `text` and `cancelled: true` when dismissed): Android's own text box and keyboard for a Settings input row
+     * (weather city, portal address, relay address), so the typing happens natively instead of in the hidden web input.
+     */
+    @PluginMethod
+    fun textPrompt(call: PluginCall) {
+        val act = activity
+        if (act == null) { call.reject("no activity"); return }
+        val title = call.getString("title") ?: ""
+        val value = call.getString("value") ?: ""
+        val hint = call.getString("hint") ?: ""
+        val cancel = call.getString("cancel") ?: "Cancel"
+        val ok = call.getString("ok") ?: "OK"
+        act.runOnUiThread {
+            val input = android.widget.EditText(act)
+            input.setSingleLine(true)
+            input.setText(value)
+            input.setSelection(value.length)
+            input.hint = hint
+            input.setTextColor(android.graphics.Color.WHITE)
+            input.setHintTextColor(android.graphics.Color.argb(120, 255, 255, 255))
+            input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            val box = android.widget.FrameLayout(act)
+            val pad = (24 * act.resources.displayMetrics.density).toInt()
+            box.setPadding(pad, pad / 2, pad, 0)
+            box.addView(input)
+            var answered = false
+            fun done(cancelled: Boolean) {
+                if (answered) return
+                answered = true
+                call.resolve(JSObject().put("text", if (cancelled) "" else input.text.toString()).put("cancelled", cancelled))
+            }
+            val dlg = android.app.AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title).setView(box)
+                .setPositiveButton(ok) { _, _ -> done(false) }
+                .setNegativeButton(cancel) { _, _ -> done(true) }
+                .setOnCancelListener { done(true) }
+                .create()
+            input.setOnEditorActionListener { _, _, _ -> done(false); dlg.dismiss(); true }
+            dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF14181F.toInt()))
+            dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            dlg.show()
+            input.requestFocus()
+        }
+    }
+
+    /**
      * {rowKey, account, locale} -> {json: "{autoSignIn?, serverIds?, clearPortal, navigate?}"} (empty when the row has no action): what a press on an Account row does
      * (`SettingsSchema.accountPress`), used to check the native logic against the page's own.
      */
