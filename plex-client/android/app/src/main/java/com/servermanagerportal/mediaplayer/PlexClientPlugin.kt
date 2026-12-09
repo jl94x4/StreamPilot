@@ -576,6 +576,41 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /**
+     * {state} -> {json: "{ok, field?, error?, writes}"}: what Save would write for the page's Settings draft, worked out natively (`SettingsSave`) on an
+     * in-memory copy of the stores, so the bridge can compare it with what the page really wrote. `state` carries the draft and saved player settings, the
+     * direct store as it is now, the hero draft and saved values, and the two address drafts and saved values. `writes` maps each localStorage key to its new value.
+     */
+    @PluginMethod
+    fun settingsSave(call: PluginCall) {
+        try {
+            val st = org.json.JSONObject(call.getString("state") ?: "{}")
+            val mem = object : com.servermanagerportal.mediaplayer.data.KeyValueWriter {
+                val map = linkedMapOf<String, String>()
+                override fun get(key: String) = map[key]
+                override fun put(key: String, value: String) { map[key] = value }
+                override fun remove(key: String) { map.remove(key) }
+            }
+            val direct = st.optString("direct")
+            if (direct.isNotEmpty()) mem.put(com.servermanagerportal.mediaplayer.data.NativeSettings.DIRECT_KEY, direct)
+            val before = LinkedHashMap(mem.map)
+            val hero = st.optJSONObject("hero") ?: org.json.JSONObject()
+            val d = com.servermanagerportal.mediaplayer.data.SettingsDraft(
+                st.optJSONObject("saved") ?: org.json.JSONObject(), hero.optBoolean("savedCw"), hero.optString("savedMode", "trending_week"), hero.optBoolean("savedSeasonal"),
+                st.optString("portalSaved"), st.optString("relaySaved"))
+            d.apply(com.servermanagerportal.mediaplayer.data.SettingsSchema.Patch(st.optJSONObject("draft") ?: org.json.JSONObject(), hero.optBoolean("cw"), null))
+            d.setHeroMode(hero.optString("mode", "trending_week")); d.setHeroSeasonalOnly(hero.optBoolean("seasonal"))
+            d.portalUrl = st.optString("portal"); d.wtRelayUrl = st.optString("relay")
+            val r = com.servermanagerportal.mediaplayer.data.SettingsSave(mem, "").save(d)
+            val writes = org.json.JSONObject()
+            mem.map.forEach { (k, v) -> if (before[k] != v) writes.put(k, v) }
+            before.keys.filter { it !in mem.map }.forEach { writes.put(it, org.json.JSONObject.NULL) }
+            call.resolve(JSObject().put("json", org.json.JSONObject().put("ok", r.ok).put("field", r.field).put("error", r.error).put("writes", writes).toString()))
+        } catch (e: Exception) {
+            call.reject("settingsSave failed: ${e.message}")
+        }
+    }
+
     /** {menuOpen?: bool, title?: string, state?: 'loading' | 'empty' | 'failed', message?: string, retry?: string} -> {json: "{count, cards, layout, vw}"}: the native Watchlist screen's cards and layout, from Plex and the native settings only. */
     @PluginMethod
     fun watchlistCards(call: PluginCall) {

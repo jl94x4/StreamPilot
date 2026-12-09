@@ -815,6 +815,14 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
             settings,
             locale,
             cwSeasonPoster,
+            save: {
+                hero: {
+                    mode: heroMode, seasonal: heroSeasonalOnly, cw: cwSeasonPoster,
+                    savedMode: heroBaseline?.mode ?? heroMode, savedSeasonal: heroBaseline?.seasonalInWindowOnly ?? heroSeasonalOnly, savedCw: heroBaseline?.continueWatchingSeasonPoster ?? cwSeasonPoster,
+                },
+                portal: showPortalUrlField ? portalUrlDraft : portalUrlBaseline, portalSaved: portalUrlBaseline,
+                relay: showWtRelayField ? wtRelayDraft : wtRelayBaseline, relaySaved: wtRelayBaseline,
+            },
             libraries: libraries.map((library) => ({ key: library.key, title: library.title, type: library.type, serverId: library.serverId || '', serverName: library.serverName || '' })),
             account: {
                 showAutoSignIn: showHomeAutoSignIn,

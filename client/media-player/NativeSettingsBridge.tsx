@@ -9,7 +9,7 @@ import {
     onNativeHomeEvent,
 } from '../plex-client/nativeHome';
 import { mirrorNativeCardFocus } from '../plex-client/useTvRemote';
-import { loadKotlinSettingsPress, loadKotlinSettingsRows, nativeScreenOn } from '../plex-client/nativePlexClient';
+import { loadKotlinSettingsPress, loadKotlinSettingsRows, loadKotlinSettingsSave, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { readPerfFlags } from './PlayerPerfOverlay';
 import { nativeRectVh, nativeRectVw } from '../shared/ui';
 
@@ -268,6 +268,38 @@ export const NativeSettingsBridge: React.FC = () => {
             });
         };
 
+        // Save shadow: Kotlin works out what Save writes from the page's draft; 1.5 s after the page's own Save the stores are compared (console `SettingsSaveShadow`, `window.__saveShadow`).
+        const saveShadow = () => {
+            type Info = { settings: Record<string, unknown>; save?: { hero: Record<string, unknown>; portal: string; portalSaved: string; relay: string; relaySaved: string } };
+            const info = (window as unknown as { __SMP_SETTINGS_SHADOW?: Info }).__SMP_SETTINGS_SHADOW;
+            if (!info?.save) return;
+            const KEYS = ['portal-media-player-settings', 'plexClient.directSettings', 'plexClient.homeHeroConfig', 'plexClient.portalBaseUrl', 'plexClient.wtRelayUrl'];
+            const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+            const beforeStore = Object.fromEntries(KEYS.map((k) => [k, get(k)]));
+            const state = JSON.parse(JSON.stringify({ draft: info.settings, saved: JSON.parse(beforeStore['portal-media-player-settings'] || '{}'), direct: beforeStore['plexClient.directSettings'] || '', ...info.save }));
+            void loadKotlinSettingsSave(state).then((mine) => {
+                if (!mine) return;
+                window.setTimeout(() => {
+                    const canon = (raw: string | null | undefined) => { if (raw == null) return 'null'; try { const v = JSON.parse(raw); return JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1))) : x)); } catch { return String(raw); } };
+                    const diffs: string[] = [];
+                    if (!mine.ok) {
+                        const err = mine.field === 'portal' ? 'portal' : 'relay';
+                        const unchanged = KEYS.every((k) => get(k) === beforeStore[k]);
+                        if (!unchanged) diffs.push(`kotlin refused (${err}: ${mine.error}) but the page wrote`);
+                    } else {
+                        KEYS.forEach((k) => {
+                            const want = k in mine.writes ? mine.writes[k] : beforeStore[k];
+                            // Only keys Kotlin writes or the page changed matter; the page's direct store is overlaid, so compare Kotlin's keys inside it.
+                            if (canon(want) !== canon(get(k))) diffs.push(`${k}: native=${canon(want).slice(0, 120)} page=${canon(get(k)).slice(0, 120)}`);
+                        });
+                    }
+                    const out = diffs.length ? `DIFF ${diffs.join('; ')}` : 'same';
+                    (window as unknown as { __saveShadow?: string }).__saveShadow = out;
+                    console.info('SettingsSaveShadow', out);
+                }, 1500);
+            });
+        };
+
         // Kotlin runs the presses (smpNativeScreens=settingsPress): a toggle, heart, arrow, reset or picked option is worked out by SettingsSchema.press and handed to the page as its new draft. Rows Kotlin has no action for (and the perf meter rows) fall back to the web click.
         type Applied = { settings: Record<string, unknown>; cwSeasonPoster: boolean; immediate: boolean; sound?: string; perf?: boolean };
         const kotlinPress = async (key: string, pick?: { index: number }): Promise<boolean> => {
@@ -455,6 +487,7 @@ export const NativeSettingsBridge: React.FC = () => {
                 else webPress();
                 return;
             }
+            if (key === 'save') saveShadow();
             // Toggles, hearts, reorder arrows, Save / Discard: native keeps the remote.
             if (kind === 'toggle' || kind === 'heart' || kind === 'reorder') {
                 if (nativeScreenOn('settingsPress')) {

@@ -10,6 +10,7 @@ type CapPlexClient = {
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
     settingsRows: (options: { tab: string; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string; account?: string }) => Promise<{ json: string }>;
     settingsPress: (options: { tab: string; rowKey: string; value?: string; index?: number; settings: string; libraries: string; cwSeasonPoster?: boolean; perf?: string; locale?: string }) => Promise<{ json: string }>;
+    settingsSave: (options: { state: string }) => Promise<{ json: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     itemWrite: (options: { input: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string; extras?: string }) => Promise<{ json: string }>;
@@ -519,6 +520,18 @@ export const loadKotlinSettingsPress = async (options: { tab: string; rowKey: st
             perf: JSON.stringify(options.perf),
             locale: options.locale,
         });
+        return answer.json ? JSON.parse(answer.json) : null;
+    } catch {
+        return null;
+    }
+};
+
+/** What Save would write for the page's Settings draft, worked out by Kotlin (`SettingsSave`); null when it cannot say. */
+export const loadKotlinSettingsSave = async (state: unknown): Promise<{ ok: boolean; field: string; error: string; writes: Record<string, string | null> } | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsSave({ state: JSON.stringify(state) });
         return answer.json ? JSON.parse(answer.json) : null;
     } catch {
         return null;
