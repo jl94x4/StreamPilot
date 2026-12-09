@@ -172,6 +172,16 @@ class PlexWrites(
         return ok
     }
 
+    /** Deletes a title from the Plex library (the web's `DELETE /item/:key`): Plex removes the metadata and, when the server allows it, the files. */
+    fun deleteItem(rawKey: String, serverId: String?): JSONObject {
+        val key = digits(URLDecoder.decode(rawKey.replace("+", "%2B"), "UTF-8").replace(Regex("^\\d+::"), ""))
+        if (key.isEmpty()) throw PlexHttpException(0, "Invalid title.")
+        val server = items.resolveServer(serverId, key) ?: noServer()
+        sender.send("DELETE", tokenUrl(server, "/library/metadata/${enc(key)}"), headers(server), 20000)
+        clearCaches()
+        return ok
+    }
+
     // ---- collections ----
 
     private fun collectionItemUri(server: PlexServer, ratingKey: String) =

@@ -182,6 +182,7 @@ class PlexRoutes(
             }
             if (on("item") && m == "POST" && tail == listOf("subtitles", "download")) return sub.downloadSubtitle(k, bodyServer, Js.str(body.opt("key")))
             if (on("writes") && m == "POST" && tail == listOf("rate")) return writes.rate(seg[1], body, bodyServer)
+            if (on("writes") && m == "DELETE" && tail.isEmpty()) return writes.deleteItem(seg[1], bodyServer)
             if (on("writes") && (m == "POST" || m == "PUT") && tail == listOf("refresh")) return writes.refreshItem(seg[1], bodyServer)
             if (on("manage") && tail.size == 2 && tail[0] == "manage" && Regex("^[a-z]+$").matches(tail[1])) return manage.manage(seg[1], tail[1], m, q, body)
             return null

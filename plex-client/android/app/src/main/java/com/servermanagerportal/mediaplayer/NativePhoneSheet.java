@@ -594,6 +594,8 @@ final class NativePhoneSheet extends FrameLayout {
         bg.setCornerRadius(dp(12));
         if (primary) {
             bg.setColor(NativePhoneTheme.accent);
+            // a light accent (white on some pages) needs dark text
+            if (android.graphics.Color.luminance(NativePhoneTheme.accent) > 0.6f) t.setTextColor(0xFF111111);
         } else {
             bg.setColor(0x1AFFFFFF);
             bg.setStroke(Math.max(1, dp(1)), 0x26FFFFFF);

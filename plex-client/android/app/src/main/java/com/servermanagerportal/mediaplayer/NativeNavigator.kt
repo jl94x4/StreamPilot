@@ -365,6 +365,7 @@ object NativeNavigator {
             act == "manage" -> manageMenu(context)
             act.startsWith("manage-") -> openManage(context, act.removePrefix("manage-"))
             act == "analyze" -> analyze(context)
+            act == "delete" -> deleteConfirm(context)
             act == "details" -> details(context)
             act == "file-info" -> fileInfo(context)
             act == "season-watched" -> seasonWatched(context)
@@ -668,6 +669,43 @@ object NativeNavigator {
         }.start()
     }
 
+    @Volatile private var deleteArmed = false
+
+    /** Delete: a full-screen question (the web's confirm: "Delete "Title" from the Plex library? This cannot be undone."), then Plex removes the title and the page closes. */
+    private fun deleteConfirm(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val title = top.extras?.optString("title").orEmpty()
+        deleteArmed = true
+        val json = JSONObject()
+            .put("eyebrow", strings.t("mediaPlayerPage.delete"))
+            .put("focus", "close")
+            .put("title", title)
+            .put("body", JSONObject().put("t", "msg").put("text", strings.t("mediaPlayerPage.deleteConfirm", mapOf("title" to title))))
+            .put("bar", JSONObject().put("buttons", org.json.JSONArray()
+                .put(JSONObject().put("l", strings.t("common.cancel")).put("k", "close"))
+                .put(JSONObject().put("l", strings.t("common.delete")).put("k", "delete-yes").put("p", true))))
+        NativeHomePlugin.instance?.showManageJson(json.toString())
+    }
+
+    private fun deleteKey(context: Context, key: String) {
+        deleteArmed = false
+        NativeHomePlugin.instance?.showManageJson(null)
+        menuClosedAt = System.currentTimeMillis()
+        if (key != "delete-yes") return
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val title = top.extras?.optString("title").orEmpty()
+        Thread {
+            try {
+                NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20"), "DELETE", top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "", JSONObject(), setOf("all"))
+                android.util.Log.i("NativeNav", "deleted ${top.key}")
+                AppToast.show(NativeHomePlugin.instance?.activity, strings.t("mediaPlayerPage.deletedTitle", mapOf("title" to title)), false)
+                NativeHomePlugin.instance?.activity?.runOnUiThread { back() }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "delete failed: ${e.message}"); AppToast.show(NativeHomePlugin.instance?.activity, strings.t("mediaPlayerPage.actionError"), true) }
+        }.start()
+    }
+
     private fun analyze(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         Thread {
@@ -840,10 +878,10 @@ object NativeNavigator {
             "activity" -> return false
             "menuPick" -> { menuPick(context, rowId.toIntOrNull() ?: -1, key); return true }
             "menuBack" -> { closeMenu(); return true }
-            "manageKey" -> { if (failRetry != null) failKey(key) else manage?.onKey(key); return true }
+            "manageKey" -> { if (deleteArmed) deleteKey(context, key) else if (failRetry != null) failKey(key) else manage?.onKey(key); return true }
             "infoClose" -> { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null); return true }
             "dialogPick" -> { pickerPick(context, key); return true }
-            "back" -> if (failRetry != null) failKey("close") else if (manageOpen) manage?.onKey("close") else if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
+            "back" -> if (deleteArmed) deleteKey(context, "close") else if (failRetry != null) failKey("close") else if (manageOpen) manage?.onKey("close") else if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
             "railOpen" -> {
                 val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }

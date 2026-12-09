@@ -98,6 +98,7 @@ object PhoneNavigator {
     /** Hardware / gesture Back: one page down, or off the screen at the last one. True when it was handled here. */
     fun handleBack(): Boolean {
         if (!active) return false
+        manage?.let { it.onKey("close"); return true }
         back()
         return true
     }
@@ -139,6 +140,7 @@ object PhoneNavigator {
                 if (k.isNotEmpty()) open(context, k, top.serverId)
             }
             id.startsWith("sheet:rate:") -> id.substring(11).toIntOrNull()?.let { stars -> rate(context, top, stars) }
+            id == "sheet:confirm:yes" -> async { deleteNow(context, top) }
             id == "sheet:close" -> Unit
             else -> android.util.Log.i("PhoneNav", "tap $id is not handled natively yet")
         }
@@ -324,6 +326,8 @@ object PhoneNavigator {
             act == "collection" -> collections(context, top)
             act == "manage" -> manageSheet(context, top)
             act == "analyze" -> analyze(context, top)
+            act == "delete" -> deleteSheet(top)
+            act.startsWith("manage-") -> manageDialog(context, top, act.removePrefix("manage-"))
             act.startsWith("coll:") -> addToCollection(context, top, act.removePrefix("coll:"))
             act == "collnew" -> createCollection(context, top)
             act == "main" -> more(context, top)
@@ -521,5 +525,43 @@ object PhoneNavigator {
         memory.writeAvChoiceFromTracks(show, top.key, audio, sub, aT, sT)
         android.util.Log.i("PhoneNav", "tracks for ${top.key}: audio=$audio sub=$sub")
         open(context, top.key, top.serverId, replace = true)
+    }
+
+    /** Delete: the web's question in the confirm card (Cancel / Delete). */
+    private fun deleteSheet(top: Entry) {
+        val t = top.inputs.strings
+        val title = top.inputs.item.optString("title")
+        NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "confirm").put("title", t.t("mediaPlayerPage.delete", emptyMap())).put("body", t.t("mediaPlayerPage.deleteConfirm", mapOf("title" to title)))
+            .put("cancelLabel", t.t("common.cancel", emptyMap())).put("confirmLabel", t.t("common.delete", emptyMap())).toString())
+    }
+
+    private fun deleteNow(context: Context, top: Entry) {
+        val t = top.inputs.strings
+        val title = top.inputs.item.optString("title")
+        try {
+            NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20"), "DELETE", serverQ(top), JSONObject(), setOf("all"))
+            android.util.Log.i("PhoneNav", "deleted ${top.key}")
+            AppToast.show(NativePhoneDetailsPlugin.instance?.activity, t.t("mediaPlayerPage.deletedTitle", mapOf("title" to title)), false)
+            NativePhoneDetailsPlugin.instance?.activity?.runOnUiThread { back() }
+        } catch (e: Exception) {
+            android.util.Log.w("PhoneNav", "delete failed: ${e.message}")
+            AppToast.show(NativePhoneDetailsPlugin.instance?.activity, t.t("mediaPlayerPage.actionError", emptyMap()), true)
+        }
+    }
+
+    /** Edit metadata / Change artwork / Fix match / Play history: the same Manage dialogs the TV page uses; a change rebuilds this page when they close. */
+    @Volatile private var manage: NativeManage? = null
+
+    private fun manageDialog(context: Context, top: Entry, view: String) {
+        val item = top.inputs.item
+        val m = NativeManage(context, view, top.key, top.serverId, item, item.optString("title"), "") { changed ->
+            manage = null
+            NativeHomePlugin.interceptor = null
+            if (changed) async { Thread.sleep(if (view == "match") 2500 else 300); open(context, top.key, top.serverId, replace = true) }
+        }
+        manage = m
+        // the dialog is the TV one: its taps come back as "manageKey" on the home plugin
+        NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, _, key -> if (event == "manageKey") { manage?.onKey(key); true } else false }
+        m.open()
     }
 }
