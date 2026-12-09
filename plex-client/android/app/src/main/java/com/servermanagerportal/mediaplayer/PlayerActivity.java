@@ -7688,6 +7688,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void finishForPlayPrevious() {
         if (previousRatingKey == null || previousRatingKey.isEmpty()) return;
+        if (musicMode && swapMusicNatively(previousRatingKey)) return;
         finishWithResult(false, false, true);
     }
 
@@ -8005,8 +8006,64 @@ public class PlayerActivity extends AppCompatActivity {
         Log.i(TAG, "Gapless: moved on to " + ratingKey);
     }
 
+    private boolean musicSwapBusy = false;
+    /** The queue of the song picked last while this player was already running (it replaces the launch's own). */
+    private String liveQueueJson = null;
+
+    boolean isNativeMusicSession() {
+        return musicMode && !finishing && getIntent() != null && getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false);
+    }
+
+    /** A song was picked in the app while this one plays: swap to it (with its queue) instead of opening a second player. */
+    void swapToSong(String key, String queueJson) {
+        liveQueueJson = queueJson;
+        swapMusicNatively(key);
+    }
+
+    /** Native launch of a song: no page to swap the track, so the next / previous one is built here and put into the running player. */
+    private boolean swapMusicNatively(final String key) {
+        if (key == null || key.isEmpty() || getIntent() == null || !getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false)) return false;
+        if (musicSwapBusy) return true;
+        musicSwapBusy = true;
+        final String queueJson = liveQueueJson != null ? liveQueueJson : getIntent().getStringExtra(EXTRA_QUEUE);
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            Intent built = null;
+            try {
+                java.util.List<String> queue = null;
+                if (queueJson != null) {
+                    org.json.JSONArray a = new org.json.JSONArray(queueJson);
+                    queue = new java.util.ArrayList<>();
+                    for (int i = 0; i < a.length(); i++) queue.add(a.getString(i));
+                }
+                built = PlayerLauncher.intent(app, key, null, 0L, null, false, false, queue, null);
+            } catch (Throwable t) { Log.w(TAG, "Music swap failed", t); }
+            final Intent result = built;
+            mainHandler.post(() -> {
+                musicSwapBusy = false;
+                if (finishing || player == null) return;
+                if (result == null) { finishWithResult(true, false); return; }
+                String sessionJson = result.getStringExtra(EXTRA_SESSION_JSON);
+                boolean isSong = true;
+                try { isSong = sessionJson != null && new JSONObject(sessionJson).optBoolean("music", false); } catch (Throwable ignored) { }
+                if (!isSong) {
+                    // A film picked while a song plays: stop the song and play it in its own player.
+                    PlayerBridge.get().setPlayerForeground(true);
+                    result.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(result);
+                    finishWithResult(false, false);
+                    return;
+                }
+                applyUpdateSrc(result.getStringExtra(EXTRA_URL), result.getStringExtra(EXTRA_HEADERS_JSON), 0L);
+                if (sessionJson != null && !sessionJson.isEmpty()) applySessionJson(sessionJson);
+            });
+        }, "music-swap").start();
+        return true;
+    }
+
     private void requestPlayNextWithoutFinish() {
         if (nextRatingKey == null || nextRatingKey.isEmpty()) return;
+        if (swapMusicNatively(nextRatingKey)) return;
         JSObject data = new JSObject();
         data.put("ratingKey", nextRatingKey);
         PlayerBridge.get().emit("playNext", data);

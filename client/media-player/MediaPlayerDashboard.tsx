@@ -1108,7 +1108,7 @@ export const MediaPlayerDashboard: React.FC = () => {
             && !opts.watchTogether
             && !opts.offlineLocal
             && item.ratingKey
-            && (item.type === 'movie' || item.type === 'episode' || item.type === 'trailer' || item.type === 'clip')
+            && (item.type === 'movie' || item.type === 'episode' || item.type === 'trailer' || item.type === 'clip' || item.type === 'track')
         ) {
             const savedIndex = readVersionChoice(item);
             const count = item.versions?.length || 0;

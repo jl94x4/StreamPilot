@@ -866,6 +866,13 @@ class PlexClientPlugin : Plugin() {
         val offset = (call.data.opt("offsetMs") as? Number)?.toLong()
         val queue = call.getArray("queue")?.toList<Any?>()?.map { it.toString() }?.filter { it.isNotEmpty() }
         android.util.Log.d("PlayTitle", "key=$key queue=${queue?.size ?: 0} mediaIndex=${call.getInt("mediaIndex")} offset=$offset")
+        // A song while a native song is already playing (even minimised): swap to it inside that player.
+        val running = PlayerBridge.get().activity()
+        if (running != null && running.isNativeMusicSession) {
+            running.runOnUiThread { running.swapToSong(key, queue?.let { org.json.JSONArray(it).toString() }) }
+            call.resolve(JSObject().put("started", true))
+            return
+        }
         Thread {
             try {
                 // No chooser: the page asks the version and resume questions with its own sheets and sends the answers.
