@@ -143,11 +143,21 @@ export const loadKotlinRoute = async (
 };
 
 /**
- * localStorage `smpNativeScreens` (comma-separated, e.g. 'watchlist'): the screens whose native TV grid is fed by Kotlin
- * (cards and layout built natively) instead of being measured and built from the web page. Experimental, off by default.
+ * The TV screens drawn by Kotlin (cards, layout and page built natively) instead of being measured and built from the web page.
+ * On by default (9 Dec). localStorage `smpNativeScreens` overrides: a comma list picks screens (it may add `pagewrites`, the
+ * page-model write reducer, still experimental), `off` / `none` returns every screen to the web page.
  */
+const DEFAULT_NATIVE_SCREENS = ['collection', 'hub', 'insights', 'item', 'library', 'person', 'playlists', 'studio', 'watchlist', 'watchtogether'];
 export const nativeScreenOn = (name: string): boolean => {
-    try { return (localStorage.getItem('smpNativeScreens') || '').split(',').map((part) => part.trim()).includes(name); } catch { return false; }
+    try {
+        const raw = localStorage.getItem('smpNativeScreens');
+        if (raw === null) return DEFAULT_NATIVE_SCREENS.includes(name);
+        const parts = raw.split(',').map((part) => part.trim()).filter(Boolean);
+        if (parts.includes('off') || parts.includes('none')) return false;
+        return parts.includes(name);
+    } catch {
+        return false;
+    }
 };
 
 /** The screen heading at the grid's left edge (it moves with the menu); a small line above it (Collection / Studio) moves with it, half a unit to the left. */
