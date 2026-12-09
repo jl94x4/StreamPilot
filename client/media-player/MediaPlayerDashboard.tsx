@@ -14,7 +14,7 @@ import { MediaPlayerPlaylists } from './MediaPlayerPlaylists';
 import { MediaPlayerInsights } from './MediaPlayerInsights';
 import { getMediaDownloadLocalUrl, isMediaDownloadsSupported } from '../plex-client/mediaDownloads';
 import { isPhoneUi } from '../plex-client/config';
-import { launchLiveNatively, launchTitleNatively, nativeLaunchEnabled, nativeOwpEnabled } from '../plex-client/nativePlexClient';
+import { launchLiveNatively, launchTitleNatively, nativeLaunchEnabled, nativeNavOpenFrom, nativeOwpEnabled } from '../plex-client/nativePlexClient';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
 import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
 import { MediaPlayerPlaylist } from './MediaPlayerPlaylist';
@@ -811,18 +811,41 @@ export const MediaPlayerDashboard: React.FC = () => {
             navigate(`${PLAYER_APP_BASE}/playlist/${encodeURIComponent(item.ratingKey)}`, opts);
             return;
         }
-        seedPlayerItemNav(item);
-        const serverQs = item.serverId ? `?server=${encodeURIComponent(item.serverId)}` : '';
-        const itemPath = `${PLAYER_APP_BASE}/item/${encodeURIComponent(item.ratingKey)}`;
-        // Destination path — so episode hubs can focus this card when the rail paints.
-        if (item.type === 'episode' || item.type === 'season') {
-            rememberTvFocusKey(item.ratingKey, itemPath);
-        } else {
-            // A fresh visit opens on Play / Resume, not wherever focus was left last time.
-            forgetTvFocusFor(itemPath);
+        const openOnPage = () => {
+            seedPlayerItemNav(item);
+            const serverQs = item.serverId ? `?server=${encodeURIComponent(item.serverId)}` : '';
+            const itemPath = `${PLAYER_APP_BASE}/item/${encodeURIComponent(item.ratingKey)}`;
+            // Destination path — so episode hubs can focus this card when the rail paints.
+            if (item.type === 'episode' || item.type === 'season') {
+                rememberTvFocusKey(item.ratingKey, itemPath);
+            } else {
+                // A fresh visit opens on Play / Resume, not wherever focus was left last time.
+                forgetTvFocusFor(itemPath);
+            }
+            navigate(`${itemPath}${serverQs}`, opts);
+        };
+        // Android TV: any other screen that opens a title (hero, history, collections, hubs, playlists...) shows it in the native navigator;
+        // the page stays where it is underneath (hidden) and its last Back hands the remote back to the card (`web~<key>`).
+        if (isAndroidTvUi() && isNativeHomeSupported() && !rawOpts?.replace && /^\d+$/.test(String(item.ratingKey))
+            && ['movie', 'show', 'season', 'episode'].includes(String(item.type || ''))) {
+            void nativeNavOpenFrom(String(item.ratingKey), `web~${item.ratingKey}`, item.serverId || undefined).then((shown) => { if (!shown) openOnPage(); });
+            return;
         }
-        navigate(`${itemPath}${serverQs}`, opts);
+        openOnPage();
     }, [navigate, view.kind]);
+
+    // The native title page opened from one of this app's web screens closed: show the page again and put the remote back on the card.
+    useEffect(() => {
+        if (!isAndroidTvUi() || !isNativeHomeSupported()) return undefined;
+        const offPage = onNativeHomeEvent('navPage', (data) => {
+            if (data.key === '1') document.documentElement.dataset.nativeNavPage = '1';
+            else delete document.documentElement.dataset.nativeNavPage;
+        });
+        const offBack = onNativeHomeEvent('navBack', (data) => {
+            if (String(data.key || '').startsWith('web~')) window.setTimeout(() => restoreTvFocusWhenReady(), 120);
+        });
+        return () => { offPage(); offBack(); };
+    }, []);
 
     const openLibrary = useCallback((section: PlayerSection, tab?: LibraryTab) => {
         if (!section?.key) return;
