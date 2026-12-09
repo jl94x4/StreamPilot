@@ -120,6 +120,12 @@ object PhoneNavigator {
             id.startsWith("ep:") -> id.substring(3).toIntOrNull()?.let { i -> top.inputs.episodes.getOrNull(i)?.optString("ratingKey")?.takeIf { it.isNotEmpty() }?.let { k -> async { open(context, k, top.serverId) } } }
             id.startsWith("chip:") -> chip(context, top, id.split(":")[1])
             id == "swipe:next" || id == "swipe:prev" -> async { swipe(context, top, id.endsWith("next")) }
+            id == "picker" -> async { picker(context, top) }
+            id.startsWith("sheet:pick:") -> id.substring(11).takeIf { it.isNotEmpty() && it != top.key }?.let { k -> async { open(context, k, top.serverId) } }
+            id == "sheet:foot:season" || id == "sheet:foot:show" -> async {
+                val k = top.inputs.item.optString(if (id.endsWith("season")) "parentRatingKey" else "grandparentRatingKey").ifEmpty { if (id.endsWith("show")) top.inputs.item.optString("parentRatingKey") else "" }
+                if (k.isNotEmpty()) open(context, k, top.serverId)
+            }
             id.startsWith("sheet:rate:") -> id.substring(11).toIntOrNull()?.let { stars -> rate(context, top, stars) }
             id == "sheet:close" -> Unit
             else -> android.util.Log.i("PhoneNav", "tap $id is not handled natively yet")
@@ -189,6 +195,7 @@ object PhoneNavigator {
                 val on = (0 until (wl?.length() ?: 0)).any { Js.str(wl!!.optJSONObject(it)?.opt("ratingKey")) == top.key }
                 routes.handle("/api/media-player/watchlist", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: "").put("remove", on), setOf("all"))
                 android.util.Log.i("PhoneNav", "watchlist ${if (on) "off" else "on"} for ${top.key}")
+                toast(top, if (on) "mediaPlayerPage.removedFromWatchlist" else "mediaPlayerPage.addedToWatchlist")
             }
             else -> android.util.Log.i("PhoneNav", "chip $kind is not handled natively yet")
         }
@@ -200,6 +207,7 @@ object PhoneNavigator {
         NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20") + "/rate", "POST", server, JSONObject().put("rating", stars * 2), setOf("all"))
         top.inputs.item.put("userRating", stars * 2)
         android.util.Log.i("PhoneNav", "rated ${top.key} $stars")
+        toast(top, if (stars > 0) "mediaPlayerPage.ratingSaved" else "mediaPlayerPage.ratingCleared")
     }
 
     /** An episode page's swipe steps through the season's episodes (the web page's neighbours): left = next, right = previous. */
@@ -212,5 +220,57 @@ object PhoneNavigator {
         val at = eps.indexOfFirst { it.optString("ratingKey") == top.key }
         val target = eps.getOrNull(if (next) at + 1 else at - 1)?.optString("ratingKey")?.takeIf { it.isNotEmpty() && at >= 0 } ?: return
         open(context, target, top.serverId)
+    }
+
+    private fun toast(top: Entry, key: String) {
+        AppToast.show(NativePhoneDetailsPlugin.instance?.activity, top.inputs.strings.t(key, emptyMap()), false)
+    }
+
+    /** The season picker (a season page, when the show has several) or the episode picker (an episode page), drawn by the sheet's "pick" kind. */
+    private fun picker(context: Context, top: Entry) {
+        val item = top.inputs.item
+        val type = item.optString("type")
+        val t = top.inputs.strings
+        val env = top.inputs.env
+        val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+        val accent = top.inputs.settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
+        fun children(key: String) = NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20"), "GET", q, JSONObject(), setOf("all"))
+            ?.optJSONArray("children")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+        val spec = JSONObject().put("kind", "pick").put("accent", accent)
+        val rows = org.json.JSONArray()
+        if (type == "season" && item.optString("parentRatingKey").isNotEmpty()) {
+            val seasons = children(item.optString("parentRatingKey")).filter { it.optString("type") == "season" && it.optString("ratingKey").isNotEmpty() && Js.number(it.opt("index")) != -1.0 && !Regex("""^all\s+episodes$""", RegexOption.IGNORE_CASE).matches(it.optString("title").trim()) }
+            if (seasons.size <= 1) return
+            seasons.forEach { s ->
+                val leaf = Js.number(s.opt("leafCount")).let { if (it.isNaN()) 0.0 else it }
+                val label = when {
+                    Js.number(s.opt("index")) == 0.0 -> s.optString("title").ifEmpty { t.t("common.specials", emptyMap()) }
+                    s.optString("title").isNotEmpty() -> s.optString("title")
+                    s.opt("index") != null && !s.isNull("index") -> t.t("common.seasonN", mapOf("number" to s.opt("index")))
+                    else -> t.t("mediaPlayerPage.seasons", emptyMap())
+                }
+                rows.put(JSONObject().put("id", s.optString("ratingKey")).put("art", "season").put("img", s.optString("thumb").ifEmpty { item.optString("thumb") }).put("title", label)
+                    .put("date", if (leaf > 0) t.t("common.episodeCount", mapOf("count" to leaf.toLong())) else "").put("current", s.optString("ratingKey") == top.key))
+            }
+            spec.put("title", item.optString("showTitle").ifEmpty { t.t("mediaPlayerPage.seasons", emptyMap()) })
+        } else if (type == "episode" && item.optString("parentRatingKey").isNotEmpty()) {
+            children(item.optString("parentRatingKey")).filter { it.optString("type") == "episode" }.forEach { e ->
+                val sp = PhoneTitleData.spoiler(top.inputs, e)
+                val d = Js.number(e.opt("durationMs")).let { if (it.isNaN()) 0.0 else it }
+                val v = Js.number(e.opt("viewOffsetMs")).let { if (it.isNaN()) 0.0 else it }
+                val pr = if (d <= 0 || v <= 0) 0.0 else Math.min(100.0, Math.max(2.0, v / d * 100))
+                rows.put(JSONObject().put("id", e.optString("ratingKey")).put("art", "episode").put("img", e.optString("thumb")).put("badge", if (e.opt("index") != null && !e.isNull("index")) "E" + Js.str(e.opt("index")) else "")
+                    .put("title", e.optString("title")).put("date", if (e.optString("originallyAvailableAt").isNotEmpty()) com.servermanagerportal.mediaplayer.data.ItemChips.date(e.opt("originallyAvailableAt"), env) else "")
+                    .put("summary", if (e.optString("summary").isNotEmpty() && !sp) e.optString("summary") else "").put("watched", Js.truthy(e.opt("watched"))).put("progress", if (pr > 0) pr / 100 else 0.0)
+                    .put("spoiler", sp).put("current", e.optString("ratingKey") == top.key))
+            }
+            val foot = org.json.JSONArray()
+            if (item.optString("parentRatingKey").isNotEmpty()) foot.put(JSONObject().put("id", "season").put("label",
+                if (item.optString("seasonTitle").isNotEmpty()) t.t("mediaPlayerPage.goToNamed", mapOf("title" to item.optString("seasonTitle"))) else t.t("mediaPlayerPage.goToSeason", emptyMap())))
+            if (item.optString("grandparentRatingKey").isNotEmpty()) foot.put(JSONObject().put("id", "show").put("label", t.t("mediaPlayerPage.goToShow", emptyMap())))
+            spec.put("footer", foot).put("title", item.optString("showTitle").ifEmpty { item.optString("seasonTitle").ifEmpty { t.t("mediaPlayerPage.episodes", emptyMap()) } })
+        } else return
+        spec.put("rows", rows)
+        NativePhoneDetailsPlugin.instance?.sheetNative(spec.toString())
     }
 }

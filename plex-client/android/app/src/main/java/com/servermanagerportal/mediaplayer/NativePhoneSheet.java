@@ -38,6 +38,12 @@ final class NativePhoneSheet extends FrameLayout {
     private View animated;
     private boolean centred;
     private int padH = 24;
+    private float padTop = 12f;
+    private float padBottom = 20f;
+    private float handleW = 44f;
+    private float handleH = 4f;
+    private float titleTop = 16f;
+    private float titleSp = 17.6f;
     private boolean closing;
     private float dragStartY;
     private boolean dragging;
@@ -75,14 +81,16 @@ final class NativePhoneSheet extends FrameLayout {
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
         panel.setClickable(true);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.BLACK);
-        float r = dp(28);
+        bg.setColor("pick".equals(spec.optString("kind")) ? 0xFF0B0B0C : Color.BLACK);
+        float r = "pick".equals(spec.optString("kind")) ? dp(20) : dp(28);
         bg.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
         panel.setBackground(bg);
-        panel.setPadding(dp(24), dp(12), dp(24), dp(20));
+        // the picker lists (season / episode) use their own paddings and type size, set before the panel is laid out
+        if ("pick".equals(spec.optString("kind"))) { padH = 16; padTop = 8.8f; padBottom = 14.4f; handleW = 36f; handleH = 3.52f; titleTop = 14.4f; titleSp = 16.8f; }
+        panel.setPadding(dp(padH), dp(padTop), dp(padH), dp(padBottom));
         panel.setOnApplyWindowInsetsListener((v, insets) -> {
             int bottom = insets.getSystemWindowInsetBottom();
-            panel.setPadding(dp(padH), dp(12), dp(padH), Math.max(dp(20), bottom));
+            panel.setPadding(dp(padH), dp(padTop), dp(padH), Math.max(dp(padBottom), bottom));
             return insets;
         });
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
@@ -93,25 +101,210 @@ final class NativePhoneSheet extends FrameLayout {
         hb.setColor(0x59FFFFFF);
         hb.setCornerRadius(dp(2));
         handle.setBackground(hb);
-        panel.addView(handle, new LinearLayout.LayoutParams(dp(44), dp(4)));
+        panel.addView(handle, new LinearLayout.LayoutParams(dp(handleW), Math.max(1, dp(handleH))));
 
         float sc = NativePhoneTheme.scale();
         String title = spec.optString("title");
         if (!title.isEmpty()) {
-            TextView t = text(title, 17.6f * sc, Color.WHITE, 700);
+            TextView t = text(title, titleSp * sc, Color.WHITE, 700);
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(2);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            tp.topMargin = dp(16);
+            tp.topMargin = dp(titleTop);
             panel.addView(t, tp);
         }
 
         if ("stars".equals(spec.optString("kind"))) buildStars(context, spec, sc);
         else if ("menu".equals(spec.optString("kind"))) buildMenu(context, spec, sc);
+        else if ("pick".equals(spec.optString("kind"))) buildPick(context, spec, sc);
     }
 
     /** The "More" sheet: title, then every row the web menu rendered (items with icon + optional chevron, the star row, hairlines). */
+    /**
+     * The season / episode picker (web `PhoneSheet`): a list of rows, a hairline between them and one under the last, and optional
+     * "Go to ..." pills below. Rows: {id, art:"season"|"episode", img, title, date, summary, badge, watched, progress, spoiler, current};
+     * a row reports "sheet:pick:<id>", a pill "sheet:foot:<id>". The page's accent colour comes in `accent` ("r g b").
+     */
+    private void buildPick(Context context, JSONObject spec, float sc) {
+        padH = 16;
+        int accent = 0xFFF7C600;
+        java.util.regex.Matcher am = java.util.regex.Pattern.compile("(\\d+) (\\d+) (\\d+)").matcher(spec.optString("accent"));
+        if (am.matches()) accent = Color.rgb(Integer.parseInt(am.group(1)), Integer.parseInt(am.group(2)), Integer.parseInt(am.group(3)));
+        final int maxPx = (int) (getResources().getDisplayMetrics().heightPixels * 0.72f) - dp(spec.optJSONArray("footer") != null ? 150 : 90);
+        android.widget.ScrollView sv = new android.widget.ScrollView(context) {
+            @Override
+            protected void onMeasure(int w, int h) {
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxPx, MeasureSpec.AT_MOST));
+            }
+        };
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams svp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        svp.topMargin = dp(8);
+        panel.addView(sv, svp);
+        org.json.JSONArray rows = spec.optJSONArray("rows");
+        View current = null;
+        for (int i = 0; rows != null && i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            if (i > 0) list.addView(hairline(context));
+            View row = "season".equals(r.optString("art")) ? pickSeasonRow(context, r, sc, accent) : pickEpisodeRow(context, r, sc, accent);
+            final String id = "sheet:pick:" + r.optString("id");
+            row.setOnClickListener(v -> close(id));
+            list.addView(row);
+            if (r.optBoolean("current")) current = row;
+        }
+        list.addView(hairline(context));
+        final View focus = current;
+        if (focus != null) sv.post(() -> sv.scrollTo(0, Math.max(0, focus.getTop() - (sv.getHeight() - focus.getHeight()) / 2)));
+        org.json.JSONArray foot = spec.optJSONArray("footer");
+        if (foot != null && foot.length() > 0) {
+            LinearLayout fr = new LinearLayout(context);
+            fr.setOrientation(LinearLayout.HORIZONTAL);
+            fr.setPadding(dp(8), 0, dp(8), 0);
+            for (int i = 0; i < foot.length(); i++) {
+                JSONObject f = foot.optJSONObject(i);
+                if (f == null) continue;
+                TextView pill = text(f.optString("label"), 15f * sc, Color.WHITE, 500);
+                pill.setGravity(Gravity.CENTER);
+                pill.setSingleLine(true);
+                pill.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                pill.setPadding(dp(12), dp(11.2f), dp(12), dp(11.2f));
+                GradientDrawable pb = new GradientDrawable();
+                pb.setColor(0x1FFFFFFF);
+                pb.setCornerRadius(dp(999));
+                pill.setBackground(pb);
+                final String fid = "sheet:foot:" + f.optString("id");
+                pill.setOnClickListener(v -> close(fid));
+                LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (i > 0) pl.leftMargin = dp(9.6f);
+                fr.addView(pill, pl);
+            }
+            LinearLayout.LayoutParams frp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            frp.topMargin = dp(12.8f);
+            panel.addView(fr, frp);
+        }
+    }
+
+    private View hairline(Context context) {
+        View ln = new View(context);
+        ln.setBackgroundColor(0x1AFFFFFF);
+        ln.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+        return ln;
+    }
+
+    private View pickSeasonRow(Context context, JSONObject r, float sc, int accent) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(8.8f), 0, dp(8.8f));
+        row.setClickable(true);
+        android.widget.ImageView img = new android.widget.ImageView(context);
+        img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable ib = new GradientDrawable();
+        ib.setColor(0x0FFFFFFF);
+        ib.setCornerRadius(dp(4.8f));
+        img.setBackground(ib);
+        img.setClipToOutline(true);
+        img.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline out) { out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(4.8f)); }
+        });
+        if (!r.optString("img").isEmpty()) images.load(r.optString("img"), img, dp(43.2f) * 2, dp(64.8f) * 2);
+        row.addView(img, new LinearLayout.LayoutParams(dp(43.2f), dp(64.8f)));
+        LinearLayout tx = pickText(context, r, sc, accent);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tp.leftMargin = dp(13.6f);
+        row.addView(tx, tp);
+        if (r.optBoolean("current")) {
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(20), dp(20));
+            cp.leftMargin = dp(13.6f);
+            row.addView(new IconView(context, new String[] {"M20 6 9 17l-5-5"}, false, accent), cp);
+        }
+        return row;
+    }
+
+    private LinearLayout pickText(Context context, JSONObject r, float sc, int accent) {
+        LinearLayout tx = new LinearLayout(context);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        TextView title = text(r.optString("title"), 15f * sc, r.optBoolean("current") ? accent : Color.WHITE, 500);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tx.addView(title);
+        if (!r.optString("date").isEmpty()) {
+            TextView dt = text(r.optString("date"), 13f * sc, 0x99FFFFFF, 400);
+            dt.setSingleLine(true);
+            tx.addView(dt);
+        }
+        if (!r.optString("summary").isEmpty()) {
+            TextView sm = text(r.optString("summary"), 13f * sc, 0x99FFFFFF, 400);
+            sm.setMaxLines(2);
+            sm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tx.addView(sm);
+        }
+        return tx;
+    }
+
+    private View pickEpisodeRow(Context context, JSONObject r, float sc, int accent) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.TOP);
+        row.setPadding(0, dp(11.2f), 0, dp(11.2f));
+        row.setClickable(true);
+        FrameLayout art = new FrameLayout(context);
+        GradientDrawable ab = new GradientDrawable();
+        ab.setColor(0x59000000);
+        ab.setCornerRadius(dp(7.2f));
+        art.setBackground(ab);
+        art.setClipToOutline(true);
+        art.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline out) { out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(7.2f)); }
+        });
+        android.widget.ImageView img = new android.widget.ImageView(context);
+        img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        art.addView(img, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        NativePhoneTheme.spoiler(img, r.optBoolean("spoiler", false));
+        if (!r.optString("img").isEmpty()) images.load(r.optString("img"), img, dp(124.8f) * 2, dp(70.2f) * 2);
+        if (!r.optString("badge").isEmpty()) {
+            TextView bt = text(r.optString("badge"), 12f * sc, Color.WHITE, 500);
+            bt.setGravity(Gravity.CENTER);
+            bt.setPadding(dp(7.2f), dp(1.9f), dp(7.2f), dp(1.9f));
+            GradientDrawable bb = new GradientDrawable();
+            bb.setColor(0xB8000000);
+            float cr = dp(7.2f);
+            bb.setCornerRadii(new float[] {0, 0, 0, 0, 0, 0, cr, cr});
+            bt.setBackground(bb);
+            art.addView(bt, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+        }
+        double prog = r.optDouble("progress", 0);
+        if (prog > 0) {
+            FrameLayout bar = new FrameLayout(context);
+            bar.setBackgroundColor(0x80000000);
+            View fill = new View(context);
+            fill.setBackgroundColor(accent);
+            bar.addView(fill, new FrameLayout.LayoutParams(Math.round(dp(124.8f) * (float) Math.min(1, prog)), ViewGroup.LayoutParams.MATCH_PARENT));
+            art.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(3.2f)), Gravity.BOTTOM));
+        }
+        if (r.optBoolean("watched")) {
+            NativePhoneTheme.Tick tick = new NativePhoneTheme.Tick(context);
+            FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.BOTTOM | Gravity.START);
+            tp.leftMargin = dp(4.8f);
+            tp.bottomMargin = dp(4.8f + (prog > 0 ? 0 : 0));
+            art.addView(tick, tp);
+        }
+        row.addView(art, new LinearLayout.LayoutParams(dp(124.8f), dp(70.2f)));
+        LinearLayout tx = pickText(context, r, sc, accent);
+        LinearLayout.LayoutParams xp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        xp.leftMargin = dp(13.6f);
+        row.addView(tx, xp);
+        return row;
+    }
+
     private void buildMenu(Context context, JSONObject spec, float sc) {
         padH = 0;
         panel.setPadding(0, dp(12), 0, dp(20));

@@ -185,7 +185,7 @@ object PhoneTitleData {
         )
     }
 
-    private fun spoiler(i: Inputs, ep: JSONObject): Boolean {
+    fun spoiler(i: Inputs, ep: JSONObject): Boolean {
         if (ep.str("type") != "episode" || ep.truthy("watched")) return false
         val show = ep.str("grandparentRatingKey")
         val shows = i.settings.optJSONArray("spoilerShows") ?: return false
