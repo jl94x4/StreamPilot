@@ -33,6 +33,7 @@ class PlayerMemory(
         const val LAST_LIBRARY_PATH = "portal-media-player-last-library-path"
         const val LOCAL_PLAYBACK = "portal-media-player-local-playback"
         const val TMDB_API_KEY = "plexClient.tmdbApiKey"
+        val HERO_MODES get() = heroModes
         private val heroModes = setOf(
             "off", "trending_week", "continue_watching", "seasonal_halloween", "seasonal_christmas", "seasonal_nye", "seasonal_easter",
             "seasonal_thanksgiving", "recently_added", "most_watched", "unwatched_picks", "new_releases", "random_spotlight",
