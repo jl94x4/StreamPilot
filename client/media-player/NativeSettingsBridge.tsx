@@ -522,18 +522,26 @@ export const NativeSettingsBridge: React.FC = () => {
             const webPress = () => {
                 if (kind === 'btn') pressShadow(key);
                 pickKey = kind === 'choice' && nativeScreenOn('settingsPress') ? key : '';
-                void nativeHomeReleaseFocus().then(() => {
-                    // Letting go of the remote can make the page draw the row again (Clear appears once an address is typed): press the live one.
+                // A plain button (Clear, Reset, Join) is pressed with native keeping the remote, like a toggle: handing the remote to the page makes it focus
+                // its first tab, and a focused tab selects itself, so the row being pressed was gone (the Home tab showing) before the click landed.
+                // A choice row opens the page's picker and does need the remote there.
+                const press = async () => {
                     let live: HTMLElement | null = el;
-                    if (!live.isConnected) { scan(); live = refs.get(key) || null; }
+                    for (let n = 0; n < 5 && (!live || !live.isConnected); n += 1) {
+                        await new Promise((resolve) => window.setTimeout(resolve, 40));
+                        scan();
+                        live = refs.get(key) || null;
+                    }
                     live?.click();
                     // A button that stays on this page (reset, clear): native takes the remote back.
                     window.clearTimeout(reTimer);
                     reTimer = window.setTimeout(() => {
-                        if (blocked() || !el.isConnected || !pageEl()) return;
+                        if (blocked() || !pageEl()) return;
                         giveToNative(key);
                     }, 380);
-                });
+                };
+                if (kind === 'btn') void press();
+                else void nativeHomeReleaseFocus().then(press);
             };
             if (kind === 'choice' || kind === 'btn') {
                 if (kind === 'btn' && nativeScreenOn('settingsPress')) void kotlinPress(key).then((done) => { if (!done) webPress(); });
