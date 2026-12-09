@@ -428,14 +428,32 @@ class PlexClientPlugin : Plugin() {
         val key = call.getString("ratingKey", "") ?: ""
         val server = call.getString("serverId")?.ifEmpty { null }
         val ctx = context
+        val epoch0 = NativeNavigator.epoch
         Thread {
             try {
                 val from = call.getString("from") ?: ""
                 val shown = if (from.isNotEmpty()) NativeNavigator.openFromScreen(ctx, key, server, from) else NativeNavigator.openProgressive(ctx, key, server)
                 call.resolve(JSObject().put("shown", shown))
             } catch (e: Exception) {
-                NativeNavigator.failPanel { Thread { try { NativeNavigator.openProgressive(ctx, key, server) } catch (_: Exception) { NativeNavigator.failPanel { } } }.start() }
+                val from = call.getString("from") ?: ""
+                if (NativeNavigator.epoch == epoch0) NativeNavigator.failPanel { retryNavOpen(ctx, key, server, from) }
                 call.reject(e.message ?: "navOpen failed")
+            }
+        }.start()
+    }
+
+    /** The failed panel's Retry: open the title again the same way, and show the panel again if it fails again. */
+    private fun retryNavOpen(ctx: android.content.Context, key: String, server: String?, from: String) {
+        val epoch0 = NativeNavigator.epoch
+        Thread {
+            try {
+                if (from.isNotEmpty()) NativeNavigator.openFromScreen(ctx, key, server, from) else NativeNavigator.openProgressive(ctx, key, server)
+                // The title is up: make sure the failed panel is not left drawn over it.
+                NativeNavigator.hideFailPanel()
+            } catch (_: Exception) {
+                // An offline failure comes back at once: let the closing panel finish handing the remote back before the next one asks for it.
+                try { Thread.sleep(700) } catch (_: InterruptedException) { }
+                if (NativeNavigator.epoch == epoch0) NativeNavigator.failPanel { retryNavOpen(ctx, key, server, from) }
             }
         }.start()
     }

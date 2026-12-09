@@ -309,8 +309,10 @@ export const nativeNavOpenFrom = async (ratingKey: string, from: string, serverI
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return false;
         return Boolean((await registerPlugin<CapPlexClient>('PlexClient').navOpen({ ratingKey, from, ...(serverId ? { serverId } : {}) })).shown);
-    } catch {
-        return false;
+    } catch (e) {
+        // Kotlin tried and the load failed: it is already showing its own "Couldn't load this" panel with Retry, so the page must not open its web item page on top.
+        const text = String((e as { message?: string } | null)?.message || e || '');
+        return /plugin is not implemented|not implemented|UNIMPLEMENTED/i.test(text) ? false : true;
     }
 };
 

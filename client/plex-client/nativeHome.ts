@@ -450,7 +450,10 @@ export const nativePageSet = (data: string, phone?: { touch: boolean; top: numbe
 
 /** A full-screen failed-load panel (Retry / Close) drawn natively; keys come back as 'manageKey'. */
 export const nativeFailPanelShow = (opts: { title: string; message: string; retry: string; close: string }): void => {
-    void loadHolder().then(({ plugin }) => plugin?.showFailPanel(opts).catch(() => undefined));
+    // A raw network error ("Unable to resolve host ...plex.direct") is no help on a TV: say what to check instead.
+    const technical = /failed to fetch|networkerror|load failed|unable to resolve host|unknownhost|failed to connect|timed? ?out|econn|network is unreachable|no address associated|socket|ssl|plex\.direct/i.test(opts.message || '');
+    const message = technical ? 'Check your connection and that your Plex server is on, then try again.' : opts.message;
+    void loadHolder().then(({ plugin }) => plugin?.showFailPanel({ ...opts, message }).catch(() => undefined));
 };
 export const nativeFailPanelHide = (): void => {
     void loadHolder().then(({ plugin }) => plugin?.hideFailPanel().catch(() => undefined));

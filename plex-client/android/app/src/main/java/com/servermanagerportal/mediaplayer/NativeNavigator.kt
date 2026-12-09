@@ -42,6 +42,9 @@ object NativeNavigator {
     private var failPrev: NativeHomePlugin.Interceptor? = null
 
     /** A title or person that would not load: a full-screen panel with Retry and Close (the same shell as the Manage dialogs). */
+    /** Counts pages shown: a slow failure from an older open must not draw its panel over a page that opened since. */
+    @Volatile var epoch = 0
+
     fun failPanel(retry: () -> Unit) {
         failRetry = retry
         // From Home no native page is open, so nothing is listening for the panel's keys yet: listen for them here until it closes.
@@ -58,6 +61,15 @@ object NativeNavigator {
                 .put(JSONObject().put("l", "Retry").put("k", "fail-retry").put("p", true))
                 .put(JSONObject().put("l", "Close").put("k", "close"))))
         NativeHomePlugin.instance?.showManageJson(json.toString())
+    }
+
+    /** Takes the failed panel down (a retry that worked) and gives back the keys it was listening for. */
+    fun hideFailPanel() {
+        if (failRetry == null && failPrev == null) { NativeHomePlugin.instance?.showManageJson(null); return }
+        failRetry = null
+        failPrev?.let { NativeHomePlugin.interceptor = if (it === NO_INTERCEPTOR) null else it }
+        failPrev = null
+        NativeHomePlugin.instance?.showManageJson(null)
     }
 
     private fun failKey(key: String) {
@@ -92,10 +104,30 @@ object NativeNavigator {
             val ok = try { openProgressive(context, ratingKey, rowServer) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $ratingKey failed: ${e.message}"); threw = true; false }
             val raw = if (personCard != null) "railOpen" else if (browse) "browseOpen" else "open"
             if (ok && browse) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
-            if (threw) failPanel { Thread { try { openProgressive(context, ratingKey, rowServer) } catch (e: Exception) { failPanel { NativeHomePlugin.instance?.emitRaw(raw, rowId, key) } } }.start() }
+            if (threw) retryOpen(context, ratingKey, rowServer, browse)
             else if (!ok) NativeHomePlugin.instance?.emitRaw(raw, rowId, key)
         }.start()
         true
+    }
+
+    /** A Home / grid open that failed: the panel's Retry tries again the same way, and the panel comes back (after a beat) if it fails again. */
+    private fun retryOpen(context: Context, key: String, serverId: String?, browse: Boolean) {
+        val epoch0 = epoch
+        failPanel {
+            Thread {
+                try {
+                    if (openProgressive(context, key, serverId)) {
+                        if (browse) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
+                        hideFailPanel()
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.w("NativeNav", "retry $key failed: ${e.message}")
+                    // An offline failure comes back at once: let the closing panel finish handing the remote back first.
+                    try { Thread.sleep(700) } catch (_: InterruptedException) { }
+                    if (epoch == epoch0) retryOpen(context, key, serverId, browse)
+                }
+            }.start()
+        }
     }
 
     val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
@@ -134,6 +166,7 @@ object NativeNavigator {
         val json = ItemPage().page(extras).toString()
         android.util.Log.i("NativeNav", "open $key built in ${System.currentTimeMillis() - t0}ms focus=${extras.optString("focusKey")} spotlight=${extras.optString("spotlight")} eps=${extras.optJSONArray("episodes")?.length()}")
         val plugin = NativeHomePlugin.instance ?: return false
+        epoch += 1
         synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(Entry(key, serverId, json, extras.optString("backdrop"), input, extras)) }
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
         plugin.showPageJson(json, false, 0, extras.optString("backdrop"))

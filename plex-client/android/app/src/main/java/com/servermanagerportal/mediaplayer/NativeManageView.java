@@ -696,6 +696,9 @@ final class NativeManageView extends FrameLayout {
             if (keep) scroll.scrollTo(0, restore); else scroll.scrollTo(0, 0);
             applyFocus();
         });
+        // Something behind (Home refreshing after the network comes back) can take the remote while this is up: keep claiming it back.
+        removeCallbacks(reclaim);
+        postDelayed(reclaim, 150);
 
         if (getVisibility() != VISIBLE) {
             setAlpha(0f);
@@ -724,7 +727,17 @@ final class NativeManageView extends FrameLayout {
         target.requestFocus();
     }
 
+    private final Runnable reclaim = new Runnable() {
+        @Override
+        public void run() {
+            if (getVisibility() != VISIBLE) return;
+            if (findFocus() == null && !focusables.isEmpty()) applyFocus();
+            postDelayed(this, 400);
+        }
+    };
+
     void hideManage() {
+        removeCallbacks(reclaim);
         animate().cancel();
         setAlpha(1f);
         setVisibility(GONE);
