@@ -369,14 +369,19 @@ final class NativePhoneSheet extends FrameLayout {
         }
         android.widget.ImageView icon = new android.widget.ImageView(context);
         android.graphics.Bitmap bm = decode(r.optString("icon"));
-        if (bm != null) icon.setImageBitmap(bm);
-        row.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        if (bm != null) {
+            icon.setImageBitmap(bm);
+            row.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        }
         TextView label = text(r.optString("label"), 14.7f * sc, Color.WHITE, 500);
         label.setMaxLines(2);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.leftMargin = dp(16);
+        lp.leftMargin = bm != null ? dp(16) : 0;
         row.addView(label, lp);
+        if (r.optBoolean("current")) {
+            row.addView(new IconView(context, new String[] {"M20 6 9 17l-5-5"}, false, 0xFFF7C600), new LinearLayout.LayoutParams(dp(20), dp(20)));
+        }
         if (r.optBoolean("chevron")) {
             row.addView(new IconView(context, new String[] {"m9 18 6-6-6-6"}, false, 0x99FFFFFF), new LinearLayout.LayoutParams(dp(16), dp(16)));
         }
@@ -558,10 +563,12 @@ final class NativePhoneSheet extends FrameLayout {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.END);
         row.addView(confirmButton(context, spec.optString("cancelLabel"), false, "sheet:close"));
-        View yes = confirmButton(context, spec.optString("confirmLabel"), true, "sheet:confirm:yes");
-        LinearLayout.LayoutParams yp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        yp.leftMargin = dp(12);
-        row.addView(yes, yp);
+        if (!spec.optString("confirmLabel").isEmpty()) {
+            View yes = confirmButton(context, spec.optString("confirmLabel"), true, "sheet:confirm:yes");
+            LinearLayout.LayoutParams yp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            yp.leftMargin = dp(12);
+            row.addView(yes, yp);
+        }
         card.addView(row, stack(24));
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         cp.leftMargin = dp(20);

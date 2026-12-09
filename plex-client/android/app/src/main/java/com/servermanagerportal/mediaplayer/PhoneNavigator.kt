@@ -130,6 +130,7 @@ object PhoneNavigator {
             id.startsWith("ep:") -> id.substring(3).toIntOrNull()?.let { i -> top.inputs.episodes.getOrNull(i)?.optString("ratingKey")?.takeIf { it.isNotEmpty() }?.let { k -> async { open(context, k, top.serverId) } } }
             id.startsWith("chip:") -> chip(context, top, id.split(":")[1])
             id == "swipe:next" || id == "swipe:prev" -> async { swipe(context, top, id.endsWith("next")) }
+            id.startsWith("sheet:menu:") && trackActs.isNotEmpty() && trackFor == top.key -> id.substring(11).toIntOrNull()?.let { i -> async { applyPick(context, top, trackActs.getOrNull(i) ?: "") } }
             id.startsWith("sheet:menu:") -> id.substring(11).toIntOrNull()?.let { i -> async { moreAct(context, top, moreActs.getOrNull(i) ?: "") } }
             id == "picker" -> async { picker(context, top) }
             id.startsWith("sheet:pick:") -> id.substring(11).takeIf { it.isNotEmpty() && it != top.key }?.let { k -> async { open(context, k, top.serverId) } }
@@ -155,13 +156,15 @@ object PhoneNavigator {
         playKey(context, target, top.serverId, offsetMs)
     }
 
-    private fun playKey(context: Context, key: String, serverId: String?, offsetMs: Long?) {
+    private val playNextQueue = java.util.ArrayList<String>()
+
+    private fun playKey(context: Context, key: String, serverId: String?, offsetMs: Long?, pick: PlayerLauncher.Picks? = null) {
         val activity = NativePhoneDetailsPlugin.instance?.activity ?: return
         if (busy) return
         busy = true
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, serverId, offsetMs, null, true, false, null, null)
+                val intent = PlayerLauncher.intent(context, key, serverId, offsetMs, null, true, false, synchronized(playNextQueue) { if (playNextQueue.isEmpty()) null else (listOf(key) + playNextQueue.filter { it != key }).also { playNextQueue.clear() } }, pick)
                 if (intent == null) { android.util.Log.i("PhoneNav", "cannot play $key natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)
@@ -312,6 +315,9 @@ object PhoneNavigator {
                 if (Js.truthy(top.inputs.item.opt("watched")) != want) chip(context, top, "watched")
             }
             act.startsWith("open:") -> open(context, act.removePrefix("open:"), top.serverId)
+            act == "play-next" -> synchronized(playNextQueue) { playNextQueue.remove(top.key); playNextQueue.add(0, top.key); android.util.Log.i("PhoneNav", "queued ${top.key} to play next"); toast(top, "mediaPlayerPage.playNext") }
+            act == "play-version" || act == "audio" || act == "subtitles" -> trackSheet(context, top, act)
+            act == "details" -> details(top)
             act.startsWith("spoiler:") -> spoilerToggle(context, top, act.removePrefix("spoiler:"))
             act == "refresh" -> refresh(context, top)
             else -> android.util.Log.i("PhoneNav", "menu row '$act' is not native yet")
@@ -349,6 +355,61 @@ object PhoneNavigator {
         NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20") + "/refresh", "POST", "", JSONObject().put("serverId", top.serverId ?: ""), setOf("all"))
         android.util.Log.i("PhoneNav", "refreshed ${top.key}")
         Thread.sleep(2500)
+        open(context, top.key, top.serverId, replace = true)
+    }
+
+    @Volatile private var trackActs: List<String> = emptyList()
+    @Volatile private var trackFor = ""
+
+    /** More details: tagline and the full description in a box with Close (the web's dialog). */
+    private fun details(top: Entry) {
+        val item = top.inputs.item
+        val t = top.inputs.strings
+        val tag = item.optString("tagline").takeIf { it != "null" }.orEmpty().trim()
+        val sum = item.optString("summary").takeIf { it != "null" }.orEmpty().trim().ifEmpty { t.t("mediaPlayerPage.noDescription", emptyMap()) }
+        NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "confirm").put("title", item.optString("title")).put("body", if (tag.isNotEmpty()) tag + "\n\n" + sum else sum)
+            .put("cancelLabel", t.t("common.close", emptyMap())).put("confirmLabel", "").toString())
+    }
+
+    /** Play version / Select audio / Select subtitles: a list from the play route's own answer; a pick plays (version) or saves the track choice like the web. */
+    private fun trackSheet(context: Context, top: Entry, kind: String) {
+        val t = top.inputs.strings
+        val prefs = CapacitorPrefs(context)
+        val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+        val play = NativeItemExtras.routes(context).handle("/api/media-player/play/" + top.key, "GET", q, JSONObject(), setOf("all")) ?: return
+        val item = top.inputs.item
+        val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(prefs, com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+        val show = item.optString("grandparentRatingKey").takeIf { it != "null" }.orEmpty().ifEmpty { item.optString("parentRatingKey").takeIf { it != "null" }.orEmpty() }
+        val resolved = memory.resolve(memory.readAvChoice(show, top.key), com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("audioTracks")), com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("subtitles")))
+        val rows = org.json.JSONArray(); val acts = ArrayList<String>()
+        fun row(label: String, act: String, cur: Boolean = false) { rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", label).put("icon", "").put("current", cur)); acts.add(act) }
+        when (kind) {
+            "play-version" -> { val v = play.optJSONArray("versions") ?: org.json.JSONArray(); for (i in 0 until v.length()) row(v.optJSONObject(i)?.optString("label").orEmpty().ifEmpty { "Version ${i + 1}" }, "v:$i") }
+            "audio" -> { val cur = resolved["audioStreamId"] ?: play.optString("audioStreamId"); val a = play.optJSONArray("audioTracks") ?: org.json.JSONArray(); for (i in 0 until a.length()) { val id = a.getJSONObject(i).optString("id"); row(a.getJSONObject(i).optString("label"), "a:$id", id == cur) } }
+            else -> { val cur = resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId").ifEmpty { "0" }; row(t.t("mediaPlayerPage.subtitlesOff", emptyMap()), "s:0", cur == "0")
+                val a = play.optJSONArray("subtitles") ?: org.json.JSONArray(); for (i in 0 until a.length()) { val id = a.getJSONObject(i).optString("id"); row(a.getJSONObject(i).optString("label"), "s:$id", id == cur) } }
+        }
+        trackActs = acts
+        trackFor = top.key
+        NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "menu").put("title", item.optString("title")).put("subtitle", t.t(if (kind == "audio") "mediaPlayerPage.selectAudio" else if (kind == "subtitles") "mediaPlayerPage.selectSubtitles" else "mediaPlayerPage.playVersion", emptyMap())).put("rows", rows).toString())
+    }
+
+    private fun applyPick(context: Context, top: Entry, k: String) {
+        trackActs = emptyList()
+        if (k.startsWith("v:")) { playKey(context, top.key, top.serverId, null, PlayerLauncher.Picks(k.removePrefix("v:").toIntOrNull(), null, null)); return }
+        val prefs = CapacitorPrefs(context)
+        val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+        val play = NativeItemExtras.routes(context).handle("/api/media-player/play/" + top.key, "GET", q, JSONObject(), setOf("all")) ?: return
+        val item = top.inputs.item
+        val show = item.optString("grandparentRatingKey").takeIf { it != "null" }.orEmpty().ifEmpty { item.optString("parentRatingKey").takeIf { it != "null" }.orEmpty() }
+        val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(prefs, com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+        val aT = com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("audioTracks"))
+        val sT = com.servermanagerportal.mediaplayer.data.PlayerMemory.tracks(play.optJSONArray("subtitles"))
+        val resolved = memory.resolve(memory.readAvChoice(show, top.key), aT, sT)
+        val audio = if (k.startsWith("a:")) k.removePrefix("a:") else resolved["audioStreamId"] ?: play.optString("audioStreamId")
+        val sub = if (k.startsWith("s:")) k.removePrefix("s:") else resolved["subtitleStreamId"] ?: play.optString("subtitleStreamId").let { if (it.isEmpty() || it == "null") "0" else it }
+        memory.writeAvChoiceFromTracks(show, top.key, audio, sub, aT, sT)
+        android.util.Log.i("PhoneNav", "tracks for ${top.key}: audio=$audio sub=$sub")
         open(context, top.key, top.serverId, replace = true)
     }
 }
