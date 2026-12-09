@@ -110,7 +110,8 @@ export const WatchTogetherLobby: React.FC<Props> = ({
 
     // Experimental (localStorage smpNativeOwp=1, phone native screens only): the room runs in Kotlin on the Open Watch Party port.
     const [nativeSettings] = usePlayerSettings();
-    const nativeOwp = !tvShell && isPhoneUi() && nativeSettings.nativePhoneUi && isNativePhoneHomeSupported() && nativeOwpEnabled();
+    // TV (the lobby page is native when smpNativeScreens has 'watchtogether') runs the same Kotlin room.
+    const nativeOwp = ((!tvShell && isPhoneUi() && nativeSettings.nativePhoneUi && isNativePhoneHomeSupported()) || (tvShell && isNativeHomeSupported() && nativeScreenOn('watchtogether'))) && nativeOwpEnabled();
     useEffect(() => {
         if (!nativeOwp) return undefined;
         let stop: (() => void) | null = null;
