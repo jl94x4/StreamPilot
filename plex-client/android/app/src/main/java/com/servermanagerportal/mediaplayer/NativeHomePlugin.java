@@ -1605,6 +1605,14 @@ public class NativeHomePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Gives the remote to the native page (a TV screen drawn by the page container) once the web has stopped taking it back. */
+    @PluginMethod
+    public void focusPage(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && pageView != null) activity.runOnUiThread(() -> { if (pageView.getVisibility() == View.VISIBLE && !pageView.hasFocusInside()) pageView.requestFocusInside(); });
+        call.resolve();
+    }
+
     @PluginMethod
     public void focusLiveTv(PluginCall call) {
         final Activity activity = getActivity();

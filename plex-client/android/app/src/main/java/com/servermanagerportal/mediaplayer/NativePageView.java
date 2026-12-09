@@ -798,6 +798,7 @@ final class NativePageView extends FrameLayout {
             default: { // stack, box
                 boolean box = "box".equals(n.type);
                 float pad = box ? n.pad : 0f;
+                if (box && n.maxW > 0f && w > n.maxW) n.w = w = n.maxW; // a column cap (the Watch Together lobby's join form and cards on TV)
                 if (box && n.hug && !n.kids.isEmpty() && "text".equals(n.kids.get(0).type)) {
                     Node t = n.kids.get(0);
                     float tw = android.text.Layout.getDesiredWidth(t.text, paint(t)) / k;

@@ -59,6 +59,7 @@ type CapNativeHome = {
     setLiveTv: (opts: { data: string }) => Promise<void>;
     setLiveTvArt: (opts: { a: number; url: string }) => Promise<void>;
     focusLiveTv: () => Promise<void>;
+    focusPage: () => Promise<void>;
     hideLiveTv: () => Promise<void>;
     showFailPanel: (opts: { title: string; message: string; retry: string; close: string }) => Promise<void>;
     hideFailPanel: () => Promise<void>;
@@ -444,6 +445,11 @@ export const nativeSettingsSet = (data: string): void => {
 
 /** A page of the shared native page container (Person, Insights): the spec is described in NativePageView.java. */
 /** `touch` + `top` (device px below the web header): the phone page, scrolled by finger instead of the D-pad. */
+/** Gives the remote to the native page (TV): the web page behind it keeps taking focus back for a moment after it appears. */
+export const nativePageFocus = (): void => {
+    void loadHolder().then(({ plugin }) => plugin?.focusPage().catch(() => undefined));
+};
+
 export const nativePageSet = (data: string, phone?: { touch: boolean; top: number }): void => {
     void loadHolder().then(({ plugin }) => plugin?.setPage(phone ? { data, touch: phone.touch, top: phone.top } : { data }).catch(logNativeError('page')));
 };

@@ -3,9 +3,10 @@ import { ArrowLeft, Check, Copy, Loader2, RotateCcw, Users } from 'lucide-react'
 import { useDiscoverI18n } from './host';
 import { isAndroidTvUi, isPhoneUi } from '../plex-client/config';
 import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
-import { nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { isNativeHomeSupported, nativePageFocus, nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { nativeAbsoluteUrl } from './nativeHomePayload';
 import { nativePhonePrompt } from '../plex-client/nativePhoneDialog';
-import { loadKotlinWatchTogetherPage, nativeOwpCreate, nativeOwpEnabled, nativeOwpJoin, nativeOwpLeave, nativeOwpOffer, nativeOwpStart, onNativeOwpLobby } from '../plex-client/nativePlexClient';
+import { loadKotlinWatchTogetherPage, nativeScreenOn, nativeOwpCreate, nativeOwpEnabled, nativeOwpJoin, nativeOwpLeave, nativeOwpOffer, nativeOwpStart, onNativeOwpLobby } from '../plex-client/nativePlexClient';
 import { usePlayerSettings } from './usePlayerSettings';
 import { isHostInAppSupported, onHostStage, type HostInfo, type HostStage } from '../plex-client/watchTogetherHost';
 import { plexBackdropUrl, plexImageUrl } from './playerUtils';
@@ -331,8 +332,13 @@ export const WatchTogetherLobby: React.FC<Props> = ({
     // Phone (beta setting "Native phone screens"): the room, the roster and the setting-up steps are drawn by the shared native page
     // container; the join form's code field opens a native text prompt.
     const [settings] = usePlayerSettings();
-    const phonePage = !tvShell && isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported();
+    const phoneOnly = !tvShell && isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported();
+    // TV (smpNativeScreens=watchtogether): the same page at the web's 1920 x 1080 scale; the remote moves between its boxes and Enter presses them.
+    const tvNative = tvShell && isNativeHomeSupported() && nativeScreenOn('watchtogether');
+    const phonePage = phoneOnly || tvNative;
     const [nativeShown, setNativeShown] = useState(false);
+    // The box the remote was on, so the page keeps it after a redraw (the code was typed, a step moved on).
+    const lastNativeKey = useRef('');
     const hostingNow = mode === 'create' && isHostInAppSupported();
     const offerText = (deltaMs: number) => t(deltaMs >= 0 ? 'mediaPlayerPage.watchTogetherOfferLonger' : 'mediaPlayerPage.watchTogetherOfferShorter', { minutes: Math.max(1, Math.round(Math.abs(deltaMs) / 60000)) });
     const phoneState = JSON.stringify({
@@ -365,20 +371,24 @@ export const WatchTogetherLobby: React.FC<Props> = ({
             roster: t('mediaPlayerPage.watchTogetherRoster'), host: t('mediaPlayerPage.watchTogetherHost'), start: t('mediaPlayerPage.watchTogetherStart'), join: t('mediaPlayerPage.watchTogetherJoin'), codeHint: 'ABC123', tryAgain: t('mediaPlayerPage.watchTogetherTryAgain'),
             offerYes: t('mediaPlayerPage.watchTogetherOfferYes'), offerNo: t('mediaPlayerPage.watchTogetherOfferNo'), declined: t('mediaPlayerPage.watchTogetherOfferDeclined'),
         };
-        const extras = { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
+        const extras = tvNative
+            ? { tv: true, focus: lastNativeKey.current, accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0', backdrop: backdrop ? nativeAbsoluteUrl(backdrop) : '' }
+            : { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
         void loadKotlinWatchTogetherPage({ data: JSON.parse(phoneState), strings, extras }).then((json) => {
             if (cancelled || !json) return;
-            nativePageSet(json, { touch: true, top: Math.max(phoneHomeTop(), safeTopPx()) });
+            nativePageSet(json, tvNative ? undefined : { touch: true, top: Math.max(phoneHomeTop(), safeTopPx()) });
             setNativeShown(true);
+            if (tvNative) [60, 250, 700].forEach((ms) => window.setTimeout(nativePageFocus, ms));
         });
         return () => { cancelled = true; };
-    }, [phonePage, phoneState, t]);
+    }, [phonePage, tvNative, phoneState, t]);
     useEffect(() => {
         if (!phonePage) { void nativePageHide(); setNativeShown(false); }
     }, [phonePage]);
     useEffect(() => () => { void nativePageHide(); }, []);
     const nativeActions = useRef<(key: string) => void>(() => undefined);
     nativeActions.current = (key: string) => {
+        lastNativeKey.current = key;
         if (key === 'wt-back') onLeave();
         else if (key === 'wt-copy') void copyCode();
         else if (key === 'wt-start') { if (!busy) onReadyStart(); }
