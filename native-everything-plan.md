@@ -399,7 +399,7 @@ Written from this plan, the screen inventory and the Phase 5-7 tables, not re-au
 **B. TV screens still web or half web**
 | Screen | State today | Size |
 |---|---|---|
-| Title page: Play / Start over / Trailer / watched / watchlist / playlist handlers, season and episode pages, version picker, skeletons | geometry native, handlers web | XL (part of A2) |
+| Title page: Play / Start over / Trailer / watched / watchlist / playlist handlers, season and episode pages, version picker, skeletons | **TV: native (9 Dec).** The navigator handles every action key (play, start over, shuffle, trailer, watched, watchlist, More, File info, versions, cast, tabs, related) and every TV screen now opens titles in it (`MediaPlayerDashboard.openItem`). Left: the web item page as the fallback when the navigator cannot build a title (A3 / Phase 8), and unwalked season / episode entries from playlists | XL (part of A2) |
 | Person | page container exists (TV checked 5 Dec), data from the web | M |
 | Insights | native, lower sections matched; charts, favourites note, detail sheets unchecked | M |
 | Playlist page | landscape cards native (Kotlin screen behind the flag); spoiler blur native (8 Dec); loading / empty / failed panels were already the shared native states | ✔ |
