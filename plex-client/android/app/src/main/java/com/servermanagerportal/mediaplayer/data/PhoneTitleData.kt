@@ -132,7 +132,8 @@ object PhoneTitleData {
         val targetDur = Js.number(target.opt("durationMs")).let { if (it.isNaN()) 0.0 else it }
         val targetOffset = Js.number(target.opt("viewOffsetMs")).let { if (it.isNaN()) 0.0 else it }
         val label = if (resume) tt("mediaPlayerPage.resume", emptyMap()) else tt("mediaPlayerPage.watch", emptyMap())
-        val left = if (resume) dur(Math.max(0.0, targetDur - targetOffset)) else ""
+        // remainingWatchMs: nothing left to say without a duration and a resume point
+        val left = if (resume && targetDur > 0 && targetOffset > 0) dur(Math.max(0.0, targetDur - targetOffset)) else ""
         val code = if (type == "show" || type == "season") episodeCode(target) else ""
         val remaining = tt("mediaPlayerPage.remaining", emptyMap())
         val playLabel = if (left.isNotEmpty()) (if (code.isNotEmpty()) "$label $code • $left $remaining" else "$label • $left $remaining") else (if (code.isNotEmpty()) "$label $code" else label)
