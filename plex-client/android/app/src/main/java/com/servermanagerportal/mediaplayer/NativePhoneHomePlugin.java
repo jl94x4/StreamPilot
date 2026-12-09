@@ -91,6 +91,7 @@ public class NativePhoneHomePlugin extends Plugin {
     @Override
     public void load() {
         instance = this;
+        PhoneNavigator.INSTANCE.init(getContext());
     }
 
     /** An open straight to JS, past the interceptor (a title the navigator could not draw). */

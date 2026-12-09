@@ -28,12 +28,21 @@ object PhoneNavigator {
     fun enable(context: Context, on: Boolean) {
         appContext = context.applicationContext
         enabled = on
-        NativePhoneHomePlugin.interceptor = if (on) NativePhoneHomePlugin.Interceptor { event, rowId, key -> homeOpen(event, rowId, key) } else null
+        init(context)
     }
+
+    /** Installed when the phone Home plugin loads: the "Native phone screens" beta setting (or the debug switch) decides at tap time. */
+    fun init(context: Context) {
+        appContext = context.applicationContext
+        NativePhoneHomePlugin.interceptor = NativePhoneHomePlugin.Interceptor { event, rowId, key -> homeOpen(event, rowId, key) }
+    }
+
+    private fun settingOn(context: Context): Boolean =
+        try { com.servermanagerportal.mediaplayer.data.NativeSettings(CapacitorPrefs(context)).player().optBoolean("nativePhoneUi") } catch (_: Exception) { false }
 
     private fun homeOpen(event: String, rowId: String, key: String): Boolean {
         val context = appContext ?: return false
-        if (!enabled || key.isEmpty() || !key.all { it.isDigit() }) return false
+        if (!(enabled || settingOn(context)) || key.isEmpty() || !key.all { it.isDigit() }) return false
         Thread {
             val ok = try { open(context, key, null) } catch (e: Exception) { android.util.Log.w("PhoneNav", "open $key failed: ${e.message}"); false }
             if (!ok) NativePhoneHomePlugin.instance?.emitRaw(event, rowId, key)
@@ -120,6 +129,7 @@ object PhoneNavigator {
             id.startsWith("ep:") -> id.substring(3).toIntOrNull()?.let { i -> top.inputs.episodes.getOrNull(i)?.optString("ratingKey")?.takeIf { it.isNotEmpty() }?.let { k -> async { open(context, k, top.serverId) } } }
             id.startsWith("chip:") -> chip(context, top, id.split(":")[1])
             id == "swipe:next" || id == "swipe:prev" -> async { swipe(context, top, id.endsWith("next")) }
+            id.startsWith("sheet:menu:") -> id.substring(11).toIntOrNull()?.let { i -> async { moreAct(context, top, moreActs.getOrNull(i) ?: "") } }
             id == "picker" -> async { picker(context, top) }
             id.startsWith("sheet:pick:") -> id.substring(11).takeIf { it.isNotEmpty() && it != top.key }?.let { k -> async { open(context, k, top.serverId) } }
             id == "sheet:foot:season" || id == "sheet:foot:show" -> async {
@@ -184,6 +194,7 @@ object PhoneNavigator {
                     open(context, top.key, top.serverId, replace = true)
                 } finally { busy = false }
             }
+            "more" -> async { more(context, top) }
             "rate" -> {
                 val stars = Math.max(0, Math.min(5, Math.round(Js.number(top.inputs.item.opt("userRating")).let { if (it.isNaN()) 0.0 else it } / 2).toInt()))
                 val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
@@ -272,5 +283,41 @@ object PhoneNavigator {
         } else return
         spec.put("rows", rows)
         NativePhoneDetailsPlugin.instance?.sheetNative(spec.toString())
+    }
+
+    @Volatile private var moreActs: List<String> = emptyList()
+
+    /** The More chip: the TV page's menu rows (same conditions as the web's PlayerItemMenu) in the phone sheet; the Rate stars live on their own chip. */
+    private fun more(context: Context, top: Entry) {
+        val item = top.inputs.item
+        val prefs = CapacitorPrefs(context)
+        val admin = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true } catch (_: Exception) { true }
+        val input = JSONObject().put("type", item.optString("type")).put("canPlay", Js.truthy(item.opt("canPlay"))).put("resumeOffered", top.inputs.offerResume).put("watchlisted", Js.truthy(item.opt("watchlisted")))
+        val extras = JSONObject().put("itemJson", item).put("title", item.optString("title")).put("hasAudio", (top.inputs.audio != null))
+        val built = NativeTitleMenu.build(top.inputs.strings, extras, input, admin, com.servermanagerportal.mediaplayer.data.NativeSettings(prefs).player().optBoolean("allowMenuDelete", true), com.servermanagerportal.mediaplayer.data.NativeSettings(prefs).player().optJSONArray("spoilerShows"))
+        val rows = org.json.JSONArray()
+        val acts = ArrayList<String>()
+        for (i in 0 until built.json.getJSONArray("items").length()) {
+            val r = built.json.getJSONArray("items").getJSONObject(i)
+            if (r.optString("k") == "stars") continue
+            rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", r.optString("label")).put("icon", r.optString("icon")).put("chevron", r.optBoolean("chev")).put("disabled", false))
+            acts.add(built.acts[i])
+        }
+        moreActs = acts
+        NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "menu").put("title", item.optString("title")).put("rows", rows).toString())
+    }
+
+    private fun moreAct(context: Context, top: Entry, act: String) {
+        when {
+            act == "play" -> play(context, top, null)
+            act == "start-over" -> play(context, top, 0L)
+            act == "watchlist" -> chip(context, top, "watchlist")
+            act == "watched:1" || act == "watched:0" -> {
+                val want = act.endsWith("1")
+                if (Js.truthy(top.inputs.item.opt("watched")) != want) chip(context, top, "watched")
+            }
+            act.startsWith("open:") -> open(context, act.removePrefix("open:"), top.serverId)
+            else -> android.util.Log.i("PhoneNav", "menu row '$act' is not native yet")
+        }
     }
 }
