@@ -45,7 +45,8 @@ import { argb, NativeChromeBridge, svgPaths } from './NativeChromeBridge';
 import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
 import { nativePhoneBarHide, nativePhoneBarShow, nativePhoneMenuHide, nativePhoneMenuShow, onNativePhoneMenuAction } from '../plex-client/nativePhoneMenu';
 import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
-import { isNativeHomeSupported } from '../plex-client/nativeHome';
+import { isNativeHomeSupported, nativeHomeSetBlocked } from '../plex-client/nativeHome';
+import { nativeAuthPhoneSupported, nativeAuthSupported, useNativeAuth } from '../plex-client/useNativeAuth';
 import { TvButton } from '../shared/TvButton';
 import type { PlayerProfile, PlayerSection } from './types';
 import { focusTvContent, hasRememberedTvFocus, restoreTvFocusWhenReady } from '../plex-client/useTvRemote';
@@ -537,6 +538,63 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
         }
     };
 
+    // The Home profile switcher drawn natively (TV, and the phone with native screens on): the same view as the boot picker. The page keeps the switch itself.
+    const nativeSwitch = nativeAuthSupported() || nativeAuthPhoneSupported();
+    const [homeSwitchRemember, setHomeSwitchRemember] = useState(false);
+    useEffect(() => { if (homeSwitchOpen) setHomeSwitchRemember(!!homeSwitchRememberUserId); }, [homeSwitchOpen, homeSwitchRememberUserId]);
+    // While the native switcher is up the native Home rows must not keep the remote or the Back key (the same hold the sidebar takes).
+    useEffect(() => {
+        if (!nativeSwitch || !homeSwitchOpen || !isTvShell) return undefined;
+        void nativeHomeSetBlocked(true);
+        return () => { void nativeHomeSetBlocked(false); };
+    }, [nativeSwitch, homeSwitchOpen, isTvShell]);
+    const isSameHomeProfile = (user: PlexHomeProfile, id?: string | null) => !!id && String(user.id) === String(id);
+    useNativeAuth(
+        nativeSwitch && homeSwitchOpen
+            ? {
+                stage: 'profiles',
+                title: 'Who’s watching?',
+                subtitle: isTvShell ? '' : 'Switch to another profile on this device. PIN-protected profiles need their Home PIN.',
+                error: homeSwitchError,
+                users: homeSwitchUsers.filter((user) => user?.id).map((user) => ({
+                    id: user.id,
+                    name: user.title || user.id,
+                    thumb: user.thumb,
+                    prot: Boolean(user.protected),
+                    cur: isSameHomeProfile(user, homeSwitchCurrentId),
+                    tag: isSameHomeProfile(user, homeSwitchCurrentId) ? 'Watching' : (isSameHomeProfile(user, homeSwitchRememberUserId) ? 'Auto sign-in' : ''),
+                })),
+                buttons: [
+                    ...(!isTvShell ? [{ k: 'remember', l: `Automatically sign in as this profile next time: ${homeSwitchRemember ? 'On' : 'Off'}` }] : []),
+                    ...(isPlexClient ? [{ k: 'logout', l: 'Log out' }] : []),
+                ],
+            }
+            : null,
+        (key) => {
+            if (!homeSwitchOpen || homeSwitchBusy) return;
+            if (key === 'back') {
+                setHomeSwitchOpen(false);
+                if (isTvShell) window.requestAnimationFrame(() => focusTvContent());
+            } else if (key === 'remember') {
+                setHomeSwitchRemember((on) => !on);
+            } else if (key === 'logout') {
+                setHomeSwitchOpen(false);
+                void logoutMediaPlayer();
+            } else if (key.startsWith('user:')) {
+                const [, id, pinValue] = key.split(':');
+                const user = homeSwitchUsers.find((row) => String(row.id) === id);
+                if (!user) return;
+                if (isSameHomeProfile(user, homeSwitchCurrentId)) {
+                    setHomeSwitchOpen(false);
+                    if (isTvShell) window.requestAnimationFrame(() => focusTvContent());
+                    return;
+                }
+                void handleHomeSwitch(user, pinValue || undefined, homeSwitchRemember);
+            }
+        },
+        true,
+    );
+
     // showAll: every entry (libraries, sign out). Icons-only TV menus show all without labels.
     const renderNav = (showLabels: boolean, desktop = false, showAll = showLabels) => {
         // Collapsed: Home / Search / Settings / avatar only. Libraries + logout appear when expanded.
@@ -871,7 +929,7 @@ export const MediaPlayerNav = React.memo(function MediaPlayerNav({
             />
 
             <PlexHomeSwitchModal
-                open={homeSwitchOpen}
+                open={homeSwitchOpen && !nativeSwitch}
                 users={homeSwitchUsers}
                 currentUserId={homeSwitchCurrentId}
                 rememberUserId={homeSwitchRememberUserId}

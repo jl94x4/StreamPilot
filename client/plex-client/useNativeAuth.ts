@@ -4,7 +4,7 @@ import { isNativePhoneHomeSupported } from './nativePhoneHome';
 import { readPlayerSettings } from '../media-player/playerSettings';
 
 export type NativeAuthButton = { k: string; l: string; p?: boolean };
-export type NativeAuthUser = { id: string; name: string; thumb?: string | null; prot?: boolean };
+export type NativeAuthUser = { id: string; name: string; thumb?: string | null; prot?: boolean; /** A small line under the name ("Watching", "Auto sign-in"). */ tag?: string; cur?: boolean };
 export type NativeAuthPayload = {
     stage: 'text' | 'profiles' | 'setup';
     eyebrow?: string;

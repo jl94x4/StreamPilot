@@ -119,6 +119,21 @@ final class NativeAuthView extends FrameLayout {
         takeFocus();
     }
 
+    /** Back from outside the key path (the phone's Back gesture): the PIN pad closes first, then the screen asks to go back. */
+    void goBack() {
+        if (pinUser != null) {
+            pinUser = null;
+            pin = "";
+            focusKey = "";
+            render();
+            takeFocus();
+        } else {
+            pick.onPick("back");
+        }
+    }
+
+    boolean showing() { return getVisibility() == VISIBLE && data != null; }
+
     void clear() {
         data = null;
         sig = "";
@@ -136,6 +151,15 @@ final class NativeAuthView extends FrameLayout {
             if (target == null) target = firstFocusable(column);
             if (target != null) target.requestFocus();
         });
+        // The page can take the remote back a moment later (the menu it was opened from closing): look again until this view holds it.
+        for (int ms : new int[]{150, 450, 900}) {
+            postDelayed(() -> {
+                if (getVisibility() != VISIBLE || findFocus() != null) return;
+                View target = focusKey.isEmpty() ? null : findViewWithTag(focusKey);
+                if (target == null) target = firstFocusable(column);
+                if (target != null) target.requestFocus();
+            }, ms);
+        }
     }
 
     private View firstFocusable(ViewGroup g) {
@@ -690,6 +714,14 @@ final class NativeAuthView extends FrameLayout {
         n.setMaxLines(2);
         n.setEllipsize(android.text.TextUtils.TruncateAt.END);
         cell.addView(n, lp(-1, -2, 10));
+        // A small line under the name: "Watching" for the current profile, "Auto sign-in" for the remembered one (the in-session switcher).
+        String tag = u.optString("tag", "");
+        if (!tag.isEmpty()) {
+            TextView tg = text(tag.toUpperCase(java.util.Locale.ROOT), phone ? 10 : 12, u.optBoolean("cur", false) ? accent : Color.rgb(161, 161, 170), true);
+            tg.setGravity(Gravity.CENTER);
+            tg.setLetterSpacing(0.12f);
+            cell.addView(tg, lp(-2, -2, 6));
+        }
         cell.setOnFocusChangeListener((v, has) -> {
             focusKey = has ? key : focusKey;
             ring.setBackground(ovalRing(has ? Color.WHITE : Color.TRANSPARENT));

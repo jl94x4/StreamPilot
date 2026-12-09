@@ -1299,6 +1299,19 @@ public class NativeHomePlugin extends Plugin {
         }
     }
 
+    private OnBackPressedCallback authBack;
+
+    /** The phone's Back gesture: while the native "Who's watching?" screen is up it goes back (the TV key path handles its own). */
+    private void armAuthBack(Activity activity) {
+        if (authBack != null || !(activity instanceof androidx.activity.ComponentActivity)) return;
+        authBack = new OnBackPressedCallback(false) {
+            @Override public void handleOnBackPressed() {
+                if (authView != null && authView.showing()) authView.goBack();
+            }
+        };
+        ((androidx.activity.ComponentActivity) activity).getOnBackPressedDispatcher().addCallback(authBack);
+    }
+
     private NativeAuthView authView;
 
     /** {data: "<json>"}: the sign-in / "Who's watching?" screen, drawn over the page. Pressed keys come back as authPick. */
@@ -1318,8 +1331,10 @@ public class NativeHomePlugin extends Plugin {
                     parent.addView(authView, new android.widget.FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 }
+                armAuthBack(activity);
                 authView.setData(new org.json.JSONObject(json));
                 authView.bringToFront();
+                if (authBack != null) authBack.setEnabled(true);
             } catch (Throwable t) {
                 android.util.Log.w("SPSwallowed", "NativeHomePlugin:setAuth " + t.getClass().getSimpleName());
             }
@@ -1335,6 +1350,7 @@ public class NativeHomePlugin extends Plugin {
             try {
                 if (json == null) {
                     if (authView != null) authView.clear();
+                    if (authBack != null) authBack.setEnabled(false);
                     return;
                 }
                 if (authView == null) {
@@ -1343,8 +1359,10 @@ public class NativeHomePlugin extends Plugin {
                     parent.addView(authView, new android.widget.FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 }
+                armAuthBack(activity);
                 authView.setData(new org.json.JSONObject(json));
                 authView.bringToFront();
+                if (authBack != null) authBack.setEnabled(true);
             } catch (Throwable t) {
                 android.util.Log.w("SPSwallowed", "NativeHomePlugin:showAuthJson " + t.getClass().getSimpleName());
             }
@@ -1371,6 +1389,7 @@ public class NativeHomePlugin extends Plugin {
             activity.runOnUiThread(() -> {
                 boolean had = authView.hasFocusInside();
                 authView.clear();
+                if (authBack != null) authBack.setEnabled(false);
                 if (had) {
                     WebView web = web();
                     if (web != null) focusWebView(web);
