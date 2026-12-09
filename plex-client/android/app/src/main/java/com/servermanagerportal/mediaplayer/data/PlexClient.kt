@@ -39,7 +39,10 @@ class PlexClient(private val state: PlexState, private val transport: PlexTransp
         val query = PlexQuery.parse(if (resolved.contains('?')) resolved.substringAfter('?') else "")
         if (query.get("X-Plex-Token").isNullOrEmpty()) query.set("X-Plex-Token", server.accessToken)
         val url = "${resolved.substringBefore('?')}?$query"
-        val body = transport.get(url, PlexHeaders.build(state.clientId(), server.accessToken), timeoutMs) ?: return null
+        // The WebView sent the phone's language and Plex names tracks in it ("German Forced (SRT)"); without it Plex answers in each track's own language ("Deutsch Forced (SRT)").
+        val headers = PlexHeaders.build(state.clientId(), server.accessToken).toMutableMap()
+        java.util.Locale.getDefault().toLanguageTag().takeIf { it.isNotEmpty() && it != "und" }?.let { headers["Accept-Language"] = it }
+        val body = transport.get(url, headers, timeoutMs) ?: return null
         return try { JSONObject(body) } catch (_: Exception) { null }
     }
 

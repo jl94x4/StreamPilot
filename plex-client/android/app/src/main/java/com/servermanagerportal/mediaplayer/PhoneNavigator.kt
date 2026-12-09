@@ -92,6 +92,7 @@ object PhoneNavigator {
     /** Build the title's page and draw it on top; false when it is not a title this draws or cannot be loaded. */
     fun open(context: Context, key: String, serverId: String?, replace: Boolean = false): Boolean {
         val entry = build(context, key, serverId) ?: return false
+        android.util.Log.i("PhoneNav", "open $key" + (if (replace) " (replace)" else ""))
         return show(entry, replace)
     }
 
@@ -159,7 +160,16 @@ object PhoneNavigator {
     }
 
     /** Opens a title from a tap on the page; a title that will not load says so instead of doing nothing. */
-    private fun openFromTap(context: Context, key: String, serverId: String?) { if (!open(context, key, serverId)) failToast() }
+    private fun openFromTap(context: Context, key: String, serverId: String?) { if (!open(context, key, serverId)) handOver(key, serverId) }
+
+    /** A title the native page does not draw (music, collections) is opened by the web page: the native pages step aside and the page's own open runs. */
+    private fun handOver(key: String, serverId: String?) {
+        val plugin = NativePhoneDetailsPlugin.instance ?: return
+        synchronized(stack) { stack.clear() }
+        NativePhoneDetailsPlugin.interceptor = null
+        plugin.hideNative()
+        plugin.evalJs("window.__SMP_OPEN_ITEM__ && window.__SMP_OPEN_ITEM__(" + JSONObject.quote(key) + ", " + (if (serverId.isNullOrEmpty()) "undefined" else JSONObject.quote(serverId)) + ");")
+    }
 
     private fun play(context: Context, top: Entry, offsetMs: Long?) {
         val type = top.inputs.item.optString("type")
