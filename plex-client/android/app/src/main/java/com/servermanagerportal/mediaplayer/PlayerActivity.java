@@ -6356,8 +6356,17 @@ public class PlayerActivity extends AppCompatActivity {
         });
     }
 
+    /** Set when a native launch's "More like this" pick closes this player: the title to start next. */
+    private String relatedChainKey = null;
+
     private void playRelatedItem(String ratingKey) {
         if (ratingKey == null || ratingKey.isEmpty()) return;
+        // A native launch has no page listening: this activity starts the picked title itself, like the next episode.
+        if (getIntent() != null && getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false)) {
+            relatedChainKey = ratingKey;
+            finishWithResult(false, false); // not "ended": leaving mid-title must not mark it watched
+            return;
+        }
         JSObject data = new JSObject();
         data.put("ratingKey", ratingKey);
         PlayerBridge.get().emit("playRelated", data);
@@ -8139,7 +8148,7 @@ public class PlayerActivity extends AppCompatActivity {
         // episode page does not flash up in between.
         final boolean nativeLaunch = getIntent() != null && getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false);
         final String chainKey = !nativeLaunch || musicMode || liveStream ? null
-            : (playNext && nextRatingKey != null && !nextRatingKey.isEmpty() ? nextRatingKey
+            : (relatedChainKey != null ? relatedChainKey : playNext && nextRatingKey != null && !nextRatingKey.isEmpty() ? nextRatingKey
             : (playPrevious && previousRatingKey != null && !previousRatingKey.isEmpty() ? previousRatingKey : null));
         if (chainKey != null) {
             // The next title starts from here (the page is not in the loop); the app stays underneath.
