@@ -124,6 +124,17 @@ public class NativeHomePlugin extends Plugin {
     }
 
     private NativeHomeView view;
+
+    /** Called off the main thread: wait (at most [ms]) for a title page's picture to be in memory, so the page comes up with its own backdrop instead of the last one. */
+    void awaitBackdrop(final String url, final long ms) {
+        final NativeHomeImages imgs = images;
+        if (imgs == null || url == null || url.isEmpty() || imgs.cached(url)) return;
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        final NativeHomeView v = view;
+        final int w = v != null && v.getWidth() > 0 ? v.getWidth() : 1920, h = v != null && v.getHeight() > 0 ? v.getHeight() : 1080;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> imgs.get(url, w, h, bmp -> latch.countDown()));
+        try { latch.await(ms, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) { }
+    }
     private OnBackPressedCallback backCallback;
     private NativeHomeImages images;
 
