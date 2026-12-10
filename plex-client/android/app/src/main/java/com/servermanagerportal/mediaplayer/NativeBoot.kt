@@ -76,6 +76,21 @@ object NativeBoot {
 
     private fun start2(activity: Activity) { running = false; start(activity) }
 
+    @Volatile private var homeReady = false
+    @Volatile private var pendingLink: (() -> Unit)? = null
+
+    /** A Watch Next card (`item`) or a system "search for X" (`search`) with no page: waits for Home, then opens it natively. */
+    fun link(activity: Activity, kind: String, arg: String, server: String?) {
+        val go = {
+            activity.runOnUiThread {
+                if (kind == "search") { NativeHomePlugin.instance?.clearBillboardNative(); NativeChrome.setActive("Search"); NativeSearch.openWith(activity, arg) }
+                else Thread { NativeNavigator.open(activity.applicationContext, arg, server?.takeIf { it.isNotEmpty() }) }.start()
+            }
+            Unit
+        }
+        if (homeReady) go() else pendingLink = go
+    }
+
     private fun afterAuth(activity: Activity, fresh: Boolean) {
         val context = activity.applicationContext
         Thread {
@@ -126,6 +141,8 @@ object NativeBoot {
                 }
                 dismissSplash(activity)
                 NativeNavigator.hideFailPanel()
+                homeReady = true
+                pendingLink?.let { pendingLink = null; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ it() }, 900) }
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "home failed: ${e.message}")
                 dismissSplash(activity)

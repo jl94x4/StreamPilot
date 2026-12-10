@@ -152,6 +152,7 @@ public class MainActivity extends BridgeActivity {
         if (Intent.ACTION_SEARCH.equals(action) || GMS_SEARCH_ACTION.equals(action)) {
             String query = intent.getStringExtra(SearchManager.QUERY);
             if (query == null || query.trim().isEmpty()) return;
+            if (NativeBoot.INSTANCE.noPage(this)) { NativeBoot.INSTANCE.link(this, "search", query.trim(), null); return; }
             script = "(function(){try{if(typeof window.__SMP_SEARCH_FOR__!=='function')return false;"
                 + "window.__SMP_SEARCH_FOR__(" + JSONObject.quote(query.trim()) + ");return true;}catch(e){return false;}})()";
         } else if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
@@ -161,6 +162,7 @@ public class MainActivity extends BridgeActivity {
             String ratingKey = data.getLastPathSegment();
             if (ratingKey == null || ratingKey.trim().isEmpty()) return;
             String server = data.getQueryParameter("server");
+            if (NativeBoot.INSTANCE.noPage(this)) { NativeBoot.INSTANCE.link(this, "item", ratingKey.trim(), server); return; }
             script = "(function(){try{if(typeof window.__SMP_OPEN_ITEM__!=='function')return false;"
                 + "window.__SMP_OPEN_ITEM__(" + JSONObject.quote(ratingKey.trim()) + ","
                 + JSONObject.quote(server == null ? "" : server.trim()) + ");return true;}catch(e){return false;}})()";
