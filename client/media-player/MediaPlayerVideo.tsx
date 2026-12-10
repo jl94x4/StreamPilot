@@ -2064,7 +2064,8 @@ export const MediaPlayerVideo: React.FC<Props> = ({
                 return false;
             }
             void closeNativePlayer();
-            sendTimelineRef.current('stopped');
+            // The native player reports its own stop and the watched mark: a scrobble from here as well would add a second play.
+            sendTimelineRef.current('stopped', undefined, nativeExclusiveRef.current ? { watchedHandled: true } : undefined);
             onCloseRef.current({ ended: false, item: sessionRef.current.item });
             return true;
         };

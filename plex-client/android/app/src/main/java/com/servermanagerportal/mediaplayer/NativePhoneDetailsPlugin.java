@@ -105,6 +105,13 @@ public class NativePhoneDetailsPlugin extends Plugin {
         });
     }
 
+    /** [sheetNative] that says whether the native page was up to hold it (false: nothing was shown). */
+    boolean sheetShown(String spec) {
+        if (getActivity() == null || view == null || view.getVisibility() != View.VISIBLE) return false;
+        sheetNative(spec);
+        return true;
+    }
+
     /** The page's scroll position now (blocks the caller until the UI thread answers). */
     int scrollNow() {
         final Activity activity = getActivity();
@@ -213,6 +220,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
     }
 
     private void emit(String id) {
+        if (PlayPrompts.offerPhone(id)) return;
         Interceptor hook = interceptor;
         if (hook != null && hook.handle(id)) return;
         JSObject data = new JSObject();

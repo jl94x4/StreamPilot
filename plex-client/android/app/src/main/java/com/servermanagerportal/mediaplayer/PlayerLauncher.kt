@@ -114,6 +114,11 @@ object PlayerLauncher {
         fun resume(title: String, offsetMs: Long, durationMs: Long): Int
         /** The index into [labels], or -1 to cancel. */
         fun version(title: String, labels: List<String>): Int
+        /** The same two questions with the title's item (art, logo, episode lines) for the styled dialogs; the plain ones above are the fallback. */
+        fun resumeItem(item: JSONObject?, offsetMs: Long, durationMs: Long): Int = resume(item?.optString("title", "").orEmpty(), offsetMs, durationMs)
+        /** [versions] are the play route's rows; [current] the remembered index. Returns the chosen mediaIndex or -1. */
+        fun versionItem(item: JSONObject?, versions: JSONArray, current: Int?): Int =
+            version(item?.optString("title", "").orEmpty(), (0 until versions.length()).map { versions.optJSONObject(it)?.optString("label", "").orEmpty().ifEmpty { "Version ${it + 1}" } })
     }
 
     /** `shouldOfferResume` + `isPlaybackFinished`: a started, unwatched title that is neither at the very start nor nearly done. */
@@ -204,8 +209,7 @@ object PlayerLauncher {
         // Several versions and none remembered: ask which (the page's version picker).
         // The page only asks for a film or an episode: a trailer or clip with several files just plays.
         if (chooser != null && pickVersion && wantVersion == null && pick?.mediaIndex == null && versions > 1 && item0?.optString("type", "") in setOf("movie", "episode")) {
-            val labels = (0 until versions).map { play.optJSONArray("versions")!!.optJSONObject(it)?.optString("label", "").orEmpty().ifEmpty { "Version ${it + 1}" } }
-            val picked = chooser.version(title, labels)
+            val picked = chooser.versionItem(item0, play.optJSONArray("versions")!!, wantVersion)
             if (picked < 0) return null
             chosenVersion = picked
         }
@@ -213,7 +217,7 @@ object PlayerLauncher {
         val resumeAt = play.optLong("offsetMs", 0L)
         if (chooser != null && askResume && offsetMs == null && !settings.optBoolean("skipResumePrompt", false) &&
             shouldOfferResume(resumeAt, item0?.optLong("durationMs", 0L) ?: 0L, item0?.optBoolean("watched", false) ?: false)) {
-            when (chooser.resume(title, resumeAt, item0?.optLong("durationMs", 0L) ?: 0L)) {
+            when (chooser.resumeItem(item0, resumeAt, item0?.optLong("durationMs", 0L) ?: 0L)) {
                 0 -> Unit
                 1 -> chosenOffset = 0L
                 else -> return null
@@ -295,7 +299,7 @@ object PlayerLauncher {
             val saved = full.optLong("viewOffsetMs", 0L)
             if (chooser != null && askResume && offsetMs == null && !settings.optBoolean("skipResumePrompt", false) &&
                 shouldOfferResume(saved, full.optLong("durationMs", 0L), full.optBoolean("watched", false))) {
-                when (chooser.resume(row.optString("title", ""), saved, full.optLong("durationMs", 0L))) {
+                when (chooser.resumeItem(full, saved, full.optLong("durationMs", 0L))) {
                     0 -> play.put("offsetMs", saved)
                     1 -> Unit
                     else -> return null

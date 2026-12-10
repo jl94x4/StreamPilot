@@ -15,7 +15,7 @@ import { MediaPlayerInsights } from './MediaPlayerInsights';
 import { getMediaDownloadLocalUrl, isMediaDownloadsSupported } from '../plex-client/mediaDownloads';
 import { isPhoneUi } from '../plex-client/config';
 import { isNativePlayerAvailable } from '../plex-client/nativePlayer';
-import { launchLiveNatively, launchTitleNatively, nativeLaunchEnabled, nativeNavOpenFrom, nativeOwpEnabled } from '../plex-client/nativePlexClient';
+import { launchLiveNatively, launchTitleNatively, playEntryNatively, nativeLaunchEnabled, nativeNavOpenFrom, nativeOwpEnabled } from '../plex-client/nativePlexClient';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
 import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
 import { MediaPlayerPlaylist } from './MediaPlayerPlaylist';
@@ -1486,6 +1486,12 @@ export const MediaPlayerDashboard: React.FC = () => {
         } else {
             autoplayStreakRef.current = 0;
             setPendingStillWatching(null);
+        }
+        // Native entry: Kotlin builds the queue, asks the resume / version questions and starts the player (the code below is the fallback).
+        if (!opts.fromAutoplay && item.ratingKey && !opts.watchTogether && !opts.offlineLocal && await playEntryNatively(item as unknown as Record<string, unknown>, opts as unknown as Record<string, unknown>)) {
+            setPlayNextBridge(false);
+            setPendingResume(null);
+            return;
         }
         let target = item;
         let nextOpts: PlayerPlayOptions = { ...opts };

@@ -2353,6 +2353,7 @@ public class NativeHomePlugin extends Plugin {
     }
 
     private void emit(String event, String rowId, String key) {
+        if (PlayPrompts.offerTv(event, key)) return;
         Interceptor hook = interceptor;
         if (hook != null && hook.handle(event, rowId, key)) return;
         emitRaw(event, rowId, key);

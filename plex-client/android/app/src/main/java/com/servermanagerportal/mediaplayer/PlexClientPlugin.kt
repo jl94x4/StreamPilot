@@ -933,6 +933,43 @@ class PlexClientPlugin : Plugin() {
         }.start()
     }
 
+    /**
+     * The page's whole Play entry in Kotlin (`playItem` + `startPlayback`): `{item, opts}` in the page's own shapes. Queue, resume and version
+     * questions, cinema trailers and the music swap are answered here (`PlayEntry`); `{started:true}` when the player opened or the person closed a
+     * question, `{started:false}` for what stays the page's (a playlist, Live TV, Watch Together, a download).
+     */
+    @PluginMethod
+    fun playEntry(call: PluginCall) {
+        val item = call.getObject("item")
+        if (item == null) { call.reject("item is required"); return }
+        val opts = call.getObject("opts") ?: JSObject()
+        val running = PlayerBridge.get().activity()
+        Thread {
+            try {
+                val plan = PlayEntry.plan(context, org.json.JSONObject(item.toString()), org.json.JSONObject(opts.toString()), running != null && running.isNativeMusicSession)
+                when (plan.result) {
+                    PlayEntry.Result.WEB -> call.resolve(JSObject().put("started", false))
+                    PlayEntry.Result.CANCELLED -> call.resolve(JSObject().put("started", true).put("cancelled", true))
+                    PlayEntry.Result.STARTED -> {
+                        if (plan.swapKey != null && running != null) {
+                            running.runOnUiThread { running.swapToSong(plan.swapKey, plan.swapQueue?.let { org.json.JSONArray(it).toString() }) }
+                            call.resolve(JSObject().put("started", true))
+                        } else activity.runOnUiThread {
+                            PlayerBridge.get().setPlayerForeground(true)
+                            activity.startActivity(plan.intent)
+                            PlayerLauncher.prefetchRelated(context, plan.intent!!)
+                            activity.overridePendingTransition(0, 0)
+                            call.resolve(JSObject().put("started", true))
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("PlayEntry", "play entry failed: ${e.message}")
+                call.resolve(JSObject().put("started", false))
+            }
+        }.start()
+    }
+
     /** Tunes a Live TV channel (or the channel of a programme card) and opens the native player on it. Experimental, with `playTitle`. */
     @PluginMethod
     fun playLive(call: PluginCall) {
