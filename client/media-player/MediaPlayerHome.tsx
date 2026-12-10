@@ -1949,7 +1949,9 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     }, [active, settings.showOnNowHome]);
 
     const thinRecentShowKeys = useMemo(() => {
+        // Kotlin's full pass already refilled thin Recently Added rows (enrichThinRecentHubs); only its fast pass leaves them thin.
         if (!isTvShell || settings.mixLibraries || !home) return [] as Array<{ sectionId: string; libraryKey: string }>;
+        if ((home as { nativeHome?: boolean }).nativeHome && !home.partial) return [] as Array<{ sectionId: string; libraryKey: string }>;
         const showLibrary = (library?: { type?: string; title?: string }) => {
             const type = String(library?.type || '').toLowerCase();
             if (type === 'show' || type === 'tv') return true;
