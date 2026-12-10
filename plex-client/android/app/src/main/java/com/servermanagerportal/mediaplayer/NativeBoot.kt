@@ -136,6 +136,7 @@ object NativeBoot {
     private fun menuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "menu $title")
         if (title == "Home") { NativeHomePlugin.instance?.restoreHome(); return }
+        if (title == "Live TV") { NativeLiveTv.open(activity); return }
         if (title == "Switch User") { switchUser(activity); return }
         if (title == "Watchlist") { NativeBrowse.openList(activity, "watchlist"); return }
         if (title == "Playlists") { NativeBrowse.openList(activity, "playlists"); return }

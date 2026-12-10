@@ -1753,6 +1753,28 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    /** `setLiveTv` without a PluginCall (Kotlin Live TV, no web page); the Home rows go while it is up. */
+    void showLiveTvJson(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                ensureView(activity);
+                if (view.getVisibility() == View.VISIBLE) { view.leaveBrowse(); view.setVisibility(View.INVISIBLE); }
+                setWebTransparent(true);
+                NativeLiveTvView v = ensureLiveTv(activity);
+                v.setData(new JSONObject(json));
+                if (backCallback != null) backCallback.setEnabled(true);
+                if (!v.hasFocusInside() && (dialogView == null || !dialogView.hasFocusInside())) v.requestFocusInside();
+            } catch (Throwable err) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:showLiveTvJson " + err.getClass().getSimpleName() + " " + err.getMessage()); }
+        });
+    }
+
+    void hideLiveTvNative() {
+        final Activity activity = getActivity();
+        if (activity != null && liveTv != null) activity.runOnUiThread(() -> liveTv.hideLiveTv());
+    }
+
     @PluginMethod
     public void setLiveTvArt(PluginCall call) {
         final int a = call.getInt("a", -1);

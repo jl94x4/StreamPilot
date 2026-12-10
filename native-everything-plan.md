@@ -1271,3 +1271,8 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Watchlist and Playlists open from the side menu with no page: `NativeBrowse.openList` builds them with `WatchlistScreen` (heading, grid, empty / failed panel) and shows them in the Browse grid. Walked on TV: Watchlist drew 96 cards with the heading, the menu stayed. Playlists uses the same code path and was not walked.
 - Switch User opens the "Who's watching?" picker over everything (`NativeBoot.switchUser`); Back keeps the session and loads Home again with the menu. Walked on TV up to and including Back; a pick with a PIN was not done (needs the owner's PIN).
 - Still "not available without the web page": Search, Live TV, Insights, More. Insights and Live TV need their history / channel data and strings assembled the way the page did (`InsightsScreen`, `LiveTvScreen` take them as input); Search needs the on-screen keyboard. Browse Sort / Filters / Recommended / Collections / Studios tabs draw but do nothing. Phone not walked.
+
+### A4 Live TV from the menu with no page (10 Dec)
+- `NativeLiveTv` loads the guide and On Now with `LiveTvService` and builds the `NativeLiveTvView` payload the way `PlayerLiveTv.tsx` did (`tvAirs`). Walked on TV emulator: Guide tab drew the hero, time ruler, now line and channel rows (5 channels from SubZero); the Guide / On Now tabs push again.
+- Not wired: opening an airing (the sheet) and Watch (tune + play); both show a toast. Back returns to Home. On Now tab and the phone were not walked.
+- Still "not available": Search, Insights, More.

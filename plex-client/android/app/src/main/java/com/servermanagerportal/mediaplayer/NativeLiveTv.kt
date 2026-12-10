@@ -1,0 +1,146 @@
+package com.servermanagerportal.mediaplayer
+
+import android.app.Activity
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
+import com.servermanagerportal.mediaplayer.data.Js
+import com.servermanagerportal.mediaplayer.data.LiveTv
+import com.servermanagerportal.mediaplayer.data.LiveTvService
+import com.servermanagerportal.mediaplayer.data.MirroredPlexState
+import com.servermanagerportal.mediaplayer.data.NativeUserData
+import com.servermanagerportal.mediaplayer.data.PlexClient
+import com.servermanagerportal.mediaplayer.data.Strings
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * The TV Live TV screen with no web page (A4): the guide and On Now from [LiveTvService], turned into the payload
+ * `NativeLiveTvView` draws the way `PlayerLiveTv.tsx` built it (`tvAirs`). Tabs and focus work; opening an airing and Watch are not
+ * wired yet (they go through the page's airing sheet and the tune / play path).
+ */
+object NativeLiveTv {
+    @Volatile var open = false
+        private set
+    private var tab = "guide"
+    private var activity: Activity? = null
+    private var base = JSONObject()
+    private var guideRows: List<JSONObject> = emptyList()
+    private var onNowItems: List<JSONObject> = emptyList()
+    private var strings: Strings? = null
+    private var error = ""
+
+    fun open(activity: Activity) {
+        this.activity = activity
+        tab = "guide"; error = ""; open = true
+        Thread {
+            try {
+                val c = activity.applicationContext
+                val prefs = CapacitorPrefs(c)
+                strings = Strings.forLocale(c, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val state = MirroredPlexState(prefs)
+                val service = LiveTvService(PlexClient(state, HttpUrlTransport()), state)
+                push(loading = true)
+                val guide = service.guide(mapOf("hours" to "4"))
+                val groups = Js.list(guide.opt("guides"))
+                guideRows = groups.flatMap { Js.list(it.opt("rows")) }
+                base = JSONObject().put("start", guide.optLong("startsAt")).put("end", guide.optLong("endsAt"))
+                    .put("server", groups.firstOrNull()?.optJSONObject("source")?.optString("serverName").orEmpty())
+                onNowItems = try { Js.list(service.onNow(emptyMap()).opt("items")) } catch (_: Exception) { emptyList() }
+                if (guideRows.isEmpty()) error = t("liveTvEmpty")
+            } catch (e: Exception) { error = e.message ?: t("liveTvError"); guideRows = emptyList() }
+            push(loading = false)
+        }.start()
+    }
+
+    fun close() { if (!open) return; open = false; NativeHomePlugin.instance?.hideLiveTvNative() }
+
+    private fun t(key: String) = strings?.t("mediaPlayerPage.$key").orEmpty()
+
+    private fun s(v: Any?) = Js.str(v).let { if (it == "null") "" else it }
+    private fun clock(unix: Long) = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(unix * 1000))
+    private fun channelName(title: String, number: String): String {
+        var name = title.trim(); val num = number.trim()
+        while (num.isNotEmpty() && name.startsWith("$num ") && name.length > num.length + 1) name = name.substring(num.length + 1).trim()
+        return name
+    }
+    private fun airingTitle(a: JSONObject): String = if (s(a.opt("showTitle")).isNotEmpty() && s(a.opt("episodeTitle")).isNotEmpty()) s(a.opt("showTitle")) else s(a.opt("episodeTitle")).ifEmpty { s(a.opt("title")) }
+    private fun resolutionLabel(v: String): String { val n = v.filter { it.isDigit() }.toIntOrNull() ?: 0; return if (n == 0) "" else if (n >= 2000) "4K" else if (n >= 1000) "1080p" else if (n >= 700) "720p" else "SD" }
+    private fun lengthLabel(sec: Long): String { if (sec < 60) return ""; val m = Math.round(sec / 60.0).toInt(); val h = m / 60; val r = m % 60; return if (h > 0) "${h}h" + (if (r > 0) " ${r}m" else "") else "${r}m" }
+
+    private fun push(loading: Boolean) {
+        if (!open) return
+        val nowSec = System.currentTimeMillis() / 1000
+        val at = nowSec / 60 * 60
+        val start = base.optLong("start"); val end = base.optLong("end")
+        fun withCh(a: JSONObject, row: JSONObject): JSONObject {
+            val ch = row.getJSONObject("channel"); val o = JSONObject(a.toString())
+            for ((k, ck) in listOf("liveChannelId" to "id", "liveChannelNumber" to "number", "liveChannelTitle" to "title", "liveDvrId" to "dvrId", "serverId" to "serverId"))
+                if (s(o.opt(k)).isEmpty()) o.put(k, ch.opt(ck))
+            return o
+        }
+        val nowRow = guideRows.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") <= at && it.optLong("liveEndsAt") > at }?.let { withCh(it, row) } }
+            .ifEmpty { onNowItems }
+        val nextRow = guideRows.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") > at }?.let { withCh(it, row) } }
+        val airs = JSONArray()
+        fun add(a: JSONObject): Int {
+            val cast = Js.list(a.opt("cast")).take(3).map { s(it.opt("name")) }.filter { it.isNotEmpty() }
+            val from = a.optLong("liveStartsAt"); val to = a.optLong("liveEndsAt")
+            val isShow = s(a.opt("showTitle")).isNotEmpty() || s(a.opt("episodeTitle")).isNotEmpty()
+            val art = s(a.opt("art")).let { u -> if (u.isEmpty() || LiveTv.isLivePosterArtUrl(u, s(a.opt("thumb")))) "" else u }
+            val ch = s(a.opt("liveChannelNumber")); val chName = channelName(s(a.opt("liveChannelTitle")), ch)
+            val genres = a.optJSONArray("genres")?.let { g -> (0 until g.length()).map { i -> g.opt(i).let { x -> if (x is JSONObject) s(x.opt("tag")) else s(x) } } } ?: emptyList()
+            val pills = JSONArray()
+            listOf(s(a.opt("contentRating")).replace(Regex("^[a-z]{2}/", RegexOption.IGNORE_CASE), "").trim(),
+                if (from > 0) clock(from) + (if (to > 0) " – " + clock(to) else "") else "", lengthLabel(to - from)).plus(genres.take(2)).plus(resolutionLabel(s(a.opt("liveResolution"))))
+                .filter { it.isNotEmpty() }.forEach { pills.put(it) }
+            airs.put(JSONObject().put("t", airingTitle(a))
+                .put("ep", if (isShow) listOf(if (s(a.opt("parentIndex")).isNotEmpty() && s(a.opt("index")).isNotEmpty()) "S${s(a.opt("parentIndex"))} · E${s(a.opt("index"))}" else "", s(a.opt("episodeTitle"))).filter { it.isNotEmpty() }.joinToString(" · ") else "")
+                .put("ch", listOf(ch, chName).filter { it.isNotEmpty() }.joinToString(" · ")).put("sum", s(a.opt("summary"))).put("cast", cast.joinToString(", "))
+                .put("art", art).put("poster", s(a.opt("thumb"))).put("sub", chName.ifEmpty { airingTitle(a) }).put("name", ch).put("pills", pills)
+                .put("isNew", a.optBoolean("liveIsNew")).put("from", from).put("to", to).put("needArt", art.isEmpty()))
+            return airs.length() - 1
+        }
+        val now = JSONArray(); nowRow.forEach { now.put(add(it)) }
+        val next = JSONArray(); nextRow.forEach { next.put(add(it)) }
+        val rows = JSONArray()
+        guideRows.take(120).forEach { row ->
+            val ch = row.getJSONObject("channel")
+            val list = Js.list(row.opt("airings")).ifEmpty { listOf(JSONObject().put("title", s(ch.opt("title"))).put("liveStartsAt", start).put("liveEndsAt", end)) }
+            val cells = JSONArray()
+            list.take(14).forEach { a ->
+                val full = withCh(a, row)
+                val from = if (a.optLong("liveStartsAt") > 0) a.optLong("liveStartsAt") else start
+                val to = if (a.optLong("liveEndsAt") > 0) a.optLong("liveEndsAt") else end
+                cells.put(JSONObject().put("a", add(full)).put("from", from).put("to", to).put("time", clock(from) + (if (a.optLong("liveEndsAt") > 0) " – " + clock(to) else "")))
+            }
+            rows.put(JSONObject().put("num", s(ch.opt("number"))).put("name", channelName(s(ch.opt("title")), s(ch.opt("number"))).ifEmpty { s(ch.opt("callSign")) })
+                .put("logo", s(ch.opt("thumb"))).put("cells", cells))
+        }
+        val st = JSONObject().put("title", t("liveTv")).put("guide", t("liveTvGuide")).put("onNow", t("liveTvOnNow")).put("live", t("liveTvLive")).put("now", t("liveTvNow"))
+            .put("onAir", t("liveTvOnAir")).put("upNext", t("liveTvUpNext")).put("minLeft", t("liveTvMinLeft").replace("{n}", "{n}")).put("startsAt", t("liveTvStartsAt"))
+            .put("starring", t("liveTvStarring")).put("isNew", t("liveTvNew")).put("empty", if (tab == "onnow") t("liveTvOnNowEmpty") else t("liveTvEmpty"))
+        val data = JSONObject().put("tab", tab).put("server", base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
+            .put("accent", "247 198 0").put("start", start).put("end", end).put("at", at)
+            .put("hero", if (now.length() > 0) now.getInt(0) else if (next.length() > 0) next.getInt(0) else -1)
+            .put("airs", airs).put("rows", rows).put("now", now).put("next", next)
+        NativeHomePlugin.instance?.showLiveTvJson(data.toString())
+        android.util.Log.i("NativeBoot", "livetv rows=${rows.length()} now=${now.length()} err=$error")
+    }
+
+    fun handle(event: String, key: String): Boolean {
+        if (!open) return false
+        when (event) {
+            "liveTvKey" -> {
+                val kind = key.substringBefore(':'); val arg = key.substringAfter(':', "")
+                if (kind == "lt-tab") { tab = if (arg == "onnow") "onnow" else "guide"; push(false) }
+                else if (kind == "lt-open" || kind == "lt-watch") activity?.let { AppToast.show(it, "Playing live TV needs the web page for now.", false) }
+                return true
+            }
+            "back" -> { close(); NativeHomePlugin.instance?.restoreHome(); NativeChrome.setActive("Home"); return true }
+        }
+        return false
+    }
+}
