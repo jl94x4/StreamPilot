@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Phone + Android TV (Play Store): touchscreen not required; leanback optional. -->
+    <!-- Android TV only (Play Store): leanback is required, so phones and tablets are not offered the app.
+         A remote is the only input: touchscreen not required. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="true" />
     <!-- The Wi-Fi permissions below make Play assume Wi-Fi hardware is required, which would drop
          Ethernet-only boxes and TVs. Hosting a Watch Together room works over any network. -->
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
