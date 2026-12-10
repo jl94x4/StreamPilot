@@ -257,6 +257,18 @@ final class NativeSearchView extends FrameLayout {
         allowFocus(true);
         body.requestFocus();
         body.invalidate();
+        // The menu that sent us here is still closing and can clear focus right after this: if nothing holds the remote a
+        // moment later, ask again (only while nothing else has it, so a press in between is never overridden).
+        for (int delay : new int[]{150, 450}) {
+            body.postDelayed(() -> {
+                if (handedOff || getVisibility() != VISIBLE || body.isFocused()) return;
+                View root = getRootView();
+                if (root != null && root.findFocus() != null && !(root.findFocus() instanceof android.webkit.WebView)) return;
+                allowFocus(true);
+                body.requestFocus();
+                body.invalidate();
+            }, delay);
+        }
         scheduleNotify();
     }
 

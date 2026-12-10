@@ -1186,8 +1186,15 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             setSearchActive(true);
             window.setTimeout(() => {
                 if (isTvShell) {
-                    const key = document.querySelector<HTMLElement>(`[data-tv-search-key="${TV_SEARCH_FIRST_KEY}"]`);
-                    key?.focus();
+                    // The keyboard mounts a render after searchActive flips (slow on a TV box): keep looking for its
+                    // first key for a moment instead of giving up, which left the page with nothing focused.
+                    let tries = 0;
+                    const focusFirstKey = () => {
+                        const key = document.querySelector<HTMLElement>(`[data-tv-search-key="${TV_SEARCH_FIRST_KEY}"]`);
+                        if (key) { key.focus(); return; }
+                        if (++tries < 20) window.setTimeout(focusFirstKey, 60);
+                    };
+                    focusFirstKey();
                     return;
                 }
                 if (nativePhoneOnRef.current) {
