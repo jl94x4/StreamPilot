@@ -162,6 +162,16 @@ object PhoneNavigator {
     /** Opens a title from a tap on the page; a title that will not load says so instead of doing nothing. */
     private fun openFromTap(context: Context, key: String, serverId: String?) { if (!open(context, key, serverId)) handOver(key, serverId) }
 
+    /** Watch Together from the More sheet: the lobby is a page route, so the native pages step aside and the page opens it. */
+    private fun handOverRoute(top: Entry) {
+        val plugin = NativePhoneDetailsPlugin.instance ?: return
+        val path = "/media-player/watch-together/create?ratingKey=" + java.net.URLEncoder.encode(top.key, "UTF-8") + (if (!top.serverId.isNullOrEmpty()) "&server=" + java.net.URLEncoder.encode(top.serverId, "UTF-8") else "")
+        synchronized(stack) { stack.clear() }
+        NativePhoneDetailsPlugin.interceptor = null
+        plugin.hideNative()
+        plugin.evalJs("window.__SMP_OPEN_ROUTE__ && window.__SMP_OPEN_ROUTE__(" + JSONObject.quote(path) + ");")
+    }
+
     /** A title the native page does not draw (music, collections) is opened by the web page: the native pages step aside and the page's own open runs. */
     private fun handOver(key: String, serverId: String?) {
         val plugin = NativePhoneDetailsPlugin.instance ?: return
@@ -314,7 +324,7 @@ object PhoneNavigator {
         val item = top.inputs.item
         val prefs = CapacitorPrefs(context)
         val admin = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true } catch (_: Exception) { true }
-        val input = JSONObject().put("type", item.optString("type")).put("canPlay", Js.truthy(item.opt("canPlay"))).put("resumeOffered", top.inputs.offerResume).put("watchlisted", Js.truthy(item.opt("watchlisted")))
+        val input = JSONObject().put("type", item.optString("type")).put("canPlay", Js.truthy(item.opt("canPlay"))).put("resumeOffered", top.inputs.offerResume).put("watchlisted", Js.truthy(item.opt("watchlisted"))).put("watchTogether", true)
         val extras = JSONObject().put("itemJson", item).put("title", item.optString("title")).put("hasAudio", (top.inputs.audio != null))
         val built = NativeTitleMenu.build(top.inputs.strings, extras, input, admin, com.servermanagerportal.mediaplayer.data.NativeSettings(prefs).player().optBoolean("allowMenuDelete", true), com.servermanagerportal.mediaplayer.data.NativeSettings(prefs).player().optJSONArray("spoilerShows"))
         val rows = org.json.JSONArray()
@@ -340,6 +350,7 @@ object PhoneNavigator {
             }
             act.startsWith("open:") -> open(context, act.removePrefix("open:"), top.serverId)
             act == "play-next" -> synchronized(playNextQueue) { playNextQueue.remove(top.key); playNextQueue.add(0, top.key); android.util.Log.i("PhoneNav", "queued ${top.key} to play next"); toast(top, "mediaPlayerPage.playNext") }
+            act == "watch-together" -> handOverRoute(top)
             act == "play-version" || act == "audio" || act == "subtitles" -> trackSheet(context, top, act)
             act == "details" -> details(top)
             act == "file-info" -> fileInfo(context, top)

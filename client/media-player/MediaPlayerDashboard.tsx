@@ -977,9 +977,11 @@ export const MediaPlayerDashboard: React.FC = () => {
         };
         window.__SMP_SEARCH_FOR__ = searchFor;
         window.__SMP_OPEN_ITEM__ = openItem;
+        window.__SMP_OPEN_ROUTE__ = (path: string) => { if (String(path).startsWith(`${PLAYER_APP_BASE}/watch-together/`)) navigate(path); };
         return () => {
             if (window.__SMP_SEARCH_FOR__ === searchFor) delete window.__SMP_SEARCH_FOR__;
             if (window.__SMP_OPEN_ITEM__ === openItem) delete window.__SMP_OPEN_ITEM__;
+            delete window.__SMP_OPEN_ROUTE__;
         };
     }, [navigate, openSearch]);
 
