@@ -328,14 +328,14 @@ export const nativeNavOpenFrom = async (ratingKey: string, from: string, serverI
 
 /** The Person page's spec for the native page container (derivations and layout in Kotlin), or null (plugin missing / failed). */
 export const loadKotlinPersonPage = async (input: {
-    name: string; profile: unknown; items: unknown[]; filmography: unknown[]; strings: Record<string, string>; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: Record<string, unknown>;
+    name: string; profile: unknown; items: unknown[]; filmography: unknown[]; strings?: Record<string, string>; locale: string; bioExpanded: boolean; menuOpen: boolean; extras: Record<string, unknown>;
 }): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
         const answer = await registerPlugin<CapPlexClient>('PlexClient').personPage({
             name: input.name, profile: JSON.stringify(input.profile ?? null), items: JSON.stringify(input.items), filmography: JSON.stringify(input.filmography),
-            strings: JSON.stringify(input.strings), locale: input.locale, bioExpanded: input.bioExpanded, menuOpen: input.menuOpen, extras: JSON.stringify(input.extras),
+            strings: JSON.stringify(input.strings ?? {}), locale: input.locale, bioExpanded: input.bioExpanded, menuOpen: input.menuOpen, extras: JSON.stringify(input.extras),
         });
         return answer.json || null;
     } catch {

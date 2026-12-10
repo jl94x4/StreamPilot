@@ -503,7 +503,9 @@ class PlexClientPlugin : Plugin() {
                 return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
             }
             val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            // No `strings` from the page: the words come from the native string source (the page's own build of them is optional).
+            val map = if (strings.length() > 0) strings.keys().asSequence().associateWith { strings.optString(it) }
+                else com.servermanagerportal.mediaplayer.data.PersonStrings.forPage(com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, call.getString("locale")), call.getString("name") ?: "")
             val profile = call.getString("profile")?.takeIf { it.isNotBlank() && it != "null" }?.let { org.json.JSONObject(it) }
             val page = com.servermanagerportal.mediaplayer.data.PersonScreen().page(call.getString("name") ?: "", profile, list("items"), list("filmography"),
                 map, call.getString("locale") ?: "en", call.getBoolean("bioExpanded", false) == true, call.getBoolean("menuOpen", false) == true,

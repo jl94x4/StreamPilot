@@ -879,10 +879,7 @@ object NativeNavigator {
         val rows = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
         val profile = bundle.optJSONObject("profile")
         val title = bundle.optJSONObject("person")?.optString("name").orEmpty().ifEmpty { name }
-        val map = HashMap<String, String>()
-        for (k in listOf("more", "showLess", "noBiography", "fullFilmography", "filmographyCount", "knownForOnServer", "careerLabel", "careerSpan", "careerYears", "busiestDecade", "decadeLabel", "creditsLabel", "creditsSplit", "nextBirthday", "inDays", "today", "yearsOld", "bornLabel", "diedLabel", "aged", "birthplaceLabel", "deathplaceLabel", "movieType", "showType", "onServerBadge", "living", "deceased"))
-            map[k] = strings.t("person.$k", mapOf("count" to "{count}", "from" to "{from}", "to" to "{to}", "decade" to "{decade}", "movies" to "{movies}", "shows" to "{shows}", "name" to "{name}"))
-        map["showLess"] = strings.t("common.showLess")
+        val map = com.servermanagerportal.mediaplayer.data.PersonStrings.forPage(strings, title)
         val path = if (profile == null || profile.isNull("profilePath")) "" else profile.optString("profilePath").trim()
         val photo = when {
             path.isNotEmpty() -> if (path.startsWith("http")) path else "https://image.tmdb.org/t/p/h632" + (if (path.startsWith("/")) path else "/$path")
