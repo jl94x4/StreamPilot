@@ -124,6 +124,13 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    /** True (and the call answered) while the native navigator owns the screen: the web page underneath keeps re-publishing its own backdrop, logo, rails and buttons and must not paint over the native title. */
+    private boolean webSilenced(PluginCall call) {
+        if (!NativeNavigator.INSTANCE.getActive()) return false;
+        call.resolve();
+        return true;
+    }
+
     private NativeHomeView view;
 
     private OnBackPressedCallback backCallback;
@@ -260,6 +267,7 @@ public class NativeHomePlugin extends Plugin {
     /** Movie / show page: keep the native backdrop (the picture), hide the rows. */
     @PluginMethod
     public void enterDetails(PluginCall call) {
+        if (webSilenced(call)) return;
         final String url = call.getString("url", "");
         final String rgb = call.getString("rgb", "");
         final boolean tint = !Boolean.FALSE.equals(call.getBoolean("tint", true));
@@ -301,6 +309,7 @@ public class NativeHomePlugin extends Plugin {
 
     @PluginMethod
     public void setDetailsScroll(PluginCall call) {
+        if (webSilenced(call)) return;
         final double y = call.getDouble("y", 0.0);
         final double h = call.getDouble("h", 0.0);
         final double vw = call.getDouble("vw", 0.0);
@@ -405,6 +414,7 @@ public class NativeHomePlugin extends Plugin {
     /** {id, data: "<json>", focus}: one cast / related rail of a details page (cards + the layout measured off the web ones). */
     @PluginMethod
     public void setDetailRail(PluginCall call) {
+        if (webSilenced(call)) return;
         final String id = call.getString("id", "");
         final String json = call.getString("data", "");
         final String focus = call.getString("focus", "");
@@ -424,6 +434,7 @@ public class NativeHomePlugin extends Plugin {
 
     @PluginMethod
     public void setDetailRailRect(PluginCall call) {
+        if (webSilenced(call)) return;
         final String id = call.getString("id", "");
         final double x = call.getDouble("x", 0.0);
         final double y = call.getDouble("y", 0.0);
@@ -910,6 +921,7 @@ public class NativeHomePlugin extends Plugin {
     /** {data: "<json>"}: the action buttons row of a details page (measured off the web buttons). */
     @PluginMethod
     public void setDetailActions(PluginCall call) {
+        if (webSilenced(call)) return;
         final String json = call.getString("data", "");
         final Activity activity = getActivity();
         if (activity == null) {
@@ -926,6 +938,7 @@ public class NativeHomePlugin extends Plugin {
 
     @PluginMethod
     public void setDetailActionsRect(PluginCall call) {
+        if (webSilenced(call)) return;
         final double x = call.getDouble("x", 0.0);
         final double y = call.getDouble("y", 0.0);
         final double w = call.getDouble("w", 0.0);
@@ -1746,6 +1759,7 @@ public class NativeHomePlugin extends Plugin {
     /** {data: "<json>"}: the movie / show page's text blocks (identity, meta chips + ratings, synopsis). */
     @PluginMethod
     public void setDetailsText(PluginCall call) {
+        if (webSilenced(call)) return;
         final String json = call.getString("data", "");
         final Activity activity = getActivity();
         if (activity == null) {
@@ -1762,6 +1776,7 @@ public class NativeHomePlugin extends Plugin {
 
     @PluginMethod
     public void setDetailsTextRect(PluginCall call) {
+        if (webSilenced(call)) return;
         final double x = call.getDouble("x", 0.0);
         final double y = call.getDouble("y", 0.0);
         final double w = call.getDouble("w", 0.0);

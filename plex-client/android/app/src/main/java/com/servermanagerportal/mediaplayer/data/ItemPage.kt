@@ -198,7 +198,7 @@ class ItemPage {
                 val image = JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", if (cast) 90.0 else if (extra) 162.0 else 110.0).put("ih", if (cast) 90.0 else if (extra) 91.0 else 165.0)
                     .put("radius", if (cast) 0.0 else if (extra) 6.0 else 4.0).apply { if (!cast && !extra) put("homeRadius", true); if (cast) { put("circle", true); put("align", "center") }; if (!cast && !extra && c.optBoolean("watched", false)) put("badge", "tick") }
                 val box = JSONObject().put("type", "box").put("key", key).put("radius", if (cast) 40.0 else 6.0).put("pad", 0.0).apply { if (!cast && !extra) put("homeRadius", true) }.put("children", arr(image))
-                val stack = arr(box, text(c.optString("title"), if (cast) 11.0 else if (extra) 9.0 else 7.65, if (cast) 600 else if (extra) 700 else 500, "#FFFFFFFF", if (cast) 13.0 else if (extra) 11.5 else 9.55, top = if (cast) 6.0 else if (extra) 5.0 else 4.95, maxLines = if (extra) 1 else 2, align = if (cast) "center" else ""))
+                val stack = arr(box, text(c.optString("title"), if (cast) 9.8 else if (extra) 9.0 else 7.65, if (cast) 600 else if (extra) 700 else 500, "#FFFFFFFF", if (cast) 12.0 else if (extra) 11.5 else 9.55, top = if (cast) 6.0 else if (extra) 5.0 else 4.95, maxLines = if (extra) 1 else 2, align = if (cast) "center" else ""))
                 if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), if (cast) 9.0 else if (extra) 7.75 else 6.3, 500, muted, if (cast) 11.0 else if (extra) 10.0 else 7.5, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
                 kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", stack))
             }

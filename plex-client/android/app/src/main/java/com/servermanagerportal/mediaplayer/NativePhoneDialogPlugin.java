@@ -257,6 +257,8 @@ public class NativePhoneDialogPlugin extends Plugin {
 
         void open() {
             requestFocus();
+            // Native Home / the WebView can still hold the Android focus on first launch: ask again until the dialog has the keys.
+            for (int i = 1; i <= 6; i++) postDelayed(() -> { if (getVisibility() == VISIBLE && !hasFocus()) requestFocus(); }, 250L * i);
             card.setTranslationY(dp(60));
             card.setAlpha(0f);
             card.animate().alpha(1f).translationY(0f).setDuration(160).start();
