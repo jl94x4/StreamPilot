@@ -77,6 +77,18 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.884': [
+        {
+            title: 'TV',
+            items: [
+                'Native screens are now on by default for Home, titles, episodes, cast and search',
+                'Season bar on shows with many seasons keeps its width, hugs the labels and stops at its last season',
+                'Episode, show, movie and cast pages: Up, Down, Left and Right now move exactly as before, and the last card keeps focus at the end of a row',
+                'Cast page lists one credit per row and keeps the actor photo; the title page picture now moves with the page and fades into it',
+                'Opening a title no longer shows the previous title's picture while the new one loads',
+            ],
+        },
+    ],
     '1.0.883': [
         {
             title: 'Phone',
