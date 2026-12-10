@@ -229,44 +229,34 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
     fun screensaver(): JSONArray {
         val r = Rows("screensaver", acts)
         r.heading(t("settingsSectionScreensaverStart"))
-        r.choice(t("screensaverDelayMin"), t("screensaverDelayMinHint"), settings.optInt("screensaverDelayMin", 2).toString(),
+        r.ch("screensaverDelayMin", settings.optInt("screensaverDelayMin", 2).toString(),
             listOf(1, 2, 5, 10, 15, 30).map { Option(it.toString(), t("minutesValue", mapOf("count" to it))) })
         r.heading(t("settingsSectionScreensaverPictures"))
         val sources = listOf("continue_watching" to "ContinueWatching", "watchlist" to "Watchlist", "recommended" to "Recommended",
             "trending" to "Trending", "popular" to "Popular", "new_releases" to "NewReleases", "recently_added" to "RecentlyAdded",
             "most_watched" to "MostWatched", "unwatched" to "Unwatched", "trailers" to "Trailers", "random" to "Random")
-        r.choice(t("screensaverSource"), t("screensaverSourceHint"), str("screensaverSource", "continue_watching"),
-            sources.map { (value, name) -> Option(value, t("screensaverSource$name")) })
-        r.choice(t("screensaverStyle"), t("screensaverStyleHint"), str("screensaverStyle", "slideshow"),
-            options("screensaverStyle", listOf("slideshow", "panZoom", "gallery", "spotlight", "posters", "clock")))
-        r.choice(t("screensaverSlideSec"), t("screensaverSlideSecHint"), settings.optInt("screensaverSlideSec", 14).toString(),
+        r.ch("screensaverSource", str("screensaverSource", "continue_watching"), sources.map { (value, name) -> Option(value, t("screensaverSource$name")) })
+        r.ch("screensaverStyle", str("screensaverStyle", "slideshow"), options("screensaverStyle", listOf("slideshow", "panZoom", "gallery", "spotlight", "posters", "clock")))
+        r.ch("screensaverSlideSec", settings.optInt("screensaverSlideSec", 14).toString(),
             listOf(8, 14, 30, 60).map { Option(it.toString(), t("secondsValue", mapOf("count" to it))) })
-        r.choice(t("screensaverTransition"), t("screensaverTransitionHint"), str("screensaverTransition", "fade"),
-            options("screensaverTransition", listOf("fade", "instant")))
-        r.choice(t("screensaverDim"), t("screensaverDimHint"), str("screensaverDim", "medium"),
-            options("screensaverDim", listOf("light", "medium", "dark")))
+        r.ch("screensaverTransition", str("screensaverTransition", "fade"), options("screensaverTransition", listOf("fade", "instant")))
+        r.ch("screensaverDim", str("screensaverDim", "medium"), options("screensaverDim", listOf("light", "medium", "dark")))
         r.heading(t("settingsSectionScreensaverOnScreen"))
-        r.choice(t("screensaverInfo"), t("screensaverInfoHint"), str("screensaverInfo", "title"),
-            options("screensaverInfo", listOf("clock", "title", "details")))
-        r.toggle(t("screensaverShowSource"), t("screensaverShowSourceHint"), settings.optBoolean("screensaverShowSource", true))
-        r.toggle(t("screensaverShowFacts"), t("screensaverShowFactsHint"), settings.optBoolean("screensaverShowFacts", true))
+        r.ch("screensaverInfo", str("screensaverInfo", "title"), options("screensaverInfo", listOf("clock", "title", "details")))
+        r.tg("screensaverShowSource", settings.optBoolean("screensaverShowSource", true))
+        r.tg("screensaverShowFacts", settings.optBoolean("screensaverShowFacts", true))
         r.heading(t("settingsSectionScreensaverClock"))
-        r.choice(t("screensaverClockPos"), t("screensaverClockPosHint"), str("screensaverClockPos", "bottomLeft"),
-            options("screensaverClockPos", listOf("bottomLeft", "bottomRight", "topLeft", "topRight", "center", "off")))
-        r.choice(t("screensaverClockSize"), t("screensaverClockSizeHint"), str("screensaverClockSize", "medium"),
-            options("screensaverClockSize", listOf("small", "medium", "large")))
-        r.toggle(t("screensaverShiftClock"), t("screensaverShiftClockHint"), settings.optBoolean("screensaverShiftClock", false))
+        r.ch("screensaverClockPos", str("screensaverClockPos", "bottomLeft"), options("screensaverClockPos", listOf("bottomLeft", "bottomRight", "topLeft", "topRight", "center", "off")))
+        r.ch("screensaverClockSize", str("screensaverClockSize", "medium"), options("screensaverClockSize", listOf("small", "medium", "large")))
+        r.tg("screensaverShiftClock", settings.optBoolean("screensaverShiftClock", false))
         r.heading(t("settingsSectionScreensaverWeather"))
         val weather = str("screensaverWeather", "off")
-        r.choice(t("screensaverWeather"), t("screensaverWeatherHint"), weather,
-            options("screensaverWeather", listOf("off", "minimal", "glass", "badge", "stacked", "forecast")))
+        r.ch("screensaverWeather", weather, options("screensaverWeather", listOf("off", "minimal", "glass", "badge", "stacked", "forecast")))
         if (weather != "off") {
             r.input(t("screensaverWeatherCity"), settings.optString("screensaverWeatherCity", ""), t("screensaverWeatherCityPlaceholder"), set("screensaverWeatherCity") { it.take(80) })
             r.note(t("screensaverWeatherCityHint"))
-            r.choice(t("screensaverWeatherPos"), t("screensaverWeatherPosHint"), str("screensaverWeatherPos", "bottomRight"),
-                options("screensaverWeatherPos", listOf("bottomRight", "bottomLeft")))
-            r.choice(t("screensaverWeatherUnit"), t("screensaverWeatherUnitHint"), str("screensaverWeatherUnit", "auto"),
-                options("screensaverWeatherUnit", listOf("auto", "c", "f")))
+            r.ch("screensaverWeatherPos", str("screensaverWeatherPos", "bottomRight"), options("screensaverWeatherPos", listOf("bottomRight", "bottomLeft")))
+            r.ch("screensaverWeatherUnit", str("screensaverWeatherUnit", "auto"), options("screensaverWeatherUnit", listOf("auto", "c", "f")))
         }
         return r.out
     }
@@ -329,7 +319,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             field = "showClock", also = { p, v -> p.settings.put("showClock", v != "off"); p.settings.put("clockBackground", v != "plain") })
         r.tg("clock24Hour")
         r.choice(t("dateFormat"), hint("dateFormatHint"), str("dateFormat", "long"),
-            listOf("long", "longDayFirst", "ordinal", "weekday", "short", "shortDayFirst", "numericDMY", "numericMDY", "iso").map { Option(it, exampleDate(it, locale)) })
+            listOf("long", "longDayFirst", "ordinal", "weekday", "short", "shortDayFirst", "numericDMY", "numericMDY", "iso").map { Option(it, exampleDate(it, locale)) }, set("dateFormat") { it })
         r.heading(t("settingsSectionSoundPerformance"))
         r.ch("navigationSound", str("navigationSound", "off"), pick("navigationSound", listOf("off", "soft", "click", "pop", "chime", "retro")), also = { p, v -> p.sound = v })
         r.tg("reduceMotion")

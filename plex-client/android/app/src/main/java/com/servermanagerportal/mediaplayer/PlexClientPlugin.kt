@@ -713,6 +713,9 @@ class PlexClientPlugin : Plugin() {
         }
         val direct = st.optString("direct")
         if (direct.isNotEmpty()) mem.put(com.servermanagerportal.mediaplayer.data.NativeSettings.DIRECT_KEY, direct)
+        // The saved addresses are in the copy too, so clearing one shows up as a removal in `writes`.
+        st.optString("portalSaved").takeIf { it.isNotEmpty() }?.let { mem.put(com.servermanagerportal.mediaplayer.data.SettingsSave.KEY_PORTAL, it) }
+        st.optString("relaySaved").takeIf { it.isNotEmpty() }?.let { mem.put(com.servermanagerportal.mediaplayer.data.SettingsSave.KEY_RELAY, it) }
         val before = LinkedHashMap(mem.map)
         val hero = st.optJSONObject("hero") ?: org.json.JSONObject()
         val d = com.servermanagerportal.mediaplayer.data.SettingsDraft(

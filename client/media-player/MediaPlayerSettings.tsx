@@ -1186,12 +1186,12 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
 
     const handleSave = async () => {
         try {
-            if (tvShell && nativeScreenOn('settingsSave')) {
+            if (nativeScreenOn('settingsSave')) {
                 const done = await saveWithKotlin();
                 if (done !== null) {
                     if (!done) { setSaveState('error'); return; }
                     setSaveState('saved');
-                    if (isNativeHomeSupported()) nativeToast(t('mediaPlayerPage.settingsSaved'));
+                    if (tvShell && isNativeHomeSupported()) nativeToast(t('mediaPlayerPage.settingsSaved'));
                     else setToasts((prev) => pushToast(prev, t('mediaPlayerPage.settingsSaved'), 'success'));
                     return;
                 }

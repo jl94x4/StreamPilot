@@ -148,7 +148,7 @@ export const loadKotlinRoute = async (
  * On by default (9 Dec). localStorage `smpNativeScreens` overrides: a comma list picks screens (it may add `pagewrites`, the
  * page-model write reducer, still experimental), `off` / `none` returns every screen to the web page.
  */
-const DEFAULT_NATIVE_SCREENS = ['collection', 'hub', 'insights', 'item', 'library', 'person', 'playlists', 'studio', 'watchlist', 'watchtogether'];
+const DEFAULT_NATIVE_SCREENS = ['collection', 'hub', 'insights', 'item', 'library', 'person', 'playlists', 'settingsInput', 'settingsPress', 'settingsSave', 'studio', 'watchlist', 'watchtogether'];
 export const nativeScreenOn = (name: string): boolean => {
     try {
         const raw = localStorage.getItem('smpNativeScreens');
