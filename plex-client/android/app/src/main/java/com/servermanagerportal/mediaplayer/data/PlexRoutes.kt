@@ -70,6 +70,18 @@ class PlexRoutes(
         return result.put("_writes", out)
     }
 
+    /** `GET /libraries/{key}/home`: the library's Recommended rows (see [LibraryHome]). */
+    private fun libraryHome(libraryKey: String, fast: Boolean): JSONObject {
+        val (server, section) = LibraryBrowse(client, state).splitKey(libraryKey)
+        server ?: throw PlexHttpException(0, "No Plex server")
+        val many = state.enabledServers().size > 1
+        val seasonPoster = nativeSettings?.heroConfig()?.optBoolean("continueWatchingSeasonPoster", false) == true
+        val settings = HomeSettings(continueWatchingSeasonPoster = seasonPoster)
+        val enrichment = HeroEnrichment(client, server, many, HeroShared.cache, HeroShared.covers, transport, state::clientId,
+            { listOf(tokens.owner(), tokens.session(), server.accessToken).filter { it.isNotEmpty() } }, seasonPoster)
+        return LibraryHome(client, server, many, settings, HeroShared.cache, enrichment).load(section, fast)
+    }
+
     /** `session` / `home-profiles` read only (nothing recorded, no server search); the write routes answer with the key changes in `_writes`. */
     private fun auth(path: String, method: String, body: JSONObject, groups: Set<String>): JSONObject? {
         val base = authStore ?: return null
@@ -162,6 +174,7 @@ class PlexRoutes(
             if (seg.size == 2) return LibraryBrowse(client, state).browse(key(1), q)
             if (seg.size == 3 && seg[2] == "filters") return LibraryFacets(client, state, sub).filters(key(1))
             if (seg.size == 3 && seg[2] == "collections") return LibraryFacets(client, state, sub).collections(key(1))
+            if (seg.size == 3 && seg[2] == "home") return libraryHome(key(1), q["fast"] == "1")
         }
         if (on("item") && get && seg.size == 2 && seg[0] == "neighbors") return sub.neighbors(key(1), server)
         if (on("item") && get && seg.size == 3 && seg[0] == "queue" && seg[1] == "row") return sub.queueRow(key(2), server) ?: JSONObject()
