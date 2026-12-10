@@ -226,6 +226,10 @@ class PlexRoutes(
             val settings = PlaySettings.from(context.optJSONObject("settings") ?: nativeSettings?.forPlay())
             return PlayService(client, state, items, transport, sender, settings, context.optBoolean("mobileData", false)).play(key(1), q)
         }
+        if (on("play") && get && seg[0] == "download-source" && seg.size == 2) {
+            val settings = PlaySettings.from(context.optJSONObject("settings") ?: nativeSettings?.forPlay())
+            return PlayService(client, state, items, transport, sender, settings, context.optBoolean("mobileData", false)).downloadSource(key(1), q)
+        }
         // The Home billboard config (read only here; the page and the settings save own the writes).
         if (on("pages") && get && rest == "/hero-art") return heroArt(q)
         if (on("settings") && get && rest == "/home-hero-config") return nativeSettings?.heroConfig()
