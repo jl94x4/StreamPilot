@@ -34,8 +34,6 @@ public class MainActivity extends AppCompatActivity {
     private static final int TV_TARGET_CSS_WIDTH = 1920;
     private static final int VOICE_SEARCH_REQUEST = 9173;
     private static final String GMS_SEARCH_ACTION = "com.google.android.gms.actions.SEARCH_ACTION";
-    /** A cold start gets its deep link only once Home is up. */
-    private static final long COLD_INTENT_DELAY_MS = 4000;
 
     private View anchor;
     private Plugin[] hosts = new Plugin[0];
@@ -77,7 +75,7 @@ public class MainActivity extends AppCompatActivity {
         PlaybackCover.setHost(this);
         registerBackHandler();
         // A recreated activity still holds the launch intent. Do not replay it.
-        if (savedInstanceState == null) handleExternalIntent(getIntent(), true);
+        if (savedInstanceState == null) handleExternalIntent(getIntent());
         NativeBoot.INSTANCE.start(this);
     }
 
@@ -100,35 +98,25 @@ public class MainActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleExternalIntent(intent, false);
+        handleExternalIntent(intent);
     }
 
     /** Watch Next rows (smpplayer://item/...) open the title; "search for X" from Assistant opens native search. */
-    private void handleExternalIntent(@Nullable Intent intent, boolean cold) {
+    private void handleExternalIntent(@Nullable Intent intent) {
         if (intent == null) return;
         String action = intent.getAction();
-        final Runnable run;
         if (Intent.ACTION_SEARCH.equals(action) || GMS_SEARCH_ACTION.equals(action)) {
             String query = intent.getStringExtra(SearchManager.QUERY);
             if (query == null || query.trim().isEmpty()) return;
-            run = () -> NativeSearch.INSTANCE.open(this);
+            NativeBoot.INSTANCE.link(this, "search", query.trim(), null);
         } else if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
             Uri data = intent.getData();
             if (!WatchNext.DEEP_LINK_SCHEME.equals(data.getScheme())
                 || !WatchNext.DEEP_LINK_HOST_ITEM.equals(data.getHost())) return;
             String ratingKey = data.getLastPathSegment();
             if (ratingKey == null || ratingKey.trim().isEmpty()) return;
-            String server = data.getQueryParameter("server");
-            final String key = ratingKey.trim();
-            final String serverId = server == null || server.trim().isEmpty() ? null : server.trim();
-            run = () -> {
-                try { NativeNavigator.INSTANCE.open(this, key, serverId, false, null, "", false, false); }
-                catch (Throwable t) { android.util.Log.w("SPSwallowed", "MainActivity:openItem " + t.getClass().getSimpleName()); }
-            };
-        } else {
-            return;
+            NativeBoot.INSTANCE.link(this, "item", ratingKey.trim(), data.getQueryParameter("server"));
         }
-        getWindow().getDecorView().postDelayed(run, cold ? COLD_INTENT_DELAY_MS : 0);
     }
 
     /** Hardware / gesture Back: the phone navigator first, else the default (leave the app). */
@@ -222,7 +210,7 @@ public class MainActivity extends AppCompatActivity {
         if (results == null || results.isEmpty()) return;
         String query = results.get(0);
         if (query == null || query.trim().isEmpty()) return;
-        NativeSearch.INSTANCE.open(this);
+        NativeBoot.INSTANCE.link(this, "search", query.trim(), null);
     }
 
     private static boolean isTelevisionDevice(Context context) {

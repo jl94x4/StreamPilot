@@ -35,7 +35,7 @@ object NativeSettingsScreen {
     private var pickerAt = 0L
     private val tabs = listOf("home" to "settingsTabHome", "layout" to "settingsTabMenuLibraries", "playback" to "settingsTabPlayback",
         "audio" to "settingsTabAudioSubtitles", "titles" to "settingsTabTitlePages", "display" to "settingsTabAppearance", "screensaver" to "settingsTabScreensaver",
-        "account" to "settingsTabAccount")
+        "account" to "settingsTabAccount", "logs" to "settingsTabLogs")
 
     fun open(activity: Activity, libraries: List<NativeChrome.Lib>, startTab: String = "home") {
         val c = activity.applicationContext
@@ -72,7 +72,32 @@ object NativeSettingsScreen {
     private fun t(key: String) = strings!!.t("mediaPlayerPage.$key")
 
     private fun schema() = SettingsSchema(draft!!.draft, strings!!)
-    private fun rows(): JSONArray = if (tab == "account") schema().account(accountInfo()) else schema().rows(tab, libs, draft!!.cwSeasonPoster) ?: JSONArray()
+    private fun rows(): JSONArray = if (tab == "logs") logsRows() else if (tab == "account") schema().account(accountInfo()) else schema().rows(tab, libs, draft!!.cwSeasonPoster) ?: JSONArray()
+
+    /** The Logs tab: this device, Home loads, server problems and other events from this launch (NativeAppLog), and Clear logs. */
+    private fun logsRows(): JSONArray {
+        val out = JSONArray()
+        fun h(x: String) = out.put(JSONObject().put("k", "h").put("t", x))
+        fun p(x: String) = out.put(JSONObject().put("k", "p").put("t", x).put("err", false))
+        out.put(JSONObject().put("k", "btn").put("t", "Clear logs").put("style", "").put("keys", JSONArray().put("logs~clear")).put("labels", JSONArray().put("Clear logs")).put("dis", JSONArray().put(false)))
+        val c = context!!
+        val v = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }
+        val m = c.resources.displayMetrics
+        val names = com.servermanagerportal.mediaplayer.data.MirroredPlexState(CapacitorPrefs(c)).allServers().map { it.name }
+        h("This device")
+        p("Version " + v.ifEmpty { "unknown" })
+        p("TV" + if (names.isNotEmpty()) ", servers: " + names.joinToString(", ") else "")
+        p("Screen " + m.widthPixels + "x" + m.heightPixels + " px, density " + m.density + ", no web page")
+        fun group(title: String, empty: String, test: (NativeAppLog.Entry) -> Boolean) {
+            h(title)
+            val l = NativeAppLog.lines(6, test)
+            if (l.isEmpty()) p(empty) else l.forEach { p(it) }
+        }
+        group("Home loads", "Nothing yet. Open Home and come back.") { it.kind == "home" }
+        group("Server problems", "No failed requests recorded.") { it.kind == "server" }
+        group("Events and errors", "Nothing recorded.") { it.kind != "home" && it.kind != "server" }
+        return out
+    }
 
     /** The Account tab: auto sign-in and the server list write at once (device stores); the portal address is a draft until Save. */
     private fun accountInfo(): SettingsSchema.AccountInfo {
@@ -109,6 +134,7 @@ object NativeSettingsScreen {
         out.put(JSONObject().put("k", "tabs").put("keys", keys).put("labels", labels).put("sel", sel).put("dis", dis))
         val r = rows()
         for (i in 0 until r.length()) out.put(r.get(i))
+        if (tab == "logs") return JSONObject().put("accent", accent()).put("editing", "").put("rows", out)
         val msg = if (d.dirty) t("unsavedSettings") else status
         if (msg.isNotEmpty()) out.put(JSONObject().put("k", "status").put("t", msg).put("err", !d.dirty && statusErr))
         out.put(JSONObject().put("k", "save").put("keys", JSONArray().put("save").put("discard")).put("labels", JSONArray().put(t("saveSettings")).put(t("discardChanges")))
@@ -205,6 +231,7 @@ object NativeSettingsScreen {
     }
 
     private fun apply(key: String, value: String) {
+        if (tab == "logs") { if (key == "logs~clear") { NativeAppLog.clear(); push() }; return }
         if (tab == "account") { accountApply(key, value); return }
         val d = draft ?: return
         val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return

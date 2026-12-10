@@ -42,6 +42,11 @@ object NativeSearch {
         ui.postDelayed({ NativeHomePlugin.instance?.focusSearchNative("a") }, 300)
     }
 
+    /** Assistant / system search (no-page boot): the keyboard opens with the words already typed and the results coming. */
+    fun openWith(activity: Activity, q: String) {
+        open(activity); query = q.take(60); push(); run(++seq)
+    }
+
     fun close() {
         if (!open) return
         open = false; ui.removeCallbacksAndMessages(null)

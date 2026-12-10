@@ -34,9 +34,10 @@ object NativeBoot {
     @Volatile var running = false
         private set
 
+    /** On by default on a TV; `--ez noPage false` (stored) goes back to the web page, `--ez noPage true` forces it on elsewhere. */
     fun noPage(context: Context): Boolean = try {
-        val debuggable = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        debuggable && context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.contains(KEY)) prefs.getBoolean(KEY, false) else isTv(context)
     } catch (_: Throwable) { false }
 
     fun setNoPage(context: Context, on: Boolean) {
@@ -68,6 +69,7 @@ object NativeBoot {
                 } else afterAuth(activity, false)
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "boot failed: ${e.message}")
+                NativeAppLog.add("server", "Could not reach the server: " + e.message)
                 dismissSplash(activity)
                 NativeNavigator.failPanel { start2(activity) }
             }
@@ -75,6 +77,21 @@ object NativeBoot {
     }
 
     private fun start2(activity: Activity) { running = false; start(activity) }
+
+    @Volatile private var homeReady = false
+    @Volatile private var pendingLink: (() -> Unit)? = null
+
+    /** A Watch Next card (`item`) or a system "search for X" (`search`) with no page: waits for Home, then opens it natively. */
+    fun link(activity: Activity, kind: String, arg: String, server: String?) {
+        val go = {
+            activity.runOnUiThread {
+                if (kind == "search") { NativeHomePlugin.instance?.clearBillboardNative(); NativeChrome.setActive("Search"); NativeSearch.openWith(activity, arg) }
+                else Thread { NativeNavigator.open(activity.applicationContext, arg, server?.takeIf { it.isNotEmpty() }) }.start()
+            }
+            Unit
+        }
+        if (homeReady) go() else pendingLink = go
+    }
 
     private fun afterAuth(activity: Activity, fresh: Boolean) {
         val context = activity.applicationContext
@@ -109,6 +126,7 @@ object NativeBoot {
                 val json = homeRows(context, home)
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
                 android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
+                NativeAppLog.add("home", "Home loaded: " + JSONObject(json).optJSONArray("rows")?.length() + " rows")
                 if (isTv(context)) {
                     NativeHomePlugin.instance?.showRowsJson(json)
                     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 700)
@@ -126,8 +144,11 @@ object NativeBoot {
                 }
                 dismissSplash(activity)
                 NativeNavigator.hideFailPanel()
+                homeReady = true
+                pendingLink?.let { pendingLink = null; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ it() }, 900) }
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "home failed: ${e.message}")
+                NativeAppLog.add("home", "Home failed: " + e.message)
                 dismissSplash(activity)
                 NativeNavigator.failPanel { showHome(activity) }
             }
