@@ -108,7 +108,7 @@ export const WatchTogetherLobby: React.FC<Props> = ({
     /** Bumped by "Try again" so the room is started once more. */
     const [attempt, setAttempt] = useState(0);
 
-    // Experimental (localStorage smpNativeOwp=1, phone native screens only): the room runs in Kotlin on the Open Watch Party port.
+    // On by default (localStorage smpNativeOwp=0 opts out; phone native screens): the room runs in Kotlin on the Open Watch Party port.
     const [nativeSettings] = usePlayerSettings();
     // TV (the lobby page is native when smpNativeScreens has 'watchtogether') runs the same Kotlin room.
     const nativeOwp = ((!tvShell && isPhoneUi() && nativeSettings.nativePhoneUi && isNativePhoneHomeSupported()) || (tvShell && isNativeHomeSupported() && nativeScreenOn('watchtogether'))) && nativeOwpEnabled();

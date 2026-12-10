@@ -455,9 +455,9 @@ export const launchLiveNatively = async (item: Record<string, unknown>): Promise
 };
 
 
-/** Native Open Watch Party in the phone lobby (experimental): off unless localStorage `smpNativeOwp` is '1'. */
+/** Native Open Watch Party room (phone and TV lobby): on by default (10 Dec); localStorage `smpNativeOwp` = '0' opts out. */
 export const nativeOwpEnabled = () => {
-    try { return localStorage.getItem('smpNativeOwp') === '1'; } catch { return false; }
+    try { return localStorage.getItem('smpNativeOwp') !== '0'; } catch { return true; }
 };
 
 export type NativeLobby = { error?: string; busy?: boolean; offer?: { deltaMs: number }; declined?: boolean; room?: { code: string; roster: Array<{ name: string; thumb?: string; host: boolean }> } };
