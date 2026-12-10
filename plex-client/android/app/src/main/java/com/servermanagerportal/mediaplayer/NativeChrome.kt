@@ -144,6 +144,7 @@ object NativeChrome {
     /** True when the event was the menu's. */
     fun handle(event: String, rowId: String, key: String): Boolean {
         if (NativeSettingsScreen.open && NativeSettingsScreen.handle(event, rowId, key)) return true
+        if (NativeSearch.open && NativeSearch.handle(event, rowId, key)) return true
         if (NativeInsights.open && NativeInsights.handle(event)) return true
         if (NativeLiveTv.open && NativeLiveTv.handle(event, key)) return true
         if (!on) return false
@@ -172,6 +173,7 @@ object NativeChrome {
                 NativeSettingsScreen.close()
                 NativeLiveTv.close()
                 NativeInsights.close()
+                NativeSearch.close()
                 active = title
                 open(title)
                 return true

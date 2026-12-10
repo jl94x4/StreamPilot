@@ -600,6 +600,12 @@ public class NativeHomePlugin extends Plugin {
         if (activity != null) applyBrowse(activity, json, vw, true, rgb, true, null);
     }
 
+    /** The Browse grid replaced without taking the remote (Search keeps it on the keyboard while results change). */
+    void showBrowseJsonKeepFocus(final String json, final double vw, final String rgb) {
+        final Activity activity = getActivity();
+        if (activity != null) applyBrowse(activity, json, vw, true, rgb, false, null);
+    }
+
     void focusBrowseKey(final String key) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -1249,6 +1255,30 @@ public class NativeHomePlugin extends Plugin {
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:946" + " " + ignored.getClass().getSimpleName()); }
             call.resolve();
         });
+    }
+
+    /** The search keyboard without a PluginCall (Kotlin search, no web page); rect in layout units of [vw]. */
+    void showSearchJson(final String json, final float x, final float y, final float w, final float h, final float vw) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                NativeSearchView v = ensureSearch(activity);
+                v.setData(new org.json.JSONObject(json));
+                v.setRect(x, y, w, h, vw);
+                if (backCallback != null) backCallback.setEnabled(true);
+            } catch (Throwable err) { android.util.Log.w("SPSwallowed", "showSearchJson " + err); }
+        });
+    }
+
+    void hideSearchNative() {
+        final Activity activity = getActivity();
+        if (activity != null && searchView != null) activity.runOnUiThread(() -> searchView.clear());
+    }
+
+    void focusSearchNative(final String key) {
+        final Activity activity = getActivity();
+        if (activity != null && searchView != null) activity.runOnUiThread(() -> searchView.focusKey(key));
     }
 
     @PluginMethod

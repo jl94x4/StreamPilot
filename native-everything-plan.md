@@ -1280,3 +1280,7 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 ### A4 Insights from the menu with no page (10 Dec)
 - `NativeInsights` loads history with `ActivityPages.insights` (quick pass, then full), builds the page with `InsightsScreen` and shows it in the page container. Walked on TV: 799 titles, stat boxes, genres, decades, studios, ratings and countries drew from SubZero.
 - Not wired: the detail sheets behind each box. Still "not available": Search, More.
+
+### A4 Search from the menu with no page (10 Dec)
+- `NativeSearch`: the keyboard is the existing `NativeSearchView`, laid out from the web CSS (`.player-tv-search`: 25rem panel, 6 columns, 3.05rem keys, rem = 9 units at vw 960) instead of measured off the page; results come from `SearchService` after a 450 ms pause and draw as a poster grid right of the keyboard (`showBrowseJsonKeepFocus`). Walked on TV: typed a, l, i -> 162 results; Back returns to Home.
+- Differences from the web page, not matched yet: results are one poster grid, not hub rails (Movies / Shows / People); person hits are left out; no Recent / Popular searches or "Opened from search" row; the keyboard geometry is computed, not compared with a web screenshot. Opening a result and Back-to-results were not walked (same navigator path as Browse).

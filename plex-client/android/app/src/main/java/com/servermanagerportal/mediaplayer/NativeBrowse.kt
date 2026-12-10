@@ -33,10 +33,15 @@ object NativeBrowse {
         plugin.showBrowseJson(lastData, 960.0, "6 10 16")
         plugin.showLibHeaderJson(lastHeader)
         NativeChrome.cover(false)
+        NativeSearch.resume()
         if (cardKey.isNotEmpty()) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ plugin.focusBrowseKey(cardKey) }, 150)
     }
 
-    fun cover() { NativeHomePlugin.instance?.showLibHeaderJson(JSONObject().put("vw", 960).put("hidden", true).toString()) }
+    /** Search's result grid, kept so Back from a title shows it again (no header). */
+    fun holdGrid(data: String) { lastData = data; lastHeader = JSONObject().put("vw", 960).put("hidden", true).toString(); open = true }
+    fun focusFirst() { NativeHomePlugin.instance?.focusBrowseKey("") }
+
+    fun cover() { NativeSearch.cover(); NativeHomePlugin.instance?.showLibHeaderJson(JSONObject().put("vw", 960).put("hidden", true).toString()) }
 
     fun open(activity: Activity, key: String, title: String, type: String) {
         Thread {
