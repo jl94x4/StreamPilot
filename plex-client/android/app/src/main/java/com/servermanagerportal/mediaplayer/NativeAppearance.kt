@@ -32,6 +32,7 @@ object NativeAppearance {
         val fontChanged = NativeFonts.setKey(p.optString("appFont", "default"))
         val plugin = NativeHomePlugin.instance
         plugin?.applyLookNative()
+        NativeChrome.refresh()
         if (fontChanged) plugin?.fontChangedNative(context)
     }
 }

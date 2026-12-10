@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.Strings
 import org.json.JSONArray
@@ -120,8 +121,20 @@ object NativeChrome {
             nav.put("items", items).put("labels", tpl.getJSONArray("labels")).put("rules", tpl.getJSONArray("rules"))
         }
         root.put("nav", nav)
-        if (!NativeBrowse.open) root.put("clock", clone(tpl.getJSONObject("clock")).put("t", SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())))
+        if (!NativeBrowse.open) clockJson(tpl)?.let { root.put("clock", it) }
         return root
+    }
+
+    /** The clock as Settings > Appearance asks: shown or not, with or without its pill, 24 or 12 hour. */
+    private fun clockJson(tpl: JSONObject): JSONObject? {
+        val st = try { NativeSettings(CapacitorPrefs(appContext ?: return null)).player() } catch (_: Exception) { JSONObject() }
+        if (!st.optBoolean("showClock", true)) return null
+        val h24 = st.optBoolean("clock24Hour", true)
+        val c = clone(tpl.getJSONObject("clock"))
+        c.put("t", SimpleDateFormat(if (h24) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date()))
+        if (!h24) { val right = c.optDouble("x") + c.optDouble("w"); c.put("w", 70.0).put("x", right - 70.0) }
+        if (!st.optBoolean("clockBackground", true)) c.put("bg", 0)
+        return c
     }
 
     private fun push() {
