@@ -34,9 +34,10 @@ object NativeBoot {
     @Volatile var running = false
         private set
 
+    /** On by default on a TV; `--ez noPage false` (stored) goes back to the web page, `--ez noPage true` forces it on elsewhere. */
     fun noPage(context: Context): Boolean = try {
-        val debuggable = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        debuggable && context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.contains(KEY)) prefs.getBoolean(KEY, false) else isTv(context)
     } catch (_: Throwable) { false }
 
     fun setNoPage(context: Context, on: Boolean) {
