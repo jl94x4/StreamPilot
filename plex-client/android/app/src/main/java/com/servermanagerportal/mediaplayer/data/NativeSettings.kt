@@ -46,6 +46,14 @@ class NativeSettings(private val store: KeyValueStore, private val prefix: Strin
     /** `readPlayerSettings()`: the normalised player settings (the defaults when nothing is stored or it cannot be read). */
     fun player(): JSONObject = blob(PLAYER_KEY)?.let { PlayerSettingsModel.normalize(it) } ?: PlayerSettingsModel.defaults()
 
+    /** `readHeroConfig()` of plexDirect.ts: the Home billboard's source and two switches (unreadable or unknown values read as the defaults). */
+    fun heroConfig(): JSONObject {
+        val parsed = blob(PlayerMemory.HERO_CONFIG)
+        val mode = Js.str(parsed?.opt("mode")).let { if (it in PlayerMemory.HERO_MODES) it else "trending_week" }
+        return JSONObject().put("mode", mode).put("seasonalInWindowOnly", parsed?.opt("seasonalInWindowOnly") == true)
+            .put("continueWatchingSeasonPoster", parsed?.opt("continueWatchingSeasonPoster") == true)
+    }
+
     /** `readSettings()` of plexDirect.ts: the defaults overlaid with the direct-playback store. */
     fun direct(): JSONObject = PlayerSettingsModel.defaults().also { d -> blob(DIRECT_KEY)?.let { o -> o.keys().forEach { k -> d.put(k, o.get(k)) } } }
 

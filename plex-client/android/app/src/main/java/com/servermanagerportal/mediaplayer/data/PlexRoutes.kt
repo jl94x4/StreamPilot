@@ -9,7 +9,7 @@ import java.net.URLDecoder
  * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (server changes, settings).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
- * livetv, writes, manage, play, account (me, saved servers, server status), auth (session status and Home profile list, read only; no saved server = not handled, the JS finds one) and authwrites (PIN login, profile switch, logout, server selection; answers carry the key changes in `_writes` for the JS to store), discovery (Portal find / service logos). `all` turns every group on.
+ * livetv, writes, manage, play, account (me, saved servers, server status), settings (the Home billboard config, read only), auth (session status and Home profile list, read only; no saved server = not handled, the JS finds one) and authwrites (PIN login, profile switch, logout, server selection; answers carry the key changes in `_writes` for the JS to store), discovery (Portal find / service logos). `all` turns every group on.
  */
 class PlexRoutes(
     private val client: PlexClient,
@@ -191,6 +191,8 @@ class PlexRoutes(
             val settings = PlaySettings.from(context.optJSONObject("settings") ?: nativeSettings?.forPlay())
             return PlayService(client, state, items, transport, sender, settings, context.optBoolean("mobileData", false)).play(key(1), q)
         }
+        // The Home billboard config (read only here; the page and the settings save own the writes).
+        if (on("settings") && get && rest == "/home-hero-config") return nativeSettings?.heroConfig()
         if (on("account") && get) when (rest) {
             "/me" -> return account.me()
             "/servers" -> return account.servers()

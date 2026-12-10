@@ -178,6 +178,8 @@ const writeHeroConfig = (body: any): HeroConfig & { saved: boolean } => {
         continueWatchingSeasonPoster: body?.continueWatchingSeasonPoster === true,
     };
     try { localStorage.setItem(HERO_CONFIG_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    // Kotlin answers the GET from the exported copy, so copy this change across now instead of at the next scheduled export.
+    void import('./userDataExport').then((m) => m.exportUserData()).catch(() => undefined);
     return { ...next, saved: true };
 };
 
