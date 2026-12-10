@@ -77,6 +77,23 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.885': [
+        {
+            title: 'TV',
+            items: [
+                'A title opened from a card no longer loses the remote after about 30 seconds, and its picture and logo are no longer repainted by the page underneath',
+                'Screensaver: Up and every other button now respond, and the remote reaches it even when a page holds focus',
+                'Cast names on the title page are slightly smaller, and What’s New takes the remote as soon as it opens',
+                'Title page: Watch Together opens the lobby, and Play asks which version when a title has more than one file',
+            ],
+        },
+        {
+            title: 'Phone',
+            items: [
+                'More menu on a title: Watch Together opens the lobby for that title',
+            ],
+        },
+    ],
     '1.0.884': [
         {
             title: 'TV',
