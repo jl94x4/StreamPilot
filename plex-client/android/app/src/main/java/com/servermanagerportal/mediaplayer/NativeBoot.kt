@@ -130,6 +130,7 @@ object NativeBoot {
                 NativeItemExtras.warmWatchlist(context)
                 heroCovers(context, home)
                 watchlistRow(context, home)
+                onNowRow(context, home)
                 NativeAppLog.add("home", "Home loaded: " + JSONObject(json).optJSONArray("rows")?.length() + " rows")
                 if (isTv(context)) {
                     NativeHomePlugin.instance?.showRowsJson(json)
@@ -229,6 +230,22 @@ object NativeBoot {
      * so it runs here, after Home is up, and the rows are drawn again with the covers (the view only redraws the pictures that changed).
      */
     /** The Watchlist row (Settings > Home > Watchlist): fetched once Home is up, then Home is drawn again with it. */
+    @Volatile private var onNowItems: List<JSONObject>? = null
+
+    /** Settings > Home > Live TV On Now: what is airing now, as a row after the Watchlist (Plex Live TV only). */
+    private fun onNowRow(context: Context, home: JSONObject) {
+        if (!isTv(context) || !NativeSettings(CapacitorPrefs(context)).player().optBoolean("showOnNowHome", false)) { onNowItems = null; return }
+        Thread {
+            try {
+                val res = NativeItemExtras.routes(context).handle("/api/media-player/livetv/onnow", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("items")
+                val list = (0 until (res?.length() ?: 0)).mapNotNull { res!!.optJSONObject(it) }.filter { Js.str(it.opt("ratingKey")).isNotEmpty() }
+                onNowItems = list
+                android.util.Log.i("NativeBoot", "on now row " + list.size)
+                if (list.isNotEmpty()) NativeHomePlugin.instance?.showRowsJson(homeRows(context, home))
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "on now row failed: ${e.message}") }
+        }.start()
+    }
+
     private fun watchlistRow(context: Context, home: JSONObject) {
         if (!isTv(context) || !NativeSettings(CapacitorPrefs(context)).player().optBoolean("showWatchlist", true)) return
         Thread {
@@ -310,6 +327,10 @@ object NativeBoot {
         if (player.optBoolean("showWatchlist", true)) watchlistItems?.takeIf { it.isNotEmpty() }?.let { wl ->
             val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             row("home.watchlist", s.t("mediaPlayerPage.navWatchlist").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Watchlist", wl.filter { !BrowseCards.isMusic(it) }, false)?.let { rows.put(it) }
+        }
+        if (player.optBoolean("showOnNowHome", false)) onNowItems?.takeIf { it.isNotEmpty() }?.let { now ->
+            val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+            row("home.onnow", s.t("mediaPlayerPage.liveTvOnNow").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "On Now", now, false)?.let { rows.put(it) }
         }
         val showBecause = player.optBoolean("showBecauseYouWatched", true)
         val showPlaylists = player.optBoolean("showPlaylists", true)

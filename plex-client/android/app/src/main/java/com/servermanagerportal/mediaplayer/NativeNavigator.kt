@@ -104,6 +104,8 @@ object NativeNavigator {
         val personCard = if (event == "railOpen") (Regex("""page~(?:rail|credit)~(\d+)""").matchEntire(key)?.groupValues?.get(1) ?: rowCard?.groupValues?.get(2)) else null
         val rowServer = rowCard?.groupValues?.get(1)?.takeIf { it.isNotEmpty() }
         val browse = event == "browseOpen" || personCard != null
+        // Settings > Home > On Now: a press on an airing opens Live TV (an airing is not a library title)
+        if (event == "open" && rowId.endsWith("home.onnow")) { NativeHomePlugin.instance?.activity?.let { NativeLiveTv.open(it) }; return@Interceptor true }
         if ((event != "open" && !browse) || key.isEmpty()) return@Interceptor false
         // A Library grid's Retry / studio tiles are not titles: only plain rating keys go to the navigator.
         if (event == "browseOpen" && !key.all { it.isDigit() }) return@Interceptor false
