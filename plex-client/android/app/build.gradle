@@ -65,8 +65,8 @@ android {
         release {
             // Same v1+v2 rule as debug: Fire OS rejects v2-only APKs.
             if (releaseKeystorePropsFile.exists()) signingConfig signingConfigs.release
-            // R8 obfuscates the libraries (Play flags low DEX obfuscation). The app's own package,
-            // Capacitor, Cordova and the native-backed decoders keep their names: see proguard-rules.pro.
+            // R8 obfuscates the libraries (Play flags low DEX obfuscation). The app's own package
+            // and the native-backed decoders keep their names: see proguard-rules.pro.
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -80,6 +80,10 @@ android {
             useLegacyPackaging true
         }
     }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
     kotlinOptions {
         jvmTarget = '17'
     }
@@ -90,13 +94,13 @@ android {
 }
 
 repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    flatDir {
+        dirs 'libs'
     }
 }
 
 // Media3 1.11's media3-session asks for lifecycle-service 2.8, which pulls all of AndroidX Lifecycle
-// to its Kotlin-multiplatform 2.8 line. With AGP 8.2 (Capacitor 6) Gradle then resolves the
+// to its Kotlin-multiplatform 2.8 line. With AGP 8.2 Gradle then resolves the
 // *desktop* variants, and the app crashes on start (NoClassDefFoundError ReportFragment).
 // 2.6.2 is the last Android-only Lifecycle; Media3 only needs its long-stable LifecycleService.
 configurations.all {
@@ -131,17 +135,13 @@ dependencies {
     implementation "com.google.mlkit:face-detection:16.1.7"
     // LiteRT (the renamed TensorFlow Lite) ships 16 KB-aligned native libraries; Google Play requires them.
     implementation "com.google.ai.edge.litert:litert:1.4.0"
-    implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:20240303"
     // Real android.net.Uri / org.json on the JVM for the player helper tests (.\gradlew.bat test).
     testImplementation "org.robolectric:robolectric:4.16.1"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
-
-apply from: 'capacitor.build.gradle'
 
 try {
     def servicesJSON = file('google-services.json')

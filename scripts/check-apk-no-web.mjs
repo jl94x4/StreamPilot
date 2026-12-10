@@ -65,15 +65,23 @@ const FILE_RULES = [
     [/(^|\/)assets\/native-bridge\.js$/, 'Capacitor native bridge'],
     [/(^|\/)assets\/(cordova|cordova_plugins)\.js$/, 'Cordova script'],
 ];
-// Dex type descriptors / class names. `Landroid/webkit/WebView` also matches WebViewClient etc.
+// Dex type descriptors / class names. Any `Landroid/webkit/...;` type is a finding, except the two that two
+// libraries mention without ever creating a WebView (see LIBRARY_WEBKIT).
 const DEX_NEEDLES = [
-    'Landroid/webkit/WebView',
-    'Landroid/webkit/WebChromeClient',
-    'Landroid/webkit/WebSettings',
     'Lcom/getcapacitor/',
     'Lcom/capacitorjs/',
     'Lorg/apache/cordova/',
 ];
+// Libraries we ship that name WebView in their dex but only create one on request:
+//   androidx.media3.ui.WebViewSubtitleOutput: only for SubtitleView.VIEW_TYPE_WEB (the app uses the canvas view);
+//   androidx.core.text.util.LinkifyCompat: WebView.findAddress, never called by the app.
+// Allowed only while that library class is in the same dex. Anything else under android/webkit is a finding.
+const LIBRARY_WEBKIT = new Map([
+    ['Landroid/webkit/WebView;', ['Landroidx/media3/ui/WebViewSubtitleOutput', 'Landroidx/core/text/util/LinkifyCompat;']],
+    ['Landroid/webkit/WebSettings;', ['Landroidx/media3/ui/WebViewSubtitleOutput']],
+    // Pure utility (file extension <-> MIME type), loads no WebView.
+    ['Landroid/webkit/MimeTypeMap;', ['']],
+]);
 const XML_NEEDLES = ['WebView', 'capacitor', 'getcapacitor'];
 
 const list = entries(buf);
@@ -93,6 +101,12 @@ for (const e of list) {
     // AAB keeps dex under <module>/dex/, APK at the root.
     if (/^classes\d*\.dex$/.test(base)) {
         const data = read(e);
+        const text = data.toString('latin1');
+        for (const m of new Set(text.match(/Landroid\/webkit\/[A-Za-z0-9_$]+;/g) || [])) {
+            const owners = LIBRARY_WEBKIT.get(m);
+            if (owners && owners.some((o) => text.includes(o))) continue;
+            add(e.name, m);
+        }
         for (const needle of DEX_NEEDLES) {
             const at = data.indexOf(needle);
             if (at >= 0) {
@@ -106,6 +120,29 @@ for (const e of list) {
         const utf8 = data.toString('latin1');
         for (const needle of XML_NEEDLES) {
             if (utf16.includes(needle) || utf8.includes(needle)) add(e.name, `binary XML mentions "${needle}"`);
+        }
+    }
+}
+
+// Source guard: the app's own code must not name a WebView type, a WebView cookie jar or the web hooks, so that the
+// two library mentions above can never be ours. Comments are ignored.
+{
+    const srcRoot = new URL('../plex-client/android/app/src/main/java/', import.meta.url);
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
+        d.isDirectory() ? walk(new URL(d.name + '/', dir)) : /\.(java|kt)$/.test(d.name) ? [new URL(d.name, dir)] : []);
+    const bad = /android\.webkit\.|\bWebView\b|\bCookieManager\b|\bJavascriptInterface\b|VIEW_TYPE_WEB|com\.getcapacitor|com\.capacitorjs|org\.apache\.cordova/;
+    if (fs.existsSync(srcRoot)) {
+        for (const f of walk(srcRoot)) {
+            let inBlock = false;
+            fs.readFileSync(f, 'utf8').split(/\r?\n/).forEach((line, i) => {
+                let t = line;
+                if (inBlock) { const end = t.indexOf('*/'); if (end < 0) return; t = t.slice(end + 2); inBlock = false; }
+                t = t.replace(/\/\*.*?\*\//g, '');
+                const open = t.indexOf('/*');
+                if (open >= 0) { inBlock = true; t = t.slice(0, open); }
+                t = t.replace(/\/\/.*$/, '').replace(/"(?:[^"\\]|\\.)*"/g, '""');
+                if (bad.test(t)) add(f.pathname.split('/java/')[1] + ':' + (i + 1), 'source names a web type: ' + t.trim().slice(0, 80));
+            });
         }
     }
 }
