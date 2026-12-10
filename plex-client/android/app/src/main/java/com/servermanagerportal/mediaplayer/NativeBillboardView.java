@@ -297,10 +297,10 @@ final class NativeBillboardView extends FrameLayout {
             final String dir = o.optString("dir", "");
             if (!dir.isEmpty() && !first) {
                 content.animate().cancel();
-                content.animate().alpha(0f).translationY(dp("down".equals(dir) ? -14f : 14f)).setDuration(110).withEndAction(() -> {
+                content.animate().alpha(0f).translationY(dp("down".equals(dir) ? -14f : 14f)).setDuration(NativeMotion.dur(110)).withEndAction(() -> {
                     bind(o, accent);
                     content.setTranslationY(dp("down".equals(dir) ? 14f : -14f));
-                    content.animate().alpha(1f).translationY(0f).setDuration(190).start();
+                    content.animate().alpha(1f).translationY(0f).setDuration(NativeMotion.dur(190)).start();
                 }).start();
                 return;
             }
@@ -656,6 +656,6 @@ final class NativeBillboardView extends FrameLayout {
     /** The sidebar slid the page right: the copy follows it. */
     void setShift(float px) {
         animate().cancel();
-        animate().translationX(dp(px)).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        animate().translationX(dp(px)).setDuration(NativeMotion.dur(180)).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 }

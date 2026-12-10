@@ -413,7 +413,7 @@ final class NativeEpisodeRail extends FrameLayout {
         public void run() {
             for (int i = 0; i < rv.getChildCount(); i++) {
                 View c = rv.getChildAt(i);
-                if (!c.isFocused() && c.getScaleX() > 1f) c.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+                if (!c.isFocused() && c.getScaleX() > 1f) c.animate().scaleX(1f).scaleY(1f).setDuration(NativeMotion.dur(180)).start();
                 c.invalidate();
                 if (c instanceof Card) ((Card) c).updateRing();
             }
@@ -673,7 +673,7 @@ final class NativeEpisodeRail extends FrameLayout {
             if (gained) NativeDetailRail.releaseHeldLooks();
             float to = (gained || retained()) ? FOCUS_SCALE : 1f;
             animate().cancel();
-            animate().scaleX(to).scaleY(to).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
+            animate().scaleX(to).scaleY(to).setDuration(NativeMotion.dur(180)).setInterpolator(new DecelerateInterpolator()).start();
             invalidate();
             updateRing();
             if (gained && data != null) {

@@ -416,7 +416,7 @@ final class NativeDetailActions extends FrameLayout {
             if (anim != null) anim.cancel();
             if (Math.abs(expand - to) < 0.001f) return;
             anim = android.animation.ValueAnimator.ofFloat(expand, to);
-            anim.setDuration(open ? 170 : 140);
+            anim.setDuration(NativeMotion.dur(open ? 170 : 140));
             anim.setInterpolator(new android.view.animation.DecelerateInterpolator());
             anim.addUpdateListener(a -> {
                 expand = (float) a.getAnimatedValue();

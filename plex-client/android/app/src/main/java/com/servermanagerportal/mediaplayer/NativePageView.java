@@ -583,7 +583,7 @@ final class NativePageView extends FrameLayout {
         animate().cancel();
         setAlpha(0f);
         setTranslationY(getResources().getDisplayMetrics().density * 18f);
-        animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).withLayer().start();
+        animate().alpha(1f).translationY(0f).setDuration(NativeMotion.dur(220)).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).withLayer().start();
     }
 
     void clear() {
@@ -1059,7 +1059,7 @@ final class NativePageView extends FrameLayout {
             return;
         }
         scrollAnim = ValueAnimator.ofFloat(scrollY, target);
-        scrollAnim.setDuration(180);
+        scrollAnim.setDuration(NativeMotion.dur(180));
         scrollAnim.setInterpolator(new DecelerateInterpolator());
         scrollAnim.addUpdateListener(a -> {
             scrollY = (float) a.getAnimatedValue();

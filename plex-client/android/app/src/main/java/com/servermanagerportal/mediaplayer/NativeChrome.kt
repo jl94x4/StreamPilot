@@ -86,6 +86,31 @@ object NativeChrome {
         return o
     }
 
+    private fun settingsStr(key: String): String {
+        val c = appContext ?: return ""
+        return try { NativeSettings(CapacitorPrefs(c)).player().optString(key) } catch (_: Exception) { "" }
+    }
+
+    /** Settings > Side menu > Icons only: the open menu keeps the rail's width, with no names, and the page stays where it is. */
+    fun iconsOnly(): Boolean = settingsStr("navStyle") == "icons"
+
+    private fun iconsOnlyNav(tpl: JSONObject, nav: JSONObject, items: JSONArray) {
+        nav.put("w", 41.25).put("labels", JSONArray()).put("rules", JSONArray())
+        val collapsed = tpl.getJSONObject("collapsed").getJSONArray("items")
+        val cSwitch = (0 until collapsed.length()).map { collapsed.getJSONObject(it) }.firstOrNull { it.getString("k").endsWith("|Switch User") }
+        for (i in 0 until items.length()) {
+            val it = items.getJSONObject(i)
+            it.put("x", 13.75).put("w", 27.5).put("l", "").put("lw", 0.0)
+            if (it.getString("k").endsWith("|Switch User")) {
+                it.put("sh", JSONArray())
+                if (cSwitch != null) {
+                    val dy = it.getDouble("y") - cSwitch.getDouble("y")
+                    it.put("avx", cSwitch.optDouble("avx") ).put("avy", cSwitch.optDouble("avy") + dy).put("avw", cSwitch.optDouble("avw"))
+                }
+            }
+        }
+    }
+
     fun payload(expand: Boolean): JSONObject {
         val tpl = template ?: return JSONObject()
         val root = JSONObject().put("vw", tpl.optDouble("vw", 960.0)).put("accent", tpl.optString("accent", "247 198 0")).put("hidden", covered).put("dim", false)
@@ -119,7 +144,9 @@ object NativeChrome {
             items.put(item(settings, index++, "Settings", settings.getDouble("y")))
             items.put(item(sw, index++, "Switch User", sw.getDouble("y")).also { it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial) })
             nav.put("items", items).put("labels", tpl.getJSONArray("labels")).put("rules", tpl.getJSONArray("rules"))
+            if (iconsOnly()) iconsOnlyNav(tpl, nav, items)
         }
+        if (!expand && settingsStr("navClosedStyle") == "panel") nav.put("panel", tpl.getJSONObject("expanded").optInt("panel"))
         root.put("nav", nav)
         if (!NativeBrowse.open) clockJson(tpl)?.let { root.put("clock", it) }
         return root
@@ -146,7 +173,7 @@ object NativeChrome {
         expanded = true; scrollY = 0.0
         push()
         NativeSettingsScreen.menu(true)
-        NativeHomePlugin.instance?.setRowsShiftNative(235f, true)
+        NativeHomePlugin.instance?.setRowsShiftNative(if (iconsOnly()) 0f else 235f, true)
         val key = payload(true).getJSONObject("nav").getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optBoolean("a") } ?: a.getJSONObject(0) }.getString("k")
         ui.postDelayed({ NativeHomePlugin.instance?.focusChromeKey(key) }, 60)
     }

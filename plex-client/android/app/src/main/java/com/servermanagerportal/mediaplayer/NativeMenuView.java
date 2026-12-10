@@ -176,7 +176,7 @@ final class NativeMenuView extends FrameLayout {
             if (!wasShown) {
                 setAlpha(0f);
                 setVisibility(VISIBLE);
-                animate().alpha(1f).setDuration(110).start();
+                animate().alpha(1f).setDuration(NativeMotion.dur(110)).start();
                 bringToFront();
                 ignoreSelectUntil = SystemClock.uptimeMillis() + 750;
                 sawUp = false;

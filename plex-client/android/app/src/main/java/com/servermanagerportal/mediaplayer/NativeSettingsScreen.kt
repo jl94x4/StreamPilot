@@ -238,6 +238,7 @@ object NativeSettingsScreen {
         val d = draft ?: return
         val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return
         d.apply(patch)
+        if (key == "navigationSound" && value.isNotEmpty()) NativeNavSound.preview(value)
         if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); NativeAppearance.apply(context!!) } catch (_: Exception) { }
         push()
     }

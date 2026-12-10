@@ -204,7 +204,7 @@ public class NativeHomePlugin extends Plugin {
                 if (wasHidden) view.setAlpha(0f);
                 if (wasHidden) view.beginRestore();
                 view.setVisibility(View.VISIBLE);
-                view.animate().alpha(1f).setDuration(wasHidden ? 220 : 0).start();
+                view.animate().alpha(1f).setDuration(NativeMotion.dur(wasHidden ? 220 : 0)).start();
                 setWebTransparent(true);
                 backCallback.setEnabled(true);
                 view.restoreFocus();
@@ -252,7 +252,7 @@ public class NativeHomePlugin extends Plugin {
                 if (wasHidden) view.setAlpha(0f);
                 if (wasHidden) view.beginRestore();
                 view.setVisibility(View.VISIBLE);
-                view.animate().alpha(1f).setDuration(wasHidden ? 220 : 0).start();
+                view.animate().alpha(1f).setDuration(NativeMotion.dur(wasHidden ? 220 : 0)).start();
                 setWebTransparent(true);
                 if (focus && (wasHidden || !view.hasFocusInside() || (web() != null && web().isFocused()))) {
                     backCallback.setEnabled(true);
@@ -294,7 +294,7 @@ public class NativeHomePlugin extends Plugin {
             if (backCallback != null) backCallback.setEnabled(false);
             view.animate().cancel();
             pendingHide = call;
-            view.animate().alpha(0f).setDuration(280).withEndAction(() -> {
+            view.animate().alpha(0f).setDuration(NativeMotion.dur(280)).withEndAction(() -> {
                 if (pendingHide != call) return; // something was shown again meanwhile: leave it
                 hideInternal();
                 view.setAlpha(1f);
@@ -657,7 +657,7 @@ public class NativeHomePlugin extends Plugin {
                 view.enterBrowse(rgb);
                 if (wasHidden) view.setAlpha(0f);
                 view.setVisibility(View.VISIBLE);
-                view.animate().alpha(1f).setDuration(wasHidden ? 220 : 0).start();
+                view.animate().alpha(1f).setDuration(NativeMotion.dur(wasHidden ? 220 : 0)).start();
                 setWebTransparent(true);
                 browse.setData(json, (float) vw, fresh);
                 if (focus && (wasHidden || !browse.hasFocusInside() || browse.needsStatusFocus() || (web() != null && web().isFocused()))) {
@@ -1255,7 +1255,7 @@ public class NativeHomePlugin extends Plugin {
             if (pageView != null) {
                 float d = pageView.getVisibility() == View.VISIBLE ? activity.getResources().getDisplayMetrics().density * px : 0f;
                 pageView.animate().cancel();
-                pageView.animate().translationX(d).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                pageView.animate().translationX(d).setDuration(NativeMotion.dur(180)).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             }
         });
     }

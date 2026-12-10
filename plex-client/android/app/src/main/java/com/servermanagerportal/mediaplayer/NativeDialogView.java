@@ -107,7 +107,7 @@ final class NativeDialogView extends FrameLayout {
         setVisibility(VISIBLE);
         if (fresh) {
             setAlpha(0f);
-            animate().alpha(1f).setDuration(140).start();
+            animate().alpha(1f).setDuration(NativeMotion.dur(140)).start();
         }
         post(this::takeFocus);
         // Whatever opened the dialog (a native menu closing, the page's own focus restore) can hand the remote back to

@@ -962,7 +962,7 @@ final class NativeBrowseGrid extends FrameLayout {
     /** The sidebar slid the page right by {@code layoutPx}. */
     void setShift(float layoutPx) {
         rv.animate().cancel();
-        rv.animate().translationX(layoutPx * k).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
+        rv.animate().translationX(layoutPx * k).setDuration(NativeMotion.dur(180)).setInterpolator(new DecelerateInterpolator()).start();
     }
 
     // ----- focus + scroll -------------------------------------------------------------
@@ -1622,7 +1622,7 @@ final class NativeBrowseGrid extends FrameLayout {
             if (tileLook) wash.setAlpha(on ? 0.6f : 0.78f);
             float to = on ? FOCUS_SCALE : 1f;
             animate().cancel();
-            animate().scaleX(to).scaleY(to).setDuration(240)
+            animate().scaleX(to).scaleY(to).setDuration(NativeMotion.dur(240))
                 .setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f)).start();
             invalidate();
         }

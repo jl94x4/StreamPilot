@@ -29,6 +29,8 @@ object NativeAppearance {
         NativeHomeView.plexNav = p.optBoolean("plexNavigation", false)
         NativePhoneTheme.setAccent(entry)
         NativePhoneTheme.tickPosition = p.optString("watchedTickPosition", "bottom-left").ifEmpty { "bottom-left" }
+        NativeMotion.reduce = p.optBoolean("reduceMotion", false)
+        NativeNavSound.style = p.optString("navigationSound", "off")
         val fontChanged = NativeFonts.setKey(p.optString("appFont", "default"))
         val plugin = NativeHomePlugin.instance
         plugin?.applyLookNative()

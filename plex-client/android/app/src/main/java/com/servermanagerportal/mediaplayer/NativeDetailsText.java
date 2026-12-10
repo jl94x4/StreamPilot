@@ -542,7 +542,7 @@ final class NativeDetailsText extends FrameLayout {
             introNext = false;
             animate().cancel();
             setAlpha(0f);
-            animate().alpha(1f).setStartDelay(450).setDuration(1000).start();
+            animate().alpha(1f).setStartDelay(450).setDuration(NativeMotion.dur(1000)).start();
         }
     }
 }
