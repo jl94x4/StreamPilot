@@ -68,6 +68,7 @@ object NativeBoot {
                 } else afterAuth(activity, false)
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "boot failed: ${e.message}")
+                NativeAppLog.add("server", "Could not reach the server: " + e.message)
                 dismissSplash(activity)
                 NativeNavigator.failPanel { start2(activity) }
             }
@@ -124,6 +125,7 @@ object NativeBoot {
                 val json = homeRows(context, home)
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
                 android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
+                NativeAppLog.add("home", "Home loaded: " + JSONObject(json).optJSONArray("rows")?.length() + " rows")
                 if (isTv(context)) {
                     NativeHomePlugin.instance?.showRowsJson(json)
                     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 700)
@@ -145,6 +147,7 @@ object NativeBoot {
                 pendingLink?.let { pendingLink = null; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ it() }, 900) }
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "home failed: ${e.message}")
+                NativeAppLog.add("home", "Home failed: " + e.message)
                 dismissSplash(activity)
                 NativeNavigator.failPanel { showHome(activity) }
             }
