@@ -161,7 +161,7 @@ object NativeNavigator {
     }
 
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
-    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false): Boolean {
+    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false, keepFocus: Boolean = false): Boolean {
         val t0 = System.currentTimeMillis()
         val topAtStart = synchronized(stack) { stack.lastOrNull()?.key } // a same-title rebuild (full build, write) only lands if that page is still the one on top
         val item = NativeItemExtras.build(context, key, serverId, skipMore = quick)
@@ -179,7 +179,9 @@ object NativeNavigator {
         extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" })
         extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: "act~play:$key")
         if (spotlight.isNotEmpty() || (replace && focus != null) || refresh) extras.put("keep", true)
-        if (refresh) extras.remove("focusKey")
+        if (refresh || (spotlight.isNotEmpty() && focus != null && replace && keepFocus)) extras.remove("focusKey")
+        // A spotlight build that finishes after the remote has moved on must not redraw the page (it would pull the focus back to the older card)
+        if (keepFocus && spotlight.isNotEmpty() && wantedSpot != spotlight) { android.util.Log.i("NativeNav", "dropped a stale spotlight $spotlight"); drawnSpot = ""; return false }
         drawnSpot = extras.optString("spotlight")
         val json = ItemPage().page(extras).toString()
         android.util.Log.i("NativeNav", "open $key built in ${System.currentTimeMillis() - t0}ms focus=${extras.optString("focusKey")} spotlight=${extras.optString("spotlight")} eps=${extras.optJSONArray("episodes")?.length()}")
@@ -450,7 +452,7 @@ object NativeNavigator {
                 busy = true
                 try {
                     drawnSpot = episode
-                    open(context, top.key, top.serverId, replace = true, focus = "ep~$episode", spotlight = episode)
+                    open(context, top.key, top.serverId, replace = true, focus = "ep~$episode", spotlight = episode, keepFocus = true)
                 } finally { busy = false }
             } catch (e: Exception) { android.util.Log.w("NativeNav", "spotlight $episode failed: ${e.message}") }
         }.start()
