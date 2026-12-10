@@ -1294,3 +1294,6 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 
 ### A4 Settings typed inputs (10 Dec)
 - A text row in the native Settings opens an Android text box (OK / Cancel, on-screen keyboard) and puts the typed value in the draft; Save still writes it. Walked on TV: Screensaver > Weather (set to Minimal in the draft) > City, typed "Leeds", OK: the row showed Leeds; left with Back, nothing saved. The box is the stock Android dialog, not styled like the web one. The Account tab (portal address) and Logs tab are not in the native Settings yet, so the portal and relay address inputs are still unreachable.
+
+### A4 PIN switch walked (10 Dec)
+- Menu > Switch User > a locked profile > its PIN on the PIN pad: the owner entered the PIN on the TV emulator (no web page) and reported that the switch works. Home loaded again for the new profile. Recorded from the owner's report; I did not watch the PIN step myself.
