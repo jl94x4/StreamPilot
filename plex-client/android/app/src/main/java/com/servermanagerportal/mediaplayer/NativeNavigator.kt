@@ -96,6 +96,8 @@ object NativeNavigator {
     @Volatile private var fromCardKey = ""
 
     private fun homeInterceptor(context: Context) = NativeHomePlugin.Interceptor { event, rowId, key ->
+        // The no-page side menu (A4) hears its own events first.
+        if (NativeChrome.handle(event, rowId, key)) return@Interceptor true
         // The web Person page's cards (page~rail~<key>, page~credit~<key>) open their title here too and return like a grid does.
         // Insights' detail-sheet rows are page~row~<n>~<serverId>:<ratingKey>
         val rowCard = if (event == "railOpen") Regex("""page~row~\d+~([^~:]*):(\d+)""").matchEntire(key) else null
@@ -180,6 +182,8 @@ object NativeNavigator {
         epoch += 1
         synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(Entry(key, serverId, json, extras.optString("backdrop"), input, extras)) }
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
+        NativeChrome.cover(true)
+        if (NativeBrowse.open) NativeBrowse.cover()
         plugin.showPageJson(json, false, 0, extras.optString("backdrop"))
         return true
     }
@@ -217,6 +221,8 @@ object NativeNavigator {
         else {
             NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null
             plugin.hidePageNative()
+            NativeChrome.cover(false)
+            if (NativeBrowse.open) { NativeBrowse.resume(NativeBrowse.lastCard); return }
             if (fromBrowse) { plugin.emitRaw("navPage", "", "0"); plugin.emitRaw("navBack", "", fromCardKey) } else plugin.restoreHome()
         }
     }

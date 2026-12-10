@@ -1,0 +1,158 @@
+package com.servermanagerportal.mediaplayer
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * The TV side menu and clock with no web page (A4). The payload is the one `NativeChromeBridge.tsx` measures off the page,
+ * captured once from the web boot on the TV emulator (10 Dec, 1920x1080, `assets/native/chrome-template.json`: collapsed rail,
+ * expanded panel, one item per kind) and rebuilt here for the user's own libraries: rows sit 27.5 units apart from y 184 inside the
+ * scroll window 180..449.5, Settings and Switch User are pinned at the bottom, like the page's.
+ * Events (`edgeLeft` opens it, `railOpen` with `nav~<index>|<title>` presses, `railHandoff` right closes it, Back closes it) arrive
+ * through [NativeNavigator]'s Home interceptor, which asks [handle] first.
+ */
+object NativeChrome {
+    class Lib(val key: String, val title: String, val type: String)
+
+    @Volatile var on = false
+        private set
+    @Volatile private var expanded = false
+    private var template: JSONObject? = null
+    private var libs: List<Lib> = emptyList()
+    private var userThumb = ""
+    private var userInitial = ""
+    @Volatile private var active = "Home"
+    private var appContext: Context? = null
+    private val ui = Handler(Looper.getMainLooper())
+    private val clockTick = object : Runnable {
+        override fun run() { if (on) { push(); ui.postDelayed(this, 20_000) } }
+    }
+
+    /** What a press on an item does; set by [NativeBoot]. */
+    @Volatile var open: (String) -> Unit = {}
+
+    fun libraries(): List<Lib> = libs
+
+    fun start(context: Context, libraries: List<Lib>, thumb: String, name: String) {
+        appContext = context.applicationContext
+        if (template == null) template = try {
+            JSONObject(context.assets.open("native/chrome-template.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+        } catch (e: Exception) { android.util.Log.w("NativeChrome", "template: ${e.message}"); null }
+        libs = libraries; userThumb = thumb; userInitial = name.trim().take(1).uppercase()
+        on = template != null; expanded = false; active = "Home"
+        push()
+        ui.removeCallbacks(clockTick); ui.postDelayed(clockTick, 20_000)
+    }
+
+    fun stop() { on = false; ui.removeCallbacks(clockTick); NativeHomePlugin.instance?.showChromeJson(JSONObject().put("vw", 960).put("hidden", true).toString()) }
+
+    @Volatile private var covered = false
+    /** A title page (or another screen) covers the menu: it goes, and comes back with Home. */
+    fun cover(on: Boolean) { if (covered == on) return; covered = on; if (this.on) push() }
+
+    fun refresh() { if (on) push() }
+
+    fun setActive(title: String) { active = title; if (on) push() }
+
+    private fun clone(o: JSONObject) = JSONObject(o.toString())
+
+    private fun item(t: JSONObject, index: Int, title: String, y: Double, icon: JSONObject? = null): JSONObject {
+        val o = clone(t)
+        o.put("k", "$index|$title").put("l", title).put("a", title == active).put("y", y)
+        val sh = o.optJSONArray("sh")
+        if (sh != null && sh.length() > 0) sh.getJSONObject(0).put("y", y + 7.5)
+        return o
+    }
+
+    fun payload(expand: Boolean): JSONObject {
+        val tpl = template ?: return JSONObject()
+        val root = JSONObject().put("vw", tpl.optDouble("vw", 960.0)).put("accent", tpl.optString("accent", "247 198 0")).put("hidden", covered).put("dim", false)
+        val nav: JSONObject
+        if (!expand) {
+            nav = clone(tpl.getJSONObject("collapsed"))
+            val items = nav.getJSONArray("items")
+            for (i in 0 until items.length()) {
+                val it = items.getJSONObject(i)
+                val title = it.getString("k").substringAfter('|')
+                it.put("a", title == active)
+                if (title == "Switch User") { it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial) }
+            }
+        } else {
+            nav = clone(tpl.getJSONObject("expanded"))
+            val items = JSONArray()
+            var index = 0
+            val top = tpl.getJSONArray("top")
+            for (i in 0 until top.length()) { val t = top.getJSONObject(i); items.put(item(t, index++, t.getString("l"), t.getDouble("y")).also { it.put("k", "${index - 1}|${t.getString("l")}") }) }
+            val libT = tpl.getJSONObject("libs")
+            var y = 184.0
+            for (lib in libs) {
+                val t = libT.optJSONObject(lib.type) ?: libT.getJSONObject("movie")
+                items.put(item(t, index, lib.title, y).also { it.put("ct", 180.0).put("cb", 449.5) }); index++
+                y += 27.5
+            }
+            val more = tpl.getJSONObject("more"); val pl = tpl.getJSONObject("playlists")
+            items.put(item(more, index++, "More", y).also { it.put("ct", 180.0).put("cb", 449.5) }); y += 27.5
+            items.put(item(pl, index++, "Playlists", y).also { it.put("ct", 180.0).put("cb", 449.5) })
+            val settings = tpl.getJSONObject("settings"); val sw = tpl.getJSONObject("switch")
+            items.put(item(settings, index++, "Settings", settings.getDouble("y")))
+            items.put(item(sw, index++, "Switch User", sw.getDouble("y")).also { it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial) })
+            nav.put("items", items).put("labels", tpl.getJSONArray("labels")).put("rules", tpl.getJSONArray("rules"))
+        }
+        root.put("nav", nav)
+        if (!NativeBrowse.open) root.put("clock", clone(tpl.getJSONObject("clock")).put("t", SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())))
+        return root
+    }
+
+    private fun push() {
+        NativeHomePlugin.instance?.showChromeJson(payload(expanded).toString())
+    }
+
+    private fun expand() {
+        if (!on || expanded) return
+        expanded = true
+        push()
+        NativeHomePlugin.instance?.setRowsShiftNative(205f, true)
+        val key = payload(true).getJSONObject("nav").getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optBoolean("a") } ?: a.getJSONObject(0) }.getString("k")
+        ui.postDelayed({ NativeHomePlugin.instance?.focusChromeKey(key) }, 60)
+    }
+
+    private fun collapse(focusRows: Boolean = true) {
+        if (!expanded) return
+        expanded = false
+        push()
+        NativeHomePlugin.instance?.setRowsShiftNative(0f, false)
+        if (focusRows) NativeHomePlugin.instance?.focusRowsNative()
+    }
+
+    /** True when the event was the menu's. */
+    fun handle(event: String, rowId: String, key: String): Boolean {
+        if (!on) return false
+        when (event) {
+            "browseOpen" -> { NativeBrowse.lastCard = key; return false }
+            "edgeLeft" -> { if (NativeNavigator.active) return false; expand(); return true }
+            "railFocus", "railActivity", "railHoldEnd", "railLongPress", "railVertical" -> return key.startsWith("nav~") || event == "railActivity" && expanded
+            "railHandoff" -> { if (!key.startsWith("nav~")) return false; collapse(); return true }
+            "railOpen" -> {
+                if (!key.startsWith("nav~")) return false
+                val title = key.removePrefix("nav~").substringAfter('|')
+                collapse(false)
+                NativeBrowse.close()
+                active = title
+                open(title)
+                return true
+            }
+            "back" -> {
+                if (NativeBrowse.open && !expanded) { NativeBrowse.close(); NativeHomePlugin.instance?.restoreHome(); setActive("Home"); return true }
+                if (expanded) { collapse(); return true }
+                return false
+            }
+        }
+        return false
+    }
+}

@@ -109,7 +109,14 @@ object NativeBoot {
                 val json = homeRows(context, home)
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
                 android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
-                if (isTv(context)) NativeHomePlugin.instance?.showRowsJson(json)
+                if (isTv(context)) {
+                    NativeHomePlugin.instance?.showRowsJson(json)
+                    val libs = (0 until (home.optJSONArray("libraries")?.length() ?: 0)).mapNotNull { home.optJSONArray("libraries")?.optJSONObject(it) }
+                        .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type"))) }
+                    NativeChrome.open = { title -> menuOpen(activity, title) }
+                    val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
+                    NativeChrome.start(context, libs, me?.optString("thumb")?.takeIf { it != "null" }.orEmpty(), me?.optString("username").orEmpty())
+                }
                 else {
                     val res = context.resources
                     val bar = res.getIdentifier("status_bar_height", "dimen", "android").let { if (it > 0) res.getDimensionPixelSize(it) else 0 }
@@ -123,6 +130,17 @@ object NativeBoot {
                 NativeNavigator.failPanel { showHome(activity) }
             }
         }.start()
+    }
+
+    /** A press in the side menu. Home puts the rows back; a library opens Browse; the rest are not native yet. */
+    private fun menuOpen(activity: Activity, title: String) {
+        android.util.Log.i("NativeBoot", "menu $title")
+        if (title == "Home") { NativeHomePlugin.instance?.restoreHome(); return }
+        val lib = NativeChrome.libraries().firstOrNull { it.title == title }
+        if (lib != null) { NativeBrowse.open(activity, lib.key, lib.title, lib.type); return }
+        AppToast.show(activity, "$title is not available without the web page yet.", false)
+        NativeChrome.setActive("Home")
+        NativeHomePlugin.instance?.focusRowsNative()
     }
 
     /** `GET /home` the way `PlexClientPlugin.home` answers it (the route table has no `/home`; the page asked the plugin). */

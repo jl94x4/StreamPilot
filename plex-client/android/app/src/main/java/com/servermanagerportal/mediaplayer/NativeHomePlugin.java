@@ -591,6 +591,35 @@ public class NativeHomePlugin extends Plugin {
             call.resolve();
             return;
         }
+        applyBrowse(activity, json, vw, fresh, rgb, focus, call);
+    }
+
+    /** `setBrowse` without a PluginCall (Kotlin Browse, no web page). */
+    void showBrowseJson(final String json, final double vw, final String rgb) {
+        final Activity activity = getActivity();
+        if (activity != null) applyBrowse(activity, json, vw, true, rgb, true, null);
+    }
+
+    void focusBrowseKey(final String key) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> { if (browse != null) { if (backCallback != null) backCallback.setEnabled(true); browse.focusKey(key); } });
+    }
+
+    /** `setLibHeader` without a PluginCall. */
+    void showLibHeaderJson(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                org.json.JSONObject root = new org.json.JSONObject(json);
+                NativeBillboardView.headerAbove = !root.optBoolean("hidden", false);
+                ensureLibHeader(activity).setData(root);
+            } catch (Throwable t) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:showLibHeaderJson " + t.getClass().getSimpleName()); }
+        });
+    }
+
+    private void applyBrowse(final Activity activity, final String json, final double vw, final boolean fresh, final String rgb, final boolean focus, final PluginCall call) {
         activity.runOnUiThread(() -> {
             try {
                 ensureView(activity);
@@ -617,7 +646,7 @@ public class NativeHomePlugin extends Plugin {
                     browse.restoreFocus();
                 }
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:434" + " " + ignored.getClass().getSimpleName()); }
-            call.resolve();
+            if (call != null) call.resolve();
         });
     }
 
@@ -1140,6 +1169,38 @@ public class NativeHomePlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("ok", ok);
             call.resolve(ret);
+        });
+    }
+
+    /** `setChrome` without a PluginCall (Kotlin side menu, no web page). */
+    void showChromeJson(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try { ensureChrome(activity).setData(new org.json.JSONObject(json)); }
+            catch (Throwable t) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:showChromeJson " + t.getClass().getSimpleName()); }
+        });
+    }
+
+    void focusChromeKey(final String key) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> { if (chromeView != null) chromeView.focusKey(key); });
+    }
+
+    /** The rows slide right (menu open) and stop taking focus, or come back. */
+    void setRowsShiftNative(final float px, final boolean blocked) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> { if (view != null) { view.setRowsShift(px); view.setBlocked(blocked); } });
+    }
+
+    /** Focus back on Home's rows (what `focusRows` does for the page). */
+    void focusRowsNative() {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (view != null && view.getVisibility() == View.VISIBLE) { backCallback.setEnabled(true); view.restoreFocus(); }
         });
     }
 
