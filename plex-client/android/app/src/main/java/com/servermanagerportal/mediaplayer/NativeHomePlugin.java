@@ -98,7 +98,7 @@ public class NativeHomePlugin extends Plugin {
                 final boolean wasShown = v.getVisibility() == View.VISIBLE;
                 v.setData(new org.json.JSONObject(json));
                 if (!wasShown) v.enter(); // a page coming up from Home / a grid settles in; a rebuild or a Back between pages does not replay it
-                if (!touch && !v.hasFocusInside()) v.requestFocusInside();
+                if (!touch && !NativeChrome.INSTANCE.getMenuOpen() && !v.hasFocusInside()) v.requestFocusInside(); // a rebuild landing under the open side menu must not take the remote from it
             } catch (Throwable err) {
                 android.util.Log.w("SPSwallowed", "NativeHomePlugin:showPageJson", err);
             }
@@ -1753,7 +1753,7 @@ public class NativeHomePlugin extends Plugin {
                     v.setLayoutParams(lp);
                 }
                 v.setData(new org.json.JSONObject(json));
-                if (!touch && !v.hasFocusInside()) v.requestFocusInside();
+                if (!touch && !NativeChrome.INSTANCE.getMenuOpen() && !v.hasFocusInside()) v.requestFocusInside(); // a rebuild landing under the open side menu must not take the remote from it
             } catch (Throwable err) {
                 android.util.Log.w("SPSwallowed", "NativeHomePlugin:setPage", err);
                 call.reject(err.getClass().getSimpleName() + ": " + err.getMessage());

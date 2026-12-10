@@ -65,6 +65,9 @@ object NativeChrome {
 
     val menuOpen: Boolean get() = expanded
 
+    /** Closes the menu without moving the remote (a key the page itself handled means the page has the remote). */
+    fun closeMenu() { collapse(false) }
+
     fun refresh() { if (on) push() }
 
     /** True while the side menu's Home is the screen: Home's billboard may be drawn only then (a late ratings answer must not paint over Search, a grid or a title page). */

@@ -1057,6 +1057,7 @@ object NativeNavigator {
     private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
         if (!active) return false
         // The side menu stays on a title page: Left off the first card opens it, and while it is open it takes the keys
+        if (event == "activity" && NativeChrome.menuOpen) NativeChrome.closeMenu() // the page got a key, so it has the remote: the menu goes (Right onto an episode closes it)
         if (event == "edgeLeft") { NativeChrome.openMenu(); return true }
         if (NativeChrome.menuOpen || key.startsWith("nav~")) {
             if (event == "railOpen" && key.startsWith("nav~")) { closeAll(); return NativeChrome.handle(event, rowId, key) }
