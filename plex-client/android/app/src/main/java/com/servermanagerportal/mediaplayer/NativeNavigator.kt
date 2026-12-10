@@ -5,7 +5,15 @@ import android.content.Context
 import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
 import com.servermanagerportal.mediaplayer.data.ItemActions
 import com.servermanagerportal.mediaplayer.data.ItemImages
+import com.servermanagerportal.mediaplayer.data.Effect
+import com.servermanagerportal.mediaplayer.data.EpisodeState
 import com.servermanagerportal.mediaplayer.data.ItemPage
+import com.servermanagerportal.mediaplayer.data.ItemWrites
+import com.servermanagerportal.mediaplayer.data.Js
+import com.servermanagerportal.mediaplayer.data.PlayerMemory
+import com.servermanagerportal.mediaplayer.data.WriteEvent
+import com.servermanagerportal.mediaplayer.data.WriteOp
+import com.servermanagerportal.mediaplayer.data.WritesState
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.Strings
@@ -224,13 +232,13 @@ object NativeNavigator {
     }
 
     /** Watch: the same direct launch `playTitle` makes (resume offset and tracks from what Kotlin remembers); shows and seasons are not wired yet. */
-    private fun play(context: Context, key: String, offsetMs: Long? = null, pick: PlayerLauncher.Picks? = null) {
+    private fun play(context: Context, key: String, offsetMs: Long? = null, pick: PlayerLauncher.Picks? = null, ask: Boolean = false) {
         val activity = NativeHomePlugin.instance?.activity ?: return
         if (busy) return
         busy = true
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, offsetMs, null, true, false, takeQueue(key), pick)
+                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, offsetMs, if (ask) versionChooser(context) else null, true, false, takeQueue(key), pick)
                 if (intent == null) { android.util.Log.i("NativeNav", "cannot play $key natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)
@@ -244,29 +252,190 @@ object NativeNavigator {
         }.start()
     }
 
-    /** Watched / watchlist toggles through the Kotlin write routes (the same Plex calls the page made), then the page is built again from fresh loads. */
+    /** Watched / watchlist toggles: the page-model reducer decides (episode in focus, season confirm, optimistic paint, revert), see [dispatch]. */
     private fun write(context: Context, what: String, focusKey: String? = null) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
-        if (busy) return
-        busy = true
-        Thread {
-            try {
-                val routes = NativeItemExtras.routes(context)
-                val server = top.serverId?.let { "?server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
-                val on = top.actions?.optBoolean(what) ?: false
-                // a season / episode page marks the episode in focus
-                val spot = top.extras?.optString("spotlight").orEmpty()
-                val target = if (what == "watched" && spot.isNotEmpty()) spot else top.key
-                val done = when (what) {
-                    "watched" -> routes.handle("/api/media-player/" + (if (on) "unscrobble" else "scrobble") + "/" + target, "POST", server.removePrefix("?"), JSONObject(), setOf("all"))
-                    else -> routes.handle("/api/media-player/watchlist", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: "").put("remove", on), setOf("all"))
+        dispatch(context, if (what == "watched") WriteEvent.WatchedPressed else WriteEvent.WatchlistPressed, focusKey ?: "act~$what:${top.key}")
+    }
+
+    /** The title page's user state as the reducer reads it, from what the page was built from. */
+    private fun writesState(top: Entry): WritesState {
+        val item = top.extras?.optJSONObject("itemJson") ?: JSONObject()
+        val input = top.actions ?: JSONObject()
+        fun num(o: JSONObject, f: String) = Js.number(o.opt(f)).let { if (it.isNaN()) 0.0 else it }
+        val rows = top.extras?.optJSONArray("episodes")
+        val episodes = (0 until (rows?.length() ?: 0)).mapNotNull { rows!!.optJSONObject(it) }.map { EpisodeState(it.optString("key"), it.optBoolean("watched")) }
+        val spot = top.extras?.optString("spotlight").orEmpty()
+        val type = item.optString("type")
+        return WritesState(
+            type = type, key = top.key, watched = if (type == "episode" || type == "season") Js.truthy(item.opt("watched")) else input.optBoolean("watched"),
+            viewOffsetMs = num(item, "viewOffsetMs").toLong(), viewedLeafCount = num(item, "viewedLeafCount").toInt(), leafCount = num(item, "leafCount").toInt(),
+            watchlisted = input.optBoolean("watchlisted"), userRating = num(item, "userRating").toInt(),
+            focusedEpisode = if (spot.isNotEmpty()) episodes.firstOrNull { it.key == spot } else null, episodes = episodes,
+        )
+    }
+
+    @Volatile private var writesCur: WritesState? = null
+    @Volatile private var writeBusy = false
+
+    private fun dispatch(context: Context, event: WriteEvent, focusKey: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        if (writeBusy) return
+        val before = writesState(top)
+        val r = ItemWrites.reduce(before, event)
+        writesCur = r.state
+        if (r.state != before) repaint(context, top, r.state, focusKey)
+        runEffects(context, top, r.effects, focusKey)
+    }
+
+    private fun toastFor(context: Context, key: String, error: Boolean) {
+        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        AppToast.show(NativeHomePlugin.instance?.activity, strings.t("mediaPlayerPage.$key"), error)
+    }
+
+    private fun runEffects(context: Context, top: Entry, effects: List<Effect>, focusKey: String) {
+        for (e in effects) when (e) {
+            is Effect.Toast -> toastFor(context, e.key, e.error)
+            Effect.ConfirmSeason -> seasonConfirm(context)
+            is Effect.Write -> {
+                writeBusy = true
+                Thread {
+                    var ok = false
+                    try { ok = performWrite(context, top, e.op) } catch (ex: Exception) { android.util.Log.w("NativeNav", "write ${e.op} failed: ${ex.message}") }
+                    try {
+                        val cur = writesCur ?: writesState(top)
+                        val r = ItemWrites.reduce(cur, if (ok) WriteEvent.Succeeded(e.op) else WriteEvent.Failed(e.op))
+                        writesCur = r.state
+                        for (f in r.effects) if (f is Effect.Toast) toastFor(context, f.key, f.error)
+                        // the page is built again from fresh loads either way: it shows what the server now says
+                        val spot = top.extras?.optString("spotlight").orEmpty()
+                        val still = synchronized(stack) { stack.lastOrNull() }
+                        if (still != null && still.key == top.key) open(context, top.key, top.serverId, replace = true, focus = focusKey, spotlight = spot)
+                    } catch (ex: Exception) { android.util.Log.w("NativeNav", "after write failed: ${ex.message}") } finally { writeBusy = false }
+                }.start()
+            }
+            else -> Unit
+        }
+    }
+
+    /** One write to Plex through the Kotlin routes (they publish the new state to [com.servermanagerportal.mediaplayer.data.ItemStore]). */
+    private fun performWrite(context: Context, top: Entry, op: WriteOp): Boolean {
+        val routes = NativeItemExtras.routes(context)
+        val server = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+        fun enc(k: String) = java.net.URLEncoder.encode(k, "UTF-8").replace("+", "%20")
+        val done = when (op) {
+            is WriteOp.Watched -> when (op.scope) {
+                WriteOp.Watched.Scope.SEASON -> {
+                    val kids = routes.handle("/api/media-player/item/${enc(op.key)}", "GET", server, JSONObject(), setOf("all"))?.optJSONArray("children")
+                    var all = kids != null
+                    for (i in 0 until (kids?.length() ?: 0)) {
+                        val k = Js.str(kids!!.optJSONObject(i)?.opt("ratingKey"))
+                        if (k.isNotEmpty() && routes.handle("/api/media-player/" + (if (op.next) "scrobble" else "unscrobble") + "/" + k, "POST", server, JSONObject(), setOf("all")) == null) all = false
+                    }
+                    if (all) JSONObject() else null
                 }
-                android.util.Log.i("NativeNav", "$what ${if (on) "off" else "on"} for ${top.key}: ${done != null}")
-                open(context, top.key, top.serverId, replace = true, focus = focusKey ?: "act~$what:${top.key}", spotlight = if (what == "watched") spot else "")
-            } catch (e: Exception) {
-                android.util.Log.w("NativeNav", "$what failed: ${e.message}")
-            } finally { busy = false }
-        }.start()
+                else -> routes.handle("/api/media-player/" + (if (op.next) "scrobble" else "unscrobble") + "/" + op.key, "POST", server, JSONObject(), setOf("all"))
+            }
+            is WriteOp.Watchlist -> routes.handle("/api/media-player/watchlist", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: "").put("remove", !op.next), setOf("all"))
+            is WriteOp.Rating -> routes.handle("/api/media-player/item/" + enc(top.key) + "/rate", "POST", server, JSONObject().put("rating", op.value), setOf("all"))
+        }
+        android.util.Log.i("NativeNav", "write $op for ${top.key}: ${done != null}")
+        return done != null
+    }
+
+    /** The optimistic paint: the action row (and the episode ticks) from [state], with no load, before the write comes back. */
+    private fun repaint(context: Context, top: Entry, state: WritesState, focusKey: String) {
+        val ex = top.extras ?: return
+        val input = top.actions ?: return
+        try {
+            val prefs = CapacitorPrefs(context)
+            val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+            val e2 = JSONObject(ex.toString())
+            val in2 = JSONObject(input.toString())
+            val item = e2.optJSONObject("itemJson")
+            val focusWatched = state.focusedEpisode?.watched ?: state.watched
+            in2.put("watched", if (item?.optString("type") == "season" || item?.optString("type") == "episode") focusWatched else state.watched)
+                .put("itemWatched", state.watched).put("watchlisted", state.watchlisted).put("viewedLeafCount", state.viewedLeafCount.toLong())
+            item?.put("watched", state.watched)?.put("viewedLeafCount", state.viewedLeafCount)?.put("viewOffsetMs", state.viewOffsetMs)?.put("userRating", state.userRating)
+            val rows = e2.optJSONArray("episodes")
+            for (i in 0 until (rows?.length() ?: 0)) { val row = rows!!.optJSONObject(i) ?: continue; state.episodes.firstOrNull { it.key == row.optString("key") }?.let { row.put("watched", it.watched) } }
+            e2.put("actions", ItemActions.rows(ItemActions.fromJson(in2), top.key, strings)).put("actionGap", 4.5).put("actionsInput", in2).put("focusKey", focusKey).put("keep", true)
+            val json = ItemPage().page(e2).toString()
+            synchronized(stack) {
+                val at = stack.indexOfLast { it === top }
+                if (at < 0) return
+                stack[at] = Entry(top.key, top.serverId, json, top.backdrop, in2, e2)
+            }
+            NativeHomePlugin.instance?.showPageJson(json, false, 0, top.backdrop)
+        } catch (ex: Exception) { android.util.Log.w("NativeNav", "repaint failed: ${ex.message}") }
+    }
+
+    @Volatile private var seasonArmed = false
+
+    /** "Mark this season watched?" (the web's confirm), then the reducer's SeasonConfirmed write. */
+    private fun seasonConfirm(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val item = top.extras?.optJSONObject("itemJson")
+        val count = Js.number(item?.opt("leafCount")).let { if (it.isNaN()) 0 else it.toInt() }
+        val body = if (count > 0) strings.t("mediaPlayerPage.markSeasonWatchedBodyCount", mapOf("count" to count)) else strings.t("mediaPlayerPage.markSeasonWatchedBody")
+        seasonArmed = true
+        val json = JSONObject()
+            .put("eyebrow", strings.t("mediaPlayerPage.markSeasonWatchedTitle"))
+            .put("focus", "season-yes")
+            .put("title", top.extras?.optString("title").orEmpty())
+            .put("body", JSONObject().put("t", "msg").put("text", body))
+            .put("bar", JSONObject().put("buttons", org.json.JSONArray()
+                .put(JSONObject().put("l", strings.t("mediaPlayerPage.cancel")).put("k", "close"))
+                .put(JSONObject().put("l", strings.t("mediaPlayerPage.markWatched")).put("k", "season-yes").put("p", true))))
+        NativeHomePlugin.instance?.showManageJson(json.toString())
+    }
+
+    private fun seasonKey(context: Context, key: String) {
+        seasonArmed = false
+        NativeHomePlugin.instance?.showManageJson(null)
+        menuClosedAt = System.currentTimeMillis()
+        if (key != "season-yes") return
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val before = writesState(top)
+        val r = ItemWrites.reduce(before, WriteEvent.SeasonConfirmed)
+        writesCur = r.state
+        runEffects(context, top, r.effects, "act~watched:${top.key}")
+    }
+
+    @Volatile private var versionLatch: java.util.concurrent.CountDownLatch? = null
+    @Volatile private var versionAnswer = -1
+
+    /** Several versions and none remembered: the Play press asks which, in the context menu's list (the web's version picker), and remembers the answer like `startPlay` did. */
+    private fun versionChooser(context: Context) = object : PlayerLauncher.Chooser {
+        override fun resume(title: String, offsetMs: Long, durationMs: Long): Int = 0
+        override fun version(title: String, labels: List<String>): Int {
+            val top = synchronized(stack) { stack.lastOrNull() } ?: return -1
+            val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+            val latch = java.util.concurrent.CountDownLatch(1)
+            versionAnswer = -1
+            versionLatch = latch
+            val items = org.json.JSONArray(); val acts = ArrayList<String>()
+            fun row(label: String, act: String, icon: String) { items.put(JSONObject().put("k", "row").put("label", label).put("icon", if (icon.isEmpty()) "" else NativeTitleMenu.icon(icon)).put("chev", false).put("dis", false).put("sub", false).put("cur", false)); acts.add(act) }
+            row(strings.t("mediaPlayerPage.cancel"), "pk:cancel", "chevron-left")
+            labels.forEachIndexed { i, l -> row(l, "pk:v:$i", "") }
+            menuActs = acts
+            menuOpen = true
+            NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", strings.t("mediaPlayerPage.playVersion").trimEnd('…')).put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
+            latch.await(120, java.util.concurrent.TimeUnit.SECONDS)
+            versionLatch = null
+            val picked = versionAnswer
+            if (picked >= 0) {
+                val item = top.extras?.optJSONObject("itemJson")
+                val owner = when (item?.optString("type")) {
+                    "episode" -> Js.str(item.opt("grandparentRatingKey"))
+                    "season" -> Js.str(item.opt("parentRatingKey"))
+                    else -> top.key
+                }.ifEmpty { top.key }
+                PlayerMemory(CapacitorPrefs(context), NativeUserData.dataPrefix()).writeVersionChoice(owner, "movie", null, picked)
+            }
+            return picked
+        }
     }
 
     /** A season pill (`season:<key>`) swaps the page in place; the Show pill (`show:<key>`) opens the show on top. */
@@ -354,6 +523,7 @@ object NativeNavigator {
 
     private fun closeMenu() {
         menuOpen = false
+        versionLatch?.countDown()
         menuClosedAt = System.currentTimeMillis()
         NativeHomePlugin.instance?.showMenuJson(null)
     }
@@ -385,6 +555,11 @@ object NativeNavigator {
     private fun menuPick(context: Context, row: Int, sub: String) {
         val act = menuActs.getOrNull(row) ?: return
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        if (versionLatch != null) {
+            if (act.startsWith("pk:v:")) versionAnswer = act.removePrefix("pk:v:").toIntOrNull() ?: -1
+            closeMenu()
+            return
+        }
         if (act == "manage") { manageMenu(context); return }
         if (act == "collection") { collectionMenu(context); return }
         if (act == "main") { menu(context); return }
@@ -394,7 +569,7 @@ object NativeNavigator {
         closeMenu()
         if (act.startsWith("pk:")) { applyPick(context, act.removePrefix("pk:")); return }
         when {
-            act == "play" -> play(context, top.key)
+            act == "play" -> play(context, top.key, ask = true)
             act == "start-over" -> play(context, top.key, 0L)
             act == "stars" -> rate(context, if (sub == "clear") 0 else (sub.toIntOrNull() ?: return) * 2)
             act == "watchlist" -> write(context, "watchlist", "act~more:${top.key}")
@@ -762,18 +937,10 @@ object NativeNavigator {
         }.start()
     }
 
-    /** Rating from the menu's stars (0 clears): the same route the web menu used, then the page is built again. */
+    /** Rating from the menu's stars (0 clears): the reducer writes it and says so in a toast, then the page is built again. */
     private fun rate(context: Context, rating: Int) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
-        if (busy) return
-        busy = true
-        Thread {
-            try {
-                val server = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
-                NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(top.key, "UTF-8").replace("+", "%20") + "/rate", "POST", server, JSONObject().put("rating", rating), setOf("all"))
-                android.util.Log.i("NativeNav", "rated ${top.key} $rating")
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "rate failed: ${e.message}"); failed(true) } finally { busy = false }
-        }.start()
+        dispatch(context, WriteEvent.RatePressed(rating / 2), "act~more:${top.key}")
     }
 
     /** Hide / show spoilers for this show: the same list the web keeps in the player settings, then the page is built again (episode stills and summaries follow it). */
@@ -835,18 +1002,7 @@ object NativeNavigator {
     /** Mark watched / unwatched (both stay listed in the menu, so this sets rather than toggles). */
     private fun setWatched(context: Context, on: Boolean) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
-        if (busy) return
-        busy = true
-        Thread {
-            try {
-                val server = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
-                val spot = top.extras?.optString("spotlight").orEmpty()
-                val target = if (spot.isNotEmpty()) spot else top.key
-                NativeItemExtras.routes(context).handle("/api/media-player/" + (if (on) "scrobble" else "unscrobble") + "/" + target, "POST", server, JSONObject(), setOf("all"))
-                android.util.Log.i("NativeNav", "watched ${if (on) "on" else "off"} for $target")
-                open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = spot)
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "watched failed: ${e.message}"); failed(true) } finally { busy = false }
-        }.start()
+        dispatch(context, WriteEvent.WatchedSet(on), "act~more:${top.key}")
     }
 
     private fun openTitle(context: Context, target: String) {
@@ -923,12 +1079,12 @@ object NativeNavigator {
             "activity" -> return false
             "menuPick" -> { menuPick(context, rowId.toIntOrNull() ?: -1, key); return true }
             "menuBack" -> { closeMenu(); return true }
-            "manageKey" -> { if (deleteArmed) deleteKey(context, key) else if (failRetry != null) failKey(key) else manage?.onKey(key); return true }
+            "manageKey" -> { if (seasonArmed) seasonKey(context, key) else if (deleteArmed) deleteKey(context, key) else if (failRetry != null) failKey(key) else manage?.onKey(key); return true }
             "infoClose" -> { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null); return true }
             "dialogPick" -> { pickerPick(context, key); return true }
-            "back" -> if (deleteArmed) deleteKey(context, "close") else if (failRetry != null) failKey("close") else if (manageOpen) manage?.onKey("close") else if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
+            "back" -> if (seasonArmed) seasonKey(context, "close") else if (deleteArmed) deleteKey(context, "close") else if (failRetry != null) failKey("close") else if (manageOpen) manage?.onKey("close") else if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
             "railOpen" -> {
-                val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:")); return true }
+                val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:"), ask = true); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }
                 if (k.startsWith("cast~")) { castOpen(context, k.removePrefix("cast~")); return true }
                 if (k.startsWith("rail~") && stack.lastOrNull()?.person == true) { openTitle(context, k.removePrefix("rail~")); return true }
