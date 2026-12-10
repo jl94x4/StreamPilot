@@ -141,7 +141,10 @@ class PlexRoutes(
             if (id.isEmpty()) return JSONObject().put("movie_results", org.json.JSONArray()).put("tv_results", org.json.JSONArray()).put("person_results", org.json.JSONArray())
             return portalClient.find(id, parseQuery(rawQuery).first["external_source"].orEmpty().trim())
         }
-        Regex("^(movie|tv)/([0-9]+)$").matchEntire(route)?.let { m -> return portalClient.serviceLogos(m.groupValues[1], m.groupValues[2]) }
+        Regex("^(movie|tv)/([0-9]+)$").matchEntire(route)?.let { m ->
+            return portalClient.serviceLogos(m.groupValues[1], m.groupValues[2])
+                ?: portalClient.tmdbServiceLogos(m.groupValues[1], m.groupValues[2], nativeSettings?.tmdbApiKey().orEmpty())
+        }
         return null
     }
 
