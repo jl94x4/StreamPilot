@@ -75,9 +75,12 @@ object BrowseCards {
         val resolvedSquare = isMusic(item) || square
         // an episode in a landscape grid draws its own 16:9 still (the web card asks Plex for 426 x 240)
         val still = landscape && !resolvedSquare && Js.str(item.opt("type")) == "episode"
-        val width = if (still) 560 else 360
-        val height = if (resolvedSquare) 360 else if (still) 315 else 540
-        val source = Js.str(item.opt("thumb")).trim()
+        // a title in a landscape (hero) row draws its widescreen cover art, as the web's hero card does (heroArt, else the backdrop), 960 x 540
+        val hero = landscape && !resolvedSquare && !still
+        val heroSource = if (hero) Js.str(item.opt("heroArt")).trim().ifEmpty { Js.str(item.opt("art")).trim() } else ""
+        val width = if (heroSource.isNotEmpty()) 960 else if (still) 560 else 360
+        val height = if (heroSource.isNotEmpty()) 540 else if (resolvedSquare) 360 else if (still) 315 else 540
+        val source = heroSource.ifEmpty { Js.str(item.opt("thumb")).trim() }
         if (source.isEmpty()) return ""
         return absoluteUrl(resizeArtUrl(source, width, height, POSTER_QUALITY))
     }
