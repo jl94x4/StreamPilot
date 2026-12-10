@@ -29,6 +29,7 @@ object PlayPrompts {
     @Volatile private var latch: CountDownLatch? = null
     @Volatile private var answer = ""
     @Volatile private var kind = ""
+    @Volatile private var shownAt = 0L
 
     private fun isTv(context: Context): Boolean =
         (context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
@@ -38,6 +39,9 @@ object PlayPrompts {
     fun offerTv(event: String, key: String): Boolean {
         val l = latch ?: return false
         if (event != "dialogPick" || kind != "tv") return false
+        // The key-up of the Select press that started the prompt must not answer it.
+        if (System.currentTimeMillis() - shownAt < 700) { android.util.Log.i("PlayPrompts", "ignored early pick '$key'"); return true }
+        android.util.Log.i("PlayPrompts", "answered '$key'")
         answer = key
         NativeHomePlugin.instance?.showDialogJson(null)
         l.countDown()
@@ -49,6 +53,7 @@ object PlayPrompts {
     fun offerPhone(id: String): Boolean {
         val l = latch ?: return false
         if (kind != "phone") return false
+        android.util.Log.i("PlayPrompts", "answered '$id'")
         answer = id
         l.countDown()
         return true
@@ -64,6 +69,8 @@ object PlayPrompts {
         answer = ""
         val tv = isTv(context)
         kind = if (tv) "tv" else "phone"
+        shownAt = System.currentTimeMillis()
+        android.util.Log.i("PlayPrompts", "asking (${kind})")
         latch = l
         if (tv) NativeHomePlugin.instance?.showDialogJson(tvPayload.toString())
         else {
