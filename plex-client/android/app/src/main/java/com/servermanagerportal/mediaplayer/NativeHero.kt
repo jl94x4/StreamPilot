@@ -51,6 +51,12 @@ object NativeHero {
         val item = items[key] ?: return
         if (!NativeChrome.onHome || NativeNavigator.active) return
         lastKey = key; current = key
+        // resting on a card for a moment: its item is fetched now, so Enter opens the title page without waiting for the server
+        val ctx = appContext
+        if (ctx != null) {
+            ui.removeCallbacksAndMessages("prefetch")
+            ui.postAtTime({ NativeItemExtras.prefetch(ctx, key, item.optString("serverId").ifEmpty { null }) }, "prefetch", android.os.SystemClock.uptimeMillis() + 400)
+        }
         val plugin = NativeHomePlugin.instance ?: return
         try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${e.message}") }
         if (ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 && !fetched.contains(key)) {

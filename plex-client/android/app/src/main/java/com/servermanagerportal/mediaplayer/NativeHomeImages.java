@@ -438,7 +438,9 @@ final class NativeHomeImages {
                 cookie = null /* no WebView cookie jar */;
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomeImages:403" + " " + ignored.getClass().getSimpleName()); }
             if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
-            if (conn.getResponseCode() != 200) return false;
+            long t0 = System.currentTimeMillis();
+            int code = conn.getResponseCode();
+            if (code != 200) { android.util.Log.i("NativeImg", "http " + code + " after " + (System.currentTimeMillis() - t0) + "ms " + url.replaceAll("(?s)X-Plex-Token=[^&]*", "")); return false; }
             try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(tmp)) {
                 byte[] buf = new byte[16 * 1024];
                 int n;
@@ -459,6 +461,7 @@ final class NativeHomeImages {
             trimDisk();
             return true;
         } catch (Throwable ignored) {
+            android.util.Log.i("NativeImg", "failed " + ignored + " " + url.replaceAll("(?s)X-Plex-Token=[^&]*", ""));
             //noinspection ResultOfMethodCallIgnored
             tmp.delete();
             return false;

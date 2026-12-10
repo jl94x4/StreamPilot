@@ -115,7 +115,7 @@ class LiveTvService(
                         channel.put("thumb", img(server, channel.opt("thumb"), 120, 120) ?: channel.opt("thumb") ?: JSONObject.NULL)
                         JSONObject().put("channel", channel).put("airings", JSONArray(Js.list(row.opt("airings")).map { airing ->
                             val a = JSONObject(airing.toString())
-                            a.put("thumb", img(server, a.opt("thumb"), 450, 675) ?: a.opt("thumb") ?: JSONObject.NULL)
+                            a.put("thumb", img(server, a.opt("thumb"), 360, 540) ?: a.opt("thumb") ?: JSONObject.NULL)
                             a.put("art", img(server, a.opt("art"), 1280, 720) ?: a.opt("art") ?: JSONObject.NULL)
                             a
                         }))
@@ -188,7 +188,7 @@ class LiveTvService(
                 if (mapped.none { Js.list(it.opt("airings")).isNotEmpty() }) mapped = loadLiveGuide(server, source, window.first, window.second)
                 val airings = LiveTv.onNowFromGuide(mapped, nowSec).map { airing ->
                     JSONObject(airing.toString())
-                        .put("thumb", img(server, airing.opt("thumb"), 450, 675) ?: airing.opt("thumb") ?: JSONObject.NULL)
+                        .put("thumb", img(server, airing.opt("thumb"), 360, 540) ?: airing.opt("thumb") ?: JSONObject.NULL)
                         .put("art", img(server, airing.opt("art"), 1280, 720) ?: airing.opt("art") ?: JSONObject.NULL)
                 }
                 items.addAll(enrichWithLibraryArt(airings, server))

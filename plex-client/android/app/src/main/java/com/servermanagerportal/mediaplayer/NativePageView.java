@@ -543,13 +543,15 @@ final class NativePageView extends FrameLayout {
 
     private boolean moved; // the user has pressed a key on this page since it opened
     private final java.util.HashMap<String, Integer> imageTries = new java.util.HashMap<>();
+    private final java.util.HashSet<String> failedUrls = new java.util.HashSet<>(); // pictures that did not load (a cast member whose photo is missing shows the people icon, as with no URL)
 
     private void want(String url, int w, int h) {
         if (images == null || bitmaps.containsKey(url)) return;
         bitmaps.put(url, null);
         images.get(url, w, h, bmp -> {
-            if (bmp != null) bitmaps.put(url, bmp);
+            if (bmp != null) { bitmaps.put(url, bmp); failedUrls.remove(url); }
             else {
+                if (failedUrls.add(url)) body.invalidate();
                 // a picture that failed once (a slow mark, a dropped connection) is asked for again, not given up for the session
                 bitmaps.remove(url);
                 int tries = imageTries.containsKey(url) ? imageTries.get(url) : 0;
@@ -1379,7 +1381,7 @@ final class NativePageView extends FrameLayout {
             if (!n.contain) canvas.drawRoundRect(rect, r, r, fillP);
             android.graphics.Bitmap bmp = n.dataBmp != null ? n.dataBmp : n.url.isEmpty() ? null : bitmaps.get(n.url);
             if (bmp == null) {
-                if (n.circle && n.url.isEmpty() && n.dataBmp == null && n.text.isEmpty()) drawPerson(canvas, rect);
+                if (n.circle && (n.url.isEmpty() || failedUrls.contains(n.url)) && n.dataBmp == null && n.text.isEmpty()) drawPerson(canvas, rect);
                 if (!n.text.isEmpty()) {
                     TextPaint tp = paint(copyOf(n, n.size, 900, Color.argb(178, 255, 255, 255)));
                     float tw = tp.measureText(n.text);

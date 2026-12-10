@@ -75,8 +75,8 @@ object BrowseCards {
         val resolvedSquare = isMusic(item) || square
         // an episode in a landscape grid draws its own 16:9 still (the web card asks Plex for 426 x 240)
         val still = landscape && !resolvedSquare && Js.str(item.opt("type")) == "episode"
-        val width = if (still) 640 else 450
-        val height = if (resolvedSquare) 450 else if (still) 360 else 675
+        val width = if (still) 560 else 360
+        val height = if (resolvedSquare) 360 else if (still) 315 else 540
         val source = Js.str(item.opt("thumb")).trim()
         if (source.isEmpty()) return ""
         return absoluteUrl(resizeArtUrl(source, width, height, POSTER_QUALITY))

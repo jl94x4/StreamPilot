@@ -69,8 +69,8 @@ object ItemImages {
         if (item.optBoolean("heroCard")) return null
         // the title page forces the 2/3 poster aspect; only real music items stay square
         val square = item.optString("type").lowercase() in MUSIC_TYPES
-        val w = 450
-        val h = if (square) 450 else 675
+        val w = 360
+        val h = if (square) 360 else 540
         val source = Js.str(item.opt("thumb"))
         if (source.isEmpty()) return ""
         return resize(source, w, h, 90)

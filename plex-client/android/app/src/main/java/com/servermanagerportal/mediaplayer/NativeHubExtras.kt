@@ -21,17 +21,18 @@ object NativeHubExtras {
     private fun rows(a: JSONArray?): List<JSONObject> = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) }
     private fun isAllEpisodes(r: JSONObject) = Js.number(r.opt("index")) == -1.0 || Regex("""^all\s+episodes$""", RegexOption.IGNORE_CASE).matches(r.optString("title").trim())
 
-    fun build(context: Context, key: String, serverId: String?, spotlightKey: String): JSONObject? {
-        val routes = NativeItemExtras.routes(context)
-        val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
-        fun load(k: String): JSONObject? = routes.handle("/api/media-player/item/" + java.net.URLEncoder.encode(k, "UTF-8").replace("+", "%20"), "GET", q, JSONObject(), setOf("all"))
+    fun build(context: Context, key: String, serverId: String?, spotlightKey: String, quick: Boolean = false): JSONObject? {
+        fun load(k: String): JSONObject? = NativeItemExtras.fetchItem(context, k, serverId, quick)
         val answer = load(key) ?: return null
         val item = answer.optJSONObject("item") ?: return null
         val type = item.optString("type")
         if (type != "episode" && type != "season") return null
         val showKey = Js.str(if (type == "season") item.opt("parentRatingKey") else item.opt("grandparentRatingKey"))
-        val seasons = if (showKey.isEmpty()) emptyList() else rows(load(showKey)?.optJSONArray("children")).filter { it.optString("type") == "season" && Js.truthy(it.opt("ratingKey")) && !isAllEpisodes(it) }
-        val episodes = if (type == "episode") rows(load(item.optString("parentRatingKey"))?.optJSONArray("children")).filter { it.optString("type") == "episode" }
+        // the show's and the season's lists do not depend on each other: asked together
+        val showAsk = if (showKey.isEmpty()) null else java.util.concurrent.CompletableFuture.supplyAsync { load(showKey) }
+        val seasonAsk = if (type == "episode") java.util.concurrent.CompletableFuture.supplyAsync { load(item.optString("parentRatingKey")) } else null
+        val seasons = if (showAsk == null) emptyList() else rows(showAsk.get()?.optJSONArray("children")).filter { it.optString("type") == "season" && Js.truthy(it.opt("ratingKey")) && !isAllEpisodes(it) }
+        val episodes = if (type == "episode") rows(seasonAsk?.get()?.optJSONArray("children")).filter { it.optString("type") == "episode" }
             else rows(answer.optJSONArray("children")).filter { it.optString("type") == "episode" }
         val spot = when {
             spotlightKey.isNotEmpty() && episodes.any { Js.str(it.opt("ratingKey")) == spotlightKey } -> spotlightKey
@@ -68,8 +69,8 @@ object NativeHubExtras {
  * base a movie page has (backdrop, logo, title, accent), plus the action row inputs for the episode in focus.
  */
 object NativeHubPage {
-    fun build(context: Context, key: String, serverId: String?, spotlightKey: String = ""): JSONObject? {
-        val hub = NativeHubExtras.build(context, key, serverId, spotlightKey) ?: return null
+    fun build(context: Context, key: String, serverId: String?, spotlightKey: String = "", quick: Boolean = false): JSONObject? {
+        val hub = NativeHubExtras.build(context, key, serverId, spotlightKey, quick) ?: return null
         val item = hub.getJSONObject("itemJson")
         val focus = hub.getJSONObject("focusJson")
         val prefs = CapacitorPrefs(context)

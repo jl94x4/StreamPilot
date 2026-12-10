@@ -46,7 +46,7 @@ class SearchService(
             .put("type", "person")
             .put("year", JSONObject.NULL)
             .put("summary", "")
-            .put("thumb", PlexImages.imageUrl(server, Js.str(meta.opt("thumb")), 450, 675) ?: JSONObject.NULL)
+            .put("thumb", PlexImages.imageUrl(server, Js.str(meta.opt("thumb")), 360, 540) ?: JSONObject.NULL)
             .put("art", JSONObject.NULL)
             .put("logo", JSONObject.NULL)
             .put("canPlay", false)

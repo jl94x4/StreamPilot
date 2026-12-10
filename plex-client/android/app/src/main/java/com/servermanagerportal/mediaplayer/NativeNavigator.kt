@@ -166,7 +166,7 @@ object NativeNavigator {
         val topAtStart = synchronized(stack) { stack.lastOrNull()?.key } // a same-title rebuild (full build, write) only lands if that page is still the one on top
         val item = NativeItemExtras.build(context, key, serverId, skipMore = quick)
         lastWasItem = item != null
-        val extras = item ?: NativeHubPage.build(context, key, serverId, spotlight) ?: return false
+        val extras = item ?: NativeHubPage.build(context, key, serverId, spotlight, quick) ?: return false
         val prefs = CapacitorPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
