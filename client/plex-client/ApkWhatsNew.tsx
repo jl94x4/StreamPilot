@@ -85,7 +85,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Season bar on shows with many seasons keeps its width, hugs the labels and stops at its last season',
                 'Episode, show, movie and cast pages: Up, Down, Left and Right now move exactly as before, and the last card keeps focus at the end of a row',
                 'Cast page lists one credit per row and keeps the actor photo; the title page picture now moves with the page and fades into it',
-                'Opening a title no longer shows the previous title's picture while the new one loads',
+                'Opening a title no longer shows the previous picture while the new one loads',
             ],
         },
     ],
