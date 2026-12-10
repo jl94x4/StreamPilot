@@ -79,6 +79,7 @@ object NativeBrowse {
         if (event == "edgeUp" && tabMode == "home") { NativeHomePlugin.instance?.focusHeaderNative("lh~library-tab-home"); return true }
         if (event == "back" && pickerIds.isEmpty() && subName.isNotEmpty()) { upFromSub(a); return true }
         if (event == "back" && pickerIds.isEmpty() && tabMode != "browse") { openTab(a, "browse"); return true }
+        if (event == "railOpen" && key == "lh~library-filters") { openFilters(a); return true }
         if (event == "railOpen" && key.startsWith("lh~library-tab-")) { openTab(a, key.removePrefix("lh~library-tab-")); return true }
         if (event == "browseOpen" && tabMode != "browse" && subName.isEmpty() && key.isNotEmpty()) { openSub(a, key); return true }
         if (event == "dialogPick" && pickerIds.isNotEmpty()) {
@@ -175,6 +176,76 @@ object NativeBrowse {
                 android.util.Log.w("NativeBoot", "$kind failed: ${e.message}")
             }
         }.start()
+    }
+
+    // ---- Filters: a list of switches and groups, then a group's values (stock Android lists, D-pad scrollable) ----
+    private val facetLabels = listOf("genre" to "Genre", "decade" to "Decade", "year" to "Year", "contentRating" to "Content rating", "resolution" to "Resolution",
+        "studio" to "Studio", "network" to "Network", "country" to "Country", "collection" to "Collection", "audioLanguage" to "Audio language",
+        "subtitleLanguage" to "Subtitle language", "actor" to "Actor", "director" to "Director", "writer" to "Writer", "producer" to "Producer", "label" to "Label",
+        "videoCodec" to "Video codec", "audioCodec" to "Audio codec", "audioLayout" to "Audio channels")
+    private fun plural(g: String) = when (g) { "country" -> "countries"; else -> g + "s" }
+    private var filterData: JSONObject? = null
+    private var filterDataKey = ""
+
+    private fun curState(): JSONObject = LibraryStates.get(curKey) ?: JSONObject().put("sort", "titleSort").put("media", JSONObject())
+    private fun facetValue(st: JSONObject, g: String) = if (g == "videoCodec" || g == "audioCodec" || g == "audioLayout") st.optJSONObject("media")?.optString(g).orEmpty() else st.optString(g)
+
+    private fun openFilters(a: Activity) {
+        Thread {
+            try {
+                val data = filterData?.takeIf { filterDataKey == curKey }
+                    ?: routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/filters", "GET", "", JSONObject(), setOf("all"))
+                    ?: throw Exception("no answer")
+                filterData = data; filterDataKey = curKey
+                a.runOnUiThread { showFilterMain(a, data) }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "filters failed: ${e.message}") }
+        }.start()
+    }
+
+    private fun showFilterMain(a: Activity, data: JSONObject) {
+        val st = curState()
+        val labels = ArrayList<String>(); val acts = ArrayList<String>()
+        fun sw(id: String, label: String, on: Boolean) { labels.add((if (on) "✓  " else "") + label); acts.add("t:$id") }
+        if (curType == "movie" || curType == "show") {
+            sw("unwatched", "Unwatched", st.optBoolean("unwatched")); sw("inProgress", "In progress", st.optBoolean("inProgress"))
+            sw("hdr", "HDR", st.optBoolean("hdr")); sw("duplicate", "Duplicates", st.optBoolean("duplicate"))
+        }
+        for ((g, label) in facetLabels) {
+            val rows = data.optJSONArray(plural(g)) ?: continue
+            if (rows.length() == 0) continue
+            val cur = facetValue(st, g)
+            val curTitle = (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { it.optString("key") == cur }?.optString("title") ?: cur
+            labels.add(if (cur.isEmpty()) label else "$label: $curTitle"); acts.add("g:$g")
+        }
+        labels.add("Clear all"); acts.add("clear")
+        android.app.AlertDialog.Builder(a).setTitle("Filters").setItems(labels.toTypedArray()) { _, i ->
+            val act = acts[i]
+            when {
+                act.startsWith("t:") -> applyFilter(a, JSONObject().put("kind", "toggle").put("id", act.removePrefix("t:")))
+                act == "clear" -> applyFilter(a, JSONObject().put("kind", "clear"))
+                else -> showFilterValues(a, data, act.removePrefix("g:"))
+            }
+        }.show()
+    }
+
+    private fun showFilterValues(a: Activity, data: JSONObject, g: String) {
+        val rows = data.optJSONArray(plural(g)) ?: return
+        val cur = facetValue(curState(), g)
+        val keys = ArrayList<String>(); val labels = ArrayList<String>()
+        keys.add(""); labels.add((if (cur.isEmpty()) "✓  " else "") + "All")
+        for (i in 0 until minOf(rows.length(), 500)) {
+            val r = rows.getJSONObject(i); val k = r.optString("key")
+            keys.add(k); labels.add((if (k == cur) "✓  " else "") + r.optString("title"))
+        }
+        val title = facetLabels.firstOrNull { it.first == g }?.second ?: g
+        android.app.AlertDialog.Builder(a).setTitle(title).setItems(labels.toTypedArray()) { _, i ->
+            applyFilter(a, JSONObject().put("kind", "pick").put("id", g).put("value", keys[i]))
+        }.show()
+    }
+
+    private fun applyFilter(a: Activity, action: JSONObject) {
+        LibraryStates.put(curKey, com.servermanagerportal.mediaplayer.data.LibraryFilterLogic.apply(curState(), action))
+        open(a, curKey, curTitle, curType)
     }
 
     private fun routes(a: Activity) = NativeItemExtras.routes(a.applicationContext)
