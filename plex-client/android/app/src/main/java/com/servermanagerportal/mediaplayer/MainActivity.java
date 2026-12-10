@@ -48,17 +48,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(NativeMediaPlayerPlugin.class);
-        registerPlugin(MediaDownloadsPlugin.class);
-        registerPlugin(DeviceUiPlugin.class);
-        registerPlugin(WatchTogetherHostPlugin.class);
         registerPlugin(NativeHomePlugin.class);
-        registerPlugin(PlexClientPlugin.class);
         registerPlugin(NativePhoneHomePlugin.class);
         registerPlugin(NativePhoneDetailsPlugin.class);
-        registerPlugin(NativePhoneSettingsPlugin.class);
-        registerPlugin(NativePhoneMenuPlugin.class);
-        registerPlugin(NativePhoneDialogPlugin.class);
         // Debug switch (A4): `am start ... --ez noPage true` boots with no web page, `--ez noPage false` goes back.
         try {
             Intent launch = getIntent();

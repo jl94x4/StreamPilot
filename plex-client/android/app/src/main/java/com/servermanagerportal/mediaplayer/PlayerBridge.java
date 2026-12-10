@@ -7,12 +7,11 @@ import com.getcapacitor.JSObject;
 import java.lang.ref.WeakReference;
 
 /**
- * Singleton glue between {@link NativeMediaPlayerPlugin} (JS) and {@link PlayerActivity}.
+ * Singleton glue between the native navigators and {@link PlayerActivity} (the page-side plugin is gone).
  */
 public final class PlayerBridge {
     private static final PlayerBridge INSTANCE = new PlayerBridge();
 
-    private WeakReference<NativeMediaPlayerPlugin> pluginRef = new WeakReference<>(null);
     private WeakReference<PlayerActivity> activityRef = new WeakReference<>(null);
     private volatile boolean playerForeground;
     private volatile boolean pendingWebViewWake;
@@ -21,17 +20,6 @@ public final class PlayerBridge {
 
     public static PlayerBridge get() {
         return INSTANCE;
-    }
-
-    public void attachPlugin(NativeMediaPlayerPlugin plugin) {
-        pluginRef = new WeakReference<>(plugin);
-    }
-
-    public void detachPlugin(NativeMediaPlayerPlugin plugin) {
-        NativeMediaPlayerPlugin current = pluginRef.get();
-        if (current == plugin) {
-            pluginRef = new WeakReference<>(null);
-        }
     }
 
     public void attachActivity(PlayerActivity activity) {
@@ -61,8 +49,6 @@ public final class PlayerBridge {
 
     public void keepHostWebViewAlive() {
         pendingWebViewWake = true;
-        NativeMediaPlayerPlugin plugin = pluginRef.get();
-        if (plugin != null) plugin.keepHostWebViewAlive();
     }
 
     public boolean consumePendingWebViewWake() {
@@ -72,10 +58,7 @@ public final class PlayerBridge {
     }
 
     public void emit(String event, JSObject data) {
-        NativeMediaPlayerPlugin plugin = pluginRef.get();
-        if (plugin != null) {
-            plugin.notifyPlayerEvent(event, data);
-        }
+        // No page listens any more.
     }
 
     public boolean updateSrc(String url, @Nullable String headersJson, long offsetMs) {
