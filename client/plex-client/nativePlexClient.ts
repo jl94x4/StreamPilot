@@ -13,6 +13,7 @@ type CapPlexClient = {
     textPrompt: (options: { title: string; value: string; hint?: string; ok?: string; cancel?: string }) => Promise<{ text: string; cancelled: boolean }>;
     settingsAccountPress: (options: { rowKey: string; account: string; locale: string }) => Promise<{ json: string }>;
     settingsSave: (options: { state: string }) => Promise<{ json: string }>;
+    settingsCommit: (options: { state: string }) => Promise<{ json: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     itemWrite: (options: { input: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string; extras?: string }) => Promise<{ json: string }>;
@@ -546,6 +547,21 @@ export const loadKotlinSettingsSave = async (state: unknown): Promise<{ ok: bool
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
         const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsSave({ state: JSON.stringify(state) });
+        return answer.json ? JSON.parse(answer.json) : null;
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * The real Save: Kotlin works out what Save writes (`SettingsSave`) and, when the draft is valid, writes it to the stores native code reads
+ * (`SettingsCommit`). The caller applies the same `writes` to the page's own localStorage. Null when Kotlin cannot be asked (the page then saves itself).
+ */
+export const loadKotlinSettingsCommit = async (state: unknown): Promise<{ ok: boolean; field: string; error: string; writes: Record<string, string | null>; committed: number } | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsCommit({ state: JSON.stringify(state) });
         return answer.json ? JSON.parse(answer.json) : null;
     } catch {
         return null;
