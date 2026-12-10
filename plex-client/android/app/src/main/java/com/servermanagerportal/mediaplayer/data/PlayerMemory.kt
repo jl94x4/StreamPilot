@@ -181,6 +181,16 @@ class PlayerMemory(
         return if (versionCount > 0 && i >= versionCount) null else i
     }
 
+    /** `writeVersionChoice`: remember the version picked for a movie, or for an episode's whole show. */
+    fun writeVersionChoice(ratingKey: String?, type: String?, grandparentRatingKey: String?, mediaIndex: Int) {
+        val owner = if (type == "episode" && Js.truthy(grandparentRatingKey)) grandparentRatingKey else ratingKey
+        val k = Js.str(owner).filter { it.isDigit() }
+        if (k.isEmpty()) return
+        val all = readObject(MEDIA_INDEX) ?: JSONObject()
+        all.put(k, Math.max(0, mediaIndex))
+        put(MEDIA_INDEX, all)
+    }
+
     // ---- searches ----
     fun readRecentSearches(): List<String> = pushRecentSearch(readArray(RECENT_SEARCHES)?.let { a -> (0 until a.length()).map { a.opt(it) } } ?: emptyList(), "")
 

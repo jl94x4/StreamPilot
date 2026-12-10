@@ -92,6 +92,16 @@ class PlayerMemoryTest {
         assertNull(memory.readAvChoice("13", null))
     }
 
+    @Test fun writtenVersionChoiceIsReadBackPerShowAndPerMovie() {
+        val store = Mem()
+        val memory = PlayerMemory(store, UserDataManifest.EXPORT_PREFIX)
+        memory.writeVersionChoice("9", "episode", "7", 1)
+        memory.writeVersionChoice("5", "movie", null, 2)
+        assertEquals(1, memory.readVersionChoice("12", "episode", "7", 3))
+        assertEquals(2, memory.readVersionChoice("5", "movie", null, 3))
+        assertNull(memory.readVersionChoice("9", "movie", null, 3))
+    }
+
     @Test fun versionChoiceIsPerShowForEpisodesAndPerTitleForMovies() {
         val store = Mem()
         store.put(UserDataManifest.exportKey(PlayerMemory.MEDIA_INDEX), """{"7":1,"5":2}""")

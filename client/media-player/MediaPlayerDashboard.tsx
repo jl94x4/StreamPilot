@@ -963,8 +963,16 @@ export const MediaPlayerDashboard: React.FC = () => {
             const key = String(ratingKey || '').trim();
             if (!key) return;
             const serverQs = serverId ? `?server=${encodeURIComponent(serverId)}` : '';
-            forgetTvFocusFor(`${PLAYER_APP_BASE}/item/${encodeURIComponent(key)}`);
-            navigate(`${PLAYER_APP_BASE}/item/${encodeURIComponent(key)}${serverQs}`);
+            const openOnPage = () => {
+                forgetTvFocusFor(`${PLAYER_APP_BASE}/item/${encodeURIComponent(key)}`);
+                navigate(`${PLAYER_APP_BASE}/item/${encodeURIComponent(key)}${serverQs}`);
+            };
+            // Android TV: a Watch Next / Assistant open shows the title in the native navigator; the web item page is only the fallback.
+            if (isAndroidTvUi() && isNativeHomeSupported() && /^\d+$/.test(key)) {
+                void nativeNavOpenFrom(key, `web~${key}`, serverId || undefined).then((shown) => { if (!shown) openOnPage(); });
+                return;
+            }
+            openOnPage();
         };
         window.__SMP_SEARCH_FOR__ = searchFor;
         window.__SMP_OPEN_ITEM__ = openItem;
