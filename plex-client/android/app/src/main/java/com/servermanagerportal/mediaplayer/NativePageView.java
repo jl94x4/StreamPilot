@@ -1108,7 +1108,7 @@ final class NativePageView extends FrameLayout {
             if (along <= 1f) continue;
             // a card that overlaps the source's span on the other axis is a straight neighbour
             boolean overlap = dx != 0 ? (c.y < from.y + from.height && c.y + c.height > from.y) : (c.x - sx(c) < from.x - sx(from) + from.w && c.x - sx(c) + c.w > from.x - sx(from));
-            if (dx != 0 && !overlap && from.owner != null) continue; // a rail (season tabs, episode cards) ends at its last card: Left / Right never jumps to another row
+            if (dx != 0 && !overlap) continue; // Left / Right stay on their own row (a rail ends at its last card; the first button no longer slides down to the first cast card, so Left off it can open the menu)
             float score = along + across * (overlap ? 0.5f : 3f);
             if (score < bestScore) {
                 bestScore = score;
@@ -1149,7 +1149,10 @@ final class NativePageView extends FrameLayout {
                 for (Node c : focusables) if (c.owner == null && c.y == first.y && c.x < to.x) to = c;
             }
         }
-        if (to == null && left) { if (focused.key.startsWith("ep~") || focused.key.startsWith("tab~") || focused.menuEdge) listener.onPageEdgeLeft(); return true; } // the menu opens from the first episode or the first season tab only
+        if (to == null && left) { boolean episodic = false;
+            for (Node c : focusables) if (c.menuEdge || c.key.startsWith("ep~") || c.key.startsWith("tab~")) { episodic = true; break; }
+            // a movie page has no episodes, tabs or seasons: its first button opens the menu
+            if (focused.key.startsWith("ep~") || focused.key.startsWith("tab~") || focused.menuEdge || (!episodic && focused.key.startsWith("act~"))) listener.onPageEdgeLeft(); return true; } // the menu opens from the first episode or the first season tab only
         if (to != null) {
             if (to.notify && to.owner != null) lastEpisodeKey = to.key;
             focused = to;
@@ -1362,6 +1365,27 @@ final class NativePageView extends FrameLayout {
             canvas.drawPath(q, p);
         }
 
+        /** A card with no picture (an episode Plex has no still for): a framed picture with a slash through it, centred and quiet. */
+        private void drawNoImage(Canvas canvas, RectF r) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(Color.argb(150, 148, 163, 184));
+            float size = Math.min(r.width(), r.height()) * 0.30f, sc = size / 24f, ox = r.centerX() - size / 2f, oy = r.centerY() - size / 2f;
+            p.setStrokeWidth(2f * sc);
+            canvas.drawRoundRect(new RectF(ox + 3 * sc, oy + 3 * sc, ox + 21 * sc, oy + 21 * sc), 2 * sc, 2 * sc, p);
+            canvas.drawCircle(ox + 9 * sc, oy + 9 * sc, 1.6f * sc, p);
+            android.graphics.Path q = new android.graphics.Path();
+            q.moveTo(ox + 3.5f * sc, oy + 17 * sc);
+            q.lineTo(ox + 8.5f * sc, oy + 12.5f * sc);
+            q.lineTo(ox + 12 * sc, oy + 15.5f * sc);
+            q.moveTo(ox + 15.5f * sc, oy + 12.5f * sc);
+            q.lineTo(ox + 20.5f * sc, oy + 17 * sc);
+            canvas.drawPath(q, p);
+            canvas.drawLine(ox + 1.5f * sc, oy + 1.5f * sc, ox + 22.5f * sc, oy + 22.5f * sc, p); // the slash
+        }
+
         private void drawImage(Canvas canvas, Node n) {
             rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
             if (n.hero) {
@@ -1382,6 +1406,7 @@ final class NativePageView extends FrameLayout {
             android.graphics.Bitmap bmp = n.dataBmp != null ? n.dataBmp : n.url.isEmpty() ? null : bitmaps.get(n.url);
             if (bmp == null) {
                 if (n.circle && (n.url.isEmpty() || failedUrls.contains(n.url)) && n.dataBmp == null && n.text.isEmpty()) drawPerson(canvas, rect);
+                else if (!n.circle && !n.contain && (n.url.isEmpty() || failedUrls.contains(n.url)) && n.dataBmp == null && n.text.isEmpty() && rect.width() > 40f * k) drawNoImage(canvas, rect);
                 if (!n.text.isEmpty()) {
                     TextPaint tp = paint(copyOf(n, n.size, 900, Color.argb(178, 255, 255, 255)));
                     float tw = tp.measureText(n.text);
