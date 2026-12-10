@@ -136,6 +136,8 @@ object NativeBoot {
     private fun menuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "menu $title")
         if (title == "Home") { NativeHomePlugin.instance?.restoreHome(); return }
+        if (title == "Watchlist") { NativeBrowse.openList(activity, "watchlist"); return }
+        if (title == "Playlists") { NativeBrowse.openList(activity, "playlists"); return }
         if (title == "Settings") { NativeSettingsScreen.open(activity, NativeChrome.libraries()); return }
         val lib = NativeChrome.libraries().firstOrNull { it.title == title }
         if (lib != null) { NativeBrowse.open(activity, lib.key, lib.title, lib.type); return }

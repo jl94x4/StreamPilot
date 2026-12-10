@@ -68,6 +68,45 @@ object NativeBrowse {
         }.start()
     }
 
+    /** Watchlist (kind "watchlist") or Playlists ("playlists"): the grid, heading and empty / failed panel from [com.servermanagerportal.mediaplayer.data.WatchlistScreen]. */
+    fun openList(activity: Activity, kind: String) {
+        Thread {
+            try {
+                val context = activity.applicationContext
+                val prefs = CapacitorPrefs(context)
+                val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, prefs.get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val state = MirroredPlexState(prefs)
+                val transport = HttpUrlTransport()
+                val settings = NativeSettings(prefs)
+                val screen = if (kind == "playlists") {
+                    val lists = com.servermanagerportal.mediaplayer.data.Playlists(PlexClient(state, transport), state)
+                    com.servermanagerportal.mediaplayer.data.WatchlistScreen(lists::list, { settings.player().put("showNewSeasonBadge", false) })
+                } else {
+                    val pages = com.servermanagerportal.mediaplayer.data.ActivityPages(PlexClient(state, transport), state, transport,
+                        accountToken = { state.sessionToken().ifEmpty { state.ownerToken() } })
+                    com.servermanagerportal.mediaplayer.data.WatchlistScreen(pages::watchlist, settings::player)
+                }
+                val title = strings.t(if (kind == "playlists") "mediaPlayerPage.playlists" else "mediaPlayerPage.navWatchlist")
+                val plugin = NativeHomePlugin.instance ?: return@Thread
+                open = true; lastCard = ""
+                lastHeader = JSONObject().put("vw", 960).put("hidden", true).toString()
+                plugin.showLibHeaderJson(lastHeader)
+                val out = try {
+                    screen.load(false, title, if (kind == "playlists") "No playlists yet" else strings.t("mediaPlayerPage.watchlistEmpty"))
+                } catch (e: Exception) { screen.failed(strings.t("mediaPlayerPage.offlineRetry"), strings.t("common.retry"), false) }
+                val data = JSONObject().put("items", out.getJSONArray("cards")).put("layout", out.getJSONObject("layout"))
+                out.optJSONObject("title")?.let { data.put("title", it) }
+                out.optJSONObject("status")?.let { data.put("status", it) }
+                lastData = data.toString()
+                NativeChrome.cover(false); NativeChrome.refresh()
+                plugin.showBrowseJson(lastData, 960.0, "6 10 16")
+                android.util.Log.i("NativeBoot", "$kind cards=${out.optInt("count")}")
+            } catch (e: Exception) {
+                android.util.Log.w("NativeBoot", "$kind failed: ${e.message}")
+            }
+        }.start()
+    }
+
     fun close() {
         if (!open) return
         open = false
