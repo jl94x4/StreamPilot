@@ -1082,3 +1082,4 @@ Open from this walk: (1) the **stream rebuild** (quality / audio change mid-play
 
 
 - Season tab bar (TV item page): track capped at 560 units, tabs hug their labels and clip at the track edge (`clip`), `-3` width resolved by `tabTrackWidth`. Left/Right inside a rail (season tabs, episode cards) never jumps to another row, so the last tab / last episode keeps focus, as on the WebView.
+- Episode page Up/Down as the WebView: Down from the episode rail lands on the first action button, Up returns to the episode last focused, Up from the rail goes to the open season tab.

@@ -1095,6 +1095,8 @@ final class NativePageView extends FrameLayout {
         return best;
     }
 
+    private String lastEpisodeKey;
+
     private boolean onKey(int code, KeyEvent event) {
         boolean left = code == KeyEvent.KEYCODE_DPAD_LEFT, right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
         boolean up = code == KeyEvent.KEYCODE_DPAD_UP, down = code == KeyEvent.KEYCODE_DPAD_DOWN;
@@ -1112,7 +1114,20 @@ final class NativePageView extends FrameLayout {
             return true;
         }
         Node to = neighbour(focused, left ? -1 : right ? 1 : 0, up ? -1 : down ? 1 : 0);
+        if (to != null && (up || down)) {
+            // as the WebView: Up / Down into the episode rail lands on the episode last focused; Down out of it lands on the row's first button
+            if (to.owner != null && to.notify && lastEpisodeKey != null && focused.owner != to.owner) {
+                for (Node c : focusables) if (lastEpisodeKey.equals(c.key) && c.owner == to.owner) to = c;
+            }
+            else if (up && to.owner != null && to.owner.clip && focused.owner != to.owner) {
+                for (Node c : focusables) if (c.owner == to.owner && c.key.startsWith("tab~") && Color.alpha(c.fill) > 0) to = c; // the open season's tab
+            } else if (to.owner == null && focused.owner != null && focused.notify && down) {
+                Node first = to;
+                for (Node c : focusables) if (c.owner == null && c.y == first.y && c.x < to.x) to = c;
+            }
+        }
         if (to != null) {
+            if (to.notify && to.owner != null) lastEpisodeKey = to.key;
             focused = to;
             reveal(to);
             body.invalidate();
