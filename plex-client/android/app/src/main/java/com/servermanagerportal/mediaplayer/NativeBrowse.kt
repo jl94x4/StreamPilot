@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
+import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.LibraryBrowse
 import com.servermanagerportal.mediaplayer.data.LibraryQueryState
 import com.servermanagerportal.mediaplayer.data.LibraryScreen
@@ -44,6 +45,11 @@ object NativeBrowse {
     fun cover() { NativeSearch.cover(); NativeHomePlugin.instance?.showLibHeaderJson(JSONObject().put("vw", 960).put("hidden", true).toString()) }
 
     private var curKey = ""; private var curTitle = ""; private var curType = ""; private var curSort = "titleSort"
+    private var tabMode = "browse"            // browse | collections | studios
+    private var subName = ""                  // a collection / studio opened from its tab ("" = the tab's own grid)
+    private var tabData = ""                  // the tab's own grid, kept for Back out of a collection / studio
+    private var curLayout: JSONObject? = null
+    private var studioMeta: Map<String, JSONObject> = emptyMap()
     private var pickerIds: List<String> = emptyList()
     private var host: Activity? = null
 
@@ -67,9 +73,13 @@ object NativeBrowse {
     /** Header presses: Sort opens the list of sorts (the selected one again flips direction, as on the web page); the rest do nothing yet. */
     fun handle(event: String, key: String, rowId: String = ""): Boolean {
         if (!open || curKey.isEmpty() || NativeSearch.open) return false
-        if (event == "browseHandoff" && rowId == "up") { NativeHomePlugin.instance?.focusHeaderNative("lh~library-sort"); return true }
+        if (event == "browseHandoff" && rowId == "up") { NativeHomePlugin.instance?.focusHeaderNative(if (tabMode == "browse") "lh~library-sort" else "lh~library-tab-$tabMode"); return true }
         if (event == "railHandoff" && rowId == "down" && key.startsWith("lh~")) { NativeHomePlugin.instance?.focusBrowseKey(lastCard); return true }
         val a = host ?: return false
+        if (event == "back" && pickerIds.isEmpty() && subName.isNotEmpty()) { upFromSub(a); return true }
+        if (event == "back" && pickerIds.isEmpty() && tabMode != "browse") { openTab(a, "browse"); return true }
+        if (event == "railOpen" && key.startsWith("lh~library-tab-")) { openTab(a, key.removePrefix("lh~library-tab-")); return true }
+        if (event == "browseOpen" && tabMode != "browse" && subName.isEmpty() && key.isNotEmpty()) { openSub(a, key); return true }
         if (event == "dialogPick" && pickerIds.isNotEmpty()) {
             val id = pickerIds.getOrNull(key.removePrefix("pk~").toIntOrNull() ?: -1)
             pickerIds = emptyList(); NativeHomePlugin.instance?.showDialogJson(null)
@@ -95,7 +105,7 @@ object NativeBrowse {
     }
 
     fun open(activity: Activity, key: String, title: String, type: String) {
-        host = activity; curKey = key; curTitle = title; curType = type
+        host = activity; curKey = key; curTitle = title; curType = type; tabMode = "browse"; subName = ""
         Thread {
             try {
                 val context = activity.applicationContext
@@ -109,6 +119,7 @@ object NativeBrowse {
                 val query = HashMap(LibraryQueryState.query(st)); query["start"] = "0"; query["size"] = WINDOW.toString()
                 val page = screen.page(key, query, JSONObject().put("menuOpen", false))
                 val total = page.optInt("total")
+                curLayout = page.getJSONObject("layout")
                 val data = JSONObject().put("items", page.getJSONArray("cards")).put("layout", page.getJSONObject("layout"))
                     .put("pager", JSONObject().put("key", "$key::3").put("query", st.toString()).put("size", WINDOW).put("lead", 4)
                         .put("strings", "{\"playOne\":\"{count} play\",\"playMany\":\"{count} plays\"}").put("offset", 0).put("total", total))
@@ -165,6 +176,77 @@ object NativeBrowse {
         }.start()
     }
 
+    private fun routes(a: Activity) = NativeItemExtras.routes(a.applicationContext)
+    private fun cardsOf(a: Activity, items: List<JSONObject>): JSONArray {
+        val st = NativeSettings(CapacitorPrefs(a.applicationContext)).player()
+        return com.servermanagerportal.mediaplayer.data.BrowseCards.cards(items, false,
+            com.servermanagerportal.mediaplayer.data.BrowseCards.watchlistCaptions(st.optBoolean("showNewSeasonBadge", false)),
+            Js.str(st.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
+    }
+    private fun show(a: Activity, cards: JSONArray, active: String) {
+        val plugin = NativeHomePlugin.instance ?: return
+        val data = JSONObject().put("items", cards).put("layout", curLayout ?: JSONObject())
+        lastData = data.toString(); lastHeader = header(a.applicationContext, curTitle, 0, "", active).toString(); lastCard = ""
+        a.runOnUiThread { plugin.showBrowseJson(lastData, 960.0, "6 10 16"); plugin.showLibHeaderJson(lastHeader) }
+    }
+
+    /** The header's Browse / Collections / Studios tabs (Recommended is not wired yet). */
+    fun openTab(a: Activity, which: String) {
+        if (which == "browse") { open(a, curKey, curTitle, curType); return }
+        if (which != "collections" && which != "studios") return
+        tabMode = which; subName = ""
+        Thread {
+            try {
+                val data = routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/" + which, "GET", "", JSONObject(), setOf("all")) ?: throw Exception("no answer")
+                val items = ArrayList<JSONObject>()
+                if (which == "collections") items.addAll(Js.list(data.opt("items")))
+                else {
+                    val meta = HashMap<String, JSONObject>()
+                    for (group in listOf("networks", "studios")) for (e in Js.list(data.opt(group))) {
+                        val k = Js.str(e.opt("key")); if (k.isEmpty()) continue
+                        meta[k] = e
+                        val img = Js.str(e.opt("thumb")).ifEmpty { Js.str(e.opt("art")) }
+                        items.add(JSONObject().put("ratingKey", k).put("title", Js.str(e.opt("title"))).put("type", "collection").put("canPlay", false).put("thumb", if (img.isEmpty()) JSONObject.NULL else img))
+                    }
+                    studioMeta = meta
+                }
+                show(a, cardsOf(a, items), which)
+                tabData = lastData
+                android.util.Log.i("NativeBoot", "browse tab $which count=${items.size}")
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse tab $which failed: ${e.message}") }
+        }.start()
+    }
+
+    /** A collection or studio from its tab: its titles as the same poster grid; Back returns to the tab's own grid. */
+    private fun openSub(a: Activity, key: String) {
+        Thread {
+            try {
+                val items: List<JSONObject>
+                if (tabMode == "collections") {
+                    val state = MirroredPlexState(CapacitorPrefs(a.applicationContext))
+                    val pages = com.servermanagerportal.mediaplayer.data.LibraryPages(PlexClient(state, HttpUrlTransport()), state)
+                    items = Js.list(pages.collection(key, mapOf("section" to curKey)).opt("children"))
+                } else {
+                    val m = studioMeta[key]
+                    val state = MirroredPlexState(CapacitorPrefs(a.applicationContext))
+                    val pages = com.servermanagerportal.mediaplayer.data.LibraryPages(PlexClient(state, HttpUrlTransport()), state)
+                    val alts = m?.optJSONArray("alts")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } } ?: emptyList()
+                    items = Js.list(pages.studio(key, mapOf("name" to Js.str(m?.opt("title")), "section" to curKey, "type" to curType), alts).opt("items"))
+                }
+                subName = key
+                show(a, cardsOf(a, items), tabMode)
+                android.util.Log.i("NativeBoot", "browse sub $key count=${items.size}")
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse sub failed: ${e.message}") }
+        }.start()
+    }
+
+    private fun upFromSub(a: Activity) {
+        subName = ""
+        val plugin = NativeHomePlugin.instance ?: return
+        lastData = tabData
+        plugin.showBrowseJson(lastData, 960.0, "6 10 16")
+    }
+
     fun close() {
         if (!open) return
         open = false
@@ -181,25 +263,25 @@ object NativeBrowse {
     private fun tab(k: String, t: String, x: Double, w: Double, active: Boolean) = JSONObject().put("k", k).put("t", t).put("a", active)
         .put("x", x).put("y", 19.5).put("w", w).put("h", 26).put("c", if (active) -1 else -1929379841L.toInt()).put("bg", 0)
 
-    private fun header(context: Context, title: String, total: Int, sort: String = "Title"): JSONObject {
+    private fun header(context: Context, title: String, total: Int, sort: String = "Title", active: String = "browse"): JSONObject {
         val tw = 113.82 * title.length / 13.0 // title width is only used for placing tabs: ~8.75 units per character at 18.5
         val x0 = 67.5 + tw + 22.5
         val tabs = JSONArray()
-        tabs.put(tab("library-tab-home", "Recommended", x0, 97.34, false))
-        tabs.put(tab("library-tab-browse", "Browse", x0 + 100.84, 56.81, true))
-        tabs.put(tab("library-tab-collections", "Collections", x0 + 161.15, 77.62, false))
-        tabs.put(tab("library-tab-studios", "Studios", x0 + 242.27, 57.95, false))
+        tabs.put(tab("library-tab-home", "Recommended", x0, 97.34, active == "home"))
+        tabs.put(tab("library-tab-browse", "Browse", x0 + 100.84, 56.81, active == "browse"))
+        tabs.put(tab("library-tab-collections", "Collections", x0 + 161.15, 77.62, active == "collections"))
+        tabs.put(tab("library-tab-studios", "Studios", x0 + 242.27, 57.95, active == "studios"))
         tabs.put(tab("library-options", "⋯", x0 + 303.71, 26.78, false))
         fun button(k: String, t: String, x: Double, w: Double, lx: Double, lw: Double, ix: Double, iy: Double, iw: Double, sw: Double, paths: List<String>) =
             JSONObject().put("k", k).put("t", t).put("a", false).put("x", x).put("y", 57.5).put("w", w).put("h", 27.5).put("c", -1).put("bg", 268435455)
                 .put("s", 10).put("wt", 700).put("lx", lx).put("lw", lw).put("bc", 704643071).put("bw", 0.5)
                 .put("sh", JSONArray().put(JSONObject().put("d", JSONArray(paths)).put("x", ix).put("y", iy).put("w", iw).put("h", iw).put("c", -1).put("sw", sw).put("vb", 24)))
         val dx = (sort.length - 5).coerceAtLeast(0) * 5.2
-        tabs.put(button("library-sort", sort, 65.5, 57.77 + dx, 92.0, 20.27 + dx, 76.5, 66.0, 10.5, 2.5, listOf("m5 12 7-7 7 7", "M12 19V5")))
-        tabs.put(button("library-filters", "Filters", 126.77 + dx, 66.37, 153.77 + dx, 28.37, 137.77 + dx, 65.75, 11.0, 2.25,
+        if (active == "browse") tabs.put(button("library-sort", sort, 65.5, 57.77 + dx, 92.0, 20.27 + dx, 76.5, 66.0, 10.5, 2.5, listOf("m5 12 7-7 7 7", "M12 19V5")))
+        if (active == "browse") tabs.put(button("library-filters", "Filters", 126.77 + dx, 66.37, 153.77 + dx, 28.37, 137.77 + dx, 65.75, 11.0, 2.25,
             listOf("M10 5H3", "M12 19H3", "M14 3v4", "M16 17v4", "M21 12h-9", "M21 19h-5", "M21 5h-7", "M8 10v4", "M8 12H3")))
         return JSONObject().put("vw", 960).put("follow", true).put("hidden", false).put("size", 11.5).put("weight", 700).put("sp", 0.02)
-            .put("notes", JSONArray().put(JSONObject().put("t", String.format(java.util.Locale.US, "%,d titles", total)).put("x", 203.64 + dx).put("y", 63.75).put("w", 50.13).put("h", 15).put("s", 10).put("c", -2130706433)))
+            .put("notes", if (active != "browse") JSONArray() else JSONArray().put(JSONObject().put("t", String.format(java.util.Locale.US, "%,d titles", total)).put("x", 203.64 + dx).put("y", 63.75).put("w", 50.13).put("h", 15).put("s", 10).put("c", -2130706433)))
             .put("tabs", tabs).put("title", title).put("tx", 67.5).put("ty", 20).put("tw", tw + 8).put("th", 20).put("ts", 18.5)
     }
 }
