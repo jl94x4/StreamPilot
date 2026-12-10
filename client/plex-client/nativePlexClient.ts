@@ -213,12 +213,12 @@ export const loadKotlinWatchlistState = async (
 };
 
 /** The Insights page's spec for the native page container (numbers and layout in Kotlin), or null (plugin missing / failed). */
-export const loadKotlinInsightsPage = async (input: { items: unknown[]; strings: Record<string, string>; locale: string; extras: Record<string, unknown> }): Promise<string | null> => {
+export const loadKotlinInsightsPage = async (input: { items: unknown[]; strings?: Record<string, string>; locale: string; extras: Record<string, unknown> }): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
         const answer = await registerPlugin<CapPlexClient>('PlexClient').insightsPage({
-            items: JSON.stringify(input.items), strings: JSON.stringify(input.strings), locale: input.locale, extras: JSON.stringify(input.extras),
+            items: JSON.stringify(input.items), strings: JSON.stringify(input.strings ?? {}), locale: input.locale, extras: JSON.stringify(input.extras),
         });
         return answer.json || null;
     } catch {
@@ -299,13 +299,13 @@ export const loadKotlinItemPage = async (extras: Record<string, unknown>): Promi
 };
 
 /** One Insights detail sheet as a page spec for the native page container, or null (plugin missing / failed). */
-export const loadKotlinInsightDetail = async (input: { items: unknown[]; strings: Record<string, string>; locale: string; kind: string; accent: string; extras?: Record<string, unknown> }): Promise<string | null> => {
+export const loadKotlinInsightDetail = async (input: { items: unknown[]; strings?: Record<string, string>; locale: string; kind: string; accent: string; extras?: Record<string, unknown> }): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
         const answer = await registerPlugin<CapPlexClient>('PlexClient').insightDetail({
             extras: JSON.stringify(input.extras || {}),
-            items: JSON.stringify(input.items), strings: JSON.stringify(input.strings), locale: input.locale, kind: input.kind, accent: input.accent,
+            items: JSON.stringify(input.items), strings: JSON.stringify(input.strings ?? {}), locale: input.locale, kind: input.kind, accent: input.accent,
         });
         return answer.json || null;
     } catch {

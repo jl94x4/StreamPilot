@@ -80,7 +80,8 @@ class PlexClientPlugin : Plugin() {
         try {
             val items = org.json.JSONArray(call.getString("items") ?: "[]").let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
             val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            val map = if (strings.length() > 0) strings.keys().asSequence().associateWith { strings.optString(it) }
+                else com.servermanagerportal.mediaplayer.data.InsightsStrings.forPage(com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, call.getString("locale")))
             val page = com.servermanagerportal.mediaplayer.data.InsightsScreen().page(items, map, call.getString("locale") ?: "en", org.json.JSONObject(call.getString("extras") ?: "{}"))
             call.resolve(JSObject().put("json", page.toString()))
         } catch (e: Exception) {
@@ -480,8 +481,9 @@ class PlexClientPlugin : Plugin() {
         try {
             val items = org.json.JSONArray(call.getString("items") ?: "[]").let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
             val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
             val locale = call.getString("locale") ?: "en"
+            val map = if (strings.length() > 0) strings.keys().asSequence().associateWith { strings.optString(it) }
+                else com.servermanagerportal.mediaplayer.data.InsightsStrings.forDetail(com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, locale))
             val ins = com.servermanagerportal.mediaplayer.data.WatchInsights.build(items, locale = locale)
             val d = com.servermanagerportal.mediaplayer.data.InsightDetails(map, locale)
             call.resolve(JSObject().put("json", d.page(d.build(call.getString("kind") ?: "", ins), call.getString("accent") ?: "247 198 0", org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
