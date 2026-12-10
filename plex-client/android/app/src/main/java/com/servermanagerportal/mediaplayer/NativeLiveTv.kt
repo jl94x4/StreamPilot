@@ -84,8 +84,9 @@ object NativeLiveTv {
         val nowRow = guideRows.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") <= at && it.optLong("liveEndsAt") > at }?.let { withCh(it, row) } }
             .ifEmpty { onNowItems }
         val nextRow = guideRows.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") > at }?.let { withCh(it, row) } }
-        val airs = JSONArray()
+        val airs = JSONArray(); val items = ArrayList<JSONObject>()
         fun add(a: JSONObject): Int {
+            items.add(a)
             val cast = Js.list(a.opt("cast")).take(3).map { s(it.opt("name")) }.filter { it.isNotEmpty() }
             val from = a.optLong("liveStartsAt"); val to = a.optLong("liveEndsAt")
             val isShow = s(a.opt("showTitle")).isNotEmpty() || s(a.opt("episodeTitle")).isNotEmpty()
@@ -126,8 +127,31 @@ object NativeLiveTv {
             .put("accent", "247 198 0").put("start", start).put("end", end).put("at", at)
             .put("hero", if (now.length() > 0) now.getInt(0) else if (next.length() > 0) next.getInt(0) else -1)
             .put("airs", airs).put("rows", rows).put("now", now).put("next", next)
+        airItems = items
         NativeHomePlugin.instance?.showLiveTvJson(data.toString())
         android.util.Log.i("NativeBoot", "livetv rows=${rows.length()} now=${now.length()} err=$error")
+    }
+
+    @Volatile private var airItems: List<JSONObject> = emptyList()
+    private var tuning = false
+
+    /** Watch / open on an airing: tunes its channel (one live tuner, so a second press while tuning is ignored) and starts the native player. */
+    private fun watch(index: Int) {
+        val a = activity ?: return
+        val item = airItems.getOrNull(index) ?: return
+        if (tuning) return
+        tuning = true
+        Thread {
+            try {
+                val intent = PlayerLauncher.liveIntent(a.applicationContext, JSONObject(item.toString()))
+                if (intent == null) a.runOnUiThread { AppToast.show(a, "This channel cannot be tuned.", false) }
+                else a.runOnUiThread { PlayerBridge.get().setPlayerForeground(true); a.startActivity(intent); a.overridePendingTransition(0, 0) }
+            } catch (e: Exception) {
+                android.util.Log.w("NativeBoot", "live tune failed: ${e.message}")
+                NativeAppLog.add("server", "Live TV tune failed: " + e.message)
+                a.runOnUiThread { AppToast.show(a, "Could not tune this channel.", false) }
+            } finally { tuning = false }
+        }.start()
     }
 
     fun handle(event: String, key: String): Boolean {
@@ -136,7 +160,7 @@ object NativeLiveTv {
             "liveTvKey" -> {
                 val kind = key.substringBefore(':'); val arg = key.substringAfter(':', "")
                 if (kind == "lt-tab") { tab = if (arg == "onnow") "onnow" else "guide"; push(false) }
-                else if (kind == "lt-open" || kind == "lt-watch") activity?.let { AppToast.show(it, "Playing live TV needs the web page for now.", false) }
+                else if (kind == "lt-open" || kind == "lt-watch") arg.toIntOrNull()?.let { watch(it) }
                 return true
             }
             "back" -> { close(); NativeHomePlugin.instance?.restoreHome(); NativeChrome.setActive("Home"); return true }
