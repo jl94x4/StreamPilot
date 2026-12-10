@@ -9,7 +9,7 @@ import java.net.URLDecoder
  * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (server changes, settings).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
- * livetv, writes, manage, play, account (me, saved servers, server status), settings (the Home billboard config, read only), auth (session status and Home profile list, read only; no saved server = not handled, the JS finds one) and authwrites (PIN login, profile switch, logout, server selection; answers carry the key changes in `_writes` for the JS to store), discovery (Portal find / service logos). `all` turns every group on.
+ * livetv, writes, manage, play, account (me, saved servers, server status), settings (the Home billboard config; a write answers with the key change in `_writes` for the JS to store), auth (session status and Home profile list, read only; no saved server = not handled, the JS finds one) and authwrites (PIN login, profile switch, logout, server selection; answers carry the key changes in `_writes` for the JS to store), discovery (Portal find / service logos). `all` turns every group on.
  */
 class PlexRoutes(
     private val client: PlexClient,
@@ -160,6 +160,8 @@ class PlexRoutes(
         if (on("browse") && get && seg[0] == "libraries") {
             if (seg.size == 1) return client.libraries()
             if (seg.size == 2) return LibraryBrowse(client, state).browse(key(1), q)
+            if (seg.size == 3 && seg[2] == "filters") return LibraryFacets(client, state, sub).filters(key(1))
+            if (seg.size == 3 && seg[2] == "collections") return LibraryFacets(client, state, sub).collections(key(1))
         }
         if (on("item") && get && seg.size == 2 && seg[0] == "neighbors") return sub.neighbors(key(1), server)
         if (on("item") && get && seg.size == 3 && seg[0] == "queue" && seg[1] == "row") return sub.queueRow(key(2), server) ?: JSONObject()
@@ -193,6 +195,7 @@ class PlexRoutes(
         }
         // The Home billboard config (read only here; the page and the settings save own the writes).
         if (on("settings") && get && rest == "/home-hero-config") return nativeSettings?.heroConfig()
+        if (on("settings") && (m == "PUT" || m == "POST") && rest == "/home-hero-config") return nativeSettings?.writeHeroConfig(body)
         if (on("account") && get) when (rest) {
             "/me" -> return account.me()
             "/servers" -> return account.servers()
