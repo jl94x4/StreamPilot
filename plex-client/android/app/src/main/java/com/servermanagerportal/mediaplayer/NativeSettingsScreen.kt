@@ -36,7 +36,7 @@ object NativeSettingsScreen {
     private val tabs = listOf("home" to "settingsTabHome", "layout" to "settingsTabMenuLibraries", "playback" to "settingsTabPlayback",
         "audio" to "settingsTabAudioSubtitles", "titles" to "settingsTabTitlePages", "display" to "settingsTabAppearance", "screensaver" to "settingsTabScreensaver")
 
-    fun open(activity: Activity, libraries: List<NativeChrome.Lib>) {
+    fun open(activity: Activity, libraries: List<NativeChrome.Lib>, startTab: String = "home") {
         val c = activity.applicationContext
         act = activity
         Thread {
@@ -50,7 +50,7 @@ object NativeSettingsScreen {
                 val hero = ns.heroConfig()
                 draft = SettingsDraft(ns.player(), hero.optBoolean("continueWatchingSeasonPoster", false), hero.optString("mode", "trending_week"),
                     hero.optBoolean("seasonalInWindowOnly", false), prefs.get(SettingsSave.KEY_PORTAL.let { prefix + it }).orEmpty(), prefs.get(prefix + SettingsSave.KEY_RELAY).orEmpty())
-                tab = "home"; status = ""; statusErr = false; menuOpen = false; open = true
+                tab = startTab; status = ""; statusErr = false; menuOpen = false; open = true
                 push(true)
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "settings failed: ${e.message}") }
         }.start()

@@ -80,6 +80,7 @@ object NativeBrowse {
         if (event == "back" && pickerIds.isEmpty() && subName.isNotEmpty()) { upFromSub(a); return true }
         if (event == "back" && pickerIds.isEmpty() && tabMode != "browse") { openTab(a, "browse"); return true }
         if (event == "railOpen" && key == "lh~library-filters") { openFilters(a); return true }
+        if (event == "railOpen" && key == "lh~library-options") { openOptions(a); return true }
         if (event == "railOpen" && key.startsWith("lh~library-tab-")) { openTab(a, key.removePrefix("lh~library-tab-")); return true }
         if (event == "browseOpen" && tabMode != "browse" && subName.isEmpty() && key.isNotEmpty()) { openSub(a, key); return true }
         if (event == "dialogPick" && pickerIds.isNotEmpty()) {
@@ -176,6 +177,23 @@ object NativeBrowse {
                 android.util.Log.w("NativeBoot", "$kind failed: ${e.message}")
             }
         }.start()
+    }
+
+    /** The "..." tab: Scan library files / Refresh all metadata (the page's library options sheet). Both start a Plex scan, so they ask the server owner's rights of the server. */
+    private fun openOptions(a: Activity) {
+        val c = a.applicationContext
+        val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(c, CapacitorPrefs(c).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val scan = s.t("mediaPlayerPage.libraryScanFiles"); val refresh = s.t("mediaPlayerPage.libraryRefreshMeta")
+        android.app.AlertDialog.Builder(a).setTitle(curTitle.ifEmpty { s.t("mediaPlayerPage.libraryOptions") }).setItems(arrayOf(scan, refresh)) { _, i ->
+            val doRefresh = i == 1
+            Thread {
+                val msg = try {
+                    routes(a).handle("/api/media-player/library/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/scan", "POST", "", JSONObject().put("refresh", doRefresh), setOf("all"))
+                    s.t(if (doRefresh) "mediaPlayerPage.libraryRefreshStarted" else "mediaPlayerPage.libraryScanStarted", mapOf("name" to curTitle))
+                } catch (e: Exception) { android.util.Log.w("NativeBoot", "library scan failed: ${e.message}"); s.t("mediaPlayerPage.libraryScanFailed") }
+                a.runOnUiThread { android.widget.Toast.makeText(a, msg, android.widget.Toast.LENGTH_LONG).show() }
+            }.start()
+        }.show()
     }
 
     // ---- Filters: a list of switches and groups, then a group's values (stock Android lists, D-pad scrollable) ----

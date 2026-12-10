@@ -146,6 +146,7 @@ object NativeBoot {
         if (title == "Watchlist") { NativeBrowse.openList(activity, "watchlist"); return }
         if (title == "Playlists") { NativeBrowse.openList(activity, "playlists"); return }
         if (title == "Settings") { NativeSettingsScreen.open(activity, NativeChrome.libraries()); return }
+        if (title == "More") { NativeSettingsScreen.open(activity, NativeChrome.libraries(), "layout"); return }
         val lib = NativeChrome.libraries().firstOrNull { it.title == title }
         if (lib != null) { NativeBrowse.open(activity, lib.key, lib.title, lib.type); return }
         AppToast.show(activity, "$title is not available without the web page yet.", false)
