@@ -22,6 +22,25 @@ class HeroRowCache {
     val random = ConcurrentHashMap<String, Boolean>()
     val labels = ConcurrentHashMap<String, List<String>>()
     val section = ConcurrentHashMap<String, String>()
+
+    /** What the cache has learned, as JSON text, so a later run starts with it (the JS kept the same four maps in localStorage). */
+    fun toJson(): String {
+        val o = JSONObject()
+        for ((k, v) in hero) o.put(k, JSONObject().put("hero", v).put("random", random[k] == true).put("labels", org.json.JSONArray(labels[k] ?: emptyList<String>())).put("section", section[k] ?: ""))
+        return o.toString()
+    }
+
+    /** Loads [toJson] text; entries already learned this run win. Unreadable text changes nothing. */
+    fun restore(json: String?) {
+        val o = try { JSONObject(json ?: return) } catch (_: Exception) { return }
+        for (k in o.keys()) {
+            val e = o.optJSONObject(k) ?: continue
+            if (hero.containsKey(k)) continue
+            val l = e.optJSONArray("labels")
+            hero[k] = e.optBoolean("hero"); random[k] = e.optBoolean("random"); section[k] = e.optString("section")
+            labels[k] = (0 until (l?.length() ?: 0)).map { l!!.optString(it) }
+        }
+    }
 }
 
 /** The full-pass steps that follow the pins (layer 5): thin Recently Added refill, hero cover art, because-you-watched. */

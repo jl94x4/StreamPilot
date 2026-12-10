@@ -32,6 +32,8 @@ class PlexClientPlugin : Plugin() {
         /** What earlier Home loads learned, kept for the life of the process (the JS kept it in localStorage). */
         val heroCache = HeroRowCache()
         val heroCovers = HeroCoverStore()
+        @Volatile var heroRestored = false
+        @Volatile var heroSaved = -1
     }
 
     /** {full?: bool, sort?: string, picks?: object, seasonPoster?: bool, phone?: bool} -> {json: "<the /home payload>"}. */
@@ -55,7 +57,12 @@ class PlexClientPlugin : Plugin() {
                     HeroEnrichment(client, server, servers.size > 1, heroCache, heroCovers, transport, state::clientId,
                         { listOf(state.ownerToken(), state.sessionToken(), server.accessToken) }, seasonPoster)
                 }
+                // What earlier runs learned about the collections (hero label, order, library) is read back, as the JS read its localStorage copy.
+                val heroPrefs = context.getSharedPreferences("smp_hero_rows", android.content.Context.MODE_PRIVATE)
+                synchronized(heroCache) { if (!heroRestored) { heroCache.restore(heroPrefs.getString("rows", null)); heroRestored = true } }
                 val payload = HomeService(client, servers, settings, heroCache, enrichmentFor).load(call.getBoolean("full", false) == true)
+                val learned = heroCache.hero.size
+                if (learned != heroSaved) { heroSaved = learned; heroPrefs.edit().putString("rows", heroCache.toJson()).apply() }
                 call.resolve(JSObject().put("json", payload.toString()))
             } catch (e: Exception) {
                 call.reject(e.message ?: "home failed")
