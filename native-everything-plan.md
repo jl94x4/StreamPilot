@@ -1291,3 +1291,6 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 
 ### A4 Home hero ratings row and age badge (10 Dec)
 - `NativeHero` fetches the full item once for the card the remote rests on (700 ms pause, `/item/<key>`; the Home payload has no ratings) and draws the copy again with the ratings row (Rotten Tomatoes, IMDb, TMDB, as Settings > Ratings shown allows), the Common Sense age badge and a missing summary. Checked on TV with Ali G: 48% / IMDb 6 / TMDB 68%, "age 15+", same numbers as the web title page. The streaming-service badge (`svc`) is still not drawn. One extra item request per resting card, as the page did.
+
+### A4 Settings typed inputs (10 Dec)
+- A text row in the native Settings opens an Android text box (OK / Cancel, on-screen keyboard) and puts the typed value in the draft; Save still writes it. Walked on TV: Screensaver > Weather (set to Minimal in the draft) > City, typed "Leeds", OK: the row showed Leeds; left with Back, nothing saved. The box is the stock Android dialog, not styled like the web one. The Account tab (portal address) and Logs tab are not in the native Settings yet, so the portal and relay address inputs are still unreachable.

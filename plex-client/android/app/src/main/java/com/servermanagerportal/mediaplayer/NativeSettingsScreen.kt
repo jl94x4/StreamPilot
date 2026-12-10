@@ -148,7 +148,22 @@ object NativeSettingsScreen {
         }
         if (key == "discard") { d.discard(); status = ""; push(); return }
         when (rowKind(key)) {
-            "input" -> { AppToast.show(act, "Typing a value needs the web page for now.", false); return }
+            "input" -> {
+                val a = act ?: return
+                val row = (0 until rows().length()).map { rows().getJSONObject(it) }.firstOrNull { it.optJSONArray("keys")?.optString(0) == key }
+                val current = row?.optString("v").orEmpty().let { if (it == "null") "" else it }
+                val label = row?.optString("t").orEmpty()
+                val hint = row?.optString("d").orEmpty().let { if (it == "null") "" else it }
+                a.runOnUiThread {
+                    val edit = android.widget.EditText(a).apply { setText(current); setSingleLine(true); this.hint = hint; setSelection(text.length); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI }
+                    val dlg = android.app.AlertDialog.Builder(a).setTitle(label).setView(edit)
+                        .setPositiveButton(android.R.string.ok) { _, _ -> apply(key, edit.text.toString().trim()); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHomePlugin.instance?.focusSettingsKey(key) }, 150) }
+                        .setNegativeButton(android.R.string.cancel, null).create()
+                    dlg.setOnShowListener { edit.requestFocus(); dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE) }
+                    dlg.show()
+                }
+                return
+            }
             "choice" -> {
                 val s = schema()
                 val values = s.choices(tab, key, libs, d.cwSeasonPoster)
