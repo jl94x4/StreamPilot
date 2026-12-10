@@ -1082,7 +1082,9 @@ final class NativePageView extends FrameLayout {
             else if (left - o.scrollX < 0f) o.scrollX = Math.max(0f, left - 8f);
             else if (right - o.scrollX > view) o.scrollX = Math.min(Math.max(0f, o.h - view), right - view + 8f);
         }
-        float top = n.y * k, bottom = (n.y + n.height) * k, margin = 24f * k;
+        // a cast / extra / related card's name and subtitle hang under the picture and are not part of the focus box: keep them on screen too
+        float caption = n.key.startsWith("cast~") ? 34f : n.key.startsWith("ext~") ? 28f : n.key.startsWith("rel~") ? 24f : 0f;
+        float top = n.y * k, bottom = (n.y + n.height + caption) * k, margin = 24f * k;
         if (getHeight() <= 0) return; // not laid out yet: a zero height would read every card as below the screen and scroll to the end
         if (first && bottom + margin <= getHeight()) scrollTo(0f, false); // the page opens at its top when the first card already fits there (a layout that settled later must not leave it scrolled)
         else if (top - margin < scrollY) scrollTo(top - margin - padT * k, true);
