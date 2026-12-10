@@ -84,14 +84,14 @@ object ItemHub {
     }
 
     /** Episode cards of the page's rail (rows already carry remembered progress). */
-    fun episodes(rows: List<JSONObject>, spoilerShows: JSONArray?): JSONArray {
+    fun episodes(rows: List<JSONObject>, spoilerShows: JSONArray?, chips: Boolean = false): JSONArray {
         val out = JSONArray()
         rows.forEach { row ->
             val duration = num(row.opt("durationMs")); val offset = num(row.opt("viewOffsetMs"))
             val pct = if (duration <= 0 || offset <= 0) 0.0 else Math.min(100.0, Math.max(2.0, offset / duration * 100))
             out.put(JSONObject().put("key", Js.str(row.opt("ratingKey"))).put("img", ItemImages.person(Js.str(row.opt("thumb"))) ?: "")
                 .put("label", if (!Js.isNullish(row.opt("index"))) "E${Js.strNullish(row.opt("index"))}" else "")
-                .put("watched", row.opt("watched") == true).put("progress", Js.json(Math.round(pct) / 100.0)).put("spoiler", hideSpoilers(spoilerShows, row)))
+                .put("chips", if (chips) (0 until ItemExtras.techPills(row).length()).joinToString(" ") { ItemExtras.techPills(row).getJSONObject(it).optString("l") }.uppercase() else "").put("watched", row.opt("watched") == true).put("progress", Js.json(Math.round(pct) / 100.0)).put("spoiler", hideSpoilers(spoilerShows, row)))
         }
         return out
     }

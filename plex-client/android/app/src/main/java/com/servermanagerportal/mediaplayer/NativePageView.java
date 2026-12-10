@@ -110,6 +110,7 @@ final class NativePageView extends FrameLayout {
         boolean autoW; // the pill's width is its label's text width plus lx and rpad (the web's own padding)
         int lweight = 500;
         String lbl = "";
+        String chips = ""; // the file info (1080P H264 AAC) drawn on the picture
         String tag = ""; // a small label pill drawn on the picture (episode number)
         float progress; // 0..1 watched bar along the bottom of a picture
         boolean on; // arrows: there is more to scroll to
@@ -417,6 +418,7 @@ final class NativePageView extends FrameLayout {
             n.strong = o.optBoolean("strong", false);
         }
         n.tag = o.optString("tag");
+        n.chips = o.optString("chips");
         n.progress = (float) o.optDouble("progress", 0);
         n.url = o.optString("url");
         n.stacked = o.optBoolean("stacked", false);
@@ -1705,6 +1707,14 @@ final class NativePageView extends FrameLayout {
                 canvas.drawRect(x0, y1 - bh, x1, y1, fillP);
                 fillP.setColor(accent);
                 canvas.drawRect(x0, y1 - bh, x0 + (x1 - x0) * Math.min(1f, n.progress), y1, fillP);
+            }
+            if (!n.chips.isEmpty()) {
+                TextPaint cp = paint(copyOf(n, 6.4f, 800, Color.WHITE));
+                float cw = cp.measureText(n.chips), cpad = 4f * k, ch = 11.5f * k, cx = (n.x + n.w) * k - 5f * k - cw - cpad * 2f, cy = (n.y + n.height) * k - 9f * k - ch;
+                fillP.setStyle(Paint.Style.FILL);
+                fillP.setColor(Color.argb(190, 8, 8, 12));
+                canvas.drawRoundRect(new RectF(cx, cy, cx + cw + cpad * 2f, cy + ch), 4f * k, 4f * k, fillP);
+                canvas.drawText(n.chips, cx + cpad, cy + ch / 2f + 6.4f * k * 0.34f, cp);
             }
             if (n.tag.isEmpty()) return;
             TextPaint tp = paint(copyOf(n, 7.4f, 800, Color.WHITE));

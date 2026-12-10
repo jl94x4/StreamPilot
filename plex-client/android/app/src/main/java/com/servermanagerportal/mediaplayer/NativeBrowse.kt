@@ -152,7 +152,11 @@ object NativeBrowse {
                 val state = MirroredPlexState(prefs)
                 val transport = HttpUrlTransport()
                 val settings = NativeSettings(prefs)
-                val screen = if (kind == "playlists") {
+                val screen = if (kind == "history") {
+                    val pages = com.servermanagerportal.mediaplayer.data.ActivityPages(PlexClient(state, transport), state, transport,
+                        accountToken = { state.sessionToken().ifEmpty { state.ownerToken() } })
+                    com.servermanagerportal.mediaplayer.data.WatchlistScreen(pages::history, { settings.player().put("showNewSeasonBadge", false) })
+                } else if (kind == "playlists") {
                     val lists = com.servermanagerportal.mediaplayer.data.Playlists(PlexClient(state, transport), state)
                     com.servermanagerportal.mediaplayer.data.WatchlistScreen(lists::list, { settings.player().put("showNewSeasonBadge", false) })
                 } else {
@@ -160,13 +164,13 @@ object NativeBrowse {
                         accountToken = { state.sessionToken().ifEmpty { state.ownerToken() } })
                     com.servermanagerportal.mediaplayer.data.WatchlistScreen(pages::watchlist, settings::player)
                 }
-                val title = strings.t(if (kind == "playlists") "mediaPlayerPage.playlists" else "mediaPlayerPage.navWatchlist")
+                val title = strings.t(if (kind == "playlists") "mediaPlayerPage.playlists" else if (kind == "history") "mediaPlayerPage.navHistory" else "mediaPlayerPage.navWatchlist")
                 val plugin = NativeHomePlugin.instance ?: return@Thread
                 open = true; lastCard = ""
                 lastHeader = JSONObject().put("vw", 960).put("hidden", true).toString()
                 plugin.showLibHeaderJson(lastHeader)
                 val out = try {
-                    screen.load(false, title, if (kind == "playlists") "No playlists yet" else strings.t("mediaPlayerPage.watchlistEmpty"))
+                    screen.load(false, title, if (kind == "playlists") "No playlists yet" else if (kind == "history") "Nothing watched yet" else strings.t("mediaPlayerPage.watchlistEmpty"))
                 } catch (e: Exception) { screen.failed(strings.t("mediaPlayerPage.offlineRetry"), strings.t("common.retry"), false) }
                 val data = JSONObject().put("items", out.getJSONArray("cards")).put("layout", out.getJSONObject("layout"))
                 out.optJSONObject("title")?.let { data.put("title", it) }

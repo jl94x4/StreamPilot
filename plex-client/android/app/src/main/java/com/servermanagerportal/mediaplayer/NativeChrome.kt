@@ -78,6 +78,28 @@ object NativeChrome {
 
     private fun clone(o: JSONObject) = JSONObject(o.toString())
 
+    /** Settings > Side menu > History: the Watch history entry sits after Search. */
+    private fun historyOn(): Boolean {
+        val c = appContext ?: return false
+        return try { NativeSettings(CapacitorPrefs(c)).player().optBoolean("showHistory", true) } catch (_: Exception) { true }
+    }
+
+    private fun historyItem(src: JSONObject, y: Double): JSONObject {
+        val o = clone(src)
+        o.put("l", if (src.optString("l").isEmpty()) "" else "History").put("y", y).put("a", active == "History").put("lw", if (src.optString("l").isEmpty()) 0.0 else 32.0)
+        val sh = o.optJSONArray("sh")
+        if (sh != null && sh.length() > 0) sh.getJSONObject(0).put("y", y + 7.5)
+            .put("d", JSONArray().put("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8").put("M3 3v5h5").put("M12 7v5l4 2"))
+        return o
+    }
+
+    private fun shiftY(o: JSONObject, dy: Double) {
+        o.put("y", o.optDouble("y") + dy)
+        val sh = o.optJSONArray("sh")
+        if (sh != null) for (i in 0 until sh.length()) sh.getJSONObject(i).let { it.put("y", it.optDouble("y") + dy) }
+        if (o.optDouble("avw", 0.0) > 0) o.put("avy", o.optDouble("avy") + dy)
+    }
+
     private fun item(t: JSONObject, index: Int, title: String, y: Double, icon: JSONObject? = null): JSONObject {
         val o = clone(t)
         o.put("k", "$index|$title").put("l", title).put("a", title == active).put("y", y)
@@ -124,26 +146,46 @@ object NativeChrome {
                 it.put("a", title == active)
                 if (title == "Switch User") { it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial) }
             }
+            if (historyOn()) {
+                val src = nav.getJSONArray("items").let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }
+                val out = JSONArray()
+                src.forEachIndexed { i, it ->
+                    if (i == 5) out.put(historyItem(src[2], src[4].getDouble("y") + 25.0))
+                    if (i >= 5) shiftY(it, 25.0)
+                    out.put(it)
+                }
+                for (i in 0 until out.length()) out.getJSONObject(i).let { o -> o.put("k", "$i|${o.getString("k").substringAfter('|')}") }
+                nav.put("items", out).put("h", nav.optDouble("h") + 25.0)
+                val rules = nav.optJSONArray("rules")
+                if (rules != null) for (i in 0 until rules.length()) rules.getJSONObject(i).let { it.put("y", it.optDouble("y") + 25.0) }
+            }
         } else {
             nav = clone(tpl.getJSONObject("expanded"))
             val items = JSONArray()
             var index = 0
             val top = tpl.getJSONArray("top")
             for (i in 0 until top.length()) { val t = top.getJSONObject(i); items.put(item(t, index++, t.getString("l"), t.getDouble("y")).also { it.put("k", "${index - 1}|${t.getString("l")}") }) }
+            val hist = historyOn()
+            if (hist) { items.put(historyItem(top.getJSONObject(2), 160.0).also { it.put("k", "${index++}|History") }) }
+            val hOff = if (hist) 27.5 else 0.0
             val libT = tpl.getJSONObject("libs")
-            var y = 184.0 - scrollY
+            var y = 184.0 + hOff - scrollY
             for (lib in libs) {
                 val t = libT.optJSONObject(lib.type) ?: libT.getJSONObject("movie")
-                items.put(item(t, index, lib.title, y).also { it.put("ct", 180.0).put("cb", 449.5) }); index++
+                items.put(item(t, index, lib.title, y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) }); index++
                 y += 27.5
             }
             val more = tpl.getJSONObject("more"); val pl = tpl.getJSONObject("playlists")
-            items.put(item(more, index++, "More", y).also { it.put("ct", 180.0).put("cb", 449.5) }); y += 27.5
-            items.put(item(pl, index++, "Playlists", y).also { it.put("ct", 180.0).put("cb", 449.5) })
+            items.put(item(more, index++, "More", y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) }); y += 27.5
+            items.put(item(pl, index++, "Playlists", y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) })
             val settings = tpl.getJSONObject("settings"); val sw = tpl.getJSONObject("switch")
             items.put(item(settings, index++, "Settings", settings.getDouble("y")))
             items.put(item(sw, index++, "Switch User", sw.getDouble("y")).also { it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial) })
-            nav.put("items", items).put("labels", tpl.getJSONArray("labels")).put("rules", tpl.getJSONArray("rules"))
+            nav.put("items", items).put("labels", JSONArray(tpl.getJSONArray("labels").toString())).put("rules", JSONArray(tpl.getJSONArray("rules").toString()))
+            if (hist) {
+                val lab = nav.getJSONArray("labels"); for (i in 0 until lab.length()) lab.getJSONObject(i).let { it.put("y", it.optDouble("y") + hOff) }
+                val rl = nav.getJSONArray("rules"); for (i in 0 until rl.length()) rl.getJSONObject(i).let { it.put("y", it.optDouble("y") + hOff) }
+            }
             if (iconsOnly()) iconsOnlyNav(tpl, nav, items)
         }
         if (!expand && settingsStr("navClosedStyle") == "panel") nav.put("panel", tpl.getJSONObject("expanded").optInt("panel"))
@@ -219,11 +261,12 @@ object NativeChrome {
             "railFocus" -> {
                 if (!key.startsWith("nav~")) return false
                 val idx = key.removePrefix("nav~").substringBefore('|').toIntOrNull() ?: return true
-                val first = 5; val last = first + libs.size + 1 // libraries, More, Playlists
+                val first = if (historyOn()) 6 else 5; val last = first + libs.size + 1 // libraries, More, Playlists
+                val hOff = if (historyOn()) 27.5 else 0.0
                 if (expanded && idx in first..last) {
-                    val base = 184.0 + (idx - first) * 27.5
+                    val base = 184.0 + hOff + (idx - first) * 27.5
                     val top = base - scrollY; val bottom = top + 25.0
-                    val next = if (top < 184.0) base - 184.0 else if (bottom > 449.5) base + 25.0 - 449.5 else scrollY
+                    val next = if (top < 184.0 + hOff) base - 184.0 - hOff else if (bottom > 449.5) base + 25.0 - 449.5 else scrollY
                     if (next != scrollY) { scrollY = next.coerceAtLeast(0.0); push() }
                 } else if (expanded && idx < first && scrollY != 0.0) { scrollY = 0.0; push() }
                 return true
