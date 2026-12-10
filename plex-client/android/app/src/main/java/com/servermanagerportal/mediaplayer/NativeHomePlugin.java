@@ -1529,6 +1529,11 @@ public class NativeHomePlugin extends Plugin {
         final boolean touch = Boolean.TRUE.equals(call.getBoolean("touch", false));
         final int top = Math.max(0, call.getInt("top", 0));
         final Activity activity = getActivity();
+        // A title opened by the native navigator owns the screen: the web page underneath (it re-publishes its own page every 30 s) must not paint over it.
+        if (!touch && NativeNavigator.INSTANCE.getActive()) {
+            call.resolve();
+            return;
+        }
         if (activity == null) {
             call.resolve();
             return;
