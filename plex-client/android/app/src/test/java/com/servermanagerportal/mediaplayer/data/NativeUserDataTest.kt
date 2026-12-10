@@ -20,11 +20,12 @@ class NativeUserDataTest {
         it.put(UserDataManifest.EXPORT_DONE_KEY, "1")
     }
 
-    @Test fun theSwitchIsOffWhileTheWebViewExists() {
-        assertFalse(NativeUserData.NATIVE_ONLY)
+    @Test fun theSwitchIsOnInTheBuildWithoutAWebView() {
+        assertTrue(NativeUserData.NATIVE_ONLY)
         val s = exported()
-        assertNull(NativeUserData.onLaunch(s))
-        assertNull(s.get(UserDataImporter.IMPORTED_KEY))
+        assertTrue(NativeUserData.onLaunch(s)!!.ran)
+        assertEquals(UserDataImporter.NATIVE_PREFIX, NativeUserData.dataPrefix())
+        assertNull(NativeUserData.onLaunch(Mem(), false))
     }
 
     @Test fun aNativeOnlyLaunchImportsOnceAndNotAgain() {

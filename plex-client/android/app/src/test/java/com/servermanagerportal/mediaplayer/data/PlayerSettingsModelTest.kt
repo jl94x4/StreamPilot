@@ -36,13 +36,13 @@ class PlayerSettingsModelTest {
     private fun exported(key: String) = UserDataManifest.exportKey(key)
 
     @Test fun nothingExportedReadsAsDefaultsAndNotExported() {
-        val s = NativeSettings(store())
+        val s = exportSettings(store())
         assertFalse(s.exported())
         assertNull(Fixture.same(PlayerSettingsModel.defaults(), s.player()))
     }
 
     @Test fun exportedPlayerSettingsAreNormalised() {
-        val s = NativeSettings(store(UserDataManifest.EXPORT_DONE_KEY to "1", exported("portal-media-player-settings") to """{"accentColor":"teal","focusRingWidth":"nope","hiddenNavItems":["search"]}"""))
+        val s = exportSettings(store(UserDataManifest.EXPORT_DONE_KEY to "1", exported("portal-media-player-settings") to """{"accentColor":"teal","focusRingWidth":"nope","hiddenNavItems":["search"]}"""))
         assertTrue(s.exported())
         val p = s.player()
         assertEquals("teal", p.getString("accentColor"))
@@ -51,12 +51,12 @@ class PlayerSettingsModelTest {
     }
 
     @Test fun unreadableBlobFallsBackToDefaults() {
-        val s = NativeSettings(store(exported("portal-media-player-settings") to "{not json"))
+        val s = exportSettings(store(exported("portal-media-player-settings") to "{not json"))
         assertNull(Fixture.same(PlayerSettingsModel.defaults(), s.player()))
     }
 
     @Test fun playSettingsTakeBurnAndBoostFromThePlayerSettings() {
-        val s = NativeSettings(store(
+        val s = exportSettings(store(
             exported("portal-media-player-settings") to """{"burnSubtitles":"always","audioBoost":300,"extra":1}""",
             exported("plexClient.directSettings") to """{"defaultQualityId":"720-4","audioLanguage":"fr"}""",
         ))
@@ -77,3 +77,6 @@ class PlayerSettingsModelTest {
         assertEquals(UserDataManifest.MIGRATE, keys)
     }
 }
+
+/** The tests below cover the reader of the WebView's exported copy (the app itself now reads the native copy). */
+private fun exportSettings(store: KeyValueStore) = NativeSettings(store, UserDataManifest.EXPORT_PREFIX)

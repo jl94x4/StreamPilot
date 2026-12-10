@@ -136,8 +136,8 @@ class BrowseLayoutTest {
         assertEquals(4.5, NativeSettings.parsePosterSize("1"), 0.0)
         assertEquals(18.0, NativeSettings.parsePosterSize("99"), 0.0)
         val store = object : KeyValueStore { override fun get(key: String) = mapOf(UserDataManifest.exportKey(NativeSettings.POSTER_SIZE_KEY) to "13")[key] }
-        assertEquals(13.0, NativeSettings(store).posterSize(), 0.0)
-        assertEquals(8.25, NativeSettings(store).posterSize(phone = true), 0.0)
+        assertEquals(13.0, exportSettings(store).posterSize(), 0.0)
+        assertEquals(8.25, exportSettings(store).posterSize(phone = true), 0.0)
     }
 
     @Test fun theLibraryPageUsesTheSavedSizeWhenThePageSendsNone() {
@@ -146,3 +146,6 @@ class BrowseLayoutTest {
         assertEquals(15, screen.page("k", emptyMap(), JSONObject().put("size", 5.0)).getJSONObject("layout").getInt("cols"))
     }
 }
+
+/** The tests below cover the reader of the WebView's exported copy (the app itself now reads the native copy). */
+private fun exportSettings(store: KeyValueStore) = NativeSettings(store, UserDataManifest.EXPORT_PREFIX)

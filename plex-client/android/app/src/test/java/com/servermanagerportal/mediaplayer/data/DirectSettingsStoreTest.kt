@@ -51,6 +51,9 @@ class DirectSettingsStoreTest {
         val m = Mem()
         DirectSettingsStore(m, "x.").update(JSONObject().put("defaultQualityId", "1080-8"))
         m.put(UserDataManifest.exportKey(NativeSettings.DIRECT_KEY), m.get("x." + NativeSettings.DIRECT_KEY)!!)
-        assertEquals("1080-8", NativeSettings(m).direct().getString("defaultQualityId"))
+        assertEquals("1080-8", exportSettings(m).direct().getString("defaultQualityId"))
     }
 }
+
+/** The tests below cover the reader of the WebView's exported copy (the app itself now reads the native copy). */
+private fun exportSettings(store: KeyValueStore) = NativeSettings(store, UserDataManifest.EXPORT_PREFIX)

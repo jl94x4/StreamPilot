@@ -4,14 +4,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * When the exported user data becomes the native copy (Phase 0.4). [NATIVE_ONLY] is false in every build that still
- * has the WebView: it owns the data, and an early import would freeze the native copies while the person keeps
+ * When the exported user data becomes the native copy (Phase 0.4). [NATIVE_ONLY] was false in every build that still
+ * had the WebView: it owns the data, and an early import would freeze the native copies while the person keeps
  * changing settings in the web layer. The native-only release flips it, so its first launch imports once.
  *
  * [dryRun] shows what an import would do without writing anything (used to check a real install).
  */
 object NativeUserData {
-    const val NATIVE_ONLY = false
+    // true since 10 Dec: this build has no WebView, so the data the last WebView release exported is imported once at
+    // first launch and every reader / writer uses the native copy. (Rolling back to a WebView build ignores it.)
+    const val NATIVE_ONLY = true
 
     /** Where the app reads the user's settings: the native copy in the native-only build, else the copy the WebView exports. */
     fun dataPrefix(nativeOnly: Boolean = NATIVE_ONLY): String =
