@@ -1,0 +1,37 @@
+package com.servermanagerportal.mediaplayer
+
+import android.content.Context
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.NativeSettings
+
+/**
+ * Settings, Appearance: what the page's `playerAppearance.ts` pushed to the native screens (ring colour and thickness, poster
+ * corners, row marker, text size, View more card, accent, tick position, font). The saved settings are applied at boot and
+ * again after every save; a changed font rebuilds the native screens (they were drawn in the old one).
+ */
+object NativeAppearance {
+    private val rgb = mapOf(
+        "gold" to "247 198 0", "orange" to "249 115 22", "red" to "239 68 68", "pink" to "236 72 153", "purple" to "168 85 247",
+        "blue" to "59 130 246", "teal" to "20 184 166", "green" to "34 197 94", "white" to "245 245 245",
+    )
+
+    fun apply(context: Context) {
+        val p = NativeSettings(CapacitorPrefs(context)).player()
+        val accent = p.optString("accentColor", "white").let { if (it in rgb) it else "white" }
+        val entry = rgb.getValue(accent)
+        val scale = when (p.optString("focusRingWidth", "normal")) { "thin" -> 1.5f; "thick" -> 3.5f; else -> 2f } / 2f
+        NativeHomeView.ringColor = if (accent == "white") 0 else entry.split(" ").let { android.graphics.Color.rgb(it[0].toInt(), it[1].toInt(), it[2].toInt()) }
+        NativeHomeView.ringScale = scale
+        NativeHomeView.radiusDp = when (p.optString("posterCorners", "slight")) { "square" -> 0f; "slight" -> 3f; else -> 6f }
+        NativeHomeView.rowMarker = p.optString("rowMarker", "play").ifEmpty { "play" }
+        NativeHomeView.textScale = when (p.optString("textSize", "medium")) { "small" -> 0.9f; "large" -> 1.15f; else -> 1f }
+        NativeHomeView.viewMoreStyle = p.optString("viewMoreStyle", "backdrop").ifEmpty { "backdrop" }
+        NativeHomeView.plexNav = p.optBoolean("plexNavigation", false)
+        NativePhoneTheme.setAccent(entry)
+        NativePhoneTheme.tickPosition = p.optString("watchedTickPosition", "bottom-left").ifEmpty { "bottom-left" }
+        val fontChanged = NativeFonts.setKey(p.optString("appFont", "default"))
+        val plugin = NativeHomePlugin.instance
+        plugin?.applyLookNative()
+        if (fontChanged) plugin?.fontChangedNative(context)
+    }
+}

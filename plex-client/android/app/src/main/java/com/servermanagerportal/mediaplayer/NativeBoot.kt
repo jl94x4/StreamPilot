@@ -122,6 +122,7 @@ object NativeBoot {
         val context = activity.applicationContext
         Thread {
             try {
+                NativeAppearance.apply(context)
                 val home = loadHome(context)
                 val json = homeRows(context, home)
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")

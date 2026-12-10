@@ -861,6 +861,26 @@ public class NativeHomePlugin extends Plugin {
         call.resolve();
     }
 
+    /** The look statics were set natively (NativeAppearance): redraw the rows with them. */
+    void applyLookNative() {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            NativePhoneTheme.changed();
+            try { if (view != null) view.applyLook(); } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:applyLookNative " + ignored.getClass().getSimpleName()); }
+        });
+    }
+
+    /** The app font changed after a save: the native screens were built in the old one, so they are torn down and Home is drawn again. */
+    void fontChangedNative(final android.content.Context context) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try { resetViews(activity); } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:fontChangedNative " + ignored.getClass().getSimpleName()); }
+            NativeBoot.INSTANCE.showHome(activity);
+        });
+    }
+
     /** Settings -> Display look: poster corner radius (dp), row marker, text scale, View more card style. */
     @PluginMethod
     public void setLook(PluginCall call) {

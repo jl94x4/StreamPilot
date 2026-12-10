@@ -190,6 +190,7 @@ object NativeSettingsScreen {
             Thread {
                 try {
                     val res = SettingsSave(CapacitorPrefs(c), NativeUserData.dataPrefix()).save(d)
+                    if (res.ok) NativeAppearance.apply(c)
                     status = if (res.ok) t("settingsSaved") else res.error.ifEmpty { t("settingsSaveError") }
                     statusErr = !res.ok
                 } catch (e: Exception) { status = t("settingsSaveError"); statusErr = true }
@@ -237,7 +238,7 @@ object NativeSettingsScreen {
         val d = draft ?: return
         val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return
         d.apply(patch)
-        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft) } catch (_: Exception) { }
+        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); NativeAppearance.apply(context!!) } catch (_: Exception) { }
         push()
     }
 
