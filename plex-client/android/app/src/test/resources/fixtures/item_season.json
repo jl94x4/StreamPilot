@@ -1,0 +1,521 @@
+{
+ "route": "mapItem:845698",
+ "server": {
+  "id": "id-1",
+  "name": "SubZero",
+  "uri": "http://server-1.test:32400",
+  "local": false
+ },
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "meta": {
+  "ratingKey": "845698",
+  "key": "/library/metadata/845698/children",
+  "parentRatingKey": "845697",
+  "guid": "plex://season/6af1bf1926f80ac6ecd14727",
+  "parentGuid": "plex://show/6af1bf1926f80ac6ecd1471c",
+  "parentSlug": "alan-carrs-great-big-bucket-list-1",
+  "parentStudio": "Zeppotron",
+  "type": "season",
+  "title": "Season 1",
+  "parentKey": "/library/metadata/845697",
+  "librarySectionTitle": "TV Shows - Reality",
+  "librarySectionID": 10,
+  "librarySectionKey": "/library/sections/10",
+  "parentTitle": "Alan Carr's Great Big Bucket List",
+  "summary": "",
+  "index": 1,
+  "parentIndex": 1,
+  "viewCount": 1,
+  "lastViewedAt": 1795750844,
+  "parentYear": 2026,
+  "thumb": "/library/metadata/845698/thumb/1795872451",
+  "art": "/library/metadata/845697/art/1795914602",
+  "parentThumb": "/library/metadata/845697/thumb/1795914602",
+  "leafCount": 4,
+  "viewedLeafCount": 1,
+  "addedAt": 1795740633,
+  "updatedAt": 1795872451,
+  "Image": [
+   {
+    "alt": "Season 1",
+    "type": "coverPoster",
+    "url": "/library/metadata/845698/thumb/1795872451"
+   },
+   {
+    "alt": "Season 1",
+    "type": "background",
+    "url": "/library/metadata/845697/art/1795914602"
+   },
+   {
+    "alt": "Season 1",
+    "type": "clearLogo",
+    "url": "/library/metadata/845697/clearLogo/1795914602"
+   },
+   {
+    "alt": "Season 1",
+    "type": "backgroundSquare",
+    "url": "/library/metadata/845697/squareArt/1795914602"
+   }
+  ],
+  "UltraBlurColors": {
+   "topLeft": "041c31",
+   "topRight": "14425d",
+   "bottomRight": "9b3b1a",
+   "bottomLeft": "0c3442"
+  },
+  "Guid": [
+   {
+    "id": "tmdb://556253"
+   }
+  ],
+  "OnDeck": {
+   "Metadata": {
+    "ratingKey": "845700",
+    "key": "/library/metadata/845700",
+    "skipParent": true,
+    "parentRatingKey": "845698",
+    "grandparentRatingKey": "845697",
+    "guid": "plex://episode/6b097823245f1cc044824da5",
+    "parentGuid": "plex://season/6af1bf1926f80ac6ecd14727",
+    "grandparentGuid": "plex://show/6af1bf1926f80ac6ecd1471c",
+    "grandparentSlug": "alan-carrs-great-big-bucket-list-1",
+    "type": "episode",
+    "title": "Episode 2",
+    "grandparentKey": "/library/metadata/845697",
+    "parentKey": "/library/metadata/845698",
+    "librarySectionTitle": "TV Shows - Reality",
+    "librarySectionID": 10,
+    "librarySectionKey": "/library/sections/10",
+    "grandparentTitle": "Alan Carr's Great Big Bucket List",
+    "parentTitle": "Season 1",
+    "summary": "",
+    "index": 2,
+    "parentIndex": 1,
+    "viewOffset": 225137,
+    "lastViewedAt": 1795750844,
+    "year": 2026,
+    "thumb": "/library/metadata/845700/thumb/1795872451",
+    "art": "/library/metadata/845697/art/1795914602",
+    "parentThumb": "/library/metadata/845698/thumb/1795872451",
+    "grandparentThumb": "/library/metadata/845697/thumb/1795914602",
+    "grandparentArt": "/library/metadata/845697/art/1795914602",
+    "duration": 1977216,
+    "originallyAvailableAt": "2026-11-27",
+    "addedAt": 1795740633,
+    "updatedAt": 1795872451,
+    "chapterSource": "media",
+    "Media": [
+     {
+      "id": 1187944,
+      "duration": 1977216,
+      "bitrate": 9752,
+      "width": 1920,
+      "height": 1080,
+      "aspectRatio": 1.78,
+      "audioChannels": 6,
+      "audioCodec": "eac3",
+      "videoCodec": "h264",
+      "videoResolution": "1080",
+      "container": "mkv",
+      "videoFrameRate": "PAL",
+      "videoProfile": "high",
+      "hasVoiceActivity": false,
+      "Part": [
+       {
+        "id": 1192711,
+        "key": "/library/parts/1192711/1795744373/file.mkv",
+        "duration": 1977216,
+        "file": "/var/lib/plexmediaserver/Library/secret/TVDocs/Alan Carr's Great Big Bucket List (2026)/Season 01/Alan Carr's Great Big Bucket List - S01E02 - Episode 2 - WEBDL-1080p - h264 EAC3 - playWEB.mkv",
+        "size": 2410203560,
+        "container": "mkv",
+        "indexes": "sd",
+        "videoProfile": "high",
+        "Stream": [
+         {
+          "id": 4879000,
+          "streamType": 1,
+          "default": true,
+          "codec": "h264",
+          "index": 0,
+          "bitrate": 9112,
+          "language": "English",
+          "languageTag": "en",
+          "languageCode": "eng",
+          "bitDepth": 8,
+          "chromaLocation": "left",
+          "chromaSubsampling": "4:2:0",
+          "codedHeight": 1088,
+          "codedWidth": 1920,
+          "colorPrimaries": "bt709",
+          "colorRange": "tv",
+          "colorSpace": "bt709",
+          "colorTrc": "bt709",
+          "frameRate": 25,
+          "hasScalingMatrix": false,
+          "height": 1080,
+          "level": 40,
+          "profile": "high",
+          "refFrames": 4,
+          "scanType": "progressive",
+          "width": 1920,
+          "displayTitle": "1080p",
+          "extendedDisplayTitle": "1080p (H.264)"
+         },
+         {
+          "id": 4879001,
+          "streamType": 2,
+          "canNormalizeLoudness": false,
+          "selected": true,
+          "default": true,
+          "codec": "eac3",
+          "index": 1,
+          "channels": 6,
+          "bitrate": 640,
+          "language": "English (UK)",
+          "languageTag": "en-GB",
+          "languageCode": "eng",
+          "audioChannelLayout": "5.1(side)",
+          "samplingRate": 48000,
+          "displayTitle": "English (UK) (EAC3 5.1)",
+          "extendedDisplayTitle": "English (UK) (EAC3 5.1)"
+         },
+         {
+          "id": 4879002,
+          "streamType": 3,
+          "canAutoSync": false,
+          "codec": "srt",
+          "index": 2,
+          "bitrate": 0,
+          "language": "English (UK)",
+          "languageTag": "en-GB",
+          "languageCode": "eng",
+          "original": true,
+          "displayTitle": "English (UK)",
+          "extendedDisplayTitle": "English (UK) (SRT)"
+         },
+         {
+          "id": 4879003,
+          "streamType": 3,
+          "canAutoSync": false,
+          "codec": "srt",
+          "index": 3,
+          "bitrate": 0,
+          "language": "English (UK)",
+          "languageTag": "en-GB",
+          "languageCode": "eng",
+          "hearingImpaired": true,
+          "original": true,
+          "title": "SDH",
+          "displayTitle": "English (UK) SDH",
+          "extendedDisplayTitle": "SDH (English (UK) SRT)"
+         },
+         {
+          "id": 4879004,
+          "streamType": 3,
+          "canAutoSync": false,
+          "codec": "srt",
+          "index": 4,
+          "bitrate": 0,
+          "language": "French",
+          "languageTag": "fr-FR",
+          "languageCode": "fra",
+          "dub": true,
+          "displayTitle": "French",
+          "extendedDisplayTitle": "French (SRT)"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "Image": [
+     {
+      "alt": "Episode 2",
+      "type": "coverPoster",
+      "url": "/library/metadata/845697/thumb/1795914602"
+     },
+     {
+      "alt": "Episode 2",
+      "type": "snapshot",
+      "url": "/library/metadata/845700/thumb/1795872451"
+     },
+     {
+      "alt": "Episode 2",
+      "type": "background",
+      "url": "/library/metadata/845697/art/1795914602"
+     },
+     {
+      "alt": "Episode 2",
+      "type": "clearLogo",
+      "url": "/library/metadata/845697/clearLogo/1795914602"
+     },
+     {
+      "alt": "Episode 2",
+      "type": "backgroundSquare",
+      "url": "/library/metadata/845697/squareArt/1795914602"
+     }
+    ],
+    "UltraBlurColors": {
+     "topLeft": "041c31",
+     "topRight": "14425d",
+     "bottomRight": "9b3b1a",
+     "bottomLeft": "0c3442"
+    },
+    "Guid": [
+     {
+      "id": "tmdb://8180445"
+     }
+    ],
+    "Role": [
+     {
+      "id": 11045,
+      "filter": "actor=11045",
+      "tag": "Alan Carr",
+      "tagKey": "5d7768475af944001f1fdc5b",
+      "role": "Self - Host",
+      "thumb": "https://metadata-static.plex.tv/7/people/733fdf7d1c4401c71c749ad1844bb709.jpg"
+     }
+    ],
+    "Chapter": [
+     {
+      "id": 61673,
+      "filter": "thumb=61673",
+      "tag": "Scene 1",
+      "index": 1,
+      "startTimeOffset": 0,
+      "endTimeOffset": 22000
+     },
+     {
+      "id": 2142,
+      "filter": "thumb=2142",
+      "tag": "Scene 2",
+      "index": 2,
+      "startTimeOffset": 22000,
+      "endTimeOffset": 75000
+     },
+     {
+      "id": 2143,
+      "filter": "thumb=2143",
+      "tag": "Scene 3",
+      "index": 3,
+      "startTimeOffset": 75000,
+      "endTimeOffset": 91000
+     },
+     {
+      "id": 2144,
+      "filter": "thumb=2144",
+      "tag": "Scene 4",
+      "index": 4,
+      "startTimeOffset": 91000,
+      "endTimeOffset": 195000
+     },
+     {
+      "id": 2145,
+      "filter": "thumb=2145",
+      "tag": "Scene 5",
+      "index": 5,
+      "startTimeOffset": 195000,
+      "endTimeOffset": 233000
+     },
+     {
+      "id": 2146,
+      "filter": "thumb=2146",
+      "tag": "Scene 6",
+      "index": 6,
+      "startTimeOffset": 233000,
+      "endTimeOffset": 473000
+     },
+     {
+      "id": 2147,
+      "filter": "thumb=2147",
+      "tag": "Scene 7",
+      "index": 7,
+      "startTimeOffset": 473000,
+      "endTimeOffset": 891000
+     },
+     {
+      "id": 2148,
+      "filter": "thumb=2148",
+      "tag": "Scene 8",
+      "index": 8,
+      "startTimeOffset": 891000,
+      "endTimeOffset": 1000000
+     },
+     {
+      "id": 2149,
+      "filter": "thumb=2149",
+      "tag": "Scene 9",
+      "index": 9,
+      "startTimeOffset": 1000000,
+      "endTimeOffset": 1157000
+     },
+     {
+      "id": 20990,
+      "filter": "thumb=20990",
+      "tag": "Scene 10",
+      "index": 10,
+      "startTimeOffset": 1157000,
+      "endTimeOffset": 1442000
+     },
+     {
+      "id": 20991,
+      "filter": "thumb=20991",
+      "tag": "Scene 11",
+      "index": 11,
+      "startTimeOffset": 1442000,
+      "endTimeOffset": 1575000
+     },
+     {
+      "id": 20992,
+      "filter": "thumb=20992",
+      "tag": "Scene 12",
+      "index": 12,
+      "startTimeOffset": 1575000,
+      "endTimeOffset": 1716000
+     },
+     {
+      "id": 20993,
+      "filter": "thumb=20993",
+      "tag": "Scene 13",
+      "index": 13,
+      "startTimeOffset": 1716000,
+      "endTimeOffset": 1773000
+     },
+     {
+      "id": 20994,
+      "filter": "thumb=20994",
+      "tag": "Scene 14",
+      "index": 14,
+      "startTimeOffset": 1773000,
+      "endTimeOffset": 1811000
+     },
+     {
+      "id": 20995,
+      "filter": "thumb=20995",
+      "tag": "Scene 15",
+      "index": 15,
+      "startTimeOffset": 1811000,
+      "endTimeOffset": 1864000
+     },
+     {
+      "id": 20996,
+      "filter": "thumb=20996",
+      "tag": "Scene 16",
+      "index": 16,
+      "startTimeOffset": 1864000,
+      "endTimeOffset": 1925000
+     },
+     {
+      "id": 20997,
+      "filter": "thumb=20997",
+      "tag": "Scene 17",
+      "index": 17,
+      "startTimeOffset": 1925000,
+      "endTimeOffset": 1977220
+     }
+    ],
+    "Field": [
+     {
+      "locked": true,
+      "name": "title"
+     },
+     {
+      "locked": true,
+      "name": "originallyAvailableAt"
+     }
+    ]
+   }
+  }
+ },
+ "result": {
+  "ratingKey": "845698",
+  "title": "Season 1",
+  "showTitle": "Alan Carr's Great Big Bucket List",
+  "seasonTitle": "Alan Carr's Great Big Bucket List",
+  "type": "season",
+  "year": null,
+  "summary": "",
+  "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845698%2Fthumb%2F1795872451&X-Plex-Token=TOKEN",
+  "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fart%2F1795914602&X-Plex-Token=TOKEN",
+  "heroArt": null,
+  "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fart%2F1795914602&X-Plex-Token=TOKEN",
+  "squareArt": null,
+  "logo": "http://server-1.test:32400/library/metadata/845697/clearLogo/1795914602?X-Plex-Token=TOKEN",
+  "themeKey": null,
+  "themeUrl": null,
+  "thumbPath": "/library/metadata/845698/thumb/1795872451",
+  "parentThumbPath": "/library/metadata/845697/thumb/1795914602",
+  "grandparentThumbPath": null,
+  "durationMs": null,
+  "viewOffsetMs": 0,
+  "index": 1,
+  "parentIndex": 1,
+  "leafCount": 4,
+  "viewedLeafCount": 1,
+  "childCount": null,
+  "parentRatingKey": "845697",
+  "grandparentRatingKey": null,
+  "contentRating": null,
+  "audienceRating": null,
+  "commonSenseMedia": null,
+  "userRating": null,
+  "ratings": {
+   "imdb": null,
+   "rottenTomatoes": null,
+   "popcorn": null,
+   "tmdb": null,
+   "tvdb": null
+  },
+  "externalIds": {
+   "imdb": null,
+   "tmdb": 556253,
+   "tvdb": null
+  },
+  "tmdbId": 556253,
+  "originallyAvailableAt": null,
+  "genres": [],
+  "countries": [],
+  "addedAt": 1795740633000,
+  "lastViewedAt": 1795750844000,
+  "viewCount": 1,
+  "watched": false,
+  "extraType": null,
+  "plexGuid": "plex://season/6af1bf1926f80ac6ecd14727",
+  "showPlexGuid": "plex://show/6af1bf1926f80ac6ecd1471c",
+  "extraSubtype": null,
+  "canPlay": true,
+  "tagline": "",
+  "studio": "",
+  "networkLabels": [],
+  "studioLabels": [],
+  "showTmdbId": null,
+  "librarySectionID": "10",
+  "serverId": "id-1",
+  "directors": [],
+  "writers": [],
+  "directorPeople": [],
+  "writerPeople": [],
+  "cast": [],
+  "mediaInfo": [],
+  "versions": [],
+  "markers": {
+   "intro": null,
+   "credits": null
+  },
+  "chapters": [],
+  "frameRate": null
+ }
+}

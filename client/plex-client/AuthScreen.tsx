@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Film, History, Loader2, Lock, Play, Zap } from 'lucide-react';
 import { apiFetch } from '../shared/api';
 import { PlexHomeSwitchModal } from '../shared/PlexHomeSwitchModal';
+import { nativeAuthPhoneSupported, nativeAuthSupported, useNativeAuth } from './useNativeAuth';
+import { nativeBootAuthStart, nativeBootAuthStop, onNativeHomeEvent } from './nativeHome';
+import { applyNativeAuthWrites } from './plexDirect';
 import {
     clearPlexClientPortal,
     getPlexClientAppVersion,
@@ -90,7 +93,7 @@ export const AuthMediaWall: React.FC = () => (
     </div>
 );
 
-const LOGO_SRC = './logo.png';
+const LOGO_SRC = '/logo.png';
 
 export const AuthMark: React.FC<{ tv?: boolean }> = ({ tv }) => (
     <div className={`smp-auth-mark relative ${tv ? 'h-16 w-[min(100%,22rem)]' : 'h-12 w-[min(100%,18rem)] sm:h-14 sm:w-[22rem]'}`}>
@@ -102,9 +105,16 @@ export const PlexClientBootSplash: React.FC = () => {
     const version = getPlexClientAppVersion();
     return (
         <div id="boot-splash">
+            {/* Same layers as the page's own splash, so the hand-over from it to this one does not change. */}
+            <div className="boot-splash-ring" aria-hidden />
+            <div className="boot-splash-particles" aria-hidden>
+                <span /><span /><span /><span /><span /><span />
+            </div>
+            <div className="boot-splash-streaks" aria-hidden><span /><span /><span /></div>
             <div className="boot-splash-mark">
                 <img src={LOGO_SRC} alt="StreamPilot" />
             </div>
+            <p className="boot-splash-status">Loading your library</p>
             <div className="boot-splash-progress" aria-hidden><span /></div>
             {version ? <p className="boot-splash-version">{version}</p> : null}
         </div>
@@ -120,6 +130,24 @@ export const PlexClientAuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
     const [homeSwitchError, setHomeSwitchError] = useState('');
     const pollRef = useRef<number | null>(null);
     const isTv = isAndroidTvUi();
+    // On the TV app the whole sign-in (code, waiting, profile pick) runs in Kotlin; the page only stores what it reports.
+    // null = not decided yet, false = this app has no Kotlin flow (the code below runs it).
+    const [kotlinFlow, setKotlinFlow] = useState<boolean | null>(isTv && nativeAuthSupported() ? null : false);
+    useEffect(() => {
+        if (kotlinFlow === false) return undefined;
+        let cancelled = false;
+        const off = onNativeHomeEvent('bootAuthDone', (data) => {
+            let writes: Record<string, string | null> = {};
+            try { writes = JSON.parse(String(data?.key || '{}')); } catch { /* none */ }
+            applyNativeAuthWrites(writes);
+            const token = String((writes as Record<string, string | null>)['plexClient.sessionToken'] || '');
+            if (token) writeStoredSessionToken(token);
+            onAuthenticated();
+        });
+        void nativeBootAuthStart().then((ok) => { if (!cancelled) setKotlinFlow(ok); });
+        return () => { cancelled = true; off(); nativeBootAuthStop(); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const stopPoll = useCallback(() => {
         if (pollRef.current != null) {
@@ -285,7 +313,8 @@ export const PlexClientAuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
     }, [pin, pollCallback]);
 
     useEffect(() => {
-        if (!isTv) return;
+        // The native screen owns the remote; focusing a web button now would take it back.
+        if (!isTv || nativeAuthSupported()) return;
         const id = window.requestAnimationFrame(() => {
             const root = document.querySelector<HTMLElement>('[data-tv-auth="1"]');
             if (!root) return;
@@ -315,10 +344,63 @@ export const PlexClientAuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
                 : 'On any phone or computer, open plex.tv/link and enter the code below.')
             : 'Sign in with your Plex account. This device talks to your Plex server directly.';
 
+    useNativeAuth(
+        (nativeAuthSupported() || nativeAuthPhoneSupported()) && kotlinFlow === false
+            ? (stage === 'home'
+                ? {
+                    stage: 'profiles',
+                    title,
+                    subtitle,
+                    error: homeSwitchError,
+                    users: (homeUsers || []).map((u) => ({
+                        id: u.id,
+                        name: u.title || u.username || u.id,
+                        thumb: u.thumb,
+                        prot: Boolean(u.protected),
+                    })),
+                    buttons: [{ k: 'start-over', l: 'Use a different account' }],
+                }
+                : stage === 'pin'
+                    ? {
+                        stage: 'text',
+                        title,
+                        subtitle,
+                        code: webAuth ? '' : pin?.code || '',
+                        codeHint: webAuth ? '' : `Enter this at ${LINK_URL.replace('https://', '')}`,
+                        status: 'Waiting for Plex',
+                        error,
+                        buttons: [{ k: 'start-over', l: 'Start over' }],
+                    }
+                    : {
+                        stage: 'text',
+                        eyebrow: 'Your media, every screen',
+                        title: 'Your whole library.',
+                        titleAccent: 'One beautiful app.',
+                        subtitle: 'Films, shows and music from your Plex servers, streamed straight to this device.',
+                        features: ['4K, HDR and Dolby audio', 'Direct Play from your server', 'Pick up where you left off'],
+                        note: 'Uses your Plex account. Nothing else to set up.',
+                        error,
+                        buttons: [{ k: 'auth-plex', l: busy ? 'Connecting…' : 'Sign in with Plex', p: true }],
+                    })
+            : null,
+        (key) => {
+            if (key === 'auth-plex') {
+                if (!busy) void startDirectLogin();
+            } else if (key === 'start-over' || key === 'back') {
+                if (stage !== 'connect') startOver();
+            } else if (key.startsWith('user:')) {
+                const [, id, pinValue] = key.split(':');
+                const user = (homeUsers || []).find((u) => u.id === id);
+                if (user) void confirmHomeUser(user, pinValue || undefined);
+            }
+        },
+        true,
+    );
+
     return (
-        <div className="smp-auth relative min-h-screen overflow-x-hidden overflow-y-auto bg-[#06070b] text-zinc-100" data-tv-auth="1">
+        <div className="smp-auth relative min-h-screen overflow-x-hidden overflow-y-auto bg-[#06070b] text-zinc-100" data-tv-auth="1" style={nativeAuthPhoneSupported() ? { visibility: 'hidden' } : undefined}>
             <AuthMediaWall />
-            <div className="smp-auth-shell relative z-10 flex min-h-screen items-end px-6 pb-8 pt-12 sm:items-center sm:px-12 sm:py-12 lg:px-20">
+            <div className="smp-auth-shell relative z-10 flex min-h-screen items-start px-6 pb-8 pt-[max(3.5rem,9vh)] sm:items-center sm:px-12 sm:py-12 lg:px-20">
                 <div className="smp-auth-col w-full max-w-xl lg:max-w-[36rem]">
                     <div className={`smp-auth-copy mb-8 space-y-6 ${isTv ? 'smp-tv-screen-enter' : ''}`}>
                         <AuthMark tv={isTv} />
@@ -390,7 +472,7 @@ export const PlexClientAuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
                                             data-tv-item="1"
                                             data-tv-action="1"
                                             tabIndex={0}
-                                            className="smp-auth-button inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-plex to-amber-400 px-5 py-3.5 text-lg text-zinc-950 shadow-[0_10px_30px_rgba(229,160,13,0.28)] transition hover:brightness-110"
+                                            className="smp-auth-button inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-plex to-amber-400 px-5 py-3.5 text-lg text-zinc-950 shadow-[0_10px_30px_rgba(247,198,0,0.28)] transition hover:brightness-110"
                                             onClick={() => openExternal(pin.authUrl || LINK_URL)}
                                         >
                                             Open Plex sign-in
@@ -416,7 +498,7 @@ export const PlexClientAuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
                                         {pin.code.split('').map((ch, index) => (
                                             <span
                                                 key={`${ch}-${index}`}
-                                                className="smp-auth-pin-tile flex h-[4.5rem] w-[3.25rem] items-center justify-center rounded-2xl border border-plex/35 bg-black/45 font-mono text-3xl font-black tracking-wide text-white shadow-[0_0_32px_rgba(229,160,13,0.12)] sm:h-20 sm:w-16 sm:text-4xl"
+                                                className="smp-auth-pin-tile flex h-[4.5rem] w-[3.25rem] items-center justify-center rounded-2xl border border-plex/35 bg-black/45 font-mono text-3xl font-black tracking-wide text-white shadow-[0_0_32px_rgba(247,198,0,0.12)] sm:h-20 sm:w-16 sm:text-4xl"
                                             >
                                                 {ch}
                                             </span>

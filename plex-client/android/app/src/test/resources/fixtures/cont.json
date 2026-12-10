@@ -1,0 +1,2941 @@
+{
+ "route": "continue",
+ "server": {
+  "id": "id-1",
+  "name": "SubZero",
+  "uri": "http://server-1.test:32400",
+  "local": false
+ },
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "many": true,
+ "seasonPoster": false,
+ "input": {
+  "MediaContainer": {
+   "size": 73,
+   "allowSync": true,
+   "identifier": "com.plexapp.plugins.library",
+   "Metadata": [
+    {
+     "ratingKey": "845720",
+     "key": "/library/metadata/845720",
+     "guid": "plex://movie/6ae5b0b79970ed7158de1df7",
+     "slug": "tyson-fury-2026",
+     "editionTitle": "TV-MA • 1080P",
+     "studio": "Optomen Television",
+     "type": "movie",
+     "title": "Tyson Fury",
+     "librarySectionTitle": "Movies - Misc",
+     "librarySectionID": 3,
+     "librarySectionKey": "/library/sections/3",
+     "contentRating": "TV-MA",
+     "summary": "Go behind the scenes with Tyson, Paris, and John Fury for an intimate look at the boxer's journey—his climb to the top, his struggles, and his path back. A raw, personal portrait of the Gypsy King like you've never seen.",
+     "viewOffset": 2069386,
+     "lastViewedAt": 1796241489,
+     "includedAt": 1796241489,
+     "year": 2026,
+     "thumb": "/library/metadata/845720/thumb/1795817984",
+     "art": "/library/metadata/845720/art/1795817984",
+     "duration": 6204800,
+     "originallyAvailableAt": "2026-11-27",
+     "addedAt": 1795770213,
+     "updatedAt": 1795817984,
+     "chapterSource": "media",
+     "primaryExtraKey": "/library/metadata/845721",
+     "Media": [
+      {
+       "id": 1187965,
+       "duration": 6204800,
+       "bitrate": 5743,
+       "width": 1920,
+       "height": 1080,
+       "aspectRatio": 1.78,
+       "audioChannels": 6,
+       "audioCodec": "eac3",
+       "videoCodec": "h264",
+       "videoResolution": "1080",
+       "container": "mkv",
+       "videoFrameRate": "PAL",
+       "audioProfile": "dolby digital plus + dolby atmos",
+       "videoProfile": "main",
+       "hasVoiceActivity": false,
+       "Part": [
+        {
+         "id": 1192732,
+         "key": "/library/parts/1192732/1795770051/file.mkv",
+         "duration": 6204800,
+         "file": "/var/lib/plexmediaserver/Library/secret/Documentaries/Tyson Fury (2026)/Tyson Fury (2026) - WEBDL-1080p - x264 EAC3 Atmos - C76.mkv",
+         "size": 4457896457,
+         "audioProfile": "dolby digital plus + dolby atmos",
+         "container": "mkv",
+         "indexes": "sd",
+         "videoProfile": "main"
+        }
+       ]
+      }
+     ],
+     "Image": [
+      {
+       "alt": "Tyson Fury",
+       "type": "coverPoster",
+       "url": "/library/metadata/845720/thumb/1795817984"
+      },
+      {
+       "alt": "Tyson Fury",
+       "type": "background",
+       "url": "/library/metadata/845720/art/1795817984"
+      }
+     ],
+     "UltraBlurColors": {
+      "topLeft": "482114",
+      "topRight": "4f2717",
+      "bottomRight": "632e21",
+      "bottomLeft": "482114"
+     },
+     "Guid": [
+      {
+       "id": "imdb://tt50307351"
+      },
+      {
+       "id": "tmdb://1811599"
+      }
+     ],
+     "Genre": [
+      {
+       "tag": "Documentary"
+      },
+      {
+       "tag": "Biography"
+      }
+     ],
+     "Country": [
+      {
+       "tag": "United Kingdom"
+      }
+     ],
+     "Director": [
+      {
+       "tag": "Lucy Wilcox"
+      }
+     ],
+     "Role": [
+      {
+       "tag": "Tyson Fury"
+      },
+      {
+       "tag": "Paris Fury"
+      },
+      {
+       "tag": "John Fury"
+      }
+     ]
+    },
+    {
+     "ratingKey": "846180",
+     "key": "/library/metadata/846180",
+     "parentRatingKey": "844762",
+     "grandparentRatingKey": "223019",
+     "guid": "plex://episode/6aff624b222626450815280b",
+     "parentGuid": "plex://season/6aec74cfd4abfb404b0c2fb6",
+     "grandparentGuid": "plex://show/5d9c08157b5c2e001e653b98",
+     "grandparentSlug": "im-a-celebrity-get-me-out-of-here",
+     "type": "episode",
+     "title": "Episode 16",
+     "grandparentKey": "/library/metadata/223019",
+     "parentKey": "/library/metadata/844762",
+     "librarySectionTitle": "TV Shows - Reality",
+     "librarySectionID": 10,
+     "librarySectionKey": "/library/sections/10",
+     "grandparentTitle": "I'm a Celebrity...Get Me Out of Here!",
+     "parentTitle": "Season 26",
+     "contentRating": "Not Rated",
+     "summary": "Ant and Dec guide viewers through the most recent action, sharing the key moments from the previous day as celebrities face jungle life, changing fortunes and challenges ahead together in camp today.",
+     "index": 16,
+     "parentIndex": 26,
+     "lastViewedAt": 1796089291,
+     "includedAt": 1796089291,
+     "year": 2026,
+     "thumb": "/library/metadata/846180/thumb/1796253916",
+     "art": "/library/metadata/223019/art/1795564330",
+     "parentThumb": "/library/metadata/844762/thumb/1796255770",
+     "grandparentThumb": "/library/metadata/223019/thumb/1795564330",
+     "grandparentArt": "/library/metadata/223019/art/1795564330",
+     "grandparentTheme": "/library/metadata/223019/theme/1795564330",
+     "duration": 3489840,
+     "originallyAvailableAt": "2026-12-01",
+     "addedAt": 1796167566,
+     "updatedAt": 1796253916,
+     "chapterSource": "media",
+     "Media": [
+      {
+       "id": 1188675,
+       "duration": 3489840,
+       "bitrate": 7394,
+       "width": 1920,
+       "height": 1080,
+       "aspectRatio": 1.78,
+       "audioChannels": 2,
+       "audioCodec": "aac",
+       "videoCodec": "h264",
+       "videoResolution": "1080",
+       "container": "mkv",
+       "videoFrameRate": "PAL",
+       "audioProfile": "lc",
+       "videoProfile": "high",
+       "hasVoiceActivity": false,
+       "Part": [
+        {
+         "id": 1193442,
+         "key": "/library/parts/1193442/1796167411/file.mkv",
+         "duration": 3489840,
+         "file": "/var/lib/plexmediaserver/Library/secret/TVDocs/I'm a Celebrity- Get Me Out of Here!/Season 26/I'm a Celebrity.Get Me Out of Here! - S26E16 - Episode 16 - WEBDL-1080p - h264 AAC - RAWR.mkv",
+         "size": 3226609996,
+         "audioProfile": "lc",
+         "container": "mkv",
+         "indexes": "sd",
+         "videoProfile": "high",
+         "Stream": [
+          {
+           "id": 4882217,
+           "streamType": 1,
+           "default": true,
+           "codec": "h264",
+           "index": 0,
+           "bitrate": 7266,
+           "language": "English (UK)",
+           "languageTag": "en-GB",
+           "languageCode": "eng",
+           "bitDepth": 8,
+           "chromaLocation": "left",
+           "chromaSubsampling": "4:2:0",
+           "codedHeight": 1088,
+           "codedWidth": 1920,
+           "colorPrimaries": "bt709",
+           "colorRange": "pc",
+           "colorSpace": "bt709",
+           "colorTrc": "bt709",
+           "frameRate": 25,
+           "hasScalingMatrix": false,
+           "height": 1080,
+           "level": 40,
+           "original": true,
+           "profile": "high",
+           "refFrames": 4,
+           "scanType": "progressive",
+           "width": 1920,
+           "displayTitle": "1080p",
+           "extendedDisplayTitle": "1080p (H.264)"
+          },
+          {
+           "id": 4882218,
+           "streamType": 2,
+           "canNormalizeLoudness": false,
+           "selected": true,
+           "default": true,
+           "codec": "aac",
+           "index": 1,
+           "channels": 2,
+           "bitrate": 128,
+           "language": "English (UK)",
+           "languageTag": "en-GB",
+           "languageCode": "eng",
+           "audioChannelLayout": "stereo",
+           "original": true,
+           "profile": "lc",
+           "samplingRate": 48000,
+           "title": "Original | English (United Kingdom)",
+           "displayTitle": "English (UK) (AAC Stereo)",
+           "extendedDisplayTitle": "Original | English (United Kingdom) (English (UK) AAC Stereo)"
+          },
+          {
+           "id": 4882219,
+           "streamType": 3,
+           "canAutoSync": false,
+           "codec": "srt",
+           "index": 2,
+           "bitrate": 0,
+           "language": "English (UK)",
+           "languageTag": "en-GB",
+           "languageCode": "eng",
+           "dub": true,
+           "title": "Original | English (United Kingdom)",
+           "displayTitle": "English (UK)",
+           "extendedDisplayTitle": "Original | English (United Kingdom) (English (UK) SRT)"
+          },
+          {
+           "id": 4882220,
+           "streamType": 3,
+           "canAutoSync": false,
+           "codec": "srt",
+           "index": 3,
+           "bitrate": 0,
+           "language": "English (UK)",
+           "languageTag": "en-GB",
+           "languageCode": "eng",
+           "dub": true,
+           "hearingImpaired": true,
+           "title": "Original | English (United Kingdom) | (SDH)",
+           "displayTitle": "English (UK) SDH",
+           "extendedDisplayTitle": "Original | English (United Kingdom) | (SDH) (English (UK) SRT)"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "Image": [
+      {
+       "alt": "Episode 16",
+       "type": "coverPoster",
+       "url": "/library/metadata/223019/thumb/1795564330"
+      },
+      {
+       "alt": "Episode 16",
+       "type": "snapshot",
+       "url": "/library/metadata/846180/thumb/1796253916"
+      },
+      {
+       "alt": "Episode 16",
+       "type": "background",
+       "url": "/library/metadata/223019/art/1795564330"
+      },
+      {
+       "alt": "Episode 16",
+       "type": "clearLogo",
+       "url": "/library/metadata/223019/clearLogo/1795564330"
+      },
+      {
+       "alt": "Episode 16",
+       "type": "backgroundSquare",
+       "url": "/library/metadata/223019/squareArt/1795564330"
+      }
+     ],
+     "UltraBlurColors": {
+      "topLeft": "101f0b",
+      "topRight": "395a1c",
+      "bottomRight": "426727",
+      "bottomLeft": "233f10"
+     },
+     "Guid": [
+      {
+       "id": "tmdb://8191033"
+      },
+      {
+       "id": "tvdb://12099535"
+      }
+     ],
+     "Role": [
+      {
+       "id": 170203,
+       "filter": "actor=170203",
+       "tag": "Anthony McPartlin",
+       "tagKey": "5d776826961905001eb9113b",
+       "role": "Self - Host",
+       "thumb": "https://metadata-static.plex.tv/a/people/a2a0ad8300b9f1fd7acf5f3db017bfb8.jpg"
+      },
+      {
+       "id": 170204,
+       "filter": "actor=170204",
+       "tag": "Declan Donnelly",
+       "tagKey": "5d776826961905001eb91135",
+       "role": "Self - Host",
+       "thumb": "https://metadata-static.plex.tv/people/5d776826961905001eb91135.jpg"
+      }
+     ],
+     "Label": [
+      {
+       "id": 1300940,
+       "filter": "label=1300940",
+       "tag": "Overlay"
+      }
+     ],
+     "Field": [
+      {
+       "locked": true,
+       "name": "title"
+      },
+      {
+       "locked": true,
+       "name": "summary"
+      },
+      {
+       "locked": true,
+       "name": "thumb"
+      },
+      {
+       "locked": true,
+       "name": "label"
+      }
+     ]
+    },
+    {
+     "ratingKey": "845700",
+     "key": "/library/metadata/845700",
+     "skipParent": true,
+     "parentRatingKey": "845698",
+     "grandparentRatingKey": "845697",
+     "guid": "plex://episode/6b097823245f1cc044824da5",
+     "parentGuid": "plex://season/6af1bf1926f80ac6ecd14727",
+     "grandparentGuid": "plex://show/6af1bf1926f80ac6ecd1471c",
+     "grandparentSlug": "alan-carrs-great-big-bucket-list-1",
+     "studio": "Zeppotron",
+     "type": "episode",
+     "title": "Episode 2",
+     "grandparentKey": "/library/metadata/845697",
+     "parentKey": "/library/metadata/845698",
+     "librarySectionTitle": "TV Shows - Reality",
+     "librarySectionID": 10,
+     "librarySectionKey": "/library/sections/10",
+     "grandparentTitle": "Alan Carr's Great Big Bucket List",
+     "parentTitle": "Season 1",
+     "summary": "",
+     "index": 2,
+     "parentIndex": 1,
+     "viewOffset": 225137,
+     "lastViewedAt": 1795750844,
+     "includedAt": 1795750844,
+     "year": 2026,
+     "thumb": "/library/metadata/845700/thumb/1795872451",
+     "art": "/library/metadata/845697/art/1795740633",
+     "parentThumb": "/library/metadata/845698/thumb/1795872451",
+     "grandparentThumb": "/library/metadata/845697/thumb/1795740633",
+     "grandparentArt": "/library/metadata/845697/art/1795740633",
+     "duration": 1977216,
+     "originallyAvailableAt": "2026-11-27",
+     "addedAt": 1795740633,
+     "updatedAt": 1795872451,
+     "chapterSource": "media",
+     "Media": [
+      {
+       "id": 1187944,
+       "duration": 1977216,
+       "bitrate": 9752,
+       "width": 1920,
+       "height": 1080,
+       "aspectRatio": 1.78,
+       "audioChannels": 6,
+       "audioCodec": "eac3",
+       "videoCodec": "h264",
+       "videoResolution": "1080",
+       "container": "mkv",
+       "videoFrameRate": "PAL",
+       "videoProfile": "high",
+       "hasVoiceActivity": false,
+       "Part": [
+        {
+         "id": 1192711,
+         "key": "/library/parts/1192711/1795744373/file.mkv",
+         "duration": 1977216,
+         "file": "/var/lib/plexmediaserver/Library/secret/TVDocs/Alan Carr's Great Big Bucket List (2026)/Season 01/Alan Carr's Great Big Bucket List - S01E02 - Episode 2 - WEBDL-1080p - h264 EAC3 - playWEB.mkv",
+         "size": 2410203560,
+         "container": "mkv",
+         "indexes": "sd",
+         "videoProfile": "high"
+        }
+       ]
+      }
+     ],
+     "Image": [
+      {
+       "alt": "Episode 2",
+       "type": "coverPoster",
+       "url": "/library/metadata/845697/thumb/1795740633"
+      },
+      {
+       "alt": "Episode 2",
+       "type": "snapshot",
+       "url": "/library/metadata/845700/thumb/1795872451"
+      },
+      {
+       "alt": "Episode 2",
+       "type": "background",
+       "url": "/library/metadata/845697/art/1795740633"
+      },
+      {
+       "alt": "Episode 2",
+       "type": "clearLogo",
+       "url": "/library/metadata/845697/clearLogo/1795740633"
+      },
+      {
+       "alt": "Episode 2",
+       "type": "backgroundSquare",
+       "url": "/library/metadata/845697/squareArt/1795740633"
+      }
+     ],
+     "UltraBlurColors": {
+      "topLeft": "041c31",
+      "topRight": "14425d",
+      "bottomRight": "9b3b1a",
+      "bottomLeft": "0c3442"
+     },
+     "Guid": [
+      {
+       "id": "tmdb://8180445"
+      }
+     ],
+     "Role": [
+      {
+       "tag": "Alan Carr"
+      }
+     ]
+    },
+    {
+     "ratingKey": "845258",
+     "key": "/library/metadata/845258",
+     "skipParent": true,
+     "parentRatingKey": "845256",
+     "grandparentRatingKey": "845255",
+     "guid": "plex://episode/6aaffb1127c8fbfafa41ea88",
+     "parentGuid": "plex://season/6aa150053d2cbda6447bc5a9",
+     "grandparentGuid": "plex://show/6aa150053d2cbda6447bc5a5",
+     "grandparentSlug": "geordie-coppers-1",
+     "studio": "Candour Productions",
+     "type": "episode",
+     "title": "Episode 3",
+     "grandparentKey": "/library/metadata/845255",
+     "parentKey": "/library/metadata/845256",
+     "librarySectionTitle": "TV Shows - Reality",
+     "librarySectionID": 10,
+     "librarySectionKey": "/library/sections/10",
+     "grandparentTitle": "Geordie Coppers",
+     "parentTitle": "Series 1",
+     "contentRating": "gb/18",
+     "summary": "The chase is on to catch a known offender seen brawling on CCTV. PC Sherrie deals with a drunk abusive male. And Ranger John shows a caring side with a member of the street community.",
+     "index": 3,
+     "parentIndex": 1,
+     "viewOffset": 781374,
+     "lastViewedAt": 1795661509,
+     "includedAt": 1795661509,
+     "year": 2026,
+     "thumb": "/library/metadata/845258/thumb/1795471248",
+     "art": "/library/metadata/845255/art/1795384327",
+     "parentThumb": "/library/metadata/845256/thumb/1795471248",
+     "grandparentThumb": "/library/metadata/845255/thumb/1795384327",
+     "grandparentArt": "/library/metadata/845255/art/1795384327",
+     "duration": 2792042,
+     "originallyAvailableAt": "2026-09-28",
+     "addedAt": 1795384327,
+     "updatedAt": 1795471248,
+     "chapterSource": "media",
+     "Media": [
+      {
+       "id": 1187011,
+       "duration": 2792042,
+       "bitrate": 5110,
+       "width": 1920,
+       "height": 1080,
+       "aspectRatio": 1.78,
+       "audioChannels": 2,
+       "audioCodec": "aac",
+       "videoCodec": "h264",
+       "videoResolution": "1080",
+       "container": "mkv",
+       "videoFrameRate": "PAL",
+       "audioProfile": "lc",
+       "videoProfile": "high",
+       "hasVoiceActivity": false,
+       "Part": [
+        {
+         "id": 1191778,
+         "key": "/library/parts/1191778/1789985256/file.mkv",
+         "duration": 2792042,
+         "file": "/var/lib/plexmediaserver/Library/secret/TVDocs/Geordie Coppers (2026)/Season 01/Geordie Coppers - S01E03 - Episode 3 - WEBDL-1080p - h264 AAC - Kitsune.mkv",
+         "size": 1783429127,
+         "audioProfile": "lc",
+         "container": "mkv",
+         "indexes": "sd",
+         "videoProfile": "high"
+        }
+       ]
+      }
+     ],
+     "Image": [
+      {
+       "alt": "Episode 3",
+       "type": "coverPoster",
+       "url": "/library/metadata/845255/thumb/1795384327"
+      },
+      {
+       "alt": "Episode 3",
+       "type": "snapshot",
+       "url": "/library/metadata/845258/thumb/1795471248"
+      },
+      {
+       "alt": "Episode 3",
+       "type": "background",
+       "url": "/library/metadata/845255/art/1795384327"
+      },
+      {
+       "alt": "Episode 3",
+       "type": "clearLogo",
+       "url": "/library/metadata/845255/clearLogo/1795384327"
+      }
+     ],
+     "UltraBlurColors": {
+      "topLeft": "392c10",
+      "topRight": "4f2f16",
+      "bottomRight": "0a020f",
+      "bottomLeft": "64610d"
+     },
+     "Guid": [
+      {
+       "id": "tmdb://7832669"
+      },
+      {
+       "id": "tvdb://11987178"
+      }
+     ],
+     "Role": [
+      {
+       "tag": "PC Adam"
+      },
+      {
+       "tag": "Street Ranger Callum"
+      },
+      {
+       "tag": "Street Ranger John"
+      }
+     ]
+    },
+    {
+     "ratingKey": "844806",
+     "key": "/library/metadata/844806",
+     "skipParent": true,
+     "parentRatingKey": "844801",
+     "grandparentRatingKey": "844800",
+     "guid": "plex://episode/6ae2592fae419b2fe474fe65",
+     "parentGuid": "plex://season/6ae2592eae419b2fe474fe53",
+     "grandparentGuid": "plex://show/6ae00d45593068b5fe10dabc",
+     "grandparentSlug": "he-said-she-said-till-death-do-us-part-1",
+     "type": "episode",
+     "title": "Episode #1.2",
+     "grandparentKey": "/library/metadata/844800",
+     "parentKey": "/library/metadata/844801",
+     "librarySectionTitle": "TV Shows",
+     "librarySectionID": 9,
+     "librarySectionKey": "/library/sections/9",
+     "grandparentTitle": "He Said, She Said: Till Death Do Us Part",
+     "parentTitle": "Miniseries",
+     "contentRating": "TV-MA",
+     "summary": "A bitter custody war escalates as fighting and claims of manipulation tear the family apart.",
+     "index": 2,
+     "parentIndex": 1,
+     "lastViewedAt": 1794927653,
+     "includedAt": 1794927653,
+     "year": 2026,
+     "thumb": "/library/metadata/844806/thumb/1795385218",
+     "art": "/library/metadata/844800/art/1795653731",
+     "parentThumb": "/library/metadata/844801/thumb/1795385218",
+     "grandparentThumb": "/library/metadata/844800/thumb/1795653731",
+     "grandparentArt": "/library/metadata/844800/art/1795653731",
+     "duration": 2941696,
+     "originallyAvailableAt": "2026-11-17",
+     "addedAt": 1794910677,
+     "updatedAt": 1795385218,
+     "chapterSource": "media",
+     "loudnessAnalysisVersion": "0.02",
+     "Media": [
+      {
+       "id": 1186327,
+       "duration": 2941696,
+       "bitrate": 6868,
+       "width": 1920,
+       "height": 960,
+       "aspectRatio": 1.85,
+       "audioChannels": 6,
+       "audioCodec": "eac3",
+       "videoCodec": "h264",
+       "videoResolution": "1080",
+       "container": "mkv",
+       "videoFrameRate": "24p",
+       "videoProfile": "high",
+       "hasVoiceActivity": false,
+       "Part": [
+        {
+         "id": 1191094,
+         "key": "/library/parts/1191094/1794910191/file.mkv",
+         "duration": 2941696,
+         "file": "/var/lib/plexmediaserver/Library/secret/TVShows/He Said, She Said - Till Death Do Us Part (2026)/Season 01/He Said, She Said - Till Death Do Us Part - S01E02 - Episode #1.2 - WEBDL-1080p - h264 EAC3 - RAWR.mkv",
+         "size": 2525503241,
+         "container": "mkv",
+         "videoProfile": "high",
+         "Stream": [
+          {
+           "id": 4868647,
+           "streamType": 1,
+           "default": true,
+           "codec": "h264",
+           "index": 0,
+           "bitrate": 6228,
+           "language": "English",
+           "languageTag": "en-US",
+           "languageCode": "eng",
+           "bitDepth": 8,
+           "chromaLocation": "left",
+           "chromaSubsampling": "4:2:0",
+           "codedHeight": 960,
+           "codedWidth": 1920,
+           "colorPrimaries": "bt709",
+           "colorRange": "tv",
+           "colorSpace": "bt709",
+           "colorTrc": "bt709",
+           "frameRate": 23.976,
+           "hasScalingMatrix": false,
+           "height": 960,
+           "level": 40,
+           "original": true,
+           "profile": "high",
+           "refFrames": 4,
+           "scanType": "progressive",
+           "width": 1920,
+           "displayTitle": "1080p",
+           "extendedDisplayTitle": "1080p (H.264)"
+          },
+          {
+           "id": 4868648,
+           "streamType": 2,
+           "canNormalizeLoudness": true,
+           "selected": true,
+           "default": true,
+           "codec": "eac3",
+           "index": 1,
+           "channels": 6,
+           "bitrate": 640,
+           "language": "English",
+           "languageTag": "en-US",
+           "languageCode": "eng",
+           "audioChannelLayout": "5.1(side)",
+           "gainOffset": "0.28",
+           "loudness": "-28.39",
+           "loudnessAnalysisVersion": "0.02",
+           "lra": "6.20",
+           "original": true,
+           "peak": "-6.01",
+           "samplingRate": 48000,
+           "threshold": "-39.26",
+           "title": "Original | English (United States)",
+           "displayTitle": "English (EAC3 5.1)",
+           "extendedDisplayTitle": "Original | English (United States) (EAC3 5.1)"
+          },
+          {
+           "id": 4868649,
+           "streamType": 3,
+           "canAutoSync": false,
+           "codec": "srt",
+           "index": 2,
+           "bitrate": 0,
+           "language": "English",
+           "languageTag": "en-US",
+           "languageCode": "eng",
+           "original": true,
+           "title": "Original | English (United States)",
+           "displayTitle": "English",
+           "extendedDisplayTitle": "Original | English (United States) (SRT)"
+          },
+          {
+           "id": 4868650,
+           "streamType": 3,
+           "canAutoSync": false,
+           "codec": "srt",
+           "index": 3,
+           "bitrate": 0,
+           "language": "English",
+           "languageTag": "en-US",
+           "languageCode": "eng",
+           "hearingImpaired": true,
+           "original": true,
+           "title": "Original | English (United States) | (SDH)",
+           "displayTitle": "English SDH",
+           "extendedDisplayTitle": "Original | English (United States) | (SDH) (SRT)"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "Image": [
+      {
+       "alt": "Episode #1.2",
+       "type": "coverPoster",
+       "url": "/library/metadata/844800/thumb/1795653731"
+      },
+      {
+       "alt": "Episode #1.2",
+       "type": "snapshot",
+       "url": "/library/metadata/844806/thumb/1795385218"
+      },
+      {
+       "alt": "Episode #1.2",
+       "type": "background",
+       "url": "/library/metadata/844800/art/1795653731"
+      },
+      {
+       "alt": "Episode #1.2",
+       "type": "clearLogo",
+       "url": "/library/metadata/844800/clearLogo/1795653731"
+      },
+      {
+       "alt": "Episode #1.2",
+       "type": "backgroundSquare",
+       "url": "/library/metadata/844800/squareArt/1795653731"
+      }
+     ],
+     "UltraBlurColors": {
+      "topLeft": "14030c",
+      "topRight": "251106",
+      "bottomRight": "110303",
+      "bottomLeft": "0c020e"
+     },
+     "Guid": [
+      {
+       "id": "tmdb://7987583"
+      }
+     ],
+     "Director": [
+      {
+       "id": 21328,
+       "filter": "director=21328",
+       "tag": "Heidi Ewing",
+       "tagKey": "5d77682a880197001ec9165e",
+       "thumb": "https://metadata-static.plex.tv/c/people/c383bd8c5b24b6cd8ed7d2cc99510f71.jpg"
+      },
+      {
+       "id": 21329,
+       "filter": "director=21329",
+       "tag": "Rachel Grady",
+       "tagKey": "5d77682a880197001ec9165f",
+       "thumb": "https://metadata-static.plex.tv/5/people/5ef9b3ada2f278e32eb6a52479c9ded4.jpg"
+      }
+     ],
+     "Field": [
+      {
+       "locked": true,
+       "name": "title"
+      },
+      {
+       "locked": true,
+       "name": "summary"
+      },
+      {
+       "locked": true,
+       "name": "thumb"
+      },
+      {
+       "locked": true,
+       "name": "label"
+      }
+     ]
+    },
+    {
+     "ratingKey": "845943",
+     "key": "/library/metadata/845943",
+     "skipParent": true,
+     "parentRatingKey": "811507",
+     "grandparentRatingKey": "811506",
+     "guid": "local://845943",
+     "parentGuid": "local://811507",
+     "grandparentGuid": "plex://show/6a3a4dde80970b8208db61f9",
+     "grandparentSlug": "it-happened-to-me",
+     "type": "episode",
+     "title": "My Body Attacked My Mind",
+     "grandparentKey": "/library/metadata/811506",
+     "parentKey": "/library/metadata/811507",
+     "librarySectionTitle": "TV Shows - Reality",
+     "librarySectionID": 10,
+     "librarySectionKey": "/library/sections/10",
+     "grandparentTitle": "It Happened to Me",
+     "parentTitle": "Season 1",
+     "summary": "Sabrina Bahsoon shot to fame for her viral tube videos but in March 2026 her life turned upside down overnight.",
+     "index": 11,
+     "parentIndex": 1,
+     "lastViewedAt": 1794188753,
+     "includedAt": 1794188753,
+     "year": 2026,
+     "thumb": "/library/metadata/845943/thumb/1796020436",
+     "art": "/library/metadata/811506/art/1794057293",
+     "parentThumb": "/library/metadata/811507/thumb/1794189081",
+     "grandparentThumb": "/library/metadata/811506/thumb/1794057293",
+     "grandparentArt": "/library/metadata/811506/art/1794057293",
+     "duration": 563040,
+     "originallyAvailableAt": "2026-11-24",
+     "addedAt": 1796020324,
+     "updatedAt": 1796020436,
+     "Media": [
+      {
+       "id": 1188316,
+       "duration": 563040,
+       "bitrate": 2940,
+       "width": 1920,
+       "height": 1080,
+       "aspectRatio": 1.78,
+       "audioChannels": 2,
+       "audioCodec": "aac",
+       "videoCodec": "h264",
+       "videoResolution": "1080",
+       "container": "mp4",
+       "optimizedForStreaming": 1,
+       "audioProfile": "lc",
+       "has64bitOffsets": false,
+       "videoProfile": "high",
+       "hasVoiceActivity": false,
+       "Part": [
+        {
+         "id": 1193083,
+         "key": "/library/parts/1193083/1796020225/file.mp4",
+         "duration": 563040,
+         "file": "/var/lib/plexmediaserver/Library/secret/TVDocs/It Happened to Me (2026)/Season 01/It Happened to Me - S01E11 - My Body Attacked My Mind - WEBDL-1080p - h264 AAC - iParr.mp4",
+         "size": 207641638,
+         "audioProfile": "lc",
+         "container": "mp4",
+         "has64bitOffsets": false,
+         "indexes": "sd",
+         "optimizedForStreaming": true,
+         "videoProfile": "high",
+         "Stream": [
+          {
+           "id": 4880800,
+           "streamType": 1,
+           "default": true,
+           "codec": "h264",
+           "index": 0,
+           "bitrate": 2812,
+           "bitDepth": 8,
+           "chromaLocation": "left",
+           "chromaSubsampling": "4:2:0",
+           "codedHeight": 1088,
+           "codedWidth": 1920,
+           "colorPrimaries": "bt709",
+           "colorRange": "tv",
+           "colorSpace": "bt709",
+           "colorTrc": "bt709",
+           "frameRate": 50,
+           "hasScalingMatrix": false,
+           "height": 1080,
+           "level": 42,
+           "profile": "high",
+           "refFrames": 4,
+           "scanType": "progressive",
+           "streamIdentifier": "1",
+           "width": 1920,
+           "displayTitle": "1080p",
+           "extendedDisplayTitle": "1080p (H.264)"
+          },
+          {
+           "id": 4880801,
+           "streamType": 2,
+           "canNormalizeLoudness": false,
+           "selected": true,
+           "default": true,
+           "codec": "aac",
+           "index": 1,
+           "channels": 2,
+           "bitrate": 128,
+           "language": "English",
+           "languageTag": "en",
+           "languageCode": "eng",
+           "audioChannelLayout": "stereo",
+           "profile": "lc",
+           "samplingRate": 48000,
+           "streamIdentifier": "2",
+           "displayTitle": "English (AAC Stereo)",
+           "extendedDisplayTitle": "English (AAC Stereo)"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "Image": [
+      {
+       "alt": "My Body Attacked My Mind",
+       "type": "coverPoster",
+       "url": "/library/metadata/811506/thumb/1794057293"
+      },
+      {
+       "alt": "My Body Attacked My Mind",
+       "type": "snapshot",
+       "url": "/library/metadata/845943/thumb/1796020436"
+      },
+      {
+       "alt": "My Body Attacked My Mind",
+       "type": "background",
+       "url": "/library/metadata/811506/art/1794057293"
+      }
+     ],
+     "UltraBlurColors": {
+      "topLeft": "472214",
+      "topRight": "5d5d5d",
+      "bottomRight": "255b63",
+      "bottomLeft": "1d4d51"
+     },
+     "Field": [
+      {
+       "locked": true,
+       "name": "title"
+      },
+      {
+       "locked": true,
+       "name": "summary"
+      },
+      {
+       "locked": true,
+       "name": "thumb"
+      },
+      {
+       "locked": true,
+       "name": "originallyAvailableAt"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/metadata/846180,845700,845258,844806,845943?includeGuids=0&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":5,\"allowSync\":true,\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":10,\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionUUID\":\"b4f57491-e903-4997-8910-867df2b1cbc0\",\"Metadata\":[{\"ratingKey\":\"846180\",\"key\":\"/library/metadata/846180\",\"parentRatingKey\":\"844762\",\"grandparentRatingKey\":\"223019\",\"guid\":\"plex://episode/6aff624b222626450815280b\",\"parentGuid\":\"plex://season/6aec74cfd4abfb404b0c2fb6\",\"grandparentGuid\":\"plex://show/5d9c08157b5c2e001e653b98\",\"grandparentSlug\":\"im-a-celebrity-get-me-out-of-here\",\"type\":\"episode\",\"title\":\"Episode 16\",\"grandparentKey\":\"/library/metadata/223019\",\"parentKey\":\"/library/metadata/844762\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"grandparentTitle\":\"I'm a Celebrity...Get Me Out of Here!\",\"parentTitle\":\"Season 26\",\"contentRating\":\"Not Rated\",\"summary\":\"Ant and Dec guide viewers through the most recent action, sharing the key moments from the previous day as celebrities face jungle life, changing fortunes and challenges ahead together in camp today.\",\"index\":16,\"parentIndex\":26,\"year\":2026,\"thumb\":\"/library/metadata/846180/thumb/1796253916\",\"art\":\"/library/metadata/223019/art/1795564330\",\"parentThumb\":\"/library/metadata/844762/thumb/1796255770\",\"grandparentThumb\":\"/library/metadata/223019/thumb/1795564330\",\"grandparentArt\":\"/library/metadata/223019/art/1795564330\",\"grandparentTheme\":\"/library/metadata/223019/theme/1795564330\",\"duration\":3489840,\"originallyAvailableAt\":\"2026-12-01\",\"addedAt\":1796167566,\"updatedAt\":1796253916,\"chapterSource\":\"media\",\"Media\":[{\"id\":1188675,\"duration\":3489840,\"bitrate\":7394,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":2,\"audioCodec\":\"aac\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"PAL\",\"audioProfile\":\"lc\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1193442,\"key\":\"/library/parts/1193442/1796167411/file.mkv\",\"duration\":3489840,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/I'm a Celebrity- Get Me Out of Here!/Season 26/I'm a Celebrity.Get Me Out of Here! - S26E16 - Episode 16 - WEBDL-1080p - h264 AAC - RAWR.mkv\",\"size\":3226609996,\"audioProfile\":\"lc\",\"container\":\"mkv\",\"indexes\":\"sd\",\"videoProfile\":\"high\",\"Stream\":[{\"id\":4882217,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":7266,\"language\":\"English (UK)\",\"languageTag\":\"en-GB\",\"languageCode\":\"eng\",\"bitDepth\":8,\"chromaLocation\":\"left\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":1088,\"codedWidth\":1920,\"colorPrimaries\":\"bt709\",\"colorRange\":\"pc\",\"colorSpace\":\"bt709\",\"colorTrc\":\"bt709\",\"frameRate\":25.0,\"hasScalingMatrix\":false,\"height\":1080,\"level\":40,\"original\":true,\"profile\":\"high\",\"refFrames\":4,\"scanType\":\"progressive\",\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":4882218,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"default\":true,\"codec\":\"aac\",\"index\":1,\"channels\":2,\"bitrate\":128,\"language\":\"English (UK)\",\"languageTag\":\"en-GB\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"stereo\",\"original\":true,\"profile\":\"lc\",\"samplingRate\":48000,\"title\":\"Original | English (United Kingdom)\",\"displayTitle\":\"English (UK) (AAC Stereo)\",\"extendedDisplayTitle\":\"Original | English (United Kingdom) (English (UK) AAC Stereo)\"},{\"id\":4882219,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":2,\"bitrate\":0,\"language\":\"English (UK)\",\"languageTag\":\"en-GB\",\"languageCode\":\"eng\",\"dub\":true,\"title\":\"Original | English (United Kingdom)\",\"displayTitle\":\"English (UK)\",\"extendedDisplayTitle\":\"Original | English (United Kingdom) (English (UK) SRT)\"},{\"id\":4882220,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":3,\"bitrate\":0,\"language\":\"English (UK)\",\"languageTag\":\"en-GB\",\"languageCode\":\"eng\",\"dub\":true,\"hearingImpaired\":true,\"title\":\"Original | English (United Kingdom) | (SDH)\",\"displayTitle\":\"English (UK) SDH\",\"extendedDisplayTitle\":\"Original | English (United Kingdom) | (SDH) (English (UK) SRT)\"}]}]}],\"Image\":[{\"alt\":\"Episode 16\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/223019/thumb/1795564330\"},{\"alt\":\"Episode 16\",\"type\":\"snapshot\",\"url\":\"/library/metadata/846180/thumb/1796253916\"},{\"alt\":\"Episode 16\",\"type\":\"background\",\"url\":\"/library/metadata/223019/art/1795564330\"},{\"alt\":\"Episode 16\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/223019/clearLogo/1795564330\"},{\"alt\":\"Episode 16\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/223019/squareArt/1795564330\"}],\"UltraBlurColors\":{\"topLeft\":\"101f0b\",\"topRight\":\"395a1c\",\"bottomRight\":\"426727\",\"bottomLeft\":\"233f10\"},\"Guid\":[{\"id\":\"tmdb://8191033\"},{\"id\":\"tvdb://12099535\"}],\"Role\":[{\"id\":170203,\"filter\":\"actor=170203\",\"tag\":\"Anthony McPartlin\",\"tagKey\":\"5d776826961905001eb9113b\",\"role\":\"Self - Host\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a2a0ad8300b9f1fd7acf5f3db017bfb8.jpg\"},{\"id\":170204,\"filter\":\"actor=170204\",\"tag\":\"Declan Donnelly\",\"tagKey\":\"5d776826961905001eb91135\",\"role\":\"Self - Host\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776826961905001eb91135.jpg\"}],\"Label\":[{\"id\":1300940,\"filter\":\"label=1300940\",\"tag\":\"Overlay\"}],\"Field\":[{\"locked\":true,\"name\":\"title\"},{\"locked\":true,\"name\":\"summary\"},{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"label\"}]},{\"ratingKey\":\"845700\",\"key\":\"/library/metadata/845700\",\"skipParent\":true,\"parentRatingKey\":\"845698\",\"grandparentRatingKey\":\"845697\",\"guid\":\"plex://episode/6b097823245f1cc044824da5\",\"parentGuid\":\"plex://season/6af1bf1926f80ac6ecd14727\",\"grandparentGuid\":\"plex://show/6af1bf1926f80ac6ecd1471c\",\"grandparentSlug\":\"alan-carrs-great-big-bucket-list-1\",\"type\":\"episode\",\"title\":\"Episode 2\",\"grandparentKey\":\"/library/metadata/845697\",\"parentKey\":\"/library/metadata/845698\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"grandparentTitle\":\"Alan Carr's Great Big Bucket List\",\"parentTitle\":\"Season 1\",\"summary\":\"\",\"index\":2,\"parentIndex\":1,\"viewOffset\":225137,\"lastViewedAt\":1795750844,\"year\":2026,\"thumb\":\"/library/metadata/845700/thumb/1795872451\",\"art\":\"/library/metadata/845697/art/1795914602\",\"parentThumb\":\"/library/metadata/845698/thumb/1795872451\",\"grandparentThumb\":\"/library/metadata/845697/thumb/1795914602\",\"grandparentArt\":\"/library/metadata/845697/art/1795914602\",\"duration\":1977216,\"originallyAvailableAt\":\"2026-11-27\",\"addedAt\":1795740633,\"updatedAt\":1795872451,\"chapterSource\":\"media\",\"Media\":[{\"id\":1187944,\"duration\":1977216,\"bitrate\":9752,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"PAL\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1192711,\"key\":\"/library/parts/1192711/1795744373/file.mkv\",\"duration\":1977216,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/Alan Carr's Great Big Bucket List (2026)/Season 01/Alan Carr's Great Big Bucket List - S01E02 - Episode 2 - WEBDL-1080p - h264 EAC3 - playWEB.mkv\",\"size\":2410203560,\"container\":\"mkv\",\"indexes\":\"sd\",\"videoProfile\":\"high\",\"Stream\":[{\"id\":4879000,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":9112,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"bitDepth\":8,\"chromaLocation\":\"left\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":1088,\"codedWidth\":1920,\"colorPrimaries\":\"bt709\",\"colorRange\":\"tv\",\"colorSpace\":\"bt709\",\"colorTrc\":\"bt709\",\"frameRate\":25.0,\"hasScalingMatrix\":false,\"height\":1080,\"level\":40,\"profile\":\"high\",\"refFrames\":4,\"scanType\":\"progressive\",\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":4879001,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"default\":true,\"codec\":\"eac3\",\"index\":1,\"channels\":6,\"bitrate\":640,\"language\":\"English (UK)\",\"languageTag\":\"en-GB\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"5.1(side)\",\"samplingRate\":48000,\"displayTitle\":\"English (UK) (EAC3 5.1)\",\"extendedDisplayTitle\":\"English (UK) (EAC3 5.1)\"},{\"id\":4879002,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":2,\"bitrate\":0,\"language\":\"English (UK)\",\"languageTag\":\"en-GB\",\"languageCode\":\"eng\",\"original\":true,\"displayTitle\":\"English (UK)\",\"extendedDisplayTitle\":\"English (UK) (SRT)\"},{\"id\":4879003,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":3,\"bitrate\":0,\"language\":\"English (UK)\",\"languageTag\":\"en-GB\",\"languageCode\":\"eng\",\"hearingImpaired\":true,\"original\":true,\"title\":\"SDH\",\"displayTitle\":\"English (UK) SDH\",\"extendedDisplayTitle\":\"SDH (English (UK) SRT)\"},{\"id\":4879004,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":4,\"bitrate\":0,\"language\":\"French\",\"languageTag\":\"fr-FR\",\"languageCode\":\"fra\",\"dub\":true,\"displayTitle\":\"French\",\"extendedDisplayTitle\":\"French (SRT)\"}]}]}],\"Image\":[{\"alt\":\"Episode 2\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/845697/thumb/1795914602\"},{\"alt\":\"Episode 2\",\"type\":\"snapshot\",\"url\":\"/library/metadata/845700/thumb/1795872451\"},{\"alt\":\"Episode 2\",\"type\":\"background\",\"url\":\"/library/metadata/845697/art/1795914602\"},{\"alt\":\"Episode 2\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/845697/clearLogo/1795914602\"},{\"alt\":\"Episode 2\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/845697/squareArt/1795914602\"}],\"UltraBlurColors\":{\"topLeft\":\"041c31\",\"topRight\":\"14425d\",\"bottomRight\":\"9b3b1a\",\"bottomLeft\":\"0c3442\"},\"Guid\":[{\"id\":\"tmdb://8180445\"}],\"Role\":[{\"id\":11045,\"filter\":\"actor=11045\",\"tag\":\"Alan Carr\",\"tagKey\":\"5d7768475af944001f1fdc5b\",\"role\":\"Self - Host\",\"thumb\":\"https://metadata-static.plex.tv/7/people/733fdf7d1c4401c71c749ad1844bb709.jpg\"}],\"Field\":[{\"locked\":true,\"name\":\"title\"},{\"locked\":true,\"name\":\"originallyAvailableAt\"}]},{\"ratingKey\":\"845258\",\"key\":\"/library/metadata/845258\",\"skipParent\":true,\"parentRatingKey\":\"845256\",\"grandparentRatingKey\":\"845255\",\"guid\":\"plex://episode/6aaffb1127c8fbfafa41ea88\",\"parentGuid\":\"plex://season/6aa150053d2cbda6447bc5a9\",\"grandparentGuid\":\"plex://show/6aa150053d2cbda6447bc5a5\",\"grandparentSlug\":\"geordie-coppers-1\",\"type\":\"episode\",\"title\":\"Episode 3\",\"grandparentKey\":\"/library/metadata/845255\",\"parentKey\":\"/library/metadata/845256\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"grandparentTitle\":\"Geordie Coppers\",\"parentTitle\":\"Series 1\",\"contentRating\":\"gb/18\",\"summary\":\"The chase is on to catch a known offender seen brawling on CCTV. PC Sherrie deals with a drunk abusive male. And Ranger John shows a caring side with a member of the street community.\",\"index\":3,\"parentIndex\":1,\"viewOffset\":781374,\"lastViewedAt\":1795661509,\"year\":2026,\"thumb\":\"/library/metadata/845258/thumb/1795471248\",\"art\":\"/library/metadata/845255/art/1795561058\",\"parentThumb\":\"/library/metadata/845256/thumb/1795471248\",\"grandparentThumb\":\"/library/metadata/845255/thumb/1795561058\",\"grandparentArt\":\"/library/metadata/845255/art/1795561058\",\"duration\":2792042,\"originallyAvailableAt\":\"2026-09-28\",\"addedAt\":1795384327,\"updatedAt\":1795471248,\"chapterSource\":\"media\",\"Media\":[{\"id\":1187011,\"duration\":2792042,\"bitrate\":5110,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":2,\"audioCodec\":\"aac\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"PAL\",\"audioProfile\":\"lc\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1191778,\"key\":\"/library/parts/1191778/1789985256/file.mkv\",\"duration\":2792042,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/Geordie Coppers (2026)/Season 01/Geordie Coppers - S01E03 - Episode 3 - WEBDL-1080p - h264 AAC - Kitsune.mkv\",\"size\":1783429127,\"audioProfile\":\"lc\",\"container\":\"mkv\",\"indexes\":\"sd\",\"videoProfile\":\"high\",\"Stream\":[{\"id\":4873632,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":5110,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"bitDepth\":8,\"chromaLocation\":\"left\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":1088,\"codedWidth\":1920,\"colorPrimaries\":\"bt709\",\"colorRange\":\"tv\",\"colorSpace\":\"bt709\",\"colorTrc\":\"bt709\",\"frameRate\":25.0,\"hasScalingMatrix\":false,\"height\":1080,\"level\":41,\"profile\":\"high\",\"refFrames\":4,\"scanType\":\"progressive\",\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":4873633,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"default\":true,\"codec\":\"aac\",\"index\":1,\"channels\":2,\"bitrate\":128,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"stereo\",\"profile\":\"lc\",\"samplingRate\":48000,\"displayTitle\":\"English (AAC Stereo)\",\"extendedDisplayTitle\":\"English (AAC Stereo)\"},{\"id\":4873634,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":2,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"English (SRT)\"},{\"id\":4873635,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":3,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"title\":\"SDH\",\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"SDH (English SRT)\"}]}]}],\"Image\":[{\"alt\":\"Episode 3\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/845255/thumb/1795561058\"},{\"alt\":\"Episode 3\",\"type\":\"snapshot\",\"url\":\"/library/metadata/845258/thumb/1795471248\"},{\"alt\":\"Episode 3\",\"type\":\"background\",\"url\":\"/library/metadata/845255/art/1795561058\"},{\"alt\":\"Episode 3\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/845255/clearLogo/1795561058\"}],\"UltraBlurColors\":{\"topLeft\":\"392c10\",\"topRight\":\"4f2f16\",\"bottomRight\":\"0a020f\",\"bottomLeft\":\"64610d\"},\"Guid\":[{\"id\":\"tmdb://7832669\"},{\"id\":\"tvdb://11987178\"}],\"Role\":[{\"id\":2197915,\"filter\":\"actor=2197915\",\"tag\":\"PC Adam\",\"tagKey\":\"6aaa851efa9df2a8f94b1679\",\"role\":\"\"},{\"id\":2197916,\"filter\":\"actor=2197916\",\"tag\":\"Street Ranger Callum\",\"tagKey\":\"6aaa852103daa7af0094a466\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/0/people/02fafd5c4b247a263a89186a758657e0.jpg\"},{\"id\":2197917,\"filter\":\"actor=2197917\",\"tag\":\"Street Ranger John\",\"tagKey\":\"6aaa8521351ac33c75f686ba\",\"role\":\"\"},{\"id\":2197918,\"filter\":\"actor=2197918\",\"tag\":\"Street Ranger Jamie\",\"tagKey\":\"6aaa851f60e1ed33481de0bf\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/8/people/848f2190c5801d53f5b3749d009516fb.jpg\"},{\"id\":2197919,\"filter\":\"actor=2197919\",\"tag\":\"PC Amy\",\"tagKey\":\"6aaa85221c21cb0a66d9de80\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/9/people/9a3ec7191d13347a42afc541afe43d38.jpg\"},{\"id\":2197920,\"filter\":\"actor=2197920\",\"tag\":\"Police Sergeant Graham\",\"tagKey\":\"6aaa85206700993d7c41b2e5\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/1/people/159ac5e961a538655ee47def24284992.jpg\"},{\"id\":2197921,\"filter\":\"actor=2197921\",\"tag\":\"PC Siobhan\",\"tagKey\":\"6aaa851fd8c26d00117df085\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/9/people/99a9e5d5d4013851755fad7c0eb0bc87.jpg\"}],\"Field\":[{\"locked\":true,\"name\":\"title\"},{\"locked\":true,\"name\":\"summary\"}]},{\"ratingKey\":\"844806\",\"key\":\"/library/metadata/844806\",\"skipParent\":true,\"parentRatingKey\":\"844801\",\"grandparentRatingKey\":\"844800\",\"guid\":\"plex://episode/6ae2592fae419b2fe474fe65\",\"parentGuid\":\"plex://season/6ae2592eae419b2fe474fe53\",\"grandparentGuid\":\"plex://show/6ae00d45593068b5fe10dabc\",\"grandparentSlug\":\"he-said-she-said-till-death-do-us-part-1\",\"type\":\"episode\",\"title\":\"Episode #1.2\",\"grandparentKey\":\"/library/metadata/844800\",\"parentKey\":\"/library/metadata/844801\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"grandparentTitle\":\"He Said, She Said: Till Death Do Us Part\",\"parentTitle\":\"Miniseries\",\"contentRating\":\"TV-MA\",\"summary\":\"A bitter custody war escalates as fighting and claims of manipulation tear the family apart.\",\"index\":2,\"parentIndex\":1,\"year\":2026,\"thumb\":\"/library/metadata/844806/thumb/1795385218\",\"art\":\"/library/metadata/844800/art/1795653731\",\"parentThumb\":\"/library/metadata/844801/thumb/1795385218\",\"grandparentThumb\":\"/library/metadata/844800/thumb/1795653731\",\"grandparentArt\":\"/library/metadata/844800/art/1795653731\",\"duration\":2941696,\"originallyAvailableAt\":\"2026-11-17\",\"addedAt\":1794910677,\"updatedAt\":1795385218,\"chapterSource\":\"media\",\"loudnessAnalysisVersion\":\"0.02\",\"Media\":[{\"id\":1186327,\"duration\":2941696,\"bitrate\":6868,\"width\":1920,\"height\":960,\"aspectRatio\":1.85,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1191094,\"key\":\"/library/parts/1191094/1794910191/file.mkv\",\"duration\":2941696,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/He Said, She Said - Till Death Do Us Part (2026)/Season 01/He Said, She Said - Till Death Do Us Part - S01E02 - Episode #1.2 - WEBDL-1080p - h264 EAC3 - RAWR.mkv\",\"size\":2525503241,\"container\":\"mkv\",\"videoProfile\":\"high\",\"Stream\":[{\"id\":4868647,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":6228,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"bitDepth\":8,\"chromaLocation\":\"left\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":960,\"codedWidth\":1920,\"colorPrimaries\":\"bt709\",\"colorRange\":\"tv\",\"colorSpace\":\"bt709\",\"colorTrc\":\"bt709\",\"frameRate\":23.976,\"hasScalingMatrix\":false,\"height\":960,\"level\":40,\"original\":true,\"profile\":\"high\",\"refFrames\":4,\"scanType\":\"progressive\",\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":4868648,\"streamType\":2,\"canNormalizeLoudness\":true,\"selected\":true,\"default\":true,\"codec\":\"eac3\",\"index\":1,\"channels\":6,\"bitrate\":640,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"5.1(side)\",\"gainOffset\":\"0.28\",\"loudness\":\"-28.39\",\"loudnessAnalysisVersion\":\"0.02\",\"lra\":\"6.20\",\"original\":true,\"peak\":\"-6.01\",\"samplingRate\":48000,\"threshold\":\"-39.26\",\"title\":\"Original | English (United States)\",\"displayTitle\":\"English (EAC3 5.1)\",\"extendedDisplayTitle\":\"Original | English (United States) (EAC3 5.1)\"},{\"id\":4868649,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":2,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"original\":true,\"title\":\"Original | English (United States)\",\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"Original | English (United States) (SRT)\"},{\"id\":4868650,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":3,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"hearingImpaired\":true,\"original\":true,\"title\":\"Original | English (United States) | (SDH)\",\"displayTitle\":\"English SDH\",\"extendedDisplayTitle\":\"Original | English (United States) | (SDH) (SRT)\"}]}]}],\"Image\":[{\"alt\":\"Episode #1.2\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/844800/thumb/1795653731\"},{\"alt\":\"Episode #1.2\",\"type\":\"snapshot\",\"url\":\"/library/metadata/844806/thumb/1795385218\"},{\"alt\":\"Episode #1.2\",\"type\":\"background\",\"url\":\"/library/metadata/844800/art/1795653731\"},{\"alt\":\"Episode #1.2\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/844800/clearLogo/1795653731\"},{\"alt\":\"Episode #1.2\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/844800/squareArt/1795653731\"}],\"UltraBlurColors\":{\"topLeft\":\"14030c\",\"topRight\":\"251106\",\"bottomRight\":\"110303\",\"bottomLeft\":\"0c020e\"},\"Guid\":[{\"id\":\"tmdb://7987583\"}],\"Director\":[{\"id\":21328,\"filter\":\"director=21328\",\"tag\":\"Heidi Ewing\",\"tagKey\":\"5d77682a880197001ec9165e\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c383bd8c5b24b6cd8ed7d2cc99510f71.jpg\"},{\"id\":21329,\"filter\":\"director=21329\",\"tag\":\"Rachel Grady\",\"tagKey\":\"5d77682a880197001ec9165f\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5ef9b3ada2f278e32eb6a52479c9ded4.jpg\"}],\"Field\":[{\"locked\":true,\"name\":\"title\"},{\"locked\":true,\"name\":\"summary\"},{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"label\"}]},{\"ratingKey\":\"845943\",\"key\":\"/library/metadata/845943\",\"skipParent\":true,\"parentRatingKey\":\"811507\",\"grandparentRatingKey\":\"811506\",\"guid\":\"local://845943\",\"parentGuid\":\"local://811507\",\"grandparentGuid\":\"plex://show/6a3a4dde80970b8208db61f9\",\"grandparentSlug\":\"it-happened-to-me\",\"type\":\"episode\",\"title\":\"My Body Attacked My Mind\",\"grandparentKey\":\"/library/metadata/811506\",\"parentKey\":\"/library/metadata/811507\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"grandparentTitle\":\"It Happened to Me\",\"parentTitle\":\"Season 1\",\"summary\":\"Sabrina Bahsoon shot to fame for her viral tube videos but in March 2026 her life turned upside down overnight.\",\"index\":11,\"parentIndex\":1,\"year\":2026,\"thumb\":\"/library/metadata/845943/thumb/1796020436\",\"art\":\"/library/metadata/811506/art/1794057293\",\"parentThumb\":\"/library/metadata/811507/thumb/1794189081\",\"grandparentThumb\":\"/library/metadata/811506/thumb/1794057293\",\"grandparentArt\":\"/library/metadata/811506/art/1794057293\",\"duration\":563040,\"originallyAvailableAt\":\"2026-11-24\",\"addedAt\":1796020324,\"updatedAt\":1796020436,\"Media\":[{\"id\":1188316,\"duration\":563040,\"bitrate\":2940,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":2,\"audioCodec\":\"aac\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mp4\",\"optimizedForStreaming\":1,\"audioProfile\":\"lc\",\"has64bitOffsets\":false,\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1193083,\"key\":\"/library/parts/1193083/1796020225/file.mp4\",\"duration\":563040,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/It Happened to Me (2026)/Season 01/It Happened to Me - S01E11 - My Body Attacked My Mind - WEBDL-1080p - h264 AAC - iParr.mp4\",\"size\":207641638,\"audioProfile\":\"lc\",\"container\":\"mp4\",\"has64bitOffsets\":false,\"indexes\":\"sd\",\"optimizedForStreaming\":true,\"videoProfile\":\"high\",\"Stream\":[{\"id\":4880800,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":2812,\"bitDepth\":8,\"chromaLocation\":\"left\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":1088,\"codedWidth\":1920,\"colorPrimaries\":\"bt709\",\"colorRange\":\"tv\",\"colorSpace\":\"bt709\",\"colorTrc\":\"bt709\",\"frameRate\":50.0,\"hasScalingMatrix\":false,\"height\":1080,\"level\":42,\"profile\":\"high\",\"refFrames\":4,\"scanType\":\"progressive\",\"streamIdentifier\":\"1\",\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":4880801,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"default\":true,\"codec\":\"aac\",\"index\":1,\"channels\":2,\"bitrate\":128,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"stereo\",\"profile\":\"lc\",\"samplingRate\":48000,\"streamIdentifier\":\"2\",\"displayTitle\":\"English (AAC Stereo)\",\"extendedDisplayTitle\":\"English (AAC Stereo)\"}]}]}],\"Image\":[{\"alt\":\"My Body Attacked My Mind\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/811506/thumb/1794057293\"},{\"alt\":\"My Body Attacked My Mind\",\"type\":\"snapshot\",\"url\":\"/library/metadata/845943/thumb/1796020436\"},{\"alt\":\"My Body Attacked My Mind\",\"type\":\"background\",\"url\":\"/library/metadata/811506/art/1794057293\"}],\"UltraBlurColors\":{\"topLeft\":\"472214\",\"topRight\":\"5d5d5d\",\"bottomRight\":\"255b63\",\"bottomLeft\":\"1d4d51\"},\"Field\":[{\"locked\":true,\"name\":\"title\"},{\"locked\":true,\"name\":\"summary\"},{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"originallyAvailableAt\"}]}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/845720,223019,844762,845697,845698,845255,845256,844800,844801,811506,811507?includeGuids=0&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":11,\"allowSync\":true,\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":3,\"librarySectionTitle\":\"Movies - Misc\",\"librarySectionUUID\":\"b16f7abd-d27e-4d66-a37d-f17dcaa3fa58\",\"Metadata\":[{\"ratingKey\":\"845720\",\"key\":\"/library/metadata/845720\",\"guid\":\"plex://movie/6ae5b0b79970ed7158de1df7\",\"slug\":\"tyson-fury-2026\",\"editionTitle\":\"TV-MA • 1080P\",\"studio\":\"Optomen Television\",\"type\":\"movie\",\"title\":\"Tyson Fury\",\"librarySectionTitle\":\"Movies - Misc\",\"librarySectionID\":3,\"librarySectionKey\":\"/library/sections/3\",\"contentRating\":\"TV-MA\",\"summary\":\"Go behind the scenes with Tyson, Paris, and John Fury for an intimate look at the boxer's journey—his climb to the top, his struggles, and his path back. A raw, personal portrait of the Gypsy King like you've never seen.\",\"viewOffset\":2069386,\"lastViewedAt\":1796241489,\"year\":2026,\"thumb\":\"/library/metadata/845720/thumb/1795817984\",\"art\":\"/library/metadata/845720/art/1795817984\",\"duration\":6204800,\"originallyAvailableAt\":\"2026-11-27\",\"addedAt\":1795770213,\"updatedAt\":1795817984,\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/845721\",\"Media\":[{\"id\":1187965,\"duration\":6204800,\"bitrate\":5743,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"PAL\",\"audioProfile\":\"dolby digital plus + dolby atmos\",\"videoProfile\":\"main\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1192732,\"key\":\"/library/parts/1192732/1795770051/file.mkv\",\"duration\":6204800,\"file\":\"/var/lib/plexmediaserver/Library/secret/Documentaries/Tyson Fury (2026)/Tyson Fury (2026) - WEBDL-1080p - x264 EAC3 Atmos - C76.mkv\",\"size\":4457896457,\"audioProfile\":\"dolby digital plus + dolby atmos\",\"container\":\"mkv\",\"indexes\":\"sd\",\"videoProfile\":\"main\",\"Stream\":[{\"id\":4879142,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":4971,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"bitDepth\":8,\"chromaLocation\":\"left\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":1088,\"codedWidth\":1920,\"frameRate\":25.0,\"hasScalingMatrix\":false,\"height\":1080,\"level\":40,\"profile\":\"main\",\"refFrames\":3,\"scanType\":\"progressive\",\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":4879143,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"default\":true,\"codec\":\"eac3\",\"index\":1,\"channels\":6,\"bitrate\":768,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"5.1(side)\",\"profile\":\"dolby digital plus + dolby atmos\",\"samplingRate\":48000,\"displayTitle\":\"English (EAC3 5.1 + Atmos)\",\"extendedDisplayTitle\":\"English (EAC3 5.1 + Atmos)\"},{\"id\":4879144,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":2,\"bitrate\":0,\"language\":\"Portuguese\",\"languageTag\":\"pt-BR\",\"languageCode\":\"por\",\"title\":\"Brazilian\",\"displayTitle\":\"Portuguese\",\"extendedDisplayTitle\":\"Brazilian (Portuguese SRT)\"},{\"id\":4879145,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":3,\"bitrate\":0,\"language\":\"Arabic\",\"languageTag\":\"ar\",\"languageCode\":\"ara\",\"displayTitle\":\"Arabic\",\"extendedDisplayTitle\":\"Arabic (SRT)\"},{\"id\":4879146,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":4,\"bitrate\":0,\"language\":\"Czech\",\"languageTag\":\"cs\",\"languageCode\":\"ces\",\"displayTitle\":\"Czech\",\"extendedDisplayTitle\":\"Czech (SRT)\"},{\"id\":4879147,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":5,\"bitrate\":0,\"language\":\"Danish\",\"languageTag\":\"da\",\"languageCode\":\"dan\",\"displayTitle\":\"Danish\",\"extendedDisplayTitle\":\"Danish (SRT)\"},{\"id\":4879148,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":6,\"bitrate\":0,\"language\":\"German\",\"languageTag\":\"de\",\"languageCode\":\"deu\",\"displayTitle\":\"German\",\"extendedDisplayTitle\":\"German (SRT)\"},{\"id\":4879149,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":7,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"title\":\"CC\",\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"CC (English SRT)\"},{\"id\":4879150,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":8,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"title\":\"SDH\",\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"SDH (English SRT)\"},{\"id\":4879151,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":9,\"bitrate\":0,\"language\":\"Spanish\",\"languageTag\":\"es\",\"languageCode\":\"spa\",\"title\":\"Latin American\",\"displayTitle\":\"Spanish\",\"extendedDisplayTitle\":\"Latin American (Spanish SRT)\"},{\"id\":4879152,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":10,\"bitrate\":0,\"language\":\"Spanish\",\"languageTag\":\"es\",\"languageCode\":\"spa\",\"title\":\"European\",\"displayTitle\":\"Spanish\",\"extendedDisplayTitle\":\"European (Spanish SRT)\"},{\"id\":4879153,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":11,\"bitrate\":0,\"language\":\"Finnish\",\"languageTag\":\"fi\",\"languageCode\":\"fin\",\"displayTitle\":\"Finnish\",\"extendedDisplayTitle\":\"Finnish (SRT)\"},{\"id\":4879154,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":12,\"bitrate\":0,\"language\":\"Filipino\",\"languageTag\":\"fil\",\"languageCode\":\"fil\",\"displayTitle\":\"Filipino\",\"extendedDisplayTitle\":\"Filipino (SRT)\"},{\"id\":4879155,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":13,\"bitrate\":0,\"language\":\"French\",\"languageTag\":\"fr\",\"languageCode\":\"fra\",\"displayTitle\":\"French\",\"extendedDisplayTitle\":\"French (SRT)\"},{\"id\":4879156,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":14,\"bitrate\":0,\"language\":\"Hebrew\",\"languageTag\":\"he\",\"languageCode\":\"heb\",\"displayTitle\":\"Hebrew\",\"extendedDisplayTitle\":\"Hebrew (SRT)\"},{\"id\":4879157,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":15,\"bitrate\":0,\"language\":\"Croatian\",\"languageTag\":\"hr\",\"languageCode\":\"hrv\",\"displayTitle\":\"Croatian\",\"extendedDisplayTitle\":\"Croatian (SRT)\"},{\"id\":4879158,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":16,\"bitrate\":0,\"language\":\"Hungarian\",\"languageTag\":\"hu\",\"languageCode\":\"hun\",\"displayTitle\":\"Hungarian\",\"extendedDisplayTitle\":\"Hungarian (SRT)\"},{\"id\":4879159,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":17,\"bitrate\":0,\"language\":\"Indonesian\",\"languageTag\":\"id\",\"languageCode\":\"ind\",\"displayTitle\":\"Indonesian\",\"extendedDisplayTitle\":\"Indonesian (SRT)\"},{\"id\":4879160,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":18,\"bitrate\":0,\"language\":\"Italian\",\"languageTag\":\"it\",\"languageCode\":\"ita\",\"displayTitle\":\"Italian\",\"extendedDisplayTitle\":\"Italian (SRT)\"},{\"id\":4879161,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":19,\"bitrate\":0,\"language\":\"Japanese\",\"languageTag\":\"ja\",\"languageCode\":\"jpn\",\"displayTitle\":\"Japanese\",\"extendedDisplayTitle\":\"Japanese (SRT)\"},{\"id\":4879162,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":20,\"bitrate\":0,\"language\":\"Korean\",\"languageTag\":\"ko\",\"languageCode\":\"kor\",\"displayTitle\":\"Korean\",\"extendedDisplayTitle\":\"Korean (SRT)\"},{\"id\":4879163,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":21,\"bitrate\":0,\"language\":\"Malay\",\"languageTag\":\"ms\",\"languageCode\":\"msa\",\"displayTitle\":\"Malay\",\"extendedDisplayTitle\":\"Malay (SRT)\"},{\"id\":4879164,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":22,\"bitrate\":0,\"language\":\"Norwegian\",\"languageTag\":\"no\",\"languageCode\":\"nor\",\"displayTitle\":\"Norwegian\",\"extendedDisplayTitle\":\"Norwegian (SRT)\"},{\"id\":4879165,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":23,\"bitrate\":0,\"language\":\"Dutch\",\"languageTag\":\"nl\",\"languageCode\":\"nld\",\"displayTitle\":\"Dutch\",\"extendedDisplayTitle\":\"Dutch (SRT)\"},{\"id\":4879166,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":24,\"bitrate\":0,\"language\":\"Polish\",\"languageTag\":\"pl\",\"languageCode\":\"pol\",\"displayTitle\":\"Polish\",\"extendedDisplayTitle\":\"Polish (SRT)\"},{\"id\":4879167,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":25,\"bitrate\":0,\"language\":\"Portuguese\",\"languageTag\":\"pt\",\"languageCode\":\"por\",\"title\":\"European\",\"displayTitle\":\"Portuguese\",\"extendedDisplayTitle\":\"European (Portuguese SRT)\"},{\"id\":4879168,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":26,\"bitrate\":0,\"language\":\"Romanian\",\"languageTag\":\"ro\",\"languageCode\":\"ron\",\"displayTitle\":\"Romanian\",\"extendedDisplayTitle\":\"Romanian (SRT)\"},{\"id\":4879169,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":27,\"bitrate\":0,\"language\":\"Russian\",\"languageTag\":\"ru\",\"languageCode\":\"rus\",\"displayTitle\":\"Russian\",\"extendedDisplayTitle\":\"Russian (SRT)\"},{\"id\":4879170,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":28,\"bitrate\":0,\"language\":\"Swedish\",\"languageTag\":\"sv\",\"languageCode\":\"swe\",\"displayTitle\":\"Swedish\",\"extendedDisplayTitle\":\"Swedish (SRT)\"},{\"id\":4879171,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":29,\"bitrate\":0,\"language\":\"Thai\",\"languageTag\":\"th\",\"languageCode\":\"tha\",\"displayTitle\":\"Thai\",\"extendedDisplayTitle\":\"Thai (SRT)\"},{\"id\":4879172,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":30,\"bitrate\":0,\"language\":\"Turkish\",\"languageTag\":\"tr\",\"languageCode\":\"tur\",\"displayTitle\":\"Turkish\",\"extendedDisplayTitle\":\"Turkish (SRT)\"},{\"id\":4879173,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":31,\"bitrate\":0,\"language\":\"Ukrainian\",\"languageTag\":\"uk\",\"languageCode\":\"ukr\",\"displayTitle\":\"Ukrainian\",\"extendedDisplayTitle\":\"Ukrainian (SRT)\"},{\"id\":4879174,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":32,\"bitrate\":0,\"language\":\"Vietnamese\",\"languageTag\":\"vi\",\"languageCode\":\"vie\",\"displayTitle\":\"Vietnamese\",\"extendedDisplayTitle\":\"Vietnamese (SRT)\"},{\"id\":4879175,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":33,\"bitrate\":0,\"language\":\"Chinese\",\"languageTag\":\"zh\",\"languageCode\":\"zho\",\"title\":\"Simplified\",\"displayTitle\":\"Chinese\",\"extendedDisplayTitle\":\"Simplified (Chinese SRT)\"},{\"id\":4879176,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":34,\"bitrate\":0,\"language\":\"Chinese\",\"languageTag\":\"zh\",\"languageCode\":\"zho\",\"title\":\"Traditional\",\"displayTitle\":\"Chinese\",\"extendedDisplayTitle\":\"Traditional (Chinese SRT)\"}]}]}],\"Image\":[{\"alt\":\"Tyson Fury\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/845720/thumb/1795817984\"},{\"alt\":\"Tyson Fury\",\"type\":\"background\",\"url\":\"/library/metadata/845720/art/1795817984\"}],\"UltraBlurColors\":{\"topLeft\":\"482114\",\"topRight\":\"4f2717\",\"bottomRight\":\"632e21\",\"bottomLeft\":\"482114\"},\"Genre\":[{\"id\":62,\"filter\":\"genre=62\",\"tag\":\"Documentary\"},{\"id\":1085,\"filter\":\"genre=1085\",\"tag\":\"Biography\"},{\"id\":4258,\"filter\":\"genre=4258\",\"tag\":\"Sport\"},{\"id\":1591,\"filter\":\"genre=1591\",\"tag\":\"Drama\"}],\"Country\":[{\"id\":81,\"filter\":\"country=81\",\"tag\":\"United Kingdom\"}],\"Guid\":[{\"id\":\"imdb://tt50307351\"},{\"id\":\"tmdb://1811599\"}],\"Director\":[{\"id\":2203030,\"filter\":\"director=2203030\",\"tag\":\"Lucy Wilcox\",\"tagKey\":\"5e624d05a58f330036e003e2\"}],\"Role\":[{\"id\":2103412,\"filter\":\"actor=2103412\",\"tag\":\"Tyson Fury\",\"tagKey\":\"6a0bfa20061ef1ee78c34e56\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/564c7ad4c48c15466241fff5c7c53680.jpg\"},{\"id\":1193166,\"filter\":\"actor=1193166\",\"tag\":\"Paris Fury\",\"tagKey\":\"64cb975c27228cefe93ea995\",\"role\":\"Self\"},{\"id\":2203031,\"filter\":\"actor=2203031\",\"tag\":\"John Fury\",\"tagKey\":\"6a0c6a4f0920c26c517a811a\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/4211601e162f0d29c4673c981fa055bb.jpg\"}],\"Producer\":[{\"id\":2203032,\"filter\":\"producer=2203032\",\"tag\":\"George Waldrum\",\"tagKey\":\"5e1635c310faa500400dc6d6\"}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"editionTitle\"}]},{\"ratingKey\":\"223019\",\"key\":\"/library/metadata/223019/children\",\"guid\":\"plex://show/5d9c08157b5c2e001e653b98\",\"slug\":\"im-a-celebrity-get-me-out-of-here\",\"studio\":\"Granada Productions\",\"type\":\"show\",\"title\":\"I'm a Celebrity...Get Me Out of Here!\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"contentRating\":\"gb/15\",\"summary\":\"Twelve celebrities are abandoned in the Australian jungle. In order to earn food, they must perform Bushtucker Trials which challenge them physically and mentally.\",\"index\":1,\"audienceRating\":6.1,\"viewCount\":138,\"skipCount\":1,\"lastViewedAt\":1796173266,\"year\":2002,\"thumb\":\"/library/metadata/223019/thumb/1795564330\",\"art\":\"/library/metadata/223019/art/1795564330\",\"theme\":\"/library/metadata/223019/theme/1795564330\",\"duration\":3600000,\"originallyAvailableAt\":\"2002-08-25\",\"leafCount\":447,\"viewedLeafCount\":256,\"childCount\":23,\"seasonCount\":22,\"addedAt\":1668062647,\"updatedAt\":1795564330,\"audienceRatingImage\":\"themoviedb://image.rating\",\"showOrdering\":\"aired\",\"Image\":[{\"alt\":\"I'm a Celebrity...Get Me Out of Here!\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/223019/thumb/1795564330\"},{\"alt\":\"I'm a Celebrity...Get Me Out of Here!\",\"type\":\"background\",\"url\":\"/library/metadata/223019/art/1795564330\"},{\"alt\":\"I'm a Celebrity...Get Me Out of Here!\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/223019/clearLogo/1795564330\"},{\"alt\":\"I'm a Celebrity...Get Me Out of Here!\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/223019/squareArt/1795564330\"}],\"UltraBlurColors\":{\"topLeft\":\"101f0b\",\"topRight\":\"395a1c\",\"bottomRight\":\"426727\",\"bottomLeft\":\"233f10\"},\"Genre\":[{\"id\":16287,\"filter\":\"genre=16287\",\"tag\":\"Reality\"},{\"id\":6,\"filter\":\"genre=6\",\"tag\":\"Comedy\"},{\"id\":1422,\"filter\":\"genre=1422\",\"tag\":\"Adventure\"},{\"id\":21434,\"filter\":\"genre=21434\",\"tag\":\"Game Show\"}],\"Country\":[{\"id\":81,\"filter\":\"country=81\",\"tag\":\"United Kingdom\"}],\"Guid\":[{\"id\":\"imdb://tt0338616\"},{\"id\":\"tmdb://30901\"},{\"id\":\"tvdb://71067\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":5.9,\"type\":\"audience\"},{\"image\":\"themoviedb://image.rating\",\"value\":6.1,\"type\":\"audience\"}],\"Role\":[{\"id\":170204,\"filter\":\"actor=170204\",\"tag\":\"Declan Donnelly\",\"tagKey\":\"5d776826961905001eb91135\",\"role\":\"Self - Host\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776826961905001eb91135.jpg\"},{\"id\":170203,\"filter\":\"actor=170203\",\"tag\":\"Anthony McPartlin\",\"tagKey\":\"5d776826961905001eb9113b\",\"role\":\"Self - Host\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a2a0ad8300b9f1fd7acf5f3db017bfb8.jpg\"},{\"id\":898193,\"filter\":\"actor=898193\",\"tag\":\"Danny Jones\",\"tagKey\":\"5f40219d52f200004150ce20\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5c97b7b81c7c47d2b9624a158306a553.jpg\"},{\"id\":344222,\"filter\":\"actor=344222\",\"tag\":\"Holly Willoughby\",\"tagKey\":\"5d77696f23d5a3001f4f7c5a\",\"role\":\"Self - Host\",\"thumb\":\"https://metadata-static.plex.tv/a/people/aa7b71527c6215dfd9651cba39371e6e.jpg\"},{\"id\":1317057,\"filter\":\"actor=1317057\",\"tag\":\"Georgia Toffolo\",\"tagKey\":\"5e16256dcd0850003b752b76\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/43e1223aacea2db6895482391d17e10a.jpg\"},{\"id\":244555,\"filter\":\"actor=244555\",\"tag\":\"Jamie Lomas\",\"tagKey\":\"5d7768293c3c2a001fbcba48\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8f372fb3b1ca9aa5309faac99302a185.jpg\"},{\"id\":1295422,\"filter\":\"actor=1295422\",\"tag\":\"Jill Scott\",\"tagKey\":\"5f40446bc63b480040e203dd\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a9c773bf79d3a4baa164ab106f31aaad.jpg\"},{\"id\":702740,\"filter\":\"actor=702740\",\"tag\":\"Owen Warner\",\"tagKey\":\"5f072036af5e0b0042e033a4\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3d48a25ddfbce57dfa0313c854ca7c3d.jpg\"},{\"id\":357180,\"filter\":\"actor=357180\",\"tag\":\"Janice Dickinson\",\"tagKey\":\"5d7768426f4521001ea9e8e8\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/9/people/91e9c85b93b947c37c6df8f4d57625fc.jpg\"},{\"id\":702723,\"filter\":\"actor=702723\",\"tag\":\"Jason \\\"J\\\" Brown\",\"tagKey\":\"60b7ac4c545263002c95344e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/1c145c383844dddcd74c1601fa204973.jpg\"},{\"id\":427488,\"filter\":\"actor=427488\",\"tag\":\"Jacqueline Jossa\",\"tagKey\":\"5e163566ef1040003f24b86e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/02dbae20eec26573d80c26d28ed4cc17.jpg\"},{\"id\":2070219,\"filter\":\"actor=2070219\",\"tag\":\"Roman Kemp\",\"tagKey\":\"6a0bf156f61e850fccc3317d\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/09e9c376684ed3f8476983890153ff12.jpg\"},{\"id\":24067,\"filter\":\"actor=24067\",\"tag\":\"Nigel Farage\",\"tagKey\":\"5d776b897a53e9001e728ac1\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/75357945ad29e4f673d40ab0acd58055.jpg\"},{\"id\":1474137,\"filter\":\"actor=1474137\",\"tag\":\"Sam Thompson\",\"tagKey\":\"62fb7d06c1e63b9c4c89bea5\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/e77940b871a8d38d04c64e35ed4ca211.jpg\"},{\"id\":40568,\"filter\":\"actor=40568\",\"tag\":\"John Barrowman\",\"tagKey\":\"5d776841999c64001ec31ad6\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776841999c64001ec31ad6.jpg\"},{\"id\":112224,\"filter\":\"actor=112224\",\"tag\":\"Emily Atack\",\"tagKey\":\"5d7768a0d11dd30020228c21\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2efef645f234339a45d5243e784f0da3.jpg\"},{\"id\":1925284,\"filter\":\"actor=1925284\",\"tag\":\"Harry Redknapp\",\"tagKey\":\"69438910a2d53bfa25a82b42\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/6/people/65ab76e459a93e405be4bf153973d149.jpg\"},{\"id\":1658099,\"filter\":\"actor=1658099\",\"tag\":\"Coleen Rooney\",\"tagKey\":\"5eb817c3a2b0dd00402ab8eb\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/9/people/9fd0b1be2ce8e6ec805cde1cb920e4bb.jpg\"},{\"id\":832276,\"filter\":\"actor=832276\",\"tag\":\"Aitch\",\"tagKey\":\"617c0deb4773089eae90bfc7\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/people/fcd55ed8d184232a2eb14dfe613c7a9b.jpg\"},{\"id\":22894,\"filter\":\"actor=22894\",\"tag\":\"Jack Osbourne\",\"tagKey\":\"5d776828961905001eb91763\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/9/people/9971d00489b548f1919ec5694bb26c05.jpg\"},{\"id\":361137,\"filter\":\"actor=361137\",\"tag\":\"Lisa Riley\",\"tagKey\":\"5d776886594b2b001e68e9de\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3dd7b2600529646599fa90b86829d835.jpg\"},{\"id\":2155772,\"filter\":\"actor=2155772\",\"tag\":\"Angry Ginge\",\"tagKey\":\"65016e7a3ad1bb9860f21645\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/e331216eca825551efb04633826f89fc.jpg\"},{\"id\":427523,\"filter\":\"actor=427523\",\"tag\":\"Shona McGarty\",\"tagKey\":\"5d7769b151dd69001fe1a671\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/c/people/ce7d451b733d55612b236ab14df25f5c.jpg\"},{\"id\":702734,\"filter\":\"actor=702734\",\"tag\":\"George Shelley\",\"tagKey\":\"5f402347fea1a1003f9f084d\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5f3bc8d220652939e102baf57eec74c3.jpg\"},{\"id\":408882,\"filter\":\"actor=408882\",\"tag\":\"Jennie McAlpine\",\"tagKey\":\"5d78b9c7cfbb56001fbe1047\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5d0f9b2913ef743644ecfe56b92acd83.jpg\"},{\"id\":2114674,\"filter\":\"actor=2114674\",\"tag\":\"Mike Tindall\",\"tagKey\":\"6a0bfb9d061ef1ee78c356e3\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/594ec09dbca2d22a015c17639914d806.jpg\"},{\"id\":207861,\"filter\":\"actor=207861\",\"tag\":\"Katie Price\",\"tagKey\":\"5d776cad594b2b001e6fa52d\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/4d4bf9dfefbc23347e4bd17ab650b93c.jpg\"},{\"id\":799311,\"filter\":\"actor=799311\",\"tag\":\"Cerys Matthews\",\"tagKey\":\"5d7768a47e5fa10020bf319a\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3261804220d01ab792e59285455bba01.jpg\"},{\"id\":650988,\"filter\":\"actor=650988\",\"tag\":\"Stacey Solomon\",\"tagKey\":\"5d9c082508fddd001f293828\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/0aaba5f9e9f1a91695b1bc18691af65c.jpg\"},{\"id\":25222,\"filter\":\"actor=25222\",\"tag\":\"Kate Garraway\",\"tagKey\":\"5d776cad594b2b001e6fa538\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/6/people/62f4edec2b734ff3eabe710c48bc31fb.jpg\"},{\"id\":729175,\"filter\":\"actor=729175\",\"tag\":\"Josie Gibson\",\"tagKey\":\"5e162584022fae003f8b9740\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a3654d65c1773b611dad2984d9624090.jpg\"},{\"id\":430527,\"filter\":\"actor=430527\",\"tag\":\"Adam Thomas\",\"tagKey\":\"5d9c0876ec357c001f9ad2a6\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3feffca7075eede8a80f714d65a45d39.jpg\"},{\"id\":651003,\"filter\":\"actor=651003\",\"tag\":\"Joel Dommett\",\"tagKey\":\"5d776a50fb0d55001f541e97\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/0174942d39f607e85293ea10ef628e6e.jpg\"},{\"id\":651060,\"filter\":\"actor=651060\",\"tag\":\"Scarlett Moffatt\",\"tagKey\":\"5e16256c9a1b1a003eec9d76\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/4780a18aa62f4014c914cd36014a2398.jpg\"},{\"id\":344197,\"filter\":\"actor=344197\",\"tag\":\"Fleur East\",\"tagKey\":\"5e69c6e2874db7003e2dd397\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8060b175aabd65ee2a1d687ebe388f6f.jpg\"},{\"id\":651017,\"filter\":\"actor=651017\",\"tag\":\"Oti Mabuse\",\"tagKey\":\"5d9c0917ffd9ef001e99f750\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/7e5b687548eea6d9f9e27969c3a91369.jpg\"},{\"id\":67906,\"filter\":\"actor=67906\",\"tag\":\"Martin Kemp\",\"tagKey\":\"5d77683f54c0f0001f304a5e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d77683f54c0f0001f304a5e.jpg\"},{\"id\":680917,\"filter\":\"actor=680917\",\"tag\":\"Jorgie Porter\",\"tagKey\":\"5d9c07f0e98e47001eb037e4\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a3506fc8a640cd0630d57f92faf5be52.jpg\"},{\"id\":681476,\"filter\":\"actor=681476\",\"tag\":\"Kieron Dyer\",\"tagKey\":\"5f3fe51902101b0040ef5703\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/50921f4698be3759ca37922bcf2f803f.jpg\"},{\"id\":30796,\"filter\":\"actor=30796\",\"tag\":\"Amir Khan\",\"tagKey\":\"5d776fe47a53e9001e798719\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776fe47a53e9001e798719.jpg\"},{\"id\":33716,\"filter\":\"actor=33716\",\"tag\":\"Shaun Ryder\",\"tagKey\":\"5d77697dfb0d55001f527897\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/cc68393fae/people/532e2e16305b491852c18afeab00619c.jpg\"},{\"id\":192072,\"filter\":\"actor=192072\",\"tag\":\"Nadine Coyle\",\"tagKey\":\"5d77685e0ea56a001e2a3a20\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/ae2f9ac806c4b031f65bda327d11e6a7.jpg\"},{\"id\":34564,\"filter\":\"actor=34564\",\"tag\":\"Caitlyn Jenner\",\"tagKey\":\"5d77683c3c3c2a001fbcf6d2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c18d27977ae4935d92313ecf3fe649bc.jpg\"},{\"id\":702721,\"filter\":\"actor=702721\",\"tag\":\"Giovanna Fletcher\",\"tagKey\":\"5fb5465146bf6d002ddfe1f7\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3e19ed5b7dd359baee6b51f66dd2b34d.jpg\"},{\"id\":654058,\"filter\":\"actor=654058\",\"tag\":\"Jordan North\",\"tagKey\":\"5fb5465146bf6d002ddfe1f8\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/df228377f8b0c5ec0c71dd7bf88f87dc.jpg\"},{\"id\":208065,\"filter\":\"actor=208065\",\"tag\":\"Vernon Kay\",\"tagKey\":\"5d776d17fb0d55001f5976b9\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8a9a0e57831f3f6b3e5f52c6d24e15de.jpg\"},{\"id\":1957076,\"filter\":\"actor=1957076\",\"tag\":\"Marvin Humes\",\"tagKey\":\"695d19446c7e8238899e9c7e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/11f0c87089833d0a86c92af9b5d03b37.jpg\"},{\"id\":1974584,\"filter\":\"actor=1974584\",\"tag\":\"David Emanuel\",\"tagKey\":\"696abb0417525ae46856974e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/da937b4270c20d39dc33fb87da56b8e3.jpg\"},{\"id\":526088,\"filter\":\"actor=526088\",\"tag\":\"Kian Egan\",\"tagKey\":\"5d776db7594b2b001e7105db\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776db7594b2b001e7105db.jpg\"},{\"id\":702717,\"filter\":\"actor=702717\",\"tag\":\"Melanie Sykes\",\"tagKey\":\"5d9c07fd08fddd001f28f929\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/b/people/ba6b4772169b229aa096605f02863b31.jpg\"},{\"id\":679427,\"filter\":\"actor=679427\",\"tag\":\"Carl Fogarty\",\"tagKey\":\"5d776add594b2b001e6c8269\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/52cdc40e432b2b5609c968de7ee9c236.jpg\"},{\"id\":663531,\"filter\":\"actor=663531\",\"tag\":\"Sam Quek\",\"tagKey\":\"5f404170fea1a1003fa22aae\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/8/people/80f077b14fb032abde7b83cabd6b14e6.jpg\"},{\"id\":2155773,\"filter\":\"actor=2155773\",\"tag\":\"James Brittain-McVey\",\"tagKey\":\"5d776c19fb0d55001f57cb21\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/0c8cb3947cffa3f25962111bb4a14e1c.jpg\"},{\"id\":408879,\"filter\":\"actor=408879\",\"tag\":\"Alan Halsall\",\"tagKey\":\"5e1635132d4d84003e490ab7\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/48ae6a1b9b9154d60b22efb6d1cfd855.jpg\"},{\"id\":1519021,\"filter\":\"actor=1519021\",\"tag\":\"GK Barry\",\"tagKey\":\"62bc74d06f0316dd6b0ec94e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f7d53a67234038bb0084ab5d5d446311.jpg\"},{\"id\":31316,\"filter\":\"actor=31316\",\"tag\":\"Ruby Wax\",\"tagKey\":\"5d77682d8a7581001f12ca01\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/9/people/98a0fa6f5e89db30e024054ef94808e3.jpg\"},{\"id\":654055,\"filter\":\"actor=654055\",\"tag\":\"Frankie Bridge\",\"tagKey\":\"5d9c08de2df347001e3b9a61\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3dc429a62705a835401aaa3fc9ea760c.jpg\"},{\"id\":681392,\"filter\":\"actor=681392\",\"tag\":\"Tony Hadley\",\"tagKey\":\"5d77687f61141d001fb1c12f\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2e42ec8c3c2a8f588be1ffb7085e73bc.jpg\"},{\"id\":663518,\"filter\":\"actor=663518\",\"tag\":\"Ferne McCann\",\"tagKey\":\"5e163f2091c203004121aa99\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/8/cc68393fae/people/8e9a7a1b4aeee5a3f9f7409220b95772.jpg\"},{\"id\":659644,\"filter\":\"actor=659644\",\"tag\":\"Vicky Pattison\",\"tagKey\":\"5d9c0869e264b7001fc43342\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/0ccd06fe1c1c57e753b8897de30ceb76.jpg\"},{\"id\":44982,\"filter\":\"actor=44982\",\"tag\":\"Chris Moyles\",\"tagKey\":\"5d7769b07a53e9001e6ed972\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/022a048f1d2b66bc6281980e2780d554.jpg\"},{\"id\":2114675,\"filter\":\"actor=2114675\",\"tag\":\"Matt Hancock\",\"tagKey\":\"6a0bffa83de400c327109b3e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/4a7698dd207d40c89b169a7d528965a8.jpg\"},{\"id\":266339,\"filter\":\"actor=266339\",\"tag\":\"Matt Willis\",\"tagKey\":\"5d776b3f594b2b001e6d446e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776b3f594b2b001e6d446e.jpg\"},{\"id\":41690,\"filter\":\"actor=41690\",\"tag\":\"Myleene Klass\",\"tagKey\":\"5d7770876afb3d002061c452\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/79491f1c9cf00fb5776454d7c6d40052.jpg\"},{\"id\":230088,\"filter\":\"actor=230088\",\"tag\":\"Gemma Atkinson\",\"tagKey\":\"5d77687533f255001e856f06\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/406393127d1d94175103f298cf0c465d.jpg\"},{\"id\":680891,\"filter\":\"actor=680891\",\"tag\":\"Gino D'Acampo\",\"tagKey\":\"5d776b58594b2b001e6d74e3\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/15d2d9288d13f3143093e0466446085c.jpg\"},{\"id\":774770,\"filter\":\"actor=774770\",\"tag\":\"Kim Woodburn\",\"tagKey\":\"5d9c0804e98e47001eb0585e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/7d627a1bacaca11482ad323958c8e375.jpg\"},{\"id\":126299,\"filter\":\"actor=126299\",\"tag\":\"Kayla Collins\",\"tagKey\":\"5d7769f6fb0d55001f535e10\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/e5efd6bc75b41ee1fe323b8e58e4643b.jpg\"},{\"id\":663532,\"filter\":\"actor=663532\",\"tag\":\"Mark Wright\",\"tagKey\":\"5f400dbd52f20000414f1312\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/adffc2aa82950b023ebbedaf30ce8f91.jpg\"},{\"id\":121243,\"filter\":\"actor=121243\",\"tag\":\"Dougie Poynter\",\"tagKey\":\"5d7768347e9a3c0020c6caaa\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/d322af4942f82ebb1ab2ce0ca5ee82fe.jpg\"},{\"id\":1668466,\"filter\":\"actor=1668466\",\"tag\":\"Myles Stephenson\",\"tagKey\":\"5f3fcff82e2b260040a90442\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/19b56b10b210f84cec96c04f1146cea9.jpg\"},{\"id\":40598,\"filter\":\"actor=40598\",\"tag\":\"Shane Richie\",\"tagKey\":\"5d7768385af944001f1fac53\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768385af944001f1fac53.jpg\"},{\"id\":430556,\"filter\":\"actor=430556\",\"tag\":\"Danny Miller\",\"tagKey\":\"5d776b28f617c90020172c02\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/d99517ea61b78189fbb2d885534edaa0.jpg\"},{\"id\":1942919,\"filter\":\"actor=1942919\",\"tag\":\"Danielle Harold\",\"tagKey\":\"69431beb5f4270d42246f5be\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/aa131149895e82c39c48a8d74f984de3.jpg\"},{\"id\":1668467,\"filter\":\"actor=1668467\",\"tag\":\"Jimmy White\",\"tagKey\":\"6320932732f68cc9b042ed1b\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/9/people/938d1fa28000217bb7d00d4af7495fc8.jpg\"},{\"id\":84120,\"filter\":\"actor=84120\",\"tag\":\"Ashley Roberts\",\"tagKey\":\"5d77682e85719b001f3a242a\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3675f5cff82b22e967bdbef55ee27b93.jpg\"},{\"id\":385611,\"filter\":\"actor=385611\",\"tag\":\"Charlie Brooks\",\"tagKey\":\"5d776c0b9ab5440021512469\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776c0b9ab5440021512469.jpg\"},{\"id\":416902,\"filter\":\"actor=416902\",\"tag\":\"Lucy Pargeter\",\"tagKey\":\"5d77683cf59e580021899755\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b457d858b78a2a131c467927746dfe45.jpg\"},{\"id\":139602,\"filter\":\"actor=139602\",\"tag\":\"Wayne Bridge\",\"tagKey\":\"5f3ff0d302101b0040f04cb8\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/33df4a936e3119dea2edf89e96bbe666.jpg\"},{\"id\":1668470,\"filter\":\"actor=1668470\",\"tag\":\"Dennis Wise\",\"tagKey\":\"5d776f4bad5437001f80e6e6\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/de5410df1f05392e235c5587d8a8495b.jpg\"},{\"id\":702714,\"filter\":\"actor=702714\",\"tag\":\"Nick Knowles\",\"tagKey\":\"5d776c3a594b2b001e6ee53c\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2d53c273b678b7bcc64316ef342cbefd.jpg\"},{\"id\":1668468,\"filter\":\"actor=1668468\",\"tag\":\"Barry McGuigan\",\"tagKey\":\"5e16354220b9e6003e3480c9\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2351f04cff7a12c70677bd8cb172df8e.jpg\"},{\"id\":117678,\"filter\":\"actor=117678\",\"tag\":\"Kelly Brook\",\"tagKey\":\"5d77682ef59e580021897e39\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/e01677ee2db690c9632ab5ddc5ed3247.jpg\"},{\"id\":696118,\"filter\":\"actor=696118\",\"tag\":\"Duncan Bannatyne\",\"tagKey\":\"5d776e0aad5437001f7e89ee\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a491b4f71dad0dbc0f94500208089357.jpg\"},{\"id\":1214591,\"filter\":\"actor=1214591\",\"tag\":\"Babatunde Aléshé\",\"tagKey\":\"5d776883431c830024c0e259\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/497dd9fc1dc2c53698382c7158c5d5b6.jpg\"},{\"id\":2155774,\"filter\":\"actor=2155774\",\"tag\":\"Carol Thatcher\",\"tagKey\":\"5d7768a5594b2b001e691a9b\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c833aa4efa99d670a51ec94e3d09c0b1.jpg\"},{\"id\":430568,\"filter\":\"actor=430568\",\"tag\":\"Sheree Murphy\",\"tagKey\":\"5d776c2c96b655001fe286e2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2b79d2f72e5d42ba2c7a14166b003a35.jpg\"},{\"id\":375769,\"filter\":\"actor=375769\",\"tag\":\"Sid Owen\",\"tagKey\":\"5d7768393c3c2a001fbcf2c8\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/6/people/6211f34c630696df9f666bedf84fa6f1.jpg\"},{\"id\":651012,\"filter\":\"actor=651012\",\"tag\":\"David Gest\",\"tagKey\":\"5d7768bd1999bc0020dcfd89\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/1f2393258c283382069aac1415130f24.jpg\"},{\"id\":650985,\"filter\":\"actor=650985\",\"tag\":\"Joe Swash\",\"tagKey\":\"5d7769c7f617c90020164a32\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b795109cedf28953fd498fb64f90855f.jpg\"},{\"id\":30403,\"filter\":\"actor=30403\",\"tag\":\"Martina Navratilova\",\"tagKey\":\"5d7768966f6af7001ee57cc2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768966f6af7001ee57cc2.jpg\"},{\"id\":678103,\"filter\":\"actor=678103\",\"tag\":\"Justin Ryan\",\"tagKey\":\"5e16520946aceb003ceedb00\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/e86a2bfdc31866fbf92a41b7eea1053d.jpg\"},{\"id\":1923069,\"filter\":\"actor=1923069\",\"tag\":\"Aggro Santos\",\"tagKey\":\"5f400cd7c63b480040dcad54\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/6/people/6f5cd26b357d1de3d7f8d07b3998f69b.jpg\"},{\"id\":360026,\"filter\":\"actor=360026\",\"tag\":\"Antony Cotton\",\"tagKey\":\"5d77682a7e9a3c0020c6b1c9\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/229bb3ce6e919f99bd519d60920218c5.jpg\"},{\"id\":2155775,\"filter\":\"actor=2155775\",\"tag\":\"Fatima Whitbread\",\"tagKey\":\"6a0bf7e4141002df6909ce45\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3583ec232bc7032b18916adf4ceb7288.jpg\"},{\"id\":15537,\"filter\":\"actor=15537\",\"tag\":\"Ian Wright\",\"tagKey\":\"5d776c81f617c9002018245c\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776c81f617c9002018245c.jpg\"},{\"id\":26889,\"filter\":\"actor=26889\",\"tag\":\"Mo Farah\",\"tagKey\":\"5d776c93ad5437001f7c254b\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/0c363febaa6f7f8dc4b1b6a166766a09.jpg\"},{\"id\":702718,\"filter\":\"actor=702718\",\"tag\":\"AJ Pritchard\",\"tagKey\":\"5ddbaa01223520001da39599\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5ddbaa01223520001da39599.jpg\"},{\"id\":1065375,\"filter\":\"actor=1065375\",\"tag\":\"Nick Pickard\",\"tagKey\":\"5d77683ce6d55c002040e77f\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8fd6f7dfb0246394f3afc3799ca45437.jpg\"},{\"id\":517409,\"filter\":\"actor=517409\",\"tag\":\"Jason Donovan\",\"tagKey\":\"5d7768642e80df001ebe2f07\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/21599254bdcc3c7577cd1291c55ab0c4.jpg\"},{\"id\":713045,\"filter\":\"actor=713045\",\"tag\":\"David Haye\",\"tagKey\":\"5d776fd3fb0d55001f5e488b\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/people/fc39e99b411a8f4ff6a279118dc1f0d7.jpg\"},{\"id\":2155776,\"filter\":\"actor=2155776\",\"tag\":\"Amy Willerton\",\"tagKey\":\"6a0c7df84954a2b797016c9d\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/35c9caf57774c769e7223e2673eaa966.jpg\"},{\"id\":650984,\"filter\":\"actor=650984\",\"tag\":\"Joey Essex\",\"tagKey\":\"5d776f9ead5437001f813d8a\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/7ab0ed94e16ea2779ca9948ba04bf6c4.jpg\"},{\"id\":205402,\"filter\":\"actor=205402\",\"tag\":\"Kendra Wilkinson\",\"tagKey\":\"5d7768397e9a3c0020c6d9eb\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/42d4968e43186562b55af53d404a7ae0.jpg\"},{\"id\":676119,\"filter\":\"actor=676119\",\"tag\":\"Tinchy Stryder\",\"tagKey\":\"5d777063594b2b001e74a1f6\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5172497e17df0bbb3edca8413ee13a70.jpg\"},{\"id\":98700,\"filter\":\"actor=98700\",\"tag\":\"Larry Lamb\",\"tagKey\":\"5d77682a880197001ec9145a\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c99def142afd7411f8e95f29db10519f.jpg\"},{\"id\":680670,\"filter\":\"actor=680670\",\"tag\":\"Stanley Johnson\",\"tagKey\":\"60649e574f1dd2002c642c19\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/6/people/6effe7adf25b342ab497fd6cd4e91526.jpg\"},{\"id\":87413,\"filter\":\"actor=87413\",\"tag\":\"Iain Lee\",\"tagKey\":\"5d776834961905001eb93b1d\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f1a32a9d27605aee172dc1f1f224f321.jpg\"},{\"id\":668675,\"filter\":\"actor=668675\",\"tag\":\"Anne Hegerty\",\"tagKey\":\"5e165ad1316a39003efa8311\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/12a010c30c545cc434d31958bc9d605f.jpg\"},{\"id\":408888,\"filter\":\"actor=408888\",\"tag\":\"Andrew Whyment\",\"tagKey\":\"5d776d337a53e9001e754440\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/6/people/613a5d07674359138e064bc0a3caf046.jpg\"},{\"id\":373325,\"filter\":\"actor=373325\",\"tag\":\"David Ginola\",\"tagKey\":\"5d77682c880197001ec91dcc\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/270a4956c4fcd1f2eeedc72ce3af639d.jpg\"},{\"id\":110308,\"filter\":\"actor=110308\",\"tag\":\"Tony Bellew\",\"tagKey\":\"5d776b577a53e9001e722888\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/ab28455f7c28d863dfed32e32ccc09f9.jpg\"},{\"id\":729168,\"filter\":\"actor=729168\",\"tag\":\"Richard Coles\",\"tagKey\":\"5ec4199f43d47400431f47fc\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/41dc2adb3e1cf9d70193516cbe665d31.jpg\"},{\"id\":651006,\"filter\":\"actor=651006\",\"tag\":\"Tom Read Wilson\",\"tagKey\":\"5d776ee39ab544002152cfe9\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776ee39ab544002152cfe9.jpg\"},{\"id\":16869,\"filter\":\"actor=16869\",\"tag\":\"Boy George\",\"tagKey\":\"5d77683061141d001fb14906\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/7142e4c988382cfdce852307e2005935.jpg\"},{\"id\":1925285,\"filter\":\"actor=1925285\",\"tag\":\"Seann Walsh\",\"tagKey\":\"694344e0e6a9498f9eb512ae\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/0a2d52cc3b969573505f6b8d76bf5846.jpg\"},{\"id\":663452,\"filter\":\"actor=663452\",\"tag\":\"Kerry Katona\",\"tagKey\":\"5d776b6796b655001fe0fba3\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/8/people/879fb05a1722eac9820b94fd9c232ce7.jpg\"},{\"id\":663469,\"filter\":\"actor=663469\",\"tag\":\"Jennie Bond\",\"tagKey\":\"5d776b6796b655001fe0fba5\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8971a42945e8de0c0239748864379a52.jpg\"},{\"id\":833343,\"filter\":\"actor=833343\",\"tag\":\"Peter Andre\",\"tagKey\":\"62fb7cbf443e060f7ad9458d\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c086cd776fb57481bf4bb361ffa0cca7.jpg\"},{\"id\":40798,\"filter\":\"actor=40798\",\"tag\":\"Joe Pasquale\",\"tagKey\":\"5d7768b8431c830024c14577\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768b8431c830024c14577.jpg\"},{\"id\":752456,\"filter\":\"actor=752456\",\"tag\":\"Paul Burrell\",\"tagKey\":\"5d777045cfbb56001fb87a90\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/aecb06e2c84650b85b4a6d5494c01523.jpg\"},{\"id\":1977316,\"filter\":\"actor=1977316\",\"tag\":\"Fran Cosgrave\",\"tagKey\":\"6963fc53f31cc237a3b5f530\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c09a44cd60534e4a3499ec20c1cb081b.jpg\"},{\"id\":2045034,\"filter\":\"actor=2045034\",\"tag\":\"James A. Osmond\",\"tagKey\":\"5e162f8d316a39003ef79002\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/6/people/69353f783e5dd97a55c8f985d879e1e0.jpg\"},{\"id\":1668471,\"filter\":\"actor=1668471\",\"tag\":\"Jan Leeming\",\"tagKey\":\"5ec40f7b24bfc80041c2f6b9\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/4933e36a98e5599d428137394304e36f.jpg\"},{\"id\":1668475,\"filter\":\"actor=1668475\",\"tag\":\"Anna Ryder Richardson\",\"tagKey\":\"5d9c07ed7b5c2e001e64fa57\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f0d8aa31400d28a95e7012f11d45d024.jpg\"},{\"id\":14654,\"filter\":\"actor=14654\",\"tag\":\"George Takei\",\"tagKey\":\"5d7768253c3c2a001fbca9e7\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/72b18d1aa44e8c03de64d717fb4a213d.jpg\"},{\"id\":493375,\"filter\":\"actor=493375\",\"tag\":\"Linford Christie\",\"tagKey\":\"5d7769137a53e9001e6e0cc9\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/05bdfa30ea9ed1bb4ca670ffbbe89a74.jpg\"},{\"id\":1945835,\"filter\":\"actor=1945835\",\"tag\":\"Willie Carson\",\"tagKey\":\"6958441ad279b962529d82e7\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5ad716ee17b28b37e23f22f4449dbc6b.jpg\"},{\"id\":1668473,\"filter\":\"actor=1668473\",\"tag\":\"James Haskell\",\"tagKey\":\"5fa17ed3b7469f002d9b8b57\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5d852606c2b11edbd71812e0641ada32.jpg\"},{\"id\":150779,\"filter\":\"actor=150779\",\"tag\":\"Jessica Kate Plummer\",\"tagKey\":\"5dcfc6a9502420001fb0d8d2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/b/people/bca33bb4534222f34e9cce86aa4d9493.jpg\"},{\"id\":2069949,\"filter\":\"actor=2069949\",\"tag\":\"Fred Sirieix\",\"tagKey\":\"6a0beea0c66641a657c3a927\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3072c8737bbd42e2d1ef7755c9508b66.jpg\"},{\"id\":23876,\"filter\":\"actor=23876\",\"tag\":\"Eric Bristow\",\"tagKey\":\"5d77689607c4a5001e679ef2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/ef9fd0d1b39d35fa1f7d400273d99cab.jpg\"},{\"id\":32093,\"filter\":\"actor=32093\",\"tag\":\"Alfonso Ribeiro\",\"tagKey\":\"5d77685585719b001f3a94d7\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/c/people/cd55422a02724f93e66a5015a66bc17a.jpg\"},{\"id\":1419039,\"filter\":\"actor=1419039\",\"tag\":\"Rebecca Adlington\",\"tagKey\":\"5e162569acedb3003f136af8\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f2d3b3877d6b4b0cd9a8640e58dc2cca.jpg\"},{\"id\":352999,\"filter\":\"actor=352999\",\"tag\":\"Vicki Michelle\",\"tagKey\":\"5d7768987a53e9001e6d39bb\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768987a53e9001e6d39bb.jpg\"},{\"id\":345281,\"filter\":\"actor=345281\",\"tag\":\"Carol Vorderman\",\"tagKey\":\"5d9c07fde264b7001fc391dc\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/6/people/6eba34e62f02586d19c0f003ed6a75b5.jpg\"},{\"id\":659640,\"filter\":\"actor=659640\",\"tag\":\"Vanessa White\",\"tagKey\":\"5f3ffcc704a86500409be77c\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5739b61a929f35136f4a829e9b1d6d58.jpg\"},{\"id\":238109,\"filter\":\"actor=238109\",\"tag\":\"Rita Simons\",\"tagKey\":\"5d776e317a53e9001e76f90d\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776e317a53e9001e76f90d.jpg\"},{\"id\":663519,\"filter\":\"actor=663519\",\"tag\":\"Melvin Odoom\",\"tagKey\":\"5d9c08603c3f87001f34dcf3\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5937ec82176d3bab03dcaeca80d10188.jpg\"},{\"id\":1860436,\"filter\":\"actor=1860436\",\"tag\":\"Matty Lee\",\"tagKey\":\"685c4cda9caac592e364bb3c\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f3a095e8c2dedce3daef3f5961302e02.jpg\"},{\"id\":76468,\"filter\":\"actor=76468\",\"tag\":\"Eddie Kadi\",\"tagKey\":\"5d776875594b2b001e68cedc\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8217ef5bad55f3b44308b622bc03fc92.jpg\"},{\"id\":27032,\"filter\":\"actor=27032\",\"tag\":\"Chris Eubank\",\"tagKey\":\"5d776bfd7a53e9001e736192\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/dd594a50a92a5848fd5f7857fdf1b9b8.jpg\"},{\"id\":702735,\"filter\":\"actor=702735\",\"tag\":\"Lady Colin Campbell\",\"tagKey\":\"5d777045cfbb56001fb87a91\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f1afe73334a1e63951da51ce356174d6.jpg\"},{\"id\":408906,\"filter\":\"actor=408906\",\"tag\":\"Sue Cleaver\",\"tagKey\":\"5d77685b7228e5001f1e2ea3\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a422e0331c7d24aa7c3bde8a3426c972.jpg\"},{\"id\":1148072,\"filter\":\"actor=1148072\",\"tag\":\"Charlie Brocket\",\"tagKey\":\"6391d293b50def13d12d6e0a\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/3e81a7bc1414e10482e670759261f72e.jpg\"},{\"id\":651011,\"filter\":\"actor=651011\",\"tag\":\"Janet Street-Porter\",\"tagKey\":\"5d7768c707c4a5001e67c81b\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/47461d0465cf9ff3e448c5ce22f5ef3d.jpg\"},{\"id\":2087068,\"filter\":\"actor=2087068\",\"tag\":\"Rodney Marsh\",\"tagKey\":\"6943d20e0be89c5629641eee\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/0dda9878415b5ab12922acb3c9d30c3f.jpg\"},{\"id\":681376,\"filter\":\"actor=681376\",\"tag\":\"Simon Webbe\",\"tagKey\":\"5d776835961905001eb93f4c\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/6/people/6d0e5cd533d648db6a6fa81f42e0a966.jpg\"},{\"id\":1977314,\"filter\":\"actor=1977314\",\"tag\":\"Gillian McKeith\",\"tagKey\":\"695d1c86b2b4d2ef3e3d5345\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/d8dc941d297a7f7666b9136dc571cb82.jpg\"},{\"id\":379907,\"filter\":\"actor=379907\",\"tag\":\"Crissy Rock\",\"tagKey\":\"5d7768610ea56a001e2a3e70\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/defce61850efb5cb5716ee8562312e96.jpg\"},{\"id\":513405,\"filter\":\"actor=513405\",\"tag\":\"Victoria Derbyshire\",\"tagKey\":\"5d776c757a53e9001e7437a8\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/7b665a77596d1e4781fde98e00ab4cb0.jpg\"},{\"id\":408880,\"filter\":\"actor=408880\",\"tag\":\"Beverley Callard\",\"tagKey\":\"5d776da247dd6e001f6f4e69\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/0/people/0d4a9ac74d6803f3ea2472007f00dba6.jpg\"},{\"id\":561245,\"filter\":\"actor=561245\",\"tag\":\"Louise Minchin\",\"tagKey\":\"5d9c082c705e7a001e6d4bdd\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/734a9373a8a45814db7fba1358dd2d09.jpg\"},{\"id\":1625934,\"filter\":\"actor=1625934\",\"tag\":\"Nella Rose\",\"tagKey\":\"5f3fbbc85a76a80042ccb5cc\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/1d2d619b491fcdf5011dd63a9ca755e2.jpg\"},{\"id\":2438,\"filter\":\"actor=2438\",\"tag\":\"Christopher Biggins\",\"tagKey\":\"5d7768412e80df001ebdfc5c\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/778fab14a883b3341f6d21f451997712.jpg\"},{\"id\":724693,\"filter\":\"actor=724693\",\"tag\":\"Jenny Eclair\",\"tagKey\":\"5d776b6cf617c90020175dcd\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/511ab926d6dad203c84d80e8837b937f.jpg\"},{\"id\":2155777,\"filter\":\"actor=2155777\",\"tag\":\"Hugo Taylor\",\"tagKey\":\"6a0bedb532c5bd81529ca066\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f732c0cb41d4f6d88f7df60178a71307.jpg\"},{\"id\":713053,\"filter\":\"actor=713053\",\"tag\":\"Steve Davis\",\"tagKey\":\"5d776c0dfb0d55001f57b391\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/748dfa21c6fded9486f70c2efa0a4ce8.jpg\"},{\"id\":1926884,\"filter\":\"actor=1926884\",\"tag\":\"Michael Buerk\",\"tagKey\":\"69435c8401e61e561599028b\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/16f5539f90fd409265e7949a29562021.jpg\"},{\"id\":681480,\"filter\":\"actor=681480\",\"tag\":\"Jake Quickenden\",\"tagKey\":\"5e16465d19f29500377b2858\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/7cfeb1522efbb1451dd69e45a7c0961d.jpg\"},{\"id\":729185,\"filter\":\"actor=729185\",\"tag\":\"Jordan Banjo\",\"tagKey\":\"5d9c0917ffd9ef001e99f74e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/df212b11edd921699a2317695a12f5c2.jpg\"},{\"id\":2079851,\"filter\":\"actor=2079851\",\"tag\":\"Rebekah Vardy\",\"tagKey\":\"6a0c24be9bf36b1f69e68dce\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2d8a3a498bba3e5c60e8a45ebbff3285.jpg\"},{\"id\":408919,\"filter\":\"actor=408919\",\"tag\":\"Sair Khan\",\"tagKey\":\"5f401260bf3e560040b7308a\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/e292927832bd2846fc1854b77c7f4d1b.jpg\"},{\"id\":676125,\"filter\":\"actor=676125\",\"tag\":\"Tulisa Contostavlos\",\"tagKey\":\"5d776894594b2b001e6901d2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/af4fa31291e4521cf01786638d2fa322.jpg\"},{\"id\":242560,\"filter\":\"actor=242560\",\"tag\":\"Tony Blackburn\",\"tagKey\":\"5d7768d39ab54400214ebf5f\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768d39ab54400214ebf5f.jpg\"},{\"id\":650991,\"filter\":\"actor=650991\",\"tag\":\"Tara Palmer-Tomkinson\",\"tagKey\":\"5d77686ef59e58002189d6b2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d77686ef59e58002189d6b2.jpg\"},{\"id\":1946745,\"filter\":\"actor=1946745\",\"tag\":\"Linda Barker\",\"tagKey\":\"6958078f839e4e01ef27157a\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b525e6ffbb3542cb8fb8ccf00bf17465.jpg\"},{\"id\":663433,\"filter\":\"actor=663433\",\"tag\":\"Yvette Fielding\",\"tagKey\":\"5d776f07ad5437001f808a15\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/1b608f192f4c69a3d11a23e42ceceb2d.jpg\"},{\"id\":702730,\"filter\":\"actor=702730\",\"tag\":\"Phil Tufnell\",\"tagKey\":\"632357a8d87465e2e5ed698e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/e394af73162cb3e88d2001c2a1817f6f.jpg\"},{\"id\":2080063,\"filter\":\"actor=2080063\",\"tag\":\"Scarlette Douglas\",\"tagKey\":\"6a0c1efc84d88b67dae15c66\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/e603a7a17c698d890e8536525d150528.jpg\"},{\"id\":663428,\"filter\":\"actor=663428\",\"tag\":\"Antony Costa\",\"tagKey\":\"5d7768a37a53e9001e6d4e49\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/f/cc68393fae/people/f6d5765beddca68878ac605ab946e06b.jpg\"},{\"id\":203814,\"filter\":\"actor=203814\",\"tag\":\"Phina Oruche\",\"tagKey\":\"5d7768388a7581001f12dd75\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/da4496a0f669257fbb833486900ccbb6.jpg\"},{\"id\":2155778,\"filter\":\"actor=2155778\",\"tag\":\"John Burton-Race\",\"tagKey\":\"6943f14df9b42cc10a496451\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/b/people/bf6ffabc62e821c03c4e1f4346c2866b.jpg\"},{\"id\":2078477,\"filter\":\"actor=2078477\",\"tag\":\"Nicola McLean\",\"tagKey\":\"6a0c6ba29f0f753e487fc877\",\"role\":\"Self\"},{\"id\":267529,\"filter\":\"actor=267529\",\"tag\":\"Stuart Manning\",\"tagKey\":\"5d776e1f96b655001fe5d66d\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776e1f96b655001fe5d66d.jpg\"},{\"id\":694717,\"filter\":\"actor=694717\",\"tag\":\"Sabrina Washington\",\"tagKey\":\"5d7768a37a53e9001e6d4e47\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c37a70b4d5934df756a0f86ffe5845f1.jpg\"},{\"id\":4483,\"filter\":\"actor=4483\",\"tag\":\"George Hamilton\",\"tagKey\":\"5d7768267228e5001f1dcdde\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/118ff8eb86d9a3853b3fddee4783d4a5.jpg\"},{\"id\":137979,\"filter\":\"actor=137979\",\"tag\":\"Britt Ekland\",\"tagKey\":\"5d776827103a2d001f5645e9\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/4298b42719f0e086639314fae5a3b5d5.jpg\"},{\"id\":656905,\"filter\":\"actor=656905\",\"tag\":\"Andrew Maxwell\",\"tagKey\":\"5d77685e54c0f0001f307469\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d77685e54c0f0001f307469.jpg\"},{\"id\":2114564,\"filter\":\"actor=2114564\",\"tag\":\"Naughty Boy\",\"tagKey\":\"6a733f37f6c3f21361db2aa0\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/47012fb8d2197e1fc03430e86cb98e5e.jpg\"},{\"id\":681479,\"filter\":\"actor=681479\",\"tag\":\"John Fashanu\",\"tagKey\":\"5d776d2f51dd69001fe40c8e\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/eb5598485944c6a86572849cb34790db.jpg\"},{\"id\":680841,\"filter\":\"actor=680841\",\"tag\":\"Dom Joly\",\"tagKey\":\"5d9c07ff02391c001f57e6b9\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/ae5f8160bf1fcd0641e1c2e9d5dd0100.jpg\"},{\"id\":681395,\"filter\":\"actor=681395\",\"tag\":\"Matthew Wright\",\"tagKey\":\"62fb7cfb443e060f7ad94848\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/3/people/31b7b7adcc14a1a364a464c1403a7b45.jpg\"},{\"id\":2155779,\"filter\":\"actor=2155779\",\"tag\":\"Nadia Forde\",\"tagKey\":\"6a0bedc684d88b67dae01d39\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/1509a4618055bc88b62e8764e955f7a9.jpg\"},{\"id\":663436,\"filter\":\"actor=663436\",\"tag\":\"Edwina Currie\",\"tagKey\":\"5d9c081a2192ba001f307961\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a3e09043959fd1064942b6a9feb0ea54.jpg\"},{\"id\":833571,\"filter\":\"actor=833571\",\"tag\":\"Ola Jordan\",\"tagKey\":\"5f3ff29ece2564003f8981d8\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/b/people/bc50de5a6b87d5c261cbaa220acb692c.jpg\"},{\"id\":680729,\"filter\":\"actor=680729\",\"tag\":\"Martin Roberts\",\"tagKey\":\"5f3fb542ce2564003f840a44\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/1/people/1fd6d7116eb5383f7c5dd7e14d6558a0.jpg\"},{\"id\":1416549,\"filter\":\"actor=1416549\",\"tag\":\"Malique Thompson-Dwyer\",\"tagKey\":\"5f405169ce2564003f943eda\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2bb6513a18b0ff210ec3dbd01090edac.jpg\"},{\"id\":1334390,\"filter\":\"actor=1334390\",\"tag\":\"Dean McCullough\",\"tagKey\":\"5f3fdd03ce2564003f87854b\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/d/people/dcf67d9dd7775c429b7ac497b04b161e.jpg\"},{\"id\":408876,\"filter\":\"actor=408876\",\"tag\":\"Simon Gregson\",\"tagKey\":\"5d9c0802ba6eb9001fb99638\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/56e27a8267555f98bb3774afe5bc6b59.jpg\"},{\"id\":2020551,\"filter\":\"actor=2020551\",\"tag\":\"Maura Higgins\",\"tagKey\":\"69c2d91331c1360bc3299c31\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/2/people/231724660920ebdee3c0762ce5230a6d.jpg\"},{\"id\":388071,\"filter\":\"actor=388071\",\"tag\":\"Christine Hamilton\",\"tagKey\":\"5d7768af431c830024c132b9\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b1f3d1179ec3366765f12c72e19b57ac.jpg\"},{\"id\":97510,\"filter\":\"actor=97510\",\"tag\":\"Brian Friedman\",\"tagKey\":\"5d7768392ec6b5001f6bc9ee\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768392ec6b5001f6bc9ee.jpg\"},{\"id\":584971,\"filter\":\"actor=584971\",\"tag\":\"Wayne Sleep\",\"tagKey\":\"5d776838e6d55c002040dcdb\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/e/people/e8f71265faf699c00c6fb9af678dd354.jpg\"},{\"id\":1945846,\"filter\":\"actor=1945846\",\"tag\":\"Alex Best\",\"tagKey\":\"69441147e89ff708bf389c78\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/4/people/415f787c92f53befc31267b905424050.jpg\"},{\"id\":1977317,\"filter\":\"actor=1977317\",\"tag\":\"Sophie Anderton\",\"tagKey\":\"6962839c1fd3150121037a16\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5f34ae83f56e134276af14aecea9a63f.jpg\"},{\"id\":176907,\"filter\":\"actor=176907\",\"tag\":\"Jenny Frost\",\"tagKey\":\"5d7768452e80df001ebe0456\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/9/people/94f0e047ec271f0f87f878483df83293.jpg\"},{\"id\":2155780,\"filter\":\"actor=2155780\",\"tag\":\"Lauren Booth\",\"tagKey\":\"6943b3b07e1e0e0e166448a6\",\"role\":\"Self\",\"thumb\":\"https://image.tmdb.org/t/p/original/rwz89rCA8Qae9GEQacie95JJCIh.jpg\"},{\"id\":2136915,\"filter\":\"actor=2136915\",\"tag\":\"Lynne Franks\",\"tagKey\":\"695d187c14569c9ec3ba5854\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/c/people/cc887e8794ad32d214658c4e9dcedc48.jpg\"},{\"id\":1148033,\"filter\":\"actor=1148033\",\"tag\":\"Brian Paddick\",\"tagKey\":\"5e16355afef2d4003e897b34\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/people/5e16355afef2d4003e897b34.jpg\"}],\"Field\":[{\"locked\":true,\"name\":\"title\"},{\"locked\":true,\"name\":\"titleSort\"},{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"art\"},{\"locked\":true,\"name\":\"label\"},{\"locked\":true,\"name\":\"clearLogo\"}],\"Location\":[{\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/I'm a Celebrity- Get Me Out of Here!\"}]},{\"ratingKey\":\"844762\",\"key\":\"/library/metadata/844762/children\",\"parentRatingKey\":\"223019\",\"guid\":\"plex://season/6aec74cfd4abfb404b0c2fb6\",\"parentGuid\":\"plex://show/5d9c08157b5c2e001e653b98\",\"parentSlug\":\"im-a-celebrity-get-me-out-of-here\",\"parentStudio\":\"Granada Productions\",\"type\":\"season\",\"title\":\"Season 26\",\"parentKey\":\"/library/metadata/223019\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"parentTitle\":\"I'm a Celebrity...Get Me Out of Here!\",\"summary\":\"\",\"index\":26,\"parentIndex\":1,\"viewCount\":17,\"lastViewedAt\":1796173266,\"parentYear\":2002,\"thumb\":\"/library/metadata/844762/thumb/1796255770\",\"art\":\"/library/metadata/223019/art/1795564330\",\"parentThumb\":\"/library/metadata/223019/thumb/1795564330\",\"parentTheme\":\"/library/metadata/223019/theme/1795564330\",\"leafCount\":17,\"viewedLeafCount\":15,\"addedAt\":1794869585,\"updatedAt\":1796255770,\"Image\":[{\"alt\":\"Season 26\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/844762/thumb/1796255770\"},{\"alt\":\"Season 26\",\"type\":\"background\",\"url\":\"/library/metadata/223019/art/1795564330\"},{\"alt\":\"Season 26\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/223019/clearLogo/1795564330\"},{\"alt\":\"Season 26\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/223019/squareArt/1795564330\"}],\"UltraBlurColors\":{\"topLeft\":\"101f0b\",\"topRight\":\"395a1c\",\"bottomRight\":\"426727\",\"bottomLeft\":\"233f10\"},\"Guid\":[{\"id\":\"tvdb://2278053\"}],\"Label\":[{\"id\":1300940,\"filter\":\"label=1300940\",\"tag\":\"Overlay\"}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"label\"}]},{\"ratingKey\":\"845697\",\"key\":\"/library/metadata/845697/children\",\"skipChildren\":true,\"guid\":\"plex://show/6af1bf1926f80ac6ecd1471c\",\"slug\":\"alan-carrs-great-big-bucket-list-1\",\"studio\":\"Zeppotron\",\"type\":\"show\",\"title\":\"Alan Carr's Great Big Bucket List\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"summary\":\"This series sees Alan and some of his comic friends embark on an international mission to road-test classic 'bucket list' experiences, determining which of them are truly 'try before you die' — and which should never be spoken of again…\",\"index\":1,\"audienceRating\":9.0,\"viewCount\":1,\"lastViewedAt\":1795750844,\"year\":2026,\"thumb\":\"/library/metadata/845697/thumb/1795914602\",\"art\":\"/library/metadata/845697/art/1795914602\",\"originallyAvailableAt\":\"2026-11-27\",\"leafCount\":4,\"viewedLeafCount\":1,\"childCount\":1,\"addedAt\":1795740633,\"updatedAt\":1795914602,\"audienceRatingImage\":\"themoviedb://image.rating\",\"Image\":[{\"alt\":\"Alan Carr's Great Big Bucket List\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/845697/thumb/1795914602\"},{\"alt\":\"Alan Carr's Great Big Bucket List\",\"type\":\"background\",\"url\":\"/library/metadata/845697/art/1795914602\"},{\"alt\":\"Alan Carr's Great Big Bucket List\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/845697/clearLogo/1795914602\"},{\"alt\":\"Alan Carr's Great Big Bucket List\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/845697/squareArt/1795914602\"}],\"UltraBlurColors\":{\"topLeft\":\"041c31\",\"topRight\":\"14425d\",\"bottomRight\":\"9b3b1a\",\"bottomLeft\":\"0c3442\"},\"Genre\":[{\"id\":16287,\"filter\":\"genre=16287\",\"tag\":\"Reality\"}],\"Country\":[{\"id\":21,\"filter\":\"country=21\",\"tag\":\"United States of America\"}],\"Guid\":[{\"id\":\"imdb://tt52071013\"},{\"id\":\"tmdb://341492\"}],\"Rating\":[{\"image\":\"themoviedb://image.rating\",\"value\":9.0,\"type\":\"audience\"}],\"Role\":[{\"id\":11045,\"filter\":\"actor=11045\",\"tag\":\"Alan Carr\",\"tagKey\":\"5d7768475af944001f1fdc5b\",\"role\":\"Self - Host\",\"thumb\":\"https://metadata-static.plex.tv/7/people/733fdf7d1c4401c71c749ad1844bb709.jpg\"}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"label\"},{\"locked\":true,\"name\":\"clearLogo\"}],\"Location\":[{\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/Alan Carr's Great Big Bucket List (2026)\"}]},{\"ratingKey\":\"845698\",\"key\":\"/library/metadata/845698/children\",\"parentRatingKey\":\"845697\",\"guid\":\"plex://season/6af1bf1926f80ac6ecd14727\",\"parentGuid\":\"plex://show/6af1bf1926f80ac6ecd1471c\",\"parentSlug\":\"alan-carrs-great-big-bucket-list-1\",\"parentStudio\":\"Zeppotron\",\"type\":\"season\",\"title\":\"Season 1\",\"parentKey\":\"/library/metadata/845697\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"parentTitle\":\"Alan Carr's Great Big Bucket List\",\"summary\":\"\",\"index\":1,\"parentIndex\":1,\"viewCount\":1,\"lastViewedAt\":1795750844,\"parentYear\":2026,\"thumb\":\"/library/metadata/845698/thumb/1795872451\",\"art\":\"/library/metadata/845697/art/1795914602\",\"parentThumb\":\"/library/metadata/845697/thumb/1795914602\",\"leafCount\":4,\"viewedLeafCount\":1,\"addedAt\":1795740633,\"updatedAt\":1795872451,\"Image\":[{\"alt\":\"Season 1\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/845698/thumb/1795872451\"},{\"alt\":\"Season 1\",\"type\":\"background\",\"url\":\"/library/metadata/845697/art/1795914602\"},{\"alt\":\"Season 1\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/845697/clearLogo/1795914602\"},{\"alt\":\"Season 1\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/845697/squareArt/1795914602\"}],\"UltraBlurColors\":{\"topLeft\":\"041c31\",\"topRight\":\"14425d\",\"bottomRight\":\"9b3b1a\",\"bottomLeft\":\"0c3442\"},\"Guid\":[{\"id\":\"tmdb://556253\"}]},{\"ratingKey\":\"845255\",\"key\":\"/library/metadata/845255/children\",\"skipChildren\":true,\"guid\":\"plex://show/6aa150053d2cbda6447bc5a5\",\"slug\":\"geordie-coppers-1\",\"studio\":\"Candour Productions\",\"type\":\"show\",\"title\":\"Geordie Coppers\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"contentRating\":\"gb/18\",\"summary\":\"Observational documentary series following policing in Newcastle-Upon-Tyne, one of Britain's liveliest cities.\",\"index\":1,\"viewCount\":2,\"lastViewedAt\":1795661509,\"year\":2026,\"thumb\":\"/library/metadata/845255/thumb/1795561058\",\"art\":\"/library/metadata/845255/art/1795561058\",\"duration\":2820000,\"originallyAvailableAt\":\"2026-09-14\",\"leafCount\":5,\"viewedLeafCount\":2,\"childCount\":1,\"addedAt\":1795384327,\"updatedAt\":1795561058,\"Image\":[{\"alt\":\"Geordie Coppers\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/845255/thumb/1795561058\"},{\"alt\":\"Geordie Coppers\",\"type\":\"background\",\"url\":\"/library/metadata/845255/art/1795561058\"},{\"alt\":\"Geordie Coppers\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/845255/clearLogo/1795561058\"}],\"UltraBlurColors\":{\"topLeft\":\"172d51\",\"topRight\":\"5a4ca8\",\"bottomRight\":\"071125\",\"bottomLeft\":\"0c2437\"},\"Genre\":[{\"id\":62,\"filter\":\"genre=62\",\"tag\":\"Documentary\"},{\"id\":1423,\"filter\":\"genre=1423\",\"tag\":\"Crime\"}],\"Country\":[{\"id\":81,\"filter\":\"country=81\",\"tag\":\"United Kingdom\"}],\"Guid\":[{\"id\":\"imdb://tt45728900\"},{\"id\":\"tmdb://334435\"},{\"id\":\"tvdb://482110\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":7.2,\"type\":\"audience\"}],\"Role\":[{\"id\":2197915,\"filter\":\"actor=2197915\",\"tag\":\"PC Adam\",\"tagKey\":\"6aaa851efa9df2a8f94b1679\",\"role\":\"\"},{\"id\":2197916,\"filter\":\"actor=2197916\",\"tag\":\"Street Ranger Callum\",\"tagKey\":\"6aaa852103daa7af0094a466\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/0/people/02fafd5c4b247a263a89186a758657e0.jpg\"},{\"id\":2197917,\"filter\":\"actor=2197917\",\"tag\":\"Street Ranger John\",\"tagKey\":\"6aaa8521351ac33c75f686ba\",\"role\":\"\"},{\"id\":2197918,\"filter\":\"actor=2197918\",\"tag\":\"Street Ranger Jamie\",\"tagKey\":\"6aaa851f60e1ed33481de0bf\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/8/people/848f2190c5801d53f5b3749d009516fb.jpg\"},{\"id\":2197919,\"filter\":\"actor=2197919\",\"tag\":\"PC Amy\",\"tagKey\":\"6aaa85221c21cb0a66d9de80\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/9/people/9a3ec7191d13347a42afc541afe43d38.jpg\"},{\"id\":2197920,\"filter\":\"actor=2197920\",\"tag\":\"Police Sergeant Graham\",\"tagKey\":\"6aaa85206700993d7c41b2e5\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/1/people/159ac5e961a538655ee47def24284992.jpg\"},{\"id\":2197921,\"filter\":\"actor=2197921\",\"tag\":\"PC Siobhan\",\"tagKey\":\"6aaa851fd8c26d00117df085\",\"role\":\"\",\"thumb\":\"https://metadata-static.plex.tv/9/people/99a9e5d5d4013851755fad7c0eb0bc87.jpg\"}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"art\"},{\"locked\":true,\"name\":\"label\"},{\"locked\":true,\"name\":\"clearLogo\"}],\"Location\":[{\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/Geordie Coppers (2026)\"}]},{\"ratingKey\":\"845256\",\"key\":\"/library/metadata/845256/children\",\"parentRatingKey\":\"845255\",\"guid\":\"plex://season/6aa150053d2cbda6447bc5a9\",\"parentGuid\":\"plex://show/6aa150053d2cbda6447bc5a5\",\"parentSlug\":\"geordie-coppers-1\",\"parentStudio\":\"Candour Productions\",\"type\":\"season\",\"title\":\"Series 1\",\"parentKey\":\"/library/metadata/845255\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"parentTitle\":\"Geordie Coppers\",\"summary\":\"A documentary series following neighbourhood police officers and their partners as they tackle crime, disorder and the unexpected challenges of keeping Newcastle city centre safe.\",\"index\":1,\"parentIndex\":1,\"viewCount\":2,\"lastViewedAt\":1795661509,\"parentYear\":2026,\"thumb\":\"/library/metadata/845256/thumb/1795471248\",\"art\":\"/library/metadata/845255/art/1795561058\",\"parentThumb\":\"/library/metadata/845255/thumb/1795561058\",\"leafCount\":5,\"viewedLeafCount\":2,\"addedAt\":1795384327,\"updatedAt\":1795471248,\"Image\":[{\"alt\":\"Series 1\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/845256/thumb/1795471248\"},{\"alt\":\"Series 1\",\"type\":\"background\",\"url\":\"/library/metadata/845255/art/1795561058\"},{\"alt\":\"Series 1\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/845255/clearLogo/1795561058\"}],\"UltraBlurColors\":{\"topLeft\":\"172d51\",\"topRight\":\"5a4ca8\",\"bottomRight\":\"071125\",\"bottomLeft\":\"0c2437\"},\"Guid\":[{\"id\":\"tmdb://542087\"},{\"id\":\"tvdb://2266890\"}]},{\"ratingKey\":\"844800\",\"key\":\"/library/metadata/844800/children\",\"skipChildren\":true,\"guid\":\"plex://show/6ae00d45593068b5fe10dabc\",\"slug\":\"he-said-she-said-till-death-do-us-part-1\",\"studio\":\"See It Now Studios\",\"type\":\"show\",\"title\":\"He Said, She Said: Till Death Do Us Part\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"contentRating\":\"TV-MA\",\"summary\":\"Follows a no-holds-barred custody battle between two high-powered lawyers, which extends beyond the courtroom into social media and the court of public opinion.\",\"index\":1,\"viewCount\":2,\"lastViewedAt\":1795388509,\"year\":2026,\"thumb\":\"/library/metadata/844800/thumb/1795653731\",\"art\":\"/library/metadata/844800/art/1795653731\",\"originallyAvailableAt\":\"2026-11-17\",\"leafCount\":3,\"viewedLeafCount\":1,\"childCount\":1,\"addedAt\":1794910525,\"updatedAt\":1795653731,\"primaryExtraKey\":\"/library/metadata/844813\",\"Image\":[{\"alt\":\"He Said, She Said: Till Death Do Us Part\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/844800/thumb/1795653731\"},{\"alt\":\"He Said, She Said: Till Death Do Us Part\",\"type\":\"background\",\"url\":\"/library/metadata/844800/art/1795653731\"},{\"alt\":\"He Said, She Said: Till Death Do Us Part\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/844800/clearLogo/1795653731\"},{\"alt\":\"He Said, She Said: Till Death Do Us Part\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/844800/squareArt/1795653731\"}],\"UltraBlurColors\":{\"topLeft\":\"14030c\",\"topRight\":\"251106\",\"bottomRight\":\"110303\",\"bottomLeft\":\"0c020e\"},\"Genre\":[{\"id\":62,\"filter\":\"genre=62\",\"tag\":\"Documentary\"},{\"id\":12291,\"filter\":\"genre=12291\",\"tag\":\"Mini-Series\"}],\"Country\":[{\"id\":21,\"filter\":\"country=21\",\"tag\":\"United States of America\"}],\"Guid\":[{\"id\":\"imdb://tt49691783\"},{\"id\":\"tmdb://339407\"},{\"id\":\"tvdb://484301\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":6.1,\"type\":\"audience\"}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"label\"},{\"locked\":true,\"name\":\"clearLogo\"}],\"Location\":[{\"path\":\"/var/lib/plexmediaserver/Library/secret/TVShows/He Said, She Said - Till Death Do Us Part (2026)\"}]},{\"ratingKey\":\"844801\",\"key\":\"/library/metadata/844801/children\",\"parentRatingKey\":\"844800\",\"guid\":\"plex://season/6ae2592eae419b2fe474fe53\",\"parentGuid\":\"plex://show/6ae00d45593068b5fe10dabc\",\"parentSlug\":\"he-said-she-said-till-death-do-us-part-1\",\"parentStudio\":\"See It Now Studios\",\"type\":\"season\",\"title\":\"Miniseries\",\"parentKey\":\"/library/metadata/844800\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"parentTitle\":\"He Said, She Said: Till Death Do Us Part\",\"summary\":\"\",\"index\":1,\"parentIndex\":1,\"viewCount\":2,\"lastViewedAt\":1795388509,\"year\":2026,\"thumb\":\"/library/metadata/844801/thumb/1795385218\",\"art\":\"/library/metadata/844800/art/1795653731\",\"parentThumb\":\"/library/metadata/844800/thumb/1795653731\",\"leafCount\":3,\"viewedLeafCount\":1,\"addedAt\":1794910525,\"updatedAt\":1795385218,\"Image\":[{\"alt\":\"Miniseries\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/844801/thumb/1795385218\"},{\"alt\":\"Miniseries\",\"type\":\"background\",\"url\":\"/library/metadata/844800/art/1795653731\"},{\"alt\":\"Miniseries\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/844800/clearLogo/1795653731\"},{\"alt\":\"Miniseries\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/844800/squareArt/1795653731\"}],\"UltraBlurColors\":{\"topLeft\":\"462213\",\"topRight\":\"5f250b\",\"bottomRight\":\"1a0b03\",\"bottomLeft\":\"0d020e\"},\"Guid\":[{\"id\":\"tmdb://552068\"}]},{\"ratingKey\":\"811506\",\"key\":\"/library/metadata/811506/children\",\"skipChildren\":true,\"guid\":\"plex://show/6a3a4dde80970b8208db61f9\",\"slug\":\"it-happened-to-me\",\"type\":\"show\",\"title\":\"It Happened to Me\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"originalTitle\":\"It Happened to Me\",\"summary\":\"One person. One life-altering moment that changes everything. People who lived through the extraordinary speak candidly about the single event that changed the course of their life forever.\",\"index\":1,\"viewCount\":1,\"lastViewedAt\":1794188753,\"year\":2025,\"thumb\":\"/library/metadata/811506/thumb/1794057293\",\"art\":\"/library/metadata/811506/art/1794057293\",\"duration\":780000,\"originallyAvailableAt\":\"2025-12-31\",\"leafCount\":11,\"viewedLeafCount\":1,\"childCount\":1,\"addedAt\":1781126814,\"updatedAt\":1794057293,\"Image\":[{\"alt\":\"It Happened to Me\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/811506/thumb/1794057293\"},{\"alt\":\"It Happened to Me\",\"type\":\"background\",\"url\":\"/library/metadata/811506/art/1794057293\"}],\"UltraBlurColors\":{\"topLeft\":\"472214\",\"topRight\":\"5d5d5d\",\"bottomRight\":\"255b63\",\"bottomLeft\":\"1d4d51\"},\"Genre\":[{\"id\":62,\"filter\":\"genre=62\",\"tag\":\"Documentary\"}],\"Guid\":[{\"id\":\"tvdb://479022\"}],\"Field\":[{\"locked\":true,\"name\":\"title\"},{\"locked\":true,\"name\":\"titleSort\"},{\"locked\":true,\"name\":\"originalTitle\"},{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"originallyAvailableAt\"},{\"locked\":true,\"name\":\"year\"}],\"Location\":[{\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/It Happened to Me (2026)\"}]},{\"ratingKey\":\"811507\",\"key\":\"/library/metadata/811507/children\",\"parentRatingKey\":\"811506\",\"guid\":\"local://811507\",\"parentGuid\":\"plex://show/6a3a4dde80970b8208db61f9\",\"parentSlug\":\"it-happened-to-me\",\"type\":\"season\",\"title\":\"Season 1\",\"parentKey\":\"/library/metadata/811506\",\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionID\":10,\"librarySectionKey\":\"/library/sections/10\",\"parentTitle\":\"It Happened to Me\",\"summary\":\"\",\"index\":1,\"parentIndex\":1,\"viewCount\":1,\"lastViewedAt\":1794188753,\"parentYear\":2025,\"thumb\":\"/library/metadata/811507/thumb/1794189081\",\"art\":\"/library/metadata/811506/art/1794057293\",\"parentThumb\":\"/library/metadata/811506/thumb/1794057293\",\"leafCount\":11,\"viewedLeafCount\":1,\"addedAt\":1781126814,\"updatedAt\":1794189081,\"Image\":[{\"alt\":\"Season 1\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/811507/thumb/1794189081\"},{\"alt\":\"Season 1\",\"type\":\"background\",\"url\":\"/library/metadata/811506/art/1794057293\"}],\"UltraBlurColors\":{\"topLeft\":\"13028e\",\"topRight\":\"99257c\",\"bottomRight\":\"1b045c\",\"bottomLeft\":\"335aa7\"},\"Guid\":[{\"id\":\"tmdb://385009\"}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"label\"}]}]}}"
+  }
+ ],
+ "result": {
+  "items": [
+   {
+    "ratingKey": "845720",
+    "title": "Tyson Fury",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2026,
+    "summary": "Go behind the scenes with Tyson, Paris, and John Fury for an intimate look at the boxer's journey—his climb to the top, his struggles, and his path back. A raw, personal portrait of the Gypsy King like you've never seen.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fthumb%2F1795817984&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fart%2F1795817984&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fart%2F1795817984&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/845720/thumb/1795817984",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6204800,
+    "viewOffsetMs": 2069386,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "TV-MA",
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt50307351",
+     "tmdb": 1811599,
+     "tvdb": null
+    },
+    "tmdbId": 1811599,
+    "originallyAvailableAt": "2026-11-27",
+    "genres": [
+     "Documentary",
+     "Biography"
+    ],
+    "countries": [
+     "United Kingdom"
+    ],
+    "addedAt": 1795770213000,
+    "lastViewedAt": 1796241489000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/6ae5b0b79970ed7158de1df7",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "Optomen Television",
+    "networkLabels": [],
+    "studioLabels": [
+     "Optomen Television"
+    ],
+    "showTmdbId": 1811599,
+    "librarySectionID": "3",
+    "serverId": "id-1",
+    "directors": [
+     "Lucy Wilcox"
+    ],
+    "writers": [],
+    "directorPeople": [
+     {
+      "id": "Lucy Wilcox",
+      "name": "Lucy Wilcox",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [],
+    "cast": [
+     {
+      "id": "Tyson Fury",
+      "name": "Tyson Fury",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Paris Fury",
+      "name": "Paris Fury",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Fury",
+      "name": "John Fury",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1187965",
+      "container": "mkv",
+      "bitrate": 5743,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 6204800,
+      "parts": [
+       {
+        "id": "1192732",
+        "fileName": "Tyson Fury (2026) - WEBDL-1080p - x264 EAC3 Atmos - C76.mkv",
+        "size": 4457896457,
+        "container": "mkv",
+        "durationMs": 6204800,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1187965",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 5743,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "846180",
+    "title": "I'm a Celebrity...Get Me Out of Here!",
+    "showTitle": "I'm a Celebrity...Get Me Out of Here!",
+    "seasonTitle": "Season 26",
+    "type": "episode",
+    "year": 2026,
+    "summary": "Ant and Dec guide viewers through the most recent action, sharing the key moments from the previous day as celebrities face jungle life, changing fortunes and challenges ahead together in camp today.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F223019%2Fthumb&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F223019%2Fart%2F1795564330&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F223019%2Fart%2F1795564330&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/223019/clearLogo/1795564330?X-Plex-Token=TOKEN",
+    "themeKey": "223019",
+    "themeUrl": "http://server-1.test:32400/library/metadata/223019/theme/1795564330?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/846180/thumb/1796253916",
+    "parentThumbPath": "/library/metadata/844762/thumb",
+    "grandparentThumbPath": "/library/metadata/223019/thumb",
+    "durationMs": 3489840,
+    "viewOffsetMs": 0,
+    "index": 16,
+    "parentIndex": 26,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "844762",
+    "grandparentRatingKey": "223019",
+    "contentRating": "Not Rated",
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": 8191033,
+     "tvdb": "12099535"
+    },
+    "tmdbId": 8191033,
+    "originallyAvailableAt": "2026-12-01",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1796167566000,
+    "lastViewedAt": 1796089291000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/6aff624b222626450815280b",
+    "showPlexGuid": "plex://show/5d9c08157b5c2e001e653b98",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [
+     "Overlay"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "10",
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [
+     {
+      "id": "170203",
+      "name": "Anthony McPartlin",
+      "role": "Self - Host",
+      "thumb": "https://metadata-static.plex.tv/a/people/a2a0ad8300b9f1fd7acf5f3db017bfb8.jpg"
+     },
+     {
+      "id": "170204",
+      "name": "Declan Donnelly",
+      "role": "Self - Host",
+      "thumb": "https://metadata-static.plex.tv/people/5d776826961905001eb91135.jpg"
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1188675",
+      "container": "mkv",
+      "bitrate": 7394,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "audioChannels": 2,
+      "durationMs": 3489840,
+      "parts": [
+       {
+        "id": "1193442",
+        "fileName": "I'm a Celebrity.Get Me Out of Here! - S26E16 - Episode 16 - WEBDL-1080p - h264 AAC - RAWR.mkv",
+        "size": 3226609996,
+        "container": "mkv",
+        "durationMs": 3489840,
+        "video": {
+         "codec": "h264",
+         "displayTitle": "1080p",
+         "width": 1920,
+         "height": 1080,
+         "frameRate": 25,
+         "colorTrc": "bt709",
+         "colorPrimaries": "bt709",
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [
+         {
+          "id": "4882218",
+          "codec": "aac",
+          "displayTitle": "English (UK) (AAC Stereo)",
+          "channels": 2,
+          "language": "English (UK)",
+          "languageTag": "en-GB",
+          "selected": true
+         }
+        ],
+        "subtitles": [
+         {
+          "id": "4882219",
+          "codec": "srt",
+          "displayTitle": "English (UK) (SRT)",
+          "language": "English (UK)",
+          "languageTag": "en-GB",
+          "forced": false,
+          "selected": false
+         },
+         {
+          "id": "4882220",
+          "codec": "srt",
+          "displayTitle": "English (UK) SDH (SRT)",
+          "language": "English (UK)",
+          "languageTag": "en-GB",
+          "forced": false,
+          "selected": false
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1188675",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": "progressive",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mkv",
+      "bitrate": 7394,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": 25,
+    "episodeTitle": "Episode 16",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846180%2Fthumb%2F1796253916&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": null,
+    "cardAspect": "2/3"
+   },
+   {
+    "ratingKey": "845700",
+    "title": "Alan Carr's Great Big Bucket List",
+    "showTitle": "Alan Carr's Great Big Bucket List",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2026,
+    "summary": "",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fthumb&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fart%2F1795740633&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fart%2F1795740633&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/845697/clearLogo/1795740633?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/845700/thumb/1795872451",
+    "parentThumbPath": "/library/metadata/845698/thumb",
+    "grandparentThumbPath": "/library/metadata/845697/thumb",
+    "durationMs": 1977216,
+    "viewOffsetMs": 225137,
+    "index": 2,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "845698",
+    "grandparentRatingKey": "845697",
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": 8180445,
+     "tvdb": null
+    },
+    "tmdbId": 8180445,
+    "originallyAvailableAt": "2026-11-27",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1795740633000,
+    "lastViewedAt": 1795750844000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/6b097823245f1cc044824da5",
+    "showPlexGuid": "plex://show/6af1bf1926f80ac6ecd1471c",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "Zeppotron",
+    "networkLabels": [],
+    "studioLabels": [
+     "Zeppotron"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "10",
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [
+     {
+      "id": "Alan Carr",
+      "name": "Alan Carr",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1187944",
+      "container": "mkv",
+      "bitrate": 9752,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1977216,
+      "parts": [
+       {
+        "id": "1192711",
+        "fileName": "Alan Carr's Great Big Bucket List - S01E02 - Episode 2 - WEBDL-1080p - h264 EAC3 - playWEB.mkv",
+        "size": 2410203560,
+        "container": "mkv",
+        "durationMs": 1977216,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1187944",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 9752,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null,
+    "episodeTitle": "Episode 2",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845700%2Fthumb%2F1795872451&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": null,
+    "cardAspect": "2/3"
+   },
+   {
+    "ratingKey": "845258",
+    "title": "Geordie Coppers",
+    "showTitle": "Geordie Coppers",
+    "seasonTitle": "Series 1",
+    "type": "episode",
+    "year": 2026,
+    "summary": "The chase is on to catch a known offender seen brawling on CCTV. PC Sherrie deals with a drunk abusive male. And Ranger John shows a caring side with a member of the street community.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845255%2Fthumb&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845255%2Fart%2F1795384327&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845255%2Fart%2F1795384327&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/845255/clearLogo/1795384327?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/845258/thumb/1795471248",
+    "parentThumbPath": "/library/metadata/845256/thumb",
+    "grandparentThumbPath": "/library/metadata/845255/thumb",
+    "durationMs": 2792042,
+    "viewOffsetMs": 781374,
+    "index": 3,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "845256",
+    "grandparentRatingKey": "845255",
+    "contentRating": "gb/18",
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": 7832669,
+     "tvdb": "11987178"
+    },
+    "tmdbId": 7832669,
+    "originallyAvailableAt": "2026-09-28",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1795384327000,
+    "lastViewedAt": 1795661509000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/6aaffb1127c8fbfafa41ea88",
+    "showPlexGuid": "plex://show/6aa150053d2cbda6447bc5a5",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "Candour Productions",
+    "networkLabels": [],
+    "studioLabels": [
+     "Candour Productions"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "10",
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [
+     {
+      "id": "PC Adam",
+      "name": "PC Adam",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Street Ranger Callum",
+      "name": "Street Ranger Callum",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Street Ranger John",
+      "name": "Street Ranger John",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1187011",
+      "container": "mkv",
+      "bitrate": 5110,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "audioChannels": 2,
+      "durationMs": 2792042,
+      "parts": [
+       {
+        "id": "1191778",
+        "fileName": "Geordie Coppers - S01E03 - Episode 3 - WEBDL-1080p - h264 AAC - Kitsune.mkv",
+        "size": 1783429127,
+        "container": "mkv",
+        "durationMs": 2792042,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1187011",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mkv",
+      "bitrate": 5110,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null,
+    "episodeTitle": "Episode 3",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845258%2Fthumb%2F1795471248&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": null,
+    "cardAspect": "2/3"
+   },
+   {
+    "ratingKey": "844806",
+    "title": "He Said, She Said: Till Death Do Us Part",
+    "showTitle": "He Said, She Said: Till Death Do Us Part",
+    "seasonTitle": "Miniseries",
+    "type": "episode",
+    "year": 2026,
+    "summary": "A bitter custody war escalates as fighting and claims of manipulation tear the family apart.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F844800%2Fthumb&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F844800%2Fart%2F1795653731&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F844800%2Fart%2F1795653731&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/844800/clearLogo/1795653731?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/844806/thumb/1795385218",
+    "parentThumbPath": "/library/metadata/844801/thumb",
+    "grandparentThumbPath": "/library/metadata/844800/thumb",
+    "durationMs": 2941696,
+    "viewOffsetMs": 0,
+    "index": 2,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "844801",
+    "grandparentRatingKey": "844800",
+    "contentRating": "TV-MA",
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": 7987583,
+     "tvdb": null
+    },
+    "tmdbId": 7987583,
+    "originallyAvailableAt": "2026-11-17",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1794910677000,
+    "lastViewedAt": 1794927653000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/6ae2592fae419b2fe474fe65",
+    "showPlexGuid": "plex://show/6ae00d45593068b5fe10dabc",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": "9",
+    "serverId": "id-1",
+    "directors": [
+     "Heidi Ewing",
+     "Rachel Grady"
+    ],
+    "writers": [],
+    "directorPeople": [
+     {
+      "id": "21328",
+      "name": "Heidi Ewing",
+      "role": "",
+      "thumb": "https://metadata-static.plex.tv/c/people/c383bd8c5b24b6cd8ed7d2cc99510f71.jpg"
+     },
+     {
+      "id": "21329",
+      "name": "Rachel Grady",
+      "role": "",
+      "thumb": "https://metadata-static.plex.tv/5/people/5ef9b3ada2f278e32eb6a52479c9ded4.jpg"
+     }
+    ],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [
+     {
+      "id": "1186327",
+      "container": "mkv",
+      "bitrate": 6868,
+      "width": 1920,
+      "height": 960,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 2941696,
+      "parts": [
+       {
+        "id": "1191094",
+        "fileName": "He Said, She Said - Till Death Do Us Part - S01E02 - Episode #1.2 - WEBDL-1080p - h264 EAC3 - RAWR.mkv",
+        "size": 2525503241,
+        "container": "mkv",
+        "durationMs": 2941696,
+        "video": {
+         "codec": "h264",
+         "displayTitle": "1080p",
+         "width": 1920,
+         "height": 960,
+         "frameRate": 23.976,
+         "colorTrc": "bt709",
+         "colorPrimaries": "bt709",
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [
+         {
+          "id": "4868648",
+          "codec": "eac3",
+          "displayTitle": "English (EAC3 5.1)",
+          "channels": 6,
+          "language": "English",
+          "languageTag": "en-US",
+          "selected": true
+         }
+        ],
+        "subtitles": [
+         {
+          "id": "4868649",
+          "codec": "srt",
+          "displayTitle": "English (SRT)",
+          "language": "English",
+          "languageTag": "en-US",
+          "forced": false,
+          "selected": false
+         },
+         {
+          "id": "4868650",
+          "codec": "srt",
+          "displayTitle": "English SDH (SRT)",
+          "language": "English",
+          "languageTag": "en-US",
+          "forced": false,
+          "selected": false
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1186327",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": "progressive",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 6868,
+      "width": 1920,
+      "height": 960
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": 23.976,
+    "episodeTitle": "Episode #1.2",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F844806%2Fthumb%2F1795385218&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": null,
+    "cardAspect": "2/3"
+   },
+   {
+    "ratingKey": "845943",
+    "title": "It Happened to Me",
+    "showTitle": "It Happened to Me",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2026,
+    "summary": "Sabrina Bahsoon shot to fame for her viral tube videos but in March 2026 her life turned upside down overnight.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F811506%2Fthumb&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F811506%2Fart%2F1794057293&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F811506%2Fart%2F1794057293&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/845943/thumb/1796020436",
+    "parentThumbPath": "/library/metadata/811507/thumb",
+    "grandparentThumbPath": "/library/metadata/811506/thumb",
+    "durationMs": 563040,
+    "viewOffsetMs": 0,
+    "index": 11,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "811507",
+    "grandparentRatingKey": "811506",
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2026-11-24",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1796020324000,
+    "lastViewedAt": 1794188753000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "local://845943",
+    "showPlexGuid": "plex://show/6a3a4dde80970b8208db61f9",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": "10",
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [
+     {
+      "id": "1188316",
+      "container": "mp4",
+      "bitrate": 2940,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "audioChannels": 2,
+      "durationMs": 563040,
+      "parts": [
+       {
+        "id": "1193083",
+        "fileName": "It Happened to Me - S01E11 - My Body Attacked My Mind - WEBDL-1080p - h264 AAC - iParr.mp4",
+        "size": 207641638,
+        "container": "mp4",
+        "durationMs": 563040,
+        "video": {
+         "codec": "h264",
+         "displayTitle": "1080p",
+         "width": 1920,
+         "height": 1080,
+         "frameRate": 50,
+         "colorTrc": "bt709",
+         "colorPrimaries": "bt709",
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [
+         {
+          "id": "4880801",
+          "codec": "aac",
+          "displayTitle": "English (AAC Stereo)",
+          "channels": 2,
+          "language": "English",
+          "languageTag": "en",
+          "selected": true
+         }
+        ],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1188316",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": "progressive",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mp4",
+      "bitrate": 2940,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": 50,
+    "episodeTitle": "My Body Attacked My Mind",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845943%2Fthumb%2F1796020436&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": null,
+    "cardAspect": "2/3"
+   }
+  ],
+  "refreshed": [
+   {
+    "ratingKey": "845720",
+    "title": "Tyson Fury",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2026,
+    "summary": "Go behind the scenes with Tyson, Paris, and John Fury for an intimate look at the boxer's journey—his climb to the top, his struggles, and his path back. A raw, personal portrait of the Gypsy King like you've never seen.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fthumb%2F1795817984&X-Plex-Token=TOKEN",
+    "art": "/library/metadata/845720/art/1795817984",
+    "heroArt": null,
+    "backdropArt": "/library/metadata/845720/art/1795817984",
+    "squareArt": null,
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/845720/thumb/1795817984",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6204800,
+    "viewOffsetMs": 2069386,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "TV-MA",
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt50307351",
+     "tmdb": 1811599,
+     "tvdb": null
+    },
+    "tmdbId": 1811599,
+    "originallyAvailableAt": "2026-11-27",
+    "genres": [
+     "Documentary",
+     "Biography"
+    ],
+    "countries": [
+     "United Kingdom"
+    ],
+    "addedAt": 1795770213000,
+    "lastViewedAt": 1796241489000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/6ae5b0b79970ed7158de1df7",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "Optomen Television",
+    "networkLabels": [],
+    "studioLabels": [
+     "Optomen Television"
+    ],
+    "showTmdbId": 1811599,
+    "librarySectionID": "3",
+    "serverId": "id-1",
+    "directors": [
+     "Lucy Wilcox"
+    ],
+    "writers": [],
+    "directorPeople": [
+     {
+      "id": "Lucy Wilcox",
+      "name": "Lucy Wilcox",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [],
+    "cast": [
+     {
+      "id": "Tyson Fury",
+      "name": "Tyson Fury",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Paris Fury",
+      "name": "Paris Fury",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "John Fury",
+      "name": "John Fury",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1187965",
+      "container": "mkv",
+      "bitrate": 5743,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 6204800,
+      "parts": [
+       {
+        "id": "1192732",
+        "fileName": "Tyson Fury (2026) - WEBDL-1080p - x264 EAC3 Atmos - C76.mkv",
+        "size": 4457896457,
+        "container": "mkv",
+        "durationMs": 6204800,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1187965",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 5743,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "846180",
+    "title": "I'm a Celebrity...Get Me Out of Here!",
+    "showTitle": "I'm a Celebrity...Get Me Out of Here!",
+    "seasonTitle": "Season 26",
+    "type": "episode",
+    "year": 2026,
+    "summary": "Ant and Dec guide viewers through the most recent action, sharing the key moments from the previous day as celebrities face jungle life, changing fortunes and challenges ahead together in camp today.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F223019%2Fthumb%2F1795564330&X-Plex-Token=TOKEN",
+    "art": "/library/metadata/223019/art/1795564330",
+    "heroArt": null,
+    "backdropArt": "/library/metadata/223019/art/1795564330",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/223019/clearLogo/1795564330?X-Plex-Token=TOKEN",
+    "themeKey": "223019",
+    "themeUrl": "http://server-1.test:32400/library/metadata/223019/theme/1795564330?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/846180/thumb/1796253916",
+    "parentThumbPath": "/library/metadata/844762/thumb/1796255770",
+    "grandparentThumbPath": "/library/metadata/223019/thumb/1795564330",
+    "durationMs": 3489840,
+    "viewOffsetMs": 0,
+    "index": 16,
+    "parentIndex": 26,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "844762",
+    "grandparentRatingKey": "223019",
+    "contentRating": "Not Rated",
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": 8191033,
+     "tvdb": "12099535"
+    },
+    "tmdbId": 8191033,
+    "originallyAvailableAt": "2026-12-01",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1796167566000,
+    "lastViewedAt": 1796089291000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/6aff624b222626450815280b",
+    "showPlexGuid": "plex://show/5d9c08157b5c2e001e653b98",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [
+     "Overlay"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "10",
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [
+     {
+      "id": "170203",
+      "name": "Anthony McPartlin",
+      "role": "Self - Host",
+      "thumb": "https://metadata-static.plex.tv/a/people/a2a0ad8300b9f1fd7acf5f3db017bfb8.jpg"
+     },
+     {
+      "id": "170204",
+      "name": "Declan Donnelly",
+      "role": "Self - Host",
+      "thumb": "https://metadata-static.plex.tv/people/5d776826961905001eb91135.jpg"
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1188675",
+      "container": "mkv",
+      "bitrate": 7394,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "audioChannels": 2,
+      "durationMs": 3489840,
+      "parts": [
+       {
+        "id": "1193442",
+        "fileName": "I'm a Celebrity.Get Me Out of Here! - S26E16 - Episode 16 - WEBDL-1080p - h264 AAC - RAWR.mkv",
+        "size": 3226609996,
+        "container": "mkv",
+        "durationMs": 3489840,
+        "video": {
+         "codec": "h264",
+         "displayTitle": "1080p",
+         "width": 1920,
+         "height": 1080,
+         "frameRate": 25,
+         "colorTrc": "bt709",
+         "colorPrimaries": "bt709",
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [
+         {
+          "id": "4882218",
+          "codec": "aac",
+          "displayTitle": "English (UK) (AAC Stereo)",
+          "channels": 2,
+          "language": "English (UK)",
+          "languageTag": "en-GB",
+          "selected": true
+         }
+        ],
+        "subtitles": [
+         {
+          "id": "4882219",
+          "codec": "srt",
+          "displayTitle": "English (UK) (SRT)",
+          "language": "English (UK)",
+          "languageTag": "en-GB",
+          "forced": false,
+          "selected": false
+         },
+         {
+          "id": "4882220",
+          "codec": "srt",
+          "displayTitle": "English (UK) SDH (SRT)",
+          "language": "English (UK)",
+          "languageTag": "en-GB",
+          "forced": false,
+          "selected": false
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1188675",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": "progressive",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mkv",
+      "bitrate": 7394,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": 25,
+    "episodeTitle": "Episode 16",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846180%2Fthumb%2F1796253916&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": 1795564330,
+    "cardAspect": "2/3"
+   },
+   {
+    "ratingKey": "845700",
+    "title": "Alan Carr's Great Big Bucket List",
+    "showTitle": "Alan Carr's Great Big Bucket List",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2026,
+    "summary": "",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fthumb%2F1795914602&X-Plex-Token=TOKEN",
+    "art": "/library/metadata/845697/art/1795914602",
+    "heroArt": null,
+    "backdropArt": "/library/metadata/845697/art/1795914602",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/845697/clearLogo/1795740633?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/845700/thumb/1795872451",
+    "parentThumbPath": "/library/metadata/845698/thumb/1795872451",
+    "grandparentThumbPath": "/library/metadata/845697/thumb/1795914602",
+    "durationMs": 1977216,
+    "viewOffsetMs": 225137,
+    "index": 2,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "845698",
+    "grandparentRatingKey": "845697",
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": 8180445,
+     "tvdb": null
+    },
+    "tmdbId": 8180445,
+    "originallyAvailableAt": "2026-11-27",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1795740633000,
+    "lastViewedAt": 1795750844000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/6b097823245f1cc044824da5",
+    "showPlexGuid": "plex://show/6af1bf1926f80ac6ecd1471c",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "Zeppotron",
+    "networkLabels": [],
+    "studioLabels": [
+     "Zeppotron"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "10",
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [
+     {
+      "id": "Alan Carr",
+      "name": "Alan Carr",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1187944",
+      "container": "mkv",
+      "bitrate": 9752,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 1977216,
+      "parts": [
+       {
+        "id": "1192711",
+        "fileName": "Alan Carr's Great Big Bucket List - S01E02 - Episode 2 - WEBDL-1080p - h264 EAC3 - playWEB.mkv",
+        "size": 2410203560,
+        "container": "mkv",
+        "durationMs": 1977216,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1187944",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 9752,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null,
+    "episodeTitle": "Episode 2",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845700%2Fthumb%2F1795872451&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": 1795914602,
+    "cardAspect": "2/3"
+   },
+   {
+    "ratingKey": "845258",
+    "title": "Geordie Coppers",
+    "showTitle": "Geordie Coppers",
+    "seasonTitle": "Series 1",
+    "type": "episode",
+    "year": 2026,
+    "summary": "The chase is on to catch a known offender seen brawling on CCTV. PC Sherrie deals with a drunk abusive male. And Ranger John shows a caring side with a member of the street community.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845255%2Fthumb%2F1795561058&X-Plex-Token=TOKEN",
+    "art": "/library/metadata/845255/art/1795561058",
+    "heroArt": null,
+    "backdropArt": "/library/metadata/845255/art/1795561058",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/845255/clearLogo/1795384327?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/845258/thumb/1795471248",
+    "parentThumbPath": "/library/metadata/845256/thumb/1795471248",
+    "grandparentThumbPath": "/library/metadata/845255/thumb/1795561058",
+    "durationMs": 2792042,
+    "viewOffsetMs": 781374,
+    "index": 3,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "845256",
+    "grandparentRatingKey": "845255",
+    "contentRating": "gb/18",
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": 7832669,
+     "tvdb": "11987178"
+    },
+    "tmdbId": 7832669,
+    "originallyAvailableAt": "2026-09-28",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1795384327000,
+    "lastViewedAt": 1795661509000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/6aaffb1127c8fbfafa41ea88",
+    "showPlexGuid": "plex://show/6aa150053d2cbda6447bc5a5",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "Candour Productions",
+    "networkLabels": [],
+    "studioLabels": [
+     "Candour Productions"
+    ],
+    "showTmdbId": null,
+    "librarySectionID": "10",
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [
+     {
+      "id": "PC Adam",
+      "name": "PC Adam",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Street Ranger Callum",
+      "name": "Street Ranger Callum",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Street Ranger John",
+      "name": "Street Ranger John",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1187011",
+      "container": "mkv",
+      "bitrate": 5110,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "audioChannels": 2,
+      "durationMs": 2792042,
+      "parts": [
+       {
+        "id": "1191778",
+        "fileName": "Geordie Coppers - S01E03 - Episode 3 - WEBDL-1080p - h264 AAC - Kitsune.mkv",
+        "size": 1783429127,
+        "container": "mkv",
+        "durationMs": 2792042,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1187011",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mkv",
+      "bitrate": 5110,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null,
+    "episodeTitle": "Episode 3",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845258%2Fthumb%2F1795471248&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": 1795561058,
+    "cardAspect": "2/3"
+   },
+   {
+    "ratingKey": "844806",
+    "title": "He Said, She Said: Till Death Do Us Part",
+    "showTitle": "He Said, She Said: Till Death Do Us Part",
+    "seasonTitle": "Miniseries",
+    "type": "episode",
+    "year": 2026,
+    "summary": "A bitter custody war escalates as fighting and claims of manipulation tear the family apart.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F844800%2Fthumb%2F1795653731&X-Plex-Token=TOKEN",
+    "art": "/library/metadata/844800/art/1795653731",
+    "heroArt": null,
+    "backdropArt": "/library/metadata/844800/art/1795653731",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/844800/clearLogo/1795653731?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/844806/thumb/1795385218",
+    "parentThumbPath": "/library/metadata/844801/thumb/1795385218",
+    "grandparentThumbPath": "/library/metadata/844800/thumb/1795653731",
+    "durationMs": 2941696,
+    "viewOffsetMs": 0,
+    "index": 2,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "844801",
+    "grandparentRatingKey": "844800",
+    "contentRating": "TV-MA",
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": 7987583,
+     "tvdb": null
+    },
+    "tmdbId": 7987583,
+    "originallyAvailableAt": "2026-11-17",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1794910677000,
+    "lastViewedAt": 1794927653000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://episode/6ae2592fae419b2fe474fe65",
+    "showPlexGuid": "plex://show/6ae00d45593068b5fe10dabc",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": "9",
+    "serverId": "id-1",
+    "directors": [
+     "Heidi Ewing",
+     "Rachel Grady"
+    ],
+    "writers": [],
+    "directorPeople": [
+     {
+      "id": "21328",
+      "name": "Heidi Ewing",
+      "role": "",
+      "thumb": "https://metadata-static.plex.tv/c/people/c383bd8c5b24b6cd8ed7d2cc99510f71.jpg"
+     },
+     {
+      "id": "21329",
+      "name": "Rachel Grady",
+      "role": "",
+      "thumb": "https://metadata-static.plex.tv/5/people/5ef9b3ada2f278e32eb6a52479c9ded4.jpg"
+     }
+    ],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [
+     {
+      "id": "1186327",
+      "container": "mkv",
+      "bitrate": 6868,
+      "width": 1920,
+      "height": 960,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 2941696,
+      "parts": [
+       {
+        "id": "1191094",
+        "fileName": "He Said, She Said - Till Death Do Us Part - S01E02 - Episode #1.2 - WEBDL-1080p - h264 EAC3 - RAWR.mkv",
+        "size": 2525503241,
+        "container": "mkv",
+        "durationMs": 2941696,
+        "video": {
+         "codec": "h264",
+         "displayTitle": "1080p",
+         "width": 1920,
+         "height": 960,
+         "frameRate": 23.976,
+         "colorTrc": "bt709",
+         "colorPrimaries": "bt709",
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [
+         {
+          "id": "4868648",
+          "codec": "eac3",
+          "displayTitle": "English (EAC3 5.1)",
+          "channels": 6,
+          "language": "English",
+          "languageTag": "en-US",
+          "selected": true
+         }
+        ],
+        "subtitles": [
+         {
+          "id": "4868649",
+          "codec": "srt",
+          "displayTitle": "English (SRT)",
+          "language": "English",
+          "languageTag": "en-US",
+          "forced": false,
+          "selected": false
+         },
+         {
+          "id": "4868650",
+          "codec": "srt",
+          "displayTitle": "English SDH (SRT)",
+          "language": "English",
+          "languageTag": "en-US",
+          "forced": false,
+          "selected": false
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1186327",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": "progressive",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 6868,
+      "width": 1920,
+      "height": 960
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": 23.976,
+    "episodeTitle": "Episode #1.2",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F844806%2Fthumb%2F1795385218&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": 1795653731,
+    "cardAspect": "2/3"
+   },
+   {
+    "ratingKey": "845943",
+    "title": "It Happened to Me",
+    "showTitle": "It Happened to Me",
+    "seasonTitle": "Season 1",
+    "type": "episode",
+    "year": 2026,
+    "summary": "Sabrina Bahsoon shot to fame for her viral tube videos but in March 2026 her life turned upside down overnight.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F811506%2Fthumb%2F1794057293&X-Plex-Token=TOKEN",
+    "art": "/library/metadata/811506/art/1794057293",
+    "heroArt": null,
+    "backdropArt": "/library/metadata/811506/art/1794057293",
+    "squareArt": null,
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/845943/thumb/1796020436",
+    "parentThumbPath": "/library/metadata/811507/thumb/1794189081",
+    "grandparentThumbPath": "/library/metadata/811506/thumb/1794057293",
+    "durationMs": 563040,
+    "viewOffsetMs": 0,
+    "index": 11,
+    "parentIndex": 1,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "811507",
+    "grandparentRatingKey": "811506",
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2026-11-24",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1796020324000,
+    "lastViewedAt": 1794188753000,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "local://845943",
+    "showPlexGuid": "plex://show/6a3a4dde80970b8208db61f9",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": "10",
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [
+     {
+      "id": "1188316",
+      "container": "mp4",
+      "bitrate": 2940,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "audioChannels": 2,
+      "durationMs": 563040,
+      "parts": [
+       {
+        "id": "1193083",
+        "fileName": "It Happened to Me - S01E11 - My Body Attacked My Mind - WEBDL-1080p - h264 AAC - iParr.mp4",
+        "size": 207641638,
+        "container": "mp4",
+        "durationMs": 563040,
+        "video": {
+         "codec": "h264",
+         "displayTitle": "1080p",
+         "width": 1920,
+         "height": 1080,
+         "frameRate": 50,
+         "colorTrc": "bt709",
+         "colorPrimaries": "bt709",
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [
+         {
+          "id": "4880801",
+          "codec": "aac",
+          "displayTitle": "English (AAC Stereo)",
+          "channels": 2,
+          "language": "English",
+          "languageTag": "en",
+          "selected": true
+         }
+        ],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1188316",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": "progressive",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mp4",
+      "bitrate": 2940,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": 50,
+    "episodeTitle": "My Body Attacked My Mind",
+    "episodeThumb": "http://server-1.test:32400/photo/:/transcode?width=426&height=240&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845943%2Fthumb%2F1796020436&X-Plex-Token=TOKEN",
+    "thumbUpdatedAt": 1794057293,
+    "cardAspect": "2/3"
+   }
+  ],
+  "weeks": null
+ },
+ "error": null
+}

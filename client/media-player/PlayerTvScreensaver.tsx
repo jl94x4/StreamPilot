@@ -2,9 +2,24 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchMediaPlayerScreensaver, fetchMediaPlayerWatchlist } from './api';
 import { buildPlayDeck } from './screensaverDeck.js';
-import { plexLogoUrl, plexScreensaverBackdropUrl } from './playerUtils';
+import { formatPlayerDuration, isWeakTvDevice, plexImageUrl, plexLogoUrl, plexScreensaverBackdropUrl } from './playerUtils';
 import { PlayerClearLogo } from './PlayerClearLogo';
-import type { PlayerScreensaverSource, PlayerScreensaverStyle } from './playerSettings';
+import { PlayerScreensaverWeatherBlock } from './PlayerScreensaverWeather';
+import { cachedWeather, formatTemp, loadWeather, wantsFahrenheit, type WeatherNow } from './screensaverWeather';
+import { isNativeHomeSupported, nativeScreensaverHide, nativeScreensaverSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { apiFetch } from '../shared/api';
+import type {
+    PlayerScreensaverClockPos,
+    PlayerScreensaverClockSize,
+    PlayerScreensaverDim,
+    PlayerScreensaverInfo,
+    PlayerScreensaverSource,
+    PlayerScreensaverStyle,
+    PlayerScreensaverTransition,
+    PlayerScreensaverWeather,
+    PlayerScreensaverWeatherUnit,
+    PlayerScreensaverWeatherPos,
+} from './playerSettings';
 import type { PlayerItem } from './types';
 
 const IDLE_MS = 120_000;
@@ -34,17 +49,84 @@ type Slide = {
     artUrl: string;
     title: string;
     logoUrl: string;
+    /** Year, rating, runtime and genres on one line (Spotlight, Gallery). */
+    meta: string;
+    summary: string;
+    /** Small poster for the Poster wall. */
+    posterUrl: string;
+    /** The title behind the picture: Up on the remote opens it. */
+    item: PlayerItem;
+    factType: 'movie' | 'tv';
+    factTitle: string;
+    factYear: number | null;
+    /** Facts from Plex's own data about the title (always available). */
+    plexFacts: string[];
+};
+
+const factCache = new Map<string, string[]>();
+const loadFacts = async (slide: Slide): Promise<string[]> => {
+    const key = `${slide.factType}:${slide.factTitle}:${slide.factYear || ''}`;
+    const hit = factCache.get(key);
+    if (hit) return hit;
+    let facts: string[] = [];
+    try {
+        const params = new URLSearchParams({ mediaType: slide.factType, mediaId: '0', title: slide.factTitle });
+        if (slide.factYear) params.set('year', String(slide.factYear));
+        const res = await apiFetch(`/api/discovery/fact?${params.toString()}`) as { facts?: string[]; fact?: string | null };
+        facts = (Array.isArray(res?.facts) && res.facts.length ? res.facts : (res?.fact ? [res.fact] : []))
+            .map((row) => String(row || '').trim())
+            .filter((row) => row.length >= 40 && row.length <= 230);
+    } catch {
+        facts = [];
+    }
+    facts = [...facts, ...slide.plexFacts];
+    factCache.set(key, facts);
+    return facts;
+};
+
+const plexFactsFor = (item: PlayerItem): string[] => {
+    const row = item as PlayerItem & { studio?: string; directors?: string[]; leafCount?: number | null; childCount?: number | null; audienceRating?: number | null };
+    const out: string[] = [];
+    const name = String(item.showTitle || item.title || '').trim();
+    const isShow = item.type === 'show' || item.type === 'episode' || item.type === 'season';
+    const studio = String(row.studio || '').trim();
+    if (studio) out.push(`${name} is from ${studio}.`);
+    if (row.directors?.length) out.push(`Directed by ${row.directors.slice(0, 2).join(' and ')}.`);
+    if (item.year) out.push(`${name} ${isShow ? 'first aired' : 'was released'} in ${item.year}.`);
+    if (isShow && row.childCount && row.childCount > 0) out.push(`${name} has ${row.childCount} season${row.childCount === 1 ? '' : 's'} in your library${row.leafCount ? `, ${row.leafCount} episodes in all` : ''}.`);
+    if (!isShow && item.durationMs) out.push(`${name} runs ${formatPlayerDuration(item.durationMs)}.`);
+    if (Array.isArray(item.genres) && item.genres.length > 1) out.push(`${name} is filed under ${item.genres.slice(0, 3).join(', ')}.`);
+    if (item.contentRating) out.push(`${name} is rated ${item.contentRating}.`);
+    if (row.audienceRating && row.audienceRating > 0) out.push(`Audiences score ${name} ${Number(row.audienceRating).toFixed(1)} out of 10.`);
+    return out;
+};
+
+const metaLineFor = (item: PlayerItem) => [
+    item.year ? String(item.year) : '',
+    item.contentRating ? String(item.contentRating) : '',
+    item.durationMs ? formatPlayerDuration(item.durationMs) : '',
+    Array.isArray(item.genres) ? item.genres.slice(0, 3).join(', ') : '',
+].filter(Boolean).join('   ·   ');
+
+const posterFor = (item: PlayerItem) => {
+    const thumb = item.type === 'episode'
+        ? String((item as { grandparentThumb?: string }).grandparentThumb || item.thumb || '')
+        : String(item.thumb || '');
+    return thumb ? plexImageUrl(thumb, 300, 450) : '';
 };
 
 const slidesFromItems = (items: PlayerItem[]): Slide[] => {
     const seen = new Set<string>();
     const out: Slide[] = [];
     for (const item of items) {
+        // The real background first. heroArt is the designed 16:9 card (title and logo baked in, often a
+        // dark or mostly empty picture): Continue Watching movies carry it, and starting on it gave
+        // black screensaver slides. It is only used when there is no background at all.
         const art = String(
             (item as { backdropArt?: string | null }).backdropArt
-            || item.heroArt
             || (item as { backdropUrl?: string }).backdropUrl
             || item.art
+            || item.heroArt
             || item.thumb
             || '',
         ).trim();
@@ -64,6 +146,14 @@ const slidesFromItems = (items: PlayerItem[]): Slide[] => {
             artUrl,
             title: String(item.showTitle || item.title || '').trim(),
             logoUrl: plexLogoUrl(item.logo) || '',
+            meta: metaLineFor(item),
+            summary: String(item.tagline || item.summary || '').trim().slice(0, 320),
+            posterUrl: posterFor(item),
+            item,
+            factType: item.type === 'movie' ? 'movie' : 'tv',
+            factTitle: String(item.type === 'episode' || item.type === 'season' ? (item.showTitle || item.title) : item.title || '').trim(),
+            plexFacts: plexFactsFor(item),
+            factYear: (item.type === 'movie' || item.type === 'show') && item.year ? Number(item.year) || null : null,
         });
         if (out.length >= 24) break;
     }
@@ -93,8 +183,24 @@ type Props = {
     delayMs?: number;
     /** How long each picture stays up. */
     slideMs?: number;
-    /** Crossfading art, slow pan and zoom, or a clock on black. */
+    /** Crossfading art, slow pan and zoom, a framed Gallery, a Spotlight, a Poster wall or a clock. */
     look?: PlayerScreensaverStyle;
+    /** What appears with the art. */
+    info?: PlayerScreensaverInfo;
+    clockPos?: PlayerScreensaverClockPos;
+    clockSize?: PlayerScreensaverClockSize;
+    weather?: PlayerScreensaverWeather;
+    weatherUnit?: PlayerScreensaverWeatherUnit;
+    weatherCity?: string;
+    weatherPos?: PlayerScreensaverWeatherPos;
+    dim?: PlayerScreensaverDim;
+    transition?: PlayerScreensaverTransition;
+    /** Show the picture source above the clock. */
+    showSource?: boolean;
+    /** A Did you know? fact about the title under the picture. */
+    showFacts?: boolean;
+    /** Up on the remote while the screensaver is showing opens that title. */
+    onOpenItem?: (item: PlayerItem) => void;
 };
 
 /** useTvRemote fires this when the native Back arrives while the screensaver is up. */
@@ -116,7 +222,21 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
     delayMs = IDLE_MS,
     slideMs = SLIDE_MS,
     look = 'slideshow',
+    info = 'title',
+    clockPos = 'bottomLeft',
+    clockSize = 'medium',
+    weather = 'off',
+    weatherUnit = 'auto',
+    weatherCity = '',
+    weatherPos = 'bottomRight',
+    dim = 'medium',
+    transition = 'fade',
+    showSource = true,
+    showFacts = false,
+    onOpenItem,
 }) => {
+    const onOpenItemRef = useRef(onOpenItem);
+    onOpenItemRef.current = onOpenItem;
     const [remoteItems, setRemoteItems] = useState<PlayerItem[]>([]);
     const fetchGen = useRef(0);
     const continueWatchingRef = useRef(continueWatchingItems);
@@ -171,6 +291,27 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
             : '',
     ]);
 
+    // The pool is otherwise fetched once per session, so a background changed on a show since then
+    // kept showing the old picture. Each time the screensaver starts, quietly pull a fresh pool.
+    const activeForRefresh = useRef(false);
+    const [activeFlag, setActiveFlag] = useState(false);
+    useEffect(() => {
+        if (!enabled || !activeFlag || activeForRefresh.current) return undefined;
+        if (source === 'watchlist' || source === 'recommended') return undefined;
+        activeForRefresh.current = true;
+        let cancelled = false;
+        void fetchMediaPlayerScreensaver(source)
+            .then((data) => {
+                const items = data?.items || [];
+                if (!cancelled && items.length) setRemoteItems(items);
+            })
+            .catch(() => undefined);
+        return () => { cancelled = true; };
+    }, [enabled, activeFlag, source]);
+    useEffect(() => {
+        if (!activeFlag) activeForRefresh.current = false;
+    }, [activeFlag]);
+
     const poolItems = useMemo(() => {
         if (remoteItems.length) return remoteItems;
         if (source === 'recommended' && recommendedItems.length) return recommendedItems;
@@ -181,10 +322,13 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
     const poolItemsRef = useRef(poolItems);
     poolItemsRef.current = poolItems;
 
+    // Slides whose picture failed to load are left out for the rest of the session: a broken one
+    // showed as a black screen. The "pool changed" effect below then moves on to another slide.
+    const [brokenKeys, setBrokenKeys] = useState<string[]>([]);
     // Pool contents only. Play order is a fresh shuffle each time the screensaver starts.
     const slides = useMemo(
-        () => slidesFromItems(poolItemsRef.current),
-        [poolKey],
+        () => slidesFromItems(poolItemsRef.current).filter((slide) => !brokenKeys.includes(slide.key)),
+        [poolKey, brokenKeys],
     );
     const slidesRef = useRef(slides);
     slidesRef.current = slides;
@@ -192,6 +336,7 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
     const [active, setActive] = useState(false);
     const activeRef = useRef(false);
     activeRef.current = active;
+    useEffect(() => { setActiveFlag(active); }, [active]);
     const [clock, setClock] = useState(() => formatClock(new Date()));
     const [frame, setFrame] = useState<{
         current: Slide;
@@ -270,6 +415,22 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
         const onKeyDown = (event: KeyboardEvent) => {
             if (cancelled || document.visibilityState === 'hidden') return;
             if (activeRef.current) {
+                const shownNow = slidesRef.current.find((row) => row.key === currentKeyRef.current);
+                // A trailer slide also opens on Down (Up opens a library title, Down plays the trailer).
+                const downOnTrailer = (event.key === 'ArrowDown' || event.keyCode === 40) && Boolean(shownNow?.item?.trailer);
+                if (((event.key === 'ArrowUp' || event.keyCode === 38) || downOnTrailer) && onOpenItemRef.current) {
+                    const shown = shownNow;
+                    if (shown) {
+                        const open = onOpenItemRef.current;
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                        swallowKeyUp = event.key || String(event.keyCode);
+                        markClosed();
+                        dismiss();
+                        window.setTimeout(() => open(shown.item), 0);
+                        return;
+                    }
+                }
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 swallowKeyUp = event.key || String(event.keyCode);
@@ -312,7 +473,20 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
         };
         document.addEventListener('visibilitychange', onVisibility);
 
+        // TV app: the screensaver is drawn natively and takes the remote, so its keys arrive here as one event.
+        const offNative = isNativeHomeSupported()
+            ? onNativeHomeEvent('screensaverPick', (data) => {
+                if (cancelled || !activeRef.current) return;
+                const shown = slidesRef.current.find((row) => row.key === currentKeyRef.current);
+                const open = onOpenItemRef.current;
+                markClosed();
+                dismiss();
+                if (data?.key === 'up' && open && shown) window.setTimeout(() => open(shown.item), 0);
+            })
+            : null;
+
         return () => {
+            offNative?.();
             cancelled = true;
             clearIdle();
             window.removeEventListener('keydown', onKeyDown, true);
@@ -405,28 +579,150 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
     }, [active, frame, slides]);
 
     useEffect(() => {
-        if (!active) return undefined;
+        if (!active || isNativeHomeSupported()) return undefined;
         const tick = () => setClock(formatClock(new Date()));
         tick();
         const id = window.setInterval(tick, 1000);
         return () => window.clearInterval(id);
     }, [active]);
 
-    if (!active || !frame?.current) return null;
+    const [fact, setFact] = useState('');
+    const factSlide = frame?.current || null;
+    const factKey = factSlide ? factSlide.key : '';
+    useEffect(() => {
+        setFact('');
+        if (!active || !showFacts || !factSlide || !factSlide.factTitle) return undefined;
+        let cancelled = false;
+        void loadFacts(factSlide).then((facts) => {
+            if (cancelled || !facts.length) return;
+            setFact(facts[Math.floor(Math.random() * facts.length)]);
+        });
+        return () => { cancelled = true; };
+    }, [active, showFacts, factKey]);
 
-    const { current, outgoing, gen } = frame;
-    const watermark = String(sourceLabel || '').trim();
+    // TV app: send the current frame to the native view.
+    const native = isNativeHomeSupported();
+    const [weatherNow, setWeatherNow] = useState<WeatherNow | null>(() => (native && weather !== 'off' ? cachedWeather(weatherCity) : null));
+    useEffect(() => {
+        if (!native || !active || weather === 'off') return undefined;
+        let cancelled = false;
+        const pull = () => { void loadWeather(weatherCity).then((next) => { if (!cancelled && next) setWeatherNow(next); }); };
+        pull();
+        const id = window.setInterval(pull, 10 * 60_000);
+        return () => { cancelled = true; window.clearInterval(id); };
+    }, [native, active, weather, weatherCity]);
+    useEffect(() => {
+        if (!native) return undefined;
+        if (!active || !frame?.current) {
+            nativeScreensaverHide();
+            return undefined;
+        }
+        const cur = frame.current;
+        const isClockLook = look === 'clock';
+        const isGal = look === 'gallery';
+        const isSpot = look === 'spotlight';
+        const isWallLook = look === 'posters';
+        const nativePos: PlayerScreensaverClockPos = isClockLook
+            ? (clockPos === 'topLeft' || clockPos === 'topRight' || clockPos === 'bottomRight' ? clockPos : 'bottomLeft')
+            : ((isGal || isSpot) && clockPos === 'bottomLeft' ? 'topRight' : clockPos);
+        const upcoming = deckRef.current[deckIndexRef.current + 1];
+        const nextArt = upcoming ? (slides.find((row) => row.key === upcoming.key)?.artUrl || upcoming.artUrl) : '';
+        const nudge = shiftClock ? CLOCK_NUDGES[Math.abs(frame.gen) % CLOCK_NUDGES.length] : null;
+        const f = wantsFahrenheit(weatherUnit);
+        const sameCorner = weather !== 'off' && ((weatherPos === 'bottomRight' && nativePos === 'bottomRight') || (weatherPos === 'bottomLeft' && nativePos === 'bottomLeft' && !isClockLook));
+        const weatherPayload = weather !== 'off' && weatherNow ? {
+            pos: weatherPos,
+            raised: sameCorner,
+            temp: formatTemp(weatherNow.tempC, f),
+            text: weather === 'minimal' || weather === 'badge' ? '' : weatherNow.text,
+            city: weather === 'glass' || weather === 'stacked' || weather === 'forecast' ? (weatherNow.city || '') : '',
+            days: weather === 'forecast'
+                ? weatherNow.days.map((day, i) => ({ l: day.label, hi: formatTemp(i === 0 ? weatherNow.tempC : day.hi, f), lo: formatTemp(day.lo, f) }))
+                : [],
+        } : null;
+        nativeScreensaverSet(JSON.stringify({
+            look,
+            dim,
+            size: clockSize,
+            transition,
+            slideMs,
+            gen: frame.gen,
+            art: cur.artUrl,
+            nextArt,
+            logo: cur.logoUrl,
+            title: cur.title,
+            meta: cur.meta,
+            summary: cur.summary,
+            details: info === 'details' || isSpot,
+            showTitle: !isClockLook && !isWallLook && info !== 'clock',
+            posters: isWallLook ? slides.filter((slide) => slide.posterUrl).map((slide) => slide.posterUrl) : [],
+            rows: isWallLook && isWeakTvDevice() ? 2 : 3,
+            clockPos: nativePos,
+            showClock: isClockLook || nativePos !== 'off',
+            watermark: showSource ? String(sourceLabel || '').trim() : '',
+            nudge,
+            fact,
+            canOpen: Boolean(onOpenItem),
+            trailer: Boolean(cur.item?.trailer),
+            weather: weatherPayload,
+        }));
+    }, [native, active, frame, look, dim, clockSize, transition, slideMs, info, clockPos, shiftClock, showSource, sourceLabel, fact, weather, weatherPos, weatherUnit, weatherNow, slides, onOpenItem]);
+    useEffect(() => {
+        if (!native) return undefined;
+        return () => nativeScreensaverHide();
+    }, [native]);
+
+    if (!active || !frame?.current) return null;
+    if (native) {
+        // The page keeps a hidden marker: other code looks for it to know the screensaver is up.
+        return createPortal(<div data-tv-screensaver="1" aria-hidden className="invisible fixed left-0 top-0 h-px w-px" />, document.body);
+    }
+
+    const { current, gen } = frame;
+    // An instant swap has no outgoing picture to fade out.
+    const outgoing = transition === 'instant' ? null : frame.outgoing;
+    const watermark = showSource ? String(sourceLabel || '').trim() : '';
     const clockNudge = shiftClock ? CLOCK_NUDGES[Math.abs(gen) % CLOCK_NUDGES.length] : null;
 
-    // Portal to <body>: inside Home a parent stacking context let the nav rail draw on top.
-    // --ss-slide-ms: pan and zoom lasts exactly one picture (its direction alternates per slide).
-    return createPortal((
-        <div
-            className={`player-tv-screensaver player-tv-screensaver--${look}`}
-            data-tv-screensaver="1"
-            aria-hidden
-            style={{ '--ss-slide-ms': `${slideMs}ms` } as React.CSSProperties}
-        >
+    const isClockStyle = look === 'clock';
+    const isWall = look === 'posters';
+    const isGallery = look === 'gallery';
+    const isSpotlight = look === 'spotlight';
+    // Gallery and Spotlight keep the bottom-left for the picture's details: the clock goes top right.
+    const pos: PlayerScreensaverClockPos = isClockStyle
+        ? (clockPos === 'topLeft' || clockPos === 'topRight' || clockPos === 'bottomRight' ? clockPos : 'bottomLeft')
+        : ((isGallery || isSpotlight) && clockPos === 'bottomLeft' ? 'topRight' : clockPos);
+    const showClock = isClockStyle || pos !== 'off';
+    const clockInFooter = showClock && pos === 'bottomLeft';
+    const clockFloats = showClock && pos !== 'bottomLeft' && pos !== 'off';
+    const showTitle = !isClockStyle && !isWall && info !== 'clock';
+    const showDetails = showTitle && (info === 'details' || isSpotlight);
+
+    // Weather and clock in the same bottom corner share a row: weather left of a right clock, right of a left one.
+    const weatherOn = weather !== 'off';
+    const weatherBeside = weatherOn && (
+        (clockFloats && pos === 'bottomRight' && weatherPos === 'bottomRight')
+        || (clockInFooter && weatherPos === 'bottomLeft')
+    );
+    const weatherAlone = weatherOn && !weatherBeside;
+    const weatherNode = (inline: boolean) => (
+        <PlayerScreensaverWeatherBlock style={weather as Exclude<PlayerScreensaverWeather, 'off'>} unit={weatherUnit} city={weatherCity} inline={inline} />
+    );
+
+    const clockBlock = (
+        <>
+            {watermark ? <p className="player-tv-screensaver-watermark">{watermark}</p> : null}
+            <p
+                className="player-tv-screensaver-clock"
+                style={clockNudge ? { transform: `translate(${clockNudge.x}px, ${clockNudge.y}px)` } : undefined}
+            >
+                {clock}
+            </p>
+        </>
+    );
+
+    const picture = (
+        <>
             {outgoing ? (
                 <img
                     key={`out-${outgoing.key}-${gen}`}
@@ -444,27 +740,99 @@ export const PlayerTvScreensaver: React.FC<Props> = ({
                 }`}
                 src={current.artUrl}
                 draggable={false}
+                onError={() => setBrokenKeys((prev) => (prev.includes(current.key) ? prev : [...prev, current.key]))}
             />
+        </>
+    );
+
+    // Poster wall: a few rows of posters drifting in opposite directions. Fewer on a slow stick.
+    const wallPosters = isWall ? slides.filter((slide) => slide.posterUrl) : [];
+    const weak = isWall && isWeakTvDevice();
+    const wallRows = weak ? 2 : 3;
+    // Half a row (one copy) must be wider than the screen, or the loop shows a gap: 28vh posters
+    // are about 0.19 of the screen height wide each, so ten always cover it.
+    const perRow = 10;
+    const wall = isWall ? (
+        <div className="player-tv-screensaver-wall" aria-hidden>
+            {Array.from({ length: wallRows }, (_, rowIndex) => {
+                const row = wallPosters.length
+                    ? Array.from({ length: perRow }, (_, i) => wallPosters[(rowIndex * 3 + i) % wallPosters.length])
+                    : [];
+                return (
+                    <div
+                        key={rowIndex}
+                        className={`player-tv-screensaver-wall-row${rowIndex % 2 ? ' is-reverse' : ''}`}
+                        style={{ '--ss-row-ms': `${70_000 + rowIndex * 14_000}ms` } as React.CSSProperties}
+                    >
+                        {[...row, ...row].map((slide, i) => (
+                            <img key={`${slide.key}-${i}`} alt="" className="player-tv-screensaver-wall-poster" src={slide.posterUrl} draggable={false} />
+                        ))}
+                    </div>
+                );
+            })}
+        </div>
+    ) : null;
+
+    const infoBlock = showTitle ? (
+        <>
+            {current.logoUrl ? (
+                <PlayerClearLogo
+                    src={current.logoUrl}
+                    alt={current.title}
+                    className="player-tv-screensaver-logo"
+                    growSmall
+                />
+            ) : current.title ? (
+                <p className="player-tv-screensaver-title">{current.title}</p>
+            ) : null}
+            {showDetails && current.meta ? <p className="player-tv-screensaver-meta">{current.meta}</p> : null}
+            {showDetails && current.summary ? <p className="player-tv-screensaver-summary">{current.summary}</p> : null}
+        </>
+    ) : null;
+
+    // Portal to <body>: inside Home a parent stacking context let the nav rail draw on top.
+    // --ss-slide-ms: pan and zoom lasts exactly one picture (its direction alternates per slide).
+    return createPortal((
+        <div
+            className={`player-tv-screensaver player-tv-screensaver--${look} player-tv-screensaver--dim-${dim} player-tv-screensaver--size-${clockSize}${
+                transition === 'instant' ? ' player-tv-screensaver--instant' : ''
+            }`}
+            data-tv-screensaver="1"
+            aria-hidden
+            style={{ '--ss-slide-ms': `${slideMs}ms` } as React.CSSProperties}
+        >
+            {isWall ? wall : (isGallery ? <div className="player-tv-screensaver-frame">{picture}</div> : picture)}
             <div className="player-tv-screensaver-scrim" />
-            <div className="player-tv-screensaver-footer">
-                {watermark ? (
-                    <p className="player-tv-screensaver-watermark">{watermark}</p>
-                ) : null}
-                <p
-                    className="player-tv-screensaver-clock"
-                    style={clockNudge ? { transform: `translate(${clockNudge.x}px, ${clockNudge.y}px)` } : undefined}
-                >
-                    {clock}
+            {onOpenItem ? (
+                <div className="player-tv-screensaver-up" aria-hidden>
+                    <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5 15l7-7 7 7" />
+                    </svg>
+                </div>
+            ) : null}
+            {clockFloats ? (
+                <div className={`player-tv-screensaver-float player-tv-screensaver-float--${pos}`}>
+                    {weatherBeside && pos === 'bottomRight' ? (
+                        <div className="ss-clock-row">{weatherNode(true)}<div className="ss-clock-col">{clockBlock}</div></div>
+                    ) : clockBlock}
+                </div>
+            ) : null}
+            {fact && showTitle ? (
+                <p className="player-tv-screensaver-fact">
+                    <span>Did you know?</span>
+                    {fact}
                 </p>
-                {current.logoUrl ? (
-                    <PlayerClearLogo
-                        src={current.logoUrl}
-                        alt={current.title}
-                        className="player-tv-screensaver-logo"
-                    />
-                ) : current.title ? (
-                    <p className="player-tv-screensaver-title">{current.title}</p>
+            ) : null}
+            {weatherAlone && weatherPos === 'bottomRight' ? weatherNode(false) : null}
+            <div className="player-tv-screensaver-footer">
+                {clockInFooter ? (
+                    weatherBeside ? <div className="ss-clock-row">
+                        <div className="ss-clock-col">{clockBlock}</div>
+                        {weatherNode(true)}
+                    </div> : clockBlock
                 ) : null}
+                {infoBlock}
+                {weatherAlone && weatherPos === 'bottomLeft' ? weatherNode(true) : null}
             </div>
         </div>
     ), document.body);

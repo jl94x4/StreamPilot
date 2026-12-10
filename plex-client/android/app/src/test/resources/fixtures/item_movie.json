@@ -1,0 +1,1239 @@
+{
+ "route": "mapItem:845720",
+ "server": {
+  "id": "id-1",
+  "name": "SubZero",
+  "uri": "http://server-1.test:32400",
+  "local": false
+ },
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "meta": {
+  "ratingKey": "845720",
+  "key": "/library/metadata/845720",
+  "guid": "plex://movie/6ae5b0b79970ed7158de1df7",
+  "slug": "tyson-fury-2026",
+  "editionTitle": "TV-MA • 1080P",
+  "studio": "Optomen Television",
+  "type": "movie",
+  "title": "Tyson Fury",
+  "librarySectionTitle": "Movies - Misc",
+  "librarySectionID": 3,
+  "librarySectionKey": "/library/sections/3",
+  "contentRating": "TV-MA",
+  "summary": "Go behind the scenes with Tyson, Paris, and John Fury for an intimate look at the boxer's journey—his climb to the top, his struggles, and his path back. A raw, personal portrait of the Gypsy King like you've never seen.",
+  "viewOffset": 2069386,
+  "lastViewedAt": 1796241489,
+  "year": 2026,
+  "thumb": "/library/metadata/845720/thumb/1795817984",
+  "art": "/library/metadata/845720/art/1795817984",
+  "duration": 6204800,
+  "originallyAvailableAt": "2026-11-27",
+  "addedAt": 1795770213,
+  "updatedAt": 1795817984,
+  "chapterSource": "media",
+  "primaryExtraKey": "/library/metadata/845721",
+  "Media": [
+   {
+    "id": 1187965,
+    "duration": 6204800,
+    "bitrate": 5743,
+    "width": 1920,
+    "height": 1080,
+    "aspectRatio": 1.78,
+    "audioChannels": 6,
+    "audioCodec": "eac3",
+    "videoCodec": "h264",
+    "videoResolution": "1080",
+    "container": "mkv",
+    "videoFrameRate": "PAL",
+    "audioProfile": "dolby digital plus + dolby atmos",
+    "videoProfile": "main",
+    "hasVoiceActivity": false,
+    "Part": [
+     {
+      "id": 1192732,
+      "key": "/library/parts/1192732/1795770051/file.mkv",
+      "duration": 6204800,
+      "file": "/var/lib/plexmediaserver/Library/secret/Documentaries/Tyson Fury (2026)/Tyson Fury (2026) - WEBDL-1080p - x264 EAC3 Atmos - C76.mkv",
+      "size": 4457896457,
+      "audioProfile": "dolby digital plus + dolby atmos",
+      "container": "mkv",
+      "deepAnalysisVersion": "6",
+      "indexes": "sd",
+      "requiredBandwidths": "7352,5761,5761,5761,5761,5761,5761,5761",
+      "videoProfile": "main",
+      "Stream": [
+       {
+        "id": 4879142,
+        "streamType": 1,
+        "default": true,
+        "codec": "h264",
+        "index": 0,
+        "bitrate": 4971,
+        "language": "English",
+        "languageTag": "en",
+        "languageCode": "eng",
+        "bitDepth": 8,
+        "chromaLocation": "left",
+        "chromaSubsampling": "4:2:0",
+        "codedHeight": 1088,
+        "codedWidth": 1920,
+        "frameRate": 25,
+        "hasScalingMatrix": false,
+        "height": 1080,
+        "level": 40,
+        "profile": "main",
+        "refFrames": 3,
+        "requiredBandwidths": "6580,5033,5033,5033,5033,5033,5033,5033",
+        "scanType": "progressive",
+        "width": 1920,
+        "displayTitle": "1080p",
+        "extendedDisplayTitle": "1080p (H.264)"
+       },
+       {
+        "id": 4879143,
+        "streamType": 2,
+        "canNormalizeLoudness": false,
+        "selected": true,
+        "default": true,
+        "codec": "eac3",
+        "index": 1,
+        "channels": 6,
+        "bitrate": 768,
+        "language": "English",
+        "languageTag": "en",
+        "languageCode": "eng",
+        "audioChannelLayout": "5.1(side)",
+        "profile": "dolby digital plus + dolby atmos",
+        "requiredBandwidths": "768,768,768,768,768,768,768,768",
+        "samplingRate": 48000,
+        "displayTitle": "English (EAC3 5.1 + Atmos)",
+        "extendedDisplayTitle": "English (EAC3 5.1 + Atmos)"
+       },
+       {
+        "id": 4879144,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 2,
+        "bitrate": 0,
+        "language": "Portuguese",
+        "languageTag": "pt-BR",
+        "languageCode": "por",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "title": "Brazilian",
+        "displayTitle": "Portuguese",
+        "extendedDisplayTitle": "Brazilian (Portuguese SRT)"
+       },
+       {
+        "id": 4879145,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 3,
+        "bitrate": 0,
+        "language": "Arabic",
+        "languageTag": "ar",
+        "languageCode": "ara",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Arabic",
+        "extendedDisplayTitle": "Arabic (SRT)"
+       },
+       {
+        "id": 4879146,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 4,
+        "bitrate": 0,
+        "language": "Czech",
+        "languageTag": "cs",
+        "languageCode": "ces",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Czech",
+        "extendedDisplayTitle": "Czech (SRT)"
+       },
+       {
+        "id": 4879147,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 5,
+        "bitrate": 0,
+        "language": "Danish",
+        "languageTag": "da",
+        "languageCode": "dan",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Danish",
+        "extendedDisplayTitle": "Danish (SRT)"
+       },
+       {
+        "id": 4879148,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 6,
+        "bitrate": 0,
+        "language": "German",
+        "languageTag": "de",
+        "languageCode": "deu",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "German",
+        "extendedDisplayTitle": "German (SRT)"
+       },
+       {
+        "id": 4879149,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 7,
+        "bitrate": 0,
+        "language": "English",
+        "languageTag": "en",
+        "languageCode": "eng",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "title": "CC",
+        "displayTitle": "English",
+        "extendedDisplayTitle": "CC (English SRT)"
+       },
+       {
+        "id": 4879150,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 8,
+        "bitrate": 0,
+        "language": "English",
+        "languageTag": "en",
+        "languageCode": "eng",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "title": "SDH",
+        "displayTitle": "English",
+        "extendedDisplayTitle": "SDH (English SRT)"
+       },
+       {
+        "id": 4879151,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 9,
+        "bitrate": 0,
+        "language": "Spanish",
+        "languageTag": "es",
+        "languageCode": "spa",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "title": "Latin American",
+        "displayTitle": "Spanish",
+        "extendedDisplayTitle": "Latin American (Spanish SRT)"
+       },
+       {
+        "id": 4879152,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 10,
+        "bitrate": 0,
+        "language": "Spanish",
+        "languageTag": "es",
+        "languageCode": "spa",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "title": "European",
+        "displayTitle": "Spanish",
+        "extendedDisplayTitle": "European (Spanish SRT)"
+       },
+       {
+        "id": 4879153,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 11,
+        "bitrate": 0,
+        "language": "Finnish",
+        "languageTag": "fi",
+        "languageCode": "fin",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Finnish",
+        "extendedDisplayTitle": "Finnish (SRT)"
+       },
+       {
+        "id": 4879154,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 12,
+        "bitrate": 0,
+        "language": "Filipino",
+        "languageTag": "fil",
+        "languageCode": "fil",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Filipino",
+        "extendedDisplayTitle": "Filipino (SRT)"
+       },
+       {
+        "id": 4879155,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 13,
+        "bitrate": 0,
+        "language": "French",
+        "languageTag": "fr",
+        "languageCode": "fra",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "French",
+        "extendedDisplayTitle": "French (SRT)"
+       },
+       {
+        "id": 4879156,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 14,
+        "bitrate": 0,
+        "language": "Hebrew",
+        "languageTag": "he",
+        "languageCode": "heb",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Hebrew",
+        "extendedDisplayTitle": "Hebrew (SRT)"
+       },
+       {
+        "id": 4879157,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 15,
+        "bitrate": 0,
+        "language": "Croatian",
+        "languageTag": "hr",
+        "languageCode": "hrv",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Croatian",
+        "extendedDisplayTitle": "Croatian (SRT)"
+       },
+       {
+        "id": 4879158,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 16,
+        "bitrate": 0,
+        "language": "Hungarian",
+        "languageTag": "hu",
+        "languageCode": "hun",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Hungarian",
+        "extendedDisplayTitle": "Hungarian (SRT)"
+       },
+       {
+        "id": 4879159,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 17,
+        "bitrate": 0,
+        "language": "Indonesian",
+        "languageTag": "id",
+        "languageCode": "ind",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Indonesian",
+        "extendedDisplayTitle": "Indonesian (SRT)"
+       },
+       {
+        "id": 4879160,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 18,
+        "bitrate": 0,
+        "language": "Italian",
+        "languageTag": "it",
+        "languageCode": "ita",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Italian",
+        "extendedDisplayTitle": "Italian (SRT)"
+       },
+       {
+        "id": 4879161,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 19,
+        "bitrate": 0,
+        "language": "Japanese",
+        "languageTag": "ja",
+        "languageCode": "jpn",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Japanese",
+        "extendedDisplayTitle": "Japanese (SRT)"
+       },
+       {
+        "id": 4879162,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 20,
+        "bitrate": 0,
+        "language": "Korean",
+        "languageTag": "ko",
+        "languageCode": "kor",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Korean",
+        "extendedDisplayTitle": "Korean (SRT)"
+       },
+       {
+        "id": 4879163,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 21,
+        "bitrate": 0,
+        "language": "Malay",
+        "languageTag": "ms",
+        "languageCode": "msa",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Malay",
+        "extendedDisplayTitle": "Malay (SRT)"
+       },
+       {
+        "id": 4879164,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 22,
+        "bitrate": 0,
+        "language": "Norwegian",
+        "languageTag": "no",
+        "languageCode": "nor",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Norwegian",
+        "extendedDisplayTitle": "Norwegian (SRT)"
+       },
+       {
+        "id": 4879165,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 23,
+        "bitrate": 0,
+        "language": "Dutch",
+        "languageTag": "nl",
+        "languageCode": "nld",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Dutch",
+        "extendedDisplayTitle": "Dutch (SRT)"
+       },
+       {
+        "id": 4879166,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 24,
+        "bitrate": 0,
+        "language": "Polish",
+        "languageTag": "pl",
+        "languageCode": "pol",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Polish",
+        "extendedDisplayTitle": "Polish (SRT)"
+       },
+       {
+        "id": 4879167,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 25,
+        "bitrate": 0,
+        "language": "Portuguese",
+        "languageTag": "pt",
+        "languageCode": "por",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "title": "European",
+        "displayTitle": "Portuguese",
+        "extendedDisplayTitle": "European (Portuguese SRT)"
+       },
+       {
+        "id": 4879168,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 26,
+        "bitrate": 0,
+        "language": "Romanian",
+        "languageTag": "ro",
+        "languageCode": "ron",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Romanian",
+        "extendedDisplayTitle": "Romanian (SRT)"
+       },
+       {
+        "id": 4879169,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 27,
+        "bitrate": 0,
+        "language": "Russian",
+        "languageTag": "ru",
+        "languageCode": "rus",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Russian",
+        "extendedDisplayTitle": "Russian (SRT)"
+       },
+       {
+        "id": 4879170,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 28,
+        "bitrate": 0,
+        "language": "Swedish",
+        "languageTag": "sv",
+        "languageCode": "swe",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Swedish",
+        "extendedDisplayTitle": "Swedish (SRT)"
+       },
+       {
+        "id": 4879171,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 29,
+        "bitrate": 0,
+        "language": "Thai",
+        "languageTag": "th",
+        "languageCode": "tha",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Thai",
+        "extendedDisplayTitle": "Thai (SRT)"
+       },
+       {
+        "id": 4879172,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 30,
+        "bitrate": 0,
+        "language": "Turkish",
+        "languageTag": "tr",
+        "languageCode": "tur",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Turkish",
+        "extendedDisplayTitle": "Turkish (SRT)"
+       },
+       {
+        "id": 4879173,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 31,
+        "bitrate": 0,
+        "language": "Ukrainian",
+        "languageTag": "uk",
+        "languageCode": "ukr",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Ukrainian",
+        "extendedDisplayTitle": "Ukrainian (SRT)"
+       },
+       {
+        "id": 4879174,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 32,
+        "bitrate": 0,
+        "language": "Vietnamese",
+        "languageTag": "vi",
+        "languageCode": "vie",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "displayTitle": "Vietnamese",
+        "extendedDisplayTitle": "Vietnamese (SRT)"
+       },
+       {
+        "id": 4879175,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 33,
+        "bitrate": 0,
+        "language": "Chinese",
+        "languageTag": "zh",
+        "languageCode": "zho",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "title": "Simplified",
+        "displayTitle": "Chinese",
+        "extendedDisplayTitle": "Simplified (Chinese SRT)"
+       },
+       {
+        "id": 4879176,
+        "streamType": 3,
+        "canAutoSync": false,
+        "codec": "srt",
+        "index": 34,
+        "bitrate": 0,
+        "language": "Chinese",
+        "languageTag": "zh",
+        "languageCode": "zho",
+        "requiredBandwidths": "1,1,1,1,1,1,1,1",
+        "title": "Traditional",
+        "displayTitle": "Chinese",
+        "extendedDisplayTitle": "Traditional (Chinese SRT)"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "Image": [
+   {
+    "alt": "Tyson Fury",
+    "type": "coverPoster",
+    "url": "/library/metadata/845720/thumb/1795817984"
+   },
+   {
+    "alt": "Tyson Fury",
+    "type": "background",
+    "url": "/library/metadata/845720/art/1795817984"
+   }
+  ],
+  "UltraBlurColors": {
+   "topLeft": "482114",
+   "topRight": "4f2717",
+   "bottomRight": "632e21",
+   "bottomLeft": "482114"
+  },
+  "Genre": [
+   {
+    "id": 62,
+    "filter": "genre=62",
+    "tag": "Documentary"
+   },
+   {
+    "id": 1085,
+    "filter": "genre=1085",
+    "tag": "Biography"
+   },
+   {
+    "id": 4258,
+    "filter": "genre=4258",
+    "tag": "Sport"
+   },
+   {
+    "id": 1591,
+    "filter": "genre=1591",
+    "tag": "Drama"
+   }
+  ],
+  "Country": [
+   {
+    "id": 81,
+    "filter": "country=81",
+    "tag": "United Kingdom"
+   }
+  ],
+  "Guid": [
+   {
+    "id": "imdb://tt50307351"
+   },
+   {
+    "id": "tmdb://1811599"
+   }
+  ],
+  "Director": [
+   {
+    "id": 2203030,
+    "filter": "director=2203030",
+    "tag": "Lucy Wilcox",
+    "tagKey": "5e624d05a58f330036e003e2"
+   }
+  ],
+  "Role": [
+   {
+    "id": 2103412,
+    "filter": "actor=2103412",
+    "tag": "Tyson Fury",
+    "tagKey": "6a0bfa20061ef1ee78c34e56",
+    "role": "Self",
+    "thumb": "https://metadata-static.plex.tv/5/people/564c7ad4c48c15466241fff5c7c53680.jpg"
+   },
+   {
+    "id": 1193166,
+    "filter": "actor=1193166",
+    "tag": "Paris Fury",
+    "tagKey": "64cb975c27228cefe93ea995",
+    "role": "Self"
+   },
+   {
+    "id": 2203031,
+    "filter": "actor=2203031",
+    "tag": "John Fury",
+    "tagKey": "6a0c6a4f0920c26c517a811a",
+    "role": "Self",
+    "thumb": "https://metadata-static.plex.tv/4/people/4211601e162f0d29c4673c981fa055bb.jpg"
+   }
+  ],
+  "Producer": [
+   {
+    "id": 2203032,
+    "filter": "producer=2203032",
+    "tag": "George Waldrum",
+    "tagKey": "5e1635c310faa500400dc6d6"
+   }
+  ],
+  "Chapter": [
+   {
+    "id": 37288,
+    "filter": "thumb=37288",
+    "tag": "Part 01",
+    "index": 1,
+    "startTimeOffset": 0,
+    "endTimeOffset": 6103450
+   },
+   {
+    "id": 9077,
+    "filter": "thumb=9077",
+    "tag": "Credits",
+    "index": 2,
+    "startTimeOffset": 6103450,
+    "endTimeOffset": 6204800
+   }
+  ],
+  "Marker": [
+   {
+    "id": 55272,
+    "type": "credits",
+    "startTimeOffset": 5980320,
+    "endTimeOffset": 6024320,
+    "Attributes": {
+     "id": 55272,
+     "version": 4
+    }
+   },
+   {
+    "final": true,
+    "id": 55272,
+    "type": "credits",
+    "startTimeOffset": 6096320,
+    "endTimeOffset": 6204800,
+    "Attributes": {
+     "id": 55272,
+     "version": 4
+    }
+   }
+  ],
+  "Field": [
+   {
+    "locked": true,
+    "name": "thumb"
+   },
+   {
+    "locked": true,
+    "name": "editionTitle"
+   }
+  ]
+ },
+ "result": {
+  "ratingKey": "845720",
+  "title": "Tyson Fury",
+  "showTitle": null,
+  "seasonTitle": null,
+  "type": "movie",
+  "year": 2026,
+  "summary": "Go behind the scenes with Tyson, Paris, and John Fury for an intimate look at the boxer's journey—his climb to the top, his struggles, and his path back. A raw, personal portrait of the Gypsy King like you've never seen.",
+  "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fthumb%2F1795817984&X-Plex-Token=TOKEN",
+  "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fart%2F1795817984&X-Plex-Token=TOKEN",
+  "heroArt": null,
+  "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fart%2F1795817984&X-Plex-Token=TOKEN",
+  "squareArt": null,
+  "logo": null,
+  "themeKey": null,
+  "themeUrl": null,
+  "thumbPath": "/library/metadata/845720/thumb/1795817984",
+  "parentThumbPath": null,
+  "grandparentThumbPath": null,
+  "durationMs": 6204800,
+  "viewOffsetMs": 2069386,
+  "index": null,
+  "parentIndex": null,
+  "leafCount": null,
+  "viewedLeafCount": 0,
+  "childCount": null,
+  "parentRatingKey": null,
+  "grandparentRatingKey": null,
+  "contentRating": "TV-MA",
+  "audienceRating": null,
+  "commonSenseMedia": null,
+  "userRating": null,
+  "ratings": {
+   "imdb": null,
+   "rottenTomatoes": null,
+   "popcorn": null,
+   "tmdb": null,
+   "tvdb": null
+  },
+  "externalIds": {
+   "imdb": "tt50307351",
+   "tmdb": 1811599,
+   "tvdb": null
+  },
+  "tmdbId": 1811599,
+  "originallyAvailableAt": "2026-11-27",
+  "genres": [
+   "Documentary",
+   "Biography",
+   "Sport",
+   "Drama"
+  ],
+  "countries": [
+   "United Kingdom"
+  ],
+  "addedAt": 1795770213000,
+  "lastViewedAt": 1796241489000,
+  "viewCount": 0,
+  "watched": false,
+  "extraType": null,
+  "plexGuid": "plex://movie/6ae5b0b79970ed7158de1df7",
+  "showPlexGuid": null,
+  "extraSubtype": null,
+  "canPlay": true,
+  "tagline": "",
+  "studio": "Optomen Television",
+  "networkLabels": [],
+  "studioLabels": [
+   "Optomen Television"
+  ],
+  "showTmdbId": 1811599,
+  "librarySectionID": "3",
+  "serverId": "id-1",
+  "directors": [
+   "Lucy Wilcox"
+  ],
+  "writers": [],
+  "directorPeople": [
+   {
+    "id": "2203030",
+    "name": "Lucy Wilcox",
+    "role": "",
+    "thumb": null
+   }
+  ],
+  "writerPeople": [],
+  "cast": [
+   {
+    "id": "2103412",
+    "name": "Tyson Fury",
+    "role": "Self",
+    "thumb": "https://metadata-static.plex.tv/5/people/564c7ad4c48c15466241fff5c7c53680.jpg"
+   },
+   {
+    "id": "1193166",
+    "name": "Paris Fury",
+    "role": "Self",
+    "thumb": null
+   },
+   {
+    "id": "2203031",
+    "name": "John Fury",
+    "role": "Self",
+    "thumb": "https://metadata-static.plex.tv/4/people/4211601e162f0d29c4673c981fa055bb.jpg"
+   }
+  ],
+  "mediaInfo": [
+   {
+    "id": "1187965",
+    "container": "mkv",
+    "bitrate": 5743,
+    "width": 1920,
+    "height": 1080,
+    "videoResolution": "1080",
+    "videoCodec": "h264",
+    "audioCodec": "eac3",
+    "audioChannels": 6,
+    "durationMs": 6204800,
+    "parts": [
+     {
+      "id": "1192732",
+      "fileName": "Tyson Fury (2026) - WEBDL-1080p - x264 EAC3 Atmos - C76.mkv",
+      "size": 4457896457,
+      "container": "mkv",
+      "durationMs": 6204800,
+      "video": {
+       "codec": "h264",
+       "displayTitle": "1080p",
+       "width": 1920,
+       "height": 1080,
+       "frameRate": 25,
+       "colorTrc": null,
+       "colorPrimaries": null,
+       "DOVIPresent": null,
+       "DOVIProfile": null,
+       "videoDynamicRange": null,
+       "videoDynamicRangeType": null
+      },
+      "audio": [
+       {
+        "id": "4879143",
+        "codec": "eac3",
+        "displayTitle": "English (EAC3 5.1 + Atmos)",
+        "channels": 6,
+        "language": "English",
+        "languageTag": "en",
+        "selected": true
+       }
+      ],
+      "subtitles": [
+       {
+        "id": "4879144",
+        "codec": "srt",
+        "displayTitle": "Portuguese (SRT)",
+        "language": "Portuguese",
+        "languageTag": "pt-BR",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879145",
+        "codec": "srt",
+        "displayTitle": "Arabic (SRT)",
+        "language": "Arabic",
+        "languageTag": "ar",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879146",
+        "codec": "srt",
+        "displayTitle": "Czech (SRT)",
+        "language": "Czech",
+        "languageTag": "cs",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879147",
+        "codec": "srt",
+        "displayTitle": "Danish (SRT)",
+        "language": "Danish",
+        "languageTag": "da",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879148",
+        "codec": "srt",
+        "displayTitle": "German (SRT)",
+        "language": "German",
+        "languageTag": "de",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879149",
+        "codec": "srt",
+        "displayTitle": "English (SRT)",
+        "language": "English",
+        "languageTag": "en",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879150",
+        "codec": "srt",
+        "displayTitle": "English (SRT)",
+        "language": "English",
+        "languageTag": "en",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879151",
+        "codec": "srt",
+        "displayTitle": "Spanish (SRT)",
+        "language": "Spanish",
+        "languageTag": "es",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879152",
+        "codec": "srt",
+        "displayTitle": "Spanish (SRT)",
+        "language": "Spanish",
+        "languageTag": "es",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879153",
+        "codec": "srt",
+        "displayTitle": "Finnish (SRT)",
+        "language": "Finnish",
+        "languageTag": "fi",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879154",
+        "codec": "srt",
+        "displayTitle": "Filipino (SRT)",
+        "language": "Filipino",
+        "languageTag": "fil",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879155",
+        "codec": "srt",
+        "displayTitle": "French (SRT)",
+        "language": "French",
+        "languageTag": "fr",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879156",
+        "codec": "srt",
+        "displayTitle": "Hebrew (SRT)",
+        "language": "Hebrew",
+        "languageTag": "he",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879157",
+        "codec": "srt",
+        "displayTitle": "Croatian (SRT)",
+        "language": "Croatian",
+        "languageTag": "hr",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879158",
+        "codec": "srt",
+        "displayTitle": "Hungarian (SRT)",
+        "language": "Hungarian",
+        "languageTag": "hu",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879159",
+        "codec": "srt",
+        "displayTitle": "Indonesian (SRT)",
+        "language": "Indonesian",
+        "languageTag": "id",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879160",
+        "codec": "srt",
+        "displayTitle": "Italian (SRT)",
+        "language": "Italian",
+        "languageTag": "it",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879161",
+        "codec": "srt",
+        "displayTitle": "Japanese (SRT)",
+        "language": "Japanese",
+        "languageTag": "ja",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879162",
+        "codec": "srt",
+        "displayTitle": "Korean (SRT)",
+        "language": "Korean",
+        "languageTag": "ko",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879163",
+        "codec": "srt",
+        "displayTitle": "Malay (SRT)",
+        "language": "Malay",
+        "languageTag": "ms",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879164",
+        "codec": "srt",
+        "displayTitle": "Norwegian (SRT)",
+        "language": "Norwegian",
+        "languageTag": "no",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879165",
+        "codec": "srt",
+        "displayTitle": "Dutch (SRT)",
+        "language": "Dutch",
+        "languageTag": "nl",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879166",
+        "codec": "srt",
+        "displayTitle": "Polish (SRT)",
+        "language": "Polish",
+        "languageTag": "pl",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879167",
+        "codec": "srt",
+        "displayTitle": "Portuguese (SRT)",
+        "language": "Portuguese",
+        "languageTag": "pt",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879168",
+        "codec": "srt",
+        "displayTitle": "Romanian (SRT)",
+        "language": "Romanian",
+        "languageTag": "ro",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879169",
+        "codec": "srt",
+        "displayTitle": "Russian (SRT)",
+        "language": "Russian",
+        "languageTag": "ru",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879170",
+        "codec": "srt",
+        "displayTitle": "Swedish (SRT)",
+        "language": "Swedish",
+        "languageTag": "sv",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879171",
+        "codec": "srt",
+        "displayTitle": "Thai (SRT)",
+        "language": "Thai",
+        "languageTag": "th",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879172",
+        "codec": "srt",
+        "displayTitle": "Turkish (SRT)",
+        "language": "Turkish",
+        "languageTag": "tr",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879173",
+        "codec": "srt",
+        "displayTitle": "Ukrainian (SRT)",
+        "language": "Ukrainian",
+        "languageTag": "uk",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879174",
+        "codec": "srt",
+        "displayTitle": "Vietnamese (SRT)",
+        "language": "Vietnamese",
+        "languageTag": "vi",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879175",
+        "codec": "srt",
+        "displayTitle": "Chinese (SRT)",
+        "language": "Chinese",
+        "languageTag": "zh",
+        "forced": false,
+        "selected": false
+       },
+       {
+        "id": "4879176",
+        "codec": "srt",
+        "displayTitle": "Chinese (SRT)",
+        "language": "Chinese",
+        "languageTag": "zh",
+        "forced": false,
+        "selected": false
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "versions": [
+   {
+    "id": "1187965",
+    "mediaIndex": 0,
+    "label": "1080p",
+    "resolution": "1080p",
+    "scanType": "progressive",
+    "videoCodec": "h264",
+    "audioCodec": "eac3",
+    "container": "mkv",
+    "bitrate": 5743,
+    "width": 1920,
+    "height": 1080
+   }
+  ],
+  "markers": {
+   "intro": null,
+   "credits": {
+    "startMs": 5980320,
+    "endMs": 6024320
+   }
+  },
+  "chapters": [
+   {
+    "startMs": 0,
+    "endMs": 6103450,
+    "title": "Part 01",
+    "index": 1
+   },
+   {
+    "startMs": 6103450,
+    "endMs": 6204800,
+    "title": "Credits",
+    "index": 2
+   }
+  ],
+  "frameRate": 25
+ }
+}

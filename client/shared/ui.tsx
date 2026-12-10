@@ -18,15 +18,61 @@ export const readDocumentZoom = () => {
     return Number.isFinite(n) && n > 0 ? n : 1;
 };
 
+let rectZoomCache: { zoom: number; rz: number } | null = null;
+
+/**
+ * The factor getBoundingClientRect carries relative to layout px under html { zoom }.
+ * Chromium 128+ (standardized zoom) returns zoomed px, so this equals the zoom. Older WebViews
+ * (e.g. NVIDIA Shield, Android TV boxes that never update WebView) divide rects by the zoom
+ * again and return layout px, so this is 1. Measured once per zoom value with a probe.
+ */
+export const readRectZoom = (): number => {
+    const zoom = readDocumentZoom();
+    if (zoom === 1 || typeof document === 'undefined' || !document.body) return zoom;
+    if (rectZoomCache && rectZoomCache.zoom === zoom) return rectZoomCache.rz;
+    let rz = zoom;
+    try {
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;left:0;top:0;width:100px;height:1px;visibility:hidden;pointer-events:none;';
+        document.body.appendChild(probe);
+        const w = probe.getBoundingClientRect().width;
+        probe.remove();
+        if (w > 0) rz = Math.abs(w - 100) < Math.abs(w - 100 * zoom) ? 1 : zoom;
+    } catch {
+        /* keep zoom */
+    }
+    rectZoomCache = { zoom, rz };
+    return rz;
+};
+
+/**
+ * Multiply a "layout px → on-screen px" zoom by this to get rect units instead.
+ * 1 on Chromium 128+; 1 / zoom on older WebViews whose rects are already layout px.
+ */
+export const rectZoomFix = (): number => readRectZoom() / readDocumentZoom();
+
+/** Width of the screen in getBoundingClientRect units: the {@code vw} native views scale rects by. */
+export const nativeRectVw = (): number => {
+    const w = typeof window === 'undefined' ? 1920 : window.innerWidth;
+    return w * readRectZoom() / readDocumentZoom();
+};
+
+/** Height of the screen in getBoundingClientRect units. */
+export const nativeRectVh = (): number => {
+    const h = typeof window === 'undefined' ? 1080 : window.innerHeight;
+    return h * readRectZoom() / readDocumentZoom();
+};
+
 export const rectToFixedPixels = (rect: Pick<DOMRect, 'top' | 'left' | 'width' | 'height' | 'bottom' | 'right'>) => {
     const zoom = readDocumentZoom();
+    const rz = readRectZoom();
     return {
-        top: rect.top / zoom,
-        left: rect.left / zoom,
-        width: rect.width / zoom,
-        height: rect.height / zoom,
-        bottom: rect.bottom / zoom,
-        right: rect.right / zoom,
+        top: rect.top / rz,
+        left: rect.left / rz,
+        width: rect.width / rz,
+        height: rect.height / rz,
+        bottom: rect.bottom / rz,
+        right: rect.right / rz,
         zoom,
     };
 };
@@ -484,6 +530,24 @@ export const ConfirmModal: React.FC<{
     );
 };
 
+// One observer shared by every ScrollReveal instead of one per section.
+const revealCallbacks = new WeakMap<Element, () => void>();
+let revealObserver: IntersectionObserver | null = null;
+const getRevealObserver = () => {
+    if (!revealObserver) {
+        revealObserver = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                const cb = revealCallbacks.get(entry.target);
+                revealCallbacks.delete(entry.target);
+                revealObserver?.unobserve(entry.target);
+                cb?.();
+            }
+        }, { threshold: 0.1, rootMargin: '50px' });
+    }
+    return revealObserver;
+};
+
 export const ScrollReveal: React.FC<{ children: React.ReactNode; enabled?: boolean; delay?: number; className?: string }> = ({ children, enabled = true, delay = 0, className = '' }) => {
     const [isVisible, setIsVisible] = useState(!enabled);
     const ref = useRef<HTMLDivElement>(null);
@@ -493,21 +557,22 @@ export const ScrollReveal: React.FC<{ children: React.ReactNode; enabled?: boole
             setIsVisible(true);
             return;
         }
-        const observer = new IntersectionObserver(
-            ([entry]) => {
-                if (entry.isIntersecting) {
-                    setIsVisible(true);
-                    observer.disconnect();
-                }
-            },
-            { threshold: 0.1, rootMargin: '50px' }
-        );
-        if (ref.current) observer.observe(ref.current);
-        return () => observer.disconnect();
+        const node = ref.current;
+        if (!node || typeof IntersectionObserver === 'undefined') {
+            setIsVisible(true);
+            return;
+        }
+        const observer = getRevealObserver();
+        revealCallbacks.set(node, () => setIsVisible(true));
+        observer.observe(node);
+        return () => {
+            revealCallbacks.delete(node);
+            observer.unobserve(node);
+        };
     }, [enabled]);
 
     return (
-        <div ref={ref} className={`${className} transition-all duration-700 ease-out ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'}`} style={{ transitionDelay: `${delay}ms` }}>
+        <div ref={ref} className={`${className} transition-[opacity,transform] duration-700 ease-out ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'}`} style={{ transitionDelay: `${delay}ms` }}>
             {children}
         </div>
     );

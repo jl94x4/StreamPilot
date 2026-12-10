@@ -120,6 +120,7 @@ import {
 } from './lib/watch-together/index.js';
 import { startOverlaysScheduler, startOverlaysBundleScheduler, runOverlaysScheduledJob } from './lib/overlays/scheduler.js';
 import { decidePlexHeavyJob } from './lib/plexHeavyJobGate.js';
+import { devicesMapFromResponse, resolveHistoryRowIdentity } from './lib/plex/historyIdentity.js';
 import { createSessionRevocationStore } from './lib/sessionRevocation.js';
 import {
     evaluateExtensionEligibility,
@@ -312,6 +313,7 @@ import {
     getJoiningDateBackfillStatus,
 } from './lib/users/joiningDateFromHistory.js';
 import { loadPosterSetsAudit } from './lib/poster-sets/audit.js';
+import { reportPortalIssue, clearPortalIssue, listPortalIssues } from './lib/portal-issues.js';
 import { createWatchStatsLookup } from './lib/media-automation/watch-stats.js';
 import { createTtlLruCache } from './lib/memory-cache.js';
 import { createSwrCache } from './lib/swr-cache.js';
@@ -354,6 +356,7 @@ import {
 } from './lib/plex/homeUsers.js';
 import { resolvePlexSharedServerMemberToken } from './lib/plex/sharedServers.js';
 import { preferPmsMemberToken } from './lib/plex/memberMediaToken.js';
+import { plexSessionSubtitle } from './lib/plex/sessionSubtitle.js';
 
 const resolveAppVersion = () => {
     const pkgVersion = resolvePackageVersion();
@@ -1448,7 +1451,12 @@ const rejectPlexOauthState = (req, res, { redirectOnSuccess = false } = {}) => {
     return res.status(403).json({ error: message });
 };
 
-app.use(express.json({ limit: '1mb' })); // Poster Sets Warm + other admin payloads; was 50kb (413 on large Warm)
+const jsonBodyParser = express.json({ limit: '1mb' }); // Poster Sets Warm + other admin payloads; was 50kb (413 on large Warm)
+// Watching import carries every fingerprint of a whole library, far past 1mb.
+const largeJsonBodyParser = express.json({ limit: '64mb' });
+app.use((req, res, next) => (
+    req.path === '/api/poster-sets/watches/import' ? largeJsonBodyParser(req, res, next) : jsonBodyParser(req, res, next)
+));
 app.use(express.urlencoded({ extended: true, limit: '2mb' })); // Plex webhook form payloads
 app.use(cookieParser()); // Middleware to parse cookies
 
@@ -2605,6 +2613,7 @@ const sendEmail = async (config, to, subject, html, customTransporter = null) =>
 
     try {
         const info = await transporter.sendMail(mailOptions);
+        clearPortalIssue('notify.email');
         log(`Email sent successfully: ${info.messageId}`);
         const users = await loadFile(USERS_PATH, []);
         const foundUser = users.find(u => u.email === to);
@@ -2613,6 +2622,11 @@ const sendEmail = async (config, to, subject, html, customTransporter = null) =>
         return true;
     } catch (error) {
         log(`Error sending email to ${to}: ${error.message}`);
+        reportPortalIssue('notify.email', {
+            title: 'Email is failing to send',
+            detail: String(error?.message || error),
+            link: 'settings',
+        });
         throw error;
     }
 };
@@ -8126,6 +8140,21 @@ app.post('/api/config', setupRateLimit, async (req, res) => {
     });
     const { config: spotifySyncConfig, changed: spotifySyncDefaultsChanged } = applySpotifyToPlexDefaults(spotifyBundledConfig, { log });
     await saveFile(CONFIG_PATH, spotifySyncConfig);
+    try {
+        // Record WHAT changed (key names only, never values: many settings hold secrets).
+        const changedKeys = [...new Set([...Object.keys(existingConfig), ...Object.keys(spotifySyncConfig)])]
+            .filter((key) => JSON.stringify(existingConfig[key]) !== JSON.stringify(spotifySyncConfig[key]))
+            .filter((key) => !/^(last|cached|lastRun)/i.test(key))
+            .sort();
+        if (changedKeys.length) {
+            await appendAuditLog('settings_updated', req.user || null, null, {
+                count: changedKeys.length,
+                changed: changedKeys.slice(0, 60),
+            });
+        }
+    } catch (auditError) {
+        log(`Settings audit entry failed: ${auditError.message}`);
+    }
     refreshRuntimePublicBaseUrl(spotifySyncConfig);
     syncIntegrationServicesInStatusConfig(spotifySyncConfig);
     const brandingProfile = await getAdminProfile(spotifySyncConfig);
@@ -15938,6 +15967,20 @@ app.post('/api/tasks/run/:taskId', requireAdmin, async (req, res) => {
                         }, 'recently');
                         break;
                     }
+                    case 'overlaysCollections': {
+                        const cfg = await loadFile(CONFIG_PATH, {});
+                        if (!cfg.overlaysEnabled) {
+                            throw new Error('Overlays is disabled. Enable it in Settings → Features first.');
+                        }
+                        await runOverlaysScheduledJob({
+                            loadPortalConfig: async () => loadFile(CONFIG_PATH, {}),
+                            resolvePlex: resolveOverlaysPlex,
+                            markTaskStart,
+                            markTaskEnd,
+                            systemJob: systemJobs.overlaysCollections,
+                        }, 'collections');
+                        break;
+                    }
                     case 'overlaysKometaStyle': {
                         const cfg = await loadFile(CONFIG_PATH, {});
                         if (!cfg.overlaysEnabled) {
@@ -16635,6 +16678,176 @@ app.get('/api/audit-log', requireAdmin, async (req, res) => {
         res.json(filterPortalAuditLog(auditLog, req.query || {}));
     } catch (error) {
         res.status(500).json({ error: error.message || 'Failed to load audit logs' });
+    }
+});
+
+const ATTENTION_CACHE_MS = 30_000;
+let attentionCache = { at: 0, payload: null };
+
+const SUMMARY_OVERDUE_MS = { daily: 36 * 3600_000, weekly: 9 * 86400_000, monthly: 40 * 86400_000 };
+
+const buildAttentionItems = async (config) => {
+    const items = [];
+    const push = (item) => items.push({ severity: 'warning', link: '', detail: '', ...item });
+
+    // 1. Monitored services that are down or degraded.
+    try {
+        const services = Array.isArray(statusConfig.services) ? statusConfig.services : [];
+        for (const service of services) {
+            const id = String(service?.id || '');
+            const state = String(healthData?.[id]?.currentStatus || '').toLowerCase();
+            if (state !== 'offline' && state !== 'degraded') continue;
+            if (service.isCritical === false && state === 'degraded') continue;
+            push({
+                key: `service.${id}`,
+                severity: state === 'offline' ? 'critical' : 'warning',
+                title: `${service.name || id} is ${state}`,
+                detail: 'Reported by the status monitor.',
+                link: 'status',
+            });
+        }
+    } catch (error) {
+        log(`Needs attention: service check failed: ${error.message}`);
+    }
+
+    // 2. Background jobs whose last run failed.
+    for (const job of Object.values(systemJobs || {})) {
+        if (!job || job.running || !String(job.lastError || '').trim()) continue;
+        push({
+            key: `job.${job.id}`,
+            title: `${job.name || job.id} is failing`,
+            detail: String(job.lastError).slice(0, 200),
+            link: 'maintenance',
+        });
+    }
+
+    // 3. Request app not usable (when requests run through an external app).
+    try {
+        if (getRequestEngine(config) !== 'portal') {
+            const gate = getRequestAppGate(config);
+            if (gate && gate.ready === false) {
+                push({
+                    key: 'requests.gate',
+                    title: 'Request app is not ready',
+                    detail: String(gate.error || gate.message || 'Check the request app settings.').slice(0, 200),
+                    link: 'settings',
+                });
+            }
+        }
+    } catch (error) {
+        log(`Needs attention: request check failed: ${error.message}`);
+    }
+
+    // 4. ColleXions worker.
+    if (config.collexionsEnabled && String(config.mediaServerType || 'plex').toLowerCase() === 'plex') {
+        let base = '';
+        try {
+            base = config.collexionsInternalUrl ? sanitizeCollexionsProxyBase(config.collexionsInternalUrl) : '';
+        } catch {
+            base = '';
+        }
+        const serviceKey = String(config.collexionsServiceKey || process.env.COLLEXIONS_SERVICE_KEY || '').trim();
+        if (!base || !serviceKey) {
+            push({
+                key: 'collexions.config',
+                title: 'ColleXions is enabled but not fully configured',
+                detail: !base ? 'Internal URL is missing or blocked.' : 'Service key is missing.',
+                link: 'settings',
+            });
+        } else {
+            try {
+                const upstream = await fetchWithTimeout(`${base}/api/health`, {
+                    headers: { Accept: 'application/json', 'X-Collexions-Service-Key': serviceKey },
+                }, 4000);
+                if (!upstream.ok) {
+                    push({
+                        key: 'collexions.worker',
+                        severity: 'critical',
+                        title: 'ColleXions worker is not answering correctly',
+                        detail: `Worker returned HTTP ${upstream.status}.`,
+                        link: 'collexions',
+                    });
+                }
+            } catch (error) {
+                push({
+                    key: 'collexions.worker',
+                    severity: 'critical',
+                    title: 'ColleXions worker is unreachable',
+                    detail: String(error?.message || error).slice(0, 200),
+                    link: 'collexions',
+                });
+            }
+        }
+    }
+
+    // 5. Scheduled summary that stopped going out.
+    if (config.summaryNotifyEnabled) {
+        const frequency = ['daily', 'weekly', 'monthly'].includes(config.summaryNotifyFrequency) ? config.summaryNotifyFrequency : 'daily';
+        const last = Date.parse(String(config.lastSummarySentAt || ''));
+        const limit = SUMMARY_OVERDUE_MS[frequency];
+        if (Number.isFinite(last) && Date.now() - last > limit) {
+            push({
+                key: 'summary.overdue',
+                title: 'Scheduled summary has not been sent',
+                detail: `Last sent ${new Date(last).toLocaleString()}.`,
+                link: 'settings',
+            });
+        }
+    }
+
+    // 6. Problems other parts of the portal reported instead of swallowing.
+    for (const issue of listPortalIssues()) {
+        if (items.some((item) => item.key === issue.key)) continue;
+        items.push({
+            key: issue.key,
+            severity: issue.severity,
+            title: issue.title,
+            detail: issue.detail,
+            link: issue.link,
+            since: issue.firstAt,
+            count: issue.count,
+        });
+    }
+
+    return items.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'critical' ? -1 : 1));
+};
+
+app.get('/api/admin/member-requests', requireAdmin, async (req, res) => {
+    try {
+        const userId = String(req.query.userId || '').trim();
+        if (!userId) return res.json({ results: [], counts: null });
+        const config = await loadFile(CONFIG_PATH, {});
+        if (getRequestEngine(config) !== 'portal') return res.json({ results: [], counts: null, unsupported: true });
+        const portalRequests = getPortalRequestService(config);
+        const payload = await portalRequests.listMemberRequests({ id: userId }, { filter: 'all', take: 6, skip: 0 });
+        const results = (payload.results || []).map((item) => ({
+            id: item.id,
+            title: item.title,
+            year: item.year,
+            type: item.type,
+            status: item.status,
+            statusLabel: item.statusLabel || item.status,
+            createdAt: item.createdAt || null,
+        }));
+        return res.json({ results, counts: payload.counts || null });
+    } catch (error) {
+        return res.status(500).json({ error: error.message || 'Failed to load member requests' });
+    }
+});
+
+app.get('/api/admin/attention', requireAdmin, async (req, res) => {
+    try {
+        if (!req.query?.refresh && attentionCache.payload && Date.now() - attentionCache.at < ATTENTION_CACHE_MS) {
+            return res.json(attentionCache.payload);
+        }
+        const config = await loadFile(CONFIG_PATH, {});
+        const items = await buildAttentionItems(config);
+        const payload = { checkedAt: Date.now(), items };
+        attentionCache = { at: Date.now(), payload };
+        return res.json(payload);
+    } catch (error) {
+        log(`Needs attention check failed: ${error.message}`);
+        return res.status(500).json({ error: error.message || 'Failed to run checks' });
     }
 });
 
@@ -18368,6 +18581,7 @@ app.get('/api/plex/dashboard', requireAuth, requireMember, async (req, res) => {
                     sessionLocation: session.location || 'Unknown',
                     state: player.state || 'playing',
                     isTranscoding: !!isTranscoding,
+                    subtitle: plexSessionSubtitle(m),
                     videoCodec: m.Media && m.Media[0] ? m.Media[0].videoCodec : null,
                     audioCodec: m.Media && m.Media[0] ? m.Media[0].audioCodec : null,
                     audioChannels: m.Media && m.Media[0] ? m.Media[0].audioChannels : null,
@@ -18937,15 +19151,31 @@ app.get('/api/plex/analytics/title/:ratingKey', requireAuth, requireAdmin, async
             const fetchUrl = `${uri}/status/sessions/history/all?sort=viewedAt%3Adesc&${filterKey}=${encodeURIComponent(ratingKey)}&X-Plex-Container-Start=0&X-Plex-Container-Size=200&X-Plex-Token=${config.plexToken}`;
             const resData = await fetch(fetchUrl, { headers: plexClientHeaders(config.plexToken) }).then((r) => r.json()).catch(() => null);
             const rows = resData?.MediaContainer?.Metadata || [];
+            // History rows only carry accountID / deviceID: look the names up (a live session has
+            // User / Player objects, history does not), or everyone shows as "Unknown User".
+            const [serverAccounts, devicesRes, portalUsersForTitle] = rows.length
+                ? await Promise.all([
+                    fetchPlexServerAccounts(uri, config).catch(() => null),
+                    fetchWithTimeout(`${uri}/devices?X-Plex-Token=${config.plexToken}`, { headers: plexClientHeaders(config.plexToken) }, 8000)
+                        .then((r) => r.json()).catch(() => null),
+                    loadFile(USERS_PATH, []).catch(() => []),
+                ])
+                : [null, null, []];
+            const identityContext = {
+                accounts: serverAccounts?.map || {},
+                devices: devicesMapFromResponse(devicesRes),
+                portalUsers: portalUsersForTitle,
+            };
             for (const row of rows) {
+                const who = resolveHistoryRowIdentity(row, identityContext);
                 history.push(mapTitleHistoryRow({
-                    user: row.User?.title || 'Unknown User',
-                    userThumb: row.User?.thumb || null,
+                    user: who.user,
+                    userThumb: who.userThumb,
                     date: row.viewedAt,
                     duration: row.duration ? Math.round(row.duration / 1000) : 0,
-                    player: row.Player?.title || null,
-                    platform: row.Player?.platform || null,
-                    product: row.Player?.product || null,
+                    player: who.player,
+                    platform: who.platform,
+                    product: who.product,
                     title: row.grandparentTitle ? `${row.grandparentTitle} - ${row.title}` : row.title,
                     episodeTitle: row.grandparentTitle ? row.title : null,
                     seasonNumber: row.parentIndex,
@@ -19519,6 +19749,10 @@ app.post('/api/streams/kill', requireAdmin, async (req, res) => {
         });
 
         if (response.ok) {
+            await appendAuditLog('stream_killed_by_admin', req.user, null, {
+                sessionId: String(sessionId || ''),
+                reason: String(reason || 'Admin terminated session').slice(0, 200),
+            });
             res.json({ success: true });
         } else {
             res.status(500).json({ error: 'Failed to terminate session' });
@@ -21241,6 +21475,8 @@ const slimPlexHistoryItem = (item) => {
         watchedStatus: item.watchedStatus,
         percentComplete: item.percentComplete,
         videoResolution: item.Media?.[0]?.videoResolution || item.videoResolution || null,
+        // Plex only logs a play it counts as watched, but its rows carry no percent.
+        fromPlexHistory: true,
     };
     if (Array.isArray(item.Guid) && item.Guid.length) {
         slim.Guid = item.Guid.map((g) => (g && g.id ? { id: g.id } : null)).filter(Boolean);
@@ -21261,6 +21497,53 @@ const slimPlexHistoryItem = (item) => {
 const slimPlexHistoryPage = (pageItems = []) => (
     (Array.isArray(pageItems) ? pageItems : []).map(slimPlexHistoryItem).filter(Boolean)
 );
+
+/** Whole-server Plex history newer than sinceSec (newest first, stops early). */
+const fetchPlexHistorySince = async (uri, config, sinceSec, { maxItems = 75000 } = {}) => {
+    const pageSize = 2000;
+    let items = [];
+    let start = 0;
+    let done = false;
+    while (!done && start < maxItems) {
+        const pageRes = await fetch(
+            `${uri}/status/sessions/history/all?X-Plex-Token=${config.plexToken}&sort=viewedAt:desc&includeGuids=1&X-Plex-Container-Start=${start}&X-Plex-Container-Size=${pageSize}`,
+            { headers: plexClientHeaders(config.plexToken) },
+        ).then((r) => r.json()).catch(() => null);
+        const container = pageRes?.MediaContainer;
+        const page = Array.isArray(container?.Metadata) ? container.Metadata : [];
+        if (!page.length) break;
+        for (const raw of page) {
+            const viewedAt = historyViewedAtSeconds(raw?.viewedAt);
+            if (sinceSec > 0 && viewedAt > 0 && viewedAt < sinceSec) { done = true; break; }
+            const slim = slimPlexHistoryItem(raw);
+            if (slim) items.push(slim);
+        }
+        start += page.length;
+        if (page.length < pageSize) break;
+    }
+    return items;
+};
+
+const PLEX_BACKFILL_PATH = path.join(CONFIG_DIR, 'plex-history-backfill.json');
+
+/**
+ * One-off backfill: Plex plays from a window where Tautulli recorded nothing, kept on disk and merged
+ * into Tautulli-based history (account filter for personal views) so the gap stays filled.
+ */
+const withPlexBackfill = async (items, { accountID = null } = {}) => {
+    try {
+        const store = await loadFile(PLEX_BACKFILL_PATH, null);
+        let extra = Array.isArray(store?.items) ? store.items : [];
+        if (!extra.length) return items;
+        if (accountID != null && String(accountID) !== '') {
+            extra = extra.filter((row) => String(row?.accountID ?? '') === String(accountID));
+        }
+        return extra.length ? mergeWatchHistoryItems(items, extra) : items;
+    } catch (error) {
+        log(`Plex history backfill merge skipped: ${error.message}`);
+        return items;
+    }
+};
 
 const fetchPlexAccountHistory = async (uri, config, accountID, { maxItems = 75000, afterUnixSec = 0 } = {}) => {
     const pageSize = 5000;
@@ -21382,6 +21665,8 @@ const loadPersonalWrapUpHistory = async ({
             maxItems,
         });
     }
+
+    if (useTautulliHistory) historyItems = await withPlexBackfill(historyItems, { accountID });
 
     for (const item of historyItems) {
         if (item) item.viewedAt = historyViewedAtSeconds(item.viewedAt);
@@ -21528,6 +21813,62 @@ app.get('/api/plex/analytics', requireAuth, requireMember, async (req, res) => {
     } catch (e) {
         log(`Error fetching analytics: ${e.message}`);
         res.status(500).json({ error: 'Analytics error' });
+    }
+});
+
+app.post('/api/plex/analytics/backfill-from-plex', requireAdmin, async (req, res) => {
+    try {
+        const config = await loadFile(CONFIG_PATH, {});
+        const uri = await getPlexConnectionUri(config);
+        if (!uri) return res.status(400).json({ error: 'Plex server is not reachable.' });
+        const nowSec = Math.floor(Date.now() / 1000);
+        let from = Number(req.body?.from) || 0;
+        let to = Number(req.body?.to) || 0;
+        if (!from || !to) {
+            // Find the longest stretch with no Tautulli plays in the last year.
+            const tautulli = await withTautulliExclusive(() => loadTautulliHistoryForAnalytics(config, { force: false, maxItems: 75000 }));
+            const yearAgo = nowSec - 400 * 86400;
+            const times = (tautulli.items || [])
+                .map((row) => historyViewedAtSeconds(row?.viewedAt))
+                .filter((at) => at >= yearAgo)
+                .sort((a, b) => a - b);
+            let best = { len: 0, a: 0, b: 0 };
+            for (let i = 1; i < times.length; i += 1) {
+                const len = times[i] - times[i - 1];
+                if (len > best.len) best = { len, a: times[i - 1], b: times[i] };
+            }
+            if (best.len < 2 * 86400) {
+                return res.json({ status: 'no_gap', message: 'No gap of two days or more found in Tautulli history.' });
+            }
+            from = best.a;
+            to = best.b;
+        }
+        const plexItems = (await fetchPlexHistorySince(uri, config, Math.max(0, from - 3600)))
+            .filter((row) => {
+                const at = historyViewedAtSeconds(row?.viewedAt);
+                return at >= from - 3600 && at <= to + 3600;
+            });
+        await saveFile(PLEX_BACKFILL_PATH, {
+            createdAt: Date.now(),
+            windowStart: from,
+            windowEnd: to,
+            items: plexItems,
+        });
+        personalHistoryCache.clear();
+        calculateAnalyticsStats({ force: true }).catch((error) => {
+            log(`Analytics rebuild after backfill failed: ${error.message}`);
+        });
+        log(`Plex history backfill saved ${plexItems.length} plays (${new Date(from * 1000).toISOString()} to ${new Date(to * 1000).toISOString()}).`);
+        return res.json({
+            status: 'ok',
+            plays: plexItems.length,
+            from: new Date(from * 1000).toISOString(),
+            to: new Date(to * 1000).toISOString(),
+            message: 'Plex plays saved for the gap. Analytics is rebuilding.',
+        });
+    } catch (error) {
+        log(`Plex history backfill failed: ${error.message}`);
+        return res.status(500).json({ error: 'Backfill failed' });
     }
 });
 
@@ -23711,18 +24052,51 @@ const fetchCollexionsHistoryInternal = async (config, limit = 100) => {
     try {
         const base = sanitizeCollexionsProxyBase(config.collexionsInternalUrl || '');
         const serviceKey = String(config.collexionsServiceKey || process.env.COLLEXIONS_SERVICE_KEY || '').trim();
-        if (!base || !serviceKey) return { events: [] };
-        const url = `${base}/api/history?limit=${Math.max(1, Math.min(200, Number(limit) || 100))}`;
+        if (!base || !serviceKey) {
+            log('Collexions history for summary skipped: internal URL or service key is not configured.');
+            return { events: [] };
+        }
+        // A day of rotations is far more than 200 pin events, so the old cap undercounted.
+        const url = `${base}/api/history?sync=1&limit=${Math.max(1, Math.min(10000, Number(limit) || 100))}`;
         const upstream = await fetchWithTimeout(url, {
             headers: {
                 Accept: 'application/json',
                 'X-Collexions-Service-Key': serviceKey,
                 'X-Portal-Admin': '1',
             },
-        }, 20000);
-        if (!upstream.ok) return { events: [] };
-        return await upstream.json().catch(() => ({ events: [] }));
-    } catch {
+        }, 60000);
+        if (!upstream.ok) {
+            log(`Collexions history for summary failed: worker answered HTTP ${upstream.status}.`);
+            reportPortalIssue('collexions.history', {
+                title: 'ColleXions statistics cannot be read',
+                detail: `The worker answered HTTP ${upstream.status} for its history.`,
+                link: 'collexions',
+            });
+            return { events: [] };
+        }
+        const payload = await upstream.json().catch(() => null);
+        if (!payload) {
+            log('Collexions history for summary failed: worker returned invalid JSON.');
+            return { events: [] };
+        }
+        if (payload.error) {
+            log(`Collexions history for summary reported an error: ${payload.error}`);
+            reportPortalIssue('collexions.history', {
+                title: 'ColleXions statistics cannot be read',
+                detail: String(payload.error),
+                link: 'collexions',
+            });
+            return payload;
+        }
+        clearPortalIssue('collexions.history');
+        return payload;
+    } catch (e) {
+        log(`Collexions history for summary failed: ${e?.message || e}`);
+        reportPortalIssue('collexions.history', {
+            title: 'ColleXions statistics cannot be read',
+            detail: String(e?.message || e),
+            link: 'collexions',
+        });
         return { events: [] };
     }
 };
@@ -23773,7 +24147,18 @@ const checkAndSendSummaryDigest = async (config, force = false) => {
     }
 
     const deps = await buildSummaryDigestDeps(config, { force });
-    const result = await runSummaryDigestCycle(config, { ...deps, force: true });
+    let result;
+    try {
+        result = await runSummaryDigestCycle(config, { ...deps, force: true });
+        clearPortalIssue('summary.send');
+    } catch (error) {
+        reportPortalIssue('summary.send', {
+            title: 'Scheduled summary failed to send',
+            detail: String(error?.message || error),
+            link: 'settings',
+        });
+        throw error;
+    }
     if (force && result?.digestId) {
         config.lastSummarySent = getSummaryLocalDateKey(config, now);
         config.lastSummarySentAt = now.toISOString();
@@ -24123,6 +24508,16 @@ const systemJobs = {
         id: 'overlaysRecentlyAdded',
         name: 'Overlays: Recently Added',
         description: 'Stamps Recently Added banners only (separate from New Season / Kometa media).',
+        lastRun: null,
+        nextRun: null,
+        running: false,
+        lastDurationMs: null,
+        lastError: null,
+    },
+    overlaysCollections: {
+        id: 'overlaysCollections',
+        name: 'Overlays: Custom collections',
+        description: 'Custom collection badges (also restamped when ColleXions changes a collection).',
         lastRun: null,
         nextRun: null,
         running: false,
@@ -26477,6 +26872,18 @@ async function calculateAnalyticsStats({ force = false } = {}) {
                 historyItems = tautulliHistory.items || [];
                 if (historyItems.length) {
                     sourceMeta = { source: 'tautulli', fallback: null, degraded: false };
+                    // Tautulli stopped recording (its newest play is old): fill the gap from Plex's own
+                    // history so the recent periods are not empty.
+                    if (tautulliHistoryLooksStale(historyItems)) {
+                        const sinceSec = Math.max(0, newestHistoryViewedAt(historyItems) - 3600);
+                        const gap = await fetchPlexHistorySince(uri, config, sinceSec).catch(() => []);
+                        if (gap.length) {
+                            historyItems = mergeWatchHistoryItems(gap, historyItems);
+                            sourceMeta = { source: 'plex', fallback: 'tautulli_stale', degraded: true };
+                            log(`Analytics: Tautulli history is stale; merged ${gap.length} Plex plays.`);
+                        }
+                    }
+                    historyItems = await withPlexBackfill(historyItems);
                     const modeLabel = tautulliHistory.mode === 'full'
                         ? 'full'
                         : tautulliHistory.mode === 'incremental'
@@ -31038,6 +31445,13 @@ app.all(withWildcard('/api/collexions'), requireAdmin, requireCollexions, async 
             || suffix.startsWith('letterboxd/list?');
         const timeoutMs = longSuffix ? COLLEXIONS_LONG_PROXY_MS : 20000;
         const upstream = await fetchWithTimeout(targetUrl.toString(), init, timeoutMs);
+        if (method !== 'GET' && method !== 'HEAD' && upstream.ok
+            && /^(config|jobs|run|history|collections\/(create|bulk|fix-art)|hubs|templates\/create)/.test(suffix)) {
+            await appendAuditLog('collexions_changed', req.user, null, {
+                method,
+                path: suffix.split('?')[0].slice(0, 80),
+            });
+        }
         const contentType = upstream.headers.get('content-type') || '';
         res.status(upstream.status);
         if (contentType) res.setHeader('Content-Type', contentType);
@@ -34686,6 +35100,7 @@ app.post('/api/kill-rules', requireAdmin, async (req, res) => {
         const rules = req.body;
         validateKillRulesSchema(rules);
         await saveFile(KILL_RULES_PATH, rules);
+        await appendAuditLog('kill_rules_updated', req.user, null, { rules: Array.isArray(rules) ? rules.length : Object.keys(rules || {}).length });
         res.json({ success: true });
     } catch (e) {
         res.status(e.message.startsWith('Rule') || e.message.startsWith('Each') || e.message.startsWith('Invalid') ? 400 : 500).json({ error: e.message || 'Failed to save rules' });
@@ -35135,7 +35550,11 @@ const httpServer = app.listen(PORT, BIND_HOST, async () => {
             ...overlaysSchedDeps,
             systemJob: systemJobs.overlaysKometaStyle,
         });
-        log('[overlays] Core / Recently Added / Kometa schedulers started');
+        startOverlaysBundleScheduler('collections', {
+            ...overlaysSchedDeps,
+            systemJob: systemJobs.overlaysCollections,
+        });
+        log('[overlays] Core / Recently Added / Kometa / Collections schedulers started');
     } catch (error) {
         log(`[overlays] Scheduler startup failed: ${error.message}`);
     }

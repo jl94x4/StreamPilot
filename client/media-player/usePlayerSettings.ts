@@ -11,6 +11,27 @@ import {
     type PlayerSettings,
 } from './playerSettings';
 
+/**
+ * One read of the server's copy of the settings per half minute, shared by every screen / row that mounts this hook (each mount
+ * used to ask again and push the local copy back: 50-250 reads and writes while one page opened). Resolves with the settings to
+ * apply, or null when the local ones stay (and were pushed once).
+ */
+let remoteSync: { at: number; promise: Promise<ReturnType<typeof normalizePlayerSettings> | null> } | null = null;
+const syncRemoteSettings = () => {
+    if (remoteSync && Date.now() - remoteSync.at < 30000) return remoteSync.promise;
+    const promise = fetchMediaPlayerSettings().then((data) => {
+        if (!data) return null;
+        const remote = normalizePlayerSettings(data);
+        if (data.saved === true) return remote;
+        const local = readPlayerSettings();
+        if (!playerSettingsEqual(local, DEFAULT_PLAYER_SETTINGS)) void saveMediaPlayerSettings(local).catch(() => undefined);
+        return null;
+    });
+    remoteSync = { at: Date.now(), promise };
+    promise.catch(() => { if (remoteSync?.promise === promise) remoteSync = null; });
+    return promise;
+};
+
 export const usePlayerSettings = () => {
     const [saved, setSaved] = useState<PlayerSettings>(() => readPlayerSettings());
     const [draft, setDraft] = useState<PlayerSettings>(() => readPlayerSettings());
@@ -36,20 +57,12 @@ export const usePlayerSettings = () => {
 
     useEffect(() => {
         let cancelled = false;
-        fetchMediaPlayerSettings()
-            .then((data) => {
-                if (cancelled || !data) return;
-                const remote = normalizePlayerSettings(data);
-                if (data.saved === true) {
-                    writePlayerSettings(remote);
-                    setSaved(remote);
-                    setDraft((current) => (playerSettingsEqual(current, savedRef.current) ? remote : current));
-                    return;
-                }
-                const local = readPlayerSettings();
-                if (!playerSettingsEqual(local, DEFAULT_PLAYER_SETTINGS)) {
-                    void saveMediaPlayerSettings(local).catch(() => undefined);
-                }
+        syncRemoteSettings()
+            .then((remote) => {
+                if (cancelled || !remote) return;
+                if (!playerSettingsEqual(readPlayerSettings(), remote)) writePlayerSettings(remote);
+                setSaved(remote);
+                setDraft((current) => (playerSettingsEqual(current, savedRef.current) ? remote : current));
             })
             .catch(() => undefined);
         return () => { cancelled = true; };

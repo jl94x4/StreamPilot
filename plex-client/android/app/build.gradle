@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
 
 // Release signing key. keystore.properties (gitignored) sits next to settings.gradle;
 // see keystore.properties.example. Without it, assembleRelease builds unsigned.
@@ -15,9 +16,9 @@ android {
         applicationId "com.streampilot.mediaplayer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 619
+        versionCode 885
         // Settings shows this versionName. `npm run build:apk` auto-bumps both.
-        versionName "1.0.619"
+        versionName "1.0.885"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // TVs and phones are ARM. x86 is kept for the Android TV emulator: without it the whole
@@ -53,13 +54,21 @@ android {
         debug {
             // Fire OS still checks JAR (v1) signatures. v2-only APKs install as “invalid”.
             signingConfig signingConfigs.debug
+            // `gradlew assembleDebug -PminifyDebug` tries the release R8 rules on a debug-signed build.
+            if (project.hasProperty('minifyDebug')) {
+                // Not debuggable, or R8 skips renaming and the test proves nothing.
+                debuggable false
+                minifyEnabled true
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            }
         }
         release {
             // Same v1+v2 rule as debug: Fire OS rejects v2-only APKs.
             if (releaseKeystorePropsFile.exists()) signingConfig signingConfigs.release
-            // R8 can strip Capacitor plugin classes found by reflection. Test before enabling.
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8 obfuscates the libraries (Play flags low DEX obfuscation). The app's own package,
+            // Capacitor, Cordova and the native-backed decoders keep their names: see proguard-rules.pro.
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     androidResources {
@@ -70,6 +79,9 @@ android {
         jniLibs {
             useLegacyPackaging true
         }
+    }
+    kotlinOptions {
+        jvmTarget = '17'
     }
     testOptions {
         // Robolectric tests inflate the player menu row layouts.
@@ -106,12 +118,22 @@ dependencies {
     implementation "androidx.media3:media3-ui:$media3Version"
     implementation "androidx.media3:media3-datasource:$media3Version"
     implementation "androidx.media3:media3-session:$media3Version"
+    // TrueHD / DTS(-HD) decoded on the device when the TV or receiver cannot take them as
+    // bitstream (as Kodi does), so giant 4K remuxes Direct Play instead of needing a transcode.
+    // Jellyfin's prebuilt FFmpeg decoder for Media3; only its audio renderer is used.
+    implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1"
     implementation "androidx.tvprovider:tvprovider:1.1.0"
+    // WebSocket client for Watch Together (the Open Watch Party link); TLS and hostname checks come with it.
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
+    // Native TV Home (NativeHomeView): rows and posters as RecyclerViews.
+    implementation "androidx.recyclerview:recyclerview:1.3.0"
     // Who's on screen (test): offline face detection + FaceNet embeddings, all on the TV.
     implementation "com.google.mlkit:face-detection:16.1.7"
-    implementation "org.tensorflow:tensorflow-lite:2.16.1"
+    // LiteRT (the renamed TensorFlow Lite) ships 16 KB-aligned native libraries; Google Play requires them.
+    implementation "com.google.ai.edge.litert:litert:1.4.0"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:20240303"
     // Real android.net.Uri / org.json on the JVM for the player helper tests (.\gradlew.bat test).
     testImplementation "org.robolectric:robolectric:4.16.1"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

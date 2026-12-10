@@ -1,5 +1,6 @@
 import { apiErrorMessage, apiFetch, PORTAL_CSRF_HEADER, PORTAL_CSRF_VALUE } from '../shared/api';
 import { portalUrl } from '../shared/basePath';
+import { msSinceRemoteInput, whenRemoteQuiet } from '../shared/remoteActivity';
 import { DISCOVER_NETWORKS, DISCOVER_NETWORKS_EXTRA, DISCOVER_STUDIOS, DISCOVER_STUDIOS_EXTRA } from '../discovery/discoverConstants';
 import { pickTmdbPersonMatch, personCreditYear, splitPersonCredits } from '../discovery/personCredits';
 import { preferStudioBrowseLogos } from '../../lib/media-player/studioBrowse.js';
@@ -21,6 +22,7 @@ import {
     writePlayerLibrariesCache,
     playerHomeHasRows,
     playerHomeNeedsFull,
+    PLAYER_SERVERS_EVENT,
 } from './playerMemory';
 import { applyRememberedProgress, browserPlaybackCaps, forgetPlayerPoster, noteItemWatched, pausePlayerWarming, plexBackdropUrl, plexImageUrl, plexLogoUrl, PLAYER_POSTER_QUALITY, prefetchPlayerImages, resumePlayerWarming, warmPlayerBackdrop, warmPlayerPoster, withWatchedProgress } from './playerUtils';
 import { matchDiscoverCompanyByName } from './studioLogo.js';
@@ -41,7 +43,9 @@ import type {
     PlayerProfile,
     PlayerSection,
     PlayerStudioBrowseCard,
+    LibraryMediaFilters,
 } from './types';
+import { LIBRARY_MEDIA_FILTER_KEYS } from './types';
 
 const prefetchItemBackdrop = (item?: { art?: string | null; backdropArt?: string | null; thumb?: string | null; logo?: string | null } | null) => {
     const art = item?.backdropArt || item?.art || item?.thumb;
@@ -105,6 +109,20 @@ export const fetchMediaPlayerMe = () => {
 let homeInflight: Promise<PlayerHome> | null = null;
 let homeInflightAt = 0;
 let homeFullInflight: Promise<PlayerHome> | null = null;
+/**
+ * Bumped when the chosen servers change. A Home load that started before (the sign-in warm-up
+ * runs while first-run setup is still open) answers with every server and every library; it must
+ * not be joined by later calls or written to the Home cache after the choice was made.
+ */
+let homeGeneration = 0;
+export const discardPendingHomeLoads = () => {
+    homeGeneration += 1;
+    homeInflight = null;
+    homeFullInflight = null;
+};
+if (typeof window !== 'undefined') {
+    window.addEventListener(PLAYER_SERVERS_EVENT, discardPendingHomeLoads);
+}
 
 /**
  * fresh: do not join a request that started a while ago. One begun during playback
@@ -114,9 +132,10 @@ let homeFullInflight: Promise<PlayerHome> | null = null;
 export const fetchMediaPlayerHome = (opts: { fresh?: boolean } = {}) => {
     if (homeInflight && !(opts.fresh && Date.now() - homeInflightAt > 1500)) return homeInflight;
     homeInflightAt = Date.now();
+    const generation = homeGeneration;
     const request = (apiFetch(`${PLAYER_API_ROOT}/home`) as Promise<PlayerHome>)
         .then((data) => {
-            if (!data?.partial) writePlayerHomeCache(data);
+            if (!data?.partial && generation === homeGeneration) writePlayerHomeCache(data);
             return data;
         })
         .finally(() => {
@@ -129,11 +148,12 @@ export const fetchMediaPlayerHome = (opts: { fresh?: boolean } = {}) => {
 /** Second pass for direct mode: Plex hubs, after the fast rows are already on screen. */
 export const fetchMediaPlayerHomeFull = () => {
     if (homeFullInflight) return homeFullInflight;
-    homeFullInflight = (apiFetch(`${PLAYER_API_ROOT}/home?full=1`) as Promise<PlayerHome>)
+    const request = (apiFetch(`${PLAYER_API_ROOT}/home?full=1`) as Promise<PlayerHome>)
         .finally(() => {
-            homeFullInflight = null;
+            if (homeFullInflight === request) homeFullInflight = null;
         });
-    return homeFullInflight;
+    homeFullInflight = request;
+    return request;
 };
 
 /** Kick off nav + home during auth/boot so the first paint rarely waits on cold fetches. */
@@ -141,14 +161,15 @@ export const prefetchMediaPlayerHome = () => {
     void fetchMediaPlayerLibraries().catch(() => undefined);
     void fetchMediaPlayerMe().catch(() => undefined);
     // Always warm/refresh Home in the background; UI paints from cache when present.
+    const generation = homeGeneration;
     void fetchMediaPlayerHome()
         .then((data) => {
-            if (data && playerHomeHasRows(data)) writePlayerHomeCache(data);
+            if (generation === homeGeneration && data && playerHomeHasRows(data)) writePlayerHomeCache(data);
         })
         .catch(() => undefined);
     void fetchMediaPlayerHomeFull()
         .then((full) => {
-            if (full && playerHomeHasRows(full)) writePlayerHomeCache(full);
+            if (generation === homeGeneration && full && playerHomeHasRows(full)) writePlayerHomeCache(full);
         })
         .catch(() => undefined);
     const tvBoot = typeof document !== 'undefined' && (
@@ -257,11 +278,7 @@ export const fetchMediaPlayerLibraries = async () => {
     throw lastError || new Error('Failed to load libraries');
 };
 
-export const fetchMediaPlayerLibrary = (
-    sectionKey: string,
-    start = 0,
-    size = 50,
-    opts: {
+export type LibraryQueryOptions = {
         sort?: string;
         genre?: string;
         decade?: string;
@@ -284,12 +301,16 @@ export const fetchMediaPlayerLibrary = (
         hdr?: boolean;
         duplicate?: boolean;
         letter?: string;
-    } = {},
-) => {
-    const qs = new URLSearchParams({
-        start: String(start),
-        size: String(size),
-    });
+        media?: LibraryMediaFilters;
+};
+
+/** The filter / sort / letter part of a library page request (everything but start and size). */
+export const libraryQueryParams = (opts: LibraryQueryOptions = {}): URLSearchParams => {
+    const qs = new URLSearchParams();
+    for (const key of LIBRARY_MEDIA_FILTER_KEYS) {
+        const value = String(opts.media?.[key] || '').trim();
+        if (value) qs.set(key, value);
+    }
     if (opts.sort) qs.set('sort', opts.sort);
     if (opts.genre) qs.set('genre', opts.genre);
     if (opts.decade) qs.set('decade', opts.decade);
@@ -312,11 +333,24 @@ export const fetchMediaPlayerLibrary = (
     if (opts.hdr) qs.set('hdr', '1');
     if (opts.duplicate) qs.set('duplicate', '1');
     if (opts.letter) qs.set('letter', opts.letter);
+    return qs;
+};
+
+export const fetchMediaPlayerLibrary = (
+    sectionKey: string,
+    start = 0,
+    size = 50,
+    opts: LibraryQueryOptions = {},
+) => {
+    const qs = new URLSearchParams({ start: String(start), size: String(size) });
+    libraryQueryParams(opts).forEach((value, key) => qs.set(key, value));
     return apiFetch(`${PLAYER_API_ROOT}/libraries/${encodeURIComponent(sectionKey)}?${qs}`) as Promise<PlayerLibraryPage>;
 };
 
-export const fetchMediaPlayerLibraryHome = (sectionKey: string) => (
-    apiFetch(`${PLAYER_API_ROOT}/libraries/${encodeURIComponent(sectionKey)}/home`) as Promise<PlayerLibraryHome>
+export const fetchMediaPlayerLibraryHome = (sectionKey: string, opts: { fast?: boolean } = {}) => (
+    apiFetch(
+        `${PLAYER_API_ROOT}/libraries/${encodeURIComponent(sectionKey)}/home${opts.fast ? '?fast=1' : ''}`,
+    ) as Promise<PlayerLibraryHome>
 );
 
 export const fetchMediaPlayerLibraryFilters = (sectionKey: string) => (
@@ -363,7 +397,30 @@ export const fetchMediaPlayerCollection = (ratingKey: string, sectionKey?: strin
     return apiFetch(`${PLAYER_API_ROOT}/collection/${encodeURIComponent(ratingKey)}${qs}`) as Promise<PlayerItemPage>;
 };
 
-type HubPage = { title: string; items: PlayerItem[] };
+/** Title-art covers (Heroes rows) for titles on a View more page, keyed by ratingKey. */
+export const fetchMediaPlayerHeroArt = async (items: Array<{ ratingKey?: string; serverId?: string | null }>) => {
+    const byServer = new Map<string, string[]>();
+    for (const item of items) {
+        const key = String(item.ratingKey || '').trim();
+        if (!key) continue;
+        const server = String(item.serverId || '');
+        byServer.set(server, [...(byServer.get(server) || []), key]);
+    }
+    const art: Record<string, string> = {};
+    for (const [server, keys] of byServer) {
+        for (let index = 0; index < keys.length; index += 40) {
+            const qs = new URLSearchParams({ keys: keys.slice(index, index + 40).join(',') });
+            if (server) qs.set('server', server);
+            try {
+                const data = await apiFetch(`${PLAYER_API_ROOT}/hero-art?${qs.toString()}`) as { art?: Record<string, string> };
+                Object.assign(art, data?.art || {});
+            } catch { /* a missing cover just keeps the plain still */ }
+        }
+    }
+    return art;
+};
+
+type HubPage = { title: string; items: PlayerItem[]; hasMore?: boolean; nextStart?: number; random?: boolean };
 /**
  * The View more card fetches its row's full list for the posters behind it; the View more page
  * asks for the same list. Share one request (and keep the answer briefly) so opening the page is
@@ -372,10 +429,16 @@ type HubPage = { title: string; items: PlayerItem[] };
 const hubFetches = new Map<string, { at: number; promise: Promise<HubPage> }>();
 const HUB_CACHE_TTL_MS = 2 * 60_000;
 
-export const fetchMediaPlayerHub = (path: string, opts: { title?: string; identifier?: string } = {}) => {
+export const fetchMediaPlayerHub = (path: string, opts: { title?: string; identifier?: string; limit?: number; start?: number; size?: number } = {}) => {
     const qs = new URLSearchParams({ path });
     if (opts.title) qs.set('title', opts.title);
     if (opts.identifier) qs.set('identifier', opts.identifier);
+    if (opts.limit) qs.set('limit', String(opts.limit));
+    // Next page of the list: where the last one stopped, and how many more.
+    if (opts.size) {
+        qs.set('start', String(Math.max(0, opts.start || 0)));
+        qs.set('size', String(opts.size));
+    }
     const key = qs.toString();
     const hit = hubFetches.get(key);
     if (hit && Date.now() - hit.at < HUB_CACHE_TTL_MS) return hit.promise;
@@ -395,6 +458,34 @@ export const fetchMediaPlayerHistory = () => {
         .then((data: { items?: PlayerItem[] }) => ({ items: Array.isArray(data?.items) ? data.items : [] }))
         .finally(() => { historyInflight = null; });
     return historyInflight;
+};
+
+type InsightsData = { items: PlayerItem[]; incomplete: boolean };
+let insightsInflight: Promise<InsightsData> | null = null;
+let insightsCache: { at: number; items: PlayerItem[] } | null = null;
+const INSIGHTS_CACHE_TTL_MS = 3 * 60_000;
+
+/** Everything this profile has watched, for the Insights page. Kept a few minutes between visits. */
+export const fetchMediaPlayerInsights = (opts: { force?: boolean; quick?: boolean } = {}) => {
+    if (opts.quick) {
+        // Only the newest page of every library: enough to open the page at once.
+        return (apiFetch(`${PLAYER_API_ROOT}/insights?depth=quick`) as Promise<{ items?: PlayerItem[]; incomplete?: boolean }>)
+            .then((data) => ({ items: Array.isArray(data?.items) ? data.items : [], incomplete: data?.incomplete === true }));
+    }
+    if (!opts.force && insightsCache && Date.now() - insightsCache.at < INSIGHTS_CACHE_TTL_MS) {
+        return Promise.resolve({ items: insightsCache.items, incomplete: false });
+    }
+    if (insightsInflight) return insightsInflight;
+    insightsInflight = (apiFetch(`${PLAYER_API_ROOT}/insights`) as Promise<{ items?: PlayerItem[]; incomplete?: boolean }>)
+        .then((data) => {
+            const items = Array.isArray(data?.items) ? data.items : [];
+            const incomplete = data?.incomplete === true;
+            // A partial answer is not kept: the next visit asks again.
+            insightsCache = incomplete ? null : { at: Date.now(), items };
+            return { items, incomplete };
+        })
+        .finally(() => { insightsInflight = null; });
+    return insightsInflight;
 };
 
 let playlistsInflight: Promise<{ items: PlayerItem[] }> | null = null;
@@ -438,13 +529,37 @@ export const addMediaPlayerPlaylistItem = (playlistKey: string, ratingKey: strin
     })
 );
 
+export type CollectionTarget = { ratingKey: string; title: string; hasItem: boolean };
+
+/** The title's library collections it could go into (manual ones only). Owner-only, app only. */
+export const fetchMediaPlayerCollectionTargets = (ratingKey: string, serverId?: string | null) => {
+    const qs = new URLSearchParams({ ratingKey });
+    if (serverId) qs.set('serverId', serverId);
+    return apiFetch(`${PLAYER_API_ROOT}/collection-targets?${qs.toString()}`) as Promise<{ items: CollectionTarget[] }>;
+};
+
+export const addMediaPlayerCollectionItem = (collectionKey: string, ratingKey: string, serverId?: string | null) => (
+    apiFetch(`${PLAYER_API_ROOT}/collections/${encodeURIComponent(collectionKey)}/items`, {
+        method: 'POST',
+        body: JSON.stringify({ ratingKey, serverId: serverId || undefined }),
+    })
+);
+
+export const createMediaPlayerCollection = (title: string, ratingKey: string, serverId?: string | null) => (
+    apiFetch(`${PLAYER_API_ROOT}/collections`, {
+        method: 'POST',
+        body: JSON.stringify({ title, ratingKey, serverId: serverId || undefined }),
+    })
+);
+
 export const setMediaPlayerWatched = async (
     ratingKey: string,
     watched: boolean,
     item?: PlayerItem | null,
     opts?: { skipNote?: boolean },
 ) => {
-    await apiFetch(`${PLAYER_API_ROOT}/${watched ? 'scrobble' : 'unscrobble'}/${encodeURIComponent(ratingKey)}`, {
+    const serverQuery = item?.serverId ? `?server=${encodeURIComponent(item.serverId)}` : '';
+    await apiFetch(`${PLAYER_API_ROOT}/${watched ? 'scrobble' : 'unscrobble'}/${encodeURIComponent(ratingKey)}${serverQuery}`, {
         method: 'POST',
     });
     if (opts?.skipNote) return;
@@ -554,6 +669,34 @@ export type MetadataRefreshResult = {
     item?: PlayerItem | null;
 };
 
+/** Libraries being scanned right now: a second press while one runs is ignored (a scan storm can stall a busy server). */
+const libraryScansRunning = new Set<string>();
+
+/**
+ * Ask Plex to scan a library for new / changed files (Plex "Scan Library Files"), or with `refresh` to refresh all
+ * of its metadata. Plex only allows the server's owner / admins. Resolves false when a scan of that library was
+ * already started from here a moment ago.
+ */
+export const scanMediaPlayerLibrary = async (libraryId: string, opts: { refresh?: boolean } = {}): Promise<boolean> => {
+    const id = String(libraryId || '').trim();
+    if (!id) throw new Error('Library not found.');
+    const slot = `${id}|${opts.refresh ? 'refresh' : 'scan'}`;
+    if (libraryScansRunning.has(slot)) return false;
+    libraryScansRunning.add(slot);
+    try {
+        await apiFetch(`${PLAYER_API_ROOT}/library/${encodeURIComponent(id)}/scan`, {
+            method: 'POST',
+            body: JSON.stringify({ refresh: opts.refresh === true }),
+        });
+    } catch (error) {
+        libraryScansRunning.delete(slot);
+        throw error;
+    }
+    // Plex runs the scan in the background; keep repeat presses off for a short while.
+    window.setTimeout(() => libraryScansRunning.delete(slot), 30_000);
+    return true;
+};
+
 /**
  * Ask Plex to refresh metadata, then poll until art/title/etc change (or timeout).
  * On change: drop caches, warm new posters, and notify Home / Details.
@@ -621,10 +764,11 @@ export const mediaPlayerDownloadUrl = (ratingKey: string, mediaIndex = 0) => {
 /** Absolute PMS/portal part URL + headers for phone in-app offline downloads. */
 export const resolveMediaPlayerDownloadSource = (
     ratingKey: string,
-    opts: { mediaIndex?: number; serverId?: string | null } = {},
+    opts: { mediaIndex?: number; serverId?: string | null; quality?: string } = {},
 ) => {
     const params = new URLSearchParams();
     if (opts.mediaIndex != null) params.set('mediaIndex', String(opts.mediaIndex));
+    if (opts.quality && opts.quality !== 'original') params.set('quality', opts.quality);
     if (opts.serverId) params.set('server', opts.serverId);
     const qs = params.toString() ? `?${params}` : '';
     return apiFetch(`${PLAYER_API_ROOT}/download-source/${encodeURIComponent(ratingKey)}${qs}`) as Promise<{
@@ -711,6 +855,41 @@ export const fetchMediaPlayerCast = async (ratingKey: string, serverId?: string 
     return cast;
 };
 
+export type ArtistFacts = {
+    styles?: string[];
+    moods?: string[];
+    activeSince?: number;
+    kind?: 'person' | 'group' | '';
+    begin?: string;
+    end?: string;
+    beginArea?: string;
+};
+/** Style / mood tags, active since, and born or formed (date and place) for an artist page. */
+export const fetchArtistFacts = async (ratingKey: string, serverId?: string | null): Promise<ArtistFacts> => {
+    const qs = serverId ? `?server=${encodeURIComponent(serverId)}` : '';
+    return (await apiFetch(`${PLAYER_API_ROOT}/item/${encodeURIComponent(ratingKey)}/artist-facts${qs}`) as ArtistFacts) || {};
+};
+
+/** A radio mix seeded by a track, album or artist (Plex's sonic analysis and similar artists). */
+export const fetchMusicRadio = async (ratingKey: string, serverId?: string | null): Promise<PlayerItem[]> => {
+    const qs = serverId ? `?server=${encodeURIComponent(serverId)}` : '';
+    const data = await apiFetch(`${PLAYER_API_ROOT}/item/${encodeURIComponent(ratingKey)}/radio${qs}`) as { items?: PlayerItem[] };
+    return Array.isArray(data?.items) ? data.items : [];
+};
+
+/** An artist's ten most popular tracks (Plex's popularity, then plays), remembered for the session. */
+const popularTracksCache = new Map<string, PlayerItem[]>();
+export const fetchArtistPopularTracks = async (ratingKey: string, serverId?: string | null): Promise<PlayerItem[]> => {
+    const key = `${serverId || ''}|${ratingKey}`;
+    const hit = popularTracksCache.get(key);
+    if (hit) return hit;
+    const qs = serverId ? `?server=${encodeURIComponent(serverId)}` : '';
+    const data = await apiFetch(`${PLAYER_API_ROOT}/item/${encodeURIComponent(ratingKey)}/popular-tracks${qs}`) as { tracks?: PlayerItem[] };
+    const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
+    popularTracksCache.set(key, tracks);
+    return tracks;
+};
+
 export const fetchMediaPlayerItem = (ratingKey: string, opts: { core?: boolean; serverId?: string | null } = {}) => {
     const key = `${opts.serverId || ''}|${ratingKey}|${opts.core ? '1' : '0'}`;
     const existing = itemInflight.get(key);
@@ -737,7 +916,10 @@ export const fetchMediaPlayerItem = (ratingKey: string, opts: { core?: boolean; 
                 onDeck: data.onDeck !== undefined ? data.onDeck : (prev?.onDeck ?? null),
             }, opts.serverId || item?.serverId);
             prefetchItemBackdrop(item);
-            prefetchItemPageImages(item, children);
+            // Home's lightweight (core) fetches run for every nearby card as the remote moves; warming
+            // each one's season stills and cast photos was 70+ image requests per row change. Those
+            // are warmed for the card the remote rests on (prefetchMediaPlayerItem) or on a full fetch.
+            if (!opts.core) prefetchItemPageImages(item, children);
             return page;
         })
         .finally(() => {
@@ -816,8 +998,18 @@ const rebuildPrefetchQueue = () => {
     }
 };
 
+const isTvRemoteBusy = () => msSinceRemoteInput() < 350;
+let prefetchWaiting = false;
 const runPrefetchQueue = () => {
     if (prefetchPaused) return;
+    // Mapping a Plex item answer is real work on a TV stick: do it between presses, not during one.
+    if (isTvRemoteBusy() && prefetchQueue.length) {
+        if (!prefetchWaiting) {
+            prefetchWaiting = true;
+            whenRemoteQuiet(() => { prefetchWaiting = false; runPrefetchQueue(); }, 450, 5000);
+        }
+        return;
+    }
     while (prefetchRunning < PREFETCH_CONCURRENCY && prefetchQueue.length) {
         const key = prefetchQueue.shift();
         if (!key) break;
@@ -898,6 +1090,8 @@ export const endHomeRowPriority = () => {
     window.dispatchEvent(new Event(PLAYER_HOME_ROWS_IDLE_EVENT));
 };
 
+let cancelPageImageWarm: (() => void) | null = null;
+
 export const prefetchMediaPlayerItem = (ratingKey: string, serverId?: string | null) => {
     if (prefetchPaused) return;
     const key = playerItemRef({ ratingKey, serverId });
@@ -909,7 +1103,12 @@ export const prefetchMediaPlayerItem = (ratingKey: string, serverId?: string | n
     const cached = cachedForRef(key);
     if (cached?.item) {
         prefetchItemBackdrop(cached.item);
-        prefetchItemPageImages(cached.item, cached.children || []);
+        // Only the card the remote settles on: its title page is the one likely to open next.
+        cancelPageImageWarm?.();
+        cancelPageImageWarm = whenRemoteQuiet(() => {
+            cancelPageImageWarm = null;
+            prefetchItemPageImages(cached.item, cached.children || []);
+        }, 700, 4000);
         return;
     }
     if (itemRequestInflight(key)) return;
@@ -1154,12 +1353,47 @@ export const fetchMediaPlayerVoiceActivity = (ratingKey: string, opts: { serverI
     }>;
 };
 
+/**
+ * Titles added this session that the server's list may not show yet (Plex Discover lags a little): without them the title
+ * page read "Add to Watchlist" again after leaving and coming back, until the app restarted. Dropped when the server
+ * lists the title, when it is removed, or after ten minutes.
+ */
+const RECENT_WATCHLIST_ADD_MS = 10 * 60 * 1000;
+const recentWatchlistAdds: Array<{ item: PlayerItem; at: number }> = [];
+
+const withRecentAdds = (data: { items: PlayerItem[] }): { items: PlayerItem[] } => {
+    const now = Date.now();
+    const listed = data?.items || [];
+    for (let i = recentWatchlistAdds.length - 1; i >= 0; i -= 1) {
+        const entry = recentWatchlistAdds[i];
+        if (now - entry.at > RECENT_WATCHLIST_ADD_MS || listed.some((row) => sameWatchlistEntry(row, entry.item))) {
+            recentWatchlistAdds.splice(i, 1);
+        }
+    }
+    if (!recentWatchlistAdds.length) return data;
+    return { ...data, items: [...recentWatchlistAdds.map((entry) => ({ ...entry.item, watchlisted: true })), ...listed] };
+};
+
 export const fetchMediaPlayerWatchlist = (force = false) => {
     if (!force && watchlistCache) return watchlistCache;
-    watchlistCache = apiFetch(`${PLAYER_API_ROOT}/watchlist`) as Promise<{ items: PlayerItem[] }>;
+    watchlistCache = (apiFetch(`${PLAYER_API_ROOT}/watchlist`) as Promise<{ items: PlayerItem[] }>).then(withRecentAdds);
     watchlistCache.catch(() => { watchlistCache = null; });
     return watchlistCache;
 };
+
+/** Home Trailers row: Plex Discover trailer cards, already filtered by the user's settings. */
+export const fetchMediaPlayerHomeTrailers = (opts: { kind: string; hideOwned: boolean; upcomingOnly: boolean; sources?: string[] }) => {
+    const params = new URLSearchParams({ kind: opts.kind });
+    if (opts.sources?.length) params.set('sources', opts.sources.join(','));
+    if (opts.hideOwned) params.set('hideOwned', '1');
+    if (opts.upcomingOnly) params.set('upcomingOnly', '1');
+    return apiFetch(`${PLAYER_API_ROOT}/home-trailers?${params}`) as Promise<{ items: PlayerItem[] }>;
+};
+
+/** The playable HLS address of one trailer ('' when it cannot be played). */
+export const fetchMediaPlayerHomeTrailerStream = (streamKey: string) => (
+    apiFetch(`${PLAYER_API_ROOT}/home-trailers/stream?key=${encodeURIComponent(streamKey)}`) as Promise<{ url: string }>
+);
 
 /** TV screensaver art pool for a chosen source (trending, popular, random, …). */
 export const fetchMediaPlayerScreensaver = (source: string) => (
@@ -1169,9 +1403,45 @@ export const fetchMediaPlayerScreensaver = (source: string) => (
     }>
 );
 
+/** Fired when the Watchlist changes, so every row showing it can follow at once. */
+export const PLAYER_WATCHLIST_EVENT = 'smp-watchlist-changed';
+export type PlayerWatchlistChange = { item?: PlayerItem; watchlisted?: boolean; refresh?: boolean };
+
+const announceWatchlistChange = (detail: PlayerWatchlistChange) => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent<PlayerWatchlistChange>(PLAYER_WATCHLIST_EVENT, { detail }));
+};
+
+/** The same title, whichever id the list or the menu knows it by. */
+export const sameWatchlistEntry = (a?: Partial<PlayerItem> | null, b?: Partial<PlayerItem> | null) => {
+    if (!a || !b) return false;
+    // Library ids repeat from one server to the next: two different titles can share one.
+    if (a.serverId && b.serverId && String(a.serverId) !== String(b.serverId)) return false;
+    const ids = (row: Partial<PlayerItem>) => [row.ratingKey, row.discoverRatingKey, row.plexGuid, row.showPlexGuid]
+        .map((value) => String(value || '').trim())
+        .filter(Boolean);
+    const mine = new Set(ids(a));
+    return ids(b).some((id) => mine.has(id));
+};
+
 export const setMediaPlayerWatchlisted = (item: PlayerItem, watchlisted: boolean) => {
-    watchlistCache = null;
-    return apiFetch(`${PLAYER_API_ROOT}/watchlist`, {
+    for (let i = recentWatchlistAdds.length - 1; i >= 0; i -= 1) {
+        if (sameWatchlistEntry(recentWatchlistAdds[i].item, item)) recentWatchlistAdds.splice(i, 1);
+    }
+    if (!watchlisted && watchlistCache) {
+        // Taking something off: drop it from the stored list and tell the rows right now, instead of
+        // waiting for the server (which can still list it for a moment) and the next refresh.
+        const stored = watchlistCache;
+        watchlistCache = stored.then((data) => ({
+            ...data,
+            items: (data?.items || []).filter((row) => !sameWatchlistEntry(row, item)),
+        }));
+        watchlistCache.catch(() => { watchlistCache = null; });
+    } else {
+        watchlistCache = null;
+    }
+    if (!watchlisted) announceWatchlistChange({ item, watchlisted: false });
+    return (apiFetch(`${PLAYER_API_ROOT}/watchlist`, {
         method: watchlisted ? 'POST' : 'DELETE',
         body: JSON.stringify({
             ratingKey: item.ratingKey,
@@ -1180,7 +1450,21 @@ export const setMediaPlayerWatchlisted = (item: PlayerItem, watchlisted: boolean
             serverId: item.serverId || undefined,
             remove: !watchlisted,
         }),
-    }) as Promise<{ ok: boolean }>;
+    }) as Promise<{ ok: boolean }>).then(
+        (result) => {
+            if (watchlisted) {
+                recentWatchlistAdds.unshift({ item, at: Date.now() });
+                announceWatchlistChange({ item, watchlisted: true, refresh: true });
+            }
+            return result;
+        },
+        (error) => {
+            // It did not go through: put the real list back.
+            watchlistCache = null;
+            announceWatchlistChange({ refresh: true });
+            throw error;
+        },
+    );
 };
 
 export const fetchMediaPlayerShuffleQueue = (ratingKey: string, serverId?: string | null) => (
@@ -1319,6 +1603,9 @@ export const startMediaPlayerPlayback = (ratingKey: string, opts: {
     if (caps.hevc) qs.set('canPlayHevc', '1');
     if (caps.ac3) qs.set('canPlayAc3', '1');
     if (caps.hls) qs.set('canPlayNativeHls', '1');
+    // The app plays TrueHD / DTS itself (bitstream or decoded on the device), so the server
+    // must not send those to the transcoder.
+    if ('bitstreamAudio' in caps && caps.bitstreamAudio) qs.set('audioPassthrough', '1');
     return apiFetch(`${PLAYER_API_ROOT}/play/${encodeURIComponent(ratingKey)}?${qs}`) as Promise<PlayerPlaySession>;
 };
 
@@ -1441,4 +1728,106 @@ export const stopMediaPlayerTranscode = (
         }),
         keepalive: true,
     }).catch(() => undefined);
+};
+
+// ---- Manage (owner / admin): the calls behind the Manage menu ----------------------------------------------
+
+export type ManageArtworkKind = 'poster' | 'art' | 'logo';
+export type ManageArtworkRow = { id: string; thumb: string; full?: string; provider: string; selected: boolean };
+export type ManageFields = {
+    title: string;
+    titleSort: string;
+    originallyAvailableAt: string;
+    tagline: string;
+    summary: string;
+    studio: string;
+    contentRating: string;
+};
+export type ManageMatchRow = { guid: string; name: string; year: string; score: number; summary: string; thumb: string };
+export type ManageHistoryRow = { title: string; viewedAt: number; user: string; device: string };
+
+const manageUrl = (ratingKey: string, action: string, serverId?: string | null, params?: Record<string, string>) => {
+    const qs = params && Object.keys(params).length ? `?${new URLSearchParams(params)}` : '';
+    return withServerQuery(`${PLAYER_API_ROOT}/item/${encodeURIComponent(ratingKey)}/manage/${action}${qs}`, serverId);
+};
+
+export const fetchManageArtwork = (ratingKey: string, kind: ManageArtworkKind, serverId?: string | null) => (
+    apiFetch(manageUrl(ratingKey, 'artwork', serverId, { kind })) as Promise<{ items: ManageArtworkRow[] }>
+);
+
+export const setManageArtwork = (
+    ratingKey: string,
+    kind: ManageArtworkKind,
+    choice: { id?: string; url?: string; data?: string; contentType?: string },
+    serverId?: string | null,
+) => (
+    apiFetch(manageUrl(ratingKey, 'artwork', serverId), {
+        method: 'POST',
+        body: JSON.stringify({ kind, ...choice }),
+    })
+);
+
+export const fetchManageFields = (ratingKey: string, serverId?: string | null) => (
+    apiFetch(manageUrl(ratingKey, 'fields', serverId)) as Promise<{ type: string; fields: ManageFields }>
+);
+
+export const saveManageFields = (ratingKey: string, fields: Partial<ManageFields>, serverId?: string | null) => (
+    apiFetch(manageUrl(ratingKey, 'fields', serverId), {
+        method: 'POST',
+        body: JSON.stringify({ fields }),
+    }) as Promise<{ ok: boolean; changed?: number }>
+);
+
+export const fetchManageMatches = (ratingKey: string, title: string, year: string, serverId?: string | null) => (
+    apiFetch(manageUrl(ratingKey, 'matches', serverId, { title, year })) as Promise<{ items: ManageMatchRow[] }>
+);
+
+export const applyManageMatch = (ratingKey: string, row: { guid: string; name: string; year: string }, serverId?: string | null) => (
+    apiFetch(manageUrl(ratingKey, 'match', serverId), { method: 'POST', body: JSON.stringify(row) })
+);
+
+export const unmatchManageItem = (ratingKey: string, serverId?: string | null) => (
+    apiFetch(manageUrl(ratingKey, 'unmatch', serverId), { method: 'POST', body: '{}' })
+);
+
+export const analyzeManageItem = (ratingKey: string, serverId?: string | null) => (
+    apiFetch(manageUrl(ratingKey, 'analyze', serverId), { method: 'POST', body: '{}' })
+);
+
+export const fetchManageHistory = (ratingKey: string, serverId?: string | null) => (
+    apiFetch(manageUrl(ratingKey, 'history', serverId)) as Promise<{ items: ManageHistoryRow[] }>
+);
+
+/** After a Manage change: forget the old pictures and tell Home / the title page to reload this item. */
+export const refreshAfterManageChange = async (
+    ratingKey: string,
+    opts: { serverId?: string | null; baseline?: PlayerItem | null } = {},
+) => {
+    const key = String(ratingKey || '').trim();
+    if (!key) return;
+    const baseline = opts.baseline || readPlayerItemCache(key)?.item || null;
+    if (baseline?.thumb) forgetPlayerPoster(baseline.thumb);
+    if (baseline?.art) forgetPlayerPoster(baseline.art);
+    const before = [baseline?.thumb, baseline?.art, baseline?.logo].map((v) => String(v || '')).join(' ');
+    try {
+        // Plex can take a moment to switch to the new picture, so ask again until its address changes (up to ~8 s).
+        let item: PlayerItem | null = null;
+        for (let attempt = 0; attempt < 12; attempt += 1) {
+            if (attempt) await sleepMs(700);
+            clearPlayerItemCache(key);
+            invalidatePlayerHomeCache();
+            const page = await fetchMediaPlayerItem(key, { core: true, serverId: opts.serverId || null });
+            item = page?.item || item;
+            const now = [item?.thumb, item?.art, item?.logo].map((v) => String(v || '')).join(' ');
+            if (item && (!baseline || now !== before)) break;
+        }
+        if (item?.thumb) prefetchPlayerImages([item.thumb], 1);
+        if (item && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(PLAYER_METADATA_REFRESHED_EVENT, {
+                detail: { ratingKey: key, serverId: opts.serverId || null, item },
+            }));
+        }
+    } catch {
+        /* the next visit reloads it */
+    }
 };

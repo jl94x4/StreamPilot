@@ -1,0 +1,793 @@
+{
+ "route": "/api/media-player/item/175014?server=id-1",
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/metadata/175014?includeGuids=1&includeImages=1&includeMarkers=1&includeChapters=1&includeOnDeck=1&includeUserState=1&includeBandwidths=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"allowSync\":true,\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"Metadata\":[{\"ratingKey\":\"175014\",\"key\":\"/library/metadata/175014/children\",\"guid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"slug\":\"the-big-c\",\"studio\":\"Perkins Street Productions\",\"type\":\"show\",\"title\":\"The Big C\",\"titleSort\":\"Big C\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"contentRating\":\"gb/15\",\"contentRatingAge\":15,\"summary\":\"A suburban mother faces her cancer diagnosis while trying to find humor and happiness as well.\",\"index\":1,\"audienceRating\":7.4,\"year\":2010,\"tagline\":\"Time to grab life by the balls.\",\"thumb\":\"/library/metadata/175014/thumb/1795381372\",\"art\":\"/library/metadata/175014/art/1795381372\",\"theme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1620000,\"originallyAvailableAt\":\"2010-08-16\",\"leafCount\":40,\"viewedLeafCount\":0,\"childCount\":4,\"addedAt\":1667912702,\"updatedAt\":1795381372,\"audienceRatingImage\":\"themoviedb://image.rating\",\"Image\":[{\"alt\":\"The Big C\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"The Big C\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"The Big C\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"The Big C\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"441918\",\"topRight\":\"15030b\",\"bottomRight\":\"3a1414\",\"bottomLeft\":\"2f0e10\"},\"Genre\":[{\"id\":6,\"filter\":\"genre=6\",\"tag\":\"Comedy\"},{\"id\":1591,\"filter\":\"genre=1591\",\"tag\":\"Drama\"}],\"Country\":[{\"id\":21,\"filter\":\"country=21\",\"tag\":\"United States of America\"}],\"Guid\":[{\"id\":\"imdb://tt1515193\"},{\"id\":\"tmdb://32406\"},{\"id\":\"tvdb://161501\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":8.1,\"type\":\"audience\"},{\"image\":\"rottentomatoes://image.rating.rotten\",\"value\":5.5,\"type\":\"critic\"},{\"image\":\"rottentomatoes://image.rating.upright\",\"value\":7.7,\"type\":\"audience\"},{\"image\":\"themoviedb://image.rating\",\"value\":7.4,\"type\":\"audience\"}],\"Collection\":[{\"id\":2154067,\"filter\":\"collection=2154067\",\"tag\":\"Top 10\",\"guid\":\"collection://9cef0755-35a2-439e-864b-9266f65ece19\"}],\"Role\":[{\"id\":5041,\"filter\":\"actor=5041\",\"tag\":\"Laura Linney\",\"tagKey\":\"5d7768254de0ee001fcc8198\",\"role\":\"Cathy Jamison\",\"thumb\":\"https://metadata-static.plex.tv/5/people/571e083c8f922743a6b1590e18c68c03.jpg\"},{\"id\":82409,\"filter\":\"actor=82409\",\"tag\":\"John Benjamin Hickey\",\"tagKey\":\"5d77682b8718ba001e31280e\",\"role\":\"Sean Tolkey\",\"thumb\":\"https://metadata-static.plex.tv/f/people/fc30c3b7c56354087b0c09c4da8e9134.jpg\"},{\"id\":3746,\"filter\":\"actor=3746\",\"tag\":\"Oliver Platt\",\"tagKey\":\"5d776829103a2d001f564eed\",\"role\":\"Paul Jamison\",\"thumb\":\"https://metadata-static.plex.tv/4/people/426ed5572b7465239d36b5f53ab00f45.jpg\"},{\"id\":82373,\"filter\":\"actor=82373\",\"tag\":\"Gabriel Basso\",\"tagKey\":\"5d77686b6f4521001eaa63df\",\"role\":\"Adam Jamison\",\"thumb\":\"https://metadata-static.plex.tv/3/people/372001611f35a362c6c847acf776217b.jpg\"},{\"id\":96733,\"filter\":\"actor=96733\",\"tag\":\"Phyllis Somerville\",\"tagKey\":\"5d77682a54c0f0001f302285\",\"role\":\"Marlene\",\"thumb\":\"https://metadata-static.plex.tv/a/people/aa587840832da35505f3a5fda9344b0c.jpg\"},{\"id\":76217,\"filter\":\"actor=76217\",\"tag\":\"Gabourey Sidibe\",\"tagKey\":\"5d776850103a2d001f56d254\",\"role\":\"Andrea Jackson\",\"thumb\":\"https://metadata-static.plex.tv/5/people/542333b4155b6af74e41a15fd6c4a6ca.jpg\"},{\"id\":12464,\"filter\":\"actor=12464\",\"tag\":\"Phill Lewis\",\"tagKey\":\"5d77682a2e80df001ebdd375\",\"role\":\"Cool pool boss\",\"thumb\":\"https://metadata-static.plex.tv/9/people/987620fbd83d4ca2dc0d993e7de1777a.jpg\"},{\"id\":30079,\"filter\":\"actor=30079\",\"tag\":\"Michael Chernus\",\"tagKey\":\"5d77683c151a60001f24f3c6\",\"role\":\"Pastor Rick\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b2c3fce3d2f634425af4126ae1261035.jpg\"},{\"id\":14049,\"filter\":\"actor=14049\",\"tag\":\"Idris Elba\",\"tagKey\":\"5d77682a3c3c2a001fbcbd6d\",\"role\":\"Lenny\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8f6a65d28bea3e9fef180a43e1e3c729.jpg\"},{\"id\":156777,\"filter\":\"actor=156777\",\"tag\":\"Emily Kinney\",\"tagKey\":\"5d7769cd96b655001fdd9bf5\",\"role\":\"Emily\",\"thumb\":\"https://metadata-static.plex.tv/9/people/94e1a34f33e23d4dae2c4434df3a8c02.jpg\"},{\"id\":7522,\"filter\":\"actor=7522\",\"tag\":\"Brian d'Arcy James\",\"tagKey\":\"5d7768612e80df001ebe2a3b\",\"role\":\"Tim\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768612e80df001ebe2a3b.jpg\"},{\"id\":173169,\"filter\":\"actor=173169\",\"tag\":\"Liz Holtan\",\"tagKey\":\"5d776889ebdf2200209c1c36\",\"role\":\"Amber\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c9bac227c4958a14ea9b66f91c56b6d9.jpg\"},{\"id\":1456,\"filter\":\"actor=1456\",\"tag\":\"Judy Gold\",\"tagKey\":\"5d77682d8718ba001e312fff\",\"role\":\"Rabbi\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f18f9bec2cbae0010ea0b9c8443d01a7.jpg\"},{\"id\":60653,\"filter\":\"actor=60653\",\"tag\":\"Rebecca Watson\",\"tagKey\":\"5d776d41f617c90020187a4b\",\"role\":\"Blonde Woman (uncredited)\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776d41f617c90020187a4b.jpg\"},{\"id\":137638,\"filter\":\"actor=137638\",\"tag\":\"E.J. Bonilla\",\"tagKey\":\"5d776890374a5b001fec93b2\",\"role\":\"Scott\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a3ca168eb82374f5d403a578b619c9d2.jpg\"},{\"id\":555679,\"filter\":\"actor=555679\",\"tag\":\"Angela Lewis\",\"tagKey\":\"5d776883f59e58002189ea6e\",\"role\":\"Day Nurse\",\"thumb\":\"https://metadata-static.plex.tv/c/people/ce2ee9f284b9f8e8b56d20b1406220fb.jpg\"},{\"id\":33532,\"filter\":\"actor=33532\",\"tag\":\"Cynthia Nixon\",\"tagKey\":\"5d776825151a60001f24a6ce\",\"role\":\"Rebecca\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a52cd66dab72749983b428509222e292.jpg\"},{\"id\":73559,\"filter\":\"actor=73559\",\"tag\":\"Reid Scott\",\"tagKey\":\"5d7768f0fb0d55001f51d6cc\",\"role\":\"Todd Mauer\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768f0fb0d55001f51d6cc.jpg\"},{\"id\":68205,\"filter\":\"actor=68205\",\"tag\":\"Ned Eisenberg\",\"tagKey\":\"5d776824151a60001f24a336\",\"role\":\"Dr. Volimer\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2230aaf633fe72a61526fb6ed337bb36.jpg\"},{\"id\":149041,\"filter\":\"actor=149041\",\"tag\":\"Ann Harada\",\"tagKey\":\"5d776837151a60001f24e4dc\",\"role\":\"Brenda\",\"thumb\":\"https://metadata-static.plex.tv/4/people/401ba6386b85715661f070baf03a30a4.jpg\"},{\"id\":140180,\"filter\":\"actor=140180\",\"tag\":\"Jessica Cummings\",\"tagKey\":\"5d776b65594b2b001e6d8cff\",\"role\":\"Second Receptionist\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776b65594b2b001e6d8cff.jpg\"},{\"id\":1293939,\"filter\":\"actor=1293939\",\"tag\":\"John Hillner\",\"tagKey\":\"5ec411050d2c2c0040bccac7\",\"role\":\"Doctor\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8fba546d45075a0231e24ff564596628.jpg\"},{\"id\":1638921,\"filter\":\"actor=1638921\",\"tag\":\"Anne Senelly Kyle\",\"tagKey\":\"65799d11594e40700cd4ef53\",\"role\":\"Cancer Patient (uncredited)\"},{\"id\":1638922,\"filter\":\"actor=1638922\",\"tag\":\"Jeremy McLain\",\"tagKey\":\"66683d3acdf9a7da7615f0f3\",\"role\":\"Pedestrian (uncredited)\"},{\"id\":40328,\"filter\":\"actor=40328\",\"tag\":\"Brian Dennehy\",\"tagKey\":\"5d77682685719b001f3a0b7b\",\"role\":\"Dad\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f65f8b48a810f14ac0ce56ab2e3a8e7e.jpg\"},{\"id\":133858,\"filter\":\"actor=133858\",\"tag\":\"Isaac Mizrahi\",\"tagKey\":\"5d776832151a60001f24d2c2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/75e75e737c05e9eb76c13b688a76d8ca.jpg\"},{\"id\":2736,\"filter\":\"actor=2736\",\"tag\":\"Kathy Najimy\",\"tagKey\":\"5d77682654c0f0001f301ba8\",\"role\":\"Cathy's Therapist\",\"thumb\":\"https://metadata-static.plex.tv/4/people/4862e42bc103a0e80c4cae9ab8392593.jpg\"},{\"id\":46142,\"filter\":\"actor=46142\",\"tag\":\"Connie Ray\",\"tagKey\":\"5d77682a999c64001ec2d274\",\"role\":\"Connie Schuler\",\"thumb\":\"https://metadata-static.plex.tv/6/people/6aed808da3d53c74689d69d672bc46ca.jpg\"},{\"id\":152745,\"filter\":\"actor=152745\",\"tag\":\"Darlene Hunt\",\"tagKey\":\"5d776831103a2d001f566cb4\",\"role\":\"Hospice Administrator\",\"thumb\":\"https://image.tmdb.org/t/p/original/5d1SzkMsfpfw88Va7PsMdB8yQih.jpg\"},{\"id\":136828,\"filter\":\"actor=136828\",\"tag\":\"Michael Ray Escamilla\",\"tagKey\":\"5d776a8f47dd6e001f6d41e1\",\"role\":\"Angel\",\"thumb\":\"https://metadata-static.plex.tv/d/people/dec79cf80e5de3b9675efcb1398157d3.jpg\"},{\"id\":224467,\"filter\":\"actor=224467\",\"tag\":\"Bianca Amato\",\"tagKey\":\"5e0550a9c8adc1001e27a9c0\",\"role\":\"Susan Rand\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a4a91d7764e77cacf82f2c8847b55e68.jpg\"},{\"id\":60921,\"filter\":\"actor=60921\",\"tag\":\"Marceline Hugot\",\"tagKey\":\"5d7768327e9a3c0020c6c15a\",\"role\":\"Ina\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a38c0ab48e9cfb83040bcad62abdfde2.jpg\"},{\"id\":74361,\"filter\":\"actor=74361\",\"tag\":\"David Aaron Baker\",\"tagKey\":\"5d7768394de0ee001fccc49b\",\"role\":\"Priest\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f8f4094cd141411db486bca28dd91a80.jpg\"},{\"id\":62273,\"filter\":\"actor=62273\",\"tag\":\"David Wilson Barnes\",\"tagKey\":\"5d776826103a2d001f563fae\",\"role\":\"Wesley\",\"thumb\":\"https://metadata-static.plex.tv/e/people/ef7ae099ccf006ccaf918d99c844a910.jpg\"},{\"id\":553927,\"filter\":\"actor=553927\",\"tag\":\"Marin Mazzie\",\"tagKey\":\"5d77691096b655001fdc977b\",\"role\":\"Janelle Milson\",\"thumb\":\"https://metadata-static.plex.tv/5/people/548647b621781221ddb47774ea2bc555.jpg\"},{\"id\":1578888,\"filter\":\"actor=1578888\",\"tag\":\"Jen Sese\",\"tagKey\":\"5f2c541a47d9b70040b5f743\",\"role\":\"Florist\"},{\"id\":74377,\"filter\":\"actor=74377\",\"tag\":\"Rosemary Howard\",\"tagKey\":\"5d77686e51dd69001fe0c072\",\"role\":\"Hospice Visitor (uncredited)\",\"thumb\":\"https://metadata-static.plex.tv/people/5d77686e51dd69001fe0c072.jpg\"},{\"id\":1470953,\"filter\":\"actor=1470953\",\"tag\":\"Marisa R. Silver\",\"tagKey\":\"5f96f2d00db574002d088f40\",\"role\":\"Fashion Show Guest (uncredited)\"}],\"Label\":[{\"id\":769550,\"filter\":\"label=769550\",\"tag\":\"Showtime\"}],\"CommonSenseMedia\":[{\"id\":1784528,\"oneLiner\":\"Mature topics, death, sex in moving, funny cancer dramedy.\",\"AgeRating\":[{\"type\":\"official\",\"rating\":4,\"age\":15}]}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"collection\"},{\"locked\":true,\"name\":\"label\"}],\"Location\":[{\"path\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C\"}],\"OnDeck\":{\"Metadata\":{\"ratingKey\":\"175047\",\"key\":\"/library/metadata/175047\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b982df347001e3cfb78\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"type\":\"episode\",\"title\":\"Pilot\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"After being diagnosed with melanoma, Cathy decides to build a pool in her backyard, much to the chagrin of her older curmudgeonly neighbor, Marlene. Cathy's son, Adam, plays pranks on her while her husband Paul tries to get back in her good graces. Cathy also tries to reconnect with her willfully homeless brother Sean, and devises a weight-loss plan for Andrea, one of her summer school students.\",\"index\":1,\"parentIndex\":1,\"audienceRating\":7.6,\"year\":2010,\"thumb\":\"/library/metadata/175047/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"grandparentArt\":\"/library/metadata/175014/art/1795381372\",\"grandparentTheme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1737403,\"originallyAvailableAt\":\"2010-08-16\",\"addedAt\":1667912794,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989238,\"duration\":1737403,\"bitrate\":10158,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994008,\"key\":\"/library/parts/994008/1745431704/file.mkv\",\"duration\":1737403,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E01 - Pilot - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2206147321,\"container\":\"mkv\",\"videoProfile\":\"high\",\"Stream\":[{\"id\":3958000,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":9518,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"bitDepth\":8,\"chromaLocation\":\"left\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":1088,\"codedWidth\":1920,\"colorPrimaries\":\"bt709\",\"colorRange\":\"tv\",\"colorSpace\":\"bt709\",\"colorTrc\":\"bt709\",\"frameRate\":23.976,\"hasScalingMatrix\":false,\"height\":1080,\"level\":40,\"original\":true,\"profile\":\"high\",\"refFrames\":4,\"scanType\":\"progressive\",\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":3958001,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"default\":true,\"codec\":\"eac3\",\"index\":1,\"channels\":6,\"bitrate\":640,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"5.1(side)\",\"original\":true,\"samplingRate\":48000,\"displayTitle\":\"English (EAC3 5.1)\",\"extendedDisplayTitle\":\"English (EAC3 5.1)\"},{\"id\":3958002,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":2,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"original\":true,\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"English (SRT)\"},{\"id\":3958003,\"streamType\":3,\"canAutoSync\":false,\"codec\":\"srt\",\"index\":3,\"bitrate\":0,\"language\":\"English\",\"languageTag\":\"en-US\",\"languageCode\":\"eng\",\"hearingImpaired\":true,\"original\":true,\"title\":\"SDH\",\"displayTitle\":\"English SDH\",\"extendedDisplayTitle\":\"SDH (English SRT)\"}]}]}],\"Image\":[{\"alt\":\"Pilot\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175047/thumb/1795381373\"},{\"alt\":\"Pilot\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Pilot\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"293213\",\"topRight\":\"53602b\",\"bottomRight\":\"653203\",\"bottomLeft\":\"57642d\"},\"Guid\":[{\"id\":\"imdb://tt1633070\"},{\"id\":\"tmdb://766361\"},{\"id\":\"tvdb://2554741\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":7.8,\"type\":\"audience\"},{\"image\":\"themoviedb://image.rating\",\"value\":7.6,\"type\":\"audience\"}],\"Director\":[{\"id\":84593,\"filter\":\"director=84593\",\"tag\":\"Bill Condon\",\"tagKey\":\"5d7768294de0ee001fcc92da\",\"thumb\":\"https://metadata-static.plex.tv/0/people/057562e099a6919582658fefdeb61e98.jpg\"}],\"Writer\":[{\"id\":166161,\"filter\":\"writer=166161\",\"tag\":\"Darlene Hunt\",\"tagKey\":\"5d776831103a2d001f566cb4\",\"thumb\":\"https://image.tmdb.org/t/p/original/5d1SzkMsfpfw88Va7PsMdB8yQih.jpg\"}],\"Role\":[{\"id\":5041,\"filter\":\"actor=5041\",\"tag\":\"Laura Linney\",\"tagKey\":\"5d7768254de0ee001fcc8198\",\"role\":\"Cathy Jamison\",\"thumb\":\"https://metadata-static.plex.tv/5/people/571e083c8f922743a6b1590e18c68c03.jpg\"},{\"id\":82409,\"filter\":\"actor=82409\",\"tag\":\"John Benjamin Hickey\",\"tagKey\":\"5d77682b8718ba001e31280e\",\"role\":\"Sean Tolkey\",\"thumb\":\"https://metadata-static.plex.tv/f/people/fc30c3b7c56354087b0c09c4da8e9134.jpg\"},{\"id\":3746,\"filter\":\"actor=3746\",\"tag\":\"Oliver Platt\",\"tagKey\":\"5d776829103a2d001f564eed\",\"role\":\"Paul Jamison\",\"thumb\":\"https://metadata-static.plex.tv/4/people/426ed5572b7465239d36b5f53ab00f45.jpg\"},{\"id\":96733,\"filter\":\"actor=96733\",\"tag\":\"Phyllis Somerville\",\"tagKey\":\"5d77682a54c0f0001f302285\",\"role\":\"Marlene\",\"thumb\":\"https://metadata-static.plex.tv/a/people/aa587840832da35505f3a5fda9344b0c.jpg\"},{\"id\":82373,\"filter\":\"actor=82373\",\"tag\":\"Gabriel Basso\",\"tagKey\":\"5d77686b6f4521001eaa63df\",\"role\":\"Adam Jamison\",\"thumb\":\"https://metadata-static.plex.tv/3/people/372001611f35a362c6c847acf776217b.jpg\"},{\"id\":12464,\"filter\":\"actor=12464\",\"tag\":\"Phill Lewis\",\"tagKey\":\"5d77682a2e80df001ebdd375\",\"role\":\"Cool pool boss\",\"thumb\":\"https://metadata-static.plex.tv/9/people/987620fbd83d4ca2dc0d993e7de1777a.jpg\"}],\"Producer\":[{\"id\":396525,\"filter\":\"producer=396525\",\"tag\":\"Lou Fusaro\",\"tagKey\":\"5dcd384c2c0777001e941751\"}],\"Chapter\":[{\"id\":61673,\"filter\":\"thumb=61673\",\"tag\":\"Scene 1\",\"index\":1,\"startTimeOffset\":0,\"endTimeOffset\":1699000},{\"id\":473,\"filter\":\"thumb=473\",\"tag\":\"End Credits\",\"index\":2,\"startTimeOffset\":1699000,\"endTimeOffset\":1737400}]}}}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/175014/children?excludeAllLeaves=1&includeUserState=1&X-Plex-Container-Size=500&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":4,\"allowSync\":true,\"art\":\"/library/metadata/175014/art/1795381372\",\"identifier\":\"com.plexapp.plugins.library\",\"key\":\"175014\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"nocache\":true,\"parentIndex\":1,\"parentTitle\":\"The Big C\",\"parentYear\":2010,\"summary\":\"A suburban mother faces her cancer diagnosis while trying to find humor and happiness as well.\",\"theme\":\"/library/metadata/175014/theme/1795381372\",\"thumb\":\"/library/metadata/175014/thumb/1795381372\",\"title1\":\"TV Shows\",\"title2\":\"The Big C\",\"viewGroup\":\"season\",\"viewMode\":65593,\"Metadata\":[{\"ratingKey\":\"175046\",\"key\":\"/library/metadata/175046/children\",\"parentRatingKey\":\"175014\",\"guid\":\"plex://season/602e59e366dfdb002c0890e5\",\"parentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"parentSlug\":\"the-big-c\",\"parentStudio\":\"Perkins Street Productions\",\"type\":\"season\",\"title\":\"Season 1\",\"parentKey\":\"/library/metadata/175014\",\"parentTitle\":\"The Big C\",\"summary\":\"\",\"index\":1,\"parentIndex\":1,\"year\":2010,\"thumb\":\"/library/metadata/175046/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"parentTheme\":\"/library/metadata/175014/theme/1795381372\",\"leafCount\":13,\"viewedLeafCount\":0,\"addedAt\":1667912794,\"updatedAt\":1795381373,\"Image\":[{\"alt\":\"Season 1\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175046/thumb/1795381373\"},{\"alt\":\"Season 1\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Season 1\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Season 1\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"441918\",\"topRight\":\"15030b\",\"bottomRight\":\"3a1414\",\"bottomLeft\":\"2f0e10\"}},{\"ratingKey\":\"175032\",\"key\":\"/library/metadata/175032/children\",\"parentRatingKey\":\"175014\",\"guid\":\"plex://season/602e59e466dfdb002c089174\",\"parentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"parentSlug\":\"the-big-c\",\"parentStudio\":\"Perkins Street Productions\",\"type\":\"season\",\"title\":\"Season 2\",\"parentKey\":\"/library/metadata/175014\",\"parentTitle\":\"The Big C\",\"summary\":\"\",\"index\":2,\"parentIndex\":1,\"year\":2011,\"thumb\":\"/library/metadata/175032/thumb/1795381374\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"parentTheme\":\"/library/metadata/175014/theme/1795381372\",\"leafCount\":13,\"viewedLeafCount\":0,\"addedAt\":1667912742,\"updatedAt\":1795381374,\"Image\":[{\"alt\":\"Season 2\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175032/thumb/1795381374\"},{\"alt\":\"Season 2\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Season 2\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Season 2\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"441918\",\"topRight\":\"15030b\",\"bottomRight\":\"3a1414\",\"bottomLeft\":\"2f0e10\"}},{\"ratingKey\":\"175021\",\"key\":\"/library/metadata/175021/children\",\"parentRatingKey\":\"175014\",\"guid\":\"plex://season/602e59e566dfdb002c089185\",\"parentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"parentSlug\":\"the-big-c\",\"parentStudio\":\"Perkins Street Productions\",\"type\":\"season\",\"title\":\"Season 3\",\"parentKey\":\"/library/metadata/175014\",\"parentTitle\":\"The Big C\",\"summary\":\"\",\"index\":3,\"parentIndex\":1,\"year\":2012,\"thumb\":\"/library/metadata/175021/thumb/1795381376\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"parentTheme\":\"/library/metadata/175014/theme/1795381372\",\"leafCount\":10,\"viewedLeafCount\":0,\"addedAt\":1667912710,\"updatedAt\":1795381376,\"Image\":[{\"alt\":\"Season 3\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175021/thumb/1795381376\"},{\"alt\":\"Season 3\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Season 3\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Season 3\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"441918\",\"topRight\":\"15030b\",\"bottomRight\":\"3a1414\",\"bottomLeft\":\"2f0e10\"}},{\"ratingKey\":\"175015\",\"key\":\"/library/metadata/175015/children\",\"parentRatingKey\":\"175014\",\"guid\":\"plex://season/602e59e566dfdb002c089196\",\"parentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"parentSlug\":\"the-big-c\",\"parentStudio\":\"Perkins Street Productions\",\"type\":\"season\",\"title\":\"Season 4\",\"parentKey\":\"/library/metadata/175014\",\"parentTitle\":\"The Big C\",\"summary\":\"\",\"index\":4,\"parentIndex\":1,\"year\":2013,\"thumb\":\"/library/metadata/175015/thumb/1795381377\",\"art\":\"/library/metadata/175014/art/1795381372\",\"parentThumb\":\"/library/metadata/175014/thumb/1795381372\",\"parentTheme\":\"/library/metadata/175014/theme/1795381372\",\"leafCount\":4,\"viewedLeafCount\":0,\"addedAt\":1667912702,\"updatedAt\":1795381377,\"Image\":[{\"alt\":\"Season 4\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175015/thumb/1795381377\"},{\"alt\":\"Season 4\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"Season 4\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"Season 4\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"441918\",\"topRight\":\"15030b\",\"bottomRight\":\"3a1414\",\"bottomLeft\":\"2f0e10\"}}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/175014/extras?includeGuids=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"identifier\":\"com.plexapp.plugins.library\"}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/175014/allLeaves?unwatched=1&includeUserState=1&X-Plex-Container-Start=0&X-Plex-Container-Size=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"totalSize\":40,\"offset\":0,\"allowSync\":true,\"art\":\"/library/metadata/175014/art/1795381372\",\"identifier\":\"com.plexapp.plugins.library\",\"key\":\"175014\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"mixedParents\":true,\"nocache\":true,\"parentIndex\":1,\"parentTitle\":\"The Big C\",\"parentYear\":2010,\"theme\":\"/library/metadata/175014/theme/1795381372\",\"title1\":\"TV Shows\",\"title2\":\"The Big C\",\"viewGroup\":\"episode\",\"viewMode\":65592,\"Metadata\":[{\"ratingKey\":\"175047\",\"key\":\"/library/metadata/175047\",\"parentRatingKey\":\"175046\",\"grandparentRatingKey\":\"175014\",\"guid\":\"plex://episode/5d9c0b982df347001e3cfb78\",\"parentGuid\":\"plex://season/602e59e366dfdb002c0890e5\",\"grandparentGuid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"grandparentSlug\":\"the-big-c\",\"studio\":\"Perkins Street Productions\",\"type\":\"episode\",\"title\":\"Pilot\",\"grandparentKey\":\"/library/metadata/175014\",\"parentKey\":\"/library/metadata/175046\",\"grandparentTitle\":\"The Big C\",\"parentTitle\":\"Season 1\",\"contentRating\":\"gb/15\",\"summary\":\"After being diagnosed with melanoma, Cathy decides to build a pool in her backyard, much to the chagrin of her older curmudgeonly neighbor, Marlene. Cathy's son, Adam, plays pranks on her while her husband Paul tries to get back in her good graces. Cathy also tries to reconnect with her willfully homeless brother Sean, and devises a weight-loss plan for Andrea, one of her summer school students.\",\"index\":1,\"parentIndex\":1,\"audienceRating\":7.6,\"year\":2010,\"thumb\":\"/library/metadata/175047/thumb/1795381373\",\"art\":\"/library/metadata/175014/art/1667912794\",\"parentThumb\":\"/library/metadata/175046/thumb/1795381373\",\"grandparentThumb\":\"/library/metadata/175014/thumb/1667912794\",\"grandparentArt\":\"/library/metadata/175014/art/1667912794\",\"grandparentTheme\":\"/library/metadata/175014/theme/1667912794\",\"duration\":1737403,\"originallyAvailableAt\":\"2010-08-16\",\"addedAt\":1667912794,\"updatedAt\":1795381373,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":989238,\"duration\":1737403,\"bitrate\":10158,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":994008,\"key\":\"/library/parts/994008/1745431704/file.mkv\",\"duration\":1737403,\"file\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C/Season 01/The Big C - S01E01 - Pilot - WEBDL-1080p - h264 EAC3 - HONE.mkv\",\"size\":2206147321,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"Pilot\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1667912794\"},{\"alt\":\"Pilot\",\"type\":\"snapshot\",\"url\":\"/library/metadata/175047/thumb/1795381373\"},{\"alt\":\"Pilot\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1667912794\"},{\"alt\":\"Pilot\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1667912794\"},{\"alt\":\"Pilot\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1667912794\"}],\"UltraBlurColors\":{\"topLeft\":\"293213\",\"topRight\":\"53602b\",\"bottomRight\":\"653203\",\"bottomLeft\":\"57642d\"},\"Director\":[{\"tag\":\"Bill Condon\"}],\"Writer\":[{\"tag\":\"Darlene Hunt\"}],\"Role\":[{\"tag\":\"Laura Linney\"},{\"tag\":\"John Benjamin Hickey\"},{\"tag\":\"Oliver Platt\"}]}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/175014?includeExtras=1&includeGuids=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"allowSync\":true,\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"Metadata\":[{\"ratingKey\":\"175014\",\"key\":\"/library/metadata/175014/children\",\"guid\":\"plex://show/5d9c07f80aaccd001f8ebf24\",\"slug\":\"the-big-c\",\"studio\":\"Perkins Street Productions\",\"type\":\"show\",\"title\":\"The Big C\",\"titleSort\":\"Big C\",\"librarySectionTitle\":\"TV Shows\",\"librarySectionID\":9,\"librarySectionKey\":\"/library/sections/9\",\"contentRating\":\"gb/15\",\"contentRatingAge\":15,\"summary\":\"A suburban mother faces her cancer diagnosis while trying to find humor and happiness as well.\",\"index\":1,\"audienceRating\":7.4,\"year\":2010,\"tagline\":\"Time to grab life by the balls.\",\"thumb\":\"/library/metadata/175014/thumb/1795381372\",\"art\":\"/library/metadata/175014/art/1795381372\",\"theme\":\"/library/metadata/175014/theme/1795381372\",\"duration\":1620000,\"originallyAvailableAt\":\"2010-08-16\",\"leafCount\":40,\"viewedLeafCount\":0,\"childCount\":4,\"addedAt\":1667912702,\"updatedAt\":1795381372,\"audienceRatingImage\":\"themoviedb://image.rating\",\"Image\":[{\"alt\":\"The Big C\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/175014/thumb/1795381372\"},{\"alt\":\"The Big C\",\"type\":\"background\",\"url\":\"/library/metadata/175014/art/1795381372\"},{\"alt\":\"The Big C\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/175014/clearLogo/1795381372\"},{\"alt\":\"The Big C\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/175014/squareArt/1795381372\"}],\"UltraBlurColors\":{\"topLeft\":\"441918\",\"topRight\":\"15030b\",\"bottomRight\":\"3a1414\",\"bottomLeft\":\"2f0e10\"},\"Genre\":[{\"id\":6,\"filter\":\"genre=6\",\"tag\":\"Comedy\"},{\"id\":1591,\"filter\":\"genre=1591\",\"tag\":\"Drama\"}],\"Country\":[{\"id\":21,\"filter\":\"country=21\",\"tag\":\"United States of America\"}],\"Guid\":[{\"id\":\"imdb://tt1515193\"},{\"id\":\"tmdb://32406\"},{\"id\":\"tvdb://161501\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":8.1,\"type\":\"audience\"},{\"image\":\"rottentomatoes://image.rating.rotten\",\"value\":5.5,\"type\":\"critic\"},{\"image\":\"rottentomatoes://image.rating.upright\",\"value\":7.7,\"type\":\"audience\"},{\"image\":\"themoviedb://image.rating\",\"value\":7.4,\"type\":\"audience\"}],\"Collection\":[{\"id\":2154067,\"filter\":\"collection=2154067\",\"tag\":\"Top 10\",\"guid\":\"collection://9cef0755-35a2-439e-864b-9266f65ece19\"}],\"Role\":[{\"id\":5041,\"filter\":\"actor=5041\",\"tag\":\"Laura Linney\",\"tagKey\":\"5d7768254de0ee001fcc8198\",\"role\":\"Cathy Jamison\",\"thumb\":\"https://metadata-static.plex.tv/5/people/571e083c8f922743a6b1590e18c68c03.jpg\"},{\"id\":82409,\"filter\":\"actor=82409\",\"tag\":\"John Benjamin Hickey\",\"tagKey\":\"5d77682b8718ba001e31280e\",\"role\":\"Sean Tolkey\",\"thumb\":\"https://metadata-static.plex.tv/f/people/fc30c3b7c56354087b0c09c4da8e9134.jpg\"},{\"id\":3746,\"filter\":\"actor=3746\",\"tag\":\"Oliver Platt\",\"tagKey\":\"5d776829103a2d001f564eed\",\"role\":\"Paul Jamison\",\"thumb\":\"https://metadata-static.plex.tv/4/people/426ed5572b7465239d36b5f53ab00f45.jpg\"},{\"id\":82373,\"filter\":\"actor=82373\",\"tag\":\"Gabriel Basso\",\"tagKey\":\"5d77686b6f4521001eaa63df\",\"role\":\"Adam Jamison\",\"thumb\":\"https://metadata-static.plex.tv/3/people/372001611f35a362c6c847acf776217b.jpg\"},{\"id\":96733,\"filter\":\"actor=96733\",\"tag\":\"Phyllis Somerville\",\"tagKey\":\"5d77682a54c0f0001f302285\",\"role\":\"Marlene\",\"thumb\":\"https://metadata-static.plex.tv/a/people/aa587840832da35505f3a5fda9344b0c.jpg\"},{\"id\":76217,\"filter\":\"actor=76217\",\"tag\":\"Gabourey Sidibe\",\"tagKey\":\"5d776850103a2d001f56d254\",\"role\":\"Andrea Jackson\",\"thumb\":\"https://metadata-static.plex.tv/5/people/542333b4155b6af74e41a15fd6c4a6ca.jpg\"},{\"id\":12464,\"filter\":\"actor=12464\",\"tag\":\"Phill Lewis\",\"tagKey\":\"5d77682a2e80df001ebdd375\",\"role\":\"Cool pool boss\",\"thumb\":\"https://metadata-static.plex.tv/9/people/987620fbd83d4ca2dc0d993e7de1777a.jpg\"},{\"id\":30079,\"filter\":\"actor=30079\",\"tag\":\"Michael Chernus\",\"tagKey\":\"5d77683c151a60001f24f3c6\",\"role\":\"Pastor Rick\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b2c3fce3d2f634425af4126ae1261035.jpg\"},{\"id\":14049,\"filter\":\"actor=14049\",\"tag\":\"Idris Elba\",\"tagKey\":\"5d77682a3c3c2a001fbcbd6d\",\"role\":\"Lenny\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8f6a65d28bea3e9fef180a43e1e3c729.jpg\"},{\"id\":156777,\"filter\":\"actor=156777\",\"tag\":\"Emily Kinney\",\"tagKey\":\"5d7769cd96b655001fdd9bf5\",\"role\":\"Emily\",\"thumb\":\"https://metadata-static.plex.tv/9/people/94e1a34f33e23d4dae2c4434df3a8c02.jpg\"},{\"id\":7522,\"filter\":\"actor=7522\",\"tag\":\"Brian d'Arcy James\",\"tagKey\":\"5d7768612e80df001ebe2a3b\",\"role\":\"Tim\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768612e80df001ebe2a3b.jpg\"},{\"id\":173169,\"filter\":\"actor=173169\",\"tag\":\"Liz Holtan\",\"tagKey\":\"5d776889ebdf2200209c1c36\",\"role\":\"Amber\",\"thumb\":\"https://metadata-static.plex.tv/c/people/c9bac227c4958a14ea9b66f91c56b6d9.jpg\"},{\"id\":1456,\"filter\":\"actor=1456\",\"tag\":\"Judy Gold\",\"tagKey\":\"5d77682d8718ba001e312fff\",\"role\":\"Rabbi\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f18f9bec2cbae0010ea0b9c8443d01a7.jpg\"},{\"id\":60653,\"filter\":\"actor=60653\",\"tag\":\"Rebecca Watson\",\"tagKey\":\"5d776d41f617c90020187a4b\",\"role\":\"Blonde Woman (uncredited)\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776d41f617c90020187a4b.jpg\"},{\"id\":137638,\"filter\":\"actor=137638\",\"tag\":\"E.J. Bonilla\",\"tagKey\":\"5d776890374a5b001fec93b2\",\"role\":\"Scott\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a3ca168eb82374f5d403a578b619c9d2.jpg\"},{\"id\":555679,\"filter\":\"actor=555679\",\"tag\":\"Angela Lewis\",\"tagKey\":\"5d776883f59e58002189ea6e\",\"role\":\"Day Nurse\",\"thumb\":\"https://metadata-static.plex.tv/c/people/ce2ee9f284b9f8e8b56d20b1406220fb.jpg\"},{\"id\":33532,\"filter\":\"actor=33532\",\"tag\":\"Cynthia Nixon\",\"tagKey\":\"5d776825151a60001f24a6ce\",\"role\":\"Rebecca\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a52cd66dab72749983b428509222e292.jpg\"},{\"id\":73559,\"filter\":\"actor=73559\",\"tag\":\"Reid Scott\",\"tagKey\":\"5d7768f0fb0d55001f51d6cc\",\"role\":\"Todd Mauer\",\"thumb\":\"https://metadata-static.plex.tv/people/5d7768f0fb0d55001f51d6cc.jpg\"},{\"id\":68205,\"filter\":\"actor=68205\",\"tag\":\"Ned Eisenberg\",\"tagKey\":\"5d776824151a60001f24a336\",\"role\":\"Dr. Volimer\",\"thumb\":\"https://metadata-static.plex.tv/2/people/2230aaf633fe72a61526fb6ed337bb36.jpg\"},{\"id\":149041,\"filter\":\"actor=149041\",\"tag\":\"Ann Harada\",\"tagKey\":\"5d776837151a60001f24e4dc\",\"role\":\"Brenda\",\"thumb\":\"https://metadata-static.plex.tv/4/people/401ba6386b85715661f070baf03a30a4.jpg\"},{\"id\":140180,\"filter\":\"actor=140180\",\"tag\":\"Jessica Cummings\",\"tagKey\":\"5d776b65594b2b001e6d8cff\",\"role\":\"Second Receptionist\",\"thumb\":\"https://metadata-static.plex.tv/people/5d776b65594b2b001e6d8cff.jpg\"},{\"id\":1293939,\"filter\":\"actor=1293939\",\"tag\":\"John Hillner\",\"tagKey\":\"5ec411050d2c2c0040bccac7\",\"role\":\"Doctor\",\"thumb\":\"https://metadata-static.plex.tv/8/people/8fba546d45075a0231e24ff564596628.jpg\"},{\"id\":1638921,\"filter\":\"actor=1638921\",\"tag\":\"Anne Senelly Kyle\",\"tagKey\":\"65799d11594e40700cd4ef53\",\"role\":\"Cancer Patient (uncredited)\"},{\"id\":1638922,\"filter\":\"actor=1638922\",\"tag\":\"Jeremy McLain\",\"tagKey\":\"66683d3acdf9a7da7615f0f3\",\"role\":\"Pedestrian (uncredited)\"},{\"id\":40328,\"filter\":\"actor=40328\",\"tag\":\"Brian Dennehy\",\"tagKey\":\"5d77682685719b001f3a0b7b\",\"role\":\"Dad\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f65f8b48a810f14ac0ce56ab2e3a8e7e.jpg\"},{\"id\":133858,\"filter\":\"actor=133858\",\"tag\":\"Isaac Mizrahi\",\"tagKey\":\"5d776832151a60001f24d2c2\",\"role\":\"Self\",\"thumb\":\"https://metadata-static.plex.tv/7/people/75e75e737c05e9eb76c13b688a76d8ca.jpg\"},{\"id\":2736,\"filter\":\"actor=2736\",\"tag\":\"Kathy Najimy\",\"tagKey\":\"5d77682654c0f0001f301ba8\",\"role\":\"Cathy's Therapist\",\"thumb\":\"https://metadata-static.plex.tv/4/people/4862e42bc103a0e80c4cae9ab8392593.jpg\"},{\"id\":46142,\"filter\":\"actor=46142\",\"tag\":\"Connie Ray\",\"tagKey\":\"5d77682a999c64001ec2d274\",\"role\":\"Connie Schuler\",\"thumb\":\"https://metadata-static.plex.tv/6/people/6aed808da3d53c74689d69d672bc46ca.jpg\"},{\"id\":152745,\"filter\":\"actor=152745\",\"tag\":\"Darlene Hunt\",\"tagKey\":\"5d776831103a2d001f566cb4\",\"role\":\"Hospice Administrator\",\"thumb\":\"https://image.tmdb.org/t/p/original/5d1SzkMsfpfw88Va7PsMdB8yQih.jpg\"},{\"id\":136828,\"filter\":\"actor=136828\",\"tag\":\"Michael Ray Escamilla\",\"tagKey\":\"5d776a8f47dd6e001f6d41e1\",\"role\":\"Angel\",\"thumb\":\"https://metadata-static.plex.tv/d/people/dec79cf80e5de3b9675efcb1398157d3.jpg\"},{\"id\":224467,\"filter\":\"actor=224467\",\"tag\":\"Bianca Amato\",\"tagKey\":\"5e0550a9c8adc1001e27a9c0\",\"role\":\"Susan Rand\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a4a91d7764e77cacf82f2c8847b55e68.jpg\"},{\"id\":60921,\"filter\":\"actor=60921\",\"tag\":\"Marceline Hugot\",\"tagKey\":\"5d7768327e9a3c0020c6c15a\",\"role\":\"Ina\",\"thumb\":\"https://metadata-static.plex.tv/a/people/a38c0ab48e9cfb83040bcad62abdfde2.jpg\"},{\"id\":74361,\"filter\":\"actor=74361\",\"tag\":\"David Aaron Baker\",\"tagKey\":\"5d7768394de0ee001fccc49b\",\"role\":\"Priest\",\"thumb\":\"https://metadata-static.plex.tv/f/people/f8f4094cd141411db486bca28dd91a80.jpg\"},{\"id\":62273,\"filter\":\"actor=62273\",\"tag\":\"David Wilson Barnes\",\"tagKey\":\"5d776826103a2d001f563fae\",\"role\":\"Wesley\",\"thumb\":\"https://metadata-static.plex.tv/e/people/ef7ae099ccf006ccaf918d99c844a910.jpg\"},{\"id\":553927,\"filter\":\"actor=553927\",\"tag\":\"Marin Mazzie\",\"tagKey\":\"5d77691096b655001fdc977b\",\"role\":\"Janelle Milson\",\"thumb\":\"https://metadata-static.plex.tv/5/people/548647b621781221ddb47774ea2bc555.jpg\"},{\"id\":1578888,\"filter\":\"actor=1578888\",\"tag\":\"Jen Sese\",\"tagKey\":\"5f2c541a47d9b70040b5f743\",\"role\":\"Florist\"},{\"id\":74377,\"filter\":\"actor=74377\",\"tag\":\"Rosemary Howard\",\"tagKey\":\"5d77686e51dd69001fe0c072\",\"role\":\"Hospice Visitor (uncredited)\",\"thumb\":\"https://metadata-static.plex.tv/people/5d77686e51dd69001fe0c072.jpg\"},{\"id\":1470953,\"filter\":\"actor=1470953\",\"tag\":\"Marisa R. Silver\",\"tagKey\":\"5f96f2d00db574002d088f40\",\"role\":\"Fashion Show Guest (uncredited)\"}],\"Label\":[{\"id\":769550,\"filter\":\"label=769550\",\"tag\":\"Showtime\"}],\"CommonSenseMedia\":[{\"id\":1784528,\"oneLiner\":\"Mature topics, death, sex in moving, funny cancer dramedy.\",\"AgeRating\":[{\"type\":\"official\",\"rating\":4,\"age\":15}]}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"collection\"},{\"locked\":true,\"name\":\"label\"}],\"Location\":[{\"path\":\"/var/lib/plexmediaserver/Library/secret/TVShows/The Big C\"}],\"Extras\":{\"size\":0}}]}}"
+  },
+  {
+   "url": "https://metadata.provider.plex.tv/library/metadata/5d9c07f80aaccd001f8ebf24/extras?includeGuids=1&X-Plex-Product=StreamPilot&X-Plex-Version=1.0.0&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Platform-Version=14&X-Plex-Device=Android+TV&X-Plex-Device-Name=StreamPilot&X-Plex-Provides=player%2Ccontroller&X-Plex-Client-Profile-Extra=add-direct-play-profile%28type%3DvideoProfile%26container%3D*%26protocol%3Dhttp%26videoCodec%3D*%26audioCodec%3D*%26subtitleCodec%3Dsrt%2Cass%2Cssa%2Cpgs%2Cvobsub%2Cdvbsub%2Cmov_text%2Ceia_608%2Cwebvtt%2Ctx3g%2Csubrip%29%2Badd-direct-play-profile%28type%3DsubtitleProfile%26container%3D*%26codec%3Dpgs%2Cvobsub%2Csrt%2Cass%2Cssa%2Cdvbsub%2Cwebvtt%2Cmov_text%2Ctx3g%29%2Badd-transcode-target%28type%3DvideoProfile%26context%3Dstreaming%26protocol%3Dhls%26container%3Dmpegts%26videoCodec%3Dh264%2Chevc%26audioCodec%3Daac%2Cac3%2Ceac3%26subtitleCodec%3Dsrt%2Cass%2Cssa%2Cwebvtt%29&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"librarySectionID\":\"home\",\"librarySectionTitle\":\"Metadata\",\"offset\":0,\"totalSize\":0,\"identifier\":\"tv.plex.provider.metadata\",\"size\":0}}"
+  }
+ ],
+ "result": {
+  "item": {
+   "ratingKey": "175014",
+   "title": "The Big C",
+   "showTitle": null,
+   "seasonTitle": null,
+   "type": "show",
+   "year": 2010,
+   "summary": "A suburban mother faces her cancer diagnosis while trying to find humor and happiness as well.",
+   "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fthumb%2F1795381372&X-Plex-Token=TOKEN",
+   "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+   "heroArt": null,
+   "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+   "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2FsquareArt%2F1795381372&X-Plex-Token=TOKEN",
+   "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+   "themeKey": "175014",
+   "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+   "thumbPath": "/library/metadata/175014/thumb/1795381372",
+   "parentThumbPath": null,
+   "grandparentThumbPath": null,
+   "durationMs": 1620000,
+   "viewOffsetMs": 0,
+   "index": 1,
+   "parentIndex": null,
+   "leafCount": 40,
+   "viewedLeafCount": 0,
+   "childCount": 4,
+   "parentRatingKey": null,
+   "grandparentRatingKey": null,
+   "contentRating": "gb/15",
+   "audienceRating": 7.4,
+   "commonSenseMedia": {
+    "age": 15,
+    "ageLabel": "age 15+",
+    "stars": 4,
+    "ageGroup": null,
+    "oneLiner": "Mature topics, death, sex in moving, funny cancer dramedy."
+   },
+   "userRating": null,
+   "ratings": {
+    "imdb": {
+     "value": 8.1,
+     "percent": 81,
+     "url": "https://www.imdb.com/title/tt1515193/"
+    },
+    "rottenTomatoes": {
+     "value": 5.5,
+     "percent": 55,
+     "fresh": false
+    },
+    "popcorn": {
+     "value": 7.7,
+     "percent": 77,
+     "fresh": true
+    },
+    "tmdb": {
+     "value": 7.4,
+     "percent": 74,
+     "url": "https://www.themoviedb.org/tv/32406"
+    },
+    "tvdb": null
+   },
+   "externalIds": {
+    "imdb": "tt1515193",
+    "tmdb": 32406,
+    "tvdb": "161501"
+   },
+   "tmdbId": 32406,
+   "originallyAvailableAt": "2010-08-16",
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "countries": [
+    "United States of America"
+   ],
+   "addedAt": 1667912702000,
+   "lastViewedAt": null,
+   "viewCount": 0,
+   "watched": false,
+   "extraType": null,
+   "plexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+   "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+   "extraSubtype": null,
+   "canPlay": true,
+   "tagline": "Time to grab life by the balls.",
+   "studio": "Perkins Street Productions",
+   "networkLabels": [],
+   "studioLabels": [
+    "Perkins Street Productions",
+    "Showtime"
+   ],
+   "showTmdbId": 32406,
+   "librarySectionID": "9",
+   "serverId": "id-1",
+   "directors": [],
+   "writers": [],
+   "directorPeople": [],
+   "writerPeople": [],
+   "cast": [
+    {
+     "id": "5041",
+     "name": "Laura Linney",
+     "role": "Cathy Jamison",
+     "thumb": "https://metadata-static.plex.tv/5/people/571e083c8f922743a6b1590e18c68c03.jpg"
+    },
+    {
+     "id": "82409",
+     "name": "John Benjamin Hickey",
+     "role": "Sean Tolkey",
+     "thumb": "https://metadata-static.plex.tv/f/people/fc30c3b7c56354087b0c09c4da8e9134.jpg"
+    },
+    {
+     "id": "3746",
+     "name": "Oliver Platt",
+     "role": "Paul Jamison",
+     "thumb": "https://metadata-static.plex.tv/4/people/426ed5572b7465239d36b5f53ab00f45.jpg"
+    },
+    {
+     "id": "82373",
+     "name": "Gabriel Basso",
+     "role": "Adam Jamison",
+     "thumb": "https://metadata-static.plex.tv/3/people/372001611f35a362c6c847acf776217b.jpg"
+    },
+    {
+     "id": "96733",
+     "name": "Phyllis Somerville",
+     "role": "Marlene",
+     "thumb": "https://metadata-static.plex.tv/a/people/aa587840832da35505f3a5fda9344b0c.jpg"
+    },
+    {
+     "id": "76217",
+     "name": "Gabourey Sidibe",
+     "role": "Andrea Jackson",
+     "thumb": "https://metadata-static.plex.tv/5/people/542333b4155b6af74e41a15fd6c4a6ca.jpg"
+    },
+    {
+     "id": "12464",
+     "name": "Phill Lewis",
+     "role": "Cool pool boss",
+     "thumb": "https://metadata-static.plex.tv/9/people/987620fbd83d4ca2dc0d993e7de1777a.jpg"
+    },
+    {
+     "id": "30079",
+     "name": "Michael Chernus",
+     "role": "Pastor Rick",
+     "thumb": "https://metadata-static.plex.tv/b/people/b2c3fce3d2f634425af4126ae1261035.jpg"
+    },
+    {
+     "id": "14049",
+     "name": "Idris Elba",
+     "role": "Lenny",
+     "thumb": "https://metadata-static.plex.tv/8/people/8f6a65d28bea3e9fef180a43e1e3c729.jpg"
+    },
+    {
+     "id": "156777",
+     "name": "Emily Kinney",
+     "role": "Emily",
+     "thumb": "https://metadata-static.plex.tv/9/people/94e1a34f33e23d4dae2c4434df3a8c02.jpg"
+    },
+    {
+     "id": "7522",
+     "name": "Brian d'Arcy James",
+     "role": "Tim",
+     "thumb": "https://metadata-static.plex.tv/people/5d7768612e80df001ebe2a3b.jpg"
+    },
+    {
+     "id": "173169",
+     "name": "Liz Holtan",
+     "role": "Amber",
+     "thumb": "https://metadata-static.plex.tv/c/people/c9bac227c4958a14ea9b66f91c56b6d9.jpg"
+    },
+    {
+     "id": "1456",
+     "name": "Judy Gold",
+     "role": "Rabbi",
+     "thumb": "https://metadata-static.plex.tv/f/people/f18f9bec2cbae0010ea0b9c8443d01a7.jpg"
+    },
+    {
+     "id": "60653",
+     "name": "Rebecca Watson",
+     "role": "Blonde Woman (uncredited)",
+     "thumb": "https://metadata-static.plex.tv/people/5d776d41f617c90020187a4b.jpg"
+    },
+    {
+     "id": "137638",
+     "name": "E.J. Bonilla",
+     "role": "Scott",
+     "thumb": "https://metadata-static.plex.tv/a/people/a3ca168eb82374f5d403a578b619c9d2.jpg"
+    },
+    {
+     "id": "555679",
+     "name": "Angela Lewis",
+     "role": "Day Nurse",
+     "thumb": "https://metadata-static.plex.tv/c/people/ce2ee9f284b9f8e8b56d20b1406220fb.jpg"
+    },
+    {
+     "id": "33532",
+     "name": "Cynthia Nixon",
+     "role": "Rebecca",
+     "thumb": "https://metadata-static.plex.tv/a/people/a52cd66dab72749983b428509222e292.jpg"
+    },
+    {
+     "id": "73559",
+     "name": "Reid Scott",
+     "role": "Todd Mauer",
+     "thumb": "https://metadata-static.plex.tv/people/5d7768f0fb0d55001f51d6cc.jpg"
+    },
+    {
+     "id": "68205",
+     "name": "Ned Eisenberg",
+     "role": "Dr. Volimer",
+     "thumb": "https://metadata-static.plex.tv/2/people/2230aaf633fe72a61526fb6ed337bb36.jpg"
+    },
+    {
+     "id": "149041",
+     "name": "Ann Harada",
+     "role": "Brenda",
+     "thumb": "https://metadata-static.plex.tv/4/people/401ba6386b85715661f070baf03a30a4.jpg"
+    },
+    {
+     "id": "140180",
+     "name": "Jessica Cummings",
+     "role": "Second Receptionist",
+     "thumb": "https://metadata-static.plex.tv/people/5d776b65594b2b001e6d8cff.jpg"
+    },
+    {
+     "id": "1293939",
+     "name": "John Hillner",
+     "role": "Doctor",
+     "thumb": "https://metadata-static.plex.tv/8/people/8fba546d45075a0231e24ff564596628.jpg"
+    },
+    {
+     "id": "1638921",
+     "name": "Anne Senelly Kyle",
+     "role": "Cancer Patient (uncredited)",
+     "thumb": null
+    },
+    {
+     "id": "1638922",
+     "name": "Jeremy McLain",
+     "role": "Pedestrian (uncredited)",
+     "thumb": null
+    }
+   ],
+   "mediaInfo": [],
+   "versions": [],
+   "markers": {
+    "intro": null,
+    "credits": null
+   },
+   "chapters": [],
+   "frameRate": null
+  },
+  "children": [
+   {
+    "ratingKey": "175046",
+    "title": "Season 1",
+    "showTitle": "The Big C",
+    "seasonTitle": "The Big C",
+    "type": "season",
+    "year": 2010,
+    "summary": "",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175046%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175046/thumb/1795381373",
+    "parentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "grandparentThumbPath": null,
+    "durationMs": null,
+    "viewOffsetMs": 0,
+    "index": 1,
+    "parentIndex": 1,
+    "leafCount": 13,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175014",
+    "grandparentRatingKey": null,
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": null,
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912794000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://season/602e59e366dfdb002c0890e5",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [],
+    "versions": [],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175032",
+    "title": "Season 2",
+    "showTitle": "The Big C",
+    "seasonTitle": "The Big C",
+    "type": "season",
+    "year": 2011,
+    "summary": "",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175032%2Fthumb%2F1795381374&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175032/thumb/1795381374",
+    "parentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "grandparentThumbPath": null,
+    "durationMs": null,
+    "viewOffsetMs": 0,
+    "index": 2,
+    "parentIndex": 1,
+    "leafCount": 13,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175014",
+    "grandparentRatingKey": null,
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": null,
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912742000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://season/602e59e466dfdb002c089174",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [],
+    "versions": [],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175021",
+    "title": "Season 3",
+    "showTitle": "The Big C",
+    "seasonTitle": "The Big C",
+    "type": "season",
+    "year": 2012,
+    "summary": "",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175021%2Fthumb%2F1795381376&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175021/thumb/1795381376",
+    "parentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "grandparentThumbPath": null,
+    "durationMs": null,
+    "viewOffsetMs": 0,
+    "index": 3,
+    "parentIndex": 1,
+    "leafCount": 10,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175014",
+    "grandparentRatingKey": null,
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": null,
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912710000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://season/602e59e566dfdb002c089185",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [],
+    "versions": [],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "175015",
+    "title": "Season 4",
+    "showTitle": "The Big C",
+    "seasonTitle": "The Big C",
+    "type": "season",
+    "year": 2013,
+    "summary": "",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175015%2Fthumb%2F1795381377&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1795381372?X-Plex-Token=TOKEN",
+    "themeKey": "175014",
+    "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1795381372?X-Plex-Token=TOKEN",
+    "thumbPath": "/library/metadata/175015/thumb/1795381377",
+    "parentThumbPath": "/library/metadata/175014/thumb/1795381372",
+    "grandparentThumbPath": null,
+    "durationMs": null,
+    "viewOffsetMs": 0,
+    "index": 4,
+    "parentIndex": 1,
+    "leafCount": 4,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": "175014",
+    "grandparentRatingKey": null,
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": null,
+    "genres": [],
+    "countries": [],
+    "addedAt": 1667912702000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://season/602e59e566dfdb002c089196",
+    "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [],
+    "versions": [],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   }
+  ],
+  "extras": [],
+  "related": [],
+  "onDeck": {
+   "ratingKey": "175047",
+   "title": "Pilot",
+   "showTitle": "The Big C",
+   "seasonTitle": "Season 1",
+   "type": "episode",
+   "year": 2010,
+   "summary": "After being diagnosed with melanoma, Cathy decides to build a pool in her backyard, much to the chagrin of her older curmudgeonly neighbor, Marlene. Cathy's son, Adam, plays pranks on her while her husband Paul tries to get back in her good graces. Cathy also tries to reconnect with her willfully homeless brother Sean, and devises a weight-loss plan for Andrea, one of her summer school students.",
+   "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175047%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+   "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1667912794&X-Plex-Token=TOKEN",
+   "heroArt": null,
+   "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1667912794&X-Plex-Token=TOKEN",
+   "squareArt": null,
+   "logo": "http://server-1.test:32400/library/metadata/175014/clearLogo/1667912794?X-Plex-Token=TOKEN",
+   "themeKey": "175014",
+   "themeUrl": "http://server-1.test:32400/library/metadata/175014/theme/1667912794?X-Plex-Token=TOKEN",
+   "thumbPath": "/library/metadata/175047/thumb/1795381373",
+   "parentThumbPath": "/library/metadata/175046/thumb/1795381373",
+   "grandparentThumbPath": "/library/metadata/175014/thumb/1667912794",
+   "durationMs": 1737403,
+   "viewOffsetMs": 0,
+   "index": 1,
+   "parentIndex": 1,
+   "leafCount": null,
+   "viewedLeafCount": 0,
+   "childCount": null,
+   "parentRatingKey": "175046",
+   "grandparentRatingKey": "175014",
+   "contentRating": "gb/15",
+   "audienceRating": 7.6,
+   "commonSenseMedia": null,
+   "userRating": null,
+   "ratings": {
+    "imdb": null,
+    "rottenTomatoes": null,
+    "popcorn": null,
+    "tmdb": null,
+    "tvdb": null
+   },
+   "externalIds": {
+    "imdb": null,
+    "tmdb": null,
+    "tvdb": null
+   },
+   "tmdbId": null,
+   "originallyAvailableAt": "2010-08-16",
+   "genres": [],
+   "countries": [],
+   "addedAt": 1667912794000,
+   "lastViewedAt": null,
+   "viewCount": 0,
+   "watched": false,
+   "extraType": null,
+   "plexGuid": "plex://episode/5d9c0b982df347001e3cfb78",
+   "showPlexGuid": "plex://show/5d9c07f80aaccd001f8ebf24",
+   "extraSubtype": null,
+   "canPlay": true,
+   "tagline": "",
+   "studio": "Perkins Street Productions",
+   "networkLabels": [],
+   "studioLabels": [
+    "Perkins Street Productions"
+   ],
+   "showTmdbId": null,
+   "librarySectionID": null,
+   "serverId": "id-1",
+   "directors": [
+    "Bill Condon"
+   ],
+   "writers": [
+    "Darlene Hunt"
+   ],
+   "directorPeople": [
+    {
+     "id": "Bill Condon",
+     "name": "Bill Condon",
+     "role": "",
+     "thumb": null
+    }
+   ],
+   "writerPeople": [
+    {
+     "id": "Darlene Hunt",
+     "name": "Darlene Hunt",
+     "role": "",
+     "thumb": null
+    }
+   ],
+   "cast": [
+    {
+     "id": "Laura Linney",
+     "name": "Laura Linney",
+     "role": "",
+     "thumb": null
+    },
+    {
+     "id": "John Benjamin Hickey",
+     "name": "John Benjamin Hickey",
+     "role": "",
+     "thumb": null
+    },
+    {
+     "id": "Oliver Platt",
+     "name": "Oliver Platt",
+     "role": "",
+     "thumb": null
+    }
+   ],
+   "mediaInfo": [
+    {
+     "id": "989238",
+     "container": "mkv",
+     "bitrate": 10158,
+     "width": 1920,
+     "height": 1080,
+     "videoResolution": "1080",
+     "videoCodec": "h264",
+     "audioCodec": "eac3",
+     "audioChannels": 6,
+     "durationMs": 1737403,
+     "parts": [
+      {
+       "id": "994008",
+       "fileName": "The Big C - S01E01 - Pilot - WEBDL-1080p - h264 EAC3 - HONE.mkv",
+       "size": 2206147321,
+       "container": "mkv",
+       "durationMs": 1737403,
+       "video": {
+        "codec": null,
+        "displayTitle": null,
+        "width": null,
+        "height": null,
+        "frameRate": null,
+        "colorTrc": null,
+        "colorPrimaries": null,
+        "DOVIPresent": null,
+        "DOVIProfile": null,
+        "videoDynamicRange": null,
+        "videoDynamicRangeType": null
+       },
+       "audio": [],
+       "subtitles": []
+      }
+     ]
+    }
+   ],
+   "versions": [
+    {
+     "id": "989238",
+     "mediaIndex": 0,
+     "label": "1080p",
+     "resolution": "1080p",
+     "scanType": null,
+     "videoCodec": "h264",
+     "audioCodec": "eac3",
+     "container": "mkv",
+     "bitrate": 10158,
+     "width": 1920,
+     "height": 1080
+    }
+   ],
+   "markers": {
+    "intro": null,
+    "credits": null
+   },
+   "chapters": [],
+   "frameRate": null
+  }
+ },
+ "error": null
+}

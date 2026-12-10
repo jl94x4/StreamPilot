@@ -1,0 +1,49 @@
+{
+ "route": "/api/media-player/servers/status",
+ "at": 1796308812149,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/identity",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"apiVersion\":\"1.2.5\",\"claimed\":true,\"machineIdentifier\":\"id-1\",\"version\":\"1.43.6.11212-fa660d0cd\"}}"
+  },
+  {
+   "url": "http://server-2.test:32400/identity",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"apiVersion\":\"1.2.5\",\"claimed\":true,\"machineIdentifier\":\"id-2\",\"version\":\"1.43.6.11212-fa660d0cd\"}}"
+  }
+ ],
+ "result": {
+  "servers": [
+   {
+    "id": "id-1",
+    "name": "SubZero",
+    "online": true
+   },
+   {
+    "id": "id-2",
+    "name": "BKFTV",
+    "online": true
+   }
+  ]
+ },
+ "error": null
+}

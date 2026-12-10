@@ -382,6 +382,8 @@ export const resolvePlayerCardAspect = (
 };
 
 /** Rewrite a Plex photo transcode size (and optional quality) without changing the path. */
+const resizeArtMemo = new Map<string, string>();
+
 export const resizePlexArtUrl = (
     url: string | null | undefined,
     width: number,
@@ -390,6 +392,21 @@ export const resizePlexArtUrl = (
 ) => {
     const value = String(url || '').trim();
     if (!value || !/\/photo\/:\/transcode|\/api\/plex\/image/i.test(value)) return value;
+    const memoKey = `${width}x${height}q${quality ?? ''}|${value}`;
+    const hit = resizeArtMemo.get(memoKey);
+    if (hit !== undefined) return hit;
+    const out = resizePlexArtUrlUncached(value, width, height, quality);
+    if (resizeArtMemo.size >= 1500) resizeArtMemo.clear();
+    resizeArtMemo.set(memoKey, out);
+    return out;
+};
+
+const resizePlexArtUrlUncached = (
+    value: string,
+    width: number,
+    height: number,
+    quality?: number,
+) => {
     try {
         const parsed = new URL(value, 'https://plex.local');
         parsed.searchParams.set('width', String(width));
@@ -404,7 +421,7 @@ export const resizePlexArtUrl = (
     }
 };
 
-export const plexImageUrl = (path?: string | null, width = PLAYER_POSTER_WIDTH, height = PLAYER_POSTER_HEIGHT, opts?: { fit?: 'contain' | 'cover'; quality?: number }) => {
+export const plexImageUrl = (path?: string | null, width = PLAYER_POSTER_WIDTH, height = PLAYER_POSTER_HEIGHT, opts?: { fit?: 'contain' | 'cover'; quality?: number; serverId?: string | null }) => {
     if (!path) return '';
     // Already-loaded artwork (Live TV LAN images as blob URLs): nothing to resize.
     if (isDirectImageSrc(path) && /^(blob|data):/i.test(path)) return path;
@@ -418,6 +435,8 @@ export const plexImageUrl = (path?: string | null, width = PLAYER_POSTER_WIDTH, 
     });
     if (opts?.fit === 'contain') params.set('fit', 'contain');
     params.set('quality', String(opts?.quality ?? PLAYER_POSTER_QUALITY));
+    const serverId = String(opts?.serverId || '').trim();
+    if (serverId) params.set('server', serverId);
     return portalUrl(`${PLAYER_IMAGE_PATH}?${params.toString()}`);
 };
 
@@ -428,7 +447,26 @@ export const playerCardImageUrl = (thumb?: string | null, aspect: '2/3' | 'squar
     return plexImageUrl(thumb, PLAYER_POSTER_WIDTH, PLAYER_POSTER_HEIGHT, { quality: PLAYER_POSTER_QUALITY });
 };
 
-export const plexLogoUrl = (path?: string | null) => plexImageUrl(path, 640, 240, { fit: 'contain', quality: 70 });
+/**
+ * Clear logos: the stored file. A resized copy from the photo transcoder is flattened onto white, so a logo
+ * remembered from an earlier run (as a transcoder address) is turned back into the original's address.
+ */
+const originalLogoAddress = (path: string) => {
+    if (!/\/photo\/:\/transcode\?/.test(path)) return path;
+    try {
+        const url = new URL(path);
+        const source = url.searchParams.get('url') || '';
+        const token = url.searchParams.get('X-Plex-Token') || '';
+        if (!source.startsWith('/')) return path;
+        const direct = new URL(source, `${url.protocol}//${url.host}`);
+        if (token) direct.searchParams.set('X-Plex-Token', token);
+        return direct.toString();
+    } catch {
+        return path;
+    }
+};
+
+export const plexLogoUrl = (path?: string | null) => plexImageUrl(path ? originalLogoAddress(path) : path, 640, 240, { fit: 'contain', quality: 70 });
 
 /** Prefer the fullest synopsis (Plex agents often truncate mid-sentence). */
 export const pickRicherSummary = (...parts: Array<string | null | undefined>) => {
@@ -453,7 +491,7 @@ export const pickRicherSummary = (...parts: Array<string | null | undefined>) =>
  */
 export const PLAYER_BACKDROP_WIDTH = 1920;
 export const PLAYER_BACKDROP_HEIGHT = 1080;
-export const PLAYER_BACKDROP_QUALITY = 90;
+export const PLAYER_BACKDROP_QUALITY = 95;
 
 const tmdbBackdropSize = (url: string, size: 'w300' | 'w1280' | 'w1920' | 'original') => (
     url.replace(/\/\/image\.tmdb\.org\/t\/p\/(?:original|w\d+)/, `//image.tmdb.org/t/p/${size}`)
@@ -462,7 +500,7 @@ const tmdbBackdropSize = (url: string, size: 'w300' | 'w1280' | 'w1920' | 'origi
 const withPlexImageSize = (url: string, width: number, height: number, quality: number) => {
     const resolved = resolvePortalAssetUrl(url);
     if (!resolved.includes('/api/plex/image')) {
-        const size = quality <= 50 ? 'w300' : (quality >= 95 ? 'original' : 'w1920');
+        const size = quality <= 50 ? 'w300' : 'w1920'; // 1080p wide; never TMDB's multi-megabyte originals
         return tmdbBackdropSize(resolved, size);
     }
     const hashAt = resolved.indexOf('#');
@@ -498,18 +536,101 @@ const phoneShellActive = () => {
 /** TV Settings → Lighter billboard: 720p art decodes and uploads to the GPU in a quarter of the time. */
 const liteBillboardActive = () => {
     try {
-        return document.documentElement?.dataset?.liteBillboard === '1';
+        return document.documentElement?.dataset?.liteBillboardArt === '1';
     } catch {
         return false;
     }
 };
 
+/**
+ * TVs that draw the app below 1080p (many budget sets render at 720p and scale up) or have
+ * 2 GB of RAM or less: a 1080p backdrop is decoded and uploaded at 2.25x the pixels
+ * the screen can show, on every title change. 720p looks the same there and costs far less.
+ * Read once: the screen does not change while the app runs.
+ */
+/**
+ * Fire TV sticks and 1 GB TVs: the Home slide, fades, colour tint and 1080p art all stutter there
+ * (rows jumped, backdrop / details / tint changed at different moments). Home runs its plain,
+ * instant path on them. Read once: it does not change while the app runs.
+ */
+let weakTvCache: boolean | null = null;
+export const isWeakTvDevice = () => {
+    if (weakTvCache != null) return weakTvCache;
+    try {
+        if (typeof navigator === 'undefined') return false;
+        const memory = Number((navigator as Navigator & { deviceMemory?: number }).deviceMemory || 0);
+        weakTvCache = /; AFT[A-Z0-9]+[ ;)]|Fire ?TV|AmazonWebAppPlatform/.test(navigator.userAgent || '')
+            || (memory > 0 && memory <= 1);
+    } catch {
+        return false;
+    }
+    return weakTvCache;
+};
+
+let tvLowBackdropCache: { width: number; height: number } | null | undefined;
+const tvLowBackdrop = () => {
+    if (tvLowBackdropCache !== undefined) return tvLowBackdropCache;
+    let low: { width: number; height: number } | null = null;
+    try {
+        if (document.documentElement?.dataset?.tv === '1') {
+            const dpr = window.devicePixelRatio || 1;
+            const drawnWidth = Math.max(window.screen?.width || 0, window.innerWidth || 0) * dpr;
+            const memory = Number((navigator as Navigator & { deviceMemory?: number }).deviceMemory || 0);
+            const fireTv = isWeakTvDevice();
+            const smallScreen = drawnWidth > 0 && drawnWidth < 1600;
+            if (fireTv || smallScreen || (memory > 0 && memory <= 2)) {
+                // A 720p picture stretched over a 1080p screen looks soft, so a device that really
+                // draws 1080p and has 2 GB gets the full 1080p picture (at a lower JPEG quality, which
+                // costs file size but no decode memory). Only 1 GB devices and sub-1080p screens stay at 720p.
+                const tight = smallScreen || (memory > 0 && memory <= 1);
+                low = tight ? { width: 1280, height: 720 } : { width: 1920, height: 1080 };
+            }
+            tvLowBackdropCache = low;
+        }
+    } catch {
+        low = null;
+    }
+    return low;
+};
+
+/**
+ * The sharpest backdrop the screen can show: the pixels it really draws (up to 4K). The server never upscales
+ * (upscale=0), so a 1080p source stays 1080p; a 4K source is only fetched for a screen that can show it.
+ */
+let bestBackdropCache: { width: number; height: number } | null = null;
+const bestBackdropBox = () => {
+    if (bestBackdropCache) return bestBackdropCache;
+    let drawn = 0;
+    try {
+        const dpr = window.devicePixelRatio || 1;
+        drawn = Math.max(window.screen?.width || 0, window.innerWidth || 0) * dpr;
+    } catch {
+        drawn = 0;
+    }
+    // Capped at 1080p (quality 95) on every screen, 4K ones included.
+    bestBackdropCache = { width: PLAYER_BACKDROP_WIDTH, height: PLAYER_BACKDROP_HEIGHT };
+    return bestBackdropCache;
+};
+
 export const plexBackdropUrl = (path?: string | null) => {
     if (!path) return '';
-    // A 1080p q90 transcode per hero slide took ages over mobile data; 720p is still sharp on a phone.
-    if (phoneShellActive()) return backdropRequestUrl(path, 1280, 720, 80);
+    // Phones: the full 1080p art (was 720p) unless the phone's own screen is smaller than that.
+    if (phoneShellActive()) {
+        const drawn = Math.max(window.screen?.width || 0, window.innerWidth || 0) * (window.devicePixelRatio || 1);
+        return drawn > 1400 ? backdropRequestUrl(path, 1920, 1080, 95) : backdropRequestUrl(path, 1280, 720, 95);
+    }
     if (liteBillboardActive()) return backdropRequestUrl(path, 1280, 720, 75);
-    return backdropRequestUrl(path, PLAYER_BACKDROP_WIDTH, PLAYER_BACKDROP_HEIGHT, PLAYER_BACKDROP_QUALITY);
+    const low = tvLowBackdrop();
+    // Fire TV and small / low-memory sets too: always full 1080p at quality 100 (4K screens go higher below).
+    if (low) return backdropRequestUrl(path, 1920, 1080, 95);
+    const best = bestBackdropBox();
+    return backdropRequestUrl(path, best.width, best.height, PLAYER_BACKDROP_QUALITY);
+};
+
+/** Plex Square Art as a phone cover: square, so ask for a square box (the normal backdrop box is 16:9). */
+export const plexSquareArtUrl = (path?: string | null) => {
+    if (!path) return '';
+    return backdropRequestUrl(path, 1080, 1080, 82);
 };
 
 /** Idle fullscreen art. One image at a time, so ask for the 4K source even on TV. */
@@ -807,6 +928,30 @@ export const formatNativePlayerMeta = (item?: PlayerItem | null) => {
     const line = parts.join(' · ');
     if (!when) return line;
     return line ? `${line}\n${when}` : when;
+};
+
+/**
+ * The native player's title block as parts it styles itself (see PlayerActivity.applyTitleChrome):
+ * an episode code tag, the episode name, then a muted details line. Null for anything else (music, Live TV),
+ * which keeps the plain meta string.
+ */
+export const formatNativePlayerMetaParts = (item?: PlayerItem | null) => {
+    if (!item || (item.type !== 'episode' && item.type !== 'movie')) return null;
+    const runtime = formatPlayerDuration(item.durationMs);
+    if (item.type === 'movie') {
+        const details = [String(item.year || '').trim(), runtime, String(item.contentRating || '').trim()].filter(Boolean);
+        return { code: '', name: '', details };
+    }
+    const show = String(item.showTitle || '').trim();
+    const name = String(item.episodeTitle || (item.title && item.title !== show ? item.title : '') || '').trim();
+    // The user's date format, minus the weekday (this line is compact).
+    const format = activeDateFormat();
+    const when = formatPlayerDate(item.originallyAvailableAt, 'en', format === 'weekday' ? 'long' : format);
+    return {
+        code: formatEpisodeCode(item),
+        name: name && name.toLowerCase() !== show.toLowerCase() ? name : '',
+        details: [runtime, when].filter(Boolean),
+    };
 };
 
 /** Continue Watching overlay — “42 min left”. */
@@ -1121,6 +1266,44 @@ export const formatEpisodeCode = (item?: PlayerItem | null) => {
     return `S${season} · E${episode}`;
 };
 
+export type NewSeasonInfo = { whenKey: 'today' | 'yesterday' | 'past' | 'soon'; day: string };
+
+/**
+ * A show whose newest season has just started: an episode 1 of season 2+ (or a season 2+ row)
+ * that premiered within the last two weeks. Plex data only. Null for anything else.
+ */
+export const newSeasonInfo = (item?: PlayerItem | null, now: Date = new Date()): NewSeasonInfo | null => {
+    if (!item) return null;
+    const isEpisodeOne = item.type === 'episode' && Number(item.parentIndex) >= 2 && Number(item.index) === 1;
+    const isLaterSeason = item.type === 'season' && Number(item.index) >= 2;
+    // A movie or show that is about to arrive (or arrives today) also gets the line.
+    const isComingTitle = item.type === 'movie' || item.type === 'show';
+    if (!isEpisodeOne && !isLaterSeason && !isComingTitle) return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(item.originallyAvailableAt || '').trim());
+    if (!match) return null;
+    const aired = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const days = Math.round((today.getTime() - aired.getTime()) / 86400000);
+    if (!Number.isFinite(days) || days > 14 || days < -7) return null;
+    if (isComingTitle && days > 0) return null;
+    const day = aired.toLocaleDateString(undefined, { weekday: 'long' });
+    if (days === 0) return { whenKey: 'today', day };
+    if (days === 1) return { whenKey: 'yesterday', day };
+    return { whenKey: days < 0 ? 'soon' : 'past', day };
+};
+
+/** One-line text for a premiere, e.g. "Premieres Today". */
+export const premiereLineText = (
+    info: NewSeasonInfo | null,
+    t: (key: string, vars?: Record<string, string | number>) => string,
+): string => {
+    if (!info) return '';
+    if (info.whenKey === 'today') return t('mediaPlayerPage.premieresToday');
+    if (info.whenKey === 'yesterday') return t('mediaPlayerPage.premieredYesterday');
+    if (info.whenKey === 'soon') return t('mediaPlayerPage.premieresOn', { day: info.day });
+    return t('mediaPlayerPage.premieredOn', { day: info.day });
+};
+
 let cachedDateFormat: PlayerDateFormat | null = null;
 if (typeof window !== 'undefined') {
     window.addEventListener(PLAYER_SETTINGS_EVENT, () => { cachedDateFormat = null; });
@@ -1162,12 +1345,29 @@ export const isFuturePlayerDate = (value?: string | number | null) => {
 };
 
 /** Dates in the user's Settings → Titles → Date format (full month by default). */
+const formattedDates = new Map<string, string>();
+
+/** Dates are formatted again on every render of a billboard; Intl is slow on a Fire TV, so remember them. */
 export const formatPlayerDate = (
     value?: string | number | null,
     locale = 'en',
     format: PlayerDateFormat = activeDateFormat(),
 ) => {
     if (value == null || value === '') return '';
+    const memoKey = `${locale}|${format}|${value}`;
+    const memo = formattedDates.get(memoKey);
+    if (memo !== undefined) return memo;
+    const out = formatPlayerDateUncached(value, locale, format);
+    if (formattedDates.size >= 500) formattedDates.clear();
+    formattedDates.set(memoKey, out);
+    return out;
+};
+
+const formatPlayerDateUncached = (
+    value: string | number,
+    locale: string,
+    format: PlayerDateFormat,
+) => {
     const date = parsePlayerDate(value);
     if (Number.isNaN(date.getTime())) return '';
     const lang = locale || 'en';
@@ -1282,7 +1482,7 @@ export const withShowPoster = (item: PlayerItem): PlayerItem => {
         || (targetKey ? `/library/metadata/${targetKey}/thumb` : '');
     const absolute = stamped
         ? (
-            plexImageUrl(stamped, PLAYER_POSTER_WIDTH, PLAYER_POSTER_HEIGHT, { quality: PLAYER_POSTER_QUALITY })
+            plexImageUrl(stamped, PLAYER_POSTER_WIDTH, PLAYER_POSTER_HEIGHT, { quality: PLAYER_POSTER_QUALITY, serverId: item.serverId })
             || stamped
         )
         : '';
@@ -1552,7 +1752,7 @@ export const toPosterCardItem = (item: PlayerItem) => {
             thumb,
             PLAYER_POSTER_WIDTH,
             PLAYER_POSTER_HEIGHT,
-            { quality: PLAYER_POSTER_QUALITY },
+            { quality: PLAYER_POSTER_QUALITY, serverId: item.serverId },
         ) || thumb;
     }
     const remoteThumb = isDirectImageSrc(thumb)
@@ -1565,7 +1765,7 @@ export const toPosterCardItem = (item: PlayerItem) => {
     const posterFallbackUrl = heroOriginal && heroOriginal !== thumb
         ? heroOriginal
         : movieLeafFallback
-            ? plexImageUrl(leafThumb, PLAYER_POSTER_WIDTH, PLAYER_POSTER_HEIGHT, { quality: PLAYER_POSTER_QUALITY })
+            ? plexImageUrl(leafThumb, PLAYER_POSTER_WIDTH, PLAYER_POSTER_HEIGHT, { quality: PLAYER_POSTER_QUALITY, serverId: item.serverId })
                 || `/api/plex/image?path=${encodeURIComponent(leafThumb)}&width=${PLAYER_POSTER_WIDTH}&height=${PLAYER_POSTER_HEIGHT}&quality=${PLAYER_POSTER_QUALITY}`
             : undefined;
     return {
@@ -1868,29 +2068,22 @@ export const buildNativePlaybackSrc = (
  */
 const BITSTREAM_NATIVE_AUDIO = /^(truehd|mlp|dca|dts|dtsc|dtsh|dtshd|dtsma|dtsl)$/i;
 
-export const nativeAudioIsDirectPlayable = (codec?: string | null) => {
-    const value = String(codec || '').trim().toLowerCase();
-    if (!value) return true;
-    // EAC3 / Atmos JOC / AC3 are never gated by Bitstream.
-    if (/eac3|ec-3|e-ac-3|ec\+3|joc|ac3|ac-3/.test(value)) return true;
-    if (!BITSTREAM_NATIVE_AUDIO.test(value)) return true;
-    try {
-        const passthrough = window.localStorage?.getItem('portal-media-player-settings');
-        if (!passthrough) return false;
-        const parsed = JSON.parse(passthrough);
-        // Opt-in only — TrueHD/DTS DP can native-abort on TVs without passthrough.
-        return parsed?.audioPassthrough === true;
-    } catch {
-        return false;
-    }
-};
+/**
+ * Every audio codec Direct Plays in the app. TrueHD / DTS (BITSTREAM_NATIVE_AUDIO) go out as
+ * bitstream when the TV or receiver takes them and are otherwise decoded on the device (FFmpeg,
+ * as Kodi does). They used to need Settings → Bitstream or went to the server to transcode,
+ * which fails outright on servers with transcoding turned off.
+ */
+export const nativeAudioIsDirectPlayable = (_codec?: string | null) => true;
+void BITSTREAM_NATIVE_AUDIO;
 
 export const browserPlaybackCaps = () => {
     if (typeof document === 'undefined') return { hevc: false, ac3: false, hls: false };
     // ExoPlayer on Android TV Direct Plays HEVC/AC3 and bitstreams TrueHD/DTS
     // when the HDMI sink supports passthrough.
     if (isPlexNativePlayback()) {
-        return { hevc: true, ac3: true, hls: true };
+        // bitstreamAudio: TrueHD / DTS play in the app (bitstream, or decoded on the device).
+        return { hevc: true, ac3: true, hls: true, bitstreamAudio: true };
     }
     const video = document.createElement('video');
     const can = (type: string) => {

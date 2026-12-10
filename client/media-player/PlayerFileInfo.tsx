@@ -3,6 +3,8 @@ import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useDiscoverI18n } from './host';
 import { formatBitrateMbps, formatBytes, formatMediaAudioLine, formatMediaVideoLine, plexImageUrl } from './playerUtils';
+import { playerServerNameFor } from './playerMemory';
+import { portalShield } from './portalShield';
 import type { PlayerItem, PlayerMediaInfo, PlayerMediaPartInfo, PlayerMediaStreamInfo } from './types';
 
 type Props = {
@@ -59,20 +61,39 @@ export const PlayerFileInfo: React.FC<Props> = ({
         return parts.map((part) => ({ media, part }));
     }, [item.mediaInfo, mediaIndex]);
     const released = formatRelease(item.originallyAvailableAt);
+    // Which server owns this title (useful with several servers, e.g. your own and a friend's).
+    const serverName = useMemo(() => playerServerNameFor(item.serverId), [item.serverId]);
+
+    // The TV clock sits in the same corner as the close button — hide it while this screen is up.
+    useEffect(() => {
+        const root = document.documentElement;
+        root.classList.add('smp-file-info-open');
+        return () => root.classList.remove('smp-file-info-open');
+    }, []);
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
+            if (event.key === 'Escape') {
+                onClose();
+                return;
+            }
+            // Long file info (several audio / subtitle tracks) is taller than the TV: Up / Down scroll it.
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+            const box = document.querySelector<HTMLElement>('[data-tv-file-info-copy="1"]');
+            if (!box || box.scrollHeight <= box.clientHeight + 2) return;
+            event.preventDefault();
+            event.stopPropagation();
+            box.scrollTop += (event.key === 'ArrowDown' ? 1 : -1) * Math.round(box.clientHeight * 0.4);
         };
         const onOverlayClose = () => onClose();
-        window.addEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
         window.addEventListener('smp-tv-overlay-close', onOverlayClose);
         const id = window.requestAnimationFrame(() => {
             document.querySelector<HTMLElement>('[data-tv-file-info-close="1"]')?.focus({ preventScroll: true });
         });
         return () => {
             window.cancelAnimationFrame(id);
-            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('keydown', onKey, true);
             window.removeEventListener('smp-tv-overlay-close', onOverlayClose);
         };
     }, [onClose]);
@@ -84,6 +105,7 @@ export const PlayerFileInfo: React.FC<Props> = ({
             aria-modal="true"
             data-tv-select-menu="1"
             data-tv-file-info="1"
+            {...portalShield}
             aria-label={t('mediaPlayerPage.fileInfo')}
         >
             <div
@@ -132,6 +154,9 @@ export const PlayerFileInfo: React.FC<Props> = ({
                 ) : null}
                 {released ? (
                     <p className="mt-3 text-base text-white/85 md:text-lg">{t('mediaPlayerPage.released')}: {released}</p>
+                ) : null}
+                {serverName ? (
+                    <p className="mt-1 text-base text-white/85 md:text-lg">{t('mediaPlayerPage.fileInfoServer')}: {serverName}</p>
                 ) : null}
                 {loading ? (
                     <p className="mt-6 text-lg text-white/70">{t('mediaPlayerPage.loading')}</p>

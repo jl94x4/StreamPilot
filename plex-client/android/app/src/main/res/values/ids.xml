@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PageShade: a text's shadow radius and offset, so its colour can follow the page. -->
+    <item name="page_shade_radius" type="id" />
+</resources>

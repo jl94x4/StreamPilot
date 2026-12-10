@@ -1,0 +1,567 @@
+{
+ "route": "/api/media-player/item/740885?server=id-1",
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/metadata/740885?includeGuids=1&includeImages=1&includeMarkers=1&includeChapters=1&includeOnDeck=1&includeUserState=1&includeBandwidths=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"allowSync\":true,\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":6,\"librarySectionTitle\":\"Movies\",\"librarySectionUUID\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"Metadata\":[{\"ratingKey\":\"740885\",\"key\":\"/library/metadata/740885\",\"guid\":\"plex://movie/5d776c7323d5a3001f51bb22\",\"slug\":\"1-night\",\"editionTitle\":\"PG-13 • 1080P\",\"studio\":\"Sorrento Productions\",\"type\":\"movie\",\"title\":\"1 Night\",\"librarySectionTitle\":\"Movies\",\"librarySectionID\":6,\"librarySectionKey\":\"/library/sections/6\",\"originalTitle\":\"One Night\",\"contentRating\":\"PG-13\",\"summary\":\"Bea, a worrisome teenager, reconnects with her introverted childhood friend, Andy. The two overcome their differences in social status one night after their high school prom. Thirty-something Elizabeth must decide whether to salvage her relationship with Drew after much personal disappointment. Past and present collide as two couples explore love over the course of one night at a hotel.\",\"audienceRating\":6.2,\"year\":2016,\"tagline\":\"Love can happen at any time.\",\"thumb\":\"/library/metadata/740885/thumb/1787601697\",\"art\":\"/library/metadata/740885/art/1787601697\",\"duration\":4526752,\"originallyAvailableAt\":\"2016-10-14\",\"addedAt\":1756334063,\"updatedAt\":1787601697,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/740886\",\"Media\":[{\"id\":1034453,\"duration\":4526752,\"bitrate\":5008,\"width\":1912,\"height\":852,\"aspectRatio\":2.2,\"audioChannels\":6,\"audioCodec\":\"ac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1039221,\"key\":\"/library/parts/1039221/1476403200/file.mkv\",\"duration\":4526752,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/1 Night (2016)/1 Night (2016) - WEBDL-1080p - h264 AC3 - FGT.mkv\",\"size\":2833472614,\"container\":\"mkv\",\"deepAnalysisVersion\":\"6\",\"hasThumbnail\":\"1\",\"requiredBandwidths\":\"10333,9751,8134,6251,5847,5584,5440,5440\",\"videoProfile\":\"high\",\"Stream\":[{\"id\":4214729,\"streamType\":1,\"default\":true,\"codec\":\"h264\",\"index\":0,\"bitrate\":4624,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"bitDepth\":8,\"chromaLocation\":\"topleft\",\"chromaSubsampling\":\"4:2:0\",\"codedHeight\":864,\"codedWidth\":1920,\"colorPrimaries\":\"bt709\",\"colorRange\":\"tv\",\"colorSpace\":\"bt709\",\"colorTrc\":\"bt709\",\"frameRate\":23.976,\"hasScalingMatrix\":false,\"height\":852,\"level\":40,\"profile\":\"high\",\"refFrames\":5,\"requiredBandwidths\":\"9949,9367,7750,5867,5463,5200,5056,5056\",\"scanType\":\"progressive\",\"title\":\"One.Night.2016.1080p.WEB-DL.DD5.1.H264-FGT\",\"width\":1912,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"One.Night.2016.1080p.WEB-DL.DD5.1.H264-FGT (1080p H.264)\"},{\"id\":4214730,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"default\":true,\"codec\":\"ac3\",\"index\":1,\"channels\":6,\"bitrate\":384,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"audioChannelLayout\":\"5.1(side)\",\"requiredBandwidths\":\"384,384,384,384,384,384,384,384\",\"samplingRate\":48000,\"title\":\"One.Night.2016.1080p.WEB-DL.DD5.1.H264-FGT\",\"displayTitle\":\"English (AC3 5.1)\",\"extendedDisplayTitle\":\"One.Night.2016.1080p.WEB-DL.DD5.1.H264-FGT (English AC3 5.1)\"},{\"id\":4214731,\"streamType\":3,\"canAutoSync\":false,\"default\":true,\"codec\":\"srt\",\"index\":2,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"requiredBandwidths\":\"1,1,1,1,1,1,1,1\",\"displayTitle\":\"English\",\"extendedDisplayTitle\":\"English (SRT)\"}]}]}],\"Image\":[{\"alt\":\"1 Night\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/740885/thumb/1787601697\"},{\"alt\":\"1 Night\",\"type\":\"background\",\"url\":\"/library/metadata/740885/art/1787601697\"},{\"alt\":\"1 Night\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/740885/squareArt/1787601697\"}],\"UltraBlurColors\":{\"topLeft\":\"233033\",\"topRight\":\"292a33\",\"bottomRight\":\"32343b\",\"bottomLeft\":\"91413d\"},\"Genre\":[{\"id\":1035,\"filter\":\"genre=1035\",\"tag\":\"Romance\"},{\"id\":1591,\"filter\":\"genre=1591\",\"tag\":\"Drama\"}],\"Country\":[{\"id\":21,\"filter\":\"country=21\",\"tag\":\"United States of America\"}],\"Guid\":[{\"id\":\"imdb://tt4126694\"},{\"id\":\"tmdb://416691\"},{\"id\":\"tvdb://10637\"}],\"Rating\":[{\"image\":\"imdb://image.rating\",\"value\":5.7,\"type\":\"audience\"},{\"image\":\"rottentomatoes://image.rating.rotten\",\"value\":3.3,\"type\":\"critic\"},{\"image\":\"rottentomatoes://image.rating.spilled\",\"value\":5.9,\"type\":\"audience\"},{\"image\":\"themoviedb://image.rating\",\"value\":6.2,\"type\":\"audience\"}],\"Director\":[{\"id\":1803707,\"filter\":\"director=1803707\",\"tag\":\"Minhal Baig\",\"tagKey\":\"5d776c3ead5437001f7b81a4\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b846130fa0c4e8f60fe3e35e4db60d60.jpg\"}],\"Writer\":[{\"id\":143313,\"filter\":\"writer=143313\",\"tag\":\"Minhal Baig\",\"tagKey\":\"5d776c3ead5437001f7b81a4\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b846130fa0c4e8f60fe3e35e4db60d60.jpg\"}],\"Role\":[{\"id\":70054,\"filter\":\"actor=70054\",\"tag\":\"Kyle Allen\",\"tagKey\":\"5d776b309ab54400215086b0\",\"role\":\"Andy\",\"thumb\":\"https://metadata-static.plex.tv/1/people/170c654b9885bd9fbbdb96e55fe823d9.jpg\"},{\"id\":49042,\"filter\":\"actor=49042\",\"tag\":\"Isabelle Fuhrman\",\"tagKey\":\"5d77683c7228e5001f1dfd3a\",\"role\":\"Bea\",\"thumb\":\"https://metadata-static.plex.tv/1/people/10da6ac5a5b09f0393f5027082660800.jpg\"},{\"id\":103998,\"filter\":\"actor=103998\",\"tag\":\"Justin Chatwin\",\"tagKey\":\"5d776825961905001eb90a25\",\"role\":\"Drew\",\"thumb\":\"https://metadata-static.plex.tv/7/people/7ae53f04e4c0e37d7f003f1e387e8029.jpg\"},{\"id\":32737,\"filter\":\"actor=32737\",\"tag\":\"Anna Camp\",\"tagKey\":\"5d77685a961905001eb99c94\",\"role\":\"Elizabeth\",\"thumb\":\"https://metadata-static.plex.tv/5/people/5064d031b7227a1cee8865ae42411cc7.jpg\"},{\"id\":103471,\"filter\":\"actor=103471\",\"tag\":\"Kelli Berglund\",\"tagKey\":\"5d776b0fad5437001f791bbe\",\"role\":\"Rachel\",\"thumb\":\"https://metadata-static.plex.tv/7/people/794ba32cdc1efdbd8f076a7fa73eaa3c.jpg\"},{\"id\":38606,\"filter\":\"actor=38606\",\"tag\":\"Roshon Fegan\",\"tagKey\":\"5d776828a091de001f2e63a7\",\"role\":\"Henry\",\"thumb\":\"https://metadata-static.plex.tv/b/people/b4095d1c0727e97d709ebc26e5f94e66.jpg\"},{\"id\":203205,\"filter\":\"actor=203205\",\"tag\":\"Evan Hofer\",\"tagKey\":\"5d776c7423d5a3001f51bb54\",\"role\":\"Dave\",\"thumb\":\"https://metadata-static.plex.tv/2/people/214b212ac132fdfd596f88a28fadbfd9.jpg\"},{\"id\":140714,\"filter\":\"actor=140714\",\"tag\":\"Alexander Roberts\",\"tagKey\":\"5d776bf423d5a3001f515e9d\",\"role\":\"Waiter\",\"thumb\":\"https://metadata-static.plex.tv/3/people/344ffa638dfe1d09a7cdaca95fb19223.jpg\"}],\"Producer\":[{\"id\":1545755,\"filter\":\"producer=1545755\",\"tag\":\"Marius Markevicius\",\"tagKey\":\"5d7768d2decfcd001f2f342f\",\"thumb\":\"https://metadata-static.plex.tv/9/people/9637b45eee393a7a77dde9d08a75705d.jpg\"},{\"id\":249243,\"filter\":\"producer=249243\",\"tag\":\"Hans Canosa\",\"tagKey\":\"5d77683d880197001ec954ca\"}],\"Chapter\":[{\"id\":4,\"filter\":\"thumb=4\",\"index\":1,\"startTimeOffset\":0,\"endTimeOffset\":1422000,\"thumb\":\"/library/media/1034453/chapterImages/1\"},{\"id\":4,\"filter\":\"thumb=4\",\"index\":2,\"startTimeOffset\":1422000,\"endTimeOffset\":2904000,\"thumb\":\"/library/media/1034453/chapterImages/2\"},{\"id\":4,\"filter\":\"thumb=4\",\"index\":3,\"startTimeOffset\":2904000,\"endTimeOffset\":4260000,\"thumb\":\"/library/media/1034453/chapterImages/3\"},{\"id\":4,\"filter\":\"thumb=4\",\"index\":4,\"startTimeOffset\":4260000,\"endTimeOffset\":4526750,\"thumb\":\"/library/media/1034453/chapterImages/4\"}],\"Field\":[{\"locked\":true,\"name\":\"thumb\"},{\"locked\":true,\"name\":\"collection\"},{\"locked\":true,\"name\":\"label\"},{\"locked\":true,\"name\":\"editionTitle\"}]}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/metadata/740885/extras?includeGuids=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"identifier\":\"com.plexapp.plugins.library\",\"Metadata\":[{\"ratingKey\":\"740886\",\"key\":\"/library/metadata/740886\",\"guid\":\"iva://api.internetvideoarchive.com/2.0/DataService/VideoAssets(784446)\",\"type\":\"clip\",\"title\":\"1 Night\",\"summary\":\"\",\"index\":1,\"year\":2017,\"thumb\":\"/library/metadata/740886/thumb/1485304563\",\"primaryGuid\":\"plex://movie/5d776c7323d5a3001f51bb22\",\"art\":\"/library/metadata/740885/art/1787601697\",\"subtype\":\"trailer\",\"duration\":96000,\"originallyAvailableAt\":\"2017-01-25\",\"addedAt\":1485304563,\"extraType\":1,\"Media\":[{\"id\":1034454,\"duration\":96000,\"bitrate\":5000,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioCodec\":\"aac\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mp4\",\"optimizedForStreaming\":1,\"protocol\":\"mp4\",\"premium\":true,\"hasVoiceActivity\":false,\"Part\":[{\"id\":1039222,\"duration\":96000,\"container\":\"mp4\",\"key\":\"/services/iva/assets/784446/video.mp4?fmt=4&bitrate=5000\",\"Stream\":[{\"id\":4214732,\"streamType\":1,\"codec\":\"h264\",\"index\":0,\"bitrate\":5000,\"height\":1080,\"width\":1920,\"displayTitle\":\"1080p\",\"extendedDisplayTitle\":\"1080p (H.264)\"},{\"id\":4214733,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"codec\":\"aac\",\"index\":1,\"channels\":2,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"displayTitle\":\"English (AAC Stereo)\",\"extendedDisplayTitle\":\"English (AAC Stereo)\"}]}]},{\"id\":1034455,\"duration\":96000,\"bitrate\":2500,\"width\":1280,\"height\":720,\"aspectRatio\":1.78,\"audioCodec\":\"aac\",\"videoCodec\":\"h264\",\"videoResolution\":\"720\",\"container\":\"mp4\",\"optimizedForStreaming\":1,\"protocol\":\"mp4\",\"premium\":true,\"hasVoiceActivity\":false,\"Part\":[{\"id\":1039223,\"duration\":96000,\"container\":\"mp4\",\"key\":\"/services/iva/assets/784446/video.mp4?fmt=4&bitrate=2500\",\"Stream\":[{\"id\":4214734,\"streamType\":1,\"codec\":\"h264\",\"index\":0,\"bitrate\":2500,\"height\":720,\"width\":1280,\"displayTitle\":\"720p\",\"extendedDisplayTitle\":\"720p (H.264)\"},{\"id\":4214735,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"codec\":\"aac\",\"index\":1,\"channels\":2,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"displayTitle\":\"English (AAC Stereo)\",\"extendedDisplayTitle\":\"English (AAC Stereo)\"}]}]},{\"id\":1034456,\"duration\":96000,\"bitrate\":750,\"width\":480,\"height\":270,\"aspectRatio\":1.78,\"audioCodec\":\"aac\",\"videoCodec\":\"h264\",\"videoResolution\":\"sd\",\"container\":\"mp4\",\"optimizedForStreaming\":1,\"protocol\":\"mp4\",\"premium\":true,\"hasVoiceActivity\":false,\"Part\":[{\"id\":1039224,\"duration\":96000,\"container\":\"mp4\",\"key\":\"/services/iva/assets/784446/video.mp4?fmt=4&bitrate=750\",\"Stream\":[{\"id\":4214736,\"streamType\":1,\"codec\":\"h264\",\"index\":0,\"bitrate\":750,\"height\":270,\"width\":480,\"displayTitle\":\"SD\",\"extendedDisplayTitle\":\"SD (H.264)\"},{\"id\":4214737,\"streamType\":2,\"canNormalizeLoudness\":false,\"selected\":true,\"codec\":\"aac\",\"index\":1,\"channels\":2,\"language\":\"English\",\"languageTag\":\"en\",\"languageCode\":\"eng\",\"displayTitle\":\"English (AAC Stereo)\",\"extendedDisplayTitle\":\"English (AAC Stereo)\"}]}]}],\"Image\":[{\"alt\":\"1 Night\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/740886/thumb/1485304563\"}]}]}}"
+  },
+  {
+   "url": "https://metadata.provider.plex.tv/library/metadata/5d776c7323d5a3001f51bb22/commonsensemedia?X-Plex-Product=StreamPilot&X-Plex-Version=1.0.0&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Platform-Version=14&X-Plex-Device=Android+TV&X-Plex-Device-Name=StreamPilot&X-Plex-Provides=player%2Ccontroller&X-Plex-Client-Profile-Extra=add-direct-play-profile%28type%3DvideoProfile%26container%3D*%26protocol%3Dhttp%26videoCodec%3D*%26audioCodec%3D*%26subtitleCodec%3Dsrt%2Cass%2Cssa%2Cpgs%2Cvobsub%2Cdvbsub%2Cmov_text%2Ceia_608%2Cwebvtt%2Ctx3g%2Csubrip%29%2Badd-direct-play-profile%28type%3DsubtitleProfile%26container%3D*%26codec%3Dpgs%2Cvobsub%2Csrt%2Cass%2Cssa%2Cdvbsub%2Cwebvtt%2Cmov_text%2Ctx3g%29%2Badd-transcode-target%28type%3DvideoProfile%26context%3Dstreaming%26protocol%3Dhls%26container%3Dmpegts%26videoCodec%3Dh264%2Chevc%26audioCodec%3Daac%2Cac3%2Ceac3%26subtitleCodec%3Dsrt%2Cass%2Cssa%2Cwebvtt%29&X-Plex-Token=TOKEN",
+   "status": 404,
+   "body": "{\"Error\":{\"error\":\"Not Found\",\"message\":\"Not Found\",\"statusCode\":404}}"
+  }
+ ],
+ "result": {
+  "item": {
+   "ratingKey": "740885",
+   "title": "1 Night",
+   "showTitle": null,
+   "seasonTitle": null,
+   "type": "movie",
+   "year": 2016,
+   "summary": "Bea, a worrisome teenager, reconnects with her introverted childhood friend, Andy. The two overcome their differences in social status one night after their high school prom. Thirty-something Elizabeth must decide whether to salvage her relationship with Drew after much personal disappointment. Past and present collide as two couples explore love over the course of one night at a hotel.",
+   "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fthumb%2F1787601697&X-Plex-Token=TOKEN",
+   "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fart%2F1787601697&X-Plex-Token=TOKEN",
+   "heroArt": null,
+   "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fart%2F1787601697&X-Plex-Token=TOKEN",
+   "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2FsquareArt%2F1787601697&X-Plex-Token=TOKEN",
+   "logo": null,
+   "themeKey": null,
+   "themeUrl": null,
+   "thumbPath": "/library/metadata/740885/thumb/1787601697",
+   "parentThumbPath": null,
+   "grandparentThumbPath": null,
+   "durationMs": 4526752,
+   "viewOffsetMs": 0,
+   "index": null,
+   "parentIndex": null,
+   "leafCount": null,
+   "viewedLeafCount": 0,
+   "childCount": null,
+   "parentRatingKey": null,
+   "grandparentRatingKey": null,
+   "contentRating": "PG-13",
+   "audienceRating": 6.2,
+   "commonSenseMedia": null,
+   "userRating": null,
+   "ratings": {
+    "imdb": {
+     "value": 5.7,
+     "percent": 57,
+     "url": "https://www.imdb.com/title/tt4126694/"
+    },
+    "rottenTomatoes": {
+     "value": 3.3,
+     "percent": 33,
+     "fresh": false
+    },
+    "popcorn": {
+     "value": 5.9,
+     "percent": 59,
+     "fresh": false
+    },
+    "tmdb": {
+     "value": 6.2,
+     "percent": 62,
+     "url": "https://www.themoviedb.org/movie/416691"
+    },
+    "tvdb": null
+   },
+   "externalIds": {
+    "imdb": "tt4126694",
+    "tmdb": 416691,
+    "tvdb": "10637"
+   },
+   "tmdbId": 416691,
+   "originallyAvailableAt": "2016-10-14",
+   "genres": [
+    "Romance",
+    "Drama"
+   ],
+   "countries": [
+    "United States of America"
+   ],
+   "addedAt": 1756334063000,
+   "lastViewedAt": null,
+   "viewCount": 0,
+   "watched": false,
+   "extraType": null,
+   "plexGuid": "plex://movie/5d776c7323d5a3001f51bb22",
+   "showPlexGuid": null,
+   "extraSubtype": null,
+   "canPlay": true,
+   "tagline": "Love can happen at any time.",
+   "studio": "Sorrento Productions",
+   "networkLabels": [],
+   "studioLabels": [
+    "Sorrento Productions"
+   ],
+   "showTmdbId": 416691,
+   "librarySectionID": "6",
+   "serverId": "id-1",
+   "directors": [
+    "Minhal Baig"
+   ],
+   "writers": [
+    "Minhal Baig"
+   ],
+   "directorPeople": [
+    {
+     "id": "1803707",
+     "name": "Minhal Baig",
+     "role": "",
+     "thumb": "https://metadata-static.plex.tv/b/people/b846130fa0c4e8f60fe3e35e4db60d60.jpg"
+    }
+   ],
+   "writerPeople": [
+    {
+     "id": "143313",
+     "name": "Minhal Baig",
+     "role": "",
+     "thumb": "https://metadata-static.plex.tv/b/people/b846130fa0c4e8f60fe3e35e4db60d60.jpg"
+    }
+   ],
+   "cast": [
+    {
+     "id": "70054",
+     "name": "Kyle Allen",
+     "role": "Andy",
+     "thumb": "https://metadata-static.plex.tv/1/people/170c654b9885bd9fbbdb96e55fe823d9.jpg"
+    },
+    {
+     "id": "49042",
+     "name": "Isabelle Fuhrman",
+     "role": "Bea",
+     "thumb": "https://metadata-static.plex.tv/1/people/10da6ac5a5b09f0393f5027082660800.jpg"
+    },
+    {
+     "id": "103998",
+     "name": "Justin Chatwin",
+     "role": "Drew",
+     "thumb": "https://metadata-static.plex.tv/7/people/7ae53f04e4c0e37d7f003f1e387e8029.jpg"
+    },
+    {
+     "id": "32737",
+     "name": "Anna Camp",
+     "role": "Elizabeth",
+     "thumb": "https://metadata-static.plex.tv/5/people/5064d031b7227a1cee8865ae42411cc7.jpg"
+    },
+    {
+     "id": "103471",
+     "name": "Kelli Berglund",
+     "role": "Rachel",
+     "thumb": "https://metadata-static.plex.tv/7/people/794ba32cdc1efdbd8f076a7fa73eaa3c.jpg"
+    },
+    {
+     "id": "38606",
+     "name": "Roshon Fegan",
+     "role": "Henry",
+     "thumb": "https://metadata-static.plex.tv/b/people/b4095d1c0727e97d709ebc26e5f94e66.jpg"
+    },
+    {
+     "id": "203205",
+     "name": "Evan Hofer",
+     "role": "Dave",
+     "thumb": "https://metadata-static.plex.tv/2/people/214b212ac132fdfd596f88a28fadbfd9.jpg"
+    },
+    {
+     "id": "140714",
+     "name": "Alexander Roberts",
+     "role": "Waiter",
+     "thumb": "https://metadata-static.plex.tv/3/people/344ffa638dfe1d09a7cdaca95fb19223.jpg"
+    }
+   ],
+   "mediaInfo": [
+    {
+     "id": "1034453",
+     "container": "mkv",
+     "bitrate": 5008,
+     "width": 1912,
+     "height": 852,
+     "videoResolution": "1080",
+     "videoCodec": "h264",
+     "audioCodec": "ac3",
+     "audioChannels": 6,
+     "durationMs": 4526752,
+     "parts": [
+      {
+       "id": "1039221",
+       "fileName": "1 Night (2016) - WEBDL-1080p - h264 AC3 - FGT.mkv",
+       "size": 2833472614,
+       "container": "mkv",
+       "durationMs": 4526752,
+       "video": {
+        "codec": "h264",
+        "displayTitle": "1080p",
+        "width": 1912,
+        "height": 852,
+        "frameRate": 23.976,
+        "colorTrc": "bt709",
+        "colorPrimaries": "bt709",
+        "DOVIPresent": null,
+        "DOVIProfile": null,
+        "videoDynamicRange": null,
+        "videoDynamicRangeType": null
+       },
+       "audio": [
+        {
+         "id": "4214730",
+         "codec": "ac3",
+         "displayTitle": "English (AC3 5.1)",
+         "channels": 6,
+         "language": "English",
+         "languageTag": "en",
+         "selected": true
+        }
+       ],
+       "subtitles": [
+        {
+         "id": "4214731",
+         "codec": "srt",
+         "displayTitle": "English (SRT)",
+         "language": "English",
+         "languageTag": "en",
+         "forced": false,
+         "selected": false
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "versions": [
+    {
+     "id": "1034453",
+     "mediaIndex": 0,
+     "label": "1080p",
+     "resolution": "1080p",
+     "scanType": "progressive",
+     "videoCodec": "h264",
+     "audioCodec": "ac3",
+     "container": "mkv",
+     "bitrate": 5008,
+     "width": 1912,
+     "height": 852
+    }
+   ],
+   "markers": {
+    "intro": null,
+    "credits": null
+   },
+   "chapters": [
+    {
+     "startMs": 0,
+     "endMs": 1422000,
+     "title": "Chapter 1",
+     "index": 1
+    },
+    {
+     "startMs": 1422000,
+     "endMs": 2904000,
+     "title": "Chapter 2",
+     "index": 2
+    },
+    {
+     "startMs": 2904000,
+     "endMs": 4260000,
+     "title": "Chapter 3",
+     "index": 3
+    },
+    {
+     "startMs": 4260000,
+     "endMs": 4526750,
+     "title": "Chapter 4",
+     "index": 4
+    }
+   ],
+   "frameRate": 23.976
+  },
+  "children": [],
+  "extras": [
+   {
+    "ratingKey": "740886",
+    "title": "1 Night",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "clip",
+    "year": 2017,
+    "summary": "",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740886%2Fthumb%2F1485304563&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fart%2F1787601697&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fart%2F1787601697&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/740886/thumb/1485304563",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 96000,
+    "viewOffsetMs": 0,
+    "index": 1,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": "2017-01-25",
+    "genres": [],
+    "countries": [],
+    "addedAt": 1485304563000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": "1",
+    "plexGuid": "iva://api.internetvideoarchive.com/2.0/DataService/VideoAssets(784446)",
+    "showPlexGuid": null,
+    "extraSubtype": "trailer",
+    "canPlay": true,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [
+     {
+      "id": "1034454",
+      "container": "mp4",
+      "bitrate": 5000,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "audioChannels": null,
+      "durationMs": 96000,
+      "parts": [
+       {
+        "id": "1039222",
+        "fileName": "",
+        "size": null,
+        "container": "mp4",
+        "durationMs": 96000,
+        "video": {
+         "codec": "h264",
+         "displayTitle": "1080p",
+         "width": 1920,
+         "height": 1080,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [
+         {
+          "id": "4214733",
+          "codec": "aac",
+          "displayTitle": "English (AAC Stereo)",
+          "channels": 2,
+          "language": "English",
+          "languageTag": "en",
+          "selected": true
+         }
+        ],
+        "subtitles": []
+       }
+      ]
+     },
+     {
+      "id": "1034455",
+      "container": "mp4",
+      "bitrate": 2500,
+      "width": 1280,
+      "height": 720,
+      "videoResolution": "720",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "audioChannels": null,
+      "durationMs": 96000,
+      "parts": [
+       {
+        "id": "1039223",
+        "fileName": "",
+        "size": null,
+        "container": "mp4",
+        "durationMs": 96000,
+        "video": {
+         "codec": "h264",
+         "displayTitle": "720p",
+         "width": 1280,
+         "height": 720,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [
+         {
+          "id": "4214735",
+          "codec": "aac",
+          "displayTitle": "English (AAC Stereo)",
+          "channels": 2,
+          "language": "English",
+          "languageTag": "en",
+          "selected": true
+         }
+        ],
+        "subtitles": []
+       }
+      ]
+     },
+     {
+      "id": "1034456",
+      "container": "mp4",
+      "bitrate": 750,
+      "width": 480,
+      "height": 270,
+      "videoResolution": "sd",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "audioChannels": null,
+      "durationMs": 96000,
+      "parts": [
+       {
+        "id": "1039224",
+        "fileName": "",
+        "size": null,
+        "container": "mp4",
+        "durationMs": 96000,
+        "video": {
+         "codec": "h264",
+         "displayTitle": "SD",
+         "width": 480,
+         "height": 270,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [
+         {
+          "id": "4214737",
+          "codec": "aac",
+          "displayTitle": "English (AAC Stereo)",
+          "channels": 2,
+          "language": "English",
+          "languageTag": "en",
+          "selected": true
+         }
+        ],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1034454",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mp4",
+      "bitrate": 5000,
+      "width": 1920,
+      "height": 1080
+     },
+     {
+      "id": "1034455",
+      "mediaIndex": 1,
+      "label": "720p",
+      "resolution": "720p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mp4",
+      "bitrate": 2500,
+      "width": 1280,
+      "height": 720
+     },
+     {
+      "id": "1034456",
+      "mediaIndex": 2,
+      "label": "270p",
+      "resolution": "270p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mp4",
+      "bitrate": 750,
+      "width": 480,
+      "height": 270
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   }
+  ],
+  "related": [],
+  "onDeck": null
+ },
+ "error": null
+}

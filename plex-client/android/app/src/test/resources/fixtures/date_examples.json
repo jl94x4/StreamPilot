@@ -1,0 +1,112 @@
+{
+ "en": {
+  "long": "October 21, 2026",
+  "longDayFirst": "21 October 2026",
+  "ordinal": "21st October 2026",
+  "weekday": "Wednesday, October 21, 2026",
+  "short": "Oct 21, 2026",
+  "shortDayFirst": "21 Oct 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ },
+ "de": {
+  "long": "21. Oktober 2026",
+  "longDayFirst": "21 Oktober 2026",
+  "ordinal": "21 Oktober 2026",
+  "weekday": "Mittwoch, 21. Oktober 2026",
+  "short": "21. Okt. 2026",
+  "shortDayFirst": "21 Okt 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ },
+ "es": {
+  "long": "21 de octubre de 2026",
+  "longDayFirst": "21 octubre 2026",
+  "ordinal": "21 octubre 2026",
+  "weekday": "miércoles, 21 de octubre de 2026",
+  "short": "21 oct 2026",
+  "shortDayFirst": "21 oct 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ },
+ "fr": {
+  "long": "21 octobre 2026",
+  "longDayFirst": "21 octobre 2026",
+  "ordinal": "21 octobre 2026",
+  "weekday": "mercredi 21 octobre 2026",
+  "short": "21 oct. 2026",
+  "shortDayFirst": "21 oct. 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ },
+ "it": {
+  "long": "21 ottobre 2026",
+  "longDayFirst": "21 ottobre 2026",
+  "ordinal": "21 ottobre 2026",
+  "weekday": "mercoledì 21 ottobre 2026",
+  "short": "21 ott 2026",
+  "shortDayFirst": "21 ott 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ },
+ "ja": {
+  "long": "2026年10月21日",
+  "longDayFirst": "21 10月 2026",
+  "ordinal": "21 10月 2026",
+  "weekday": "2026年10月21日水曜日",
+  "short": "2026年10月21日",
+  "shortDayFirst": "21 10月 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ },
+ "nl": {
+  "long": "21 oktober 2026",
+  "longDayFirst": "21 oktober 2026",
+  "ordinal": "21 oktober 2026",
+  "weekday": "woensdag 21 oktober 2026",
+  "short": "21 okt 2026",
+  "shortDayFirst": "21 okt 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ },
+ "pl": {
+  "long": "21 października 2026",
+  "longDayFirst": "21 październik 2026",
+  "ordinal": "21 październik 2026",
+  "weekday": "środa, 21 października 2026",
+  "short": "21 paź 2026",
+  "shortDayFirst": "21 paź 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ },
+ "pt-BR": {
+  "long": "21 de outubro de 2026",
+  "longDayFirst": "21 outubro 2026",
+  "ordinal": "21 outubro 2026",
+  "weekday": "quarta-feira, 21 de outubro de 2026",
+  "short": "21 de out. de 2026",
+  "shortDayFirst": "21 out. 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ },
+ "ru": {
+  "long": "21 октября 2026 г.",
+  "longDayFirst": "21 октябрь 2026",
+  "ordinal": "21 октябрь 2026",
+  "weekday": "среда, 21 октября 2026 г.",
+  "short": "21 окт. 2026 г.",
+  "shortDayFirst": "21 окт. 2026",
+  "numericDMY": "21/10/2026",
+  "numericMDY": "10/21/2026",
+  "iso": "2026-10-21"
+ }
+}

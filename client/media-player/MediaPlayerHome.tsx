@@ -1,5 +1,11 @@
+import { nativeNavOpenFrom, nativeScreenOn, warmKotlinWatchlist } from '../plex-client/nativePlexClient';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, Film, Music, Search, Tv } from 'lucide-react';
+import { buildNativeHomePayload, nativeCardImage } from './nativeHomePayload';
+import { PERF_FLAGS_EVENT, readPerfFlags } from './PlayerPerfOverlay';
+import { isNativePhoneHomeSupported, nativePhoneHomeHide, nativePhoneHomeShow, onNativePhoneHomeOpen } from '../plex-client/nativePhoneHome';
+import { openNativePlayer } from '../plex-client/nativePlayer';
+import { nativeHomeOwner, nativeDetailsHandOverToHome, nativeHomeSetBlocked, nativeHomeSetShift, isNativeHomeSupported, nativeDetailRailFocus, nativeHomeExitApp, nativeExpectDetails, nativeHomeFocusRows, nativeHomeHide, nativeHomeReleaseFocus, nativeHomeSetSurface, nativeHomeShow, HOME_SURFACE_EVENT, onNativeHomeEvent, setNativeHomeStageClear, nativeBillboardSet, nativeBillboardClear, NATIVE_HOME_FOCUS_EVENT, type NativeHomeEventData } from '../plex-client/nativeHome';
+import { Check, Film, Music, Search, Tv, Users } from 'lucide-react';
 import {
     DiscoverGridSizeSelect,
     PlayerHomeHeroSkeleton,
@@ -15,7 +21,8 @@ import {
     upgraderPosterGridStyle,
 } from './host';
 import { resolveLanImages } from './lanImage';
-import { beginHomeRowPriority, endHomeRowPriority, fetchLiveTvOnNow, fetchMediaPlayerHome, fetchMediaPlayerHomeFull, fetchMediaPlayerHomeHero, fetchMediaPlayerHomeHeroRefresh, fetchMediaPlayerItem, fetchMediaPlayerLibrary, fetchMediaPlayerWatchlist, prefetchMediaPlayerItem, recordPopularSearch, searchMediaPlayer, setMediaPlayerWatched } from './api';
+import { PLAYER_WATCHLIST_EVENT, sameWatchlistEntry, type PlayerWatchlistChange, beginHomeRowPriority, endHomeRowPriority, fetchLiveTvOnNow, fetchMediaPlayerHome, fetchMediaPlayerHomeFull, fetchMediaPlayerHomeHero, fetchMediaPlayerHomeHeroRefresh, fetchMediaPlayerHomeTrailerStream, fetchMediaPlayerHomeTrailers, fetchMediaPlayerItem, fetchMediaPlayerLibrary, fetchMediaPlayerWatchlist, prefetchMediaPlayerItem, recordPopularSearch, searchMediaPlayer, setMediaPlayerWatched } from './api';
+import { whenRemoteQuiet } from '../shared/remoteActivity';
 import { isPhoneUi, isPlexDirectMode } from '../plex-client/config';
 import { PlayerPullToRefresh } from './PlayerPullToRefresh';
 import {
@@ -24,10 +31,13 @@ import {
     pinTvRailItemToSlot,
     rememberTvFocusKey,
     visibleHomeStage,
+    openTvSideNav,
+    restoreTvFocusWhenReady,
 } from '../plex-client/useTvRemote';
 import { PLAYER_APP_BASE, PLAYER_HOME_LIVE_EVENT, PLAYER_SCROLL_ID, PLAYER_TV_HOME_READY_EVENT } from './paths';
 import { MediaPlayerHomeHero, type HomeHeroSlide } from './MediaPlayerHomeHero';
-import { PlayerPosterCard } from './PlayerPosterCard';
+import { PlayerPosterCard, phoneCaptionLines } from './PlayerPosterCard';
+import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
 import { PlayerRail, PlayerTvRowStack } from './PlayerRail';
 import { viewMoreShelfFromHub, type ViewMoreShelfSource } from './PlayerViewMoreCard';
 import {
@@ -59,6 +69,8 @@ import {
     readSearchOpened,
     rememberSearchOpened,
     coalescePlayerHomeWithCache,
+    withFreshContinueWatching,
+    withSettledContinueWatching,
     playerHomeHasContentHubs,
     playerHomeHasRows,
     playerHomeNeedsFull,
@@ -71,20 +83,28 @@ import {
     writeHeroSlidesCache,
     writeLongPressHintSeen,
     writePlayerHomeCache,
+    invalidatePlayerHomeCache,
 } from './playerMemory';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { CommonSenseMediaIcon } from './CommonSenseMediaIcon';
 import { PlayerClearLogo } from './PlayerClearLogo';
-import { PlayerServiceBrandMark } from './PlayerServiceBrandMark';
+import { PlayerServiceBrandMark, useServiceBrandPick } from './PlayerServiceBrandMark';
+import { discoveryLogoUrl } from '../discovery/discoveryLogoUtils';
 import { PlayerTvScreensaver } from './PlayerTvScreensaver';
+import { NativeSearchBridge } from './NativeSearchBridge';
+import { NativePhoneSearchField, PHONE_SEARCH_FOCUS_EVENT } from './NativePhoneSearchField';
+import { NativeDetailRail, redrawNativeDetailRails, type DetailRailItem } from './NativeDetailRail';
+import { nativeAbsoluteUrl } from './nativeHomePayload';
 import { PlayerTvSearch, PlayerTvSearchHistory, PlayerTvSearchNotice, TV_SEARCH_FIRST_KEY } from './PlayerTvSearch';
 import { itemHasBillboardBrandMeta } from './studioLogo.js';
-import { applyRememberedProgress, asRecentlyAddedPlayerItem, rememberBillboardBackdrop, formatPlayerDate, formatPlayerDuration, isFuturePlayerDate, heroRowCardItem, hideWatchedPlayerItems, isMusicPlayerItem, isPlayerBackdropReady, keepContinueWatchingPoster, mapContinueWatchingItemsForLayout, pickRicherSummary, pinTvNeighborBackdrops, playerItemBackdropUrl, plexBackdropUrl, plexLogoUrl, PLAYER_PROGRESS_EVENT, prefetchContinueWatchingImages, prefetchHomeRowPosters, primeNearbyTvBillboard, replaceFamilyContinueSlot, restoreContinueSlot, shufflePlayerItems, continueWatchingRowFocused, stampFamilyLastViewed, warmPlayerBackdrop, watchTargetTouches, withShowPoster } from './playerUtils';
+import { applyRememberedProgress, newSeasonInfo, premiereLineText, plexImageUrl, asRecentlyAddedPlayerItem, rememberBillboardBackdrop, formatPlayerDate, formatPlayerDuration, isFuturePlayerDate, heroRowCardItem, hideWatchedPlayerItems, isMusicPlayerItem, isPlayerBackdropReady, isWeakTvDevice, shouldOfferResume, keepContinueWatchingPoster, mapContinueWatchingItemsForLayout, pickRicherSummary, pinTvNeighborBackdrops, playerItemBackdropUrl, plexBackdropUrl, plexLogoUrl, PLAYER_PROGRESS_EVENT, prefetchContinueWatchingImages, prefetchHomeRowPosters, primeNearbyTvBillboard, replaceFamilyContinueSlot, restoreContinueSlot, shufflePlayerItems, continueWatchingRowFocused, stampFamilyLastViewed, warmPlayerBackdrop, watchTargetTouches, withShowPoster } from './playerUtils';
 import { usePlayerSettings } from './usePlayerSettings';
+import { ratingPills } from './ratingPills';
 import { peekSurfaceColor, sampleBackdropSurfaceColor } from '../shared/imageFocalPoint';
 import { TV_FLOOR_RGB, tvTintSurfaceRgb } from './tvSurface';
-import { homeHubHiddenByPicks } from './homeLibraries';
+import { homeHubHiddenByPicks, homeLibraryShown } from './homeLibraries';
 import type { PlayerHome, PlayerItem, PlayerLibraryHub, PlayerPlayOptions, PlayerSection } from './types';
+import { TvButton } from '../shared/TvButton';
 
 type Props = {
     active?: boolean;
@@ -99,6 +119,9 @@ type Props = {
     isAdmin?: boolean;
     playlistsEnabled?: boolean;
 };
+
+/** The poster the native Home rows last reported focused: the billboard follows it, even across a remount. */
+let lastNativeHomeFocusKey = '';
 
 /** tvSpotExtra key: rating keys are only unique per Plex server. */
 const spotExtraKey = (serverId: string | null | undefined, ratingKey: string) => (
@@ -137,13 +160,32 @@ const allowRandomRowReshuffle = () => {
     reshuffleRandomRows = true;
 };
 
+// Only the Home button (and a fresh start / pull to refresh) reshuffles: Back from a title keeps Home exactly as it
+// was, so the poster you opened is still where you left it.
+if (typeof window !== 'undefined') window.addEventListener(PLAYER_HOME_RESET_EVENT, allowRandomRowReshuffle);
+
+/** The 'Because you watched' rows last shown: their seeds are random, so a refresh would swap whole rows. */
+let frozenBecauseHubs: PlayerLibraryHub[] = [];
+
 const randomRowItemKey = (item: PlayerItem) => String(item?.ratingKey || item?.title || '');
 
 const stableRandomRows = (next: PlayerHome | null): PlayerHome | null => {
     if (!next?.hubs?.length) return next;
     const reshuffle = reshuffleRandomRows;
     let touched = false;
-    const hubs = next.hubs.map((hub) => {
+    let source = next.hubs;
+    // 'Because you watched' rows: keep the ones already shown (same rows, same places) until Home is reshuffled.
+    if (reshuffle || !frozenBecauseHubs.length) {
+        const shown = source.filter(isBecauseYouWatchedHub);
+        if (shown.length) frozenBecauseHubs = shown;
+    } else {
+        let at = 0;
+        const swapped = source.map((hub) => (isBecauseYouWatchedHub(hub) && at < frozenBecauseHubs.length ? frozenBecauseHubs[at++] : hub));
+        if (at < frozenBecauseHubs.length) swapped.push(...frozenBecauseHubs.slice(at));
+        source = swapped;
+        touched = true;
+    }
+    const hubs = source.map((hub) => {
         if (!hub.randomOrder || !hub.items?.length) return hub;
         const id = String(hub.identifier || hub.title || '').trim().toLowerCase();
         const kept = randomRowOrders.get(id);
@@ -166,6 +208,8 @@ const stableRandomRows = (next: PlayerHome | null): PlayerHome | null => {
 };
 
 const TV_HOME_ROW_EVENT = 'smp-tv-home-row';
+/** Menus and dialogs that own the remote while open: the native rows must not take the keys back. */
+const TV_OVERLAY_OPEN = '[data-tv-item-menu="1"], [data-tv-select-menu="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-whats-new="1"], [data-tv-home-switch="1"], [data-tv-library-manager="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [role="dialog"]';
 /** Fastest row change while Up/Down is held (~6–7 rows a second). */
 const TV_ROW_REPEAT_MS = 150;
 
@@ -178,6 +222,8 @@ type TvHomeRow = {
     showRemoveFromContinueWatching?: boolean;
     onViewAll?: () => void;
     viewMoreShelf?: ViewMoreShelfSource | null;
+    /** Native phone Home: a title and a line under each card. */
+    caption?: (item: PlayerItem) => { title: string; sub: string };
 };
 
 const posterButtonFromTarget = (target: EventTarget | null) => {
@@ -200,6 +246,7 @@ const itemKeyFromFocusTarget = (target: EventTarget | null) => {
 
 /** Paint the billboard fade colour straight onto the still, so a colour change never re-renders Home. */
 const paintHomeSurface = (rgb: string) => {
+    window.dispatchEvent(new CustomEvent(HOME_SURFACE_EVENT, { detail: rgb }));
     const still = document.querySelector<HTMLElement>('.player-home-stage .player-home-focus-still');
     if (!still) return;
     const [r, g, b] = rgb.split(/\s+/);
@@ -215,6 +262,10 @@ const BILLBOARD_HOLD_MS = 240;
  * row's slide-in to finish, so the TV's GPU is not doing every full-screen change at once.
  */
 const BILLBOARD_ROW_CHANGE_MS = 230;
+/** Fire TV sticks: how long a single tap rests before the billboard picture swaps. */
+const BILLBOARD_WEAK_TAP_MS = 160;
+/** Fire TV sticks: how long focus rests on a title before its details are fetched for the billboard. */
+const BILLBOARD_WEAK_DETAIL_MS = 380;
 /** Settle time before sampling a new backdrop's colour: past remote repeat, short enough to keep up. */
 const BILLBOARD_TINT_SAMPLE_MS = 120;
 
@@ -275,7 +326,10 @@ const HomeFocusStill: React.FC<{
         const rowChanged = Boolean(row && lastRowRef.current && row !== lastRowRef.current);
         if (row) lastRowRef.current = row;
         if (holding) return BILLBOARD_HOLD_MS;
-        return rowChanged ? BILLBOARD_ROW_CHANGE_MS : 0;
+        if (rowChanged) return BILLBOARD_ROW_CHANGE_MS;
+        // Fire TV sticks: even a single tap waits a beat, so a run of taps does one picture decode
+        // when you stop instead of one per tap (each is 100+ ms of work that stalls the screen).
+        return isWeakTvDevice() ? BILLBOARD_WEAK_TAP_MS : 0;
     };
     const showSoon = useCallback((next: string, delay: number) => {
         window.clearTimeout(showTimerRef.current);
@@ -327,9 +381,35 @@ const HomeFocusStill: React.FC<{
         return () => document.removeEventListener('focusin', onFocus, true);
     }, [enabled, keySoon, onFocusKey, show, showSoon]);
 
+    const flatRef = useRef<HTMLDivElement | null>(null);
+    const flat = isWeakTvDevice();
+    useEffect(() => {
+        // The flat still lifts its picture 10% of its own height (what translateY(-10%) did to the <img>).
+        const node = flatRef.current;
+        if (!enabled || !flat || !node) return undefined;
+        // Once per mount / resize: reading clientHeight forces a layout, so never on every render.
+        const lift = () => node.style.setProperty('--still-lift', `${-0.1 * node.clientHeight}px`);
+        lift();
+        window.addEventListener('resize', lift);
+        return () => window.removeEventListener('resize', lift);
+    }, [enabled, flat, Boolean(front || back)]); // eslint-disable-line react-hooks/exhaustive-deps
+
     if (!enabled) return null;
     const visible = frontOn ? front : back;
     if (!visible && !front && !back) return null;
+    if (flat) {
+        // Fire TV sticks: the picture and its dark overlay are ONE element (two backgrounds), not an
+        // <img> plus a separate full-screen overlay layer. Measured on a Fire TV 4K Max: one full-screen
+        // layer less to draw every frame cut dropped frames by about a third.
+        return (
+            <div
+                ref={flatRef}
+                className="player-home-focus-still is-flat"
+                aria-hidden
+                style={visible ? { backgroundImage: `var(--tv-flat-scrim), url("${visible}")` } : undefined}
+            />
+        );
+    }
     return (
         <div className="player-home-focus-still" aria-hidden>
             {back ? (
@@ -372,8 +452,11 @@ const HomeSpotBody: React.FC<{ item: PlayerItem }> = ({ item }) => {
         ).trim()
         : '';
     const epLine = [epCode, episodeTitle].filter(Boolean).join(' · ');
-    const date = formatPlayerDate(item.originallyAvailableAt);
+    const { t } = useDiscoverI18n();
+    const dateText = formatPlayerDate(item.originallyAvailableAt);
     const dateIsFuture = isFuturePlayerDate(item.originallyAvailableAt);
+    // Not out yet: "Releasing on November 20, 2026" (and orange).
+    const date = dateText && dateIsFuture ? t('mediaPlayerPage.releasingOn', { date: dateText }) : dateText;
     const duration = formatPlayerDuration(item.durationMs);
     const rating = String(item.contentRating || '').trim();
     const year = item.type === 'episode' ? '' : (item.year ? String(item.year) : '');
@@ -386,6 +469,8 @@ const HomeSpotBody: React.FC<{ item: PlayerItem }> = ({ item }) => {
             ? `Common Sense Media${csm?.stars != null ? ` · ${csm.stars}/5` : ''}`
             : '');
     const cast = (item.cast || []).slice(0, 4).map((row) => row.name).filter(Boolean).join(', ');
+    // Music has no watched state.
+    const spotWatched = item.watched === true && !isMusicPlayerItem(item);
     return (
         <>
             <PlayerServiceBrandMark item={item} className="player-home-spot-service-logo" />
@@ -406,9 +491,9 @@ const HomeSpotBody: React.FC<{ item: PlayerItem }> = ({ item }) => {
             )}
             {/* Episode title lives in meta (SxxExx · Title); keep show tagline only when no episode line. */}
             {!epLine && tagline ? <p className="player-home-spot-tagline">{tagline}</p> : null}
-            {item.watched || meta.length || csmLabel ? (
+            {spotWatched || meta.length || csmLabel ? (
                 <p className="player-home-spot-meta">
-                    {item.watched ? (
+                    {spotWatched ? (
                         <span className="player-home-spot-watched">
                             <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
                             Watched
@@ -416,7 +501,7 @@ const HomeSpotBody: React.FC<{ item: PlayerItem }> = ({ item }) => {
                     ) : null}
                     {meta.map((part, index) => (
                         <React.Fragment key={`${index}:${part}`}>
-                            {(index > 0 || item.watched) ? <span className="player-home-spot-meta-sep" aria-hidden="true">·</span> : null}
+                            {(index > 0 || spotWatched) ? <span className="player-home-spot-meta-sep" aria-hidden="true">·</span> : null}
                             <span
                             className={part === episodeTitle
                                 ? 'player-home-spot-meta-title'
@@ -445,6 +530,115 @@ const HomeSpotBody: React.FC<{ item: PlayerItem }> = ({ item }) => {
     );
 };
 
+/**
+ * Native Home: the billboard copy is drawn by NativeBillboardView. This works out the same text the web
+ * HomeSpotBody shows and sends it; it renders nothing itself.
+ */
+const NativeBillboardBridge: React.FC<{ item: PlayerItem | null; rowId: string; rowDir: 'up' | 'down' | null }> = ({ item, rowId, rowDir }) => {
+    const { t } = useDiscoverI18n();
+    const [billboardSettings] = usePlayerSettings();
+    const ratingSources = billboardSettings.ratingSources;
+    const pick = useServiceBrandPick(item);
+    const rowRef = useRef(rowId);
+    const brandPath = pick ? String(pick.preferred.logoPath || '') : '';
+    const brandColor = Boolean(pick?.preserveColor);
+    const brandStatic = brandPath.startsWith('/static/');
+    const brandUrl = brandPath && !brandStatic ? discoveryLogoUrl(brandPath, 300) : '';
+    // Bundled marks are SVGs the native side cannot decode: draw one to a small PNG here and send its bytes.
+    const [brandBitmap, setBrandBitmap] = useState<{ path: string; data: string }>({ path: '', data: '' });
+    useEffect(() => {
+        if (!brandStatic) return undefined;
+        let cancelled = false;
+        const img = new Image();
+        img.onload = () => {
+            if (cancelled) return;
+            try {
+                const w = 300;
+                const ratio = img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalHeight / img.naturalWidth : 0.4;
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = Math.max(1, Math.round(w * ratio));
+                canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+                setBrandBitmap({ path: brandPath, data: canvas.toDataURL('image/png').split(',')[1] || '' });
+            } catch {
+                /* no mark */
+            }
+        };
+        img.src = discoveryLogoUrl(brandPath, 300);
+        return () => { cancelled = true; };
+    }, [brandPath, brandStatic]);
+    const brandData = brandStatic && brandBitmap.path === brandPath ? brandBitmap.data : '';
+    useEffect(() => {
+        if (!item) {
+            void nativeBillboardClear();
+            return;
+        }
+        const rowChanged = rowRef.current !== rowId;
+        rowRef.current = rowId;
+        const title = item.type === 'episode' ? (item.showTitle || item.title) : item.title;
+        const season = Number(item.parentIndex);
+        const episode = Number(item.index);
+        const epCode = item.type === 'episode' && season > 0 && episode > 0 ? `S${season} E${episode}` : '';
+        const episodeTitle = item.type === 'episode'
+            ? String(item.episodeTitle || (item.showTitle && item.title && item.title !== item.showTitle ? item.title : '') || '').trim()
+            : '';
+        const dateText = formatPlayerDate(item.originallyAvailableAt);
+        const future = isFuturePlayerDate(item.originallyAvailableAt);
+        const date = dateText && future ? t('mediaPlayerPage.releasingOn', { date: dateText }) : dateText;
+        const year = item.type === 'episode' ? '' : (item.year ? String(item.year) : '');
+        const when = date || year;
+        const parts: Array<{ t: string; k?: string }> = [];
+        if (item.trailer) {
+            // A trailer card: Movie / TV show, the year, the release date, then where it can be seen.
+            parts.push({ t: t(item.trailer.kind === 'show' ? 'mediaPlayerPage.trailerShow' : 'mediaPlayerPage.trailerMovie') });
+            if (year) parts.push({ t: year });
+            const rel = formatPlayerDate(item.trailer.releaseDate);
+            if (rel) {
+                const relFuture = isFuturePlayerDate(item.trailer.releaseDate);
+                parts.push({ t: relFuture ? t('mediaPlayerPage.releasingOn', { date: rel }) : rel, k: relFuture ? 'future' : '' });
+            }
+            if (item.trailer.where === 'streaming' && item.trailer.service) {
+                parts.push({ t: t('mediaPlayerPage.trailerOnlyOn', { service: item.trailer.service }) });
+            } else if (item.trailer.where === 'theatres') {
+                parts.push({ t: t('mediaPlayerPage.trailerInTheatres') });
+            }
+        } else {
+        if (epCode) parts.push({ t: epCode });
+        if (episodeTitle) parts.push({ t: episodeTitle, k: 'title' });
+        if (when) parts.push({ t: when, k: future && when === date ? 'future' : '' });
+        }
+        const duration = formatPlayerDuration(item.durationMs);
+        if (duration) parts.push({ t: duration });
+        const rating = String(item.contentRating || '').trim();
+        if (rating) parts.push({ t: rating });
+        const payload = {
+            key: String(item.ratingKey || ''),
+            dir: rowChanged ? (rowDir === 'up' ? 'up' : 'down') : '',
+            logo: plexLogoUrl(item.logo) || '',
+            title,
+            tagline: !(epCode || episodeTitle) ? String(item.tagline || '').trim() : '',
+            watched: Boolean(item.watched),
+            meta: parts,
+            csm: String(item.commonSenseMedia?.ageLabel || '').trim(),
+            // The title page's ratings row (Rotten Tomatoes, IMDb, TMDB...), drawn under the date line.
+            pills: ratingPills(item, ratingSources),
+            summary: String(item.summary || '').trim(),
+            cast: [
+                (item.directors || []).filter(Boolean).length
+                    ? t('mediaPlayerPage.directedByNames', { names: (item.directors || []).filter(Boolean).slice(0, 2).join(', ') })
+                    : '',
+                (item.cast || []).slice(0, 4).map((row) => row.name).filter(Boolean).join(', '),
+            ].filter(Boolean).join('\n'),
+            svc: brandUrl,
+            svcData: brandData,
+            svcColor: brandColor,
+        };
+        void nativeBillboardSet(JSON.stringify(payload));
+    }, [item, rowId, rowDir, t, brandUrl, brandColor, brandData, ratingSources]);
+    useEffect(() => () => { void nativeBillboardClear(); }, []);
+    return null;
+};
+
 type TvHomeBillboardRow = {
     id: string;
     items: PlayerItem[];
@@ -462,6 +656,8 @@ const TvHomeBillboard: React.FC<{
     restoreKey?: string;
     detailsArtworkTint: boolean;
     liteBillboard: boolean;
+    /** Native Home draws the copy (NativeBillboardView); the page only works out what it says. */
+    nativeBillboard?: boolean;
     onFocusKey: (key: string) => void;
     /** Poster stack stays under the copy column; still sits beside it. */
     stack?: React.ReactNode;
@@ -473,6 +669,7 @@ const TvHomeBillboard: React.FC<{
     restoreKey = '',
     detailsArtworkTint,
     liteBillboard,
+    nativeBillboard = false,
     onFocusKey,
     stack = null,
 }) => {
@@ -485,8 +682,11 @@ const TvHomeBillboard: React.FC<{
             setFocusKey('');
             return;
         }
-        const preferred = String(restoreKey || '').trim();
-        const match = preferred && row.items.some((item) => String(item.ratingKey || '') === preferred)
+        // The native rows may already have reported their poster (Back from a title focuses it before this row
+        // mounts): that one wins over the remembered key, which can be stale.
+        const inRow = (key: string) => !!key && row.items.some((item) => String(item.ratingKey || '') === key);
+        const preferred = inRow(lastNativeHomeFocusKey) ? lastNativeHomeFocusKey : String(restoreKey || '').trim();
+        const match = inRow(preferred)
             ? preferred
             : String(row.items[0]?.ratingKey || '').trim();
         setFocusKey(match);
@@ -498,6 +698,16 @@ const TvHomeBillboard: React.FC<{
         setFocusKey((prev) => (prev === next ? prev : next));
         onFocusKey(next);
     }, [onFocusKey]);
+
+    // Native Home reports its focused poster; the billboard details follow it.
+    useEffect(() => {
+        const onNative = (event: Event) => {
+            const key = (event as CustomEvent<{ key?: string }>).detail?.key;
+            if (key) noteFocusKey(key);
+        };
+        window.addEventListener(NATIVE_HOME_FOCUS_EVENT, onNative);
+        return () => window.removeEventListener(NATIVE_HOME_FOCUS_EVENT, onNative);
+    }, [noteFocusKey]);
 
     const spotMerged = useMemo(() => {
         if (!row) return null;
@@ -511,7 +721,10 @@ const TvHomeBillboard: React.FC<{
             ...base,
             ...extra,
             thumb: base.thumb || extra.thumb,
-            art: base.art || extra.art,
+            // Keep the billboard on the card's own picture. The focused poster paints art || thumb;
+            // taking the fetched details' art when the card has only a thumb gave the billboard a
+            // different image (episode still vs show art) and it flipped when the details landed.
+            art: base.art || (base.thumb ? undefined : extra.art),
             logo: extra.logo || base.logo,
             type: episodeBase ? 'episode' : (extra.type || base.type),
             title: base.title,
@@ -621,6 +834,8 @@ const TvHomeBillboard: React.FC<{
         const key = String(spotItem?.ratingKey || '');
         if (!enabled || !key) return undefined;
         if (spotItem?.type === 'liveAiring' || spotItem?.liveChannelId) return undefined;
+        // A trailer card carries its own summary and logo: there is no library item to look up.
+        if (spotItem?.trailer) return undefined;
         const serverId = spotItem?.serverId || null;
         const extraKey = spotExtraKey(serverId, key);
         const cached = readPlayerItemCache(key, serverId);
@@ -638,7 +853,9 @@ const TvHomeBillboard: React.FC<{
                     setSpotExtra((prev) => ({ ...prev, [extraKey]: page.item }));
                 })
                 .catch(() => undefined);
-        }, 0);
+            // Fire TV sticks: wait until you rest on a title. Fetching and parsing the details of every
+            // title you pass is main-thread work on each press (a request, URL building, a re-render).
+        }, isWeakTvDevice() ? BILLBOARD_WEAK_DETAIL_MS : 0);
         return () => {
             cancelled = true;
             window.clearTimeout(timer);
@@ -654,7 +871,7 @@ const TvHomeBillboard: React.FC<{
                 onFocusKey={noteFocusKey}
             />
             <div className="player-home-stage-copy">
-                <HomeSpot item={spotItem} rowId={rowId} rowDir={rowDir} />
+                <HomeSpot item={spotItem} rowId={rowId} rowDir={rowDir} native={nativeBillboard} />
                 {stack}
             </div>
         </>
@@ -666,7 +883,8 @@ const HomeSpot: React.FC<{
     item: PlayerItem | null;
     rowId?: string;
     rowDir?: 'up' | 'down' | null;
-}> = ({ item, rowId = '', rowDir = null }) => {
+    native?: boolean;
+}> = ({ item, rowId = '', rowDir = null, native = false }) => {
     const [current, setCurrent] = useState<PlayerItem | null>(item);
     const [outgoing, setOutgoing] = useState<PlayerItem | null>(null);
     const [exitDir, setExitDir] = useState<'up' | 'down'>('up');
@@ -703,7 +921,8 @@ const HomeSpot: React.FC<{
         const dir = rowDirRef.current === 'up' || rowDirRef.current === 'down'
             ? rowDirRef.current
             : 'down';
-        if (!prev || !next) {
+        // Fire TV sticks / low-memory TVs: no fade, the new details just replace the old.
+        if (!prev || !next || document.documentElement.dataset.simpleMotion === '1') {
             clearAnimTimers();
             animGenRef.current += 1;
             setOutgoing(null);
@@ -747,6 +966,7 @@ const HomeSpot: React.FC<{
 
     useEffect(() => () => clearAnimTimers(), []);
 
+    if (native) return <NativeBillboardBridge item={item} rowId={rowId} rowDir={rowDir} />;
     if (!current && !outgoing) return null;
     return (
         <div className="player-home-spot-stage" aria-live="polite">
@@ -816,6 +1036,16 @@ const mergeThinRecentShows = (items: PlayerItem[], extra?: PlayerItem[]) => {
     return out;
 };
 
+/** "4K · 1080p": the distinct file resolutions a search hit comes in. */
+const searchQualityNote = (row: { versions?: Array<{ resolution?: string | null }> | null }): string => {
+    const seen: string[] = [];
+    for (const v of row.versions || []) {
+        const r = String(v?.resolution || '').trim();
+        if (r && !seen.includes(r)) seen.push(r);
+    }
+    return seen.map((r) => r.replace(/p$/i, 'p').toUpperCase().replace(/(\d)P$/, '$1p')).join(' · ');
+};
+
 export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     active = true,
     onOpenItem,
@@ -829,6 +1059,13 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     isAdmin = false,
     playlistsEnabled = true,
 }: Props) {
+    // With the Kotlin Watchlist screen on, build its list once shortly after Home is up (it takes seconds the first time).
+    useEffect(() => {
+        if (!nativeScreenOn('watchlist') || document.documentElement.dataset.tv !== '1') return undefined;
+        const id = window.setTimeout(() => { void warmKotlinWatchlist(); }, 10000);
+        return () => window.clearTimeout(id);
+    }, []);
+
     const { t } = useDiscoverI18n();
     const [settings] = usePlayerSettings();
     const [draftLibraryOrder, setDraftLibraryOrder] = useState<string[] | null>(null);
@@ -868,6 +1105,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         return !hasRows;
     });
     const [watchlistItems, setWatchlistItems] = useState<PlayerItem[]>([]);
+    const [trailerItems, setTrailerItems] = useState<PlayerItem[]>([]);
     const [onNowItems, setOnNowItems] = useState<PlayerItem[]>([]);
     const [recentFillBySection, setRecentFillBySection] = useState<Record<string, PlayerItem[]>>({});
     const recentFillLoadedRef = useRef(new Set<string>());
@@ -881,29 +1119,86 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     const [searching, setSearching] = useState(false);
     const [searchActive, setSearchActive] = useState(false);
     const searchRef = useRef<HTMLInputElement>(null);
+    /** The typed text is a leftover (a past search, a voice result): the first key replaces it instead of adding to it. */
+    const queryFreshRef = useRef(false);
     const isTvShell = typeof document !== 'undefined' && (
         document.documentElement?.dataset?.tv === '1'
         || window.__PLEX_CLIENT__?.isTv === true
     );
     // Phone Home is poster rows only (Plex mobile style): no hero, so it is never fetched.
     const phoneHome = !isTvShell && isPhoneUi();
+    // Native phone Home (beta setting): Java draws the poster rows below the web header.
+    const nativePhoneOn = phoneHome && settings.nativePhoneUi && isNativePhoneHomeSupported();
+    const nativePhoneOnRef = useRef(nativePhoneOn);
+    nativePhoneOnRef.current = nativePhoneOn;
     // TV Home is a stacked row that always uses onOpenItem. On Now cards must tune,
     // not open details (there is no library page for a live airing).
+    // A Trailers-row card plays its trailer in the app's own player (Plex hosts the stream; no YouTube).
+    const playingTrailerRef = useRef(false);
+    const playHomeTrailer = useCallback(async (item: PlayerItem) => {
+        const streamKey = item.trailer?.streamKey;
+        if (!streamKey || playingTrailerRef.current) return;
+        playingTrailerRef.current = true;
+        const root = document.documentElement;
+        try {
+            const { url } = await fetchMediaPlayerHomeTrailerStream(streamKey);
+            if (!url) return;
+            // Same flag the full player sets: the native rows, menu and billboard step aside while it is up.
+            root.dataset.nativePlayerOpen = '1';
+            await openNativePlayer({ url, title: item.title, autoplayNext: false });
+        } catch {
+            /* no stream: the card just does nothing */
+        } finally {
+            delete root.dataset.nativePlayerOpen;
+            playingTrailerRef.current = false;
+            window.setTimeout(() => restoreTvFocusWhenReady(), 120);
+        }
+    }, []);
     const openItemOrTune = useCallback((item: PlayerItem) => {
+        if (item.trailer) {
+            void playHomeTrailer(item);
+            return;
+        }
         if (item.type === 'liveAiring' || item.liveChannelId) {
             onPlay(item, { skipResume: true });
             return;
         }
+        if (item.type === 'movie' || item.type === 'show' || item.type === 'episode') nativeExpectDetails();
         onOpenItem(item);
-    }, [onOpenItem, onPlay]);
+    }, [onOpenItem, onPlay, playHomeTrailer]);
+
+    // Continue Watching: a tap on any playable item plays it (resuming if half-watched). Long-press
+    // still offers Start over and the title page.
+    const openContinueItem = useCallback((item: PlayerItem) => {
+        const playable = item.type === 'movie' || item.type === 'episode';
+        if (settings.continueWatchingTapResumes && playable) {
+            // Half-watched: pick up where it stopped. A new / next-up episode starts from the top.
+            onPlay(item, { skipResume: true, offsetMs: shouldOfferResume(item) ? Number(item.viewOffsetMs || 0) : 0 });
+            return;
+        }
+        if (item.type === 'movie' || item.type === 'show' || item.type === 'episode') nativeExpectDetails();
+        onOpenItem(item);
+    }, [onOpenItem, onPlay, settings.continueWatchingTapResumes]);
 
     useEffect(() => {
         const openSearch = () => {
+            queryFreshRef.current = true;
             setSearchActive(true);
             window.setTimeout(() => {
                 if (isTvShell) {
-                    const key = document.querySelector<HTMLElement>(`[data-tv-search-key="${TV_SEARCH_FIRST_KEY}"]`);
-                    key?.focus();
+                    // The keyboard mounts a render after searchActive flips (slow on a TV box): keep looking for its
+                    // first key for a moment instead of giving up, which left the page with nothing focused.
+                    let tries = 0;
+                    const focusFirstKey = () => {
+                        const key = document.querySelector<HTMLElement>(`[data-tv-search-key="${TV_SEARCH_FIRST_KEY}"]`);
+                        if (key) { key.focus(); return; }
+                        if (++tries < 20) window.setTimeout(focusFirstKey, 60);
+                    };
+                    focusFirstKey();
+                    return;
+                }
+                if (nativePhoneOnRef.current) {
+                    window.dispatchEvent(new Event(PHONE_SEARCH_FOCUS_EVENT));
                     return;
                 }
                 searchRef.current?.focus({ preventScroll: false });
@@ -917,12 +1212,14 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             consumePlayerSearchQuery();
             openSearch();
             if (query) setQuery(query);
+            queryFreshRef.current = true;
         };
         const pendingQuery = consumePlayerSearchQuery();
         if (pendingQuery) {
             consumePlayerSearchFocus();
             openSearch();
             setQuery(pendingQuery);
+            queryFreshRef.current = true;
         } else if (consumePlayerSearchFocus()) {
             openSearch();
         }
@@ -1003,7 +1300,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 : (playerHomeHasRows(full)
                     ? mergePlayerHomePayloads(full, base || full)
                     : { ...(base || full), partial: true });
-            const merged = coalescePlayerHomeWithCache(mergedRaw, readPlayerHomeCache()) || mergedRaw;
+            const merged = withSettledContinueWatching(coalescePlayerHomeWithCache(mergedRaw, readPlayerHomeCache()) || mergedRaw, full);
             if (!playerHomeHasContentHubs(full) && !playerHomeHasContentHubs(merged)) {
                 merged.partial = true;
             }
@@ -1016,18 +1313,24 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             // TV retries too, but spaced well apart: a full pass fans out to every pin,
             // and back-to-back passes can stall a busy server into a restart.
             const retry = () => {
-                if (attempt >= 2 || !current()) return undefined;
+                // Phones keep asking longer (a slow second server can take a while to wake); TV stays at two.
+                if (attempt >= (isTvShell ? 2 : 5) || !current()) return undefined;
                 if (isTvShell) {
                     // Detached, so the first pass ends (and background loads resume) now;
                     // the retry takes row priority only while it runs.
                     window.setTimeout(() => {
                         if (!current() || !homeActiveRef.current) return;
-                        beginHomeRowPriority();
-                        void followFull(base, live, attempt + 1).finally(endHomeRowPriority);
+                        // A full pass maps every hub: wait until the remote has been still, so it
+                        // does not land in the middle of a row change.
+                        whenRemoteQuiet(() => {
+                            if (!current() || !homeActiveRef.current) return;
+                            beginHomeRowPriority();
+                            void followFull(base, live, attempt + 1).finally(endHomeRowPriority);
+                        }, 1200, 15000);
                     }, attempt ? 30000 : 10000);
                     return undefined;
                 }
-                return new Promise<void>((resolve) => { window.setTimeout(resolve, attempt ? 8000 : 3000); })
+                return new Promise<void>((resolve) => { window.setTimeout(resolve, [3000, 8000, 15000, 30000, 60000][Math.min(attempt, 4)]); })
                     .then(() => (current() && homeActiveRef.current ? followFull(base, live, attempt + 1) : undefined));
             };
             return fetchMediaPlayerHomeFull()
@@ -1050,7 +1353,9 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     endHomeRowPriority();
                 });
         }
-        if (isTvShell || (skipPartial && cachedNeedsFull)) {
+        // Phones take the same two-pass road as TV: the fast answer alone can carry rows from just one of
+        // several servers, the full pass brings every server's pinned rows.
+        if (isTvShell || isPhoneUi() || (skipPartial && cachedNeedsFull)) {
             // Paint includeMeta pins as soon as they arrive. The full pass still
             // fills empty shells and replaces the list — it must not be the first
             // paint, or opening the app waits on every hub refill.
@@ -1059,6 +1364,14 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 // The fast Home answer often has one mixed Recently Added row and
                 // drops pins that still need a fill. Keep the last real Home on screen.
                 if (isTvShell && cachedHasRows && cachedHome && playerHomeHasContentHubs(cachedHome)) {
+                    // ...but Continue Watching always comes from this fresh answer. On a slow stick
+                    // the full pass can fail every time, which left the saved list on screen for good.
+                    const patched = current() ? withFreshContinueWatching(cachedHome, data) : null;
+                    if (patched) {
+                        writePlayerHomeCache(patched);
+                        setHome(stableRandomRows(patched));
+                        return patched;
+                    }
                     return cachedHome;
                 }
                 if (!current() || !data || !playerHomeHasRows(data)) return data;
@@ -1116,6 +1429,17 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 endHomeRowPriority();
             });
     }, [isTvShell, t]);
+
+    // Hearts changed in Settings: reload Home so a library switched back on gets its rows again
+    // (rows of a library switched off are dropped at fetch time too).
+    const libraryPicksKey = JSON.stringify(settings.homeLibraries || {});
+    const libraryPicksSeen = useRef(libraryPicksKey);
+    useEffect(() => {
+        if (libraryPicksSeen.current === libraryPicksKey) return;
+        libraryPicksSeen.current = libraryPicksKey;
+        invalidatePlayerHomeCache();
+        void refreshHome({ force: true });
+    }, [libraryPicksKey, refreshHome]);
 
     const pullToRefresh = useCallback(() => {
         allowRandomRowReshuffle();
@@ -1209,7 +1533,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     // Coming back to Home (not the first mount) gets the random rows a fresh shuffle.
     const wasActiveRef = useRef(active);
     useEffect(() => {
-        if (active && !wasActiveRef.current) allowRandomRowReshuffle();
+        // Coming back (Back from a title) keeps the order; only the Home button reshuffles (PLAYER_HOME_RESET_EVENT).
         wasActiveRef.current = active;
     }, [active]);
 
@@ -1335,6 +1659,11 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             libraryNavOrder,
         ),
         [home?.libraries, libraryNavOrder],
+    );
+    /** The library row at the top: only the hearted libraries. */
+    const chipLibraries = useMemo(
+        () => orderedLibraries.filter((library) => homeLibraryShown(settings.homeLibraries, library.serverId, library.key)),
+        [orderedLibraries, settings.homeLibraries],
     );
 
     const mapRecentItem = useCallback(
@@ -1468,7 +1797,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             // ones the saved Home still holds.
             if (homeHubHiddenByPicks(hub, settings.homeLibraries)) return false;
             // TV Home shows every pinned row, including playlist pins.
-            if (directHome) return true;
+            // ...except playlists when Settings has them off.
+            if (directHome) return !(isPlaylistHub(hub) && !settings.showPlaylists);
             if (isPlaylistHub(hub)) return false;
             if (!showContinueWatchingRail && isContinueWatchingHub(hub)) return false;
             if (!settings.showBecauseYouWatched && isBecauseYouWatchedHub(hub)) return false;
@@ -1480,13 +1810,16 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         ));
         // Always regroup by Library order (incl. plex-direct / TV). Pins stay; only stack order changes.
         return applyLibraryNavOrderToHubs(filtered, orderedLibraries, libraryNavOrder);
-    }, [home, libraryNavOrder, mapRecentItem, orderedLibraries, showContinueWatchingRail, settings.showBecauseYouWatched, settings.homeLibraries]);
+    }, [home, libraryNavOrder, mapRecentItem, orderedLibraries, showContinueWatchingRail, settings.showBecauseYouWatched, settings.showPlaylists, settings.homeLibraries]);
 
     useEffect(() => {
-        if (!active || !showWatchlistRail) {
+        if (!showWatchlistRail) {
             setWatchlistItems([]);
             return undefined;
         }
+        // Away on a title page: keep the row. Clearing it and bringing it back on return would shift every row
+        // below it, and the focus restore would chase a moving target.
+        if (!active) return undefined;
         let cancelled = false;
         fetchMediaPlayerWatchlist()
             .then((data) => {
@@ -1499,11 +1832,108 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         return () => { cancelled = true; };
     }, [active, showWatchlistRail]);
 
+    // Joined, so a re-read of the settings (a new array, same lists) does not refetch and reshuffle the row.
+    const trailerSourcesKey = settings.homeTrailersSources.join(',');
+    // Trailers row (Plex Discover). Off = nothing is fetched. Loaded a moment after Home shows, never at startup.
+    const trailersOn = settings.homeTrailers !== 'off' && (isTvShell || nativePhoneOn);
+    // A new shuffle only when you come back from another screen (a title, a library, Settings), never when the
+    // side menu opens and closes: a reshuffle there rebuilt the row and dropped your place in it.
+    const [trailerVisit, setTrailerVisit] = useState(0);
+    const trailerHomePathRef = useRef('');
+    const trailerLeftRef = useRef(false);
+    const trailerActiveRef = useRef(active);
+    const trailerPendingRef = useRef<PlayerItem[] | null>(null);
+    useEffect(() => { trailerActiveRef.current = active; }, [active]);
     useEffect(() => {
-        if (!active || !settings.showOnNowHome) {
+        const here = window.location.pathname;
+        if (active) {
+            if (trailerLeftRef.current) {
+                trailerLeftRef.current = false;
+                setTrailerVisit((n) => n + 1);
+            }
+            trailerHomePathRef.current = here;
+        } else if (trailerHomePathRef.current && here !== trailerHomePathRef.current) {
+            trailerLeftRef.current = true;
+            // Really left Home (not just the side menu): the waiting shuffle goes in now, out of sight.
+            if (trailerPendingRef.current) {
+                const pending = trailerPendingRef.current;
+                trailerPendingRef.current = null;
+                setTrailerItems(pending);
+            }
+        }
+    }, [active]);
+    useEffect(() => {
+        if (!trailersOn) {
+            setTrailerItems([]);
+            return undefined;
+        }
+        let cancelled = false;
+        const timer = window.setTimeout(() => {
+            fetchMediaPlayerHomeTrailers({
+                kind: settings.homeTrailers,
+                hideOwned: settings.homeTrailersHideOwned,
+                upcomingOnly: settings.homeTrailersUpcomingOnly,
+                sources: trailerSourcesKey.split(','),
+            })
+                .then((data) => {
+                    if (cancelled) return;
+                    const next = Array.isArray(data?.items) ? data.items : [];
+                    // Same trailers as before: keep the very same array, so the native row is not rebuilt and focus stays put.
+                    // A new shuffle never replaces a row you are looking at (it jumped mid-scroll): while Home is
+                    // showing it waits, and is swapped in as you leave, so it is already new when you come back.
+                    setTrailerItems((prev) => {
+                        if (prev.length === next.length && prev.every((row, index) => row.ratingKey === next[index].ratingKey)) return prev;
+                        if (prev.length && (trailerActiveRef.current || window.location.pathname === trailerHomePathRef.current || !trailerHomePathRef.current)) {
+                            trailerPendingRef.current = next;
+                            return prev;
+                        }
+                        trailerPendingRef.current = null;
+                        return next;
+                    });
+                })
+                .catch(() => {
+                    if (!cancelled) setTrailerItems([]);
+                });
+        }, 1500);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [trailersOn, trailerVisit, settings.homeTrailers, settings.homeTrailersHideOwned, settings.homeTrailersUpcomingOnly, trailerSourcesKey]);
+
+    // Add or remove from anywhere (the item menu, a title page): the row follows at once.
+    useEffect(() => {
+        if (!showWatchlistRail) return undefined;
+        let cancelled = false;
+        const onChange = (event: Event) => {
+            const detail = (event as CustomEvent<PlayerWatchlistChange>).detail || {};
+            if (detail.watchlisted === false && detail.item) {
+                const gone = detail.item;
+                setWatchlistItems((prev) => prev.filter((row) => !sameWatchlistEntry(row, gone)));
+                return;
+            }
+            if (detail.refresh) {
+                void fetchMediaPlayerWatchlist(true)
+                    .then((data) => {
+                        if (!cancelled) setWatchlistItems(Array.isArray(data?.items) ? data.items : []);
+                    })
+                    .catch(() => undefined);
+            }
+        };
+        window.addEventListener(PLAYER_WATCHLIST_EVENT, onChange);
+        return () => {
+            cancelled = true;
+            window.removeEventListener(PLAYER_WATCHLIST_EVENT, onChange);
+        };
+    }, [showWatchlistRail]);
+
+    useEffect(() => {
+        if (!settings.showOnNowHome) {
             setOnNowItems([]);
             return undefined;
         }
+        if (!active) return undefined;
         let cancelled = false;
         fetchLiveTvOnNow()
             // Tunarr artwork is http:// on the LAN, which the https page can't show directly.
@@ -1595,13 +2025,13 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     }, [active, thinRecentShowKeys]);
 
     const tvHomeRows = useMemo((): TvHomeRow[] => {
-        if (!isTvShell || !home) return [];
+        if ((!isTvShell && !nativePhoneOn) || !home) return [];
         const continueRows: TvHomeRow[] = [];
         const onNowRows: TvHomeRow[] = [];
         const recentRows: TvHomeRow[] = [];
         const cwHub = plexHubs.find(isContinueWatchingHub);
         const cwItems = freezeContinueWatching(
-            (cwHub?.items?.length ? cwHub.items : home.continueWatching) || [],
+            ((cwHub?.items?.length ? cwHub.items : home.continueWatching) || []).filter((row) => !isMusicPlayerItem(row)),
         );
         if (showContinueWatchingRail && cwItems.length) {
             continueRows.push({
@@ -1622,6 +2052,19 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     hubKey: '/library/onDeck',
                     items: cwItems,
                     title: t('mediaPlayerPage.continueWatching'),
+                }),
+            });
+        }
+        if (trailersOn && trailerItems.length) {
+            continueRows.push({
+                id: 'home.trailers',
+                title: t('mediaPlayerPage.homeTrailersTitle'),
+                items: trailerItems,
+                aspect: '16/9',
+                // The film or show under each picture, and its tagline (or the season) below that.
+                caption: (row: PlayerItem) => ({
+                    title: row.title || '',
+                    sub: row.trailer?.subtitle || '',
                 }),
             });
         }
@@ -1806,12 +2249,24 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             onNow: onNowRows,
             recents: rankedRecentRows,
         };
+        // Native phone Home: the name and "S1 • E1" / "rating • resolution" under each poster, like the web phone Home.
+        const phoneCaption = (item: PlayerItem) => {
+            if (item.heroCard) return { title: '', sub: '' };
+            const [title, sub] = phoneCaptionLines(item);
+            // "Premieres Today" etc. in the accent colour, when the New Season setting is on (posters only, like the web).
+            const note = settings.showNewSeasonBadge ? premiereLineText(newSeasonInfo(item), t) : '';
+            return { title: title || '', sub: sub || '', note };
+        };
         return applyHomeRowOrder(['continueWatching', 'onNow', 'recents'], settings.homeRowOrder)
             .flatMap((id) => buckets[id] || [])
-            .filter((row) => row.items.length);
+            .filter((row) => row.items.length)
+            .map((row) => (nativePhoneOn && !isTvShell && !row.caption ? { ...row, caption: phoneCaption } : row));
     }, [
         home,
         isTvShell,
+        nativePhoneOn,
+        settings.showNewSeasonBadge,
+        t,
         onOpenHub,
         onOpenWatchlist,
         onOpenLiveTv,
@@ -1828,6 +2283,8 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         showWatchlistRail,
         t,
         watchlistItems,
+        trailerItems,
+        trailersOn,
         onNowItems,
         settings.showOnNowHome,
         settings.homeRowOrder,
@@ -1839,12 +2296,18 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         const shows: PlayerItem[] = [];
         const movies: PlayerItem[] = [];
         const episodes: PlayerItem[] = [];
+        const artists: PlayerItem[] = [];
+        const albums: PlayerItem[] = [];
+        const songs: PlayerItem[] = [];
         const more: PlayerItem[] = [];
         for (const row of results) {
             if (row.type === 'person') people.push(row);
             else if (row.type === 'show') shows.push(row);
             else if (row.type === 'movie') movies.push(row);
             else if (row.type === 'episode') episodes.push(row);
+            else if (row.type === 'artist') artists.push(row);
+            else if (row.type === 'album') albums.push(row);
+            else if (row.type === 'track') songs.push(row);
             else more.push(row);
         }
         episodes.sort((a, b) => {
@@ -1868,10 +2331,45 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             { id: 'show', title: t('mediaPlayerPage.searchShows'), items: shows, aspect: '2/3' as const },
             { id: 'movie', title: t('mediaPlayerPage.searchMovies'), items: movies, aspect: '2/3' as const },
             { id: 'person', title: t('mediaPlayerPage.searchPeople'), items: people, aspect: '2/3' as const },
+            // Music: artists, albums and songs each get their own square row.
+            { id: 'artist', title: t('mediaPlayerPage.searchArtists'), items: artists, aspect: 'square' as const },
+            { id: 'album', title: t('mediaPlayerPage.searchAlbums'), items: albums, aspect: 'square' as const },
+            { id: 'track', title: t('mediaPlayerPage.searchSongs'), items: songs, aspect: 'square' as const },
+            // Episodes (often dozens) sit near the bottom so they do not push everything else down.
             { id: 'episode', title: t('mediaPlayerPage.searchEpisodes'), items: episodes, aspect: '16/9' as const },
             { id: 'more', title: t('mediaPlayerPage.searchMore'), items: more, aspect: '2/3' as const },
         ].filter((group) => group.items.length);
     }, [results, t]);
+
+    const searchNativeItems = useMemo(() => {
+        const out: Record<string, DetailRailItem[]> = {};
+        for (const group of searchGroups) {
+            if (group.id === 'person') {
+                // People are round cast photos (as on title pages); no photo shows the cast placeholder.
+                out[group.id] = group.items.map((row): DetailRailItem => ({
+                    key: String(row.ratingKey),
+                    img: row.thumb ? nativeAbsoluteUrl(plexImageUrl(row.thumb, 240, 240, { quality: 60 })) : '',
+                    title: row.title || '',
+                    sub: '',
+                }));
+                continue;
+            }
+            out[group.id] = group.items.map((row): DetailRailItem => ({
+                key: String(row.ratingKey),
+                img: nativeCardImage(row, group.aspect),
+                title: row.title || '',
+                // Songs: the artist (and album) under the title; albums: the artist and year.
+                sub: row.type === 'track'
+                    ? [row.showTitle, row.seasonTitle].filter(Boolean).join(' · ')
+                    : row.type === 'album'
+                        ? [row.showTitle, row.year ? String(row.year) : ''].filter(Boolean).join(' · ')
+                        : [row.year ? String(row.year) : '', searchQualityNote(row)].filter(Boolean).join(' · '),
+                progress: 0,
+                watched: row.watched === true,
+            }));
+        }
+        return out;
+    }, [searchGroups]);
 
     const hasRails = useMemo(() => (
         !!home && (
@@ -1969,8 +2467,403 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         ...row,
         viewAllLabel: row.onViewAll ? t('common.viewMore') : undefined,
     })), [tvHomeRows, t]);
+    // Native Home (test): on Android TV the backdrop and poster rows are drawn by NativeHomeView, UNDER
+    // this page. The page turns transparent and keeps drawing the sidebar, clock and billboard details
+    // (so they stay identical); native reports where focus is and this page follows.
+    const [nativeHomeFlag, setNativeHomeFlag] = useState(() => readPerfFlags().nativeHome);
+    useEffect(() => {
+        const onFlags = () => setNativeHomeFlag(readPerfFlags().nativeHome);
+        window.addEventListener(PERF_FLAGS_EVENT, onFlags);
+        return () => window.removeEventListener(PERF_FLAGS_EVENT, onFlags);
+    }, []);
+    const nativeHomeOn = isTvShell && nativeHomeFlag && isNativeHomeSupported();
+    // Native phone Home: show the rows while Home is the visible page, hide them for anything else.
+    const [phoneNavOpen, setPhoneNavOpen] = useState(false);
+    useEffect(() => {
+        if (!nativePhoneOn) return undefined;
+        const root = document.documentElement;
+        const read = () => setPhoneNavOpen(Boolean(document.querySelector('.player-phone-nav-panel, [data-tv-item-menu="1"], [role="dialog"]')) || root.dataset.phoneNavOpen === '1');
+        const observer = new MutationObserver(read);
+        observer.observe(document.body, { childList: true, subtree: true });
+        read();
+        return () => observer.disconnect();
+    }, [nativePhoneOn]);
+    const nativePhoneShowing = nativePhoneOn && active && !searchActive && !phoneNavOpen && tvHomeRows.length > 0;
+    useEffect(() => {
+        if (!nativePhoneShowing) {
+            // While searching, the search results below own the native view.
+            if (nativePhoneOn && !searchActive) void nativePhoneHomeHide();
+            return undefined;
+        }
+        const payload = buildNativeHomePayload(tvHomeRows, TV_FLOOR_RGB, '247 198 0', t('common.viewMore'), settings.watchedTickPosition);
+        // The header may still be laying out: measure again once it has.
+        void nativePhoneHomeShow(payload);
+        const timer = window.setTimeout(() => void nativePhoneHomeShow(payload), 300);
+        return () => window.clearTimeout(timer);
+    }, [nativePhoneShowing, nativePhoneOn, searchActive, tvHomeRows, t, settings.watchedTickPosition]);
+    // Native phone search: the results rows (posters with a title) under the page's own search box.
+    const searchRowsRef = useRef<Array<{ id: string; items: PlayerItem[] }>>([]);
+    const openFromSearchRef = useRef<(item: PlayerItem) => void>(() => undefined);
+    const nativeSearchShowing = nativePhoneOn && active && searchActive && !phoneNavOpen && query.trim().length >= 2 && searchGroups.length > 0;
+    useEffect(() => {
+        if (!nativePhoneOn || !searchActive) return undefined;
+        if (!nativeSearchShowing) {
+            void nativePhoneHomeHide();
+            return undefined;
+        }
+        const rows = searchGroups.map((group) => ({
+            id: `search:${group.id}`,
+            title: group.title,
+            items: group.items,
+            aspect: group.aspect,
+            round: group.id === 'person',
+            caption: (row: PlayerItem) => ({
+                title: row.title || '',
+                sub: group.id === 'person' ? '' : row.type === 'track'
+                    ? [row.showTitle, row.seasonTitle].filter(Boolean).join(' · ')
+                    : row.type === 'album'
+                        ? [row.showTitle, row.year ? String(row.year) : ''].filter(Boolean).join(' · ')
+                        : [row.year ? String(row.year) : '', searchQualityNote(row)].filter(Boolean).join(' · '),
+            }),
+        }));
+        searchRowsRef.current = rows;
+        const payload = buildNativeHomePayload(rows, TV_FLOOR_RGB, '247 198 0', t('common.viewMore'), settings.watchedTickPosition);
+        const draw = () => {
+            const input = document.getElementById(PLAYER_SEARCH_INPUT_ID);
+            const bottom = input ? (input.parentElement || input).getBoundingClientRect().bottom + 10 : 0;
+            void nativePhoneHomeShow(payload, Math.round(bottom * (window.devicePixelRatio || 1)));
+        };
+        draw();
+        const timer = window.setTimeout(draw, 300);
+        return () => window.clearTimeout(timer);
+    }, [nativeSearchShowing, nativePhoneOn, searchActive, searchGroups, t, settings.watchedTickPosition]);
+    useEffect(() => {
+        if (!nativePhoneOn) return undefined;
+        const off = onNativePhoneHomeOpen((data) => {
+            if (String(data.rowId || '').startsWith('search:')) {
+                const hit = searchRowsRef.current.find((candidate) => candidate.id === data.rowId)
+                    ?.items.find((candidate) => String(candidate.ratingKey || '') === data.key);
+                if (hit) openFromSearchRef.current(hit);
+                return;
+            }
+            const row = nativeRowsRef.current.find((candidate) => candidate.id === data.rowId);
+            if (String(data.key || '').startsWith('view-more:')) {
+                row?.onViewAll?.();
+                return;
+            }
+            const item = row?.items.find((candidate) => String(candidate.ratingKey || '') === data.key);
+            if (!row || !item) return;
+            const actions = nativeActionsRef.current;
+            if (row.showRemoveFromContinueWatching) actions.openContinueItem(item);
+            else actions.openItemOrTune(item);
+        });
+        return () => {
+            off();
+            void nativePhoneHomeHide();
+        };
+    }, [nativePhoneOn]);
+    useEffect(() => {
+        if (!nativePhoneOn) return undefined;
+        return onNativePhoneHomeOpen((data) => {
+            const key = String(data.key || '');
+            if (!key || key.startsWith('view-more:')) return;
+            const rows = String(data.rowId || '').startsWith('search:') ? searchRowsRef.current : nativeRowsRef.current;
+            const row = rows.find((candidate) => candidate.id === data.rowId);
+            const item = row?.items.find((candidate) => String(candidate.ratingKey || '') === key);
+            if (!row || !item || item.type === 'collection' || item.type === 'artist' || item.type === 'album' || item.type === 'playlist' || item.type === 'person') return;
+            setPhoneMenu((prev) => ({ item, remove: Boolean((row as { showRemoveFromContinueWatching?: boolean }).showRemoveFromContinueWatching), seq: (prev?.seq || 0) + 1 }));
+        }, 'longPress');
+    }, [nativePhoneOn]);
+    const nativeHomeShowing = nativeHomeOn && active && !searchActive && tvHomeRows.length > 0;
+    const nativeRowsRef = useRef(tvHomeRows);
+    nativeRowsRef.current = tvHomeRows;
+    // Long press on a native phone poster: the same item menu the web poster opens, hosted once here because the
+    // native rows have no web posters behind them.
+    const [phoneMenu, setPhoneMenu] = useState<{ item: PlayerItem; remove: boolean; seq: number } | null>(null);
+    const phoneMenuRef = useRef<PlayerItemMenuHandle | null>(null);
+    useEffect(() => {
+        if (!phoneMenu) return;
+        const id = window.setTimeout(() => phoneMenuRef.current?.openAt(), 0);
+        return () => window.clearTimeout(id);
+    }, [phoneMenu]);
+    const nativeActionsRef = useRef({ openContinueItem, openItemOrTune });
+    nativeActionsRef.current = { openContinueItem, openItemOrTune };
+    const nativeShownRef = useRef(false);
+    const nativeShowingNowRef = useRef(false);
+    nativeShowingNowRef.current = nativeHomeShowing;
+    const nativePayloadRef = useRef('');
+    const nativeRowOrderRef = useRef(new Map<string, string[]>());
+    useEffect(() => {
+        if (!nativeHomeShowing) {
+            if (nativeShownRef.current) {
+                nativeShownRef.current = false;
+                void nativeHomeHide('home').then((hidden) => {
+                    // A library's Recommended page took the native view over: it is not ours to clear.
+                    if (!hidden) return;
+                    setNativeHomeStageClear(false);
+                    // Handing the remote from the native rows back to the page clears whatever the new screen had
+                    // just focused (a library's first tab): put its focus back.
+                    window.setTimeout(() => {
+                        const focused = document.activeElement as HTMLElement | null;
+                        const idle = !focused || focused === document.body || focused === document.documentElement
+                            || focused.id === 'root';
+                        const here = String(window.location.pathname || '').replace(/\/+$/, '') || '/';
+                        if (idle && here !== PLAYER_APP_BASE && here !== '/') restoreTvFocusWhenReady();
+                    }, 60);
+                });
+            }
+            return;
+        }
+        const firstShow = !nativeShownRef.current;
+        nativeDetailsHandOverToHome();
+        nativeShownRef.current = true;
+        setNativeHomeStageClear(true);
+        // Same rows as last time: leave the native lists alone (a rebind resets their scroll and focus).
+        // A row that comes back with the same titles in another order (a random-order row re-shuffled by a
+        // refresh) keeps the order it already shows. A fresh Home (first show) takes the new order.
+        if (firstShow) nativeRowOrderRef.current = new Map();
+        const orders = nativeRowOrderRef.current;
+        const stableRows = tvHomeRows.map((row) => {
+            const keys = row.items.map((item) => String(item.ratingKey || ''));
+            const prev = orders.get(row.id);
+            let items = row.items;
+            if (prev && prev.length === keys.length && prev.every((key) => keys.includes(key))) {
+                const rank = new Map(prev.map((key, index) => [key, index]));
+                items = [...row.items].sort((x, y) => (rank.get(String(x.ratingKey || '')) ?? 0) - (rank.get(String(y.ratingKey || '')) ?? 0));
+            }
+            orders.set(row.id, items.map((item) => String(item.ratingKey || '')));
+            return items === row.items ? row : { ...row, items };
+        });
+        const payloadJson = buildNativeHomePayload(stableRows, TV_FLOOR_RGB, '247 198 0', t('common.viewMore'), settings.watchedTickPosition);
+        if (!firstShow && payloadJson === nativePayloadRef.current) return;
+        nativePayloadRef.current = payloadJson;
+        void nativeHomeShow(payloadJson, firstShow).then((shown) => {
+            if (!shown || !firstShow) return;
+            // Back from a title: if the page ended up holding the remote with nothing focused (the title's views let
+            // go after the rows took it), hand it to the rows so Home never sits with no focus.
+            const reclaim = () => {
+                if (!nativeShowingNowRef.current || !document.hasFocus()) return;
+                if (document.documentElement.getAttribute('data-tv-nav-open') === '1') return;
+                const active = document.activeElement as HTMLElement | null;
+                // The sidebar, a menu or a dialog legitimately hold the remote; anything else on Home belongs to the rows.
+                if (active?.closest?.('[data-tv-nav-root="1"], [role="dialog"], [data-tv-item-menu="1"], [data-tv-whats-new="1"]')) return;
+                void nativeHomeFocusRows();
+            };
+            window.setTimeout(reclaim, 250);
+            window.setTimeout(reclaim, 700);
+        });
+    }, [nativeHomeShowing, tvHomeRows, t, settings.watchedTickPosition, settings.spoilerShows, settings.detailsArtworkTint]);
+    useEffect(() => {
+        if (!nativeHomeOn) return undefined;
+        const find = (data: NativeHomeEventData) => {
+            const row = nativeRowsRef.current.find((candidate) => candidate.id === data.rowId);
+            const item = row?.items.find((candidate) => String(candidate.ratingKey || '') === data.key);
+            return row && item ? { row, item } : null;
+        };
+        // Another screen (a library's Recommended page) may own the native view while Home sits kept alive.
+        const offOpen = onNativeHomeEvent('open', (data) => {
+            if (!nativeShowingNowRef.current) return;
+            if (String(data.key || '').startsWith('view-more:')) {
+                nativeRowsRef.current.find((candidate) => candidate.id === data.rowId)?.onViewAll?.();
+                return;
+            }
+            const hit = find(data);
+            if (!hit) return;
+            const actions = nativeActionsRef.current;
+            if (hit.row.showRemoveFromContinueWatching) actions.openContinueItem(hit.item);
+            else actions.openItemOrTune(hit.item);
+        });
+        const offFocus = onNativeHomeEvent('focus', (data) => {
+            if (!nativeShowingNowRef.current) return;
+            const rows = nativeRowsRef.current;
+            const index = rows.findIndex((candidate) => candidate.id === data.rowId);
+            if (index < 0) return;
+            const key = String(data.key || '');
+            if (key.startsWith('view-more:')) return;
+            tvFocusKeyRef.current = key;
+            lastNativeHomeFocusKey = key;
+            tvRowFocusRef.current[rows[index].id] = key;
+            landOnFirstRef.current = false;
+            if (index !== tvRowIndexRef.current) {
+                setTvRowDir(index > tvRowIndexRef.current ? 'down' : 'up');
+                setTvRowIndex(index);
+            }
+            window.dispatchEvent(new CustomEvent(NATIVE_HOME_FOCUS_EVENT, { detail: { key, rowId: data.rowId } }));
+        });
+        // The fade colour follows the artwork on the web Home; the native backdrop takes the same colour.
+        const onSurface = (event: Event) => {
+            const rgb = String((event as CustomEvent).detail || '');
+            if (rgb) void nativeHomeSetSurface(rgb);
+        };
+        window.addEventListener(HOME_SURFACE_EVENT, onSurface);
+        const offLong = onNativeHomeEvent('longPress', (data) => {
+            if (!nativeShowingNowRef.current) return;
+            // Same menu the web poster opens on a long Select. The page asks for it at once; native keeps the
+            // held key until it is released, then hands the remote to the menu. The poster may still be
+            // mounting (the row just came into view), so look for it for a moment.
+            const key = String(data.key || '');
+            if (!key || key.startsWith('view-more:')) return;
+            const started = Date.now();
+            const tryOpen = () => {
+                const poster = Array.from(document.querySelectorAll<HTMLElement>('.player-home-stage [data-tv-poster-btn="1"]'))
+                    .find((el) => el.getAttribute('data-tv-key') === key);
+                if (poster) {
+                    const detail = { ratingKey: key, poster, handled: false };
+                    window.dispatchEvent(new CustomEvent('smp-tv-poster-menu', { detail }));
+                    return;
+                }
+                if (Date.now() - started < 1500) window.setTimeout(tryOpen, 50);
+            };
+            tryOpen();
+        });
+        const offBack = onNativeHomeEvent('back', () => {
+            if (!nativeShowingNowRef.current) return;
+            const handled = typeof window.__SMP_HANDLE_BACK__ === 'function' && window.__SMP_HANDLE_BACK__();
+            if (!handled) void nativeHomeExitApp();
+        });
+        // Native key presses never reach the page, so tell its idle timer (screensaver) someone is here.
+        const offActivity = onNativeHomeEvent('activity', () => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', keyCode: 0, cancelable: true }));
+        });
+        // The held Select ended and the page has the remote: let the menu that opened take its first item
+        // (it waits for a key-up, which native swallowed).
+        const offHoldEnd = onNativeHomeEvent('holdEnd', () => {
+            if (document.documentElement.dataset.nativeMenu === '1') return; // the native menu holds the keys
+            if (!nativeShowingNowRef.current) return;
+            void nativeHomeReleaseFocus().then(() => {
+                window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, cancelable: true }));
+            });
+        });
+        // Up on the first row: nothing sits above Home's rows, so the keys go straight back (focus is never lost).
+        const offUp = onNativeHomeEvent('edgeUp', () => {
+            if (!nativeShowingNowRef.current) return;
+            // Music playing in the background: Up from the top row lands on its widget.
+            const npCard = document.querySelector<HTMLElement>('[data-np-root="1"] [data-np="open"]');
+            if (npCard) {
+                void nativeHomeReleaseFocus().then(() => {
+                    try {
+                        npCard.focus({ preventScroll: true });
+                    } catch {
+                        npCard.focus();
+                    }
+                });
+                return;
+            }
+            void nativeHomeFocusRows();
+        });
+        const offEdge = onNativeHomeEvent('edgeLeft', () => {
+            if (!nativeShowingNowRef.current) return;
+            // Same as Left on the first poster of the web Home: open the sidebar.
+            openTvSideNav();
+        });
+        // Right from the sidebar lands on a (invisible) web poster: hand the keys back to the native rows.
+        const onFocusIn = (event: FocusEvent) => {
+            const target = event.target as HTMLElement | null;
+            if (!target?.closest?.('.player-home-stage-rail [data-tv-poster-btn="1"]')) return;
+            if (!nativeShowingNowRef.current) return;
+            if (document.querySelector(TV_OVERLAY_OPEN)) return;
+            try {
+                target.blur();
+            } catch {
+                /* ignore */
+            }
+            void nativeHomeFocusRows();
+        };
+        document.addEventListener('focusin', onFocusIn, true);
+        // Back from a title, or closing the sidebar, leaves the page with nothing focused: give the keys
+        // back to the native rows so a poster is always selected.
+        let reclaimTimer = 0;
+        let lateReclaimTimers: number[] = [];
+        const reclaimNow = () => {
+            // Leaving Home (a library, a title): the rows are on their way out, do not pull the keys back.
+            if (!nativeShownRef.current || !nativeShowingNowRef.current) return;
+            const root = document.documentElement;
+            if (root.getAttribute('data-tv-nav-open') === '1') return;
+            if (document.querySelector(TV_OVERLAY_OPEN)) return;
+            const focused = document.activeElement as HTMLElement | null;
+            const idle = !focused || focused === document.body || focused === root
+                || !!focused.closest?.('.player-home-stage-rail [data-tv-poster-btn="1"]')
+                // The sidebar just closed: its item may still hold focus for a moment.
+                || !!focused.closest?.('[data-tv-nav-root="1"]')
+                // Right from the sidebar can land on a plain, non-interactive wrapper (nothing to select there):
+                // that is as good as nothing focused, and left the Trailers row with no highlighted poster.
+                || !focused.matches?.('button, a, input, select, textarea, video, [tabindex], [role="button"], [contenteditable="true"]');
+            if (!idle) return;
+            void nativeHomeFocusRows();
+        };
+        const reclaim = () => {
+            window.clearTimeout(reclaimTimer);
+            reclaimTimer = window.setTimeout(() => {
+                reclaimNow();
+                reclaimTimer = window.setTimeout(reclaimNow, 350);
+                // A slow TV can take longer than that to finish closing the sidebar (and the rows to take the remote
+                // back): keep checking for a moment. reclaimNow only acts while nothing real holds focus.
+                lateReclaimTimers.forEach((id) => window.clearTimeout(id));
+                lateReclaimTimers = [800, 1500, 2600].map((ms) => window.setTimeout(reclaimNow, ms));
+            }, 70);
+        };
+        document.addEventListener('focusout', reclaim, true);
+        // Sidebar open: the rows must not keep Android focus (they would scroll behind it and the sidebar would not
+        // light up). Native lets go and the page takes the remote; the sidebar item is focused once that is done.
+        let blockedNow = false;
+        const syncBlocked = () => {
+            const open = document.documentElement.dataset.tvNavOpen === '1';
+            if (!nativeShowingNowRef.current || nativeHomeOwner() !== 'home') {
+                // Another screen owns the native view now; only let go of what Home left blocked / shifted.
+                if (blockedNow && !open) {
+                    blockedNow = false;
+                    void nativeHomeSetShift(0);
+                    void nativeHomeSetBlocked(false);
+                }
+                return;
+            }
+            // Only on a real open/close: the sidebar re-sets its flag while it opens, and acting on every
+            // write made the two fight over focus.
+            if (open === blockedNow) return;
+            blockedNow = open;
+            void nativeHomeSetShift(open && document.documentElement.getAttribute('data-tv-nav-icons') !== '1' ? 235 : 0);
+            void nativeHomeSetBlocked(open).then(() => {
+                if (open && !document.activeElement?.closest?.('[data-tv-nav-root="1"]')) openTvSideNav();
+            });
+        };
+        const blockObserver = new MutationObserver(syncBlocked);
+        blockObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tv-nav-open'] });
+        const navObserver = new MutationObserver(reclaim);
+        navObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tv-nav-open'] });
+        return () => {
+            document.removeEventListener('focusin', onFocusIn, true);
+            offOpen();
+            offFocus();
+            offBack();
+            offLong();
+            window.removeEventListener(HOME_SURFACE_EVENT, onSurface);
+            offEdge();
+            offUp();
+            offHoldEnd();
+            offActivity();
+            document.removeEventListener('focusout', reclaim, true);
+            lateReclaimTimers.forEach((id) => window.clearTimeout(id));
+            navObserver.disconnect();
+            blockObserver.disconnect();
+            void nativeHomeSetBlocked(false);
+            void nativeHomeSetShift(0);
+            window.clearTimeout(reclaimTimer);
+        };
+    }, [nativeHomeOn]);
+    useEffect(() => () => {
+        void nativeHomeHide('home').then((hidden) => {
+            if (hidden) setNativeHomeStageClear(false);
+        });
+    }, []);
     const tvRowSafeIndex = Math.min(tvRowIndex, Math.max(0, tvHomeRows.length - 1));
     const tvActiveRow = tvHomeRows[tvRowSafeIndex] || null;
+    // TV Home shares one open handler across its rows; a press lands on the active row, so when that
+    // is Continue Watching it gets the tap-to-resume behaviour too.
+    const tvActiveIsContinue = Boolean(tvActiveRow?.showRemoveFromContinueWatching);
+    const openTvItem = useCallback(
+        (item: PlayerItem) => (tvActiveIsContinue ? openContinueItem(item) : openItemOrTune(item)),
+        [tvActiveIsContinue, openContinueItem, openItemOrTune],
+    );
     useEffect(() => {
         if (!tvStage || !active) return undefined;
         // Neighbour backdrops and poster warming decode big images. Wait until the row
@@ -1996,11 +2889,15 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
     // Rows are on screen: let the remote land the focus ring on the first card if nothing
     // has it yet. Next frame, so the cards exist when it looks for them.
     const tvHasRows = tvHomeRows.length > 0;
+    // Home now fills in two passes (fast rows, then the full list), and the second pass can replace the
+    // card that held the ring. Re-announce whenever the set of rows changes; the remote ignores it while
+    // something already has focus.
+    const tvRowsSignature = tvHomeRows.map((row) => row.id).join('|');
     useEffect(() => {
         if (!tvStage || !active || !tvHasRows) return undefined;
         const raf = window.requestAnimationFrame(() => window.dispatchEvent(new Event(PLAYER_TV_HOME_READY_EVENT)));
         return () => window.cancelAnimationFrame(raf);
-    }, [active, tvHasRows, tvStage]);
+    }, [active, tvHasRows, tvStage, tvRowsSignature]);
 
     useEffect(() => {
         if (tvRowIndex >= tvHomeRows.length && tvHomeRows.length) setTvRowIndex(0);
@@ -2024,7 +2921,11 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 ? Math.min(rows.length - 1, current + 1)
                 : Math.max(0, current - 1);
             const prev = rows[current];
-            const focusKey = tvFocusKeyRef.current;
+            // The ref lags the remote (debounced); the focused poster is the truth.
+            const liveKey = String((document.activeElement as HTMLElement | null)?.closest?.('[data-tv-key]')?.getAttribute('data-tv-key') || '').trim();
+            const focusKey = liveKey && prev?.items.some((item) => String(item.ratingKey || '') === liveKey)
+                ? liveKey
+                : tvFocusKeyRef.current;
             if (prev && focusKey && !landOnFirstRef.current) {
                 tvRowFocusRef.current[prev.id] = focusKey;
             }
@@ -2040,13 +2941,18 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
 
     useLayoutEffect(() => {
         if (!tvStage || !active || !tvActiveRow) return undefined;
+        // Native Home owns poster focus; this would focus a hidden web poster and steal the keys.
+        if (nativeHomeShowing) return undefined;
         const rowId = tvActiveRow.id;
         const landOnFirst = landOnFirstRef.current;
         if (landOnFirst && tvRowIndexRef.current !== 0) return undefined;
         const rowHas = (key: string) => Boolean(key) && tvActiveRow.items.some((item) => String(item.ratingKey || '') === key);
         const remembered = landOnFirst ? '' : peekRememberedTvFocusKey();
-        const saved = (rowHas(remembered) ? remembered : '')
-            || (rowHas(tvRowFocusRef.current[rowId] || '') ? tvRowFocusRef.current[rowId] : '')
+        // This row's own last poster wins; the path-wide key is the poster from the row just left
+        // and the same title can sit in several rows.
+        const ownSaved = tvRowFocusRef.current[rowId] || '';
+        const saved = (rowHas(ownSaved) ? ownSaved : '')
+            || (rowHas(remembered) ? remembered : '')
             || (rowHas(tvFocusKeyRef.current) ? tvFocusKeyRef.current : '');
         let cancelled = false;
         let attempts = 0;
@@ -2101,7 +3007,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             cancelled = true;
             window.clearTimeout(timer);
         };
-    }, [active, noteTvFocusKey, tvActiveRow?.id, tvStage]);
+    }, [active, nativeHomeShowing, noteTvFocusKey, tvActiveRow?.id, tvStage]);
 
     // After a stop / mark, re-read Home from Plex once PMS has taken it in, so Continue
     // Watching shows the server's answer, not only the local patch below.
@@ -2172,7 +3078,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     recentByLibrary: prev.recentByLibrary.map((row) => ({ ...row, items: mapItems(row.items) })),
                     hubs: (prev.hubs || []).map((hub) => ({
                         ...hub,
-                        items: isContinueWatchingHub(hub) ? bumpContinue(hub.items) : mapItems(hub.items),
+                        items: isContinueWatchingHub(hub) ? bumpContinue((hub.items || []).filter((row) => !isMusicPlayerItem(row))) : mapItems(hub.items),
                     })),
                 };
                 if (playerHomeHasRows(next)) writePlayerHomeCache(next);
@@ -2292,7 +3198,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                                 : hub.items))}
                     density={homePosterDensity}
                     staggerIndex={hubIndex}
-                    onOpenItem={onOpenItem}
+                    onOpenItem={isCw ? openContinueItem : onOpenItem}
                     onPlay={onPlay}
                     onToggleWatched={toggleWatched}
                     showProgress={isCw}
@@ -2431,9 +3337,27 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
             const onNowNodes: React.ReactNode[] = [];
             const recentNodes: React.ReactNode[] = [];
             let insertedWatchlist = false;
+            // More than one server (or library) can each answer with a Continue Watching hub, often with the
+            // same items: show one row with every entry once.
+            const cwHubs = hubs.filter(isContinueWatchingHub);
+            const mergedCwHub: PlayerLibraryHub | null = cwHubs.length > 1
+                ? (() => {
+                    const seen = new Set<string>();
+                    const items = cwHubs.flatMap((hub) => hub.items || []).filter((row) => {
+                        const key = `${row.serverId || ''}:${row.ratingKey}`;
+                        if (seen.has(key)) return false;
+                        seen.add(key);
+                        return true;
+                    });
+                    return { ...cwHubs[0], items };
+                })()
+                : null;
+            let cwDone = false;
             hubs.forEach((hub, hubIndex) => {
                 if (isContinueWatchingHub(hub)) {
-                    continueNodes.push(hubRail(hub, hubIndex));
+                    if (cwDone) return;
+                    cwDone = true;
+                    continueNodes.push(hubRail(mergedCwHub || hub, hubIndex));
                     const watchlistNode = watchlistRail(hubIndex + 0.5);
                     if (watchlistNode) continueNodes.push(watchlistNode);
                     insertedWatchlist = true;
@@ -2470,7 +3394,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                                 items={layoutContinueWatching(home.continueWatching)}
                                 density={homePosterDensity}
                                 staggerIndex={rowIndex}
-                                onOpenItem={onOpenItem}
+                                onOpenItem={openContinueItem}
                                 onPlay={onPlay}
                                 onToggleWatched={toggleWatched}
                                 showProgress
@@ -2578,8 +3502,42 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
         const trimmed = query.trim();
         if (trimmed.length >= 2) setRecentSearches(rememberRecentSearch(trimmed));
         setSearchOpened(rememberSearchOpened(item));
+        // A song plays straight away (its own page has nothing more to show).
+        if (item.type === 'track' && onPlay) {
+            onPlay(item, { skipResume: true, offsetMs: 0 });
+            return;
+        }
+        // Android TV: the native navigator draws the title (the page keeps the search state and the recent-search memory above).
+        const ratingKey = String(item.ratingKey || '');
+        if (nativeHomeOn && /^\d+$/.test(ratingKey) && ['movie', 'show', 'season', 'episode'].includes(String(item.type || ''))) {
+            const group = searchGroups.find((candidate) => candidate.items.some((row) => String(row.ratingKey || '') === ratingKey));
+            const from = group ? `search-${group.id}~${ratingKey}` : '';
+            if (from) {
+                void nativeNavOpenFrom(ratingKey, from).then((shown) => { if (!shown) onOpenItem(item); });
+                return;
+            }
+        }
         onOpenItem(item);
     };
+    openFromSearchRef.current = openFromSearch;
+    // The native title page opened from a search result closed (its last Back): the remote goes back to that card.
+    useEffect(() => {
+        if (!nativeHomeOn) return undefined;
+        const offPage = onNativeHomeEvent('navPage', (data) => {
+            if (data.key === '1') document.documentElement.dataset.nativeNavPage = '1';
+            else delete document.documentElement.dataset.nativeNavPage;
+        });
+        const offBack = onNativeHomeEvent('navBack', (data) => {
+            const card = String(data.key || '');
+            if (!card.startsWith('search-')) return;
+            const focus = (tries: number) => {
+                void nativeDetailRailFocus(card).then((found) => { if (!found && tries > 1) window.setTimeout(() => focus(tries - 1), 150); });
+            };
+            redrawNativeDetailRails();
+            window.setTimeout(() => focus(8), 350);
+        });
+        return () => { offPage(); offBack(); };
+    }, [nativeHomeOn]);
 
     const searchResultsNode = query.trim().length >= 2 ? (
         <div
@@ -2590,7 +3548,52 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 <DiscoverSectionHeader title={t('common.searching')} />
             ) : null}
             {isTvShell ? searchGroups.map((group) => (
-                group.id === 'episode' ? (
+                group.id === 'person' ? (
+                    <React.Fragment key={group.id}>
+                    {nativeHomeOn ? (
+                        <NativeDetailRail
+                            railId="search-person"
+                            rowId="search:person"
+                            kind="cast"
+                            items={searchNativeItems[group.id] || []}
+                        />
+                    ) : null}
+                    <section
+                        data-tv-row="1"
+                        data-tv-row-id="search:person"
+                        className="player-search-people flex min-w-0 max-w-full flex-col gap-2"
+                    >
+                        <DiscoverSectionHeader title={group.title} />
+                        <div data-tv-rail="1" className="hide-scrollbar flex gap-6 overflow-x-auto px-3 pb-2 pt-1">
+                            {group.items.map((person) => (
+                                <TvButton
+                                    key={person.ratingKey}
+                                    type="button"
+                                    data-tv-item="1"
+                                    data-tv-cast="1"
+                                    data-tv-key={String(person.ratingKey)}
+                                    onClick={() => openFromSearch(person)}
+                                    className="group flex w-44 flex-shrink-0 flex-col items-center gap-3 text-center outline-none"
+                                >
+                                    <div
+                                        data-tv-cast-avatar="1"
+                                        className="relative flex h-40 w-40 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-white/5"
+                                    >
+                                        {person.thumb ? (
+                                            <img src={plexImageUrl(person.thumb, 240, 240, { quality: 60 })} alt="" className="h-full w-full object-cover" />
+                                        ) : (
+                                            <Users className="h-12 w-12 text-white/35" />
+                                        )}
+                                    </div>
+                                    <div className="w-full px-1">
+                                        <div className="player-cast-name text-sm font-bold leading-tight text-text line-clamp-2">{person.title}</div>
+                                    </div>
+                                </TvButton>
+                            ))}
+                        </div>
+                    </section>
+                    </React.Fragment>
+                ) : group.id === 'episode' ? (
                     <section
                         key={group.id}
                         data-tv-row="1"
@@ -2613,6 +3616,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                                     item={item}
                                     aspect={group.aspect}
                                     onOpenItem={openFromSearch}
+                                    captionNote={searchQualityNote(item) || undefined}
                                     onPlay={onPlay}
                                     onToggleWatched={toggleWatched}
                                     onPlayNext={onPlayNext}
@@ -2627,8 +3631,16 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                         </div>
                     </section>
                 ) : (
+                    <React.Fragment key={group.id}>
+                    {nativeHomeOn ? (
+                        <NativeDetailRail
+                            railId={`search-${group.id}`}
+                            rowId={`search:${group.id}`}
+                            kind="poster"
+                            items={searchNativeItems[group.id] || []}
+                        />
+                    ) : null}
                     <PlayerRail
-                        key={group.id}
                         title={group.title}
                         rowId={`search:${group.id}`}
                         items={group.items}
@@ -2645,6 +3657,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                         isAdmin={isAdmin}
                         playlistsEnabled={playlistsEnabled}
                     />
+                    </React.Fragment>
                 )
             )) : searchGroups.map((group) => (
                 <section
@@ -2662,6 +3675,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                                 item={item}
                                 aspect={group.aspect}
                                 onOpenItem={openFromSearch}
+                                captionNote={searchQualityNote(item) || undefined}
                                 onPlay={onPlay}
                                 onToggleWatched={toggleWatched}
                                 onPlayNext={onPlayNext}
@@ -2705,7 +3719,11 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                         (tvActiveRow && (tvRowFocusRef.current[tvActiveRow.id] || tvFocusKeyRef.current)) || ''
                     }
                     detailsArtworkTint={settings.detailsArtworkTint}
+                    // Only the person's own "Lighter billboard" drops the artwork colour. Fire TVs keep
+                    // it: the sample is a tiny copy of the image and the colour is applied with no
+                    // animation (data-lite-billboard / data-simple-motion), so it costs next to nothing.
                     liteBillboard={settings.liteBillboard}
+                    nativeBillboard={nativeHomeShowing}
                     onFocusKey={noteTvFocusKey}
                     stack={home && tvActiveRow ? (
                         <PlayerTvRowStack
@@ -2714,7 +3732,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                             rowDir={tvRowDir}
                             density={homePosterDensity}
                             restoreFocusById={tvRowFocusRef.current}
-                            onOpenItem={openItemOrTune}
+                            onOpenItem={openTvItem}
                             onPlay={onPlay}
                             onToggleWatched={toggleWatched}
                             {...railMenuProps}
@@ -2740,7 +3758,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 </div>
             ) : null}
 
-            {!searchActive && orderedLibraries.length && onOpenLibrary && !isTvShell ? (
+            {!searchActive && chipLibraries.length && onOpenLibrary && !isTvShell ? (
                 <section className="flex flex-col gap-2" aria-label={t('mediaPlayerPage.jumpToLibrary')}>
                     <div className="flex items-center justify-between gap-3">
                         <p className="min-w-0 text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
@@ -2749,10 +3767,10 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                         <DiscoverGridSizeSelect className="player-phone-hide shrink-0 max-md:hidden" value={gridSize} onChange={setGridSize} />
                     </div>
                     <div className="player-library-chips flex gap-2 overflow-x-auto hide-scrollbar pb-1">
-                        {orderedLibraries.map((library) => {
+                        {chipLibraries.map((library) => {
                             const Icon = libraryChipIcon(library.type);
                             return (
-                                <button
+                                <TvButton
                                     key={library.key}
                                     type="button"
                                     data-tv-item="1"
@@ -2761,7 +3779,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                                 >
                                     <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" />
                                     <span className="max-w-[10rem] truncate sm:max-w-[14rem]">{library.title}</span>
-                                </button>
+                                </TvButton>
                             );
                         })}
                     </div>
@@ -2770,9 +3788,11 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
 
             {isTvShell && searchActive ? (
                 <div data-tv-search="1">
+                    {nativeHomeOn ? <NativeSearchBridge /> : null}
                     <PlayerTvSearch
                         query={query}
                         onChange={setQuery}
+                        freshRef={queryFreshRef}
                     />
                     <div data-tv-search-body="1" className="player-tv-search-body">
                         {query.trim().length >= 2 ? searchResultsNode : query.trim() ? (
@@ -2783,6 +3803,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                                 onPick={(value) => {
                                     // Run it again; focus follows into the results when they land.
                                     focusSearchResultsRef.current = true;
+                                    queryFreshRef.current = true;
                                     setSearching(true);
                                     setQuery(value);
                                 }}
@@ -2817,7 +3838,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     </div>
                 </div>
             ) : searchActive ? (
-            <div className="relative">
+            <div className="relative" style={nativePhoneOn && active && !phoneNavOpen ? { visibility: 'hidden' } : undefined}>
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                     id={PLAYER_SEARCH_INPUT_ID}
@@ -2831,6 +3852,16 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     className={discoveryTheme.searchInput}
                 />
             </div>
+            ) : null}
+
+            {nativePhoneOn && searchActive && !isTvShell ? (
+                <NativePhoneSearchField
+                    inputId={PLAYER_SEARCH_INPUT_ID}
+                    query={query}
+                    placeholder={t('mediaPlayerPage.searchPlaceholder')}
+                    visible={active && !phoneNavOpen}
+                    onChange={setQuery}
+                />
             ) : null}
 
             {isTvShell && searchActive ? null : searchResultsNode}
@@ -2847,7 +3878,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     aria-live="polite"
                 >
                     <p className="text-sm text-white/80">{t('mediaPlayerPage.longPressHint')}</p>
-                    <button
+                    <TvButton
                         type="button"
                         data-tv-item="1"
                         data-tv-action="1"
@@ -2858,7 +3889,7 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                         className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-white outline-none"
                     >
                         {t('mediaPlayerPage.longPressHintDismiss')}
-                    </button>
+                    </TvButton>
                 </div>
             ) : null}
 
@@ -2881,9 +3912,29 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                 )
             ) : null}
 
+            {phoneMenu ? (
+                <PlayerItemMenu
+                    key={phoneMenu.seq}
+                    ref={phoneMenuRef}
+                    hideTrigger
+                    item={phoneMenu.item}
+                    isAdmin={isAdmin}
+                    playlistsEnabled={playlistsEnabled}
+                    onOpenItem={openItemOrTune}
+                    showRemoveFromContinueWatching={phoneMenu.remove}
+                    onPlay={onPlay}
+                    onPlayNext={onPlayNext}
+                    onWatchedChange={(row, watched) => patchWatched(row.ratingKey, watched)}
+                    onRemovedFromContinueWatching={removeFromContinueWatching}
+                    onDeleted={removeItemEverywhere}
+                    onToast={onToast}
+                />
+            ) : null}
             {isTvShell && home ? (
                 <PlayerTvScreensaver
-                    enabled={Boolean(active && !query.trim())}
+                    // Any page, not just Home: it starts after the set idle time wherever you are (it is drawn natively
+                    // over everything). Held off only while a search is being typed on Home.
+                    enabled={Boolean(!active || !query.trim())}
                     continueWatchingItems={
                         tvHomeRows.find((row) => /continue|ondeck/i.test(row.id))?.items
                         || home.continueWatching
@@ -2900,6 +3951,18 @@ export const MediaPlayerHome = React.memo(function MediaPlayerHome({
                     delayMs={settings.screensaverDelayMin * 60_000}
                     slideMs={settings.screensaverSlideSec * 1000}
                     look={settings.screensaverStyle}
+                    info={settings.screensaverInfo}
+                    clockPos={settings.screensaverClockPos}
+                    clockSize={settings.screensaverClockSize}
+                    weather={settings.screensaverWeather}
+                    weatherUnit={settings.screensaverWeatherUnit}
+                    weatherCity={settings.screensaverWeatherCity}
+                    weatherPos={settings.screensaverWeatherPos}
+                    dim={settings.screensaverDim}
+                    transition={settings.screensaverTransition}
+                    showSource={settings.screensaverShowSource}
+                    showFacts={settings.screensaverShowFacts}
+                    onOpenItem={openItemOrTune}
                 />
             ) : null}
         </div>

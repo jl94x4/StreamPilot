@@ -1,9 +1,13 @@
 package com.servermanagerportal.mediaplayer;
 
+import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
 import android.app.UiModeManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -37,6 +41,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Icon;
 import android.graphics.drawable.StateListDrawable;
 import android.content.res.ColorStateList;
 import androidx.core.graphics.drawable.RoundedBitmapDrawable;
@@ -78,8 +83,14 @@ import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.exoplayer.Renderer;
+import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer;
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary;
+import androidx.media3.exoplayer.audio.AudioCapabilities;
+import androidx.media3.exoplayer.audio.AudioRendererEventListener;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.ForwardingAudioSink;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.text.TextOutput;
 import androidx.media3.exoplayer.text.TextRenderer;
@@ -149,6 +160,12 @@ public class PlayerActivity extends AppCompatActivity {
     public static final String EXTRA_WATCHED_HANDLED = "watchedHandled";
     public static final String EXTRA_PREVIOUS_RATING_KEY = "previousRatingKey";
     public static final String EXTRA_OPEN_PERSON = "openPerson";
+    /** Set by PlayerLauncher: no page is listening for the close result, so this activity starts the next / previous title itself. */
+    public static final String EXTRA_NATIVE_LAUNCH = "nativeLaunch";
+    /** JSON array of rating keys: the queue a native launch was started with (next / previous come from it, not from the title's neighbours). */
+    public static final String EXTRA_QUEUE = "nativeQueue";
+    /** Native Live TV launch: the tuned channel as JSON, so channel changes and the stop on close stay in Kotlin. */
+    public static final String EXTRA_LIVE_ITEM = "nativeLiveItem";
 
     private ExoPlayer player;
     private DefaultHttpDataSource.Factory httpFactory;
@@ -168,10 +185,28 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView titleView;
     private ImageView logoView;
     private ImageView artView;
+    /** Music: the album in a CD jewel case that opens, with the disc spinning while it plays. */
+    private CdCaseView cdView;
+    /** Music, gapless: the next song lined up in the player (url, its session) and the song it was asked for. */
+    private String gaplessUrl;
+    private String gaplessSessionJson;
+    private String gaplessHeadersJson;
+    private String gaplessAskedFor = "";
+    /** Music: synced lyrics under the CD (Plex's LRC lyrics, when the track has them). */
+    private LyricsView lyricsView;
+    private String lyricsKey = "";
     private TextView upNextLabel;
     private ImageButton playPauseBtn;
     private ImageButton prevEpisodeBtn;
     private ImageButton nextEpisodeBtn;
+    /** Music: love the playing song (Plex's five-star / loved rating), beside Next. */
+    private ImageButton loveBtn;
+    private boolean musicLoved;
+    /** Music: "Track 4 · Disc 2" from the page, and the file's format worked out here ("FLAC 24-bit / 96 kHz"). */
+    private String musicTrackLine = "";
+    private String musicFormatLine = "";
+    /** Music: the file's format as a pill, centred under the seek bar. */
+    private TextView musicFormatChip;
     private Button skipIntroBtn;
     private TextView upNextKicker;
     private TextView upNextCountdown;
@@ -184,10 +219,14 @@ public class PlayerActivity extends AppCompatActivity {
     private Button upNextPlayBtn;
     private Button upNextCreditsBtn;
     private boolean watchCreditsChosen;
+    // "Keep watching" on the More like this card: stay on the credits (or a wrongly detected ending) with the card gone.
+    private boolean relatedDismissed;
+    private Button upNextKeepBtn;
     private TextView statsView;
     private TextView modeChipView;
     private TextView resolutionChipView;
     private TextView subtitleChipView;
+    private TextView audioFxChipView;
     private TextView videoCodecChipView;
     private TextView audioCodecChipView;
     private TextView bufferLabelView;
@@ -210,15 +249,34 @@ public class PlayerActivity extends AppCompatActivity {
     private Button delayBtn;
     private Button repeatBtn;
     private ImageView seekPreview;
+    /** Neighbour frames either side of the scrub preview: two before, two after. */
+    private final ImageView[] seekStrip = new ImageView[4];
+    private final android.util.LruCache<Long, Bitmap> stripFrames = new android.util.LruCache<>(48);
     private View menuScrim;
     private TextView menuTitle;
     private ScrollView menuScroll;
     private LinearLayout menuList;
     private TextView metaView;
+    /** Title block parts (episode / movie): code tag, episode name, muted details. Empty = plain meta. */
+    private View topFade;
+    private View epRow;
+    private TextView epCodeView;
+    private TextView epNameView;
+    private TextView detailsView;
+    private String partsCode = "";
+    private String partsName = "";
+    private String partsDetails = "";
+    private boolean hasMetaParts;
     private TextView remainingView;
     private TextView endsAtView;
     private TextView seekFlashView;
     private ImageButton settingsBtn;
+    private ImageButton chaptersQuickBtn;
+    /** Subtitles straight from the play bar (one press instead of Settings, then Subtitles). */
+    private ImageButton subsQuickBtn;
+    private TextView chapterLabel;
+    private TextView seekChapterView;
+    private ChapterTicksView chapterTicks;
     private String metaText = "";
     private final PlayerMenuNav menuNav = new PlayerMenuNav();
     private final PlayerKeyHandler keyHandler = new PlayerKeyHandler(new PlayerKeyHandler.Host() {
@@ -388,6 +446,15 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         @Override
+        public boolean seekKeysFree() {
+            // Controls up but the remote is on no control (they came up from a seek): Left /
+            // Right keep seeking instead of moving onto Play.
+            if (!chromeVisible || isOptionDialogShowing() || isUpNextVisible()) return false;
+            View focus = getCurrentFocus();
+            return focus == null || !focus.isShown() || focus.getId() == R.id.player_root;
+        }
+
+        @Override
         public boolean ensureControlFocus() {
             if (!chromeVisible || isOptionDialogShowing() || isUpNextVisible() || playPauseBtn == null) return false;
             View focus = getCurrentFocus();
@@ -455,20 +522,46 @@ public class PlayerActivity extends AppCompatActivity {
     private long seekForwardMs = 10_000L;
     private long controlsTimeoutMs = 5_000L;
     private boolean showClock = true;
+    /** Settings > Chapters: the chapter button, name, bar ticks and scrub name. Off hides them all. */
+    private boolean showChapters = true;
 
     private long seekStepMs(int direction) {
         return direction < 0 ? seekBackMs : seekForwardMs;
     }
 
     private int seekHoldDirection;
+    /** Where this run of seek presses started; the flash shows the total moved from here. */
+    private long seekGestureOriginMs = -1;
+    private long seekHoldStartedAtMs;
+    /** Taps add up: the seek is applied once, a moment after the last press is released. */
+    private static final long SEEK_COMMIT_DELAY_MS = 500L;
+    private final Runnable seekCommitRunnable = new Runnable() {
+        @Override
+        public void run() {
+            seekGestureOriginMs = -1;
+            if (seekHoldDirection != 0 || scrubTargetMs < 0 || player == null || finishing) return;
+            seekToContent(scrubTargetMs, true);
+        }
+    };
+
+    /** Holding: the step grows the longer the key is held (x1, x2, x4, x8, x16). */
+    private int seekHoldMultiplier() {
+        long held = android.os.SystemClock.elapsedRealtime() - seekHoldStartedAtMs;
+        if (held < 1500) return 1;
+        if (held < 3000) return 2;
+        if (held < 5000) return 4;
+        if (held < 8000) return 8;
+        return 16;
+    }
+
     private final Runnable seekHoldRunnable = new Runnable() {
         @Override
         public void run() {
             if (seekHoldDirection == 0) return;
             // Move the clock only. One seek is applied when the key is released.
-            previewSeekBy(seekHoldDirection * seekStepMs(seekHoldDirection));
+            previewSeekBy(seekHoldDirection * seekStepMs(seekHoldDirection) * seekHoldMultiplier());
             flashSeek(seekHoldDirection);
-            mainHandler.postDelayed(this, 350);
+            mainHandler.postDelayed(this, 250);
         }
     };
     private final Runnable hideSeekFlashRunnable = new Runnable() {
@@ -491,6 +584,8 @@ public class PlayerActivity extends AppCompatActivity {
 
     private boolean playbackEnded;
     private boolean playbackError;
+    /** PMS ended this session; no more timeline pings, or it would start a fresh one. */
+    private volatile boolean serverTerminated;
     private int streamFallbackStage;
     /** Bumped when a new stream starts so a pending failure exit does not close a recovered player. */
     private int errorGeneration;
@@ -576,6 +671,16 @@ public class PlayerActivity extends AppCompatActivity {
     private long lastSeekAtMs;
     /** One HTTP failure after a seek can reload the stream. A second one is shown. */
     private boolean seekRecoveryUsed;
+    /** Audio output died mid-playback (AudioTrack write failed, e.g. older Shield firmware). Rebuilt in place, a few times. */
+    private int audioSinkRecoveries;
+    /** Bitstream is on but the platform did not list TrueHD, so it was offered to the sink anyway. */
+    private boolean forcedBitstream;
+    /** That attempt failed once: TrueHD / DTS go back to being decoded by FFmpeg. */
+    private boolean bitstreamForceFailed;
+    /** Resume offset handed to a Direct Play file (checked once it is READY). */
+    private long directStartMs;
+    /** Already asked for an HLS stream because the Direct Play file cannot seek. */
+    private boolean unseekableRemuxTried;
     /** The previous playlist 404s while a replacement stream is opening. Ignore that. */
     private boolean streamSwapInFlight;
     private float playbackSpeed = 1f;
@@ -640,6 +745,17 @@ public class PlayerActivity extends AppCompatActivity {
     private String openPersonJson;
     /** Settings → Who's on screen: name the faces in the paused frame. */
     private boolean whoIsOnScreen;
+    /** Settings > Who's on screen = Button on pause: scan only when the button is pressed. */
+    private boolean whoIsOnScreenManual;
+    private Button facesBtn;
+    /** Settings > Player info chips: the Direct Play / resolution / codec chips and the buffered time. */
+    private boolean showInfoChips = true;
+
+    private void applyInfoChipsVisibility() {
+        View badges = findViewById(R.id.player_osd_badges);
+        if (badges != null) badges.setVisibility(showInfoChips ? View.VISIBLE : View.GONE);
+        if (!showInfoChips && bufferLabelView != null) bufferLabelView.setVisibility(View.GONE);
+    }
     /** The player was built untunneled for the faces (false on TV for 4K: they can't run there). */
     private boolean facesUntunneled;
     @Nullable
@@ -699,6 +815,12 @@ public class PlayerActivity extends AppCompatActivity {
     private String subtitleText = "";
     private String logoUrl = "";
     private String artUrl = "";
+    /** Music: the artist picture for the CD print. */
+    private String discUrl = "";
+    private String loadedDiscUrl = "";
+    /** Music: the album (for its other artwork on the open sleeve). */
+    private String albumKey = "";
+    private String loadedBookletAlbum = "";
     private boolean musicMode;
     private boolean minimized;
     private String pendingLogoUrl = "";
@@ -729,6 +851,7 @@ public class PlayerActivity extends AppCompatActivity {
     private final List<OptionItem> versions = new ArrayList<>();
     private final List<OptionItem> chapters = new ArrayList<>();
     private String previewThumbTemplate = "";
+    private int previewMisses = 0;
     private float videoFrameRate;
     private boolean nightMode;
     private boolean matchFrameRate = true;
@@ -742,9 +865,7 @@ public class PlayerActivity extends AppCompatActivity {
         try {
             long pos = Math.max(0, player.getCurrentPosition());
             player.seekTo(pos);
-        } catch (Throwable ignored) {
-            /* ignore */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:819" + " " + ignored.getClass().getSimpleName()); }
     };
     /** ElapsedRealtime when mid-playback buffering began; 0 = not buffering. */
     private long bufferingStartedAtMs;
@@ -752,7 +873,7 @@ public class PlayerActivity extends AppCompatActivity {
     private String subtitleColor = "#ffffff";
     private String subtitleBackground = "none";
     private String subtitlePosition = "bottom";
-    private int previewGeneration;
+    private volatile int previewGeneration;
     private final DelayAudioProcessor delayAudioProcessor = new DelayAudioProcessor();
     private float videoZoom = 1f;
     private boolean videoFill;
@@ -797,9 +918,7 @@ public class PlayerActivity extends AppCompatActivity {
         player.setPlayWhenReady(true);
         try {
             player.play();
-        } catch (Throwable ignored) {
-            /* ignore */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:874" + " " + ignored.getClass().getSimpleName()); }
     };
     /** Position when the resume kick was armed — only remux if it stays frozen. */
     private long resumeKickArmPosMs = -1;
@@ -817,9 +936,7 @@ public class PlayerActivity extends AppCompatActivity {
             player.setPlayWhenReady(true);
             try {
                 player.play();
-            } catch (Throwable ignored) {
-                /* ignore */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:894" + " " + ignored.getClass().getSimpleName()); }
             if (!playThenSeekArmed && (resumeFrameSeen || player.getPlaybackState() == Player.STATE_READY)) {
                 armPlayThenSeek();
             }
@@ -829,9 +946,7 @@ public class PlayerActivity extends AppCompatActivity {
         player.setPlayWhenReady(true);
         try {
             player.play();
-        } catch (Throwable ignored) {
-            /* ignore */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:906" + " " + ignored.getClass().getSimpleName()); }
         resumeKickArmPosMs = -1;
     };
     private final Runnable directSeekRunnable = () -> {
@@ -957,7 +1072,8 @@ public class PlayerActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         overridePendingTransition(0, 0);
         PlayerBridge.get().attachActivity(this);
-        try {
+        PlaybackCover.hideSoon();
+        timelineReporter.terminationListener = (code, text) -> mainHandler.post(() -> onServerTerminated(text));        try {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
             WindowInsetsControllerCompat insets = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
@@ -969,6 +1085,7 @@ public class PlayerActivity extends AppCompatActivity {
             bindViews();
 
             Intent intent = getIntent();
+            nativeLiveItem = intent.getStringExtra(EXTRA_LIVE_ITEM);
             currentUrl = intent.getStringExtra(EXTRA_URL);
             String title = intent.getStringExtra(EXTRA_TITLE);
             titleText = title == null ? "" : title.trim();
@@ -1022,14 +1139,20 @@ public class PlayerActivity extends AppCompatActivity {
             // LAN hitch stalled playback for 2–3 seconds. Keep a real buffer on the
             // network path; local files stay small. minBuffer must stay >= the
             // playback / rebuffer start thresholds or LoadControl throws.
+            // A flat 48MB held under 4s of a 100 Mbps 4K remux, so every Wi-Fi dip
+            // rebuffered. Size the byte cap from the stream bitrate and the heap the
+            // device actually grants (largeHeap), and wait a little longer before
+            // (re)starting very heavy files so the buffer has something to absorb peaks.
+            int targetBytes = localPlayback ? 4 * 1024 * 1024 : networkBufferBytes(streamBitrate);
+            boolean heavyStream = !localPlayback && streamKbps(streamBitrate) >= 60_000;
             DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
                     localPlayback ? 2_500 : 15_000,
                     localPlayback ? 10_000 : 50_000,
-                    localPlayback ? 500 : 2_500,
-                    localPlayback ? 1_000 : 5_000
+                    localPlayback ? 500 : (heavyStream ? 4_000 : 2_500),
+                    localPlayback ? 1_000 : (heavyStream ? 8_000 : 5_000)
                 )
-                .setTargetBufferBytes(localPlayback ? 4 * 1024 * 1024 : 48 * 1024 * 1024)
+                .setTargetBufferBytes(targetBytes)
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build();
 
@@ -1042,11 +1165,109 @@ public class PlayerActivity extends AppCompatActivity {
                     boolean enableFloatOutput,
                     boolean enableAudioTrackPlaybackParams
                 ) {
-                    return new DefaultAudioSink.Builder(context)
+                    // Bitstream on: some TVs / receivers (and Android's channel-mask list for them) leave
+                    // TrueHD out of what they report even though they play it, which sent TrueHD + Atmos
+                    // through FFmpeg as PCM. Plex and Kodi try the bitstream anyway: so do we, once.
+                    AudioCapabilities forced = null;
+                    forcedBitstream = false;
+                    if (audioPassthrough && !bitstreamForceFailed) {
+                        try {
+                            AudioAttributes probe = new AudioAttributes.Builder()
+                                .setUsage(C.USAGE_MEDIA)
+                                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                                .build();
+                            AudioCapabilities detected = AudioCapabilities.getCapabilities(
+                                context, probe, null, Collections.<Integer>emptyList());
+                            Log.i(TAG, "Audio output capabilities: " + detected);
+                            // Also when TrueHD is listed: the platform often lists it only for channel layouts
+                            // that miss a 7.1 / Atmos stream, which fell back to PCM just the same.
+                            {
+                                int[] known = {
+                                    C.ENCODING_PCM_16BIT, C.ENCODING_AC3, C.ENCODING_E_AC3, C.ENCODING_E_AC3_JOC,
+                                    C.ENCODING_DTS, C.ENCODING_DTS_HD, C.ENCODING_AC4,
+                                };
+                                ArrayList<Integer> have = new ArrayList<>();
+                                for (int enc : known) if (detected.supportsEncoding(enc)) have.add(enc);
+                                have.add(C.ENCODING_DOLBY_TRUEHD);
+                                int[] list = new int[have.size()];
+                                for (int i = 0; i < list.length; i++) list[i] = have.get(i);
+                                forced = new AudioCapabilities(list, Math.max(8, detected.getMaxChannelCount()));
+                                forcedBitstream = true;
+                                Log.i(TAG, "Offering TrueHD to the output with any channel layout (bitstream is on)");
+                            }
+                        } catch (Throwable error) {
+                            Log.w(TAG, "Audio capability check failed", error);
+                        }
+                    }
+                    DefaultAudioSink.Builder sinkBuilder = forced != null
+                        ? new DefaultAudioSink.Builder().setAudioCapabilities(forced)
+                        : new DefaultAudioSink.Builder(context);
+                    AudioSink sink = sinkBuilder
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                         .setAudioProcessors(new AudioProcessor[] { delayAudioProcessor })
                         .build();
+                    if (audioPassthrough && !forcedBitstream) return sink;
+                    // Bitstream off: never hand TrueHD / DTS to HDMI (that hard-crashed boxes whose
+                    // TV claimed support it did not have). FFmpeg decodes them to PCM instead.
+                    return new ForwardingAudioSink(sink) {
+                        @Override
+                        public boolean supportsFormat(Format format) {
+                            return !blocksBitstream(format) && super.supportsFormat(format);
+                        }
+
+                        @Override
+                        public int getFormatSupport(Format format) {
+                            return blocksBitstream(format)
+                                ? AudioSink.SINK_FORMAT_UNSUPPORTED
+                                : super.getFormatSupport(format);
+                        }
+                    };
+                }
+
+                @Override
+                protected void buildAudioRenderers(
+                    Context context,
+                    int extensionRendererMode,
+                    MediaCodecSelector mediaCodecSelector,
+                    boolean enableDecoderFallback,
+                    AudioSink audioSink,
+                    Handler eventHandler,
+                    AudioRendererEventListener eventListener,
+                    ArrayList<Renderer> out
+                ) {
+                    // Bitstream off: hide any platform TrueHD / DTS decoder too (the same crash), so
+                    // those tracks always go to FFmpeg below.
+                    // AAC / HE-AAC: many TV and Fire TV decoders downmix 5.1 AAC to stereo. Decode it with
+                    // FFmpeg instead (as Kodi does) so the channels stay.
+                    boolean aacViaFfmpeg = false;
+                    try {
+                        aacViaFfmpeg = FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_AAC)
+                            && !PlaybackUrls.isTranscodeUrl(currentUrl);
+                    } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:1205" + " " + ignored.getClass().getSimpleName()); }
+                    final boolean hideAac = aacViaFfmpeg;
+                    MediaCodecSelector selector = (mimeType, requiresSecureDecoder, requiresTunnelingDecoder) ->
+                        ((!audioPassthrough && isBitstreamOnlyMime(mimeType)) || (hideAac && MimeTypes.AUDIO_AAC.equals(mimeType)))
+                            ? java.util.Collections.emptyList()
+                            : mediaCodecSelector.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder);
+                    super.buildAudioRenderers(context, extensionRendererMode, selector,
+                        enableDecoderFallback, audioSink, eventHandler, eventListener, out);
+                    // After the platform renderer: TrueHD / DTS still go out as bitstream when the
+                    // TV or receiver takes them; otherwise FFmpeg decodes them here (as Kodi does)
+                    // instead of the file needing a server transcode. Video is untouched.
+                    try {
+                        if (FfmpegLibrary.isAvailable()) {
+                            out.add(new FfmpegAudioRenderer(eventHandler, eventListener, audioSink));
+                            Log.i(TAG, "FFmpeg audio decoder " + FfmpegLibrary.getVersion()
+                                + " (truehd=" + FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_TRUEHD)
+                                + ", dts=" + FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_DTS)
+                                + ", dts-hd=" + FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_DTS_HD) + ")");
+                        } else {
+                            Log.w(TAG, "FFmpeg audio decoder not available");
+                        }
+                    } catch (Throwable error) {
+                        Log.w(TAG, "FFmpeg audio decoder failed to load", error);
+                    }
                 }
 
                 @Override
@@ -1077,7 +1298,10 @@ public class PlayerActivity extends AppCompatActivity {
             // Playback always wins; on those files the faces simply don't run.
             boolean bigVideo = streamHeight > 1100 || "4k".equalsIgnoreCase(streamResolution);
             facesUntunneled = whoIsOnScreen && !bigVideo;
-            if (isTelevision() && !facesUntunneled) {
+            // Bitstream output plays untunneled too (like Kodi): a tunneled track hands audio to the
+            // TV's own sync path, which on a Shield can lock the remote's volume. 4K still tunnels.
+            boolean passthroughUntunneled = audioPassthrough && !bigVideo;
+            if (isTelevision() && !facesUntunneled && !passthroughUntunneled) {
                 trackSelector.setParameters(
                     trackSelector.buildUponParameters().setTunnelingEnabled(true)
                 );
@@ -1087,13 +1311,16 @@ public class PlayerActivity extends AppCompatActivity {
             // short prompts. Becoming noisy: pause when headphones or BT audio drop.
             player = new ExoPlayer.Builder(this, renderersFactory)
                 .setTrackSelector(trackSelector)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory))
+                // MkvSeekIndexDataSource: MKVs whose index sits behind a second SeekHead stay seekable.
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(
+                    new MkvSeekIndexDataSource.Factory(dataSourceFactory), extractorsFactory))
                 .setLoadControl(loadControl)
                 .setAudioAttributes(audioAttributes, true)
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(localPlayback ? C.WAKE_MODE_LOCAL : C.WAKE_MODE_NETWORK)
                 .build();
             player.setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT);
+            owpPlayerReady();
             // Snap to the nearest keyframe so a seek does not download a long gap.
             player.setSeekParameters(SeekParameters.CLOSEST_SYNC);
             applySpeed(playbackSpeed);
@@ -1149,9 +1376,7 @@ public class PlayerActivity extends AppCompatActivity {
                 player.prepare();
                 try {
                     player.play();
-                } catch (Throwable ignored) {
-                    /* prepare already has playWhenReady set */
-                }
+                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:1336" + " " + ignored.getClass().getSimpleName()); }
                 applyAudioTrackPreference();
                 applyTextTrackPreference();
                 if (avChanged) notifyTracksOnlyChange();
@@ -1202,6 +1427,7 @@ public class PlayerActivity extends AppCompatActivity {
         modeChipView = findViewById(R.id.player_mode_chip);
         resolutionChipView = findViewById(R.id.player_resolution_chip);
         subtitleChipView = findViewById(R.id.player_subtitle_chip);
+        audioFxChipView = findViewById(R.id.player_audiofx_chip);
         videoCodecChipView = findViewById(R.id.player_video_codec_chip);
         audioCodecChipView = findViewById(R.id.player_audio_codec_chip);
         bufferLabelView = findViewById(R.id.player_buffer_label);
@@ -1210,6 +1436,42 @@ public class PlayerActivity extends AppCompatActivity {
         updateWallClock();
         logoView = findViewById(R.id.player_logo);
         artView = findViewById(R.id.player_art);
+        TextView modeChipTemplate = findViewById(R.id.player_mode_chip);
+        if (modeChipTemplate != null && modeChipTemplate.getParent() instanceof ViewGroup) {
+            ViewGroup badgesRow = (ViewGroup) modeChipTemplate.getParent();
+            musicFormatChip = new TextView(this);
+            musicFormatChip.setBackground(modeChipTemplate.getBackground() != null
+                ? modeChipTemplate.getBackground().getConstantState().newDrawable().mutate() : null);
+            musicFormatChip.setTypeface(modeChipTemplate.getTypeface());
+            musicFormatChip.setLetterSpacing(0.04f);
+            musicFormatChip.setPadding(modeChipTemplate.getPaddingLeft(), modeChipTemplate.getPaddingTop(),
+                modeChipTemplate.getPaddingRight(), modeChipTemplate.getPaddingBottom());
+            musicFormatChip.setTextColor(modeChipTemplate.getTextColors());
+            musicFormatChip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, modeChipTemplate.getTextSize() * 1.15f);
+            musicFormatChip.setAllCaps(false);
+            musicFormatChip.setVisibility(View.GONE);
+            badgesRow.addView(musicFormatChip, 0, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        if (artView != null && artView.getParent() instanceof android.widget.FrameLayout) {
+            cdView = new CdCaseView(this);
+            cdView.setVisibility(View.GONE);
+            android.widget.FrameLayout.LayoutParams cdLp = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.round(380 * getResources().getDisplayMetrics().density),
+                android.view.Gravity.CENTER);
+            android.widget.FrameLayout artParent = (android.widget.FrameLayout) artView.getParent();
+            artParent.addView(cdView, artParent.indexOfChild(artView) + 1, cdLp);
+            lyricsView = new LyricsView(this);
+            lyricsView.setVisibility(View.GONE);
+            lyricsView.setPosition(this::contentPositionMs);
+            android.widget.FrameLayout.LayoutParams lyLp = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.round(140 * getResources().getDisplayMetrics().density),
+                android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+            lyLp.bottomMargin = Math.round(84 * getResources().getDisplayMetrics().density);
+            artParent.addView(lyricsView, artParent.indexOfChild(cdView) + 1, lyLp);
+        }
         seekBar = findViewById(R.id.player_seek);
         if (seekBar != null) {
             seekBar.setBackground(null);
@@ -1236,13 +1498,50 @@ public class PlayerActivity extends AppCompatActivity {
         timeView = findViewById(R.id.player_time);
         remainingView = findViewById(R.id.player_remaining);
         endsAtView = findViewById(R.id.player_ends_at);
+        placeBadgesForWidth();
         speedLabel = findViewById(R.id.player_speed_label);
         metaView = findViewById(R.id.player_meta);
+        topFade = findViewById(R.id.player_top_fade);
+        epRow = findViewById(R.id.player_ep_row);
+        epCodeView = findViewById(R.id.player_ep_code);
+        epNameView = findViewById(R.id.player_ep_name);
+        detailsView = findViewById(R.id.player_details);
+        styleTitleBlock();
         seekFlashView = findViewById(R.id.player_seek_flash);
         playPauseBtn = findViewById(R.id.player_play_pause);
         prevEpisodeBtn = findViewById(R.id.player_prev_episode);
         nextEpisodeBtn = findViewById(R.id.player_next_episode);
+        if (nextEpisodeBtn != null && nextEpisodeBtn.getParent() instanceof ViewGroup) {
+            ViewGroup row = (ViewGroup) nextEpisodeBtn.getParent();
+            loveBtn = new ImageButton(this);
+            loveBtn.setId(View.generateViewId());
+            loveBtn.setBackground(nextEpisodeBtn.getBackground() != null
+                ? nextEpisodeBtn.getBackground().getConstantState().newDrawable().mutate() : null);
+            loveBtn.setStateListAnimator(nextEpisodeBtn.getStateListAnimator() != null
+                ? android.animation.AnimatorInflater.loadStateListAnimator(this, R.animator.player_focus_scale) : null);
+            loveBtn.setImageTintList(nextEpisodeBtn.getImageTintList());
+            loveBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            loveBtn.setPadding(nextEpisodeBtn.getPaddingLeft(), nextEpisodeBtn.getPaddingTop(),
+                nextEpisodeBtn.getPaddingRight(), nextEpisodeBtn.getPaddingBottom());
+            loveBtn.setFocusable(true);
+            loveBtn.setDefaultFocusHighlightEnabled(false);
+            loveBtn.setContentDescription("Love");
+            loveBtn.setImageResource(R.drawable.ic_player_heart);
+            loveBtn.setVisibility(View.GONE);
+            loveBtn.setNextFocusUpId(R.id.player_seek);
+            loveBtn.setOnClickListener(v -> toggleLove());
+            ViewGroup.LayoutParams src = nextEpisodeBtn.getLayoutParams();
+            ViewGroup.MarginLayoutParams lp = src instanceof ViewGroup.MarginLayoutParams
+                ? new android.widget.LinearLayout.LayoutParams((ViewGroup.MarginLayoutParams) src)
+                : new android.widget.LinearLayout.LayoutParams(src.width, src.height);
+            row.addView(loveBtn, row.indexOfChild(nextEpisodeBtn) + 1, lp);
+        }
         settingsBtn = findViewById(R.id.player_settings);
+        chaptersQuickBtn = findViewById(R.id.player_chapters_quick);
+        subsQuickBtn = findViewById(R.id.player_subs_quick);
+        chapterLabel = findViewById(R.id.player_chapter_label);
+        seekChapterView = findViewById(R.id.player_seek_chapter);
+        chapterTicks = findViewById(R.id.player_chapter_ticks);
         skipRow = findViewById(R.id.player_skip_row);
         skipIntroBtn = findViewById(R.id.player_skip_intro);
         skipCreditsBtn = findViewById(R.id.player_skip_credits);
@@ -1259,6 +1558,11 @@ public class PlayerActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                // Showing a playback error: Back leaves at once instead of waiting out the error timer.
+                if (playbackError && !finishing) {
+                    finishWithResult(false, false);
+                    return;
+                }
                 keyHandler.onBack();
             }
         });
@@ -1293,24 +1597,34 @@ public class PlayerActivity extends AppCompatActivity {
         upNextCountdown = findViewById(R.id.player_up_next_countdown);
         upNextPlayBtn = findViewById(R.id.player_up_next_play);
         upNextCreditsBtn = findViewById(R.id.player_up_next_credits);
+        upNextKeepBtn = findViewById(R.id.player_up_next_keep);
         zoomBtn = findViewById(R.id.player_zoom);
         delayBtn = findViewById(R.id.player_delay);
         repeatBtn = findViewById(R.id.player_repeat);
         chaptersBtn = findViewById(R.id.player_chapters);
         pipBtn = findViewById(R.id.player_pip);
+        facesBtn = findViewById(R.id.player_faces_button);
         seekPreview = findViewById(R.id.player_seek_preview);
-        // Top-left title / episode line and the delivery + resolution badges: the app's clock
-        // face (medium Switzer), as on the TV Home and title pages.
-        applyAssetTypeface("fonts/switzer_medium.ttf", titleView, metaView, modeChipView, resolutionChipView, subtitleChipView, bufferLabelView);
-        applySatoshiTypeface(
-            timeView,
-            remainingView,
-            endsAtView,
-            seekFlashView,
-            clockView,
-            menuTitle,
-            speedLabel
-        );
+        seekStrip[0] = findViewById(R.id.player_seek_l2);
+        seekStrip[1] = findViewById(R.id.player_seek_l1);
+        seekStrip[2] = findViewById(R.id.player_seek_r1);
+        seekStrip[3] = findViewById(R.id.player_seek_r2);
+        // Every text in the player in the app font (Settings → App font), each keeping its weight. Menu rows are
+        // built later: they get it as they are added.
+        applyAppFont(findViewById(R.id.player_root));
+        applyHomeClockStyle();
+        if (menuList instanceof ViewGroup) {
+            ((ViewGroup) menuList).setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+                @Override
+                public void onChildViewAdded(View parent, View child) {
+                    applyAppFont(child);
+                }
+
+                @Override
+                public void onChildViewRemoved(View parent, View child) {
+                }
+            });
+        }
 
         ImageButton close = findViewById(R.id.player_close);
         if (close != null) close.setOnClickListener(v -> finishWithResult(false, false));
@@ -1321,6 +1635,7 @@ public class PlayerActivity extends AppCompatActivity {
             prevEpisodeBtn,
             nextEpisodeBtn,
             settingsBtn,
+            subsQuickBtn,
             findViewById(R.id.player_seek_back),
             findViewById(R.id.player_seek_fwd),
             skipIntroBtn,
@@ -1333,6 +1648,7 @@ public class PlayerActivity extends AppCompatActivity {
             sleepBtn,
             externalBtn,
             pipBtn,
+            facesBtn,
             chaptersBtn,
             zoomBtn,
             delayBtn,
@@ -1342,19 +1658,61 @@ public class PlayerActivity extends AppCompatActivity {
         );
     }
 
-    private void applySatoshiTypeface(TextView... views) {
-        applyAssetTypeface("fonts/satoshi_bold.ttf", views);
+    /**
+     * The app font on every TextView under {@code root}, at the weight each one had (bold stays bold, medium
+     * stays medium). Subtitles keep their own style settings; the stats overlay stays monospace.
+     */
+    private void applyAppFont(@Nullable View root) {
+        if (root == null || root == statsView || root instanceof PlayerView || root instanceof SubtitleView) return;
+        if (root instanceof TextView) {
+            TextView text = (TextView) root;
+            Typeface current = text.getTypeface();
+            int weight = 400;
+            if (current != null) {
+                weight = Build.VERSION.SDK_INT >= 28 ? current.getWeight() : (current.isBold() ? 700 : 400);
+                if (current.isBold() && weight < 600) weight = 700;
+            }
+            text.setTypeface(NativeFonts.face(this, weight));
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) applyAppFont(group.getChildAt(i));
+        }
     }
 
-    private void applyAssetTypeface(String assetPath, TextView... views) {
-        Typeface face;
-        try {
-            face = Typeface.createFromAsset(getAssets(), assetPath);
-        } catch (RuntimeException ignored) {
-            return;
+    /**
+     * Top-left title block: the app font throughout, the episode code as an accent tag, and a soft fade from the
+     * top-left corner so it stays readable over bright scenes.
+     */
+    private void styleTitleBlock() {
+        if (titleView != null) titleView.setTypeface(NativeFonts.face(this, 700));
+        if (metaView != null) metaView.setTypeface(NativeFonts.face(this, 500));
+        if (epNameView != null) epNameView.setTypeface(NativeFonts.face(this, 600));
+        if (detailsView != null) detailsView.setTypeface(NativeFonts.face(this, 500));
+        float dp = getResources().getDisplayMetrics().density;
+        android.util.TypedValue accentValue = new android.util.TypedValue();
+        int accent = getTheme().resolveAttribute(R.attr.playerAccent, accentValue, true) ? accentValue.data : 0xFFF7C600;
+        if (epCodeView != null) {
+            epCodeView.setTypeface(NativeFonts.face(this, 800));
+            GradientDrawable tag = new GradientDrawable();
+            tag.setColor(accent | 0xFF000000);
+            tag.setCornerRadius(5 * dp);
+            epCodeView.setBackground(tag);
+            // Dark text on a light accent, white on a dark one.
+            int r = (accent >> 16) & 0xFF, g = (accent >> 8) & 0xFF, b = accent & 0xFF;
+            epCodeView.setTextColor((r * 299 + g * 587 + b * 114) / 1000 > 140 ? 0xFF111111 : 0xFFFFFFFF);
         }
-        for (TextView view : views) {
-            if (view != null) view.setTypeface(face);
+        if (topFade != null) {
+            GradientDrawable fade = new GradientDrawable();
+            fade.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+            fade.setGradientCenter(0f, 0f);
+            fade.setGradientRadius(620 * dp);
+            fade.setColors(new int[] { 0x99000000, 0x66000000, 0x26000000, 0x00000000 });
+            topFade.setBackground(fade);
+            // A circle from the corner, squashed into a wide ellipse: about 620 x 270dp of shade.
+            topFade.setPivotX(0f);
+            topFade.setPivotY(0f);
+            topFade.setScaleY(0.44f);
         }
     }
 
@@ -1368,18 +1726,28 @@ public class PlayerActivity extends AppCompatActivity {
     private void wireControls() {
         if (playPauseBtn != null) playPauseBtn.setOnClickListener(v -> togglePlayPause());
         if (prevEpisodeBtn != null) prevEpisodeBtn.setOnClickListener(v -> finishForPlayPrevious());
-        if (nextEpisodeBtn != null) nextEpisodeBtn.setOnClickListener(v -> finishForPlayNext());
+        if (nextEpisodeBtn != null) nextEpisodeBtn.setOnClickListener(v -> finishForPlayNextPressed());
         if (settingsBtn != null) settingsBtn.setOnClickListener(v -> showSettingsRoot());
+        if (chaptersQuickBtn != null) chaptersQuickBtn.setOnClickListener(v -> showChaptersMenu());
+        if (subsQuickBtn != null) subsQuickBtn.setOnClickListener(v -> {
+            bumpChrome();
+            showSubtitleMenu();
+        });
         View seekBack = findViewById(R.id.player_seek_back);
-        if (seekBack != null) seekBack.setOnClickListener(v -> seekByWithFlash(-seekBackMs));
         View seekFwd = findViewById(R.id.player_seek_fwd);
+        // Touch screens have no D-pad: show the 10 s back / forward buttons beside play.
+        if (!isTelevision()) {
+            if (seekBack != null) seekBack.setVisibility(View.VISIBLE);
+            if (seekFwd != null) seekFwd.setVisibility(View.VISIBLE);
+        }
+        if (seekBack != null) seekBack.setOnClickListener(v -> seekByWithFlash(-seekBackMs));
         if (seekFwd != null) seekFwd.setOnClickListener(v -> seekByWithFlash(seekForwardMs));
         if (skipIntroBtn != null) skipIntroBtn.setOnClickListener(v -> doSkipIntro());
         if (skipCreditsBtn != null) skipCreditsBtn.setOnClickListener(v -> doSkipCredits());
         View upNextPlay = findViewById(R.id.player_up_next_play);
-        if (upNextPlay != null) upNextPlay.setOnClickListener(v -> finishForPlayNext());
+        if (upNextPlay != null) upNextPlay.setOnClickListener(v -> finishForPlayNextPressed());
         if (qualityBtn != null) qualityBtn.setOnClickListener(v -> showOptionMenu(R.string.player_quality, "quality", qualities, qualityId));
-        if (upNextPlayBtn != null) upNextPlayBtn.setOnClickListener(v -> finishForPlayNext());
+        if (upNextPlayBtn != null) upNextPlayBtn.setOnClickListener(v -> finishForPlayNextPressed());
         if (upNextCreditsBtn != null) upNextCreditsBtn.setOnClickListener(v -> dismissUpNextWatchCredits());
         audioBtn.setOnClickListener(v -> showOptionMenu(R.string.player_audio, "audio", audioTracks, audioStreamId == null ? "" : audioStreamId));
         subsBtn.setOnClickListener(v -> showSubtitleMenu());
@@ -1391,6 +1759,10 @@ public class PlayerActivity extends AppCompatActivity {
         sleepBtn.setOnClickListener(v -> showSleepMenu());
         externalBtn.setOnClickListener(v -> openExternalPlayer());
         if (pipBtn != null) pipBtn.setOnClickListener(v -> enterPip());
+        if (facesBtn != null) facesBtn.setOnClickListener(v -> {
+            if (facesView != null) facesView.clear();
+            runWhoIsOnScreen();
+        });
         if (chaptersBtn != null) {
             chaptersBtn.setOnClickListener(v -> showChaptersMenu());
         }
@@ -1456,6 +1828,18 @@ public class PlayerActivity extends AppCompatActivity {
     private void wirePlayerListener() {
         player.addListener(new Player.Listener() {
             @Override
+            public void onMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
+                Log.i(TAG, "Gapless: transition reason=" + reason + " queued=" + (gaplessUrl != null)
+                    + " idx=" + (player != null ? player.getCurrentMediaItemIndex() : -1)
+                    + " match=" + (gaplessUrl != null && mediaItem != null && mediaItem.localConfiguration != null
+                        && gaplessUrl.equals(String.valueOf(mediaItem.localConfiguration.uri))));
+                if (gaplessUrl == null || mediaItem == null || mediaItem.localConfiguration == null) return;
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) return;
+                if (!gaplessUrl.equals(String.valueOf(mediaItem.localConfiguration.uri))) return;
+                onGaplessAdvanced();
+            }
+
+            @Override
             public void onPlaybackStateChanged(int playbackState) {
                 boolean waitingToPlay = playbackState == Player.STATE_BUFFERING
                     || (playbackState == Player.STATE_READY && !player.isPlaying() && !userPaused
@@ -1474,6 +1858,15 @@ public class PlayerActivity extends AppCompatActivity {
                     playbackError = false;
                     hideError();
                     hideBurnInProgress();
+                    // Resume point in a file that cannot seek (an MKV with no index): Exo quietly
+                    // started at 0. Get a stream that starts at the resume point instead.
+                    if (directStartMs > 5000 && directUnseekable()
+                        && player.getCurrentPosition() < directStartMs - 5000) {
+                        long resumeAt = directStartMs;
+                        directStartMs = 0;
+                        if (requestUnseekableRemux(resumeAt)) return;
+                    }
+                    directStartMs = 0;
                     if (pendingSeekMs > 0 && !PlaybackUrls.isTranscodeUrl(currentUrl)) {
                         long seekTo = pendingSeekMs;
                         pendingSeekMs = 0;
@@ -1501,9 +1894,7 @@ public class PlayerActivity extends AppCompatActivity {
                         player.setPlayWhenReady(true);
                         try {
                             player.play();
-                        } catch (Throwable ignored) {
-                            /* ignore */
-                        }
+                        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:1766" + " " + ignored.getClass().getSimpleName()); }
                         if (PlaybackUrls.isDirectPlayUrl(currentUrl)) applyAudioTrackPreference();
                         mainHandler.removeCallbacks(resumePlayKickRunnable);
                         resumeKickArmPosMs = contentPositionMs();
@@ -1516,27 +1907,7 @@ public class PlayerActivity extends AppCompatActivity {
                     applyVideoZoom();
                 }
                 if (playbackState == Player.STATE_ENDED) {
-                    playbackEnded = true;
-                    if (sleepEndOfEpisode) {
-                        clearSleepPrefs();
-                        finishWithResult(true, false);
-                        return;
-                    }
-                    if (repeatMode == Player.REPEAT_MODE_ONE
-                        || (repeatMode == Player.REPEAT_MODE_ALL
-                            && (nextRatingKey == null || nextRatingKey.isEmpty()))) {
-                        playbackEnded = false;
-                        player.seekTo(0);
-                        player.setPlayWhenReady(true);
-                        return;
-                    }
-                    if ((autoplayNext || repeatMode == Player.REPEAT_MODE_ALL)
-                        && nextRatingKey != null && !nextRatingKey.isEmpty()) {
-                        if (musicMode) requestPlayNextWithoutFinish();
-                        else finishForPlayNext();
-                    } else {
-                        finishWithResult(true, false);
-                    }
+                    onPlaybackCompleted();
                 }
                 updatePlayPauseLabel();
             }
@@ -1565,9 +1936,7 @@ public class PlayerActivity extends AppCompatActivity {
                         player.setPlayWhenReady(true);
                         try {
                             player.play();
-                        } catch (Throwable ignored) {
-                            /* ignore */
-                        }
+                        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:1835" + " " + ignored.getClass().getSimpleName()); }
                     });
                     return;
                 }
@@ -1582,6 +1951,15 @@ public class PlayerActivity extends AppCompatActivity {
 
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
+                if (cdView != null) cdView.setPlaying(isPlaying);
+                // The decoder's format is only known once audio flows: fill in the format line then.
+                if (isPlaying && musicMode) {
+                    String fmt = describeMusicFormat();
+                    if (!fmt.equals(musicFormatLine)) {
+                        musicFormatLine = fmt;
+                        applyTitleChrome();
+                    }
+                }
                 // Only a pause the viewer chose: the moments before a film starts are "not playing"
                 // too, and the test must never run while the player is still setting up.
                 Log.i(TAG, "WhoIsOnScreen playing=" + isPlaying + " playWhenReady="
@@ -1597,10 +1975,12 @@ public class PlayerActivity extends AppCompatActivity {
                 }
                 updatePlayPauseLabel();
                 emitProgress(isPlaying ? "playing" : "paused");
+                updatePipParams();
             }
 
             @Override
             public void onVideoSizeChanged(VideoSize videoSize) {
+                updatePipParams();
                 updateResolutionChip();
                 updateCodecChips();
                 updateSubtitleChip();
@@ -1628,8 +2008,13 @@ public class PlayerActivity extends AppCompatActivity {
                     if (type == C.TRACK_TYPE_VIDEO) hasVideo = true;
                     if (type == C.TRACK_TYPE_AUDIO) hasAudio = true;
                 }
-                if (!hasVideo && hasAudio) {
+                // Music is audio by design: the "no picture" warning is only for films and episodes.
+                if (!hasVideo && hasAudio && !musicMode) {
                     toast("Audio only — this file may need a transcode for this TV");
+                }
+                if (musicMode) {
+                    musicFormatLine = describeMusicFormat();
+                    applyTitleChrome();
                 }
                 // Selected tracks set the codec pills (an audio switch changes one).
                 updateCodecChips();
@@ -1645,6 +2030,9 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onPlayerError(PlaybackException error) {
                 Log.e(TAG, "ExoPlayer error " + error.getErrorCodeName(), error);
+                // The server ended the session: a fallback would only start a new one.
+                if (serverTerminated) return;
+                if (tryAudioSinkRecovery(error)) return;
                 if (!liveStream && trySeekRecovery(error)) return;
                 if (!liveStream && tryStreamFallback(error)) return;
                 playbackError = true;
@@ -1675,6 +2063,36 @@ public class PlayerActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * A JS update built for another title than the one playing: a late reply from the previous
+     * episode's session (subtitle search, auto-sync...) reaching the next episode's player. Applied,
+     * it put the old title and info on screen and made this player report progress and "stopped"
+     * for the old episode. Music and Live TV swap items in place on purpose, so they are exempt.
+     */
+    boolean isStaleSessionUpdate(@Nullable String sessionJson) {
+        if (sessionJson == null || sessionJson.trim().isEmpty() || musicMode || liveStream) return false;
+        if (ratingKey == null || ratingKey.isEmpty()) return false;
+        try {
+            JSONObject probe = new JSONObject(sessionJson);
+            if (probe.optBoolean("music", false) || probe.optBoolean("live", false)) return false;
+            String incoming = probe.optString("ratingKey", "");
+            return !incoming.isEmpty() && !incoming.equals(ratingKey);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Watch Together: hands the open player to the room, when a room is running (no effect otherwise). */
+    private void owpPlayerReady() {
+        try {
+            if (player == null || musicMode || liveStream) return;
+            String serverId = "";
+            String raw = getIntent().getStringExtra(EXTRA_SESSION_JSON);
+            if (raw != null && !raw.isEmpty()) serverId = new JSONObject(raw).optString("serverId", "");
+            com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.playerReady(this, player, ratingKey, serverId);
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:owp " + ignored.getClass().getSimpleName()); }
+    }
+
     void applySessionJson(@Nullable String sessionJson) {
         if (sessionJson == null || sessionJson.trim().isEmpty()) return;
         try {
@@ -1684,7 +2102,7 @@ public class PlayerActivity extends AppCompatActivity {
             ratingKey = root.optString("ratingKey", ratingKey);
             showKey = root.optString("showKey", showKey);
             String nextRating = root.optString("ratingKey", ratingKey);
-            if (nextRating != null && !nextRating.equals(ratingKey)) watchCreditsChosen = false;
+            if (nextRating != null && !nextRating.equals(ratingKey)) { watchCreditsChosen = false; relatedDismissed = false; }
             ratingKey = nextRating;
             audioStreamId = root.optString("audioStreamId", audioStreamId);
             subtitleStreamId = root.optString("subtitleStreamId", subtitleStreamId);
@@ -1743,11 +2161,39 @@ public class PlayerActivity extends AppCompatActivity {
             if (root.has("meta")) {
                 metaText = root.optString("meta", "").trim();
             }
+            if (root.has("metaParts")) {
+                JSONObject parts = root.optJSONObject("metaParts");
+                hasMetaParts = parts != null;
+                partsCode = parts == null ? "" : parts.optString("code", "").trim();
+                partsName = parts == null ? "" : parts.optString("name", "").trim();
+                StringBuilder details = new StringBuilder();
+                JSONArray list = parts == null ? null : parts.optJSONArray("details");
+                for (int i = 0; list != null && i < list.length(); i++) {
+                    String bit = list.optString(i, "").trim();
+                    if (bit.isEmpty()) continue;
+                    if (details.length() > 0) details.append("  ·  ");
+                    details.append(bit);
+                }
+                partsDetails = details.toString();
+            }
             if (root.has("logoUrl")) {
                 logoUrl = root.optString("logoUrl", "").trim();
             }
             if (root.has("posterUrl")) {
                 artUrl = root.optString("posterUrl", "").trim();
+            }
+            if (root.has("discUrl")) {
+                discUrl = root.optString("discUrl", "").trim();
+            }
+            if (root.has("albumKey")) {
+                albumKey = root.optString("albumKey", "").trim();
+            }
+            if (root.has("trackLine")) {
+                musicTrackLine = root.optString("trackLine", "").trim();
+            }
+            if (root.has("loved")) {
+                musicLoved = root.optBoolean("loved", false);
+                applyLoveButton();
             }
             if (root.has("watchNext")) {
                 applyWatchNextJson(root.optJSONObject("watchNext"));
@@ -1758,6 +2204,8 @@ public class PlayerActivity extends AppCompatActivity {
             if (root.has("music")) {
                 musicMode = root.optBoolean("music", musicMode);
             }
+            // Watch Together: the next episode opened in this player; the room follows (and a host shares it).
+            if (player != null && !String.valueOf(ratingKeyBefore).equals(String.valueOf(ratingKey))) owpPlayerReady();
 
             JSONObject markers = root.optJSONObject("markers");
             if (markers != null) {
@@ -1799,6 +2247,13 @@ public class PlayerActivity extends AppCompatActivity {
                 streamAudioCodec = source.optString("audioCodec", streamAudioCodec);
                 streamContainer = source.optString("container", streamContainer);
                 streamResolution = source.optString("videoResolution", streamResolution);
+            }
+            if (root.has("infoChips")) {
+                showInfoChips = root.optBoolean("infoChips", true);
+                applyInfoChipsVisibility();
+            }
+            if (root.has("whoIsOnScreenManual")) {
+                whoIsOnScreenManual = root.optBoolean("whoIsOnScreenManual", false);
             }
             if (root.has("whoIsOnScreen")) {
                 whoIsOnScreen = root.optBoolean("whoIsOnScreen", false);
@@ -1854,6 +2309,7 @@ public class PlayerActivity extends AppCompatActivity {
                     }
                 }
             }
+            if (root.has("showChapters")) showChapters = root.optBoolean("showChapters", showChapters);
             if (root.has("nightMode")) nightMode = root.optBoolean("nightMode", nightMode);
             if (root.has("matchFrameRate")) matchFrameRate = root.optBoolean("matchFrameRate", matchFrameRate);
             if (root.has("videoZoom")) videoZoom = (float) root.optDouble("videoZoom", videoZoom);
@@ -1870,7 +2326,9 @@ public class PlayerActivity extends AppCompatActivity {
             }
             if (root.has("sidecarSubtitleUrl")) sidecarSubtitleUrl = root.optString("sidecarSubtitleUrl", sidecarSubtitleUrl);
             if (root.has("frameRate")) videoFrameRate = (float) root.optDouble("frameRate", videoFrameRate);
-            previewThumbTemplate = root.optString("previewThumbTemplate", previewThumbTemplate);
+            stripFrames.evictAll();
+            previewThumbTemplate = root.isNull("previewThumbTemplate") ? "" : root.optString("previewThumbTemplate", previewThumbTemplate);
+            previewMisses = 0;
             timelineReporter.applySessionTimeline(root.optJSONObject("timeline"));
             JSONObject subtitleStyle = root.optJSONObject("subtitleStyle");
             if (subtitleStyle != null) {
@@ -1892,6 +2350,7 @@ public class PlayerActivity extends AppCompatActivity {
                         chapters.add(new OptionItem(String.valueOf(startMs), title));
                     }
                 }
+                applyEpisodeNavButtons();
             }
 
             if (root.has("qualities")) {
@@ -1937,6 +2396,7 @@ public class PlayerActivity extends AppCompatActivity {
                     applySubtitleLook(view);
                     applyFrameRate(view);
                 }
+                probeSubtitleAutoSyncAvailability();
                 if (subtitleAutoSync && subtitleAutoSyncAvailable && externalSrtSelected()
                     && subtitleAutoSyncOffsetMs == 0) {
                     requestSubtitleAutoSync();
@@ -1960,12 +2420,25 @@ public class PlayerActivity extends AppCompatActivity {
             titleView.setText(line);
         }
         if (metaView != null) {
-            String meta = musicMode ? "" : (metaText == null ? "" : metaText.trim());
+            String meta = musicMode ? musicInfoLine() : (metaText == null ? "" : metaText.trim());
             if (meta.isEmpty() && !musicMode && subtitleText != null && !subtitleText.trim().isEmpty()) {
                 meta = subtitleText.trim();
             }
+            boolean parts = hasMetaParts && !musicMode;
             metaView.setText(meta);
-            metaView.setVisibility(meta.isEmpty() ? View.GONE : View.VISIBLE);
+            metaView.setVisibility(parts || meta.isEmpty() ? View.GONE : View.VISIBLE);
+            if (epRow != null && epCodeView != null && epNameView != null) {
+                boolean row = parts && (!partsCode.isEmpty() || !partsName.isEmpty());
+                epRow.setVisibility(row ? View.VISIBLE : View.GONE);
+                epCodeView.setText(partsCode);
+                epCodeView.setVisibility(partsCode.isEmpty() ? View.GONE : View.VISIBLE);
+                epNameView.setText(partsName);
+                epNameView.setVisibility(partsName.isEmpty() ? View.GONE : View.VISIBLE);
+            }
+            if (detailsView != null) {
+                detailsView.setText(partsDetails);
+                detailsView.setVisibility(parts && !partsDetails.isEmpty() ? View.VISIBLE : View.GONE);
+            }
         }
         applyArtChrome();
         if (musicMode) {
@@ -2058,10 +2531,21 @@ public class PlayerActivity extends AppCompatActivity {
         if (!musicMode || url.isEmpty()) {
             artView.setVisibility(View.GONE);
             artView.setImageDrawable(null);
+            if (cdView != null) {
+                cdView.reset();
+                cdView.setVisibility(View.GONE);
+            }
+            showLyrics(false);
+            lyricsKey = "";
             loadedArtUrl = "";
             return;
         }
-        if (url.equals(loadedArtUrl) && artView.getVisibility() == View.VISIBLE) return;
+        if (url.equals(loadedArtUrl) && (artView.getVisibility() == View.VISIBLE
+            || (cdView != null && cdView.getVisibility() == View.VISIBLE))) {
+            // Same album, next track: the case stays, the lyrics change.
+            loadLyrics();
+            return;
+        }
         final String fetchUrl = url;
         final Map<String, String> imageHeaders = headersForImageUrl(fetchUrl);
         try {
@@ -2074,13 +2558,257 @@ public class PlayerActivity extends AppCompatActivity {
                         artView.setVisibility(View.GONE);
                         return;
                     }
-                    artView.setImageBitmap(ready);
-                    artView.setVisibility(View.VISIBLE);
+                    if (cdView != null) {
+                        artView.setVisibility(View.GONE);
+                        applyMusicStyle();
+                        cdView.setArt(ready);
+                        loadDiscArt();
+                        loadBookletArt();
+                        mainHandler.removeCallbacks(musicFade);
+                        mainHandler.post(musicFade);
+                        loadLyrics();
+                        cdView.setPlaying(player != null && player.isPlaying());
+                        cdView.setVisibility(View.VISIBLE);
+                    } else {
+                        artView.setImageBitmap(ready);
+                        artView.setVisibility(View.VISIBLE);
+                    }
                     loadedArtUrl = fetchUrl;
                 });
             });
         } catch (Exception e) {
             Log.w(TAG, "Album art load skipped", e);
+        }
+    }
+
+    /** Lyrics on: the CD moves up and shrinks a little to make room for three lines under it. */
+    private android.content.SharedPreferences musicPrefs() {
+        return getSharedPreferences("smp_player", MODE_PRIVATE);
+    }
+
+    /** CD or vinyl, and the beat pulse: the music player's look, chosen in its Settings sheet. */
+    private void applyMusicStyle() {
+        if (cdView == null) return;
+        android.util.TypedValue accent = new android.util.TypedValue();
+        int tint = getTheme().resolveAttribute(R.attr.playerAccent, accent, true) ? accent.data : 0xFFF7C600;
+        cdView.setStyle(musicPrefs().getBoolean("vinyl", false), musicPrefs().getBoolean("pulse", true), tint);
+    }
+
+    /**
+     * Crossfade (music): the track fades out over its last few seconds and the next one fades in, so songs run into
+     * each other instead of stopping dead. Off unless chosen.
+     */
+    private final Runnable musicFade = new Runnable() {
+        @Override
+        public void run() {
+            mainHandler.removeCallbacks(this);
+            if (player == null || isFinishing()) return;
+            int sec = musicMode ? musicPrefs().getInt("crossfadeSec", 0) : 0;
+            float vol = 1f;
+            if (sec > 0) {
+                long fade = sec * 1000L;
+                long pos = Math.max(0, contentPositionMs());
+                long dur = contentDurationMs();
+                vol = Math.min(1f, pos / (float) fade);
+                if (dur > fade * 2) vol = Math.min(vol, Math.max(0f, (dur - pos) / (float) fade));
+            }
+            if (Math.abs(player.getVolume() - vol) > 0.01f) player.setVolume(vol);
+            maybeAskGaplessNext();
+            if (musicMode) mainHandler.postDelayed(this, 100);
+        }
+    };
+
+    /** The player's Lyrics switch (Settings sheet), remembered on this device; on unless turned off. */
+    private boolean lyricsEnabled() {
+        return musicPrefs().getBoolean("lyricsOn", true);
+    }
+
+    private void showLyrics(boolean on) {
+        if (lyricsView == null) return;
+        on = on && lyricsEnabled();
+        lyricsView.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) lyricsView.start();
+        else lyricsView.stop();
+        if (cdView != null) {
+            float d = getResources().getDisplayMetrics().density;
+            cdView.animate().translationY(on ? -96 * d : 0f).scaleX(on ? 0.74f : 1f).scaleY(on ? 0.74f : 1f)
+                .setDuration(420).start();
+        }
+    }
+
+    /** Synced lyrics for the playing track, from Plex (the track's lyrics stream, LRC). */
+    private void loadLyrics() {
+        if (lyricsView == null || !musicMode) return;
+        final String key = ratingKey == null ? "" : ratingKey.trim();
+        if (key.equals(lyricsKey)) return;
+        lyricsKey = key;
+        showLyrics(false);
+        lyricsView.setLrc(null);
+        if (key.isEmpty() || currentUrl == null || currentUrl.isEmpty()) return;
+        final String origin;
+        final String token;
+        try {
+            URI play = new URI(currentUrl);
+            origin = play.getScheme() + "://" + play.getRawAuthority();
+            String q = play.getRawQuery() == null ? "" : play.getRawQuery();
+            String tok = "";
+            for (String part : q.split("&")) {
+                if (part.startsWith("X-Plex-Token=")) tok = part.substring("X-Plex-Token=".length());
+            }
+            token = tok;
+        } catch (Exception e) {
+            return;
+        }
+        try {
+            logoExecutor.execute(() -> {
+                String lrc = null;
+                try {
+                    String metaUrl = origin + "/library/metadata/" + java.net.URLEncoder.encode(key, "UTF-8")
+                        + "?includeExternalMedia=1" + (token.isEmpty() ? "" : "&X-Plex-Token=" + token);
+                    String json = fetchText(metaUrl, "application/json");
+                    String streamKey = lyricsStreamKey(json);
+                    if (streamKey != null) {
+                        String lrcUrl = origin + streamKey + (token.isEmpty() ? "" : (streamKey.contains("?") ? "&" : "?") + "X-Plex-Token=" + token);
+                        lrc = fetchText(lrcUrl, "*/*");
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "Lyrics load skipped", e);
+                }
+                final String text = lrc;
+                mainHandler.post(() -> {
+                    if (isFinishing() || lyricsView == null || !key.equals(lyricsKey)) return;
+                    showLyrics(lyricsView.setLrc(text));
+                });
+            });
+        } catch (Exception e) {
+            Log.w(TAG, "Lyrics load skipped", e);
+        }
+    }
+
+    /** The track's lyrics stream (streamType 4), preferring time-synced LRC. */
+    private static String lyricsStreamKey(String json) {
+        if (json == null) return null;
+        try {
+            JSONArray meta = new JSONObject(json).optJSONObject("MediaContainer").optJSONArray("Metadata");
+            if (meta == null || meta.length() == 0) return null;
+            JSONArray media = meta.optJSONObject(0).optJSONArray("Media");
+            String fallback = null;
+            for (int m = 0; media != null && m < media.length(); m++) {
+                JSONArray parts = media.optJSONObject(m).optJSONArray("Part");
+                for (int p = 0; parts != null && p < parts.length(); p++) {
+                    JSONArray streams = parts.optJSONObject(p).optJSONArray("Stream");
+                    for (int i = 0; streams != null && i < streams.length(); i++) {
+                        JSONObject st = streams.optJSONObject(i);
+                        if (st == null || st.optInt("streamType") != 4) continue;
+                        String k = st.optString("key", "");
+                        if (k.isEmpty()) continue;
+                        if ("lrc".equalsIgnoreCase(st.optString("codec", ""))) return k;
+                        if (fallback == null) fallback = k;
+                    }
+                }
+            }
+            return fallback;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String fetchText(String url, String accept) throws java.io.IOException {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            conn.setConnectTimeout(8_000);
+            conn.setReadTimeout(12_000);
+            Map<String, String> headers = headersForImageUrl(url);
+            for (Map.Entry<String, String> entry : headers.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) conn.setRequestProperty(entry.getKey(), entry.getValue());
+            }
+            conn.setRequestProperty("Accept", accept);
+            if (conn.getResponseCode() >= 400) return null;
+            try (java.io.InputStream in = conn.getInputStream()) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    if (out.size() > 512 * 1024) break;
+                }
+                return out.toString("UTF-8");
+            }
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    /**
+     * The open sleeve's picture: another of the album's posters in Plex (an alternate or back cover), when it has one
+     * that is not the cover already shown. Else the sleeve keeps the cover.
+     */
+    private void loadBookletArt() {
+        if (cdView == null) return;
+        final String album = albumKey == null ? "" : albumKey.trim();
+        if (album.equals(loadedBookletAlbum)) return;
+        loadedBookletAlbum = album;
+        cdView.setBookletArt(null);
+        if (album.isEmpty() || currentUrl == null || currentUrl.isEmpty()) return;
+        final String origin;
+        final String token;
+        try {
+            URI play = new URI(currentUrl);
+            origin = play.getScheme() + "://" + play.getRawAuthority();
+            String tok = "";
+            String q = play.getRawQuery() == null ? "" : play.getRawQuery();
+            for (String part : q.split("&")) if (part.startsWith("X-Plex-Token=")) tok = part.substring(13);
+            token = tok;
+        } catch (Exception e) {
+            return;
+        }
+        logoExecutor.execute(() -> {
+            Bitmap picked = null;
+            try {
+                String json = fetchText(origin + "/library/metadata/" + java.net.URLEncoder.encode(album, "UTF-8") + "/posters"
+                    + (token.isEmpty() ? "" : "?X-Plex-Token=" + token), "application/json");
+                JSONArray list = json == null ? null : new JSONObject(json).optJSONObject("MediaContainer").optJSONArray("Metadata");
+                for (int i = 0; list != null && i < list.length() && picked == null; i++) {
+                    JSONObject row = list.optJSONObject(i);
+                    if (row == null || row.optBoolean("selected", false)) continue;
+                    String key = row.optString("thumb", row.optString("key", ""));
+                    if (key.isEmpty()) continue;
+                    String url = key.startsWith("http") ? key
+                        : origin + key + (token.isEmpty() ? "" : (key.contains("?") ? "&" : "?") + "X-Plex-Token=" + token);
+                    picked = downloadLogoBitmap(url, headersForImageUrl(url), 900);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Sleeve art skipped", e);
+            }
+            final Bitmap ready = picked;
+            mainHandler.post(() -> {
+                if (isFinishing() || cdView == null || !album.equals(loadedBookletAlbum)) return;
+                if (ready != null && ready.getWidth() >= 8 && ready.getHeight() >= 8) cdView.setBookletArt(ready);
+            });
+        });
+    }
+
+    /** The artist picture printed on the spinning CD (music); the cover stays on the disc until it arrives. */
+    private void loadDiscArt() {
+        if (cdView == null) return;
+        final String url = discUrl == null ? "" : discUrl.trim();
+        if (url.equals(loadedDiscUrl)) return;
+        loadedDiscUrl = url;
+        if (url.isEmpty()) {
+            cdView.setDiscArt(null);
+            return;
+        }
+        final Map<String, String> imageHeaders = headersForImageUrl(url);
+        try {
+            logoExecutor.execute(() -> {
+                Bitmap bitmap = downloadLogoBitmap(url, imageHeaders);
+                mainHandler.post(() -> {
+                    if (isFinishing() || cdView == null || !url.equals(loadedDiscUrl)) return;
+                    cdView.setDiscArt(bitmap != null && bitmap.getWidth() >= 8 && bitmap.getHeight() >= 8 ? bitmap : null);
+                });
+            });
+        } catch (Exception e) {
+            Log.w(TAG, "Disc art load skipped", e);
         }
     }
 
@@ -2167,7 +2895,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private String formatBitrateLabel(int bitrate) {
         if (bitrate <= 0) return "";
-        double mbps = bitrate >= 100000 ? bitrate / 1_000_000.0 : bitrate / 1000.0;
+        double mbps = streamKbps(bitrate) / 1000.0;
         return String.format(Locale.US, "%.1f Mbps", mbps);
     }
 
@@ -2185,6 +2913,43 @@ public class PlayerActivity extends AppCompatActivity {
             if (audioStreamId.equals(row.id)) return row.label;
         }
         return "";
+    }
+
+    /** Plex reports kbps; anything above 1 Gbps worth of kbps is really bits per second. */
+    /** TrueHD and every DTS flavour: bitstream to HDMI, or decoded by FFmpeg. */
+    private static boolean isBitstreamOnlyMime(String mimeType) {
+        if (mimeType == null) return false;
+        return MimeTypes.AUDIO_TRUEHD.equals(mimeType) || mimeType.startsWith("audio/vnd.dts");
+    }
+
+    /** TrueHD / DTS the sink must refuse: bitstream is off, or the forced attempt failed. */
+    private boolean blocksBitstream(Format format) {
+        return (!audioPassthrough || bitstreamForceFailed) && isBitstreamOnlyAudio(format);
+    }
+
+    private static boolean isBitstreamOnlyAudio(Format format) {
+        return format != null && isBitstreamOnlyMime(format.sampleMimeType);
+    }
+
+    private static int streamKbps(int bitrate) {
+        if (bitrate <= 0) return 0;
+        return bitrate > 1_000_000 ? bitrate / 1000 : bitrate;
+    }
+
+    /**
+     * Network buffer byte cap: about 40 seconds of the stream, never below the old 48MB,
+     * and never more than 40% of the Java heap the allocator draws from (256MB ceiling).
+     */
+    private static int networkBufferBytes(int bitrate) {
+        final long floor = 48L * 1024 * 1024;
+        long heapCap = (long) (Runtime.getRuntime().maxMemory() * 0.4);
+        long cap = Math.max(floor, Math.min(heapCap, 256L * 1024 * 1024));
+        int kbps = streamKbps(bitrate);
+        long wanted = kbps <= 0 ? floor : (long) kbps * 1000L / 8L * 40L;
+        long bytes = Math.max(floor, Math.min(wanted, cap));
+        Log.i(TAG, "Network buffer " + (bytes / (1024 * 1024)) + "MB for " + kbps + " kbps (heap "
+            + (Runtime.getRuntime().maxMemory() / (1024 * 1024)) + "MB)");
+        return (int) bytes;
     }
 
     private void refreshStatsOverlay() {
@@ -2221,9 +2986,7 @@ public class PlayerActivity extends AppCompatActivity {
                         }
                     }
                 }
-            } catch (Throwable ignored) {
-                /* tracks not ready */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:2582" + " " + ignored.getClass().getSimpleName()); }
         }
         StringBuilder lines = new StringBuilder();
         lines.append(playbackModeLabel());
@@ -2283,12 +3046,24 @@ public class PlayerActivity extends AppCompatActivity {
         buildCastCards();
         castPanel.setVisibility(View.VISIBLE);
         if (castRow.getChildCount() > 0) castRow.getChildAt(0).requestFocus();
+        // Once laid out: Skip intro / credits rides up with the controls instead of covering the cast.
+        castPanel.post(this::placeSkipRow);
+    }
+
+    /** Skip intro / credits sits above the cast strip while it is open (the controls move up by its height). */
+    private void placeSkipRow() {
+        if (skipRow == null) return;
+        float lift = castPanel != null && castPanel.getVisibility() == View.VISIBLE ? castPanel.getHeight() : 0f;
+        if (Math.abs(skipRow.getTranslationY() + lift) < 1f) return;
+        skipRow.animate().translationY(-lift).setDuration(180)
+            .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
     private void hideCastStrip(boolean focusPlay) {
         if (castPanel == null || !isCastStripVisible()) return;
         boolean hadFocus = isCastStripFocused();
         castPanel.setVisibility(View.GONE);
+        placeSkipRow();
         if ((focusPlay || hadFocus) && chromeVisible && playPauseBtn != null) playPauseBtn.requestFocus();
     }
 
@@ -2300,13 +3075,13 @@ public class PlayerActivity extends AppCompatActivity {
         castBuiltFor = sig.toString();
         castRow.removeAllViews();
         float dp = getResources().getDisplayMetrics().density;
-        // Same focus as the app: a white box with black text, nothing when not focused.
-        ColorStateList nameColors = new ColorStateList(
-            new int[][] { new int[] { android.R.attr.state_focused }, new int[] {} },
-            new int[] { 0xFF0B0B0D, 0xFFFFFFFF });
-        ColorStateList roleColors = new ColorStateList(
-            new int[][] { new int[] { android.R.attr.state_focused }, new int[] {} },
-            new int[] { 0xB30B0B0D, 0xB3FFFFFF });
+        // Sized like the title page's Top Cast row (px at 1920): 180 photo, 198 card, 18 gap, 17 / 14 text.
+        float u = getResources().getDisplayMetrics().widthPixels / 1920f;
+        // Focus is a thin accent ring round the photo only: no box, the text stays white.
+        ColorStateList nameColors = ColorStateList.valueOf(0xFFFFFFFF);
+        ColorStateList roleColors = ColorStateList.valueOf(0xB3FFFFFF);
+        android.util.TypedValue accentValue = new android.util.TypedValue();
+        int accent = getTheme().resolveAttribute(R.attr.playerAccent, accentValue, true) ? accentValue.data : 0xFFFFFFFF;
         int lastId = 0;
         for (int i = 0; i < castMembers.size(); i++) {
             final CastMember member = castMembers.get(i);
@@ -2316,32 +3091,34 @@ public class PlayerActivity extends AppCompatActivity {
             card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             card.setFocusable(true);
             card.setClickable(true);
-            card.setPadding((int) (8 * dp), (int) (8 * dp), (int) (8 * dp), (int) (8 * dp));
-            GradientDrawable focused = new GradientDrawable();
-            focused.setColor(0xFFFFFFFF);
-            focused.setCornerRadius(12 * dp);
-            StateListDrawable bg = new StateListDrawable();
-            bg.addState(new int[] { android.R.attr.state_focused }, focused);
-            bg.addState(new int[] {}, new android.graphics.drawable.ColorDrawable(0x00000000));
-            card.setBackground(bg);
-            LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams((int) (112 * dp), LinearLayout.LayoutParams.WRAP_CONTENT);
-            cardLp.setMarginEnd((int) (6 * dp));
+            card.setPadding(0, Math.round(6 * u), 0, Math.round(6 * u));
+            card.setBackground(new android.graphics.drawable.ColorDrawable(0x00000000));
+            LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(Math.round(198 * u), LinearLayout.LayoutParams.WRAP_CONTENT);
+            cardLp.setMarginEnd(Math.round(18 * u));
             card.setLayoutParams(cardLp);
 
             ImageView photo = new ImageView(this);
-            int size = (int) (72 * dp);
+            int size = Math.round(180 * u);
             photo.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-            GradientDrawable blank = new GradientDrawable();
-            blank.setShape(GradientDrawable.OVAL);
-            blank.setColor(0x33FFFFFF);
-            photo.setImageDrawable(blank);
+            GradientDrawable ring = new GradientDrawable();
+            ring.setShape(GradientDrawable.OVAL);
+            ring.setColor(0x00000000);
+            // The app's focus ring (Settings: ring colour / thickness), the same as Home and title pages.
+            int ringColor = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : Color.rgb(245, 245, 245);
+            ring.setStroke(Math.max(1, Math.round(3 * dp * NativeHomeView.ringScale)), ringColor);
+            StateListDrawable ringStates = new StateListDrawable();
+            ringStates.addState(new int[] { android.R.attr.state_focused }, ring);
+            ringStates.addState(new int[] {}, new android.graphics.drawable.ColorDrawable(0x00000000));
+            photo.setForeground(ringStates);
+            photo.setDuplicateParentStateEnabled(true);
+            photo.setImageDrawable(new InitialsDrawable(member.name, 0x33FFFFFF, size, NativeFonts.face(this, 700)));
             card.addView(photo);
             loadCastPhoto(member.thumb, photo);
 
             TextView name = new TextView(this);
             name.setText(member.name);
-            name.setTextSize(13);
-            name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 17 * u);
+            name.setTypeface(NativeFonts.face(this, 700));
             name.setTextColor(nameColors);
             name.setDuplicateParentStateEnabled(true);
             name.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
@@ -2349,14 +3126,19 @@ public class PlayerActivity extends AppCompatActivity {
             name.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            nameLp.topMargin = (int) (6 * dp);
+            nameLp.topMargin = Math.round(12 * u);
             name.setLayoutParams(nameLp);
             card.addView(name);
 
             if (!member.role.isEmpty()) {
                 TextView role = new TextView(this);
                 role.setText(member.role);
-                role.setTextSize(11);
+                role.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 14 * u);
+                role.setTypeface(NativeFonts.face(this, 400));
+                LinearLayout.LayoutParams roleLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                roleLp.topMargin = Math.round(3 * u);
+                role.setLayoutParams(roleLp);
                 role.setTextColor(roleColors);
                 role.setDuplicateParentStateEnabled(true);
                 role.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
@@ -2373,6 +3155,43 @@ public class PlayerActivity extends AppCompatActivity {
         // The ends of the strip stay put instead of jumping up into the controls.
         View last = castRow.getChildCount() > 0 ? castRow.getChildAt(castRow.getChildCount() - 1) : null;
         if (last != null) last.setNextFocusRightId(lastId);
+    }
+
+    /** A cast member with no photo: a soft circle with their initials. */
+    private static final class InitialsDrawable extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint text = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final String initials;
+        private final int size;
+
+        InitialsDrawable(String name, int color, int size, Typeface face) {
+            this.size = size;
+            fill.setColor(color);
+            text.setColor(0xCCFFFFFF);
+            text.setTextAlign(android.graphics.Paint.Align.CENTER);
+            text.setTypeface(face);
+            text.setTextSize(size * 0.36f);
+            String[] parts = (name == null ? "" : name.trim()).split("\\s+");
+            StringBuilder out = new StringBuilder();
+            if (parts.length > 0 && !parts[0].isEmpty()) out.append(Character.toUpperCase(parts[0].charAt(0)));
+            if (parts.length > 1 && !parts[parts.length - 1].isEmpty()) out.append(Character.toUpperCase(parts[parts.length - 1].charAt(0)));
+            initials = out.toString();
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            float cx = b.exactCenterX();
+            float cy = b.exactCenterY();
+            canvas.drawCircle(cx, cy, Math.min(b.width(), b.height()) / 2f, fill);
+            canvas.drawText(initials, cx, cy - (text.descent() + text.ascent()) / 2f, text);
+        }
+
+        @Override public void setAlpha(int alpha) { fill.setAlpha(alpha); }
+        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { fill.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
     }
 
     private void loadCastPhoto(String url, ImageView target) {
@@ -2414,6 +3233,12 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void scheduleWhoIsOnScreen() {
         mainHandler.removeCallbacks(whoIsOnScreenRunnable);
+        // "Button on pause": nothing runs by itself; the Who's on screen button appears instead.
+        if (whoIsOnScreenManual) {
+            setVisible(facesBtn, whoIsOnScreen && !liveStream && !musicMode && facesView != null && player != null
+                && (!isTelevision() || facesUntunneled));
+            return;
+        }
         Log.i(TAG, "WhoIsOnScreen schedule: on=" + whoIsOnScreen + " live=" + liveStream + " music=" + musicMode
             + " view=" + (facesView != null) + " player=" + (player != null));
         if (!whoIsOnScreen || liveStream || musicMode || facesView == null || player == null) return;
@@ -2424,6 +3249,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void cancelWhoIsOnScreen() {
         mainHandler.removeCallbacks(whoIsOnScreenRunnable);
+        if (player == null || player.getPlayWhenReady()) setVisible(facesBtn, false);
         if (faceEngine != null) faceEngine.cancel();
         if (facesView != null) facesView.clear();
     }
@@ -2443,9 +3269,22 @@ public class PlayerActivity extends AppCompatActivity {
         PlayerView playerView = findViewById(R.id.player_view);
         View surface = playerView == null ? null : playerView.getVideoSurfaceView();
         if (!(surface instanceof SurfaceView) || surface.getWidth() < 16 || surface.getHeight() < 16) return;
+        // Short on memory: skip the scan rather than let the system kill the whole app mid-pause.
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo mem = new android.app.ActivityManager.MemoryInfo();
+            if (am != null) {
+                am.getMemoryInfo(mem);
+                if (mem.lowMemory || mem.availMem < 350L * 1024L * 1024L) {
+                    Log.w(TAG, "Who's on screen skipped: low memory (" + (mem.availMem / 1048576L) + " MB free)");
+                    showFacesFailed();
+                    return;
+                }
+            }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:2872" + " " + ignored.getClass().getSimpleName()); }
         facesView.showStatus(getString(R.string.player_faces_looking));
         // Copy the paused picture off the surface (no second decoder), at most 1280 wide.
-        int width = Math.min(1280, surface.getWidth());
+        int width = Math.min(960, surface.getWidth());
         int height = Math.max(1, Math.round(surface.getHeight() * (width / (float) surface.getWidth())));
         final Bitmap frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         final long copyStarted = android.os.SystemClock.elapsedRealtime();
@@ -2626,11 +3465,15 @@ public class PlayerActivity extends AppCompatActivity {
                     bounds.inJustDecodeBounds = true;
                     BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
                     int longest = Math.max(bounds.outWidth, bounds.outHeight);
+                    // PNG sub-sampling drops pixels (jagged strokes): keep twice the size and let mipmaps shrink it.
+                    int keep = "image/png".equalsIgnoreCase(bounds.outMimeType) ? 2 : 1;
                     int sample = 1;
-                    while (longest / (sample * 2) >= maxSide) sample *= 2;
+                    while (longest / (sample * 2) >= maxSide * keep) sample *= 2;
                     opts.inSampleSize = sample;
                 }
-                return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+                Bitmap decoded = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+                if (decoded != null && decoded.hasAlpha()) decoded.setHasMipMap(true);
+                return decoded;
             }
         } catch (Exception e) {
             Log.w(TAG, "Clear logo download failed", e);
@@ -2650,9 +3493,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (videoHost != null && imageHost != null && videoHost.equalsIgnoreCase(imageHost)) {
                 return headers;
             }
-        } catch (Exception ignored) {
-            /* fall through */
-        }
+        } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3086" + " " + ignored.getClass().getSimpleName()); }
         Map<String, String> slim = new HashMap<>();
         slim.put("User-Agent", USER_AGENT);
         slim.put("Accept", "image/*,*/*;q=0.8");
@@ -2830,9 +3671,7 @@ public class PlayerActivity extends AppCompatActivity {
                                 Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                                 Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
                         }
-                    } catch (Throwable ignored) {
-                        /* older devices */
-                    }
+                    } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3266" + " " + ignored.getClass().getSimpleName()); }
                 }
             }
         }
@@ -3119,6 +3958,34 @@ public class PlayerActivity extends AppCompatActivity {
             menuNav.push("sleep");
             showSleepMenu();
         });
+        if (musicMode && cdView != null) {
+            boolean vinylOn = musicPrefs().getBoolean("vinyl", false);
+            addSettingsRow(inflater, "Player", vinylOn ? "Vinyl" : "CD", true, () -> {
+                musicPrefs().edit().putBoolean("vinyl", !vinylOn).apply();
+                applyMusicStyle();
+                showSettingsRoot();
+            });
+            boolean pulseOn = musicPrefs().getBoolean("pulse", true);
+            addSettingsRow(inflater, "Beat pulse", getString(pulseOn ? R.string.player_on : R.string.player_off), true, () -> {
+                musicPrefs().edit().putBoolean("pulse", !pulseOn).apply();
+                applyMusicStyle();
+                showSettingsRoot();
+            });
+            int fadeSec = musicPrefs().getInt("crossfadeSec", 0);
+            addSettingsRow(inflater, "Crossfade", fadeSec <= 0 ? getString(R.string.player_off) : fadeSec + "s", true, () -> {
+                int next = fadeSec <= 0 ? 3 : fadeSec == 3 ? 6 : 0;
+                musicPrefs().edit().putInt("crossfadeSec", next).apply();
+                showSettingsRoot();
+            });
+        }
+        if (musicMode && lyricsView != null) {
+            boolean lyricsOn = lyricsEnabled();
+            addSettingsRow(inflater, "Lyrics", getString(lyricsOn ? R.string.player_on : R.string.player_off), true, () -> {
+                musicPrefs().edit().putBoolean("lyricsOn", !lyricsOn).apply();
+                showLyrics(!lyricsOn && lyricsView.hasLyrics());
+                showSettingsRoot();
+            });
+        }
         if (!chapters.isEmpty()) {
             addSettingsRow(inflater, getString(R.string.player_chapters),
                 String.valueOf(chapters.size()), true, () -> {
@@ -3233,6 +4100,7 @@ public class PlayerActivity extends AppCompatActivity {
             toast(getString(R.string.player_no_options));
             return;
         }
+        chapterThumbGen++;
         mainHandler.removeCallbacks(hideChromeRunnable);
         setChromeVisible(true);
         setChromeSubtreeFocusable(false);
@@ -3272,6 +4140,54 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
+    private int currentChapterIndex() {
+        return chapterIndexAt(contentPositionMs());
+    }
+
+    private int chapterIndexAt(long pos) {
+        if (chapters.isEmpty()) return -1;
+        int idx = 0;
+        for (int i = 0; i < chapters.size(); i++) {
+            try {
+                if (Long.parseLong(chapters.get(i).id) <= pos + 500) idx = i;
+                else break;
+            } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3720" + " " + ignored.getClass().getSimpleName()); }
+        }
+        return idx;
+    }
+
+    private int ticksCount = -1;
+    private long ticksDuration = -1;
+
+    private void updateChapterTicks(long duration) {
+        if (chapterTicks != null) chapterTicks.setVisibility(showChapters ? View.VISIBLE : View.GONE);
+        if (!showChapters) return;
+        if (chapterTicks == null || (ticksCount == chapters.size() && ticksDuration == duration)) return;
+        ticksCount = chapters.size();
+        ticksDuration = duration;
+        long[] starts = new long[chapters.size()];
+        for (int i = 0; i < starts.length; i++) {
+            try {
+                starts[i] = Long.parseLong(chapters.get(i).id);
+            } catch (Exception ignored) {
+                starts[i] = 0;
+            }
+        }
+        chapterTicks.setChapters(starts, duration);
+    }
+
+    private void updateChapterLabel(long pos) {
+        if (chapterLabel == null) return;
+        int idx = chapterIndexAt(pos);
+        if (idx < 0 || musicMode || !showChapters) {
+            chapterLabel.setVisibility(View.GONE);
+            return;
+        }
+        String name = chapters.get(idx).label;
+        if (!name.contentEquals(chapterLabel.getText())) chapterLabel.setText(name);
+        chapterLabel.setVisibility(View.VISIBLE);
+    }
+
     private void showChaptersMenu() {
         if (chapters.isEmpty()) {
             toast(getString(R.string.player_no_options));
@@ -3282,15 +4198,61 @@ public class PlayerActivity extends AppCompatActivity {
         for (int i = 0; i < chapters.size(); i++) {
             labels[i] = chapters.get(i).label;
         }
-        showOptionSheet(getString(R.string.player_chapters), labels, 0, which -> {
+        showOptionSheet(getString(R.string.player_chapters), labels, Math.max(0, currentChapterIndex()), which -> {
             try {
                 long startMs = Long.parseLong(chapters.get(which).id);
                 seekToContent(startMs, true);
-            } catch (Exception ignored) {
-                /* ignore */
+            } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3771" + " " + ignored.getClass().getSimpleName()); }
+        });
+        loadChapterThumbs();
+    }
+
+    /** Small frame from each chapter's start beside its row, fetched one by one so the list opens at once. */
+    private void loadChapterThumbs() {
+        if (previewThumbTemplate == null || previewThumbTemplate.isEmpty() || menuList == null) return;
+        final int gen = ++chapterThumbGen;
+        final int n = Math.min(chapters.size(), menuList.getChildCount());
+        final float dp = getResources().getDisplayMetrics().density;
+        final int w = Math.round(112 * dp);
+        final int h = Math.round(63 * dp);
+        logoExecutor.execute(() -> {
+            for (int i = 0; i < n; i++) {
+                if (gen != chapterThumbGen) return;
+                Bitmap bmp = null;
+                HttpURLConnection conn = null;
+                try {
+                    String url = previewThumbTemplate.replace("__OFFSET__", chapters.get(i).id);
+                    conn = (HttpURLConnection) new URL(url).openConnection();
+                    conn.setConnectTimeout(2500);
+                    conn.setReadTimeout(2500);
+                    InputStream in = conn.getInputStream();
+                    Bitmap raw = BitmapFactory.decodeStream(in);
+                    in.close();
+                    if (raw != null) {
+                        bmp = Bitmap.createScaledBitmap(raw, w, h, true);
+                        if (bmp != raw) raw.recycle();
+                    }
+                } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3803" + " " + ignored.getClass().getSimpleName()); } finally {
+                    if (conn != null) conn.disconnect();
+                }
+                final Bitmap ready = bmp;
+                final int idx = i;
+                mainHandler.post(() -> {
+                    if (gen != chapterThumbGen || ready == null || idx >= menuList.getChildCount()) return;
+                    View row = menuList.getChildAt(idx);
+                    if (row instanceof Button) {
+                        android.graphics.drawable.BitmapDrawable d =
+                            new android.graphics.drawable.BitmapDrawable(getResources(), ready);
+                        d.setBounds(0, 0, w, h);
+                        ((Button) row).setCompoundDrawables(d, null, null, null);
+                        ((Button) row).setCompoundDrawablePadding(Math.round(12 * dp));
+                    }
+                });
             }
         });
     }
+
+    private int chapterThumbGen = 0;
 
     private void skipChapter(int direction) {
         if (chapters.isEmpty()) return;
@@ -3304,9 +4266,7 @@ public class PlayerActivity extends AppCompatActivity {
                         target = startMs;
                         break;
                     }
-                } catch (Exception ignored) {
-                    /* skip */
-                }
+                } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3839" + " " + ignored.getClass().getSimpleName()); }
             }
         } else {
             for (int i = chapters.size() - 1; i >= 0; i--) {
@@ -3316,9 +4276,7 @@ public class PlayerActivity extends AppCompatActivity {
                         target = startMs;
                         break;
                     }
-                } catch (Exception ignored) {
-                    /* skip */
-                }
+                } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3851" + " " + ignored.getClass().getSimpleName()); }
             }
             if (target < 0) target = 0;
         }
@@ -3328,14 +4286,24 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void showSeekPreview(long positionMs) {
         if (seekPreview == null) return;
-        if (previewThumbTemplate == null || previewThumbTemplate.isEmpty()) {
+        int ci = chapterIndexAt(positionMs);
+        if (seekChapterView != null) {
+            if (ci >= 0 && !musicMode && showChapters) {
+                seekChapterView.setText(chapters.get(ci).label);
+                seekChapterView.setVisibility(View.VISIBLE);
+            } else {
+                seekChapterView.setVisibility(View.GONE);
+            }
+        }
+        if (previewThumbTemplate == null || previewThumbTemplate.isEmpty() || previewMisses >= 3) {
             seekPreview.setVisibility(View.GONE);
             return;
         }
-        seekPreview.setVisibility(View.VISIBLE);
         final int gen = ++previewGeneration;
         final String url = previewThumbTemplate.replace("__OFFSET__", String.valueOf(Math.max(0, positionMs)));
         logoExecutor.execute(() -> {
+            // Held seeks queue many frames: skip the ones already out of date before fetching.
+            if (gen != previewGeneration) return;
             Bitmap bitmap = null;
             HttpURLConnection conn = null;
             try {
@@ -3346,9 +4314,7 @@ public class PlayerActivity extends AppCompatActivity {
                 InputStream in = conn.getInputStream();
                 bitmap = BitmapFactory.decodeStream(in);
                 in.close();
-            } catch (Exception ignored) {
-                /* ignore */
-            } finally {
+            } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3889" + " " + ignored.getClass().getSimpleName()); } finally {
                 if (conn != null) conn.disconnect();
             }
             final Bitmap ready = bitmap;
@@ -3357,14 +4323,81 @@ public class PlayerActivity extends AppCompatActivity {
                     if (ready != null) ready.recycle();
                     return;
                 }
-                if (ready != null) seekPreview.setImageBitmap(ready);
+                if (ready != null) {
+                    previewMisses = 0;
+                    seekPreview.setImageBitmap(ready);
+                    seekPreview.setVisibility(View.VISIBLE);
+                    loadStripFrames(positionMs, gen);
+                } else {
+                    previewMisses++;
+                    android.util.Log.w("SeekPreview", "no frame for " + url.replaceAll("X-Plex-Token=[^&]*", ""));
+                }
             });
         });
     }
 
+    private final Runnable hideSeekPreviewRunnable = this::hideSeekPreview;
+
     private void hideSeekPreview() {
         previewGeneration += 1;
         if (seekPreview != null) seekPreview.setVisibility(View.GONE);
+        for (ImageView v : seekStrip) if (v != null) v.setVisibility(View.GONE);
+        if (seekChapterView != null) seekChapterView.setVisibility(View.GONE);
+    }
+
+    /** Frames around the scrub point (spaced by a slice of the runtime), cached so a scrub reuses them. */
+    private void loadStripFrames(final long centerMs, final int gen) {
+        if (previewThumbTemplate == null || previewThumbTemplate.isEmpty()) return;
+        final long duration = contentDurationMs();
+        final long step = Math.max(10_000L, Math.min(120_000L, (duration / 48 / 5_000L) * 5_000L));
+        final String template = previewThumbTemplate;
+        final int w = Math.round(96 * getResources().getDisplayMetrics().density);
+        final int h = Math.round(54 * getResources().getDisplayMetrics().density);
+        final long[] offsets = {centerMs - 2 * step, centerMs - step, centerMs + step, centerMs + 2 * step};
+        logoExecutor.execute(() -> {
+            for (int i = 0; i < 4; i++) {
+                if (gen != previewGeneration) return;
+                final long off = offsets[i];
+                if (off < 0 || (duration > 0 && off > duration)) {
+                    final int slot = i;
+                    mainHandler.post(() -> { if (gen == previewGeneration && seekStrip[slot] != null) seekStrip[slot].setVisibility(View.GONE); });
+                    continue;
+                }
+                final long key = (off / 5_000L) * 5_000L;
+                Bitmap bmp = stripFrames.get(key);
+                if (bmp == null) {
+                    HttpURLConnection conn = null;
+                    try {
+                        conn = (HttpURLConnection) new URL(template.replace("__OFFSET__", String.valueOf(key))).openConnection();
+                        conn.setConnectTimeout(2500);
+                        conn.setReadTimeout(2500);
+                        InputStream in = conn.getInputStream();
+                        Bitmap raw = BitmapFactory.decodeStream(in);
+                        in.close();
+                        if (raw != null) {
+                            bmp = Bitmap.createScaledBitmap(raw, w, h, true);
+                            if (bmp != raw) raw.recycle();
+                            stripFrames.put(key, bmp);
+                        }
+                    } catch (Exception ignored) {
+                        android.util.Log.w("SeekPreview", "strip frame failed " + ignored.getClass().getSimpleName());
+                    } finally {
+                        if (conn != null) conn.disconnect();
+                    }
+                }
+                final Bitmap ready = bmp;
+                final int slot = i;
+                mainHandler.post(() -> {
+                    if (gen != previewGeneration || seekStrip[slot] == null) return;
+                    if (ready != null) {
+                        seekStrip[slot].setImageBitmap(ready);
+                        seekStrip[slot].setVisibility(View.VISIBLE);
+                    } else {
+                        seekStrip[slot].setVisibility(View.GONE);
+                    }
+                });
+            }
+        });
     }
 
     private void updateActionVisibility() {
@@ -3477,6 +4510,8 @@ public class PlayerActivity extends AppCompatActivity {
         errorGeneration++;
         final String previousUrl = currentUrl;
         currentUrl = url.trim();
+        clearGapless();
+        gaplessAskedFor = "";
         absorbTimelineFromUrl(currentUrl);
         // A new stream: the badge re-reads what it is (Direct Play / Direct Stream / Transcoding …).
         updateModeChip();
@@ -3498,6 +4533,8 @@ public class PlayerActivity extends AppCompatActivity {
         streamSwapInFlight = false;
         mainHandler.removeCallbacks(clearSwapRunnable);
         skippedIntro = false;
+        introAutoFromMs = -1;
+        creditsAutoFromMs = -1;
         skippedCredits = false;
         clearSkipChips();
         playbackEnded = false;
@@ -3516,16 +4553,12 @@ public class PlayerActivity extends AppCompatActivity {
         if (player.getPlaybackState() != Player.STATE_IDLE || player.getMediaItemCount() > 0) {
             try {
                 player.stop();
-            } catch (Throwable ignored) {
-                /* Media3 stop is best-effort before replacing the item. */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4071" + " " + ignored.getClass().getSimpleName()); }
         }
         if (hardReset) {
             try {
                 player.clearMediaItems();
-            } catch (Throwable ignored) {
-                /* best-effort before queueStartPosition */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4078" + " " + ignored.getClass().getSimpleName()); }
         }
         queueStartPosition(currentUrl, offsetMs);
         transcodeSeekWaiting = false;
@@ -3862,7 +4895,44 @@ public class PlayerActivity extends AppCompatActivity {
         return codec.contains("srt") || codec.contains("subrip") || codec.equals("webvtt") || codec.equals("vtt");
     }
 
+    private boolean subtitleAutoSyncProbed;
+
+    /** The native launch carries no page answer, so ask the server once whether this title has speech data for auto-sync. */
+    private void probeSubtitleAutoSyncAvailability() {
+        if (subtitleAutoSyncProbed || subtitleAutoSyncAvailable || ratingKey == null || ratingKey.isEmpty()) return;
+        subtitleAutoSyncProbed = true;
+        final String probeKey = ratingKey;
+        final android.content.Context appCtx = getApplicationContext();
+        new Thread(() -> {
+            int[] answer = NativeSubtitleSync.run(appCtx, probeKey, "");
+            if (answer == null || answer[0] != 1) return;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed() && probeKey.equals(ratingKey)) subtitleAutoSyncAvailable = true;
+            });
+        }, "subtitle-auto-sync-probe").start();
+    }
+
     private void requestSubtitleAutoSync() {
+        toast(getString(R.string.player_subs_auto_sync_working));
+        final String syncKey = ratingKey == null ? "" : ratingKey;
+        final String syncSidecar = sidecarSubtitleUrl == null ? "" : sidecarSubtitleUrl;
+        final android.content.Context appCtx = getApplicationContext();
+        new Thread(() -> {
+            int[] answer = NativeSubtitleSync.run(appCtx, syncKey, syncSidecar);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || !syncKey.equals(ratingKey)) return;
+                if (answer == null) { requestSubtitleAutoSyncFromPage(); return; }
+                subtitleAutoSync = true;
+                subtitleAutoSyncAvailable = answer[0] == 1;
+                subtitleAutoSyncOffsetMs = Math.max(-5000, Math.min(5000, answer[1]));
+                applySubtitleDelay();
+                emitSettings();
+            });
+        }, "subtitle-auto-sync").start();
+    }
+
+    /** The old route: the page does the sync and sends the answer back with a session update (only when the native lookup failed). */
+    private void requestSubtitleAutoSyncFromPage() {
         JSObject data = new JSObject();
         data.put("ratingKey", ratingKey == null ? "" : ratingKey);
         data.put("subtitleStreamId", subtitleStreamId == null ? "" : subtitleStreamId);
@@ -3999,17 +5069,43 @@ public class PlayerActivity extends AppCompatActivity {
         try {
             long pos = Math.max(0, contentPositionMs() - timelineOriginMs);
             player.seekTo(pos);
-        } catch (Throwable ignored) {
-            /* ignore */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4554" + " " + ignored.getClass().getSimpleName()); }
     }
 
-    private void requestSubtitleSearch() {
+    /** Asks the page to search (the old path, kept as the fallback when the native search fails). */
+    private void requestSubtitleSearchViaPage() {
         subtitleSearchPending = true;
         JSObject data = new JSObject();
         data.put("ratingKey", ratingKey == null ? "" : ratingKey);
         PlayerBridge.get().emit("subtitleSearch", data);
+    }
+
+    /** OpenSubtitles through the Kotlin routes (no WebView); the hits join the subtitle list and the menu opens on them. */
+    private void requestSubtitleSearch() {
         toast(getString(R.string.player_subs_search));
+        final String key = ratingKey == null ? "" : ratingKey;
+        final android.content.Context appContext = getApplicationContext();
+        new Thread(() -> {
+            final String json = key.isEmpty() ? null : PlayerSubtitles.search(appContext, key, null);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (json == null) {
+                    requestSubtitleSearchViaPage();
+                    return;
+                }
+                try {
+                    List<OptionItem> found = parseOptions(new JSONObject(json).optJSONArray("items"));
+                    for (int i = subtitles.size() - 1; i >= 0; i--) {
+                        String id = subtitles.get(i).id;
+                        if (id != null && id.startsWith("os:")) subtitles.remove(i);
+                    }
+                    subtitles.addAll(found);
+                    showSubtitleMenu();
+                } catch (Exception e) {
+                    requestSubtitleSearchViaPage();
+                }
+            });
+        }, "smp-subtitle-search").start();
     }
 
     private void applySubtitleChoice(OptionItem picked) {
@@ -4017,16 +5113,55 @@ public class PlayerActivity extends AppCompatActivity {
             if (picked.downloadKey.isEmpty()) return;
             // PMS downloads the hit first; JS answers with sessionJson.sidecarResolved.
             pendingSidecarDownloadId = picked.id;
-            JSObject data = new JSObject();
-            data.put("ratingKey", ratingKey == null ? "" : ratingKey);
-            data.put("id", picked.id);
-            data.put("key", picked.downloadKey);
-            PlayerBridge.get().emit("subtitleDownload", data);
             toast(getString(R.string.player_subs_downloading));
+            final String key = ratingKey == null ? "" : ratingKey;
+            final android.content.Context appContext = getApplicationContext();
+            new Thread(() -> {
+                final String json = key.isEmpty() ? null : PlayerSubtitles.download(appContext, key, null, picked.downloadKey);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    String url = "";
+                    String codec = "";
+                    try {
+                        if (json != null) {
+                            JSONObject got = new JSONObject(json);
+                            url = got.optString("url", "");
+                            codec = got.isNull("codec") ? "" : got.optString("codec", "");
+                        }
+                    } catch (Exception ignored) {
+                        android.util.Log.w("SPSwallowed", "PlayerActivity:subtitleDownload");
+                    }
+                    if (url.isEmpty()) {
+                        if (json == null) {
+                            // Native could not reach Plex: ask the page, which answers through sidecarResolved.
+                            JSObject data = new JSObject();
+                            data.put("ratingKey", key);
+                            data.put("id", picked.id);
+                            data.put("key", picked.downloadKey);
+                            PlayerBridge.get().emit("subtitleDownload", data);
+                            return;
+                        }
+                        pendingSidecarDownloadId = null;
+                        toast(getString(R.string.player_subs_download_failed));
+                        return;
+                    }
+                    pendingSidecarDownloadId = null;
+                    OptionItem resolved = new OptionItem(picked.id, picked.label, url, picked.language, codec);
+                    for (int i = 0; i < subtitles.size(); i++) {
+                        if (picked.id.equals(subtitles.get(i).id)) subtitles.set(i, resolved);
+                    }
+                    applySubtitleChoice(resolved);
+                });
+            }, "smp-subtitle-download").start();
             return;
         }
         String previousSidecar = sidecarSubtitleUrl;
         String previousSubtitleId = subtitleStreamId == null ? "" : subtitleStreamId;
+        // The track already on (Off when off): nothing to change. On a server stream a pick restarts playback,
+        // and re-picking the same choice did that for nothing (and could land at the wrong time).
+        String pickedId = picked.id == null ? "" : picked.id;
+        String pickedUrl = picked.url == null ? "" : picked.url.trim();
+        if (pickedId.equals(previousSubtitleId) && pickedUrl.equals(previousSidecar == null ? "" : previousSidecar.trim())) return;
         subtitleStreamId = picked.id == null ? "" : picked.id;
         boolean sidecar = picked.url != null && !picked.url.trim().isEmpty();
         sidecarSubtitleUrl = sidecar ? picked.url : "";
@@ -4216,9 +5351,7 @@ public class PlayerActivity extends AppCompatActivity {
         applyingAudioTracks = true;
         try {
             dts.setParameters(builder.build());
-        } catch (Throwable ignored) {
-            /* track override is best-effort */
-        } finally {
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4771" + " " + ignored.getClass().getSimpleName()); } finally {
             applyingAudioTracks = false;
         }
     }
@@ -4307,7 +5440,28 @@ public class PlayerActivity extends AppCompatActivity {
         return null;
     }
 
+    /** Keep the audio / subtitle pick for this show or title (the web page does it from the stream event; no page is mounted here). */
+    private void rememberAvChoice(String audioId, String subtitleId) {
+        if (musicMode || liveStream || ratingKey == null || ratingKey.isEmpty()) return;
+        final java.util.List<String[]> audioRows = new ArrayList<>();
+        for (OptionItem item : audioTracks) audioRows.add(new String[] { nz(item.id), nz(item.language), nz(item.label) });
+        final java.util.List<String[]> subRows = new ArrayList<>();
+        for (OptionItem item : subtitles) subRows.add(new String[] { nz(item.id), nz(item.language), nz(item.label) });
+        final android.content.Context appCtx = getApplicationContext();
+        final String show = showKey;
+        final String key = ratingKey;
+        final String a = audioId == null ? "" : audioId;
+        final String s = subtitleId == null ? "" : subtitleId;
+        new Thread(() -> com.servermanagerportal.mediaplayer.data.PlayerAvChoice.remember(appCtx, show, key, a, s, audioRows, subRows),
+            "av-choice-save").start();
+    }
+
+    private static String nz(@Nullable String value) {
+        return value == null ? "" : value;
+    }
+
     private void notifyTracksOnlyChange() {
+        rememberAvChoice(audioStreamId, subtitleStreamId);
         JSObject data = new JSObject();
         data.put("qualityId", qualityId == null ? "" : qualityId);
         data.put("audioStreamId", audioStreamId == null ? "" : audioStreamId);
@@ -4417,9 +5571,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (player.getPlaybackState() != Player.STATE_IDLE || player.getMediaItemCount() > 0) {
             try {
                 player.stop();
-            } catch (Throwable ignored) {
-                /* best-effort before replacing the item */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4972" + " " + ignored.getClass().getSimpleName()); }
         }
         queueStartPosition(currentUrl, PlaybackUrls.isTranscodeUrl(currentUrl) ? 0 : offset);
         player.setPlayWhenReady(!userPaused);
@@ -4493,6 +5645,53 @@ public class PlayerActivity extends AppCompatActivity {
         if ("seek".equals(reason) && !PlaybackUrls.isTranscodeUrl(currentUrl)) return;
         // Coalesce with in-flight seek/quality rebuilds so PMS doesn't mint ghost sessions.
         markStreamSwap();
+        setBufferingVisible(true);
+        final String cur = currentUrl == null ? "" : currentUrl;
+        final boolean pmsUrl = cur.startsWith("http") && !cur.contains("/api/media-player/");
+        final java.util.List<PlayerStreamRebuild.Attempt> plan = !liveStream && pmsUrl && ratingKey != null && !ratingKey.isEmpty()
+            ? PlayerStreamRebuild.attempts(q, PlaybackUrls.isTranscodeUrl(cur), reason) : null;
+        if (plan == null) {
+            emitStreamChange(q, a, s, mi, positionMs, reason, null, null);
+            return;
+        }
+        // Rebuild here, without the page: the Kotlin /play route builds the stream. If that finds nothing the page still gets the request.
+        final android.content.Context appContext = getApplicationContext();
+        final String key = ratingKey;
+        final String previous = timelineReporter.sessionId;
+        final boolean hls = PlaybackUrls.isTranscodeUrl(cur);
+        final long offset = Math.max(0, positionMs);
+        final int swapGen = ++nativeRebuildGen;
+        SEEK_EXECUTOR.execute(() -> {
+            final String json = PlayerStreamRebuild.rebuild(appContext, key, null, previous, offset, q, a, s, mi, hls, reason);
+            mainHandler.post(() -> {
+                if (swapGen != nativeRebuildGen || finishing || player == null) return;
+                String src = "";
+                String sid = "";
+                try {
+                    if (json != null) {
+                        JSONObject got = new JSONObject(json);
+                        src = got.optString("src", "");
+                        sid = got.optString("sessionId", "");
+                    }
+                } catch (Exception ignored) {
+                    android.util.Log.w("SPSwallowed", "PlayerActivity:streamRebuild");
+                }
+                if (src.isEmpty()) {
+                    emitStreamChange(q, a, s, mi, positionMs, reason, null, null);
+                    return;
+                }
+                applyUpdateSrc(src, headersJson, offset, true);
+                emitStreamChange(q, a, s, mi, positionMs, reason, src, sid);
+            });
+        });
+    }
+
+    /** Bumped per native stream rebuild, so only the latest one swaps the stream. */
+    private int nativeRebuildGen;
+
+    /** Tells the page the choice; with `src` set the stream is already swapped and the page only keeps its state in step. */
+    private void emitStreamChange(String q, String a, String s, int mi, long positionMs, @Nullable String reason, @Nullable String src, @Nullable String sessionId) {
+        rememberAvChoice(a, s);
         JSObject data = new JSObject();
         data.put("qualityId", q == null ? "" : q);
         data.put("audioStreamId", a == null ? "" : a);
@@ -4500,8 +5699,12 @@ public class PlayerActivity extends AppCompatActivity {
         data.put("mediaIndex", mi);
         data.put("positionMs", Math.max(0, positionMs));
         if (reason != null && !reason.isEmpty()) data.put("reason", reason);
+        if (src != null && !src.isEmpty()) {
+            data.put("handled", true);
+            data.put("src", src);
+            if (sessionId != null && !sessionId.isEmpty()) data.put("sessionId", sessionId);
+        }
         PlayerBridge.get().emit("streamChange", data);
-        setBufferingVisible(true);
     }
 
     private void openExternalPlayer() {
@@ -4512,6 +5715,7 @@ public class PlayerActivity extends AppCompatActivity {
             intent.setDataAndType(Uri.parse(currentUrl), "video/*");
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             Intent chooser = Intent.createChooser(intent, getString(R.string.player_external));
+            leavingForOurOwnScreen = true;
             startActivity(chooser);
             emitProgress("paused");
         } catch (Exception e) {
@@ -4519,26 +5723,160 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
-    private void enterPip() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        if (isTelevision()) return;
-        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return;
+    private static final String PIP_PLAY_PAUSE_ACTION = "com.streampilot.mediaplayer.PIP_PLAY_PAUSE";
+    private BroadcastReceiver pipReceiver;
+    /** Our own screens (the external-player chooser) also count as "leaving"; they must not open the window. */
+    private boolean leavingForOurOwnScreen;
+
+    /** True when this device can show a picture-in-picture window at all. */
+    private boolean canPip() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+
+    /** The window takes the shape of the picture being played (16:9 until the size is known). */
+    private Rational pipAspectRatio() {
+        int width = 16;
+        int height = 9;
         try {
-            PictureInPictureParams params = new PictureInPictureParams.Builder()
-                .setAspectRatio(new Rational(16, 9))
-                .build();
-            enterPictureInPictureMode(params);
+            VideoSize size = player == null ? null : player.getVideoSize();
+            if (size != null && size.width > 0 && size.height > 0) {
+                width = Math.max(1, Math.round(size.width * (size.pixelWidthHeightRatio > 0 ? size.pixelWidthHeightRatio : 1f) * 100));
+                height = size.height * 100;
+            }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5096" + " " + ignored.getClass().getSimpleName()); }
+        // Android refuses ratios outside roughly 1:2.39 to 2.39:1.
+        double ratio = width / (double) height;
+        if (ratio > 2.39) return new Rational(239, 100);
+        if (ratio < 1 / 2.39) return new Rational(100, 239);
+        return new Rational(width, height);
+    }
+
+    /** Play / pause on the little window itself. */
+    private RemoteAction pipPlayPauseAction() {
+        boolean playing = player != null && player.getPlayWhenReady();
+        String label = getString(playing ? R.string.player_pause : R.string.player_play);
+        Intent intent = new Intent(PIP_PLAY_PAUSE_ACTION).setPackage(getPackageName());
+        PendingIntent pending = PendingIntent.getBroadcast(this, 7, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new RemoteAction(
+            Icon.createWithResource(this, playing ? R.drawable.ic_player_pause : R.drawable.ic_player_play),
+            label, label, pending);
+    }
+
+    private PictureInPictureParams pipParams() {
+        PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
+            .setAspectRatio(pipAspectRatio())
+            .setActions(java.util.Collections.singletonList(pipPlayPauseAction()));
+        return builder.build();
+    }
+
+    /** Keeps the window's shape and play / pause button right while it is showing. */
+    private void updatePipParams() {
+        if (!canPip() || !isInPictureInPictureMode()) return;
+        try {
+            setPictureInPictureParams(pipParams());
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5130" + " " + ignored.getClass().getSimpleName()); }
+    }
+
+    private void registerPipReceiver() {
+        if (pipReceiver != null || !canPip()) return;
+        pipReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null || !PIP_PLAY_PAUSE_ACTION.equals(intent.getAction()) || player == null) return;
+                applyPlayPause(!player.getPlayWhenReady());
+                updatePipParams();
+            }
+        };
+        ContextCompat.registerReceiver(this, pipReceiver, new IntentFilter(PIP_PLAY_PAUSE_ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    private void unregisterPipReceiver() {
+        if (pipReceiver == null) return;
+        try {
+            unregisterReceiver(pipReceiver);
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5153" + " " + ignored.getClass().getSimpleName()); }
+        pipReceiver = null;
+    }
+
+    private void enterPip() {
+        if (!canPip() || finishing || player == null) return;
+        if (isInPictureInPictureMode()) return;
+        try {
+            registerPipReceiver();
+            enterPictureInPictureMode(pipParams());
             setChromeVisible(false);
         } catch (Exception e) {
             toast("PiP unavailable");
         }
     }
 
+    /** Pressing Home (or swiping up) while something is playing shrinks it to a window instead of stopping it. */
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (finishing || minimized || player == null || userPaused || leavingForOurOwnScreen) return;
+        if (!player.getPlayWhenReady() || isInPictureInPictureMode()) return;
+        enterPip();
+    }
+
     private void updatePipVisibility() {
-        boolean show = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-            && !isTelevision()
-            && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+        // The button is for touch screens; on a TV the remote's Home button opens the window.
+        boolean show = canPip() && !isTelevision();
         if (pipBtn != null) pipBtn.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    private ViewGroup badgesHomeRow;
+    private ViewGroup bufferedHome;
+    private int bufferedHomeIndex;
+    private ViewGroup.LayoutParams badgesHomeParams;
+
+    /**
+     * The delivery / resolution / codec chips sit centred on the transport row. On a phone in
+     * portrait that row also holds the transport buttons, the time, the end time and the gear, so
+     * they overlap: there the chips get their own line under the row instead.
+     */
+    private void placeBadgesForWidth() {
+        View badges = findViewById(R.id.player_osd_badges);
+        ViewGroup chrome = findViewById(R.id.player_chrome);
+        if (badges == null || chrome == null || !(badges.getParent() instanceof ViewGroup)) return;
+        if (badgesHomeRow == null) {
+            badgesHomeRow = (ViewGroup) badges.getParent();
+            badgesHomeParams = badges.getLayoutParams();
+        }
+        boolean narrow = !isTelevision() && getResources().getConfiguration().screenWidthDp < 600;
+        boolean stacked = badges.getParent() == chrome;
+        if (narrow == stacked) return;
+        // "44s buffered" also collides with the end time in portrait: it rides along with the chips.
+        View buffered = findViewById(R.id.player_buffer_label);
+        if (buffered != null && buffered.getParent() instanceof ViewGroup && badges instanceof ViewGroup) {
+            if (bufferedHome == null) {
+                bufferedHome = (ViewGroup) buffered.getParent();
+                bufferedHomeIndex = bufferedHome.indexOfChild(buffered);
+            }
+            ((ViewGroup) buffered.getParent()).removeView(buffered);
+            if (narrow) ((ViewGroup) badges).addView(buffered);
+            else bufferedHome.addView(buffered, Math.min(bufferedHomeIndex, bufferedHome.getChildCount()));
+        }
+        ((ViewGroup) badges.getParent()).removeView(badges);
+        if (narrow) {
+            int at = chrome.indexOfChild(badgesHomeRow) + 1;
+            android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            lp.topMargin = Math.round(8 * getResources().getDisplayMetrics().density);
+            chrome.addView(badges, at, lp);
+        } else {
+            badgesHomeRow.addView(badges, badgesHomeParams);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        placeBadgesForWidth();
     }
 
     private boolean isTelevision() {
@@ -4566,9 +5904,7 @@ public class PlayerActivity extends AppCompatActivity {
             player.setPlayWhenReady(false);
             try {
                 player.pause();
-            } catch (Throwable ignored) {
-                /* setPlayWhenReady is the source of truth */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5262" + " " + ignored.getClass().getSimpleName()); }
         } else {
             if (userPaused && rewindOnResumeSec > 0 && pausePositionMs >= 0) {
                 long target = Math.max(0, pausePositionMs - (rewindOnResumeSec * 1000L));
@@ -4581,15 +5917,11 @@ public class PlayerActivity extends AppCompatActivity {
             player.setPlayWhenReady(true);
             try {
                 player.play();
-            } catch (Throwable ignored) {
-                /* some TVs ignore setPlayWhenReady until play() */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5277" + " " + ignored.getClass().getSimpleName()); }
             if (player.getPlaybackState() == Player.STATE_IDLE && player.getMediaItemCount() > 0) {
                 try {
                     player.prepare();
-                } catch (Throwable ignored) {
-                    /* prepare after stop/idle is best-effort */
-                }
+                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5283" + " " + ignored.getClass().getSimpleName()); }
             }
         }
         updatePlayPauseLabel();
@@ -4611,10 +5943,10 @@ public class PlayerActivity extends AppCompatActivity {
         bumpChrome();
         seekFlashView.animate().cancel();
         seekFlashView.setAlpha(1f);
-        seekFlashView.setText((direction < 0 ? "−" : "+") + (seekStepMs(direction) / 1000L));
+        seekFlashView.setText(seekFlashLabel(direction));
         seekFlashView.setVisibility(View.VISIBLE);
         mainHandler.removeCallbacks(hideSeekFlashRunnable);
-        mainHandler.postDelayed(hideSeekFlashRunnable, 650);
+        mainHandler.postDelayed(hideSeekFlashRunnable, 900);
     }
 
     private void previewSeekBy(long deltaMs) {
@@ -4629,6 +5961,9 @@ public class PlayerActivity extends AppCompatActivity {
             seekBar.setProgress((int) Math.min(1000, Math.max(0, (target * 1000L) / duration)));
         }
         setTimeLabels(target, Math.max(0, duration));
+        showSeekPreview(target);
+        mainHandler.removeCallbacks(hideSeekPreviewRunnable);
+        mainHandler.postDelayed(hideSeekPreviewRunnable, 1300);
         bumpChrome();
         // Move the picture on each step. Direct Play only — no new server session.
         if (!shouldRestartForSeek()) {
@@ -4640,25 +5975,51 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
+    /** Total moved by this run of presses: "+30" under a minute, "+1:30" beyond. */
+    private String seekFlashLabel(int direction) {
+        long moved = seekGestureOriginMs >= 0 && scrubTargetMs >= 0
+            ? scrubTargetMs - seekGestureOriginMs
+            : direction * seekStepMs(direction);
+        long seconds = Math.round(Math.abs(moved) / 1000d);
+        String sign = moved < 0 || (moved == 0 && direction < 0) ? "−" : "+";
+        if (seconds < 60) return sign + seconds;
+        return sign + (seconds / 60) + ":" + String.format(Locale.US, "%02d", seconds % 60);
+    }
+
     private void startSeekHold(int direction) {
+        mainHandler.removeCallbacks(seekCommitRunnable);
+        if (seekGestureOriginMs < 0) {
+            seekGestureOriginMs = scrubTargetMs >= 0 ? scrubTargetMs : contentPositionMs();
+        }
         seekHoldDirection = direction < 0 ? -1 : 1;
+        seekHoldStartedAtMs = android.os.SystemClock.elapsedRealtime();
         previewSeekBy(seekHoldDirection * seekStepMs(seekHoldDirection));
         flashSeek(seekHoldDirection);
+        // Repeating steps start only when the remote really repeats the key (see dispatchKeyEvent). A timer from the
+        // press turned a tap into a held, speeding-up rewind whenever a cheap remote's key-up arrived late.
         mainHandler.removeCallbacks(seekHoldRunnable);
-        mainHandler.postDelayed(seekHoldRunnable, 420);
+        seekHoldRepeating = false;
     }
+
+    private boolean seekHoldRepeating;
 
     private void stopSeekHold() {
         int direction = seekHoldDirection;
         seekHoldDirection = 0;
+        seekHoldRepeating = false;
         mainHandler.removeCallbacks(seekHoldRunnable);
-        if (direction != 0 && scrubTargetMs >= 0 && player != null && !finishing) {
-            seekToContent(scrubTargetMs, true);
-        }
+        if (direction == 0) return;
+        // Not yet: another press within the delay adds to this one (one seek for the lot,
+        // which on a transcode is one stream restart instead of one per press).
+        scrubHoldUntilMs = android.os.SystemClock.elapsedRealtime() + 1600;
+        mainHandler.removeCallbacks(seekCommitRunnable);
+        mainHandler.postDelayed(seekCommitRunnable, SEEK_COMMIT_DELAY_MS);
     }
 
     private void setTimeLabels(long pos, long duration) {
         if (timeView != null) timeView.setText(formatClock(pos));
+        updateChapterLabel(pos);
+        updateChapterTicks(duration);
         long remaining = Math.max(0, duration - pos);
         if (remainingView != null) {
             remainingView.setText(duration > 0 ? ("-" + formatClock(remaining)) : "");
@@ -4694,6 +6055,8 @@ public class PlayerActivity extends AppCompatActivity {
         if (introEndMs < 0) return;
         seekToContent(introEndMs, true);
         skippedIntro = true;
+        introAutoFromMs = -1;
+        setSkipCountdown(skipIntroBtn, R.string.player_skip_intro, 0);
         dismissSkipIntroChip();
         emitProgress("playing");
     }
@@ -4785,6 +6148,16 @@ public class PlayerActivity extends AppCompatActivity {
         return false;
     }
 
+    private static final long AUTO_SKIP_DELAY_MS = 5000;
+    private long introAutoFromMs = -1;
+    private long creditsAutoFromMs = -1;
+
+    private void setSkipCountdown(Button btn, int labelRes, long leftMs) {
+        if (btn == null) return;
+        String base = getString(labelRes);
+        btn.setText(leftMs > 0 ? base + " (" + ((leftMs + 999) / 1000) + ")" : base);
+    }
+
     private void maybeAutoSkip() {
         if (player == null) return;
         long pos = contentPositionMs();
@@ -4792,12 +6165,36 @@ public class PlayerActivity extends AppCompatActivity {
         boolean creditsAuto = "auto".equals(skipCreditsMode) || autoSkipCredits;
         boolean introOff = "off".equals(skipIntroMode);
         boolean creditsOff = "off".equals(skipCreditsMode);
-        if (introAuto && !skippedIntro && introStartMs >= 0 && introEndMs > introStartMs
-            && pos >= introStartMs && pos < introEndMs) {
-            doSkipIntro();
+        // Auto: show the Skip button with a short countdown (like the official app), then skip.
+        // Counted in playback time, so pausing holds the countdown.
+        boolean introAutoNow = introAuto && !skippedIntro && introStartMs >= 0 && introEndMs > introStartMs
+            && pos >= introStartMs && pos < introEndMs;
+        if (introAutoNow) {
+            if (introAutoFromMs < 0 || pos < introAutoFromMs) introAutoFromMs = pos;
+            long left = AUTO_SKIP_DELAY_MS - (pos - introAutoFromMs);
+            if (left <= 0) {
+                introAutoFromMs = -1;
+                doSkipIntro();
+            } else {
+                setSkipCountdown(skipIntroBtn, R.string.player_skip_intro, left);
+            }
+        } else if (introAutoFromMs >= 0) {
+            introAutoFromMs = -1;
+            setSkipCountdown(skipIntroBtn, R.string.player_skip_intro, 0);
         }
-        if (creditsAuto && !skippedCredits && creditsStartMs >= 0 && pos >= creditsStartMs) {
-            doSkipCredits();
+        boolean creditsAutoNow = creditsAuto && !skippedCredits && creditsStartMs >= 0 && pos >= creditsStartMs;
+        if (creditsAutoNow) {
+            if (creditsAutoFromMs < 0 || pos < creditsAutoFromMs) creditsAutoFromMs = pos;
+            long left = AUTO_SKIP_DELAY_MS - (pos - creditsAutoFromMs);
+            if (left <= 0) {
+                creditsAutoFromMs = -1;
+                doSkipCredits();
+                return;
+            }
+            setSkipCountdown(skipCreditsBtn, R.string.player_skip_credits, left);
+        } else if (creditsAutoFromMs >= 0) {
+            creditsAutoFromMs = -1;
+            setSkipCountdown(skipCreditsBtn, R.string.player_skip_credits, 0);
         }
         boolean inIntro = !introOff && inIntroRange();
         boolean inCredits = !creditsOff && inCreditsRange();
@@ -4819,6 +6216,11 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void maybeShowUpNext() {
         if (upNextRow == null) return;
+        // Music runs straight on to the next track: no Up Next / More like this card over the CD.
+        if (musicMode) {
+            if (upNextRow.getVisibility() == View.VISIBLE) upNextRow.setVisibility(View.GONE);
+            return;
+        }
         long pos = contentPositionMs();
         long duration = contentDurationMs();
         boolean nearEnd = duration > 0 && pos >= Math.max(0, duration - 30_000);
@@ -4826,7 +6228,9 @@ public class PlayerActivity extends AppCompatActivity {
         boolean showWindow = nearEnd || inCredits;
         boolean hasNext = nextRatingKey != null && !nextRatingKey.isEmpty();
         boolean showNext = showWindow && hasNext && !watchCreditsChosen;
-        boolean showRelated = showWindow && !relatedItems.isEmpty() && (!hasNext || watchCreditsChosen);
+        // More like this only when nothing is left to play: the last episode of a season or series, or a movie.
+        // With a next episode, Watch credits just keeps playing, with no card.
+        boolean showRelated = showWindow && !relatedItems.isEmpty() && !hasNext && !relatedDismissed;
         boolean show = showNext || showRelated;
         boolean wasHidden = upNextRow.getVisibility() != View.VISIBLE;
         upNextRow.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -4848,6 +6252,13 @@ public class PlayerActivity extends AppCompatActivity {
             if (upNextPlayBtn != null) {
                 upNextPlayBtn.setText(R.string.player_play_now);
                 upNextPlayBtn.setOnClickListener(v -> playRelatedItem(first.id));
+            }
+            if (upNextKeepBtn != null) {
+                upNextKeepBtn.setVisibility(View.VISIBLE);
+                upNextKeepBtn.setOnClickListener(v -> {
+                    relatedDismissed = true;
+                    if (upNextRow != null) upNextRow.setVisibility(View.GONE);
+                });
             }
         } else {
             if (upNextKicker != null) upNextKicker.setText(R.string.player_up_next);
@@ -4884,6 +6295,7 @@ public class PlayerActivity extends AppCompatActivity {
                     upNextCountdown.setVisibility(View.GONE);
                 }
             }
+            if (upNextKeepBtn != null) upNextKeepBtn.setVisibility(View.GONE);
             if (upNextCreditsBtn != null) {
                 upNextCreditsBtn.setVisibility(View.VISIBLE);
                 upNextCreditsBtn.setText(R.string.player_watch_credits);
@@ -4891,8 +6303,17 @@ public class PlayerActivity extends AppCompatActivity {
             }
             if (upNextPlayBtn != null) {
                 upNextPlayBtn.setText(R.string.player_play_now);
-                upNextPlayBtn.setOnClickListener(v -> finishForPlayNext());
+                upNextPlayBtn.setOnClickListener(v -> finishForPlayNextPressed());
             }
+        }
+        // Safety net for autoplay: the player normally reports "ended" and advances, but a stream that
+        // stalls in its last moments (a Plex transcode whose playlist is not closed yet, a file a touch
+        // longer than its metadata) never does, and the Up Next card just sat there until Play now was
+        // pressed. At the very end, advance anyway. finishForPlayNext ignores a second call.
+        if (showNext && autoplayNext && !userPaused && !musicMode && !liveStream
+            && duration > 0 && pos >= duration - 1_200) {
+            finishForPlayNext();
+            return;
         }
         if (wasHidden) {
             // Keep the card usable: hide OSD so D-pad does not open chrome, and focus Play now.
@@ -4909,7 +6330,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private boolean isUpNextFocused() {
         View focus = getCurrentFocus();
-        return focus != null && (focus == upNextPlayBtn || focus == upNextCreditsBtn);
+        return focus != null && (focus == upNextPlayBtn || focus == upNextCreditsBtn || focus == upNextKeepBtn);
     }
 
     private void focusUpNextControls() {
@@ -4935,8 +6356,17 @@ public class PlayerActivity extends AppCompatActivity {
         });
     }
 
+    /** Set when a native launch's "More like this" pick closes this player: the title to start next. */
+    private String relatedChainKey = null;
+
     private void playRelatedItem(String ratingKey) {
         if (ratingKey == null || ratingKey.isEmpty()) return;
+        // A native launch has no page listening: this activity starts the picked title itself, like the next episode.
+        if (getIntent() != null && getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false)) {
+            relatedChainKey = ratingKey;
+            finishWithResult(false, false); // not "ended": leaving mid-title must not mark it watched
+            return;
+        }
         JSObject data = new JSObject();
         data.put("ratingKey", ratingKey);
         PlayerBridge.get().emit("playRelated", data);
@@ -5023,7 +6453,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (bufferLabelView == null) return;
         long position = Math.max(0, timelineOriginMs + Math.max(0, player.getCurrentPosition()));
         long aheadSec = Math.max(0, buffered - position) / 1000;
-        boolean show = !musicMode && aheadSec >= 1 && buffered < duration - 1000;
+        boolean show = showInfoChips && !musicMode && aheadSec >= 1 && buffered < duration - 1000;
         if (!show) {
             bufferLabelView.setVisibility(View.GONE);
             return;
@@ -5046,7 +6476,9 @@ public class PlayerActivity extends AppCompatActivity {
     private void emitProgress(String state) {
         boolean seekBuffer = "buffering".equals(state)
             && (seekingUi || android.os.SystemClock.elapsedRealtime() - lastSeekAtMs < 4_000);
-        if (!seekBuffer) pingPlexTimeline(state);
+        // Closing: finishWithResult sends the one "stopped" ping itself (with the final position); a second one here doubled it.
+        boolean closingStop = finishing && "stopped".equals(state);
+        if (!seekBuffer && !closingStop) pingPlexTimeline(state);
         if (player == null) return;
         JSObject data = new JSObject();
         data.put("state", state);
@@ -5185,6 +6617,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void pingPlexTimeline(String rawState, long positionOverrideMs) {
         String state = PlexTimelineReporter.normalizeState(rawState);
+        if (serverTerminated && !"stopped".equals(state)) return;
         if (!timelineReporter.shouldPing(state, SystemClock.elapsedRealtime())) return;
         absorbTimelineFromUrl(currentUrl);
         if (ratingKey == null || ratingKey.trim().isEmpty()) return;
@@ -5194,9 +6627,7 @@ public class PlayerActivity extends AppCompatActivity {
             try {
                 positionMs = Math.max(0L, contentPositionMs());
                 durationMs = Math.max(durationMs, contentDurationMs());
-            } catch (Throwable ignored) {
-                /* player tearing down */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5970" + " " + ignored.getClass().getSimpleName()); }
         }
         if (positionOverrideMs >= 0L) positionMs = positionOverrideMs;
         final String pingState = state;
@@ -5228,6 +6659,8 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void setChromeVisible(boolean visible) {
+        // Nothing may pull the controls (and focus) up from under the session-ended box.
+        if (visible && serverTerminated) return;
         boolean wasHidden = chrome == null || chrome.getVisibility() != View.VISIBLE;
         // A menu blocks focus on the controls while it is open. If one ever closed without
         // undoing that, the cog and seek bar could not be reached again: undo it whenever the
@@ -5237,8 +6670,12 @@ public class PlayerActivity extends AppCompatActivity {
         int vis = visible ? View.VISIBLE : View.GONE;
         if (chrome != null) chrome.setVisibility(vis);
         // The cast strip is opened on demand: it never comes back with the controls by itself.
-        if (!visible && castPanel != null) castPanel.setVisibility(View.GONE);
+        if (!visible && castPanel != null) {
+            castPanel.setVisibility(View.GONE);
+            placeSkipRow();
+        }
         if (topBar != null) topBar.setVisibility(vis);
+        if (topFade != null) topFade.setVisibility(vis);
         View topEnd = findViewById(R.id.player_top_end);
         if (topEnd != null) topEnd.setVisibility(vis);
         setClockVisible(visible);
@@ -5274,6 +6711,60 @@ public class PlayerActivity extends AppCompatActivity {
         if (playPauseBtn != null) playPauseBtn.requestFocus();
     }
 
+    /**
+     * The server ended the session (e.g. "stop playback paused for X", or an admin Stop):
+     * halt the player and show Plex's reason, the way the official apps do. OK closes.
+     */
+    private void onServerTerminated(String text) {
+        if (serverTerminated || isFinishing()) return;
+        serverTerminated = true;
+        if (player != null) {
+            try {
+                player.setPlayWhenReady(false);
+                player.stop();
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6067" + " " + ignored.getClass().getSimpleName()); }
+        }
+        String message = text == null || text.trim().isEmpty()
+            ? getString(R.string.player_session_ended_default)
+            : text.trim();
+        View scrim = findViewById(R.id.player_ended_scrim);
+        if (scrim == null) {
+            showError(message);
+            return;
+        }
+        if (isOptionDialogShowing()) hideOptionSheet();
+        hideError();
+        setBufferingVisible(false);
+        mainHandler.removeCallbacks(hideChromeRunnable);
+        setChromeVisible(false);
+        TextView messageView = findViewById(R.id.player_ended_message);
+        if (messageView != null) messageView.setText(message);
+        ImageView icon = findViewById(R.id.player_ended_icon);
+        if (icon != null) {
+            android.util.TypedValue accentValue = new android.util.TypedValue();
+            int accent = getTheme().resolveAttribute(R.attr.playerAccent, accentValue, true)
+                ? accentValue.data : 0xFFFFFFFF;
+            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            ring.setColor((accent & 0x00FFFFFF) | 0x29000000);
+            icon.setBackground(ring);
+            icon.setColorFilter(accent | 0xFF000000);
+        }
+        scrim.setAlpha(0f);
+        scrim.setVisibility(View.VISIBLE);
+        scrim.animate().alpha(1f).setDuration(180).start();
+        View ok = findViewById(R.id.player_ended_ok);
+        if (ok != null) {
+            ok.setOnClickListener(v -> finishWithResult(false, false));
+            ok.requestFocus();
+        }
+    }
+
+    private boolean isEndedBoxShowing() {
+        View scrim = findViewById(R.id.player_ended_scrim);
+        return scrim != null && scrim.getVisibility() == View.VISIBLE;
+    }
+
     private void hideError() {
         if (errorView != null) errorView.setVisibility(View.GONE);
     }
@@ -5291,13 +6782,12 @@ public class PlayerActivity extends AppCompatActivity {
             if (cookie != null && !cookie.isEmpty()) {
                 headers.put("Cookie", cookie);
             }
-        } catch (Throwable ignored) {
-            /* CookieManager not ready */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6129" + " " + ignored.getClass().getSimpleName()); }
         return headers;
     }
 
     private void bumpChrome() {
+        if (inPictureInPicture()) return;
         setChromeVisible(true);
         mainHandler.removeCallbacks(hideChromeRunnable);
         mainHandler.postDelayed(hideChromeRunnable, controlsTimeoutMs);
@@ -5417,9 +6907,7 @@ public class PlayerActivity extends AppCompatActivity {
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                 in.close();
                 label = transcodeDetailLabel(new JSONObject(out.toString("UTF-8")), session);
-            } catch (Exception ignored) {
-                /* unknown: keep the generic badge */
-            } finally {
+            } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6256" + " " + ignored.getClass().getSimpleName()); } finally {
                 if (conn != null) conn.disconnect();
             }
             final String found = label;
@@ -5546,6 +7034,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Badge after the codecs: SRT / PGS / … for the subtitle currently in use. Hidden when Off. */
     private void updateSubtitleChip() {
+        updateAudioFxChip();
         if (subtitleChipView == null) return;
         boolean modeShown = chipShown(modeChipView);
         boolean resolutionShown = chipShown(resolutionChipView)
@@ -5558,6 +7047,21 @@ public class PlayerActivity extends AppCompatActivity {
         subtitleChipView.setText(label);
         subtitleChipView.setVisibility(View.VISIBLE);
         setChipStartMargin(subtitleChipView, modeShown || resolutionShown);
+    }
+
+    /** Pill while the server is applying Boost dialog / Normalize loudness (the stream URL carries the flags). */
+    private void updateAudioFxChip() {
+        if (audioFxChipView == null) return;
+        String url = musicMode || liveStream || currentUrl == null ? "" : currentUrl;
+        boolean dialog = url.contains("boostDialog=1");
+        boolean loudness = url.contains("normalizeLoudness=1");
+        if (!dialog && !loudness) {
+            audioFxChipView.setVisibility(View.GONE);
+            return;
+        }
+        audioFxChipView.setText(dialog && loudness ? "Dialog boost · Normalized" : dialog ? "Dialog boost" : "Normalized");
+        audioFxChipView.setVisibility(View.VISIBLE);
+        setChipStartMargin(audioFxChipView, true);
     }
 
     private String currentSubtitleFormatBadge() {
@@ -5692,7 +7196,17 @@ public class PlayerActivity extends AppCompatActivity {
 
     private long contentPositionMs() {
         if (scrubTargetMs >= 0) return scrubTargetMs;
+        // A restart onto a playlist that reports absolute time must not be reported as offset + position (25:22
+        // became 50:43 on the server when the first "playing" report went out before the screen's tick).
+        reconcileTranscodeOrigin();
         long pos = player != null ? Math.max(0, player.getCurrentPosition()) : 0;
+        // A rebuilt stream is queued at its resume point (origin) while the player can still report the old stream's
+        // position for a moment; origin + that stale position went out as a ping 28 s ahead (35 s read as 63 s).
+        // A stream that counts from 0 cannot have played longer than the time since it was queued.
+        if (transcodeAnchorMs >= 5000 && transcodeQueuedAtMs > 0 && PlaybackUrls.isTranscodeUrl(currentUrl)) {
+            long sinceQueued = android.os.SystemClock.elapsedRealtime() - transcodeQueuedAtMs;
+            if (pos > sinceQueued + 5000) pos = Math.max(0, sinceQueued);
+        }
         return Math.max(0, timelineOriginMs + pos);
     }
 
@@ -5713,11 +7227,23 @@ public class PlayerActivity extends AppCompatActivity {
      * Some Plex playlists already report the resume time as the player position.
      * Adding that same offset again shows 58:14 when the title was stopped at 29:07.
      */
+    /** When the current transcode stream was queued: tells "counts from the resume point" from "has played that long". */
+    private long transcodeQueuedAtMs;
+
     private void reconcileTranscodeOrigin() {
         if (transcodeAnchorMs < 5000 || player == null || !PlaybackUrls.isTranscodeUrl(currentUrl)) return;
+        // Not loaded yet: the position can still be the old stream's.
+        if (player.getPlaybackState() == Player.STATE_IDLE) return;
         long playerPos = Math.max(0, player.getCurrentPosition());
         long anchor = transcodeAnchorMs;
         if (playerPos + 3000 < anchor) return;
+        // A stream that counts from 0 reaches the resume point only by really playing that long. Only a position
+        // well beyond the time since this stream was queued means the playlist reports absolute time.
+        long sinceQueued = android.os.SystemClock.elapsedRealtime() - transcodeQueuedAtMs;
+        if (transcodeQueuedAtMs > 0 && playerPos <= sinceQueued + 5000) {
+            transcodeAnchorMs = 0;
+            return;
+        }
         transcodeAnchorMs = 0;
         if (playerPos > anchor + anchor / 2) {
             timelineOriginMs = 0;
@@ -5755,6 +7281,39 @@ public class PlayerActivity extends AppCompatActivity {
      * A seek that hits a rejected range or a dead transcode segment reloads
      * once at that timestamp. Errors from the stream being replaced are ignored.
      */
+    /**
+     * ERROR_CODE_AUDIO_TRACK_WRITE_FAILED (-6 = dead object) leaves the player idle although sound was
+     * playing. Preparing again rebuilds the audio sink at the same position, so a one-off audio
+     * output hiccup does not end playback or show an error.
+     */
+    private boolean tryAudioSinkRecovery(PlaybackException error) {
+        int code = error.errorCode;
+        if (code != PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+            && code != PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED) {
+            return false;
+        }
+        if (player == null || audioSinkRecoveries >= 3) return false;
+        audioSinkRecoveries++;
+        if (forcedBitstream && !bitstreamForceFailed) {
+            // The output refused the TrueHD we offered: stop offering it, FFmpeg decodes it instead.
+            bitstreamForceFailed = true;
+            Log.w(TAG, "Forced TrueHD bitstream failed, decoding it instead");
+        }
+        Log.w(TAG, "Audio output failed (" + error.getErrorCodeName() + "), rebuilding it, attempt " + audioSinkRecoveries);
+        playbackError = false;
+        hideError();
+        long position = Math.max(0, player.getCurrentPosition());
+        try {
+            player.seekTo(position);
+            player.prepare();
+            if (!userPaused) player.setPlayWhenReady(true);
+        } catch (Throwable t) {
+            Log.e(TAG, "Audio output recovery failed", t);
+            return false;
+        }
+        return true;
+    }
+
     private boolean trySeekRecovery(PlaybackException error) {
         if (!isSeekIoError(error)) return false;
         if (streamSwapInFlight && PlaybackUrls.isTranscodeUrl(currentUrl)) return true;
@@ -5771,16 +7330,12 @@ public class PlayerActivity extends AppCompatActivity {
                 player.seekTo(target);
                 try {
                     player.prepare();
-                } catch (Throwable ignored) {
-                    /* already prepared */
-                }
+                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6643" + " " + ignored.getClass().getSimpleName()); }
                 if (!userPaused) {
                     player.setPlayWhenReady(true);
                     try {
                         player.play();
-                    } catch (Throwable ignored) {
-                        /* ignore */
-                    }
+                    } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6650" + " " + ignored.getClass().getSimpleName()); }
                 }
             }
             return true;
@@ -5795,8 +7350,45 @@ public class PlayerActivity extends AppCompatActivity {
         return true;
     }
 
+    /** The film / episode is over: sleep timer, repeat, play next, or close. Also reached when the viewer seeks past the end. */
+    private void onPlaybackCompleted() {
+        if (player == null || finishing) return;
+            playbackEnded = true;
+            if (sleepEndOfEpisode) {
+                clearSleepPrefs();
+                finishWithResult(true, false);
+                return;
+            }
+            if (repeatMode == Player.REPEAT_MODE_ONE
+                || (repeatMode == Player.REPEAT_MODE_ALL
+                    && (nextRatingKey == null || nextRatingKey.isEmpty()))) {
+                playbackEnded = false;
+                player.seekTo(0);
+                player.setPlayWhenReady(true);
+                return;
+            }
+            if ((autoplayNext || repeatMode == Player.REPEAT_MODE_ALL)
+                && nextRatingKey != null && !nextRatingKey.isEmpty()) {
+                if (musicMode) requestPlayNextWithoutFinish();
+                else finishForPlayNext();
+            } else if (autoplayNext && !musicMode && !liveStream) {
+                // The next episode was not known here (its update arrived late or failed). The app
+                // may know it from its own queue / neighbour lookup: say "play next" and let it
+                // decide; with nothing to play it simply closes as before.
+                finishWithResult(true, true);
+            } else {
+                finishWithResult(true, false);
+            }
+    }
+
     private void seekToContent(long contentMs, boolean immediate) {
         long duration = contentDurationMs();
+        // Seeking to the very end (e.g. +10s until the credits run out) finishes the title, as if it had played out. Clamping to
+        // just short of the end left the player parked there, waiting on a last second that never ended it.
+        if (duration > 0 && contentMs >= duration - 1500 && !liveStream && !musicMode && !playbackEnded) {
+            onPlaybackCompleted();
+            return;
+        }
         long target = Math.max(0, contentMs);
         if (duration > 0) target = Math.min(target, Math.max(0, duration - 1500));
         scrubTargetMs = target;
@@ -5823,6 +7415,8 @@ public class PlayerActivity extends AppCompatActivity {
             mainHandler.postDelayed(transcodeSeekRunnable, immediate ? 180 : 400);
             return;
         }
+        // A file that cannot seek (an MKV with no index) would jump back to 0 on every seek.
+        if (directUnseekable() && requestUnseekableRemux(target)) return;
         scrubHoldUntilMs = android.os.SystemClock.elapsedRealtime() + 1600;
         mainHandler.removeCallbacks(directSeekRunnable);
         if (immediate) directSeekRunnable.run();
@@ -5849,6 +7443,7 @@ public class PlayerActivity extends AppCompatActivity {
             mainHandler.removeCallbacks(playThenSeekRunnable);
             timelineOriginMs = start;
             transcodeAnchorMs = start;
+            transcodeQueuedAtMs = android.os.SystemClock.elapsedRealtime();
             player.setMediaItem(item);
             return;
         }
@@ -5862,8 +7457,28 @@ public class PlayerActivity extends AppCompatActivity {
         // that read and starts another; the player then treats the glitch as a
         // failed Direct Play and opens a transcode on top of it. That second
         // session is what crashes PMS.
+        directStartMs = start;
         if (start > 0) player.setMediaItem(item, start);
         else player.setMediaItem(item);
+    }
+
+    /** Direct Play of a file Exo cannot seek in (e.g. an MKV written without a Cues index). */
+    private boolean directUnseekable() {
+        if (player == null || currentUrl == null || PlaybackUrls.isTranscodeUrl(currentUrl)) return false;
+        if (player.getCurrentTimeline().isEmpty()) return false;
+        return !player.isCurrentMediaItemSeekable();
+    }
+
+    /**
+     * Ask JS for an HLS stream starting at positionMs, which seeks fine. Once per title: when the
+     * server refuses (transcoding off), the Direct Play keeps going rather than looping.
+     */
+    private boolean requestUnseekableRemux(long positionMs) {
+        if (unseekableRemuxTried || streamSwapInFlight) return false;
+        unseekableRemuxTried = true;
+        Log.i(TAG, "Direct Play cannot seek (no index); asking for a stream at " + positionMs + "ms");
+        requestStreamChange(qualityId, audioStreamId, subtitleStreamId, mediaIndex, positionMs, "unseekable");
+        return true;
     }
 
     private static String sidecarSubtitleMime(String url, String codec) {
@@ -5969,14 +7584,55 @@ public class PlayerActivity extends AppCompatActivity {
         return String.format(Locale.US, "%d:%02d", m, s);
     }
 
+    /** The player's clock as Home draws it: same place, size, pill, colours and font (NativeChromeView). */
+    private void applyHomeClockStyle() {
+        if (clockView == null) return;
+        clockView.setTypeface(NativeHomeView.font(this, 500));
+        clockView.setLetterSpacing(0f);
+        if (!NativeChromeView.clockKnown) return;
+        clockView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, NativeChromeView.clockTextPx);
+        clockView.setTextColor(NativeChromeView.clockTextColor);
+        clockView.setGravity(android.view.Gravity.CENTER);
+        clockView.setIncludeFontPadding(false);
+        clockView.setPadding(0, 0, 0, 0);
+        clockView.setMinWidth(0);
+        clockView.setMinimumWidth(0);
+        int bg = NativeChromeView.clockBgColor;
+        if (bg != 0) {
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor(bg);
+            pill.setCornerRadius(NativeChromeView.clockHeightPx / 2f);
+            clockView.setBackground(pill);
+        } else {
+            clockView.setBackground(null);
+        }
+        ViewGroup.LayoutParams lp = clockView.getLayoutParams();
+        lp.width = Math.round(NativeChromeView.clockWidthPx);
+        lp.height = Math.round(NativeChromeView.clockHeightPx);
+        clockView.setLayoutParams(lp);
+        View corner = findViewById(R.id.player_top_end);
+        if (corner != null && corner.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) corner.getLayoutParams();
+            m.topMargin = Math.round(NativeChromeView.clockTopPx);
+            m.setMarginEnd(Math.round(NativeChromeView.clockRightPx));
+            corner.setLayoutParams(m);
+        }
+    }
+
     private void updateWallClock() {
         if (clockView == null) return;
         Calendar cal = Calendar.getInstance();
-        int hour = cal.get(Calendar.HOUR);
-        if (hour == 0) hour = 12;
         int minute = cal.get(Calendar.MINUTE);
-        String amPm = cal.get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM";
-        String label = String.format(Locale.US, "%d:%02d %s", hour, minute, amPm);
+        String label;
+        if (NativeChromeView.clock24) {
+            // Home's 24 hour clock (Settings: 24-hour clock): "00:42".
+            label = String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), minute);
+        } else {
+            int hour = cal.get(Calendar.HOUR);
+            if (hour == 0) hour = 12;
+            String amPm = cal.get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM";
+            label = String.format(Locale.US, "%d:%02d %s", hour, minute, amPm);
+        }
         if (label.equals(lastClockLabel)) return;
         lastClockLabel = label;
         clockView.setText(label);
@@ -5994,30 +7650,45 @@ public class PlayerActivity extends AppCompatActivity {
     @Override
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode);
+        if (isInPictureInPictureMode) {
+            // Nothing but the picture and the window's own play / pause button.
+            mainHandler.removeCallbacks(hideChromeRunnable);
+            setChromeVisible(false);
+            updatePipParams();
+        }
         setClockVisible(chromeVisible && !isInPictureInPictureMode);
     }
 
     private void toast(String msg) {
         try {
-            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
-        } catch (Throwable ignored) {
-            /* ignore */
-        }
+            AppToast.show(this, msg, false);
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6941" + " " + ignored.getClass().getSimpleName()); }
+    }
+
+    /** A press on Next / Play now: like the web player, the skipped episode counts as watched only if its position does. */
+    private void finishForPlayNextPressed() {
+        finishForPlayNext(false);
     }
 
     private void finishForPlayNext() {
+        finishForPlayNext(true);
+    }
+
+    private void finishForPlayNext(boolean ended) {
+        if (finishing) return;
         if (nextRatingKey == null || nextRatingKey.isEmpty()) return;
         if (shouldStopForSleepEpisodes()) {
             clearSleepPrefs();
-            finishWithResult(true, false);
+            finishWithResult(ended, false);
             return;
         }
         persistSleepPrefs();
-        finishWithResult(true, true);
+        finishWithResult(ended, true);
     }
 
     private void finishForPlayPrevious() {
         if (previousRatingKey == null || previousRatingKey.isEmpty()) return;
+        if (musicMode && swapMusicNatively(previousRatingKey)) return;
         finishWithResult(false, false, true);
     }
 
@@ -6036,9 +7707,142 @@ public class PlayerActivity extends AppCompatActivity {
             playPauseBtn.setNextFocusLeftId(hasPrev ? R.id.player_prev_episode : View.NO_ID);
             playPauseBtn.setNextFocusRightId(hasNext ? R.id.player_next_episode : R.id.player_settings);
         }
-        if (settingsBtn != null) {
-            settingsBtn.setNextFocusLeftId(hasNext ? R.id.player_next_episode : R.id.player_play_pause);
+        boolean hasChap = !chapters.isEmpty() && !musicMode && showChapters;
+        if (chaptersQuickBtn != null) {
+            chaptersQuickBtn.setVisibility(hasChap ? View.VISIBLE : View.GONE);
+            chaptersQuickBtn.setNextFocusLeftId(hasNext ? R.id.player_next_episode : R.id.player_play_pause);
         }
+        if (playPauseBtn != null) {
+            playPauseBtn.setNextFocusRightId(hasNext ? R.id.player_next_episode
+                : (hasChap ? R.id.player_chapters_quick : R.id.player_settings));
+        }
+        if (nextEpisodeBtn != null) {
+            nextEpisodeBtn.setNextFocusRightId(hasChap ? R.id.player_chapters_quick : R.id.player_settings);
+        }
+        if (settingsBtn != null) {
+            settingsBtn.setNextFocusLeftId(hasChap ? R.id.player_chapters_quick
+                : (hasNext ? R.id.player_next_episode : R.id.player_play_pause));
+        }
+        // Music: the heart sits after Next (or Play) and before Settings.
+        if (loveBtn != null) {
+            boolean love = musicMode;
+            loveBtn.setVisibility(love ? View.VISIBLE : View.GONE);
+            if (love) {
+                int before = hasNext ? R.id.player_next_episode : R.id.player_play_pause;
+                loveBtn.setNextFocusLeftId(before);
+                loveBtn.setNextFocusRightId(R.id.player_settings);
+                if (hasNext && nextEpisodeBtn != null) nextEpisodeBtn.setNextFocusRightId(loveBtn.getId());
+                else if (playPauseBtn != null) playPauseBtn.setNextFocusRightId(loveBtn.getId());
+                if (settingsBtn != null) settingsBtn.setNextFocusLeftId(loveBtn.getId());
+            }
+        }
+        // Subtitles sits just before Settings (not for music): whatever led to Settings now leads to it.
+        if (subsQuickBtn != null && settingsBtn != null) {
+            boolean subs = !musicMode;
+            subsQuickBtn.setVisibility(subs ? View.VISIBLE : View.GONE);
+            if (subs) {
+                int before = settingsBtn.getNextFocusLeftId();
+                subsQuickBtn.setNextFocusLeftId(before);
+                subsQuickBtn.setNextFocusRightId(R.id.player_settings);
+                settingsBtn.setNextFocusLeftId(R.id.player_subs_quick);
+                View[] leaders = {playPauseBtn, nextEpisodeBtn, chaptersQuickBtn, loveBtn};
+                for (View v : leaders) {
+                    if (v != null && v.getNextFocusRightId() == R.id.player_settings) v.setNextFocusRightId(R.id.player_subs_quick);
+                }
+            }
+        }
+    }
+
+    private void applyLoveButton() {
+        if (loveBtn == null) return;
+        loveBtn.setImageResource(musicLoved ? R.drawable.ic_player_heart_filled : R.drawable.ic_player_heart);
+        loveBtn.setContentDescription(musicLoved ? "Loved" : "Love");
+    }
+
+    /** Love / un-love the playing song in Plex (rating 10, or cleared), from the player itself. */
+    private void toggleLove() {
+        final String key = ratingKey == null ? "" : ratingKey.trim();
+        if (key.isEmpty() || currentUrl == null || currentUrl.isEmpty()) return;
+        final boolean next = !musicLoved;
+        musicLoved = next;
+        applyLoveButton();
+        toast(next ? "Loved" : "Removed from loved");
+        final String origin;
+        final String token;
+        try {
+            URI play = new URI(currentUrl);
+            origin = play.getScheme() + "://" + play.getRawAuthority();
+            String tok = "";
+            String q = play.getRawQuery() == null ? "" : play.getRawQuery();
+            for (String part : q.split("&")) if (part.startsWith("X-Plex-Token=")) tok = part.substring(13);
+            token = tok;
+        } catch (Exception e) {
+            return;
+        }
+        logoExecutor.execute(() -> {
+            HttpURLConnection conn = null;
+            try {
+                String url = origin + "/:/rate?identifier=com.plexapp.plugins.library&key="
+                    + java.net.URLEncoder.encode(key, "UTF-8") + "&rating=" + (next ? 10 : -1)
+                    + (token.isEmpty() ? "" : "&X-Plex-Token=" + token);
+                conn = (HttpURLConnection) new URL(url).openConnection();
+                conn.setRequestMethod("PUT");
+                conn.setConnectTimeout(8_000);
+                conn.setReadTimeout(8_000);
+                for (Map.Entry<String, String> entry : headersForImageUrl(url).entrySet()) {
+                    if (entry.getKey() != null && entry.getValue() != null) conn.setRequestProperty(entry.getKey(), entry.getValue());
+                }
+                int code = conn.getResponseCode();
+                if (code >= 400) mainHandler.post(() -> { musicLoved = !next; applyLoveButton(); });
+            } catch (Exception e) {
+                mainHandler.post(() -> { musicLoved = !next; applyLoveButton(); });
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    /** "Track 4 · FLAC 24-bit / 96 kHz · Hi-Res" under the artist (music). */
+    private String musicInfoLine() {
+        // The format has its own pill under the seek bar; the line under the artist keeps the track number.
+        if (musicFormatChip != null) {
+            boolean show = musicMode && musicFormatLine != null && !musicFormatLine.isEmpty();
+            musicFormatChip.setText(show ? musicFormatLine : "");
+            musicFormatChip.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+        return musicTrackLine == null ? "" : musicTrackLine;
+    }
+
+    /** The playing file's format: codec, then bit depth / sample rate for lossless, or the bitrate for lossy. */
+    private String describeMusicFormat() {
+        if (player == null) return "";
+        Format f = player.getAudioFormat();
+        if (f == null) return "";
+        String mime = f.sampleMimeType == null ? "" : f.sampleMimeType.toLowerCase(java.util.Locale.ROOT);
+        String codec = mime.contains("flac") ? "FLAC" : mime.contains("alac") ? "ALAC" : mime.contains("mpeg") && !mime.contains("mp4") ? "MP3"
+            : mime.contains("mp4a") || mime.contains("aac") ? "AAC" : mime.contains("opus") ? "Opus" : mime.contains("vorbis") ? "Vorbis"
+            : mime.contains("raw") || mime.contains("wav") ? "WAV" : mime.contains("ac3") ? "AC3" : "";
+        boolean lossless = codec.equals("FLAC") || codec.equals("ALAC") || codec.equals("WAV");
+        int bits = 0;
+        if (f.pcmEncoding == C.ENCODING_PCM_24BIT) bits = 24;
+        else if (f.pcmEncoding == C.ENCODING_PCM_32BIT || f.pcmEncoding == C.ENCODING_PCM_FLOAT) bits = 32;
+        else if (f.pcmEncoding == C.ENCODING_PCM_16BIT) bits = 16;
+        int rate = f.sampleRate > 0 ? f.sampleRate : 0;
+        StringBuilder out = new StringBuilder(codec);
+        if (lossless) {
+            String detail = "";
+            if (bits > 0) detail = bits + "-bit";
+            if (rate > 0) {
+                String khz = rate % 1000 == 0 ? String.valueOf(rate / 1000) : String.format(java.util.Locale.ROOT, "%.1f", rate / 1000f);
+                detail = detail.isEmpty() ? khz + " kHz" : detail + " / " + khz + " kHz";
+            }
+            if (!detail.isEmpty()) out.append(out.length() > 0 ? " " : "").append(detail);
+            if (bits >= 24 || rate > 48_000) out.append("  ·  Hi-Res");
+        } else {
+            int kbps = (f.averageBitrate > 0 ? f.averageBitrate : f.bitrate) / 1000;
+            if (kbps > 0) out.append(out.length() > 0 ? " " : "").append(kbps).append(" kbps");
+        }
+        return out.toString().trim();
     }
 
     private void readUserPreferences(@Nullable Intent intent) {
@@ -6080,18 +7884,189 @@ public class PlayerActivity extends AppCompatActivity {
         hideError();
         try {
             player.stop();
-        } catch (Throwable ignored) {
-            /* best-effort: the swap replaces the item anyway */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7035" + " " + ignored.getClass().getSimpleName()); }
         // OSD stays hidden so the next Up/Down keeps changing channel.
         toast(getString(direction > 0 ? R.string.player_channel_up : R.string.player_channel_down));
+        if (nativeLiveItem != null) { nativeLiveZap(direction > 0 ? 1 : -1); return; }
         JSObject data = new JSObject();
         data.put("direction", direction > 0 ? 1 : -1);
         PlayerBridge.get().emit("liveChannel", data);
     }
 
+
+    // ---- native Live TV (launched from Kotlin: no page to tune for us) ----
+    private String nativeLiveItem;
+    private int liveZapSteps;
+    private int liveZapGen;
+
+    /** Each tune starts a tuner and a transcode on the server, so a run of presses costs one: wait for the last, then tune. */
+    private void nativeLiveZap(int direction) {
+        liveZapSteps += direction;
+        final int gen = ++liveZapGen;
+        mainHandler.postDelayed(() -> {
+            if (gen != liveZapGen || finishing || nativeLiveItem == null) return;
+            final int steps = liveZapSteps;
+            liveZapSteps = 0;
+            final String current = nativeLiveItem;
+            final android.content.Context app = getApplicationContext();
+            SEEK_EXECUTOR.execute(() -> {
+                PlayerLauncher.Live live = null;
+                try { live = PlayerLauncher.liveStep(app, new JSONObject(current), steps); } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:liveZap " + ignored.getClass().getSimpleName()); }
+                final PlayerLauncher.Live result = live;
+                runOnUiThread(() -> {
+                    if (gen != liveZapGen || finishing || player == null) return;
+                    if (result == null) { toast("Could not change channel."); return; }
+                    nativeLiveItem = result.getItem().toString();
+                    applySessionJson(result.getSession().toString());
+                    applyUpdateSrc(result.getSrc(), result.getHeaders(), 0L);
+                });
+            });
+        }, 700);
+    }
+
+    /** The tuner is held until it is stopped: let go of it when the player closes. */
+    private void nativeLiveRelease() {
+        final String current = nativeLiveItem;
+        if (current == null) return;
+        nativeLiveItem = null;
+        final android.content.Context app = getApplicationContext();
+        SEEK_EXECUTOR.execute(() -> {
+            try { PlayerLauncher.liveStop(app, new JSONObject(current)); } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:liveRelease " + ignored.getClass().getSimpleName()); }
+        });
+    }
+
+    /** Music: ~25 s before the end, ask the page to line up the next song (once per song). */
+    private void maybeAskGaplessNext() {
+        if (!musicMode || player == null || gaplessUrl != null) return;
+        if (!autoplayNext || repeatMode == Player.REPEAT_MODE_ONE || sleepEndOfEpisode) return;
+        if (nextRatingKey == null || nextRatingKey.isEmpty() || nextRatingKey.equals(gaplessAskedFor)) return;
+        long dur = contentDurationMs();
+        long pos = contentPositionMs();
+        if (dur <= 0 || dur - pos > 25_000 || dur - pos < 1_500) return;
+        gaplessAskedFor = nextRatingKey;
+        JSObject data = new JSObject();
+        data.put("ratingKey", nextRatingKey);
+        PlayerBridge.get().emit("prepareNext", data);
+    }
+
+    /** Music, gapless: the page's stream for the next song, added after this one so it starts with no gap. */
+    void queueGaplessNext(String url, @Nullable String headersJson, String sessionJson) {
+        if (player == null || !musicMode || url == null || url.isEmpty()) return;
+        try {
+            // Only one song waits in line: drop anything queued before.
+            int keep = player.getCurrentMediaItemIndex() + 1;
+            if (player.getMediaItemCount() > keep) player.removeMediaItems(keep, player.getMediaItemCount());
+            gaplessUrl = url;
+            gaplessHeadersJson = headersJson;
+            gaplessSessionJson = sessionJson;
+            player.addMediaItem(buildMediaItem(url));
+            Log.i(TAG, "Gapless: next song lined up");
+        } catch (Throwable t) {
+            Log.w(TAG, "Gapless queue failed", t);
+            clearGapless();
+        }
+    }
+
+    private void clearGapless() {
+        gaplessUrl = null;
+        gaplessSessionJson = null;
+        gaplessHeadersJson = null;
+    }
+
+    /** The player moved on to the lined-up song: take its session (title, art, lyrics) and tell the page. */
+    private void onGaplessAdvanced() {
+        String url = gaplessUrl;
+        String sessionJson = gaplessSessionJson;
+        String headers = gaplessHeadersJson;
+        clearGapless();
+        if (url == null || player == null) return;
+        currentUrl = url;
+        absorbTimelineFromUrl(currentUrl);
+        if (headers != null && !headers.isEmpty()) {
+            headersJson = headers;
+            if (httpFactory != null) {
+                httpFactory.setDefaultRequestProperties(headersWithCookies(currentUrl, PlaybackUrls.parseHeaders(headersJson)));
+            }
+        }
+        timelineOriginMs = 0;
+        transcodeAnchorMs = 0;
+        playbackEnded = false;
+        musicFormatLine = "";
+        // The song before is done: keep the player's list to the one playing.
+        final int index = player.getCurrentMediaItemIndex();
+        if (index > 0) mainHandler.post(() -> {
+            try {
+                if (player != null && player.getCurrentMediaItemIndex() > 0) player.removeMediaItems(0, player.getCurrentMediaItemIndex());
+            } catch (Throwable ignored) { }
+        });
+        if (sessionJson != null && !sessionJson.isEmpty()) applySessionJson(sessionJson);
+        JSObject data = new JSObject();
+        data.put("ratingKey", ratingKey);
+        PlayerBridge.get().emit("advanced", data);
+        Log.i(TAG, "Gapless: moved on to " + ratingKey);
+    }
+
+    private boolean musicSwapBusy = false;
+    /** The queue of the song picked last while this player was already running (it replaces the launch's own). */
+    private String liveQueueJson = null;
+
+    boolean isNativeMusicSession() {
+        return musicMode && !finishing && getIntent() != null && getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false);
+    }
+
+    /** A song was picked in the app while this one plays: swap to it (with its queue) instead of opening a second player. */
+    void swapToSong(String key, String queueJson) {
+        liveQueueJson = queueJson;
+        swapMusicNatively(key);
+    }
+
+    /** Native launch of a song: no page to swap the track, so the next / previous one is built here and put into the running player. */
+    private boolean swapMusicNatively(final String key) {
+        if (key == null || key.isEmpty() || getIntent() == null || !getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false)) return false;
+        if (musicSwapBusy) return true;
+        musicSwapBusy = true;
+        final String queueJson = liveQueueJson != null ? liveQueueJson : getIntent().getStringExtra(EXTRA_QUEUE);
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            Intent built = null;
+            try {
+                java.util.List<String> queue = null;
+                if (queueJson != null) {
+                    org.json.JSONArray a = new org.json.JSONArray(queueJson);
+                    queue = new java.util.ArrayList<>();
+                    for (int i = 0; i < a.length(); i++) queue.add(a.getString(i));
+                }
+                built = PlayerLauncher.intent(app, key, null, 0L, null, false, false, queue, null);
+            } catch (Throwable t) { Log.w(TAG, "Music swap failed", t); }
+            final Intent result = built;
+            mainHandler.post(() -> {
+                musicSwapBusy = false;
+                if (finishing || player == null) return;
+                if (result == null) { finishWithResult(true, false); return; }
+                String sessionJson = result.getStringExtra(EXTRA_SESSION_JSON);
+                boolean isSong = true;
+                try { isSong = sessionJson != null && new JSONObject(sessionJson).optBoolean("music", false); } catch (Throwable ignored) { }
+                if (!isSong) {
+                    // A film picked while a song plays: stop the song and play it in its own player.
+                    PlayerBridge.get().setPlayerForeground(true);
+                    result.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(result);
+                    finishWithResult(false, false);
+                    return;
+                }
+                applyUpdateSrc(result.getStringExtra(EXTRA_URL), result.getStringExtra(EXTRA_HEADERS_JSON), 0L);
+                if (sessionJson != null && !sessionJson.isEmpty()) applySessionJson(sessionJson);
+                JSObject advanced = new JSObject();
+                advanced.put("ratingKey", key);
+                PlayerBridge.get().emit("advanced", advanced);
+            });
+        }, "music-swap").start();
+        return true;
+    }
+
     private void requestPlayNextWithoutFinish() {
         if (nextRatingKey == null || nextRatingKey.isEmpty()) return;
+        if (swapMusicNatively(nextRatingKey)) return;
         JSObject data = new JSObject();
         data.put("ratingKey", nextRatingKey);
         PlayerBridge.get().emit("playNext", data);
@@ -6099,6 +8074,10 @@ public class PlayerActivity extends AppCompatActivity {
 
     void skipNextFromPlugin() {
         if (nextRatingKey == null || nextRatingKey.isEmpty()) return;
+        if (musicMode && gaplessUrl != null && player != null && player.hasNextMediaItem()) {
+            player.seekToNextMediaItem();
+            return;
+        }
         if (musicMode) requestPlayNextWithoutFinish();
         else finishForPlayNext();
     }
@@ -6151,6 +8130,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void finishWithResult(boolean ended, boolean playNext, boolean playPrevious) {
         if (finishing) return;
         finishing = true;
+        nativeLiveRelease();
         cancelWhoIsOnScreen();
         mainHandler.removeCallbacks(tickRunnable);
         mainHandler.removeCallbacks(progressEmitRunnable);
@@ -6163,9 +8143,7 @@ public class PlayerActivity extends AppCompatActivity {
                 positionMs = contentPositionMs();
                 emitProgress("stopped");
                 player.setPlayWhenReady(false);
-            } catch (Throwable ignored) {
-                /* player already torn down */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7118" + " " + ignored.getClass().getSimpleName()); }
         }
         boolean endedOut = ended || playbackEnded;
         boolean errorOut = playbackError && !ended && !playbackEnded;
@@ -6205,7 +8183,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (root != null) root.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         try {
             getWindow().getDecorView().setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        } catch (Throwable ignored) { /* ignore */ }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7160" + " " + ignored.getClass().getSimpleName()); }
 
         Intent data = new Intent();
         data.putExtra(EXTRA_ENDED, endedOut);
@@ -6226,27 +8204,60 @@ public class PlayerActivity extends AppCompatActivity {
         // Always bring the WebView host forward before teardown — including
         // autoplay-next — so binge chains are not stuck on a black player
         // window while JS starts the next episode (Back was dead during that gap).
-        if (!musicMode) {
+        // Next episode: cover the app (its native rails and text too) until the next player opens, so the
+        // episode page does not flash up in between.
+        final boolean nativeLaunch = getIntent() != null && getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false);
+        final String chainKey = !nativeLaunch || musicMode || liveStream ? null
+            : (relatedChainKey != null ? relatedChainKey : playNext && nextRatingKey != null && !nextRatingKey.isEmpty() ? nextRatingKey
+            : (playPrevious && previousRatingKey != null && !previousRatingKey.isEmpty() ? previousRatingKey : null));
+        if (chainKey != null) {
+            // The next title starts from here (the page is not in the loop); the app stays underneath.
+            PlayerLauncher.chain(getApplicationContext(), chainKey, getIntent() != null ? getIntent().getStringExtra(EXTRA_QUEUE) : null);
+        }
+        if (playNext && !musicMode && !liveStream && !nativeLaunch) PlaybackCover.show();
+        if (!musicMode && chainKey == null) {
             try {
                 Intent home = new Intent(this, MainActivity.class);
                 home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(home);
-            } catch (Throwable ignored) {
-                /* host may already be finishing */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7189" + " " + ignored.getClass().getSimpleName()); }
         }
 
         finish();
         try {
             overridePendingTransition(0, 0);
-        } catch (Throwable ignored) {
-            /* some TV firmwares reject this */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7197" + " " + ignored.getClass().getSimpleName()); }
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (seekHoldDirection != 0 && !seekHoldRepeating && event.getAction() == KeyEvent.ACTION_DOWN
+            && event.getRepeatCount() > 0) {
+            int k = event.getKeyCode();
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
+                || k == KeyEvent.KEYCODE_MEDIA_REWIND || k == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
+                seekHoldRepeating = true;
+                seekHoldStartedAtMs = android.os.SystemClock.elapsedRealtime();
+                mainHandler.removeCallbacks(seekHoldRunnable);
+                mainHandler.post(seekHoldRunnable);
+            }
+        }
         // Moving along the cast strip is activity: keep the controls (and the strip) up.
+        if (isEndedBoxShowing()) {
+            // The session-ended box owns the remote: OK presses its button, Back closes too.
+            int key = event.getKeyCode();
+            if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_ESCAPE) {
+                if (event.getAction() == KeyEvent.ACTION_UP) finishWithResult(false, false);
+                return true;
+            }
+            if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER
+                    || key == KeyEvent.KEYCODE_NUMPAD_ENTER || key == KeyEvent.KEYCODE_BUTTON_A) {
+                View ok = findViewById(R.id.player_ended_ok);
+                if (ok != null && !ok.isFocused()) ok.requestFocus();
+                return super.dispatchKeyEvent(event);
+            }
+            return true;
+        }
         if (event.getAction() == KeyEvent.ACTION_DOWN && isCastStripFocused()) bumpChrome();
         PlayerKeyHandler.Result result = keyHandler.dispatchKeyEvent(event);
         if (result == PlayerKeyHandler.Result.SUPER) return super.dispatchKeyEvent(event);
@@ -6286,6 +8297,7 @@ public class PlayerActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         PlayerBridge.get().keepHostWebViewAlive();
+        leavingForOurOwnScreen = false;
         if (player != null && !userPaused) player.setPlayWhenReady(true);
         if (finishing) return;
     }
@@ -6293,18 +8305,25 @@ public class PlayerActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
+        // The window's close button stops the activity while it is still a window: end playback
+        // properly (position saved) instead of leaving a film playing with nothing on screen.
+        if (player != null && !finishing && !minimized && inPictureInPicture()) {
+            finishWithResult(false, false);
+            return;
+        }
         if (player != null && !finishing && !minimized && !isInPictureInPictureMode()) {
             try {
                 player.pause();
                 emitProgress("paused");
-            } catch (Throwable ignored) {
-                /* ignore */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7277" + " " + ignored.getClass().getSimpleName()); }
         }
     }
 
     @Override
     protected void onDestroy() {
+        com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.playerGone();
+        nativeLiveRelease();
+        unregisterPipReceiver();
         PlayerBridge.get().detachActivity(this);
         if (faceEngine != null) faceEngine.shutdown();
         // The face model and detectors are only for the player: free them for browsing.
@@ -6315,9 +8334,7 @@ public class PlayerActivity extends AppCompatActivity {
         loadedLogoUrl = "";
         try {
             logoExecutor.shutdownNow();
-        } catch (Throwable ignored) {
-            /* ignore */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7296" + " " + ignored.getClass().getSimpleName()); }
         mainHandler.removeCallbacksAndMessages(null);
         sessionController.release();
         PlayerView playerView = findViewById(R.id.player_view);
@@ -6331,9 +8348,7 @@ public class PlayerActivity extends AppCompatActivity {
             new Handler(Looper.getMainLooper()).post(() -> {
                 try {
                     exiting.release();
-                } catch (Throwable ignored) {
-                    /* ignore */
-                }
+                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7312" + " " + ignored.getClass().getSimpleName()); }
             });
         }
     }

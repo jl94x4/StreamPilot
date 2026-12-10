@@ -1,0 +1,371 @@
+{
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400"
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400"
+  }
+ ],
+ "clientId": null,
+ "cases": [
+  {
+   "name": "tune ok",
+   "route": "/api/media-player/livetv/tune",
+   "method": "POST",
+   "body": {
+    "dvrId": "53",
+    "channelId": "C5.53.tunarr.com",
+    "serverId": "id-1",
+    "item": {
+     "title": "5 WWE",
+     "liveChannelNumber": "5",
+     "liveStartsAt": 1796261400,
+     "liveEndsAt": 1796264078,
+     "durationMs": 1000
+    }
+   },
+   "mode": "ok",
+   "result": {
+    "sessionId": "3031ebbd-fa71-4c34-b2ff-f96137f3c7a9",
+    "item": {
+     "title": "5 WWE",
+     "liveChannelNumber": "5",
+     "liveStartsAt": 1796261400,
+     "liveEndsAt": 1796264078,
+     "durationMs": 7200000,
+     "ratingKey": "rk-live-1",
+     "type": "liveAiring",
+     "canPlay": true,
+     "serverId": "id-1",
+     "liveDvrId": "53",
+     "liveChannelId": "C5.53.tunarr.com",
+     "liveSessionId": "3031ebbd-fa71-4c34-b2ff-f96137f3c7a9"
+    },
+    "src": "http://server-1.test:32400/video/:/transcode/universal/start.m3u8?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+    "offsetMs": 0,
+    "live": true,
+    "canDirectPlay": false,
+    "playbackMode": "transcode",
+    "client": "android",
+    "qualities": [],
+    "liveDebug": "path=/livetv/sessions/abc123def456 (universal)"
+   },
+   "error": null,
+   "requests": [
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53?X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":1,\"Dvr\":[{\"key\":\"53\",\"uuid\":\"f7f523f9-085e-4913-9c6b-15a71fca1910\",\"language\":\"eng\",\"lineupTitle\":\"My Guide\",\"lineup\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"country\":\"gbr\",\"refreshedAt\":1796256004,\"epgIdentifier\":\"tv.plex.providers.epg.xmltv:53\",\"Device\":[{\"parentID\":53,\"key\":\"7\",\"uuid\":\"device://tv.plex.grabbers.hdhomerun/Tunarr\",\"uri\":\"http://192.168.1.6:7000\",\"protocol\":\"livetv\",\"status\":\"alive\",\"state\":\"enabled\",\"lastSeenAt\":1796259892,\"canTranscode\":\"1\",\"deviceId\":\"Tunarr\",\"make\":\"Tunarr - Silicondust\",\"model\":\"Tunarr\",\"modelNumber\":\"HDTC-2US\",\"source\":\"1\",\"sources\":\"1\",\"thumb\":\"/:/resources/dvr/device-generic-560.png\",\"title\":\"My Guide\",\"tuners\":\"2\",\"ChannelMapping\":[{\"channelKey\":\"C1.49.tunarr.com\",\"deviceIdentifier\":\"1\",\"enabled\":\"1\",\"lineupIdentifier\":\"1\"},{\"channelKey\":\"C2.50.tunarr.com\",\"deviceIdentifier\":\"2\",\"enabled\":\"1\",\"lineupIdentifier\":\"2\"},{\"channelKey\":\"C3.51.tunarr.com\",\"deviceIdentifier\":\"3\",\"enabled\":\"1\",\"lineupIdentifier\":\"3\"},{\"channelKey\":\"C4.52.tunarr.com\",\"deviceIdentifier\":\"4\",\"enabled\":\"1\",\"lineupIdentifier\":\"4\"},{\"channelKey\":\"C5.53.tunarr.com\",\"deviceIdentifier\":\"5\",\"enabled\":\"1\",\"lineupIdentifier\":\"5\"}],\"Setting\":[{\"id\":\"transcodeProfile\",\"label\":\"Transcoder Quality\",\"summary\":\"The quality of the transcoding used for live TV or recording. Selecting original format may result in very large files.\",\"type\":\"text\",\"default\":\"heavy\",\"value\":\"none\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"none:Original format|heavy:Highest quality|mobile:High quality (30fps limit)|internet540:Medium quality (540p)|internet480:Medium quality (480p)|internet360:Low quality (360p)|internet240:Low quality (240p)\"}]}],\"Lineup\":[{\"id\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"title\":\"My Guide\"}],\"Setting\":[{\"id\":\"minVideoQuality\",\"label\":\"Resolution\",\"summary\":\"Choose the minimum resolution for airings to be recorded.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Prefer HD|720:HD only\"},{\"id\":\"replaceLowerQuality\",\"label\":\"Replace lower resolution items\",\"summary\":\"Set whether items in your library may be replaced by higher resolution recordings. This will replace any matching items in your library, not just prior DVR recordings.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"recordPartials\",\"label\":\"Allow partial airings\",\"summary\":\"Choose whether a recording may begin for an airing already in progress.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"startOffsetMinutes\",\"label\":\"Minutes before start\",\"summary\":\"The default duration to record before the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"endOffsetMinutes\",\"label\":\"Minutes after end\",\"summary\":\"The default duration to record after the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"useUmp\",\"label\":\"Enhanced Guide\",\"summary\":\"When enabled, richer information is downloaded for some shows and movies. This makes guide refreshing slower.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"postprocessingScript\",\"label\":\"Postprocessing script\",\"summary\":\"Path to a program which postprocesses the recording before adding to the library. The script must be in \\\"/config/Library/Application Support/Plex Media Server/Scripts\\\"\",\"type\":\"text\",\"default\":\"\",\"value\":\"\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipEnabled\",\"label\":\"\",\"summary\":\"\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":true,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipMethod\",\"label\":\"Detect commercials\",\"summary\":\"Attempt to automatically detect and remove commercials from recordings. This process may take a long time and cause high CPU usage. 'Detect and delete commercials' will delete detected commercial footage from your video files. 'Detect commercials and mark for skip' will leave the video files intact.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Disabled|1:Detect and delete commercials|2:Detect commercials and mark for skip\"},{\"id\":\"ButlerTaskRefreshEpgGuides\",\"label\":\"Perform refresh of program guide data.\",\"summary\":\"Start time of guide refresh can be edited below.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"mediaProviderEpgXmltvGuideRefreshStartTime\",\"label\":\"Guide Refresh Time\",\"summary\":\"Guide refresh will start within the above selected time window.\",\"type\":\"int\",\"default\":\"4\",\"value\":\"4\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Midnight - 1 am|1:1 am - 2 am|2:2 am - 3 am|3:3 am - 4 am|4:4 am - 5 am|5:5 am - 6 am|6:6 am - 7 am|7:7 am - 8 am|8:8 am - 9 am|9:9 am - 10 am|10:10 am - 11 am|11:11 am - Noon|12:Noon - 1 pm|13:1 pm - 2 pm|14:2 pm - 3 pm|15:3 pm - 4 pm|16:4 pm - 5 pm|17:5 pm - 6 pm|18:6 pm - 7 pm|19:7 pm - 8 pm|20:8 pm - 9 pm|21:9 pm - 10 pm|22:10 pm - 11 pm|23:11 pm - Midnight\"},{\"id\":\"xmltvCustomRefreshInHours\",\"label\":\"Guide Refresh Interval\",\"summary\":\"Guide will refresh after this many hours has passed.\",\"type\":\"int\",\"default\":\"24\",\"value\":\"24\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"1:1|2:2|3:3|4:4|5:5|6:6|7:7|8:8|9:9|10:10|11:11|12:12|13:13|14:14|15:15|16:16|17:17|18:18|19:19|20:20|21:21|22:22|23:23|24:24\"},{\"id\":\"kidsCategories\",\"label\":\"Kids Categories\",\"summary\":\"Comma-separated list of categories considered kids' content.\",\"type\":\"text\",\"default\":\"kids\",\"value\":\"kids\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"newsCategories\",\"label\":\"News Categories\",\"summary\":\"Comma-separated list of categories considered news.\",\"type\":\"text\",\"default\":\"news\",\"value\":\"news\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"sportsCategories\",\"label\":\"Sports Categories\",\"summary\":\"Comma-separated list of categories considered sports.\",\"type\":\"text\",\"default\":\"sports\",\"value\":\"sports\",\"hidden\":false,\"advanced\":false,\"group\":\"\"}]}]}}",
+     "real": true
+    },
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53/channels/C5.53.tunarr.com/tune?X-Plex-Token=TOKEN",
+     "method": "POST",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":1,\"Metadata\":[{\"ratingKey\":\"rk-live-1\",\"key\":\"/livetv/sessions/abc123def456/stuff\",\"duration\":7200000,\"Media\":[{\"duration\":7100000,\"Part\":[{\"key\":\"/livetv/sessions/abc123def456/0/index.m3u8\"}]}]}]}}"
+    },
+    {
+     "url": "http://server-1.test:32400/video/:/transcode/universal/decision?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":0}}"
+    },
+    {
+     "url": "http://server-1.test:32400/video/:/transcode/universal/start.m3u8?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "#EXTM3U\n#EXT-X-VERSION:3"
+    }
+   ]
+  },
+  {
+   "name": "tune second candidate",
+   "route": "/api/media-player/livetv/tune",
+   "method": "POST",
+   "body": {
+    "dvrId": "53",
+    "channelId": "C5.53.tunarr.com",
+    "serverId": "id-1",
+    "item": {
+     "title": "5 WWE",
+     "liveChannelNumber": "5",
+     "liveStartsAt": 1796261400,
+     "liveEndsAt": 1796264078,
+     "durationMs": 1000
+    },
+    "channelNumber": "5"
+   },
+   "mode": "firstfails",
+   "result": {
+    "sessionId": "3031ebbd-fa71-4c34-b2ff-f96137f3c7a9",
+    "item": {
+     "title": "5 WWE",
+     "liveChannelNumber": "5",
+     "liveStartsAt": 1796261400,
+     "liveEndsAt": 1796264078,
+     "durationMs": 7200000,
+     "ratingKey": "rk-live-1",
+     "type": "liveAiring",
+     "canPlay": true,
+     "serverId": "id-1",
+     "liveDvrId": "53",
+     "liveChannelId": "C5.53.tunarr.com",
+     "liveSessionId": "3031ebbd-fa71-4c34-b2ff-f96137f3c7a9"
+    },
+    "src": "http://server-1.test:32400/video/:/transcode/universal/start.m3u8?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+    "offsetMs": 0,
+    "live": true,
+    "canDirectPlay": false,
+    "playbackMode": "transcode",
+    "client": "android",
+    "qualities": [],
+    "liveDebug": "path=/livetv/sessions/abc123def456 (universal)"
+   },
+   "error": null,
+   "requests": [
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53?X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":1,\"Dvr\":[{\"key\":\"53\",\"uuid\":\"f7f523f9-085e-4913-9c6b-15a71fca1910\",\"language\":\"eng\",\"lineupTitle\":\"My Guide\",\"lineup\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"country\":\"gbr\",\"refreshedAt\":1796256004,\"epgIdentifier\":\"tv.plex.providers.epg.xmltv:53\",\"Device\":[{\"parentID\":53,\"key\":\"7\",\"uuid\":\"device://tv.plex.grabbers.hdhomerun/Tunarr\",\"uri\":\"http://192.168.1.6:7000\",\"protocol\":\"livetv\",\"status\":\"alive\",\"state\":\"enabled\",\"lastSeenAt\":1796259892,\"canTranscode\":\"1\",\"deviceId\":\"Tunarr\",\"make\":\"Tunarr - Silicondust\",\"model\":\"Tunarr\",\"modelNumber\":\"HDTC-2US\",\"source\":\"1\",\"sources\":\"1\",\"thumb\":\"/:/resources/dvr/device-generic-560.png\",\"title\":\"My Guide\",\"tuners\":\"2\",\"ChannelMapping\":[{\"channelKey\":\"C1.49.tunarr.com\",\"deviceIdentifier\":\"1\",\"enabled\":\"1\",\"lineupIdentifier\":\"1\"},{\"channelKey\":\"C2.50.tunarr.com\",\"deviceIdentifier\":\"2\",\"enabled\":\"1\",\"lineupIdentifier\":\"2\"},{\"channelKey\":\"C3.51.tunarr.com\",\"deviceIdentifier\":\"3\",\"enabled\":\"1\",\"lineupIdentifier\":\"3\"},{\"channelKey\":\"C4.52.tunarr.com\",\"deviceIdentifier\":\"4\",\"enabled\":\"1\",\"lineupIdentifier\":\"4\"},{\"channelKey\":\"C5.53.tunarr.com\",\"deviceIdentifier\":\"5\",\"enabled\":\"1\",\"lineupIdentifier\":\"5\"}],\"Setting\":[{\"id\":\"transcodeProfile\",\"label\":\"Transcoder Quality\",\"summary\":\"The quality of the transcoding used for live TV or recording. Selecting original format may result in very large files.\",\"type\":\"text\",\"default\":\"heavy\",\"value\":\"none\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"none:Original format|heavy:Highest quality|mobile:High quality (30fps limit)|internet540:Medium quality (540p)|internet480:Medium quality (480p)|internet360:Low quality (360p)|internet240:Low quality (240p)\"}]}],\"Lineup\":[{\"id\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"title\":\"My Guide\"}],\"Setting\":[{\"id\":\"minVideoQuality\",\"label\":\"Resolution\",\"summary\":\"Choose the minimum resolution for airings to be recorded.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Prefer HD|720:HD only\"},{\"id\":\"replaceLowerQuality\",\"label\":\"Replace lower resolution items\",\"summary\":\"Set whether items in your library may be replaced by higher resolution recordings. This will replace any matching items in your library, not just prior DVR recordings.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"recordPartials\",\"label\":\"Allow partial airings\",\"summary\":\"Choose whether a recording may begin for an airing already in progress.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"startOffsetMinutes\",\"label\":\"Minutes before start\",\"summary\":\"The default duration to record before the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"endOffsetMinutes\",\"label\":\"Minutes after end\",\"summary\":\"The default duration to record after the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"useUmp\",\"label\":\"Enhanced Guide\",\"summary\":\"When enabled, richer information is downloaded for some shows and movies. This makes guide refreshing slower.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"postprocessingScript\",\"label\":\"Postprocessing script\",\"summary\":\"Path to a program which postprocesses the recording before adding to the library. The script must be in \\\"/config/Library/Application Support/Plex Media Server/Scripts\\\"\",\"type\":\"text\",\"default\":\"\",\"value\":\"\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipEnabled\",\"label\":\"\",\"summary\":\"\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":true,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipMethod\",\"label\":\"Detect commercials\",\"summary\":\"Attempt to automatically detect and remove commercials from recordings. This process may take a long time and cause high CPU usage. 'Detect and delete commercials' will delete detected commercial footage from your video files. 'Detect commercials and mark for skip' will leave the video files intact.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Disabled|1:Detect and delete commercials|2:Detect commercials and mark for skip\"},{\"id\":\"ButlerTaskRefreshEpgGuides\",\"label\":\"Perform refresh of program guide data.\",\"summary\":\"Start time of guide refresh can be edited below.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"mediaProviderEpgXmltvGuideRefreshStartTime\",\"label\":\"Guide Refresh Time\",\"summary\":\"Guide refresh will start within the above selected time window.\",\"type\":\"int\",\"default\":\"4\",\"value\":\"4\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Midnight - 1 am|1:1 am - 2 am|2:2 am - 3 am|3:3 am - 4 am|4:4 am - 5 am|5:5 am - 6 am|6:6 am - 7 am|7:7 am - 8 am|8:8 am - 9 am|9:9 am - 10 am|10:10 am - 11 am|11:11 am - Noon|12:Noon - 1 pm|13:1 pm - 2 pm|14:2 pm - 3 pm|15:3 pm - 4 pm|16:4 pm - 5 pm|17:5 pm - 6 pm|18:6 pm - 7 pm|19:7 pm - 8 pm|20:8 pm - 9 pm|21:9 pm - 10 pm|22:10 pm - 11 pm|23:11 pm - Midnight\"},{\"id\":\"xmltvCustomRefreshInHours\",\"label\":\"Guide Refresh Interval\",\"summary\":\"Guide will refresh after this many hours has passed.\",\"type\":\"int\",\"default\":\"24\",\"value\":\"24\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"1:1|2:2|3:3|4:4|5:5|6:6|7:7|8:8|9:9|10:10|11:11|12:12|13:13|14:14|15:15|16:16|17:17|18:18|19:19|20:20|21:21|22:22|23:23|24:24\"},{\"id\":\"kidsCategories\",\"label\":\"Kids Categories\",\"summary\":\"Comma-separated list of categories considered kids' content.\",\"type\":\"text\",\"default\":\"kids\",\"value\":\"kids\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"newsCategories\",\"label\":\"News Categories\",\"summary\":\"Comma-separated list of categories considered news.\",\"type\":\"text\",\"default\":\"news\",\"value\":\"news\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"sportsCategories\",\"label\":\"Sports Categories\",\"summary\":\"Comma-separated list of categories considered sports.\",\"type\":\"text\",\"default\":\"sports\",\"value\":\"sports\",\"hidden\":false,\"advanced\":false,\"group\":\"\"}]}]}}",
+     "real": true
+    },
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53/channels/C5.53.tunarr.com/tune?X-Plex-Token=TOKEN",
+     "method": "POST",
+     "status": 500,
+     "body": "{\"errors\":[{\"message\":\"Tuner busy\"}]}"
+    },
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53/channels/5/tune?X-Plex-Token=TOKEN",
+     "method": "POST",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":1,\"Metadata\":[{\"ratingKey\":\"rk-live-1\",\"key\":\"/livetv/sessions/abc123def456/stuff\",\"duration\":7200000,\"Media\":[{\"duration\":7100000,\"Part\":[{\"key\":\"/livetv/sessions/abc123def456/0/index.m3u8\"}]}]}]}}"
+    },
+    {
+     "url": "http://server-1.test:32400/video/:/transcode/universal/decision?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":0}}"
+    },
+    {
+     "url": "http://server-1.test:32400/video/:/transcode/universal/start.m3u8?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "#EXTM3U\n#EXT-X-VERSION:3"
+    }
+   ]
+  },
+  {
+   "name": "tune all fail",
+   "route": "/api/media-player/livetv/tune",
+   "method": "POST",
+   "body": {
+    "dvrId": "53",
+    "channelId": "C5.53.tunarr.com",
+    "serverId": "id-1",
+    "item": {
+     "title": "5 WWE",
+     "liveChannelNumber": "5",
+     "liveStartsAt": 1796261400,
+     "liveEndsAt": 1796264078,
+     "durationMs": 1000
+    }
+   },
+   "mode": "allfail",
+   "result": null,
+   "error": "Could not tune that channel: Tuner busy",
+   "requests": [
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53?X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":1,\"Dvr\":[{\"key\":\"53\",\"uuid\":\"f7f523f9-085e-4913-9c6b-15a71fca1910\",\"language\":\"eng\",\"lineupTitle\":\"My Guide\",\"lineup\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"country\":\"gbr\",\"refreshedAt\":1796256004,\"epgIdentifier\":\"tv.plex.providers.epg.xmltv:53\",\"Device\":[{\"parentID\":53,\"key\":\"7\",\"uuid\":\"device://tv.plex.grabbers.hdhomerun/Tunarr\",\"uri\":\"http://192.168.1.6:7000\",\"protocol\":\"livetv\",\"status\":\"alive\",\"state\":\"enabled\",\"lastSeenAt\":1796259892,\"canTranscode\":\"1\",\"deviceId\":\"Tunarr\",\"make\":\"Tunarr - Silicondust\",\"model\":\"Tunarr\",\"modelNumber\":\"HDTC-2US\",\"source\":\"1\",\"sources\":\"1\",\"thumb\":\"/:/resources/dvr/device-generic-560.png\",\"title\":\"My Guide\",\"tuners\":\"2\",\"ChannelMapping\":[{\"channelKey\":\"C1.49.tunarr.com\",\"deviceIdentifier\":\"1\",\"enabled\":\"1\",\"lineupIdentifier\":\"1\"},{\"channelKey\":\"C2.50.tunarr.com\",\"deviceIdentifier\":\"2\",\"enabled\":\"1\",\"lineupIdentifier\":\"2\"},{\"channelKey\":\"C3.51.tunarr.com\",\"deviceIdentifier\":\"3\",\"enabled\":\"1\",\"lineupIdentifier\":\"3\"},{\"channelKey\":\"C4.52.tunarr.com\",\"deviceIdentifier\":\"4\",\"enabled\":\"1\",\"lineupIdentifier\":\"4\"},{\"channelKey\":\"C5.53.tunarr.com\",\"deviceIdentifier\":\"5\",\"enabled\":\"1\",\"lineupIdentifier\":\"5\"}],\"Setting\":[{\"id\":\"transcodeProfile\",\"label\":\"Transcoder Quality\",\"summary\":\"The quality of the transcoding used for live TV or recording. Selecting original format may result in very large files.\",\"type\":\"text\",\"default\":\"heavy\",\"value\":\"none\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"none:Original format|heavy:Highest quality|mobile:High quality (30fps limit)|internet540:Medium quality (540p)|internet480:Medium quality (480p)|internet360:Low quality (360p)|internet240:Low quality (240p)\"}]}],\"Lineup\":[{\"id\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"title\":\"My Guide\"}],\"Setting\":[{\"id\":\"minVideoQuality\",\"label\":\"Resolution\",\"summary\":\"Choose the minimum resolution for airings to be recorded.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Prefer HD|720:HD only\"},{\"id\":\"replaceLowerQuality\",\"label\":\"Replace lower resolution items\",\"summary\":\"Set whether items in your library may be replaced by higher resolution recordings. This will replace any matching items in your library, not just prior DVR recordings.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"recordPartials\",\"label\":\"Allow partial airings\",\"summary\":\"Choose whether a recording may begin for an airing already in progress.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"startOffsetMinutes\",\"label\":\"Minutes before start\",\"summary\":\"The default duration to record before the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"endOffsetMinutes\",\"label\":\"Minutes after end\",\"summary\":\"The default duration to record after the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"useUmp\",\"label\":\"Enhanced Guide\",\"summary\":\"When enabled, richer information is downloaded for some shows and movies. This makes guide refreshing slower.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"postprocessingScript\",\"label\":\"Postprocessing script\",\"summary\":\"Path to a program which postprocesses the recording before adding to the library. The script must be in \\\"/config/Library/Application Support/Plex Media Server/Scripts\\\"\",\"type\":\"text\",\"default\":\"\",\"value\":\"\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipEnabled\",\"label\":\"\",\"summary\":\"\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":true,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipMethod\",\"label\":\"Detect commercials\",\"summary\":\"Attempt to automatically detect and remove commercials from recordings. This process may take a long time and cause high CPU usage. 'Detect and delete commercials' will delete detected commercial footage from your video files. 'Detect commercials and mark for skip' will leave the video files intact.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Disabled|1:Detect and delete commercials|2:Detect commercials and mark for skip\"},{\"id\":\"ButlerTaskRefreshEpgGuides\",\"label\":\"Perform refresh of program guide data.\",\"summary\":\"Start time of guide refresh can be edited below.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"mediaProviderEpgXmltvGuideRefreshStartTime\",\"label\":\"Guide Refresh Time\",\"summary\":\"Guide refresh will start within the above selected time window.\",\"type\":\"int\",\"default\":\"4\",\"value\":\"4\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Midnight - 1 am|1:1 am - 2 am|2:2 am - 3 am|3:3 am - 4 am|4:4 am - 5 am|5:5 am - 6 am|6:6 am - 7 am|7:7 am - 8 am|8:8 am - 9 am|9:9 am - 10 am|10:10 am - 11 am|11:11 am - Noon|12:Noon - 1 pm|13:1 pm - 2 pm|14:2 pm - 3 pm|15:3 pm - 4 pm|16:4 pm - 5 pm|17:5 pm - 6 pm|18:6 pm - 7 pm|19:7 pm - 8 pm|20:8 pm - 9 pm|21:9 pm - 10 pm|22:10 pm - 11 pm|23:11 pm - Midnight\"},{\"id\":\"xmltvCustomRefreshInHours\",\"label\":\"Guide Refresh Interval\",\"summary\":\"Guide will refresh after this many hours has passed.\",\"type\":\"int\",\"default\":\"24\",\"value\":\"24\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"1:1|2:2|3:3|4:4|5:5|6:6|7:7|8:8|9:9|10:10|11:11|12:12|13:13|14:14|15:15|16:16|17:17|18:18|19:19|20:20|21:21|22:22|23:23|24:24\"},{\"id\":\"kidsCategories\",\"label\":\"Kids Categories\",\"summary\":\"Comma-separated list of categories considered kids' content.\",\"type\":\"text\",\"default\":\"kids\",\"value\":\"kids\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"newsCategories\",\"label\":\"News Categories\",\"summary\":\"Comma-separated list of categories considered news.\",\"type\":\"text\",\"default\":\"news\",\"value\":\"news\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"sportsCategories\",\"label\":\"Sports Categories\",\"summary\":\"Comma-separated list of categories considered sports.\",\"type\":\"text\",\"default\":\"sports\",\"value\":\"sports\",\"hidden\":false,\"advanced\":false,\"group\":\"\"}]}]}}",
+     "real": true
+    },
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53/channels/C5.53.tunarr.com/tune?X-Plex-Token=TOKEN",
+     "method": "POST",
+     "status": 500,
+     "body": "{\"errors\":[{\"message\":\"Tuner busy\"}]}"
+    },
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53/channels/5/tune?X-Plex-Token=TOKEN",
+     "method": "POST",
+     "status": 500,
+     "body": "{\"errors\":[{\"message\":\"Tuner busy\"}]}"
+    }
+   ]
+  },
+  {
+   "name": "tune empty reply",
+   "route": "/api/media-player/livetv/tune",
+   "method": "POST",
+   "body": {
+    "dvrId": "53",
+    "channelKey": "x y/z",
+    "serverId": "id-1"
+   },
+   "mode": "empty",
+   "result": null,
+   "error": "Plex did not return a live stream. The tuner may be busy.",
+   "requests": [
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53?X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":1,\"Dvr\":[{\"key\":\"53\",\"uuid\":\"f7f523f9-085e-4913-9c6b-15a71fca1910\",\"language\":\"eng\",\"lineupTitle\":\"My Guide\",\"lineup\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"country\":\"gbr\",\"refreshedAt\":1796256004,\"epgIdentifier\":\"tv.plex.providers.epg.xmltv:53\",\"Device\":[{\"parentID\":53,\"key\":\"7\",\"uuid\":\"device://tv.plex.grabbers.hdhomerun/Tunarr\",\"uri\":\"http://192.168.1.6:7000\",\"protocol\":\"livetv\",\"status\":\"alive\",\"state\":\"enabled\",\"lastSeenAt\":1796259892,\"canTranscode\":\"1\",\"deviceId\":\"Tunarr\",\"make\":\"Tunarr - Silicondust\",\"model\":\"Tunarr\",\"modelNumber\":\"HDTC-2US\",\"source\":\"1\",\"sources\":\"1\",\"thumb\":\"/:/resources/dvr/device-generic-560.png\",\"title\":\"My Guide\",\"tuners\":\"2\",\"ChannelMapping\":[{\"channelKey\":\"C1.49.tunarr.com\",\"deviceIdentifier\":\"1\",\"enabled\":\"1\",\"lineupIdentifier\":\"1\"},{\"channelKey\":\"C2.50.tunarr.com\",\"deviceIdentifier\":\"2\",\"enabled\":\"1\",\"lineupIdentifier\":\"2\"},{\"channelKey\":\"C3.51.tunarr.com\",\"deviceIdentifier\":\"3\",\"enabled\":\"1\",\"lineupIdentifier\":\"3\"},{\"channelKey\":\"C4.52.tunarr.com\",\"deviceIdentifier\":\"4\",\"enabled\":\"1\",\"lineupIdentifier\":\"4\"},{\"channelKey\":\"C5.53.tunarr.com\",\"deviceIdentifier\":\"5\",\"enabled\":\"1\",\"lineupIdentifier\":\"5\"}],\"Setting\":[{\"id\":\"transcodeProfile\",\"label\":\"Transcoder Quality\",\"summary\":\"The quality of the transcoding used for live TV or recording. Selecting original format may result in very large files.\",\"type\":\"text\",\"default\":\"heavy\",\"value\":\"none\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"none:Original format|heavy:Highest quality|mobile:High quality (30fps limit)|internet540:Medium quality (540p)|internet480:Medium quality (480p)|internet360:Low quality (360p)|internet240:Low quality (240p)\"}]}],\"Lineup\":[{\"id\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"title\":\"My Guide\"}],\"Setting\":[{\"id\":\"minVideoQuality\",\"label\":\"Resolution\",\"summary\":\"Choose the minimum resolution for airings to be recorded.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Prefer HD|720:HD only\"},{\"id\":\"replaceLowerQuality\",\"label\":\"Replace lower resolution items\",\"summary\":\"Set whether items in your library may be replaced by higher resolution recordings. This will replace any matching items in your library, not just prior DVR recordings.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"recordPartials\",\"label\":\"Allow partial airings\",\"summary\":\"Choose whether a recording may begin for an airing already in progress.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"startOffsetMinutes\",\"label\":\"Minutes before start\",\"summary\":\"The default duration to record before the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"endOffsetMinutes\",\"label\":\"Minutes after end\",\"summary\":\"The default duration to record after the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"useUmp\",\"label\":\"Enhanced Guide\",\"summary\":\"When enabled, richer information is downloaded for some shows and movies. This makes guide refreshing slower.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"postprocessingScript\",\"label\":\"Postprocessing script\",\"summary\":\"Path to a program which postprocesses the recording before adding to the library. The script must be in \\\"/config/Library/Application Support/Plex Media Server/Scripts\\\"\",\"type\":\"text\",\"default\":\"\",\"value\":\"\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipEnabled\",\"label\":\"\",\"summary\":\"\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":true,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipMethod\",\"label\":\"Detect commercials\",\"summary\":\"Attempt to automatically detect and remove commercials from recordings. This process may take a long time and cause high CPU usage. 'Detect and delete commercials' will delete detected commercial footage from your video files. 'Detect commercials and mark for skip' will leave the video files intact.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Disabled|1:Detect and delete commercials|2:Detect commercials and mark for skip\"},{\"id\":\"ButlerTaskRefreshEpgGuides\",\"label\":\"Perform refresh of program guide data.\",\"summary\":\"Start time of guide refresh can be edited below.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"mediaProviderEpgXmltvGuideRefreshStartTime\",\"label\":\"Guide Refresh Time\",\"summary\":\"Guide refresh will start within the above selected time window.\",\"type\":\"int\",\"default\":\"4\",\"value\":\"4\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Midnight - 1 am|1:1 am - 2 am|2:2 am - 3 am|3:3 am - 4 am|4:4 am - 5 am|5:5 am - 6 am|6:6 am - 7 am|7:7 am - 8 am|8:8 am - 9 am|9:9 am - 10 am|10:10 am - 11 am|11:11 am - Noon|12:Noon - 1 pm|13:1 pm - 2 pm|14:2 pm - 3 pm|15:3 pm - 4 pm|16:4 pm - 5 pm|17:5 pm - 6 pm|18:6 pm - 7 pm|19:7 pm - 8 pm|20:8 pm - 9 pm|21:9 pm - 10 pm|22:10 pm - 11 pm|23:11 pm - Midnight\"},{\"id\":\"xmltvCustomRefreshInHours\",\"label\":\"Guide Refresh Interval\",\"summary\":\"Guide will refresh after this many hours has passed.\",\"type\":\"int\",\"default\":\"24\",\"value\":\"24\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"1:1|2:2|3:3|4:4|5:5|6:6|7:7|8:8|9:9|10:10|11:11|12:12|13:13|14:14|15:15|16:16|17:17|18:18|19:19|20:20|21:21|22:22|23:23|24:24\"},{\"id\":\"kidsCategories\",\"label\":\"Kids Categories\",\"summary\":\"Comma-separated list of categories considered kids' content.\",\"type\":\"text\",\"default\":\"kids\",\"value\":\"kids\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"newsCategories\",\"label\":\"News Categories\",\"summary\":\"Comma-separated list of categories considered news.\",\"type\":\"text\",\"default\":\"news\",\"value\":\"news\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"sportsCategories\",\"label\":\"Sports Categories\",\"summary\":\"Comma-separated list of categories considered sports.\",\"type\":\"text\",\"default\":\"sports\",\"value\":\"sports\",\"hidden\":false,\"advanced\":false,\"group\":\"\"}]}]}}",
+     "real": true
+    },
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53/channels/x%20y%2Fz/tune?X-Plex-Token=TOKEN",
+     "method": "POST",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":0}}"
+    }
+   ]
+  },
+  {
+   "name": "tune start 400 once",
+   "route": "/api/media-player/livetv/tune",
+   "method": "POST",
+   "body": {
+    "dvrId": "53",
+    "channelId": "C5.53.tunarr.com",
+    "title": "Live now"
+   },
+   "mode": "start400",
+   "result": {
+    "sessionId": "3031ebbd-fa71-4c34-b2ff-f96137f3c7a9",
+    "item": {
+     "ratingKey": "rk-live-1",
+     "title": "Live now",
+     "type": "liveAiring",
+     "canPlay": true,
+     "serverId": "id-1",
+     "liveDvrId": "53",
+     "liveChannelId": "C5.53.tunarr.com",
+     "liveSessionId": "3031ebbd-fa71-4c34-b2ff-f96137f3c7a9",
+     "liveStartsAt": null,
+     "liveEndsAt": null,
+     "durationMs": 7200000
+    },
+    "src": "http://server-1.test:32400/video/:/transcode/universal/start.m3u8?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+    "offsetMs": 0,
+    "live": true,
+    "canDirectPlay": false,
+    "playbackMode": "transcode",
+    "client": "android",
+    "qualities": [],
+    "liveDebug": "path=/livetv/sessions/abc123def456 (universal)"
+   },
+   "error": null,
+   "requests": [
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53?X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":1,\"Dvr\":[{\"key\":\"53\",\"uuid\":\"f7f523f9-085e-4913-9c6b-15a71fca1910\",\"language\":\"eng\",\"lineupTitle\":\"My Guide\",\"lineup\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"country\":\"gbr\",\"refreshedAt\":1796256004,\"epgIdentifier\":\"tv.plex.providers.epg.xmltv:53\",\"Device\":[{\"parentID\":53,\"key\":\"7\",\"uuid\":\"device://tv.plex.grabbers.hdhomerun/Tunarr\",\"uri\":\"http://192.168.1.6:7000\",\"protocol\":\"livetv\",\"status\":\"alive\",\"state\":\"enabled\",\"lastSeenAt\":1796259892,\"canTranscode\":\"1\",\"deviceId\":\"Tunarr\",\"make\":\"Tunarr - Silicondust\",\"model\":\"Tunarr\",\"modelNumber\":\"HDTC-2US\",\"source\":\"1\",\"sources\":\"1\",\"thumb\":\"/:/resources/dvr/device-generic-560.png\",\"title\":\"My Guide\",\"tuners\":\"2\",\"ChannelMapping\":[{\"channelKey\":\"C1.49.tunarr.com\",\"deviceIdentifier\":\"1\",\"enabled\":\"1\",\"lineupIdentifier\":\"1\"},{\"channelKey\":\"C2.50.tunarr.com\",\"deviceIdentifier\":\"2\",\"enabled\":\"1\",\"lineupIdentifier\":\"2\"},{\"channelKey\":\"C3.51.tunarr.com\",\"deviceIdentifier\":\"3\",\"enabled\":\"1\",\"lineupIdentifier\":\"3\"},{\"channelKey\":\"C4.52.tunarr.com\",\"deviceIdentifier\":\"4\",\"enabled\":\"1\",\"lineupIdentifier\":\"4\"},{\"channelKey\":\"C5.53.tunarr.com\",\"deviceIdentifier\":\"5\",\"enabled\":\"1\",\"lineupIdentifier\":\"5\"}],\"Setting\":[{\"id\":\"transcodeProfile\",\"label\":\"Transcoder Quality\",\"summary\":\"The quality of the transcoding used for live TV or recording. Selecting original format may result in very large files.\",\"type\":\"text\",\"default\":\"heavy\",\"value\":\"none\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"none:Original format|heavy:Highest quality|mobile:High quality (30fps limit)|internet540:Medium quality (540p)|internet480:Medium quality (480p)|internet360:Low quality (360p)|internet240:Low quality (240p)\"}]}],\"Lineup\":[{\"id\":\"lineup://tv.plex.providers.epg.xmltv/http%3A%2F%2F192.168.1.6%3A7000%2Fapi%2Fxmltv.xml#My%20Guide\",\"title\":\"My Guide\"}],\"Setting\":[{\"id\":\"minVideoQuality\",\"label\":\"Resolution\",\"summary\":\"Choose the minimum resolution for airings to be recorded.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Prefer HD|720:HD only\"},{\"id\":\"replaceLowerQuality\",\"label\":\"Replace lower resolution items\",\"summary\":\"Set whether items in your library may be replaced by higher resolution recordings. This will replace any matching items in your library, not just prior DVR recordings.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"recordPartials\",\"label\":\"Allow partial airings\",\"summary\":\"Choose whether a recording may begin for an airing already in progress.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"startOffsetMinutes\",\"label\":\"Minutes before start\",\"summary\":\"The default duration to record before the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"endOffsetMinutes\",\"label\":\"Minutes after end\",\"summary\":\"The default duration to record after the scheduled time.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"useUmp\",\"label\":\"Enhanced Guide\",\"summary\":\"When enabled, richer information is downloaded for some shows and movies. This makes guide refreshing slower.\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"postprocessingScript\",\"label\":\"Postprocessing script\",\"summary\":\"Path to a program which postprocesses the recording before adding to the library. The script must be in \\\"/config/Library/Application Support/Plex Media Server/Scripts\\\"\",\"type\":\"text\",\"default\":\"\",\"value\":\"\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipEnabled\",\"label\":\"\",\"summary\":\"\",\"type\":\"bool\",\"default\":\"false\",\"value\":\"false\",\"hidden\":true,\"advanced\":false,\"group\":\"\"},{\"id\":\"comskipMethod\",\"label\":\"Detect commercials\",\"summary\":\"Attempt to automatically detect and remove commercials from recordings. This process may take a long time and cause high CPU usage. 'Detect and delete commercials' will delete detected commercial footage from your video files. 'Detect commercials and mark for skip' will leave the video files intact.\",\"type\":\"int\",\"default\":\"0\",\"value\":\"0\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Disabled|1:Detect and delete commercials|2:Detect commercials and mark for skip\"},{\"id\":\"ButlerTaskRefreshEpgGuides\",\"label\":\"Perform refresh of program guide data.\",\"summary\":\"Start time of guide refresh can be edited below.\",\"type\":\"bool\",\"default\":\"true\",\"value\":\"true\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"mediaProviderEpgXmltvGuideRefreshStartTime\",\"label\":\"Guide Refresh Time\",\"summary\":\"Guide refresh will start within the above selected time window.\",\"type\":\"int\",\"default\":\"4\",\"value\":\"4\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"0:Midnight - 1 am|1:1 am - 2 am|2:2 am - 3 am|3:3 am - 4 am|4:4 am - 5 am|5:5 am - 6 am|6:6 am - 7 am|7:7 am - 8 am|8:8 am - 9 am|9:9 am - 10 am|10:10 am - 11 am|11:11 am - Noon|12:Noon - 1 pm|13:1 pm - 2 pm|14:2 pm - 3 pm|15:3 pm - 4 pm|16:4 pm - 5 pm|17:5 pm - 6 pm|18:6 pm - 7 pm|19:7 pm - 8 pm|20:8 pm - 9 pm|21:9 pm - 10 pm|22:10 pm - 11 pm|23:11 pm - Midnight\"},{\"id\":\"xmltvCustomRefreshInHours\",\"label\":\"Guide Refresh Interval\",\"summary\":\"Guide will refresh after this many hours has passed.\",\"type\":\"int\",\"default\":\"24\",\"value\":\"24\",\"hidden\":false,\"advanced\":false,\"group\":\"\",\"enumValues\":\"1:1|2:2|3:3|4:4|5:5|6:6|7:7|8:8|9:9|10:10|11:11|12:12|13:13|14:14|15:15|16:16|17:17|18:18|19:19|20:20|21:21|22:22|23:23|24:24\"},{\"id\":\"kidsCategories\",\"label\":\"Kids Categories\",\"summary\":\"Comma-separated list of categories considered kids' content.\",\"type\":\"text\",\"default\":\"kids\",\"value\":\"kids\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"newsCategories\",\"label\":\"News Categories\",\"summary\":\"Comma-separated list of categories considered news.\",\"type\":\"text\",\"default\":\"news\",\"value\":\"news\",\"hidden\":false,\"advanced\":false,\"group\":\"\"},{\"id\":\"sportsCategories\",\"label\":\"Sports Categories\",\"summary\":\"Comma-separated list of categories considered sports.\",\"type\":\"text\",\"default\":\"sports\",\"value\":\"sports\",\"hidden\":false,\"advanced\":false,\"group\":\"\"}]}]}}",
+     "real": true
+    },
+    {
+     "url": "http://server-1.test:32400/livetv/dvrs/53/channels/C5.53.tunarr.com/tune?X-Plex-Token=TOKEN",
+     "method": "POST",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":1,\"Metadata\":[{\"ratingKey\":\"rk-live-1\",\"key\":\"/livetv/sessions/abc123def456/stuff\",\"duration\":7200000,\"Media\":[{\"duration\":7100000,\"Part\":[{\"key\":\"/livetv/sessions/abc123def456/0/index.m3u8\"}]}]}]}}"
+    },
+    {
+     "url": "http://server-1.test:32400/video/:/transcode/universal/decision?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":0}}"
+    },
+    {
+     "url": "http://server-1.test:32400/video/:/transcode/universal/start.m3u8?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 400,
+     "body": "bad"
+    },
+    {
+     "url": "http://server-1.test:32400/video/:/transcode/universal/decision?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":0}}"
+    },
+    {
+     "url": "http://server-1.test:32400/video/:/transcode/universal/start.m3u8?hasMDE=1&path=%2Flivetv%2Fsessions%2Fabc123def456&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&audioCodec=aac%2Cmp3%2Cac3%2Ceac3%2Ceac3_joc%2Cflac%2Copus%2Cmp4a&subtitles=none&session=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Product=StreamPilot&X-Plex-Device=Android+TV&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "#EXTM3U\n#EXT-X-VERSION:3"
+    }
+   ]
+  },
+  {
+   "name": "tune no channel",
+   "route": "/api/media-player/livetv/tune",
+   "method": "POST",
+   "body": {
+    "dvrId": "53",
+    "serverId": "id-1"
+   },
+   "mode": "ok",
+   "result": null,
+   "error": "Pick a channel.",
+   "requests": []
+  },
+  {
+   "name": "stop",
+   "route": "/api/media-player/livetv/stop",
+   "method": "POST",
+   "body": {
+    "sessionId": "abc123def456",
+    "serverId": "id-1"
+   },
+   "mode": "ok",
+   "result": {
+    "ok": true
+   },
+   "error": null,
+   "requests": [
+    {
+     "url": "http://server-1.test:32400/video/:/transcode/universal/stop?session=abc123def456&X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":0}}"
+    },
+    {
+     "url": "http://server-1.test:32400/livetv/sessions/abc123def456/stop?X-Plex-Token=TOKEN",
+     "method": "GET",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":0}}"
+    },
+    {
+     "url": "http://server-1.test:32400/livetv/sessions/abc123def456/stop?X-Plex-Token=TOKEN",
+     "method": "POST",
+     "status": 200,
+     "body": "{\"MediaContainer\":{\"size\":0}}"
+    }
+   ]
+  },
+  {
+   "name": "stop no session",
+   "route": "/api/media-player/livetv/stop",
+   "method": "POST",
+   "body": {
+    "serverId": "id-1"
+   },
+   "mode": "ok",
+   "result": {
+    "ok": true
+   },
+   "error": null,
+   "requests": []
+  }
+ ]
+}

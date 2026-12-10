@@ -51,7 +51,22 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeMediaPlayerPlugin.class);
         registerPlugin(MediaDownloadsPlugin.class);
         registerPlugin(DeviceUiPlugin.class);
+        registerPlugin(WatchTogetherHostPlugin.class);
+        registerPlugin(NativeHomePlugin.class);
+        registerPlugin(PlexClientPlugin.class);
+        registerPlugin(NativePhoneHomePlugin.class);
+        registerPlugin(NativePhoneDetailsPlugin.class);
+        registerPlugin(NativePhoneSettingsPlugin.class);
+        registerPlugin(NativePhoneMenuPlugin.class);
+        registerPlugin(NativePhoneDialogPlugin.class);
         super.onCreate(savedInstanceState);
+        // Exported user data becomes the native copy only in a build without the WebView (off until then).
+        try {
+            com.servermanagerportal.mediaplayer.data.NativeUserData.INSTANCE.onLaunch(new com.servermanagerportal.mediaplayer.data.CapacitorPrefs(this), com.servermanagerportal.mediaplayer.data.NativeUserData.NATIVE_ONLY);
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:importUserData " + ignored.getClass().getSimpleName()); }
+        // A cold start shows the app's own loading screen at once, natively: the WebView behind it takes seconds.
+        if (savedInstanceState == null) NativeBootSplash.show(this, appVersionName());
+        PlaybackCover.setHost(this);
         installImageCache();
         applyWebViewDisplayFixes();
         scheduleAppVersion();
@@ -60,6 +75,15 @@ public class MainActivity extends BridgeActivity {
         registerSpaBackHandler();
         // A recreated activity still holds the launch intent. Do not replay it.
         if (savedInstanceState == null) handleExternalIntent(getIntent());
+    }
+
+    private String appVersionName() {
+        try {
+            String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return name == null ? "" : name;
+        } catch (Throwable ignored) {
+            return "";
+        }
     }
 
     /**
@@ -143,6 +167,7 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (PhoneNavigator.INSTANCE.handleBack()) return;
                 if (bridge == null || bridge.getWebView() == null) {
                     finishIfUnhandled(this);
                     return;
@@ -183,6 +208,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        if (NativeNavigator.INSTANCE.getActive()) getWindow().getDecorView().postDelayed(() -> NativeNavigator.INSTANCE.redraw(), 300);
+        if (NativeWatchTogether.INSTANCE.getActive()) getWindow().getDecorView().postDelayed(() -> NativeWatchTogether.INSTANCE.redraw(), 300);
         wakeWebViewAfterNativePlayer();
     }
 
@@ -214,16 +241,12 @@ public class MainActivity extends BridgeActivity {
                 webView.invalidate();
                 webView.requestLayout();
                 webView.requestFocus();
-            } catch (Throwable ignored) {
-                /* older WebView */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:220" + " " + ignored.getClass().getSimpleName()); }
             if (!fromPlayer) return;
             // Leanback Chromium often keeps a black surface until visibility flips.
             try {
                 webView.setVisibility(View.INVISIBLE);
-            } catch (Throwable ignored) {
-                /* older WebView */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:227" + " " + ignored.getClass().getSimpleName()); }
             webView.post(() -> {
                 try {
                     webView.setVisibility(View.VISIBLE);
@@ -241,9 +264,7 @@ public class MainActivity extends BridgeActivity {
                             + "}catch(e){}})();",
                         null
                     );
-                } catch (Throwable ignored) {
-                    /* older WebView */
-                }
+                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:247" + " " + ignored.getClass().getSimpleName()); }
             });
         });
     }
@@ -255,9 +276,7 @@ public class MainActivity extends BridgeActivity {
             webView.onResume();
             webView.resumeTimers();
             webView.invalidate();
-        } catch (Throwable ignored) {
-            /* older WebView */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:261" + " " + ignored.getClass().getSimpleName()); }
     }
 
     /**
@@ -287,7 +306,20 @@ public class MainActivity extends BridgeActivity {
         }
         WebView webView = bridge.getWebView();
         webView.setBackgroundColor(isTelevisionDevice(this) ? 0xFF07080C : 0xFF242830);
+        // TV: nothing here is a form to autofill or content for the system to capture. Each time focus moves between the
+        // page and the native rows, those services walk the whole page from the renderer (100ms+ stalls mid-scroll).
+        if (isTelevisionDevice(this)) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                webView.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                webView.setImportantForContentCapture(android.view.View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+            }
+        }
         WebSettings settings = webView.getSettings();
+        // Every WebView.requestFocus (the page taking the remote back from a native row) otherwise makes Chromium walk
+        // the whole page to focus its first element: a 100ms+ stall mid-scroll, landing on Resume. The page sets its own focus.
+        if (isTelevisionDevice(this)) settings.setNeedInitialFocus(false);
         boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         settings.setCacheMode(debuggable ? WebSettings.LOAD_NO_CACHE : WebSettings.LOAD_DEFAULT);
         if (debuggable) {
@@ -314,10 +346,10 @@ public class MainActivity extends BridgeActivity {
             try {
                 webView.setVerticalScrollbarThumbDrawable(null);
                 webView.setHorizontalScrollbarThumbDrawable(null);
-            } catch (Throwable ignored) {
-                /* older WebView */
-            }
+            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:333" + " " + ignored.getClass().getSimpleName()); }
         }
+        // No edge glow on any device (on phones it drew a glow down the right edge during sideways swipes).
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         if (isTelevisionDevice(this)) {
             webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -331,8 +363,48 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    /** What the screen and the app's own drawing surface measure, so "is the UI really 4K?" can be answered on the device. */
+    private String readDisplayInfo() {
+        try {
+            android.util.DisplayMetrics app = getResources().getDisplayMetrics();
+            android.graphics.Point real = new android.graphics.Point();
+            android.view.Display display = getWindowManager().getDefaultDisplay();
+            display.getRealSize(real);
+            android.view.Display.Mode mode = display.getMode();
+            return "Drawing surface " + app.widthPixels + "x" + app.heightPixels + " px (" + app.densityDpi + " dpi)"
+                + " - display mode " + mode.getPhysicalWidth() + "x" + mode.getPhysicalHeight() + " @ " + Math.round(mode.getRefreshRate()) + " Hz"
+                + " - window " + real.x + "x" + real.y
+                + readWebViewVersion();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Old WebViews (before Chromium 128) measure zoomed pages differently, so the version matters for layout reports. */
+    private static String readWebViewVersion() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PackageInfo pkg = WebView.getCurrentWebViewPackage();
+                if (pkg != null && pkg.versionName != null) return " - WebView " + pkg.versionName;
+            }
+        } catch (Throwable ignored) { /* not available */ }
+        return "";
+    }
+
+    private boolean displayBridgeAdded;
+
     private void scheduleAppVersion() {
         if (bridge == null || bridge.getWebView() == null) return;
+        if (!displayBridgeAdded) {
+            displayBridgeAdded = true;
+            // A JS interface survives page loads (a plain global would be wiped by the next load): window.SmpDisplay.info().
+            bridge.getWebView().addJavascriptInterface(new Object() {
+                @android.webkit.JavascriptInterface
+                public String info() {
+                    return readDisplayInfo();
+                }
+            }, "SmpDisplay");
+        }
         final String versionName = readInstalledVersionName();
         if (versionName.isEmpty()) return;
         bridge.getWebView().post(() -> {
@@ -372,19 +444,7 @@ public class MainActivity extends BridgeActivity {
         if (!isTelevisionDevice(this)) return;
         if (bridge == null || bridge.getWebView() == null) return;
         // Mark leanback + apply CSS zoom density (WebView ignores Activity densityDpi).
-        bridge.getWebView().postDelayed(() -> {
-            if (bridge == null || bridge.getWebView() == null) return;
-            bridge.getWebView().evaluateJavascript(
-                "(function(){"
-                    + "if(typeof window.__SMP_MARK_TV__==='function'){window.__SMP_MARK_TV__();return;}"
-                    + "window.__PLEX_CLIENT__=Object.assign({},window.__PLEX_CLIENT__||{},{isTv:true});"
-                    + "document.documentElement.dataset.tv='1';"
-                    + "document.documentElement.dataset.plexClient='1';"
-                    + "if(typeof window.__SMP_APPLY_TV_SCALE__==='function'){window.__SMP_APPLY_TV_SCALE__();}"
-                    + "})();",
-                null
-            );
-        }, 300);
+        sendTvMark(0);
         bridge.getWebView().postDelayed(() -> {
             if (bridge == null || bridge.getWebView() == null) return;
             bridge.getWebView().evaluateJavascript(
@@ -392,6 +452,27 @@ public class MainActivity extends BridgeActivity {
                 null
             );
         }, 900);
+    }
+
+    /**
+     * Mark the page as a TV, retrying until the page's own marker has run. A cold first start on a slow
+     * stick loads the page seconds after onCreate; a single early mark was lost there and the app drew
+     * its phone layout (tiny pages, no side menu, no remote).
+     */
+    private void sendTvMark(int attempt) {
+        if (bridge == null || bridge.getWebView() == null || attempt > 60) return;
+        bridge.getWebView().postDelayed(() -> {
+            if (bridge == null || bridge.getWebView() == null) return;
+            bridge.getWebView().evaluateJavascript(
+                "(function(){"
+                    + "if(typeof window.__SMP_MARK_TV__!=='function')return 'wait';"
+                    + "window.__SMP_MARK_TV__();return 'ok';"
+                    + "})();",
+                (result) -> {
+                    if (result == null || !result.contains("ok")) sendTvMark(attempt + 1);
+                }
+            );
+        }, attempt == 0 ? 300 : 500);
     }
 
     private void schedulePhoneMark() {
@@ -413,6 +494,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        NativePerfOverlay.onKey(event);
         int code = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_DOWN
             && (code == KeyEvent.KEYCODE_SEARCH || code == KeyEvent.KEYCODE_VOICE_ASSIST)
@@ -420,10 +502,27 @@ public class MainActivity extends BridgeActivity {
             startVoiceSearch();
             return true;
         }
+        // An open native dialog gets the remote first: the page can hand focus back to the WebView behind it a moment
+        // after it opens (a menu closing, a focus restore), and a dialog that is not focused never sees the D-pad.
+        android.view.ViewGroup content = findViewById(android.R.id.content);
+        if (content != null) {
+            for (int i = content.getChildCount() - 1; i >= 0; i--) {
+                android.view.View c = content.getChildAt(i);
+                if (c instanceof NativeScreensaverView && c.getVisibility() == android.view.View.VISIBLE) {
+                    // the screensaver sits over everything: any key must reach it even when the page or WebView holds the focus
+                    if (c.dispatchKeyEvent(event)) return true;
+                    break;
+                }
+                if (c instanceof NativeDialogView && c.getVisibility() == android.view.View.VISIBLE) {
+                    if (c.dispatchKeyEvent(event)) return true;
+                    break;
+                }
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
-    private void startVoiceSearch() {
+    void startVoiceSearch() {
         evalJs(
             "(function(){try{"
                 + "if(typeof window.__SMP_OPEN_SEARCH__==='function'){window.__SMP_OPEN_SEARCH__();}"
@@ -436,9 +535,7 @@ public class MainActivity extends BridgeActivity {
             intent.putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.player_voice_search));
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             startActivityForResult(intent, VOICE_SEARCH_REQUEST);
-        } catch (Throwable ignored) {
-            /* Fire TV / Android TV without a recognizer still get a focused search field. */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:455" + " " + ignored.getClass().getSimpleName()); }
     }
 
     @Override

@@ -2,10 +2,11 @@
  * Plex client that talks to plex.tv and the user's Plex Media Server directly.
  * Native CapacitorHttp patches fetch so the WebView is not blocked by CORS.
  */
+import { loadKotlinHome, loadKotlinRoute, nativeHomeShadowEnabled, nativeHomeSourceKotlin, shadowCompareHome } from './nativePlexClient';
 import { mirrorAuthToNativeStorage } from './authPersistence';
 import { getPortalBaseUrl, getSessionToken, readHomeAutoSignIn, readStoredPortalBaseUrl, writeStoredSessionToken } from './config';
-import { STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_HOME_USER, STORAGE_PLEX_OWNER_TOKEN, STORAGE_PLEX_SERVER, STORAGE_PLEX_SERVERS } from './configStorageKeys';
-import { DEFAULT_PLAYER_SETTINGS, type PlayerSettings } from '../media-player/playerSettings';
+import { STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_HOME_USER, STORAGE_TOKEN, STORAGE_PLEX_OWNER_TOKEN, STORAGE_PLEX_SERVER, STORAGE_PLEX_SERVERS } from './configStorageKeys';
+import { DEFAULT_PLAYER_SETTINGS, readPlayerSettings, type PlayerSettings } from '../media-player/playerSettings';
 import { notifyPlayerServersChanged, PLAYER_SERVERS_EVENT } from '../media-player/playerMemory';
 import { PLAYER_HOME_LIVE_EVENT } from '../media-player/paths';
 import { homeHubHiddenByPicks, normalizeHomeLibraryPicks } from '../media-player/homeLibraries';
@@ -33,6 +34,7 @@ import {
 } from '../../lib/media-player/studioBrowse.js';
 import { DISCOVER_NETWORKS, DISCOVER_NETWORKS_EXTRA, DISCOVER_STUDIOS, DISCOVER_STUDIOS_EXTRA } from '../discovery/discoverConstants';
 import { companyMatchScreen, isStreamingBrandLabel, matchDiscoverCompanyByName } from '../media-player/studioLogo.js';
+import { logEvent } from '../media-player/appLogs';
 
 /** Every studio / network tag in a section (Plex lists them A–Z, so a capped fetch stops at "A"). */
 const STUDIO_FACET_FETCH = 5000;
@@ -176,6 +178,8 @@ const writeHeroConfig = (body: any): HeroConfig & { saved: boolean } => {
         continueWatchingSeasonPoster: body?.continueWatchingSeasonPoster === true,
     };
     try { localStorage.setItem(HERO_CONFIG_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    // Kotlin answers the GET from the exported copy, so copy this change across now instead of at the next scheduled export.
+    void import('./userDataExport').then((m) => m.exportUserData()).catch(() => undefined);
     return { ...next, saved: true };
 };
 
@@ -646,6 +650,17 @@ const rememberItem = (ratingKey: string, server: PlexServer | null) => {
     itemOwners.set(ratingKey, server.id);
 };
 
+/** Items Kotlin answered with: remember which server owns each, as the JS mappers do (`rememberItem`). */
+const rememberKotlinOwners = (node: unknown, depth: number) => {
+    if (!node || typeof node !== 'object' || depth > 7) return;
+    if (Array.isArray(node)) { node.forEach((row) => rememberKotlinOwners(row, depth + 1)); return; }
+    const record = node as Record<string, unknown>;
+    if (typeof record.ratingKey === 'string' && record.ratingKey && typeof record.serverId === 'string' && record.serverId) {
+        itemOwners.set(record.ratingKey, record.serverId);
+    }
+    for (const row of Object.values(record)) if (row && typeof row === 'object') rememberKotlinOwners(row, depth + 1);
+};
+
 const serverById = (id: string) => enabledServers().find((server) => server.id === id)
     || readServerList().servers.find((server) => server.id === id)
     || null;
@@ -782,6 +797,10 @@ const stampedArtPath = (
     const existing = libraryImagePath(existingPath);
     if (!key) return existing;
     if (existing && !existing.includes(`/library/metadata/${key}/`)) return existing;
+    // Plex's own art path ends in the time that background was set, so it changes the moment the
+    // background is swapped. The item's updatedAt does not always change, which left the old
+    // picture served from cache under an unchanged address. Use Plex's path whenever it has one.
+    if (existing && new RegExp(`/library/metadata/${key}/art/\\d+`).test(existing)) return existing;
     const stamp = String(updatedAt ?? '').replace(/\D/g, '');
     if (stamp) return `/library/metadata/${key}/art/${stamp}`;
     return existing || `/library/metadata/${key}/art`;
@@ -819,7 +838,7 @@ const imageUrl = (
     path: string | null | undefined,
     width: number,
     height: number,
-    options?: { crop?: boolean; quality?: number },
+    options?: { crop?: boolean; quality?: number; original?: boolean },
 ) => {
     const server = mapServer || readServer();
     let value = String(path || '').trim();
@@ -829,6 +848,12 @@ const imageUrl = (
         const library = libraryImagePath(value);
         if (!library) return value;
         value = library;
+    }
+    if (options?.original) {
+        // The file as stored: the photo transcoder flattens a transparent PNG onto white (a white box behind a clear logo).
+        const direct = new URL(value.startsWith('/') ? value : `/${value}`, server.uri.endsWith('/') ? server.uri : `${server.uri}/`);
+        direct.searchParams.set('X-Plex-Token', server.accessToken);
+        return direct.toString();
     }
     const url = new URL('/photo/:/transcode', server.uri.endsWith('/') ? server.uri : `${server.uri}/`);
     url.searchParams.set('width', String(width));
@@ -880,6 +905,16 @@ const mapStreams = (part: PlexMeta) => {
 const taggedBackground = (meta: PlexMeta) => {
     const images = asList<PlexMeta>(meta.Image);
     const row = images.find((image) => /^(background|art)$/i.test(String(image.type || '')));
+    return String(row?.url || row?.path || '').trim();
+};
+
+/** Plex Square Art (Edit > Square Art), when the title has one. The tag has been spelt a few ways, so match loosely. */
+const squareArtPath = (meta: PlexMeta) => {
+    const images = asList<PlexMeta>(meta.Image);
+    const row = images.find((image) => (
+        /square/i.test(String(image.type || ''))
+        || /\/squareArt/i.test(String(image.url || ''))
+    ));
     return String(row?.url || row?.path || '').trim();
 };
 
@@ -1075,6 +1110,36 @@ const enrichCommonSenseMedia = async (meta: PlexMeta, server: PlexServer | null)
     return local;
 };
 
+/**
+ * Some episodes have no IMDb / Rotten Tomatoes row in the library's own metadata even though
+ * Plex's metadata service has them (the Plex app reads them from there). Fetch just those scores.
+ */
+const providerRatingsCache = new Map<string, Promise<ReturnType<typeof mapRatings>['ratings'] | null>>();
+const enrichProviderRatings = (meta: PlexMeta, server: PlexServer | null) => {
+    const guidKey = plexMetadataGuidKey(meta);
+    if (!guidKey) return Promise.resolve(null);
+    const hit = providerRatingsCache.get(guidKey);
+    if (hit) return hit;
+    const tokens = [...new Set([readOwnerToken(), accountToken(), server?.accessToken]
+        .map((value) => String(value || '').trim())
+        .filter(Boolean))];
+    const promise = (async () => {
+        for (const token of tokens) {
+            const data = await providerFetch(
+                `https://metadata.provider.plex.tv/library/metadata/${encodeURIComponent(guidKey)}`,
+                token,
+            ).catch(() => null);
+            const row = asList<PlexMeta>(containerOf(data).Metadata)[0];
+            if (!row) continue;
+            const { ratings } = mapRatings({ ...row, type: meta.type });
+            if (Object.values(ratings).some(Boolean)) return ratings;
+        }
+        return null;
+    })();
+    providerRatingsCache.set(guidKey, promise);
+    return promise;
+};
+
 /** Unique watched episodes. Rewatches do not push the count past the episode total. */
 const uniqueViewedLeafCount = (meta: PlexMeta) => {
     const leaf = Math.max(0, Number(meta.leafCount) || 0);
@@ -1164,10 +1229,14 @@ const mapItem = (meta: PlexMeta) => {
     const { video, audio, subtitles } = mapStreams(firstPart || {});
     const viewedLeafCount = uniqueViewedLeafCount(meta);
     const leafTotal = Math.max(0, Number(meta.leafCount) || 0);
-    const viewOffsetMs = plexViewOffsetMs(meta);
-    const watched = type === 'show' || type === 'season'
-        ? leafTotal > 0 && viewedLeafCount >= leafTotal
-        : Number(meta.viewCount) > 0 && !viewOffsetMs;
+    // Music has no watched state or resume point: no ticks, "Watched" pills or progress bars on artists, albums, tracks.
+    const viewOffsetMs = music ? 0 : plexViewOffsetMs(meta);
+    // Playlists count plays (viewCount) but have no watched state: that put the tick on every played playlist.
+    const watched = music || type === 'playlist'
+        ? false
+        : type === 'show' || type === 'season'
+            ? leafTotal > 0 && viewedLeafCount >= leafTotal
+            : Number(meta.viewCount) > 0 && !viewOffsetMs;
     const { ids, ratings } = mapRatings(meta);
     return {
         ratingKey: extraRatingKey(meta) || String(meta.ratingKey || ''),
@@ -1185,7 +1254,8 @@ const mapItem = (meta: PlexMeta) => {
         art: imageUrl(meta.art || meta.grandparentArt, 1920, 1080),
         heroArt: coverArtUrl(meta) || null,
         backdropArt: imageUrl(heroBackdropPath(meta, type), 1920, 1080, { crop: false }),
-        logo: imageUrl(clearLogo(meta), 640, 240),
+        squareArt: type === 'movie' || type === 'show' ? (imageUrl(squareArtPath(meta) || null, 1080, 1080, { crop: false }) || null) : null,
+        logo: imageUrl(clearLogo(meta), 640, 240, { original: true }),
         ...mapTheme(meta),
         // Keep stamped library paths so Continue Watching can remount show/season
         // posters after Plex art changes (imageUrl alone wraps the episode still).
@@ -1210,6 +1280,7 @@ const mapItem = (meta: PlexMeta) => {
         tmdbId: ids.tmdb,
         originallyAvailableAt: meta.originallyAvailableAt || null,
         genres: asList<PlexMeta>(meta.Genre).map((row) => String(row.tag || '')).filter(Boolean),
+        countries: asList<PlexMeta>(meta.Country).map((row) => String(row.tag || '')).filter(Boolean),
         addedAt: meta.addedAt ? Number(meta.addedAt) * 1000 : null,
         lastViewedAt: meta.lastViewedAt ? Number(meta.lastViewedAt) * 1000 : null,
         viewCount: Number(meta.viewCount) || 0,
@@ -1425,6 +1496,24 @@ const mapMarkers = (meta: PlexMeta) => {
     return out;
 };
 
+const artistFactsCache = new Map<string, Record<string, unknown>>();
+/** One MusicBrainz artist (born / formed dates, place). MusicBrainz asks for about one request a second: a busy answer
+ * (503) is retried once after a short wait. */
+const musicBrainzArtist = async (mbid: string): Promise<Record<string, any> | null> => {
+    const url = `https://musicbrainz.org/ws/2/artist/${encodeURIComponent(mbid)}?fmt=json`;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+            const res = await fetch(url, { headers: { Accept: 'application/json' } });
+            if (res.ok) return await res.json();
+            if (res.status !== 503) return null;
+        } catch {
+            return null;
+        }
+        await new Promise((done) => setTimeout(done, 1200));
+    }
+    return null;
+};
+
 const mapList = (data: any) => {
     const container = containerOf(data);
     const seen = new Set<string>();
@@ -1530,6 +1619,28 @@ const mapFilterFacet = (data: any, facet: string, cap = FILTER_FACET_CAP) => {
 /** "The Matrix" is filed under M. */
 const sortTitleHead = (title?: string | null) => String(title || '').replace(/^(the|a|an)\s+/i, '').trim();
 
+/**
+ * Movie-library media filters onto a Plex /all query. Codec / channel values pass through;
+ * bitrate "min-max" (Mbps) becomes Plex's mediaBitrate>>= / <<= (bits per second).
+ */
+const applyLibraryMediaFilters = (params: URLSearchParams, query: URLSearchParams) => {
+    for (const key of ['videoCodec', 'audioCodec', 'audioLayout'] as const) {
+        const value = String(query.get(key) || '').trim();
+        if (value) params.set(key, value);
+    }
+    for (const key of ['dovi', 'hdr10plus', 'atmos'] as const) {
+        if (query.get(key) === '1') params.set(key, '1');
+    }
+    const bitrate = String(query.get('bitrate') || '').trim();
+    const range = bitrate.match(/^(\d*)-(\d*)$/);
+    if (range) {
+        const min = Number(range[1]);
+        const max = Number(range[2]);
+        if (range[1] && min > 0) params.set('mediaBitrate>>', String(min * 1_000_000));
+        if (range[2] && max > 0) params.set('mediaBitrate<<', String(max * 1_000_000));
+    }
+};
+
 const letterCharOf = (raw: string) => {
     const value = String(raw || '').trim();
     if (!value || value.length > 8 || /[&=\s/]/.test(value)) return '';
@@ -1576,7 +1687,9 @@ const guardSectionAll = (pathAndQuery: string): string | null => {
     const params = new URLSearchParams(cut >= 0 ? pathAndQuery.slice(cut + 1) : '');
     const type = params.get('type') || '';
     // 18 is a collection list, not seasons or episodes.
-    if (type !== '1' && type !== '2' && type !== '8' && type !== '18') return null;
+    // Tracks (10) only for one artist (the artist page's Popular list): a whole-library track read is never allowed.
+    const oneArtistTracks = type === '10' && !!params.get('artist.id');
+    if (type !== '1' && type !== '2' && type !== '8' && type !== '18' && !oneArtistTracks) return null;
     const size = Number(params.get('X-Plex-Container-Size') || params.get('count') || 0);
     const maxSize = type === '18' ? 200 : 80;
     if (!Number.isFinite(size) || size <= 0) params.set('X-Plex-Container-Size', '50');
@@ -1600,6 +1713,7 @@ const pms = async (
     if (!url.searchParams.get('X-Plex-Token')) url.searchParams.set('X-Plex-Token', server.accessToken);
     const controller = new AbortController();
     let timer = 0;
+    const startedAt = Date.now();
     try {
         return await Promise.race([
             plexFetch(url.toString(), server.accessToken, {
@@ -1613,6 +1727,10 @@ const pms = async (
                 }, timeoutMs);
             }),
         ]);
+    } catch (error) {
+        // Path only (no query, no token), so the Logs tab can say which request failed and how long it waited.
+        logEvent('server', `${server.name} ${path.split('?')[0]} failed after ${Math.round((Date.now() - startedAt) / 100) / 10}s: ${error instanceof Error ? error.message : 'error'}`);
+        throw error;
     } finally {
         if (timer) window.clearTimeout(timer);
     }
@@ -1622,6 +1740,7 @@ const pmsPost = async (
     pathAndQuery: string,
     server: PlexServer | null = readServer(),
     timeoutMs = 20000,
+    method: 'POST' | 'PUT' = 'POST',
 ) => {
     if (!server) throw new Error('No Plex server selected');
     const path = pathAndQuery.startsWith('/') ? pathAndQuery : `/${pathAndQuery}`;
@@ -1632,7 +1751,7 @@ const pmsPost = async (
     try {
         return await Promise.race([
             plexFetch(url.toString(), server.accessToken, {
-                method: 'POST',
+                method,
                 signal: controller.signal,
                 headers: { Accept: 'application/json' },
             }),
@@ -2072,7 +2191,17 @@ const discoverServers = async (token: string) => {
             if (gen !== discoveryGen) return;
             const late = reachable();
             if (late.length <= found.length) return;
-            const enabled = previous.enabledIds.filter((id) => late.some((server) => server.id === id));
+            // Read the choice as it is now, not as it was when discovery began: the person may have
+            // unticked servers on the setup screen while this one was still connecting. A server
+            // they never saw joins as enabled; one they unticked stays off.
+            const current = readServerList();
+            const seen = new Set(current.servers.map((server) => server.id));
+            const enabled = current.enabledIds.length
+                ? [
+                    ...current.enabledIds.filter((id) => late.some((server) => server.id === id)),
+                    ...late.filter((server) => !seen.has(server.id)).map((server) => server.id),
+                ]
+                : [];
             writeServerList(late, enabled);
             notifyPlayerServersChanged();
         });
@@ -2134,6 +2263,21 @@ const readSettings = (): PlayerSettings => {
     }
 };
 
+/**
+ * What the Kotlin `/play` needs: quality, language and subtitle mode come from the direct store (readSettings), while
+ * burn-in, audio boost, passthrough, dialog boost and loudness come from the player settings page's store, as the
+ * JS `/play` reads them (readPlayerSetting). The player-settings keys must win: the direct store carries defaults for all of them.
+ */
+const PLAY_KEYS_FROM_PLAYER_SETTINGS = ['burnSubtitles', 'audioBoost', 'audioPassthrough', 'boostDialog', 'normalizeLoudness'] as const;
+const playSettingsForNative = () => {
+    const merged: Record<string, unknown> = { ...readSettings() };
+    try {
+        const stored = JSON.parse(window.localStorage?.getItem('portal-media-player-settings') || '{}') || {};
+        for (const key of PLAY_KEYS_FROM_PLAYER_SETTINGS) if (key in stored) merged[key] = stored[key];
+    } catch { /* defaults stand */ }
+    return merged;
+};
+
 const QUALITIES = [
     { id: 'original', label: 'Original', videoResolution: 'original', maxVideoBitrate: 200000, videoQuality: 100 },
     { id: '1080-20', label: '1080p · 20 Mbps', videoResolution: '1080', maxVideoBitrate: 20000, videoQuality: 80 },
@@ -2169,6 +2313,15 @@ const nativeAudioBoost = () => {
     return 100;
 };
 
+/** Plex server audio enhancements: both make the server transcode the audio. Normalize only works on analysed tracks. */
+const audioEnhancements = (stream: PlexMeta | null | undefined) => {
+    const analysed = ['1', 'true'].includes(String((stream as any)?.canNormalizeLoudness ?? '').toLowerCase());
+    return {
+        dialog: readPlayerSetting<boolean>('boostDialog', false) === true,
+        loudness: readPlayerSetting<boolean>('normalizeLoudness', false) === true && analysed,
+    };
+};
+
 const nativeAudioPassthroughEnabled = () => {
     try {
         const raw = window.localStorage?.getItem('portal-media-player-settings');
@@ -2181,11 +2334,13 @@ const nativeAudioPassthroughEnabled = () => {
     }
 };
 
-const nativeAudioPlayable = (stream?: PlexMeta | null) => {
-    // EAC3/AC3/AAC/FLAC always Direct Play like official Plex. Only TrueHD/DTS need Bitstream.
-    if (!isBitstreamAudioCodec(stream?.codec)) return true;
-    return nativeAudioPassthroughEnabled();
-};
+/**
+ * Every audio codec Direct Plays in the app. TrueHD / DTS go out as bitstream when the TV or
+ * receiver takes them, and are otherwise decoded on the device (FFmpeg, as Kodi does). They used
+ * to need Settings → Bitstream or went to the server to transcode, which fails outright on
+ * servers with transcoding turned off (giant 4K remuxes carry only TrueHD / DTS-HD tracks).
+ */
+const nativeAudioPlayable = (_stream?: PlexMeta | null) => true;
 
 const isTextSubtitle = (stream?: PlexMeta | null) => (
     !subtitleCodecNeedsBurn(stream?.codec, nativeBurnSubtitlesMode(), true)
@@ -2303,7 +2458,8 @@ const playSrc = (
         mediaIndex,
         audioStreamId: id,
         subtitleStreamId: subtitleId,
-        audioPassthrough: passthrough,
+        // TrueHD / DTS are playable in the app (see nativeAudioPlayable).
+        audioPassthrough: true,
     });
     // Bitstream off + TrueHD/DTS → switch to AC3/AAC track so we Direct Play instead of HLS+AAC.
     let capsOk = capsForAudio(audioId) && nativeAudioPlayable(chosenAudio);
@@ -2319,8 +2475,11 @@ const playSrc = (
         }
     }
     const audioOk = nativeAudioPlayable(chosenAudio);
+    const enhance = audioOnly ? { dialog: false, loudness: false } : audioEnhancements(chosenAudio);
+    const enhanced = enhance.dialog || enhance.loudness;
     // Prefer Direct Play/Stream. Scrub on unseekable parts still remuxes via seek→HLS.
-    const direct = !forceHls && !burnSubtitles && capsOk && !!part?.key && (
+    // An audio enhancement is done by the server, so it needs the transcoder (video can still be copied).
+    const direct = !forceHls && !burnSubtitles && capsOk && !!part?.key && !enhanced && (
         audioOnly || !quality || quality.id === 'original'
     );
     // A transcoded stream carries no subtitle track, so a picture sub has to be burned in.
@@ -2393,10 +2552,15 @@ const playSrc = (
         fastSeek: '1',
         directPlay: '0',
         directStream: burnSubtitles || (quality && quality.id !== 'original') ? '0' : '1',
+        // Like Plex Web: with an enhancement on we still offer audio copy and the copy codecs, and the server decides.
+        // It copies the track when it can and otherwise re-encodes (to AC3/EAC3 where allowed) rather than us forcing AAC.
         directStreamAudio: audioOk ? '1' : '0',
         // Tell PMS we accept EAC3/AC3 on remux — omitting this made some servers convert to AAC.
-        audioCodec: audioOk ? NATIVE_COPY_AUDIO_CODECS : 'aac',
+        // Enhanced audio has to be re-encoded by the server: list Dolby first so it stays surround instead of AAC.
+        audioCodec: audioOk ? (enhanced ? `eac3,ac3,${NATIVE_COPY_AUDIO_CODECS}` : NATIVE_COPY_AUDIO_CODECS) : 'aac',
         ...(audioOk ? {} : { maxAudioChannels: '2' }),
+        ...(enhance.dialog ? { boostDialog: '1' } : {}),
+        ...(enhance.loudness ? { normalizeLoudness: '1' } : {}),
         subtitleSize: burnSubtitles ? '100' : (subtitleId ? '100' : '0'),
         // HLS has no PGS track. Image subs must burn. Text subs use auto (WebVTT sidecar).
         subtitles: burnSubtitles ? 'burn' : (subtitleId ? 'auto' : 'none'),
@@ -2947,7 +3111,45 @@ const switchHomeProfile = async (userId: string, pin?: string) => {
         : 'Could not switch to that Plex Home profile.');
 };
 
+/** Store the key changes a Kotlin sign-in call reported, the way the JS writers do (local copy first, then the native mirror). */
+export const applyNativeAuthWrites = (writes: Record<string, string | null>, { resetDiscovery = true } = {}) => {
+    if (resetDiscovery) {
+        resetServerDiscovery();
+        homeUsersCache = null;
+    }
+    for (const [key, value] of Object.entries(writes)) {
+        const text = value || '';
+        if (key === STORAGE_PLEX_SERVER) continue; // follows the list below
+        if (key === STORAGE_PLEX_SERVERS) {
+            try {
+                const saved = text ? JSON.parse(text) : null;
+                writeServerList(Array.isArray(saved?.servers) ? saved.servers : [], Array.isArray(saved?.enabledIds) ? saved.enabledIds : []);
+            } catch { writeServerList([], []); }
+        } else if (key === STORAGE_TOKEN) writeStoredSessionToken(text);
+        else writeStoredValue(key, text);
+    }
+};
+
 const handleAuth = async (path: string, method: string, body: any) => {
+    // Sign-in writes run in Kotlin (default; `smpNativeRoutes` = off turns it off): it answers with the key changes (`_writes`) and this side
+    // stores them in its own storage (which wins on boot and mirrors to the native file), so both sides keep one sign-in.
+    if (method === 'POST' || path === '/api/auth/logout') {
+        const native = await loadKotlinRoute(path, method, new URLSearchParams(), body, [], { webCache: true }).catch((err) => {
+            // A Plex error from Kotlin is the answer (wrong PIN, no server); only a missing plugin falls through to the JS.
+            if (err && (err.status || err.message)) throw err;
+            return { handled: false as const };
+        });
+        if (native.handled) {
+            const { _writes: writes, ...answer } = native.value as { _writes?: Record<string, string | null> } & Record<string, unknown>;
+            applyNativeAuthWrites(writes || {});
+            return answer;
+        }
+    }
+    // Read-only answers (session status, Home profile list) come from Kotlin (default; `smpNativeRoutes` = off turns it off): it reads the mirrored keys and writes nothing.
+    if (method === 'GET' && (path === '/api/auth/session' || path === '/api/auth/plex/home-profiles')) {
+        const native = await loadKotlinRoute(path, 'GET', new URLSearchParams(), null, [], { webCache: true }).catch(() => ({ handled: false as const }));
+        if (native.handled) return native.value;
+    }
     if (path === '/api/auth/plex/login' && method === 'POST') {
         // strong=true is the long code for the website redirect. plex.tv/link only accepts the short PIN.
         const wantLinkCode = body?.linkCode === true || body?.strong === false;
@@ -3520,6 +3722,10 @@ const hubsFrom = (data: any, server: PlexServer, many: boolean) => {
 /** Watch history: most recent titles read per library, and the most shown in all. */
 const HISTORY_PER_SECTION = 60;
 const HISTORY_MAX = 240;
+/** Insights reads further back: pages of this size, newest first, until the first unwatched title. */
+const INSIGHTS_PAGE = 80;
+const INSIGHTS_QUICK_PAGE = 60;
+const INSIGHTS_PER_SECTION = 900;
 
 const mapPool = async <T, R>(rows: T[], limit: number, run: (row: T) => Promise<R>): Promise<R[]> => {
     const out = new Array<R>(rows.length);
@@ -3983,7 +4189,8 @@ const isReservedHomeMergeLabel = (value: unknown) => {
     const tag = String(value || '').trim();
     if (!tag) return true;
     if (isHeroRowLabel(tag)) return true;
-    if (/^(kometa|collexions|network|streaming)$/i.test(tag)) return true;
+    // Tool / housekeeping labels that many unrelated collections share — never fold those rows together.
+    if (/^(kometa|pmm|overlay|trending|collexions|network|streaming)$/i.test(tag)) return true;
     return false;
 };
 
@@ -4357,6 +4564,44 @@ type MergeableHub = {
     items?: Array<{ ratingKey?: string; dedupeKey?: string | null }>;
 };
 
+/**
+ * The same title listed twice in one row: a movie held on two servers, or a collection that
+ * carries both copies. Plex's guid names the title itself, so keep one of each: the copy from the
+ * first server in the list (your own; discovery puts yours first), in the place the title first
+ * shows. Keeping whichever came first let a shuffled row (or a friend's same-named collection)
+ * hand over the friend's copy, with their artwork and details, for a title on your server.
+ */
+const dropRepeatTitles = <T extends MergeableHub>(hub: T): T => {
+    if (!Array.isArray(hub.items) || hub.items.length < 2 || continueHub({ identifier: hub.identifier, title: hub.title })) return hub;
+    const order = enabledServers().map((server) => server.id);
+    const rank = (item: unknown) => {
+        const at = order.indexOf(String((item as { serverId?: string | null }).serverId || ''));
+        return at < 0 ? order.length : at;
+    };
+    const guidOf = (item: unknown) => String((item as { plexGuid?: string | null }).plexGuid || '').trim();
+    const best = new Map<string, NonNullable<T['items']>[number]>();
+    hub.items.forEach((item) => {
+        const guid = guidOf(item);
+        if (!guid) return;
+        const kept = best.get(guid);
+        if (!kept || rank(item) < rank(kept)) best.set(guid, item);
+    });
+    const placed = new Set<string>();
+    const items: NonNullable<T['items']> = [];
+    hub.items.forEach((item) => {
+        const guid = guidOf(item);
+        if (!guid) {
+            items.push(item);
+            return;
+        }
+        if (placed.has(guid)) return;
+        placed.add(guid);
+        items.push(best.get(guid) || item);
+    });
+    const same = items.length === hub.items.length && items.every((item, index) => item === hub.items?.[index]);
+    return same ? hub : { ...hub, items };
+};
+
 const mergeHubItemLists = <T extends MergeableHub>(group: T[], opts: { title?: string; randomOrder?: boolean } = {}) => {
     const seen = new Set<string>();
     const items: NonNullable<T['items']> = [];
@@ -4558,6 +4803,7 @@ const mapCollections = (data: any) => {
     const rows = asList<PlexMeta>(container.Metadata).concat(asList<PlexMeta>(container.Directory));
     const seen = new Set<string>();
     const items: ReturnType<typeof mapItem>[] = [];
+    const sortTitles = new Map<string, string>();
     rows.forEach((meta) => {
         const ratingKey = collectionRatingKey(meta);
         const kind = String(meta.type || 'collection');
@@ -4569,9 +4815,12 @@ const mapCollections = (data: any) => {
         if (!item.thumb) {
             item.thumb = imageUrl(meta.composite || `/library/collections/${ratingKey}/thumb`, 300, 450);
         }
+        // Plex's Sort Title (set in Plex to order collections) wins over the name shown.
+        sortTitles.set(ratingKey, String(meta.titleSort || meta.title || item.title || ''));
         items.push(item);
     });
-    items.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+    const sortKey = (item: { ratingKey: string; title: string }) => sortTitles.get(item.ratingKey) || item.title;
+    items.sort((a, b) => sortKey(a).localeCompare(sortKey(b), undefined, { sensitivity: 'base', numeric: true }));
     return items;
 };
 
@@ -4631,11 +4880,11 @@ if (typeof window !== 'undefined') {
 const LIVE_LIBRARY_TYPES = new Set([1, 2, 3, 4]);
 /** Plex timeline states: 5 = finished processing (added / refreshed), 9 = deleted. */
 const LIVE_TIMELINE_STATES = new Set([5, 9]);
-const LIVE_REFRESH_DEBOUNCE_MS = 4000;
+const LIVE_REFRESH_DEBOUNCE_MS = 2500;
 const LIVE_RECONNECT_MS = [2000, 5000, 15000, 30000];
 const LIVE_SYNC_MS = 60_000;
 /** Backup check for the socket: newest additions + top of Continue Watching, per server. */
-const LIVE_POLL_MS = 90_000;
+const LIVE_POLL_MS = 30_000;
 
 /** True when a Plex notification changes what Home shows. */
 const liveNotificationMatters = (raw: string) => {
@@ -4648,7 +4897,10 @@ const liveNotificationMatters = (raw: string) => {
     if (!container) return false;
     if (container.type === 'timeline') {
         return asList<PlexMeta>(container.TimelineEntry).some((entry) => (
-            LIVE_LIBRARY_TYPES.has(Number(entry.type)) && LIVE_TIMELINE_STATES.has(Number(entry.state))
+            LIVE_LIBRARY_TYPES.has(Number(entry.type))
+            && (LIVE_TIMELINE_STATES.has(Number(entry.state))
+                // A changed poster / art / summary arrives as an "update" without the finished state.
+                || /^(created|update|deleted)$/i.test(String(entry.metadataState || '')))
         ));
     }
     // Watching elsewhere moves Continue Watching / watched state.
@@ -4770,14 +5022,14 @@ export const startPlexLiveUpdates = () => {
     // and refresh Home only when either changed.
     const sample = async (server: PlexServer) => {
         const [recent, watching] = await Promise.all([
-            pms('/library/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=3', server, 8000).catch(() => null),
+            pms('/library/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=8', server, 8000).catch(() => null),
             pms('/hubs/continueWatching/items?X-Plex-Container-Size=5', server, 8000).catch(() => null),
         ]);
         if (!recent && !watching) return null;
         const part = (data: any, fields: string[]) => asList<PlexMeta>(containerOf(data).Metadata)
             .map((row) => fields.map((field) => String(row?.[field] ?? '')).join(':'))
             .join(',');
-        return `${part(recent, ['ratingKey', 'addedAt'])}|${part(watching, ['ratingKey', 'viewOffset', 'lastViewedAt'])}`;
+        return `${part(recent, ['ratingKey', 'addedAt', 'updatedAt', 'thumb'])}|${part(watching, ['ratingKey', 'viewOffset', 'lastViewedAt', 'updatedAt', 'thumb'])}`;
     };
     let polling = false;
     const poll = () => {
@@ -4927,6 +5179,38 @@ const applyHomeLibraryPicks = <T extends { identifier: string; title: string; hu
     return hubs.filter((hub) => !homeHubHiddenByPicks({ ...hub, serverId: hub.serverId || server.id }, picks));
 };
 
+/**
+ * Plex's own "Weeks to consider for Continue Watching" (library setting OnDeckWeeks), per server.
+ * Plex's list can still hold a half-watched title far older than that, so the app applies the
+ * same cut-off. Null when the server will not say (shared users cannot always read preferences).
+ */
+const onDeckWeeksCache = new Map<string, { at: number; weeks: number | null }>();
+const ON_DECK_WEEKS_TTL_MS = 60 * 60_000;
+const onDeckWeeks = async (server: PlexServer): Promise<number | null> => {
+    const hit = onDeckWeeksCache.get(server.id);
+    if (hit && Date.now() - hit.at < ON_DECK_WEEKS_TTL_MS) return hit.weeks;
+    const load = (async () => {
+        const data = await pms('/:/prefs', server, 6000).catch(() => null);
+        const row = asList<PlexMeta>(containerOf(data).Setting).find((setting) => String(setting.id || '') === 'OnDeckWeeks');
+        const weeks = row ? Number(row.value ?? row.default) : NaN;
+        const value = Number.isFinite(weeks) && weeks > 0 ? weeks : null;
+        onDeckWeeksCache.set(server.id, { at: Date.now(), weeks: value });
+        return value;
+    })();
+    // Never hold Home for this: if the server is slow, show the list now; the answer is kept for next time.
+    return Promise.race([load, new Promise<null>((resolve) => { window.setTimeout(() => resolve(null), 1500); })]);
+};
+
+/** Drop titles last watched longer ago than the server's weeks setting (never-played Next Up stays). */
+const withinOnDeckWeeks = <T extends { lastViewedAt?: number | null }>(items: T[], weeks: number | null): T[] => {
+    if (!weeks) return items;
+    const cutoff = Date.now() - weeks * 7 * 86_400_000;
+    return items.filter((item) => {
+        const viewed = Number(item.lastViewedAt) || 0;
+        return !viewed || viewed >= cutoff;
+    });
+};
+
 /** Plex's merged Continue Watching hub (in-progress + Next Up). Some servers wrap the items in a Hub; read either shape. */
 const PLEX_CONTINUE_WATCHING_PATH = '/hubs/continueWatching/items?X-Plex-Container-Size=24&includeGuids=1';
 const plexContinueWatchingItems = (data: any, seasonPoster: boolean) => {
@@ -4972,7 +5256,10 @@ const loadServerHome = async (server: PlexServer, many: boolean, full = false) =
     // Timeouts count time queued behind poster loads on the browser's ~6 sockets per
     // server. On a phone link that queue alone blew 5s, so pinned rows came back empty.
     const phone = typeof document !== 'undefined' && document.documentElement?.dataset?.phone === '1';
-    const ask = answered(full ? (phone ? 15000 : 5000) : (phone ? 8000 : 3500));
+    // The full pass runs behind rows that are already on screen, so it can be patient: on a busy server
+    // /hubs/promoted takes 20s or more, and a 5s limit aborted it (and re-sent it, piling up the work)
+    // every time, so the pinned rows never arrived.
+    const ask = answered(full ? 45000 : (phone ? 8000 : 3500));
     // User pins can live in either endpoint. In particular, /hubs/home commonly
     // carries the current Plex Home pin order while /hubs/promoted does not.
     const allHubsPromise = ask(`/hubs?${shellQuery}`);
@@ -4984,12 +5271,12 @@ const loadServerHome = async (server: PlexServer, many: boolean, full = false) =
         ask(`/hubs/home?${shellQuery}`),
         ask(`/hubs/promoted?${metaQuery}`),
         ask(`/hubs/home?${metaQuery}`),
-        pms('/library/onDeck?X-Plex-Container-Size=24', server, 8000).catch(() => null),
+        pms('/library/onDeck?X-Plex-Container-Size=24', server, phone ? 15000 : 8000).catch(() => null),
         pms('/library/sections', server, full ? 8000 : 4000).catch(() => null),
         // Plex's own merged Continue Watching hub (in-progress + Next Up episodes), the
         // same list and order the official Plex apps show. Honours the server's
         // "Weeks to consider" / "Include season premieres" Continue Watching settings.
-        pms(PLEX_CONTINUE_WATCHING_PATH, server, 8000).catch(() => null),
+        pms(PLEX_CONTINUE_WATCHING_PATH, server, phone ? 15000 : 8000).catch(() => null),
     ]);
     const primaryShells = uniqueHubShells(
         metaPromoted.answered ? asList<PlexMeta>(containerOf(metaPromoted.data).Hub) : [],
@@ -5036,11 +5323,24 @@ const loadServerHome = async (server: PlexServer, many: boolean, full = false) =
     if (full && pinDirectoryAnswered && !hubs.some(contentHomeHub)) {
         const recent = await loadRecentFallbackHubs(server, many, sectionsRaw);
         hubs = mergeHomeHubs(hubs, recent);
+    } else if (!full && !pinDirectoryAnswered && !pinHit && !hubs.some(contentHomeHub)) {
+        // The slow pin list did not answer in time and nothing is cached: show Recently Added per library
+        // now instead of an empty Home. The full pass swaps in the real pinned rows when they arrive.
+        try {
+            hubs = mergeHomeHubs(hubs, await loadRecentFallbackHubs(server, many, sectionsRaw));
+        } catch {
+            /* keep Continue Watching alone */
+        }
     }
+    // Kept for Settings: what this Home load actually got, to see why rows are missing on a device.
+    try {
+        const answers = [shellPromoted, shellHome, metaPromoted, metaHome].map((row) => (row.answered ? 'ok' : 'no')).join('/');
+        logEvent('home', `${full ? 'Full' : 'Fast'} Home, ${server.name}: pins ${answers}, shells ${pinShells.length}, rows ${hubs.length}, onDeck ${onDeckData ? 'ok' : 'no'}, continue ${plexContinueData ? 'ok' : 'no'}, sections ${sectionsRaw ? 'ok' : 'no'}`);
+    } catch { /* diagnostics only */ }
     hubs = uniquifyHubs(hubs);
     hubs = applyHomeLibraryPicks(hubs, server);
     hubs = applyHeroRowFlags(hubs, server);
-    const onDeck = mapList(onDeckData).map((item) => asContinueWatchingItem(item, null, seasonPoster));
+    const onDeck =mapList(onDeckData).map((item) => asContinueWatchingItem(item, null, seasonPoster));
     const watchingHubs = hubs.filter((hub) => continueHub(hub));
     const primary = watchingHubs.find((hub) => (
         /continue/i.test(`${hub.identifier} ${hub.title}`)
@@ -5065,8 +5365,11 @@ const loadServerHome = async (server: PlexServer, many: boolean, full = false) =
         : watchingHubs.map((hub) => hub.items).filter((items) => items.length);
     if (!plexContinue.length && onDeck.length) refreshed.push(onDeck);
     const seenWatching = new Set<string>();
-    const watchingList = refreshed.flat().filter((item) => {
+    const cwWeeks = await onDeckWeeks(server);
+    const watchingList = withinOnDeckWeeks(refreshed.flat(), cwWeeks).filter((item) => {
         const key = showKey(item);
+        // Music never belongs in Continue Watching.
+        if (item.type === 'track' || item.type === 'album' || item.type === 'artist') return false;
         if (!item.ratingKey || seenWatching.has(key)) return false;
         seenWatching.add(key);
         return true;
@@ -5075,7 +5378,12 @@ const loadServerHome = async (server: PlexServer, many: boolean, full = false) =
     // Always keep On Deck. /hubs/promoted often has only collection rails (no continue
     // hub); the old ternary then discarded onDeck whenever any other hub had items,
     // which hid Continue Watching entirely on Android TV / direct home.
-    const continueItems = merged.length ? merged : onDeck;
+    const continueRaw = merged.length ? merged : withinOnDeckWeeks(onDeck, cwWeeks);
+    // The hub rows carry a bare /thumb path for the show / season poster: the same URL after a poster change in
+    // Plex, so the image caches kept the old one (Recently Added, which uses stamped paths, updated). Stamp them.
+    const continueItems = full && continueRaw.length
+        ? await withMapServer(server, () => refreshContinueEpisodeThumbs(continueRaw, server, seasonPoster)).catch(() => continueRaw)
+        : continueRaw;
     hubs = hubs.filter((hub) => !continueHub(hub));
     if (continueItems.length) {
         hubs = [
@@ -5097,6 +5405,8 @@ const loadServerHome = async (server: PlexServer, many: boolean, full = false) =
         ...section,
         key: many ? `${server.id}::${section.key}` : section.key,
         serverId: server.id,
+        // The File info screen and long-press menu name the server from these rows.
+        serverName: server.name,
     }));
     const hydratedContinue = hubs.find((hub) => continueHub(hub))?.items || continueItems;
     if (full) {
@@ -5397,7 +5707,12 @@ const refreshScreensaverArt = async <T extends {
             const data = await pms(`/library/metadata/${chunk}?includeImages=1`, server, 8000).catch(() => null);
             for (const meta of asList<PlexMeta>(containerOf(data).Metadata)) {
                 const id = String(meta.ratingKey || '').replace(/\D/g, '');
-                const path = stampedArtPath(id, meta.updatedAt as string | number | null | undefined, meta.art);
+                // Plex's own art path carries its own timestamp, which changes when the background is
+                // swapped; the item's updatedAt does not always, so it kept the old cached picture.
+                const own = libraryImagePath(meta.art);
+                const path = own && own.includes(`/library/metadata/${id}/art/`)
+                    ? own
+                    : stampedArtPath(id, meta.updatedAt as string | number | null | undefined, meta.art);
                 if (id && path) artByOwner.set(`${server.id}:${id}`, path);
             }
         }
@@ -5415,6 +5730,19 @@ const refreshScreensaverArt = async <T extends {
 
 const buildScreensaverPool = async (source: string) => {
     await ensureServers();
+    if (String(source || '').trim().toLowerCase() === 'trailers') {
+        // The Trailers row's own picks (its sources and filters), backgrounds full screen. Select-less: Down plays one.
+        const settings = readPlayerSettings();
+        const sources: string[] = settings.homeTrailersSources;
+        const kind = settings.homeTrailers === 'off' ? 'both' : settings.homeTrailers;
+        const { items } = await loadHomeTrailers({
+            kind,
+            hideOwned: settings.homeTrailersHideOwned === true,
+            upcomingOnly: settings.homeTrailersUpcomingOnly === true,
+            sources,
+        }).catch(() => ({ items: [] as any[] }));
+        return { source: 'trailers', items };
+    }
     const effective = screensaverHeroMode(source);
     let items: Array<HeroMappedItem | ReturnType<typeof mapItem>> = [];
     try {
@@ -5794,6 +6122,312 @@ const resolveWatchTogetherLocal = async (query: URLSearchParams) => {
 
 /** Friend-server Watchlist matches, by server and plex.tv key (null: not on that server). */
 const watchlistFriendMatches = new Map<string, { at: number; item: ReturnType<typeof mapItem> | null }>();
+// ---------- Home "Trailers" row: trailers from Plex Discover (no TMDB, no YouTube) ----------
+
+const TRAILER_HUBS = ['trending-trailers', 'recently-released-trailers', 'blockbuster-trailers'];
+const TRAILER_POOL_TTL_MS = 3 * 60 * 60 * 1000;
+const TRAILER_MAX_ROW = 24;
+const TRAILER_OWNED_SCAN = 36;
+
+type TrailerCard = {
+    clipKey: string;
+    guid: string;
+    guids: string[];
+    kind: 'movie' | 'show';
+    title: string;
+    subtitle: string;
+    year: number | null;
+    releaseDate: string;
+    art: string;
+    /** Plex's designed 16:9 cover, when it has one. */
+    cover: string;
+    logo: string;
+    summary: string;
+    streamKey: string;
+};
+
+const trailerOwnedCache = new Map<string, boolean>();
+
+const discoverImage = (meta: PlexMeta, type: string) => {
+    const images = asList<PlexMeta>(meta.Image);
+    const found = images.find((row) => String(row.type || '') === type);
+    const url = String(found?.url || '').trim();
+    return /^https?:\/\//i.test(url) ? url : '';
+};
+
+const mapTrailerClip = (meta: PlexMeta): TrailerCard | null => {
+    const guid = String(meta.primaryGuid || meta.parentGuid || '').trim();
+    const kind = guid.startsWith('plex://movie/') ? 'movie' : guid.startsWith('plex://show/') ? 'show' : null;
+    if (!kind) return null;
+    const part = asList<PlexMeta>(asList<PlexMeta>(meta.Media)[0]?.Part)[0];
+    const streamKey = String(part?.key || '').trim();
+    if (!streamKey) return null;
+    const parentTitle = String(meta.parentTitle || '').trim();
+    const title = (parentTitle || String(meta.title || '')).replace(/\s*\((?:19|20)\d{2}\)\s*$/, '').trim();
+    if (!title) return null;
+    // A show's clip is titled "Season 2": keep it as the line under the show name.
+    const subtitle = parentTitle ? String(meta.title || '').trim() : String(meta.tagline || '').trim();
+    const art = discoverImage(meta, 'background')
+        || String(meta.art || meta.parentArt || '').trim()
+        || String(meta.thumb || meta.parentThumb || '').trim();
+    const cover = coverArtUrl(meta);
+    const guids = [guid, ...asList<PlexMeta>(meta.Guid).map((row) => String(row.id || row.tag || '').trim())].filter(Boolean);
+    return {
+        clipKey: String(meta.ratingKey || ''),
+        guid,
+        guids,
+        kind,
+        title,
+        subtitle: subtitle === title ? '' : subtitle,
+        year: Number(meta.year) || null,
+        releaseDate: String(meta.originallyAvailableAt || meta.nextEpisodeOriginallyAvailableAt || '').slice(0, 10),
+        art: /^https?:\/\//i.test(art) ? art : '',
+        cover,
+        logo: String(clearLogo(meta) || '').trim(),
+        summary: String(meta.parentSummary || meta.summary || '').replace(/\s+/g, ' ').trim(),
+        streamKey,
+    };
+};
+
+const TRAILER_SOURCE_HUBS: Record<string, string> = {
+    trending: 'trending-trailers',
+    new: 'recently-released-trailers',
+    blockbuster: 'blockbuster-trailers',
+    watchlist: 'new-trailers',
+    soon: 'coming-soon',
+};
+const trailerHubCache = new Map<string, { at: number; token: string; cards: TrailerCard[] }>();
+const trailerHubInflight = new Map<string, Promise<TrailerCard[]>>();
+
+/** A hub entry that is the film or show itself, not a clip: its trailer is the title's primary extra. */
+const resolveTitleTrailer = async (meta: PlexMeta, token: string): Promise<TrailerCard | null> => {
+    const id = String(meta.guid || '').split('/').pop() || '';
+    if (!/^\w+$/.test(id)) return null;
+    let extraKey = String(meta.primaryExtraKey || '').trim();
+    if (!extraKey) {
+        const detail = await plexFetch(`${DISCOVER_BASE}/library/metadata/${id}`, token).catch(() => null);
+        extraKey = String(asList<PlexMeta>(containerOf(detail).Metadata)[0]?.primaryExtraKey || '').trim();
+    }
+    if (!extraKey.startsWith('/library/metadata/')) return null;
+    const clip = await plexFetch(`${DISCOVER_BASE}${extraKey}?includeGuids=1`, token).catch(() => null);
+    const clipMeta = asList<PlexMeta>(containerOf(clip).Metadata)[0];
+    if (!clipMeta) return null;
+    return mapTrailerClip({ ...clipMeta, primaryGuid: clipMeta.primaryGuid || meta.guid });
+};
+
+const loadTrailerHub = async (hub: string, token: string): Promise<TrailerCard[]> => {
+    const cached = trailerHubCache.get(hub);
+    if (cached && cached.token === token && Date.now() - cached.at < TRAILER_POOL_TTL_MS) return cached.cards;
+    const running = trailerHubInflight.get(hub);
+    if (running) return running;
+    const job = (async () => {
+        const data = await plexFetch(`${DISCOVER_BASE}/hubs/sections/home/${hub}?count=60&includeMeta=1&includeGuids=1`, token).catch(() => null);
+        if (!data) return [];
+        const metas = collectDiscoverHubMetas(data);
+        const clips = metas.filter((meta) => asList<PlexMeta>(asList<PlexMeta>(meta.Media)[0]?.Part).length > 0);
+        const titles = metas.filter((meta) => !clips.includes(meta) && /^plex:\/\/(movie|show)\//.test(String(meta.guid || ''))).slice(0, 40);
+        const cards: TrailerCard[] = [];
+        const seen = new Set<string>();
+        const add = (card: TrailerCard | null) => {
+            if (!card || !card.art || seen.has(card.guid)) return;
+            seen.add(card.guid);
+            cards.push(card);
+        };
+        clips.forEach((meta) => add(mapTrailerClip(meta)));
+        if (titles.length) (await mapPool(titles, 4, (meta) => resolveTitleTrailer(meta, token).catch(() => null))).forEach(add);
+        // Only remember a real answer: an empty one (offline, no token) must be retried next time.
+        if (cards.length) trailerHubCache.set(hub, { at: Date.now(), token, cards });
+        return cards;
+    })().finally(() => { trailerHubInflight.delete(hub); });
+    trailerHubInflight.set(hub, job);
+    return job;
+};
+
+const loadTrailerPool = async (sources: string[]): Promise<TrailerCard[]> => {
+    const token = accountToken() || readOwnerToken();
+    if (!token) return [];
+    const hubs = sources.map((key) => TRAILER_SOURCE_HUBS[key]).filter(Boolean);
+    const lists = await Promise.all((hubs.length ? hubs : TRAILER_HUBS).map((hub) => loadTrailerHub(hub, token)));
+    const seen = new Set<string>();
+    return lists.flat().filter((card) => (seen.has(card.guid) ? false : (seen.add(card.guid), true)));
+};
+
+const trailerOwnedOnServer = async (card: TrailerCard, server: PlexServer) => {
+    const cacheKey = `${server.id}|${card.guid}`;
+    const cached = trailerOwnedCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+    let owned = false;
+    for (const guid of card.guids.slice(0, 4)) {
+        const data = await pms(`/library/all?guid=${encodeURIComponent(guid)}&X-Plex-Container-Size=1`, server, 5000).catch(() => null);
+        if (asList<PlexMeta>(containerOf(data).Metadata).length) { owned = true; break; }
+    }
+    trailerOwnedCache.set(cacheKey, owned);
+    return owned;
+};
+
+const trailerDetailCache = new Map<string, { logo: string; summary: string; cover: string; service: string; art: string; tmdbCover: string; tmdbArt: string; tagline: string; directors: string[]; cast: string[] }>();
+
+/**
+ * Description, clear logo and cover for a trailer card. Plex first (the film's own Discover record);
+ * TMDB only fills what Plex does not have yet, and only when a TMDB key is set.
+ */
+const enrichTrailerCard = async (card: TrailerCard, token: string) => {
+    let detail = trailerDetailCache.get(card.guid);
+    if (!detail) {
+        detail = { logo: card.logo, summary: card.summary, cover: card.cover, service: '', art: '', tmdbCover: '', tmdbArt: '', tagline: String(card.subtitle || '').trim(), directors: [], cast: [] };
+        const id = card.guid.split('/').pop() || '';
+        // Plex knows which streaming service has it (in this country). Named plainly, ad tiers folded in.
+        if (/^[\w]+$/.test(id)) {
+            const av = await plexFetch(`${DISCOVER_BASE}/library/metadata/${id}/availabilities`, token).catch(() => null);
+            const offers = asList<PlexMeta>(containerOf(av).Availability).filter((row) => (
+                ['subscription', 'free', 'ads'].includes(String(row.offerType || '').toLowerCase())
+            ));
+            const best = offers.find((row) => !/with ads/i.test(String(row.title || ''))) || offers[0];
+            detail.service = String(best?.title || '').replace(/\s+(basic\s+)?with\s+ads$/i, '').trim();
+        }
+        const tmdbKey = readTmdbApiKey();
+        const knowsTmdb = card.guids.some((g) => g.startsWith('tmdb://'));
+        if (/^[\w]+$/.test(id)) {
+            const data = await plexFetch(`${DISCOVER_BASE}/library/metadata/${id}?includeGuids=1`, token).catch(() => null);
+            const meta = asList<PlexMeta>(containerOf(data).Metadata)[0];
+            if (meta) {
+                detail.logo = detail.logo || String(clearLogo(meta) || '').trim();
+                detail.summary = String(meta.summary || '').replace(/\s+/g, ' ').trim() || detail.summary;
+                detail.cover = detail.cover || coverArtUrl(meta);
+                // Same people lines as a title on the server: the director(s) and the first cast.
+                detail.directors = asList<PlexMeta>(meta.Director).map((row) => String(row.tag || '').trim()).filter(Boolean).slice(0, 2);
+                detail.cast = asList<PlexMeta>(meta.Role).map((row) => String(row.tag || '').trim()).filter(Boolean).slice(0, 6);
+                detail.tagline = String(meta.tagline || '').trim() || detail.tagline;
+                for (const row of asList<PlexMeta>(meta.Guid)) {
+                    const gid = String(row.id || row.tag || '');
+                    if (gid.startsWith('tmdb://') && !card.guids.includes(gid)) card.guids.push(gid);
+                }
+            }
+        }
+        const key = tmdbKey;
+        const tmdbId = card.guids.map((g) => g.match(/^tmdb:\/\/(\d+)/)?.[1]).find(Boolean);
+        if (key && tmdbId) {
+            const path = card.kind === 'movie' ? 'movie' : 'tv';
+            const res = await fetch(
+                `https://api.themoviedb.org/3/${path}/${tmdbId}?api_key=${encodeURIComponent(key)}&append_to_response=images,credits&include_image_language=en,null`,
+            ).catch(() => null);
+            const json: any = res && res.ok ? await res.json().catch(() => null) : null;
+            if (json) {
+                if (!detail.summary) detail.summary = String(json.overview || '').trim();
+                // TMDB's one-liner ("The All-Star returns.") is the one people know; Plex's is the fallback.
+                if (String(json.tagline || '').trim()) detail.tagline = String(json.tagline).trim();
+                if (!detail.directors.length) {
+                    detail.directors = card.kind === 'movie'
+                        ? asList<PlexMeta>(json.credits?.crew).filter((row) => row.job === 'Director').map((row) => String(row.name || '')).filter(Boolean).slice(0, 2)
+                        : asList<PlexMeta>(json.created_by).map((row) => String(row.name || '')).filter(Boolean).slice(0, 2);
+                }
+                if (!detail.cast.length) detail.cast = asList<PlexMeta>(json.credits?.cast).map((row) => String(row.name || '')).filter(Boolean).slice(0, 6);
+                // Plex's cover is sometimes a plain still. TMDB tags artwork that carries the title as English:
+                // when there is a wide one, it makes the card read like a poster.
+                const titled = asList<PlexMeta>(json.images?.backdrops)
+                    .filter((row) => String(row.iso_639_1 || '') === 'en' && Number(row.width) >= 1280 && Number(row.width) / Math.max(1, Number(row.height)) >= 1.7)
+                    .sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0))[0];
+                // The big background: TMDB's textless backdrop, full HD or better (Plex's is often a small crop).
+                const wide = asList<PlexMeta>(json.images?.backdrops)
+                    .filter((row) => !row.iso_639_1 && Number(row.width) >= 1920 && Number(row.width) / Math.max(1, Number(row.height)) >= 1.7)
+                    .sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0))[0];
+                if (wide?.file_path) detail.tmdbArt = `https://image.tmdb.org/t/p/w1920${wide.file_path}`;
+                if (titled?.file_path) detail.tmdbCover = `https://image.tmdb.org/t/p/w1280${titled.file_path}`;
+                const logoPath = asList<PlexMeta>(json.images?.logos)[0]?.file_path;
+                if (!detail.logo && logoPath) detail.logo = `https://image.tmdb.org/t/p/w500${logoPath}`;
+            }
+        }
+        trailerDetailCache.set(card.guid, detail);
+    }
+    return detail;
+};
+
+const todayIso = () => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+
+/** The Home Trailers row: PlayerItem cards, newest-first by hub order, filtered by the user's settings. */
+const loadHomeTrailers = async (opts: { kind: string; hideOwned: boolean; upcomingOnly: boolean; sources: string[] }) => {
+    const kind = opts.kind === 'tv' ? 'show' : opts.kind === 'movies' ? 'movie' : '';
+    await ensureServers();
+    const today = todayIso();
+    // A fresh shuffle on every call: Home asks again each time you come back to it.
+    const shuffled = (await loadTrailerPool(opts.sources)).slice();
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    let cards = shuffled.filter((card) => (
+        (!kind || card.kind === kind)
+        // After today only; a title with no date is left out when this is on.
+        && (!opts.upcomingOnly || (card.releaseDate !== '' && card.releaseDate > today))
+    ));
+    if (opts.hideOwned) {
+        const servers = enabledServers();
+        const scan = cards.slice(0, TRAILER_OWNED_SCAN);
+        const owned = servers.length
+            ? await mapPool(scan, 3, async (card) => {
+                for (const server of servers) {
+                    if (await trailerOwnedOnServer(card, server)) return true;
+                }
+                return false;
+            })
+            : scan.map(() => false);
+        cards = scan.filter((_, index) => !owned[index]);
+    }
+    const row = cards.slice(0, TRAILER_MAX_ROW);
+    // Settings: TMDB artwork first (default), or Plex's own only.
+    const tmdbArt = readPlayerSettings().homeTrailersArt !== 'plex';
+    const blankCard = (url: string) => String(url || '').replace('/t/p/w1920/', '/t/p/w780/');
+    const cinemaSince = new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10);
+    const token = accountToken() || readOwnerToken() || '';
+    const details = await mapPool(row, 4, (card) => enrichTrailerCard(card, token).catch(() => null));
+    const items = row.map((card, index) => ({
+        ratingKey: `trailer:${card.clipKey}`,
+        title: card.title,
+        type: card.kind,
+        year: card.year,
+        // So the long-press menu's Add to Watchlist can find the title on Plex.
+        plexGuid: card.guid,
+        discoverRatingKey: card.guid.split('/').pop() || null,
+        summary: details[index]?.summary || card.summary,
+        tagline: details[index]?.tagline || '',
+        directors: details[index]?.directors || [],
+        cast: (details[index]?.cast || []).map((name, i) => ({ id: `${card.clipKey}:${i}`, name, role: '' })),
+        // Plex's designed 16:9 cover for the card, like the heroes row; the background is the fallback.
+        // TMDB mode: blank (textless) pictures on the cards; the clear logo stays on the billboard.
+        thumb: tmdbArt ? blankCard(details[index]?.tmdbArt || card.art) : (details[index]?.cover || card.cover || card.art),
+        art: (tmdbArt && details[index]?.tmdbArt) || card.art || details[index]?.cover || '',
+        heroArt: tmdbArt ? blankCard(details[index]?.tmdbArt || card.art) : (details[index]?.cover || card.cover || null),
+        logo: details[index]?.logo || card.logo || null,
+        cardAspect: '16/9' as const,
+        trailer: {
+            where: (details[index]?.service ? 'streaming' : (
+                // No streaming service: a film out within the last few months, or still to come, is in cinemas.
+                card.kind === 'movie' && card.releaseDate && card.releaseDate > cinemaSince ? 'theatres' : ''
+            )) as 'streaming' | 'theatres' | '',
+            service: details[index]?.service || '',
+            streamKey: card.streamKey,
+            guid: card.guid,
+            kind: card.kind,
+            releaseDate: card.releaseDate,
+            subtitle: card.subtitle,
+        },
+    }));
+    return { items };
+};
+
+/** The HLS address the native player opens. Plex's own host; the token rides on the query. */
+const resolveHomeTrailerStream = (streamKey: string) => {
+    const token = accountToken() || readOwnerToken();
+    const key = String(streamKey || '').trim();
+    if (!token || !/^\/library\/metadata\/[\w-]+\/extras\/[\w-]+\/parts\/[\w.-]+$/.test(key)) return { url: '' };
+    return { url: `${DISCOVER_BASE}${key}?X-Plex-Token=${encodeURIComponent(token)}` };
+};
+
+
 const WATCHLIST_FRIEND_TTL_MS = 10 * 60_000;
 const WATCHLIST_FRIEND_WAIT_MS = 2500;
 
@@ -6084,6 +6718,28 @@ const attachBecauseYouWatched = async (
 };
 
 const handlePlayer = async (path: string, method: string, query: URLSearchParams, body: any) => {
+    {
+        // Opt-in (localStorage smpNativeRoutes): the routes the Kotlin client has ported are answered there.
+        const kotlin = await loadKotlinRoute(path, method, query, body, readPlayerSettings().searchExcludedLibraries || [], {
+            // What only the web layer knows yet: the playback settings (two stores) and the connection type.
+            settings: path.startsWith('/api/media-player/play/')
+                ? playSettingsForNative()
+                : undefined,
+            mobileData: onMobileData(),
+            // This file's 45 s GET cache sits in front of handlePlayer, so Kotlin keeps no cache of its own here.
+            webCache: true,
+        });
+        if (kotlin.handled) {
+            // `authwrites` answers (saving which servers are on) carry the key changes for this side to store.
+            const { _writes: writes, ...answer } = kotlin.value as { _writes?: Record<string, string | null> } & Record<string, unknown>;
+            if (writes) {
+                applyNativeAuthWrites(writes, { resetDiscovery: false });
+                return answer;
+            }
+            rememberKotlinOwners(kotlin.value, 0);
+            return kotlin.value;
+        }
+    }
     if (path === '/api/media-player/me') {
         const token = accountToken();
         const user = token ? await plexFetch(`${PLEX_TV}/api/v2/user`, token).catch(() => null) : null;
@@ -6109,6 +6765,17 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         return next;
     }
     if (path === '/api/media-player/settings') return readSettings();
+    if (path === '/api/media-player/home-trailers' && method === 'GET') {
+        return loadHomeTrailers({
+            kind: String(query.get('kind') || 'both'),
+            hideOwned: query.get('hideOwned') === '1',
+            upcomingOnly: query.get('upcomingOnly') === '1',
+            sources: String(query.get('sources') || '').split(',').filter(Boolean),
+        });
+    }
+    if (path === '/api/media-player/home-trailers/stream' && method === 'GET') {
+        return resolveHomeTrailerStream(String(query.get('key') || ''));
+    }
     if (path === '/api/media-player/watchlist' && method === 'GET') {
         await ensureServers();
         return loadWatchlist();
@@ -6233,6 +6900,19 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         const servers = enabledServers();
         const many = servers.length > 1;
         const full = query.get('full') === '1';
+        if (nativeHomeSourceKotlin()) {
+            let navOrder: string[] = [];
+            try { navOrder = normalizeLibraryNavOrder(readPlayerSetting<unknown>('libraryNavOrder', [])); } catch { /* none */ }
+            const fromKotlin = await loadKotlinHome({
+                full,
+                sort: String(readPlayerSetting('continueWatchingSort', 'plex')),
+                picks: normalizeHomeLibraryPicks(readPlayerSetting('homeLibraries', {})),
+                seasonPoster: !!readHeroConfig().continueWatchingSeasonPoster,
+                phone: typeof document !== 'undefined' && document.documentElement?.dataset?.phone === '1',
+                libraryNavOrder: navOrder,
+            });
+            if (fromKotlin) return fromKotlin;
+        }
         const started = servers.map((server) => loadServerHome(server, many, full).catch(() => null));
         // Answers that arrive after Home went out still become each server's last good rows.
         started.forEach((pending, index) => {
@@ -6287,7 +6967,7 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         const mergedHubs = mergeSameTitleHubs(mergeSameLabelHubs(rows.flatMap((row) => row.hubs.map((hub) => ({
             ...hub,
             identifier: many ? `${row.server.id}:${hub.identifier}` : hub.identifier,
-        })))));
+        }))))).map(dropRepeatTitles);
         // Bake Library order into the Home payload so cache/coalesce/first paint already match Settings.
         let libraryNavOrder: string[] = [];
         try {
@@ -6296,7 +6976,7 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             libraryNavOrder = normalizeLibraryNavOrder(parsed?.libraryNavOrder);
         } catch { /* ignore */ }
         const hubs = applyLibraryNavOrderToHubs(mergedHubs, libraries, libraryNavOrder);
-        return {
+        const homePayload = {
             libraries,
             continueWatching: rows.flatMap((row) => row.onDeck),
             recentByLibrary: rows.flatMap((row) => row.recentByLibrary),
@@ -6305,6 +6985,17 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             partial: anyLate || rows.some((row) => row.partial),
             becauseAttached: rows.every((row) => row.becauseAttached === true),
         };
+        if (nativeHomeShadowEnabled()) {
+            void shadowCompareHome(homePayload, {
+                full,
+                sort: String(readPlayerSetting('continueWatchingSort', 'plex')),
+                picks: normalizeHomeLibraryPicks(readPlayerSetting('homeLibraries', {})),
+                seasonPoster: !!readHeroConfig().continueWatchingSeasonPoster,
+                phone: typeof document !== 'undefined' && document.documentElement?.dataset?.phone === '1',
+                libraryNavOrder,
+            });
+        }
+        return homePayload;
     }
     if (path === '/api/media-player/home-hero-config') {
         if (method === 'PUT' || method === 'POST') return writeHeroConfig(body);
@@ -6314,11 +7005,34 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
     if (path === '/api/media-player/screensaver') {
         return buildScreensaverPool(String(query.get('source') || 'continue_watching'));
     }
+    if (path === '/api/media-player/hero-art' && method === 'GET') {
+        // Title-art covers for a Heroes row's View more page (same lookup the Home row uses).
+        const keys = String(query.get('keys') || '').split(',').map((key) => key.trim()).filter(Boolean).slice(0, 80);
+        const server = resolveServer(query.get('server'), keys[0]);
+        const art: Record<string, string> = {};
+        if (!server || !keys.length) return { art };
+        return withMapServer(server, async () => {
+            const hubs = await attachHeroCoverArt([{
+                heroRow: true,
+                items: keys.map((key) => ({ ratingKey: key, heroArt: null as string | null })),
+            }], server);
+            (hubs[0]?.items || []).forEach((row) => {
+                if (row.heroArt) art[String(row.ratingKey)] = String(row.heroArt);
+            });
+            return { art };
+        });
+    }
     if (path === '/api/media-player/hub') {
         const { server, path: hubPath } = splitLibraryKey(String(query.get('path') || ''));
         if (!server || !hubPath) return { title: query.get('title') || '', items: [] };
         const identifier = String(query.get('identifier') || query.get('id') || '');
         const hubTitle = String(query.get('title') || '');
+        // The View more page asks for a bigger window each time it nears the bottom.
+        const wantLimit = Math.floor(Number(query.get('limit') || 0)) || 0;
+        // Paged mode: the next `size` titles from `start`, so the page can keep filling as it scrolls.
+        const pageStart = Math.max(0, Math.floor(Number(query.get('start') || 0)) || 0);
+        const pageCount = Math.min(300, Math.max(0, Math.floor(Number(query.get('size') || 0)) || 0));
+        const paged = pageCount > 0;
         // "Recently Added in …": the row's key carries its own row size (36) and can be a
         // /library/sections/N/all list without type=, which pms() refuses, so the page came
         // up empty. Load the library's own recently-added list, grouped as Home does.
@@ -6329,25 +7043,48 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 sectionId = sectionIdFromRecentTitle(hubTitle, sections);
             }
             if (sectionId) {
+                const recentLimit = paged ? pageCount : Math.min(RECENT_MAX_ITEMS, Math.max(RECENT_PAGE_SIZE, wantLimit));
                 const data = await withMapServer(server, () => pms(
-                    `/library/sections/${encodeURIComponent(sectionId)}/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=${RECENT_PAGE_SIZE}`,
+                    `/library/sections/${encodeURIComponent(sectionId)}/recentlyAdded?X-Plex-Container-Start=${pageStart}&X-Plex-Container-Size=${recentLimit}`,
                     server,
-                    15000,
+                    wantLimit > RECENT_PAGE_SIZE ? 30000 : 15000,
                 )).catch(() => null);
-                const recent = collapseRecentShows(mapList(data), identifier, hubTitle);
-                if (recent.length) return { title: hubTitle, items: recent };
+                const rawRecent = mapList(data);
+                const recent = collapseRecentShows(rawRecent, identifier, hubTitle);
+                if (recent.length) {
+                    return {
+                        title: hubTitle,
+                        items: recent,
+                        hasMore: paged
+                            ? rawRecent.length >= recentLimit
+                            : rawRecent.length >= recentLimit && recentLimit < RECENT_MAX_ITEMS,
+                        nextStart: pageStart + rawRecent.length,
+                    };
+                }
             }
         }
         const random = isRandomOrderSource(hubPath) || isRandomOrderSource({ hubIdentifier: identifier, key: hubPath });
         const fetchPath = random ? withPlexSortParam(hubPath, 'random') : hubPath;
-        const pageSize = /recentlyadded/i.test(fetchPath) ? 500 : 80;
+        const basePageSize = /recentlyadded/i.test(fetchPath) ? 500 : 80;
+        const pageSize = paged ? pageCount : Math.min(2000, Math.max(basePageSize, wantLimit));
         // The stored key may already carry the Home row's size: replace it, don't add a second one.
         const listUrl = new URL(fetchPath, 'http://plex.local');
         listUrl.searchParams.delete('count');
         listUrl.searchParams.set('X-Plex-Container-Size', String(pageSize));
+        listUrl.searchParams.set('X-Plex-Container-Start', String(pageStart));
         const data = await withMapServer(server, () => pms(`${listUrl.pathname}${listUrl.search}`, server));
         const items = mapList(data);
-        return { title: query.get('title') || '', items: random && items.length > 1 ? shuffleItems(items) : items };
+        return {
+            title: query.get('title') || '',
+            items: random && items.length > 1 ? shuffleItems(items) : items,
+            // A random row cannot be paged (each request reshuffles): it says so, and the page asks
+            // once for a big shuffled window and hands it out a screenful at a time.
+            hasMore: random
+                ? items.length >= pageSize && pageSize < 2000
+                : items.length >= pageSize && (paged || pageSize < 2000),
+            random: random || undefined,
+            nextStart: pageStart + items.length,
+        };
     }
     const library = path.match(/^\/api\/media-player\/libraries\/([^/]+)$/);
     if (library && method === 'GET') {
@@ -6388,6 +7125,7 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         else if (query.get('unwatched') === '1') params.set('unwatched', '1');
         if (query.get('hdr') === '1') params.set('hdr', '1');
         if (query.get('duplicate') === '1') params.set('duplicate', '1');
+        applyLibraryMediaFilters(params, query);
         const letter = letterCharOf(String(query.get('letter') || ''));
         const pinnedType = sectionAllType(sectionRow?.type || '');
         if (pinnedType) params.set('type', pinnedType);
@@ -6424,6 +7162,14 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 'filters',
                 'hdr',
                 'duplicate',
+                'videoCodec',
+                'audioCodec',
+                'audioLayout',
+                'dovi',
+                'hdr10plus',
+                'atmos',
+                'mediaBitrate>>',
+                'mediaBitrate<<',
             ].map((key) => params.get(key) || '').join('|');
             const cacheKey = `${server?.id || ''}:${section}:${wantedUpper}:${filterStamp}`;
             const isWantedLetter = (rows: ReturnType<typeof mapList>) => {
@@ -6540,8 +7286,9 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
     const libraryHome = path.match(/^\/api\/media-player\/libraries\/([^/]+)\/home$/);
     if (libraryHome) {
         const { server, section } = splitLibraryKey(libraryHome[1]);
-        const sections = mapSections(await pms('/library/sections', server));
-        const sectionRow = sections.find((row) => row.key === section);
+        // Started with the hub requests below, not before them: it used to be a round trip of its own.
+        const sectionsP = pms('/library/sections', server);
+        sectionsP.catch(() => undefined);
         const many = enabledServers().length > 1;
         const active = server || readServer()!;
         const emptyHubs = [] as Array<{ title: string; identifier: string; items: ReturnType<typeof mapItem>[] }>;
@@ -6549,20 +7296,28 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         // Prefer includeMeta so pinned shells often arrive with items (matches portal).
         // Always fetch section On Deck in parallel — /hubs/sections often omits Continue
         // Watching (or returns an empty shell), which hid the rail on Recommended.
+        // A library with dozens of pinned rows makes Plex build them all before it answers (about 10 s
+        // for a 25-row TV library on a busy server). 8 s cut that off and the page quietly fell back to
+        // Continue Watching / Recently Added / Recently Released: three rows.
+        const HUBS_TIMEOUT_MS = 40_000;
         const requestedP = pms(
             `/hubs/sections/${encodeURIComponent(section)}?includeMeta=1&includeGuids=1&count=18`,
             active,
-            8000,
+            HUBS_TIMEOUT_MS,
         )
             .then((data) => ({ data, answered: true as const }))
             .catch(() => ({ data: null, answered: false as const }));
-        const plainP = pms(
-            `/hubs/sections/${encodeURIComponent(section)}?includeGuids=1&count=18`,
-            active,
-            8000,
-        )
-            .then((data) => ({ data, answered: true as const }))
-            .catch(() => ({ data: null, answered: false as const }));
+        // The plain request is only a fallback. Sending it alongside doubled the load on a server that
+        // was already slow to build the rows.
+        const plainP = requestedP.then((meta) => (meta.answered
+            ? meta
+            : pms(
+                `/hubs/sections/${encodeURIComponent(section)}?includeGuids=1&count=18`,
+                active,
+                HUBS_TIMEOUT_MS,
+            )
+                .then((data) => ({ data, answered: true as const }))
+                .catch(() => ({ data: null, answered: false as const }))));
         const onDeckP = pms(
             `/library/sections/${encodeURIComponent(section)}/onDeck?X-Plex-Container-Size=24`,
             active,
@@ -6570,6 +7325,8 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         ).catch(() => null);
         // Same merged Continue Watching as Home, narrowed to this library below.
         const plexContinueP = pms(PLEX_CONTINUE_WATCHING_PATH, active, 8000).catch(() => null);
+        const sections = mapSections(await sectionsP);
+        const sectionRow = sections.find((row) => row.key === section);
         // Paint from includeMeta when it lands quickly. Don't sit behind the shell
         // request, and don't wait out a slow includeMeta before filling shells.
         const earlyMeta = await Promise.race([
@@ -6611,7 +7368,8 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                             title: 'Recently Added',
                             identifier: 'recentlyAdded',
                             items: recent,
-                            hubKey: null,
+                            // A real list path, so the row ends with a View more tile.
+                            hubKey: many ? `${active.id}::/library/sections/${section}/recentlyAdded` : `/library/sections/${section}/recentlyAdded`,
                             collectionRatingKey: null,
                             randomOrder: undefined,
                             serverId: active.id,
@@ -6630,11 +7388,12 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         // shows). Older servers without it: section On Deck, then whatever continue hub
         // /hubs/sections returned.
         const sectionId = bareSectionId(section);
-        const continueItems = plexContinue.length
+        const libraryCwWeeks = await onDeckWeeks(active);
+        const continueItems = withinOnDeckWeeks(plexContinue.length
             ? plexContinue.filter((item) => bareSectionId(item.librarySectionID) === sectionId)
             : (onDeckItems.length
                 ? onDeckItems
-                : (sectionCw.find((hub) => hub.items?.length)?.items || []));
+                : (sectionCw.find((hub) => hub.items?.length)?.items || [])), libraryCwWeeks);
         hubs = otherHubs;
         if (continueItems.length) {
             const primaryCw = sectionCw[0];
@@ -6653,6 +7412,18 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 },
                 ...hubs,
             ];
+        }
+        // Quick pass (first open of a library, nothing saved yet): the rows as they are, with only
+        // what is already remembered applied. The cover-art, brand-logo, collection-label and
+        // episode-still lookups below are several more rounds of requests to the server, one after
+        // another; the app asks for the full answer right after and swaps it in.
+        if (hubs.length && query.get('fast') === '1') {
+            return {
+                title: sectionRow?.title || 'Library',
+                type: sectionRow?.type || 'movie',
+                fast: true,
+                hubs: mergeSameTitleHubs(mergeSameLabelHubs(applyHeroRowFlags(hubs, active))),
+            };
         }
         if (hubs.length) {
             const stamped = await withMapServer(active, async () => {
@@ -6705,6 +7476,7 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                     title: 'Recently Added',
                     identifier: 'recentlyAdded',
                     items: recent,
+                    hubKey: many ? `${active.id}::/library/sections/${section}/recentlyAdded` : `/library/sections/${section}/recentlyAdded`,
                 },
             ].filter((hub) => hub.items.length), active),
         };
@@ -6767,7 +7539,18 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 8000,
             ).then(mapFirstCharacters).catch(() => [] as Array<{ key: string; title: string }>),
         ]);
+        // Media filters (codecs, channels) are file-level, so only movie libraries offer them.
+        const movieLibrary = pinnedType === '1';
+        const none = Promise.resolve([] as Array<{ key: string; title: string }>);
+        const [videoCodecs, audioCodecs, audioLayouts] = await Promise.all([
+            movieLibrary ? facet('videoCodec') : none,
+            movieLibrary ? facet('audioCodec') : none,
+            movieLibrary ? facet('audioLayout') : none,
+        ]);
         return {
+            videoCodecs,
+            audioCodecs,
+            audioLayouts,
             genres,
             decades,
             years,
@@ -7069,6 +7852,127 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             })),
         };
     }
+    // Artist facts for the artist page: style and mood tags (Plex), plus born / formed dates and places (MusicBrainz,
+    // matched by the MusicBrainz id Plex keeps on the artist). Remembered for the session.
+    const itemFacts = path.match(/^\/api\/media-player\/item\/([^/]+)\/artist-facts$/);
+    if (itemFacts && method === 'GET') {
+        const key = decodeURIComponent(itemFacts[1]);
+        const server = resolveServer(query.get('server'), key);
+        const cacheKey = `${server?.id || ''}|${key}`;
+        const cached = artistFactsCache.get(cacheKey);
+        if (cached) return cached;
+        const meta = server ? await pms(`/library/metadata/${encodeURIComponent(key)}?includeGuids=1`, server).then((d) => asList<PlexMeta>(containerOf(d).Metadata)[0]).catch(() => null) : null;
+        if (!meta || normalizeItemType(meta) !== 'artist') return {};
+        const tags = (list: unknown) => asList<PlexMeta>(list).map((row) => String(row.tag || '').trim()).filter(Boolean);
+        const facts: Record<string, unknown> = {
+            styles: tags(meta.Style).slice(0, 4),
+            moods: tags(meta.Mood).slice(0, 4),
+        };
+        const mbid = asList<PlexMeta>(meta.Guid).map((row) => String(row.id || '')).find((id) => id.startsWith('mbid://'))?.slice(7) || '';
+        const mb = mbid ? await musicBrainzArtist(mbid) : null;
+        if (mb) {
+            const kind = String(mb.type || '');
+            const span = (mb['life-span'] || {}) as { begin?: string; end?: string; ended?: boolean };
+            facts.kind = kind === 'Person' ? 'person' : kind === 'Group' || kind === 'Orchestra' || kind === 'Choir' ? 'group' : '';
+            if (span.begin) facts.begin = String(span.begin);
+            if (span.end) facts.end = String(span.end);
+            const area = (mb['begin-area'] || mb.area) as { name?: string } | undefined;
+            if (area?.name) facts.beginArea = String(area.name);
+        }
+        artistFactsCache.set(cacheKey, facts);
+        return facts;
+    }
+    // Radio: an endless-feeling mix seeded by a track (sonically similar tracks) or an artist (their best songs
+    // plus the best songs of similar artists), shuffled together. Plex data only: sonic analysis + similar artists.
+    const itemRadio = path.match(/^\/api\/media-player\/item\/([^/]+)\/radio$/);
+    if (itemRadio && method === 'GET') {
+        const key = decodeURIComponent(itemRadio[1]);
+        const server = resolveServer(query.get('server'), key);
+        if (!server) return { items: [] };
+        const meta = await metadata(key, server).catch(() => null);
+        if (!meta) return { items: [] };
+        const type = normalizeItemType(meta);
+        const section = String(meta.librarySectionID || '');
+        return withMapServer(server, async () => {
+            const list = async (p: string) => mapList(await pms(p, server, 8000).catch(() => null));
+            const topTracks = async (artistKey: string, count: number) => (section
+                ? (await list(`/library/sections/${encodeURIComponent(section)}/all?type=10&artist.id=${encodeURIComponent(artistKey)}&sort=ratingCount:desc&X-Plex-Container-Start=0&X-Plex-Container-Size=${count}`))
+                    .filter((row) => row.type === 'track')
+                : []);
+            const shuffle = <T,>(rows: T[]) => {
+                const out = rows.slice();
+                for (let i = out.length - 1; i > 0; i -= 1) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [out[i], out[j]] = [out[j], out[i]];
+                }
+                return out;
+            };
+            let rows: ReturnType<typeof mapItem>[] = [];
+            if (type === 'track') {
+                const seed = mapList({ MediaContainer: { Metadata: [meta] } });
+                const near = (await list(`/library/metadata/${encodeURIComponent(key)}/nearest?limit=60&maxDistance=0.3`))
+                    .filter((row) => row.type === 'track');
+                rows = [...seed, ...shuffle(near)];
+            } else if (type === 'artist' || type === 'album') {
+                const artistKey = type === 'album' ? String(meta.parentRatingKey || '') : key;
+                if (!artistKey) return { items: [] };
+                const [own, similar, nearest] = await Promise.all([
+                    topTracks(artistKey, 12),
+                    list(`/library/metadata/${encodeURIComponent(artistKey)}/similar?count=8`),
+                    list(`/library/metadata/${encodeURIComponent(artistKey)}/nearest?limit=8&maxDistance=0.3`),
+                ]);
+                const others = [...nearest, ...similar].filter((row) => row.type === 'artist' && row.ratingKey !== artistKey);
+                const seen = new Set<string>();
+                const picks = others.filter((row) => (seen.has(row.ratingKey) ? false : (seen.add(row.ratingKey), true))).slice(0, 8);
+                const theirs = (await Promise.all(picks.map((row) => topTracks(row.ratingKey, 5)))).flat();
+                const [first, ...restOwn] = own;
+                rows = [...(first ? [first] : []), ...shuffle([...restOwn, ...theirs])];
+            }
+            // The same song twice (an album copy and a "Best of" copy) plays once.
+            const titles = new Set<string>();
+            const items = rows.filter((row) => {
+                const name = `${String(row.showTitle || '').toLowerCase()}|${String(row.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
+                if (!row.ratingKey || titles.has(name)) return false;
+                titles.add(name);
+                return true;
+            }).slice(0, 60);
+            return { items };
+        });
+    }
+    // Artist page "Popular" list: the artist's tracks by Plex's popularity (ratingCount), then by plays.
+    const itemPopular = path.match(/^\/api\/media-player\/item\/([^/]+)\/popular-tracks$/);
+    if (itemPopular && method === 'GET') {
+        const key = decodeURIComponent(itemPopular[1]);
+        const server = resolveServer(query.get('server'), key);
+        if (!server) return { tracks: [] };
+        const meta = await metadata(key, server).catch(() => null);
+        const section = String(meta?.librarySectionID || '');
+        if (!meta || !section) return { tracks: [] };
+        return withMapServer(server, async () => {
+            const read = async (sort: string) => {
+                const data = await pms(
+                    `/library/sections/${encodeURIComponent(section)}/all?type=10&artist.id=${encodeURIComponent(key)}&sort=${sort}&X-Plex-Container-Start=0&X-Plex-Container-Size=40`,
+                    server,
+                    8000,
+                ).catch(() => null);
+                return mapList(data).filter((row) => row.type === 'track');
+            };
+            let tracks = await read('ratingCount:desc');
+            if (!tracks.length) tracks = await read('viewCount:desc');
+            // The same song on several albums (the original and a "Best of") counts once: the most popular copy stays.
+            const seenTitles = new Set<string>();
+            const unique = tracks.filter((row) => {
+                const name = String(row.title || '').toLowerCase()
+                    .replace(/\s*[([][^)\]]*(remaster|version|edit|mix|explicit|clean|mono|stereo|live)[^)\]]*[)\]]/g, '')
+                    .replace(/[^a-z0-9]+/g, ' ')
+                    .trim();
+                if (!name || seenTitles.has(name)) return false;
+                seenTitles.add(name);
+                return true;
+            });
+            return { tracks: unique.slice(0, 10) };
+        });
+    }
     const itemMore = path.match(/^\/api\/media-player\/item\/([^/]+)\/more$/);
     if (itemMore && method === 'GET') {
         const key = decodeURIComponent(itemMore[1]);
@@ -7159,6 +8063,17 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             const meta = await metadata(key, server);
             const item = mapItem(meta);
             if (item.ratingKey) rememberItem(item.ratingKey, server);
+            // No IMDb / Rotten Tomatoes locally: ask Plex's metadata service for them.
+            if ((item.type === 'episode' || item.type === 'movie' || item.type === 'show') && !item.ratings?.imdb && !item.ratings?.rottenTomatoes) {
+                const extra = await enrichProviderRatings(meta, server).catch(() => null);
+                if (extra) {
+                    const merged = { ...(item.ratings || {}) } as Record<string, any>;
+                    for (const [name, value] of Object.entries(extra)) {
+                        if (value && !merged[name]) merged[name] = value;
+                    }
+                    item.ratings = merged as typeof item.ratings;
+                }
+            }
             const ratingsEmpty = !item.ratings || Object.values(item.ratings).every((row) => !row);
             const showKey = item.type === 'season'
                 ? item.parentRatingKey
@@ -7244,15 +8159,126 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             const media = medias[mediaIndex] || medias[0] || {};
             const part = asList<PlexMeta>(media?.Part)[0] || null;
             if (!part?.key) throw new Error('No downloadable media file for this title.');
-            const chosen = playSrc(meta, mediaIndex, 'original', '', '', 0, false, '');
-            if (chosen.mode !== 'directPlay' || !chosen.src) {
+            const wantQuality = String(query.get('quality') || '');
+            const smaller = QUALITIES.find((row) => row.id === wantQuality && row.id !== 'original') || null;
+            const chosen = smaller
+                ? { mode: 'transcode' as const, src: '' }
+                : playSrc(meta, mediaIndex, 'original', '', '', 0, false, '');
+            if (!smaller && (chosen.mode !== 'directPlay' || !chosen.src)) {
                 throw new Error('No downloadable media file for this title.');
             }
             const item = mapItem(meta);
             const rawFile = String(part.file || item.title || `plex-${key}`);
             const baseName = rawFile.split(/[/\\]/).pop() || `plex-${key}`;
             const container = String(part.container || media.container || '').replace(/[^\w]+/g, '') || 'bin';
-            const fileName = /\.[a-z0-9]{2,5}$/i.test(baseName) ? baseName : `${baseName}.${container}`;
+            let fileName = /\.[a-z0-9]{2,5}$/i.test(baseName) ? baseName : `${baseName}.${container}`;
+            let downloadUrl = chosen.src;
+            let downloadBytes = Number(part.size || media.size || 0) || 0;
+            if (smaller && server) {
+                // A smaller copy: PMS transcodes to a progressive MP4 (H.264 + AAC) and the phone
+                // saves the stream. No Content-Length, so the size shown is an estimate.
+                const sessionId = `smp-dl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+                const metaPath = String(meta.key || '').startsWith('/')
+                    ? String(meta.key).split('?')[0]
+                    : `/library/metadata/${encodeURIComponent(key)}`;
+                const params: Record<string, string> = {
+                    hasMDE: '1',
+                    path: metaPath,
+                    mediaIndex: String(mediaIndex),
+                    partIndex: '0',
+                    protocol: 'http',
+                    directPlay: '0',
+                    directStream: '0',
+                    directStreamAudio: '0',
+                    videoCodec: 'h264',
+                    audioCodec: 'aac',
+                    maxAudioChannels: '2',
+                    subtitles: 'none',
+                    subtitleSize: '0',
+                    advancedSubtitles: 'none',
+                    videoQuality: String(smaller.videoQuality),
+                    videoResolution: smaller.videoResolution,
+                    maxVideoBitrate: String(smaller.maxVideoBitrate),
+                    session: sessionId,
+                    // PMS only offers a progressive conversion to a client profile that has an http
+                    // target; its Android profile has none ("Neither direct play nor conversion").
+                    'X-Plex-Platform': 'Chrome',
+                    'X-Plex-Client-Identifier': clientId(),
+                    'X-Plex-Product': 'StreamPilot',
+                    'X-Plex-Device': 'Android',
+                    'X-Plex-Session-Identifier': sessionId,
+                    'X-Plex-Token': String(server.accessToken || ''),
+                    access_token: String(server.accessToken || ''),
+                };
+                const base = String(server.uri || '').replace(/\/+$/, '');
+                // PMS answers 400 to some progressive-transcode parameter mixes, and which one it
+                // accepts differs by server version. Try a few and keep the first it answers 2xx to.
+                const variants: { ext: 'mp4' | 'mkv'; tweak: (p: Record<string, string>) => Record<string, string> }[] = [
+                    { ext: 'mkv', tweak: (p) => p },
+                    { ext: 'mp4', tweak: (p) => p },
+                    {
+                        ext: 'mp4',
+                        tweak: (p) => {
+                            const { hasMDE, videoCodec, directStreamAudio, advancedSubtitles, ...rest } = p;
+                            void hasMDE; void videoCodec; void directStreamAudio; void advancedSubtitles;
+                            return { ...rest, directStream: '1', fastSeek: '1' };
+                        },
+                    },
+                    {
+                        ext: 'mkv',
+                        tweak: (p) => {
+                            const { hasMDE, videoCodec, directStreamAudio, advancedSubtitles, ...rest } = p;
+                            void hasMDE; void videoCodec; void directStreamAudio; void advancedSubtitles;
+                            return { ...rest, directStream: '1', fastSeek: '1' };
+                        },
+                    },
+                ];
+                let accepted: { url: string; ext: string } | null = null;
+                let lastReason = '';
+                for (const variant of variants) {
+                    const candidate = new URL(`/video/:/transcode/universal/start.${variant.ext}`, `${base}/`);
+                    Object.entries(variant.tweak(params)).forEach(([k, v]) => candidate.searchParams.set(k, v));
+                    // PMS wants its transcode decision first, as for HLS.
+                    try {
+                        const decision = new URL('/video/:/transcode/universal/decision', `${base}/`);
+                        candidate.searchParams.forEach((v, k) => {
+                            if (k !== 'X-Plex-Token' && k !== 'access_token') decision.searchParams.set(k, v);
+                        });
+                        await pms(`${decision.pathname}${decision.search}`, server, 8000);
+                    } catch { /* start can still work */ }
+                    const controller = new AbortController();
+                    const timer = window.setTimeout(() => controller.abort(), 20000);
+                    try {
+                        const response = await fetch(candidate.toString(), {
+                            signal: controller.signal,
+                            cache: 'no-store',
+                            headers: { Accept: '*/*', 'X-Plex-Token': String(server.accessToken || '') },
+                        });
+                        const ok = response.ok;
+                        if (!ok) {
+                            const text = await response.text().catch(() => '');
+                            lastReason = `Plex answered ${response.status}${text ? `: ${text.replace(/<[^>]*>/g, ' ').trim().slice(0, 120)}` : ''}`;
+                        }
+                        controller.abort();
+                        if (ok) {
+                            accepted = { url: candidate.toString(), ext: variant.ext };
+                            break;
+                        }
+                    } catch (error) {
+                        if (!accepted) lastReason = lastReason || String((error as Error)?.message || 'No answer from Plex');
+                    } finally {
+                        window.clearTimeout(timer);
+                    }
+                }
+                if (!accepted) {
+                    throw new Error(`Your Plex server would not make a smaller copy (${lastReason || 'no reason given'}). Try Original quality.`);
+                }
+                downloadUrl = accepted.url;
+                fileName = `${baseName.replace(/\.[a-z0-9]{2,5}$/i, '')} (${smaller.id.split("-")[0]}p).mkv`;
+                const seconds = Number(media.duration || meta.duration || 0) / 1000;
+                const estimate = seconds > 0 ? Math.round(seconds * ((smaller.maxVideoBitrate + 128) * 1000) / 8) : 0;
+                downloadBytes = estimate > 0 && downloadBytes > 0 ? Math.min(estimate, downloadBytes) : estimate;
+            }
             const headers: Record<string, string> = {
                 Accept: '*/*',
                 'Accept-Encoding': 'identity',
@@ -7263,10 +8289,10 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 'X-Plex-Device': 'Android',
             };
             return {
-                url: chosen.src,
+                url: downloadUrl,
                 headers,
                 fileName,
-                bytes: Number(part.size || media.size || 0) || 0,
+                bytes: downloadBytes,
                 ratingKey: String(item.ratingKey || key),
                 title: item.title || 'Download',
                 type: item.type || 'movie',
@@ -7567,6 +8593,21 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 qualityId: qualityId === 'auto' ? 'original' : qualityId,
                 canDirectPlay: chosen.mode === 'directPlay',
                 canCopyOriginal: true,
+                // The native player sizes its network buffer from the bitrate (a 100 Mbps remux needs
+                // far more than the default) and shows these in its stats.
+                source: (() => {
+                    const media = (chosen.media || {}) as PlexMeta;
+                    const num = (value: unknown) => (Number(value) > 0 ? Number(value) : null);
+                    return {
+                        videoCodec: media.videoCodec ? String(media.videoCodec) : null,
+                        audioCodec: media.audioCodec ? String(media.audioCodec) : null,
+                        container: media.container ? String(media.container) : null,
+                        width: num(media.width),
+                        height: num(media.height),
+                        videoResolution: media.videoResolution ? String(media.videoResolution) : null,
+                        bitrate: num(media.bitrate),
+                    };
+                })(),
                 audioTracks: streams.audio.map((stream) => ({
                     id: String(stream.id || ''),
                     label: String(stream.displayTitle || stream.language || stream.codec || 'Audio'),
@@ -7618,7 +8659,14 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 versions: item.versions,
                 markers: item.markers,
                 playbackMode: chosen.mode,
-                previewThumbTemplate: imageUrl(`/library/metadata/${encodeURIComponent(playKey)}/thumb/__OFFSET__`, 480, 270) || null,
+                // Real frames come from the part's BIF index (present when Plex made video preview thumbnails; the
+                // player stops asking after a few misses). `/library/metadata/<id>/thumb/<n>` ignores the number
+                // and always returns the poster.
+                previewThumbTemplate: (() => {
+                    const partId = String((part as any)?.id || '').replace(/\D/g, '');
+                    if (!partId) return null;
+                    return imageUrl(`/library/parts/${partId}/indexes/sd/__OFFSET__`, 480, 270, { original: true }) || null;
+                })(),
                 client: 'android',
             };
         });
@@ -7668,7 +8716,10 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
     const scrobble = path.match(/^\/api\/media-player\/(scrobble|unscrobble)\/([^/]+)$/);
     if (scrobble && method === 'POST') {
         const key = decodeURIComponent(scrobble[2]);
-        await pms(`/:/${scrobble[1]}?identifier=com.plexapp.plugins.library&key=${encodeURIComponent(key)}`, resolveServer('', key));
+        await pms(`/:/${scrobble[1]}?identifier=com.plexapp.plugins.library&key=${encodeURIComponent(key)}`, resolveServer(query.get('server'), key));
+        // Plex clears the resume point itself; drop the cached copies that still carry it.
+        clearPlayerGetCache();
+        homePinCache.clear();
         return { ok: true };
     }
     const ratePath = path.match(/^\/api\/media-player\/item\/([^/]+)\/rate$/);
@@ -7676,7 +8727,8 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         const key = decodeURIComponent(ratePath[1]);
         const rating = Math.max(0, Math.min(10, Math.round(Number(body?.rating) || 0)));
         await pms(
-            `/: /rate?identifier=com.plexapp.plugins.library&key=${encodeURIComponent(key)}&rating=${rating}`.replace('/: /', '/:/'),
+            // 0 clears the rating (Plex takes -1 for "no rating"; 0 would store a zero-star rating).
+            `/: /rate?identifier=com.plexapp.plugins.library&key=${encodeURIComponent(key)}&rating=${rating > 0 ? rating : -1}`.replace('/: /', '/:/'),
             resolveServer(query.get('server') || body?.serverId, key),
         );
         return { ok: true, rating };
@@ -7711,6 +8763,23 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         if (!removed) throw new Error('Plex would not remove this from Continue Watching.');
         return { ok: true };
     }
+    // Scan a library for new / changed files (Plex "Scan Library Files"), or with `refresh` refresh all its metadata.
+    // Plex only lets the server's owner / admins do this; anyone else gets an error back from the server.
+    const libraryScan = path.match(/^\/api\/media-player\/library\/([^/]+)\/scan$/);
+    if (libraryScan && method === 'POST') {
+        const { server, section } = splitLibraryKey(libraryScan[1]);
+        const sectionId = sectionNumericId(section);
+        if (!server || !sectionId) throw new Error('Library not found.');
+        const url = new URL(
+            `/library/sections/${encodeURIComponent(sectionId)}/refresh`,
+            server.uri.endsWith('/') ? server.uri : `${server.uri}/`,
+        );
+        if (body?.refresh) url.searchParams.set('force', '1');
+        url.searchParams.set('X-Plex-Token', server.accessToken);
+        await plexFetch(url.toString(), server.accessToken, { method: 'GET' });
+        clearPlayerGetCache();
+        return { ok: true };
+    }
     const refreshMeta = path.match(/^\/api\/media-player\/item\/([^/]+)\/refresh$/);
     if (refreshMeta && (method === 'POST' || method === 'PUT')) {
         const key = decodeURIComponent(refreshMeta[1]).replace(/^\d+::/, '').replace(/\D/g, '');
@@ -7725,6 +8794,161 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
         await plexFetch(url.toString(), server.accessToken, { method: 'PUT' });
         clearPlayerGetCache();
         return { ok: true };
+    }
+    // ---- Manage (owner / admin): edit metadata, artwork, match, analyze, play history -------------------------------
+    // These are the same calls Plex's own Manage menu makes. PMS refuses them for anyone who is not the owner / an admin,
+    // and that refusal comes back as the error the dialog shows.
+    const manageMatch = path.match(/^\/api\/media-player\/item\/([^/]+)\/manage\/([a-z]+)$/);
+    if (manageMatch) {
+        const key = decodeURIComponent(manageMatch[1]).replace(/^\d+::/, '').replace(/\D/g, '');
+        const action = manageMatch[2];
+        if (!key) throw new Error('Invalid title.');
+        const server = resolveServer(query.get('server') || body?.serverId, key);
+        if (!server) throw new Error('No Plex server selected');
+        const base = server.uri.endsWith('/') ? server.uri : `${server.uri}/`;
+        const call = (pathname: string, params: Record<string, string> = {}, httpMethod = 'GET', init: RequestInit = {}) => {
+            const url = new URL(pathname, base);
+            Object.entries(params).forEach(([name, value]) => url.searchParams.set(name, value));
+            url.searchParams.set('X-Plex-Token', server.accessToken);
+            return plexFetch(url.toString(), server.accessToken, { ...init, method: httpMethod });
+        };
+        const listOf = (data: any, name: string): any[] => {
+            const rows = data?.MediaContainer?.[name];
+            return Array.isArray(rows) ? rows : (rows ? [rows] : []);
+        };
+        const kinds: Record<string, { list: string; pick: string; w: number; h: number; original: boolean }> = {
+            poster: { list: 'posters', pick: 'poster', w: 240, h: 360, original: false },
+            art: { list: 'arts', pick: 'art', w: 400, h: 225, original: false },
+            logo: { list: 'clearLogos', pick: 'clearLogo', w: 360, h: 140, original: true },
+        };
+        if (action === 'analyze' && method !== 'GET') {
+            await call(`/library/metadata/${key}/analyze`, {}, 'PUT');
+            clearPlayerGetCache();
+            return { ok: true };
+        }
+        if (action === 'artwork') {
+            const kind = kinds[String(query.get('kind') || body?.kind || 'poster')] || kinds.poster;
+            if (method === 'GET') {
+                const data = await call(`/library/metadata/${key}/${kind.list}`);
+                const items = listOf(data, 'Metadata').map((row) => {
+                    const source = String(row?.thumb || row?.key || '');
+                    return {
+                        id: String(row?.ratingKey || row?.key || ''),
+                        thumb: imageUrl(source, kind.w, kind.h, { crop: false, original: kind.original }) || '',
+                        full: imageUrl(source, 0, 0, { crop: false, original: true }) || '',
+                        provider: String(row?.provider || ''),
+                        selected: row?.selected === true || String(row?.selected) === '1',
+                    };
+                }).filter((row) => row.id && row.thumb);
+                return { items };
+            }
+            const pickId = String(body?.id || '').trim();
+            const addUrl = String(body?.url || '').trim();
+            const uploadData = String(body?.data || '');
+            if (uploadData) {
+                // A picture from the phone's gallery: Plex takes the raw image bytes as the request body.
+                if (uploadData.length > 14_000_000) throw new Error('That image is too large (8 MB max).');
+                const binary = atob(uploadData);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+                const mime = /^image\/(jpeg|png|webp)$/.test(String(body?.contentType || '')) ? String(body.contentType) : 'image/jpeg';
+                await call(`/library/metadata/${key}/${kind.list}`, {}, 'POST', { body: bytes, headers: { 'Content-Type': mime } });
+            } else if (addUrl) {
+                if (!/^https?:\/\//i.test(addUrl)) throw new Error('Enter a full web address (https://...).');
+                await call(`/library/metadata/${key}/${kind.list}`, { url: addUrl }, 'POST');
+            } else if (pickId) {
+                await call(`/library/metadata/${key}/${kind.pick}`, { url: pickId }, 'PUT');
+            } else {
+                throw new Error('Nothing chosen.');
+            }
+            clearPlayerGetCache();
+            return { ok: true };
+        }
+        if (action === 'fields') {
+            const data = await call(`/library/metadata/${key}`);
+            const meta = listOf(data, 'Metadata')[0] || {};
+            if (method === 'GET') {
+                return {
+                    type: String(meta.type || ''),
+                    fields: {
+                        title: String(meta.title || ''),
+                        titleSort: String(meta.titleSort || ''),
+                        originallyAvailableAt: String(meta.originallyAvailableAt || '').slice(0, 10),
+                        tagline: String(meta.tagline || ''),
+                        summary: String(meta.summary || ''),
+                        studio: String(meta.studio || ''),
+                        contentRating: String(meta.contentRating || ''),
+                    },
+                };
+            }
+            const typeNumbers: Record<string, string> = { movie: '1', show: '2', season: '3', episode: '4', artist: '8', album: '9', track: '10' };
+            const typeNumber = typeNumbers[String(meta.type || '')];
+            const section = String(meta.librarySectionID || '').replace(/\D/g, '');
+            if (!typeNumber || !section) throw new Error('This item cannot be edited.');
+            const allowed = ['title', 'titleSort', 'originallyAvailableAt', 'tagline', 'summary', 'studio', 'contentRating'];
+            const params: Record<string, string> = { type: typeNumber, id: key };
+            let changed = 0;
+            allowed.forEach((name) => {
+                if (!body?.fields || typeof body.fields[name] !== 'string') return;
+                const next = String(body.fields[name]);
+                if (next === String(meta[name] || '').slice(0, name === 'originallyAvailableAt' ? 10 : undefined)) return;
+                params[`${name}.value`] = next;
+                params[`${name}.locked`] = '1';
+                changed += 1;
+            });
+            if (!changed) return { ok: true, changed: 0 };
+            await call(`/library/sections/${section}/all`, params, 'PUT');
+            clearPlayerGetCache();
+            return { ok: true, changed };
+        }
+        if (action === 'matches') {
+            const params: Record<string, string> = { manual: '1' };
+            const title = String(query.get('title') || '').trim();
+            const year = String(query.get('year') || '').trim();
+            if (title) params.title = title;
+            if (/^\d{4}$/.test(year)) params.year = year;
+            const data = await call(`/library/metadata/${key}/matches`, params);
+            const items = listOf(data, 'SearchResult').map((row) => ({
+                guid: String(row?.guid || ''),
+                name: String(row?.name || ''),
+                year: row?.year ? String(row.year) : '',
+                score: Number(row?.score || 0),
+                summary: String(row?.summary || ''),
+                thumb: row?.thumb ? (imageUrl(String(row.thumb), 120, 180, { crop: false }) || '') : '',
+            })).filter((row) => row.guid && row.name);
+            return { items };
+        }
+        if (action === 'match' && method !== 'GET') {
+            const guid = String(body?.guid || '').trim();
+            if (!guid) throw new Error('Nothing chosen.');
+            const params: Record<string, string> = { guid, name: String(body?.name || '') };
+            if (/^\d{4}$/.test(String(body?.year || ''))) params.year = String(body.year);
+            await call(`/library/metadata/${key}/match`, params, 'PUT');
+            clearPlayerGetCache();
+            return { ok: true };
+        }
+        if (action === 'unmatch' && method !== 'GET') {
+            await call(`/library/metadata/${key}/unmatch`, {}, 'PUT');
+            clearPlayerGetCache();
+            return { ok: true };
+        }
+        if (action === 'history') {
+            const [data, accounts, devices] = await Promise.all([
+                call('/status/sessions/history/all', { metadataItemID: key, sort: 'viewedAt:desc', 'X-Plex-Container-Start': '0', 'X-Plex-Container-Size': '60' }),
+                call('/accounts').catch(() => null),
+                call('/devices').catch(() => null),
+            ]);
+            const accountNames = new Map<string, string>(listOf(accounts, 'Account').map((row) => [String(row?.id), String(row?.name || '')]));
+            const deviceNames = new Map<string, string>(listOf(devices, 'Device').map((row) => [String(row?.id), String(row?.name || '')]));
+            const items = listOf(data, 'Metadata').map((row) => ({
+                title: String(row?.grandparentTitle ? `${row.grandparentTitle} · ${row.title || ''}` : (row?.title || '')),
+                viewedAt: Number(row?.viewedAt || 0) * 1000,
+                user: accountNames.get(String(row?.accountID)) || '',
+                device: deviceNames.get(String(row?.deviceID)) || '',
+            }));
+            return { items };
+        }
+        throw new Error('Unknown action.');
     }
     const nextEpisode = async (meta: PlexMeta, server: PlexServer | null) => {
         const kind = normalizeItemType(meta);
@@ -7901,11 +9125,29 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                 personName: name || id,
             };
         };
+        const searchExcluded = new Set(readPlayerSettings().searchExcludedLibraries);
         const groups = await Promise.all(enabledServers().map((server) => withMapServer(server, async () => {
             const data = await pms(`/hubs/search?query=${encodeURIComponent(q)}&limit=24`, server).catch(() => null);
             const people: ReturnType<typeof mapPersonHit>[] = [];
             const media: ReturnType<typeof mapItem>[] = [];
             const seenPeople = new Set<string>();
+            // Search hubs omit the file info; one batched read adds the resolution so 1080p and 4K copies can be told apart.
+            const needMedia = new Map<string, PlexMeta>();
+            for (const hub of asList<PlexMeta>(containerOf(data).Hub)) {
+                for (const meta of asList<PlexMeta>(hub.Metadata)) {
+                    if ((meta.type === 'movie' || meta.type === 'episode') && meta.ratingKey && !asList(meta.Media).length) {
+                        needMedia.set(String(meta.ratingKey), meta);
+                    }
+                }
+            }
+            if (needMedia.size) {
+                const keys = Array.from(needMedia.keys()).slice(0, 40);
+                const detail = await pms(`/library/metadata/${keys.map(encodeURIComponent).join(',')}?includeChildren=0`, server, 6000).catch(() => null);
+                for (const row of asList<PlexMeta>(containerOf(detail).Metadata)) {
+                    const target = needMedia.get(String(row.ratingKey || ''));
+                    if (target && row.Media) target.Media = row.Media;
+                }
+            }
             for (const hub of asList<PlexMeta>(containerOf(data).Hub)) {
                 const rows = asList<PlexMeta>(hub.Metadata).concat(asList<PlexMeta>(hub.Directory));
                 for (const meta of rows) {
@@ -7918,7 +9160,12 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
                         people.push(person);
                         continue;
                     }
-                    if (!['movie', 'show', 'episode', 'artist', 'album', 'playlist'].includes(String(meta.type || ''))) {
+                    if (!['movie', 'show', 'episode', 'artist', 'album', 'track', 'playlist'].includes(String(meta.type || ''))) {
+                        continue;
+                    }
+                    // Settings > Search in: libraries switched off there are left out of the results.
+                    if (searchExcluded.size && meta.librarySectionID != null
+                        && searchExcluded.has(`${server?.id || ''}:${String(meta.librarySectionID)}`)) {
                         continue;
                     }
                     const item = mapItem(meta);
@@ -7947,6 +9194,128 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             .sort((a, b) => Number(b.lastViewedAt) - Number(a.lastViewedAt))
             .slice(0, HISTORY_MAX);
         return { items };
+    }
+    if (path === '/api/media-player/insights') {
+        // Everything this profile has watched, per library, newest first. Plex's own play log is
+        // owner-only, so the numbers come from each title: plays, last watched, run time, genres.
+        // quick=1 reads only the newest page of every library so the page can open at once; the
+        // full read follows. A library stops at its first unwatched title (the list is sorted by
+        // last watched), so a small history costs one small request.
+        const quick = query.get('depth') === 'quick';
+        const pageSize = quick ? INSIGHTS_QUICK_PAGE : INSIGHTS_PAGE;
+        const limit = quick ? INSIGHTS_QUICK_PAGE : INSIGHTS_PER_SECTION;
+        const began = Date.now();
+        const servers = enabledServers();
+        // A library that does not answer (a busy server) must not quietly vanish from the numbers:
+        // each page gets a second try, and the page says so when something is still missing.
+        let incomplete = false;
+        const perServer = await Promise.all(servers.map((server) => withMapServer(server, async () => {
+            const sectionsRaw = await pms('/library/sections', server).catch(() => null);
+            if (!sectionsRaw) incomplete = true;
+            const sections = mapSections(sectionsRaw)
+                .filter((section) => section.type === 'movie' || section.type === 'show');
+            const lists = await mapPool(sections, quick ? 4 : 2, async (section) => {
+                const rows: ReturnType<typeof mapList> = [];
+                // Plex may hand back fewer titles than asked for (80 of 100), so the next page starts
+                // after what actually came back; a short page is not the end of the list.
+                for (let start = 0; start < limit;) {
+                    let page: ReturnType<typeof mapList> | null = null;
+                    const pageBegan = Date.now();
+                    for (let attempt = 0; attempt < 2 && !page; attempt += 1) {
+                        page = await pms(
+                            `/library/sections/${encodeURIComponent(section.key)}/all?type=${section.type === 'show' ? 2 : 1}&sort=lastViewedAt:desc&excludeFields=summary,tagline&X-Plex-Container-Start=${start}&X-Plex-Container-Size=${pageSize}`,
+                            server,
+                            30000,
+                        ).then(mapList).catch(() => null);
+                    }
+                    console.info(`[insights] ${quick ? 'quick' : 'full'} ${section.type} library ${section.key} from ${start}: ${page ? page.length + ' titles' : 'FAILED'} in ${Date.now() - pageBegan} ms`);
+                    if (!page) {
+                        incomplete = true;
+                        break;
+                    }
+                    const watched = page.filter((item) => Number(item.lastViewedAt) > 0);
+                    rows.push(...watched);
+                    if (!page.length || watched.length < page.length) break;
+                    start += page.length;
+                }
+                return rows;
+            });
+            return lists.flat();
+        })));
+        console.info(`[insights] ${quick ? 'quick' : 'full'} read done in ${Date.now() - began} ms${incomplete ? ' (incomplete)' : ''}`);
+        return { items: perServer.flat(), incomplete };
+    }
+    // Add to collection (owner only in the menu): Plex's own collection endpoints.
+    const collectionItemUri = (server: PlexServer, ratingKey: string) => (
+        `server://${server.id}/com.plexapp.plugins.library/library/metadata/${encodeURIComponent(ratingKey)}`
+    );
+    const readCollectionMeta = async (server: PlexServer, ratingKey: string) => {
+        const data = await pms(`/library/metadata/${encodeURIComponent(ratingKey)}`, server, 15000).catch(() => null);
+        const meta = asList<PlexMeta>(containerOf(data).Metadata)[0] || {};
+        return { meta, section: String(meta.librarySectionID || '').replace(/\D/g, '') };
+    };
+    if (path === '/api/media-player/collection-targets' && method === 'GET') {
+        const ratingKey = String(query.get('ratingKey') || '').trim();
+        const server = resolveServer(query.get('serverId'), ratingKey);
+        if (!server || !ratingKey) return { items: [] };
+        const items = await withMapServer(server, async () => {
+            const { meta, section } = await readCollectionMeta(server, ratingKey);
+            if (!section) return [];
+            const inside = new Set(
+                asList<PlexMeta>(meta.Collection).map((tag) => String(tag.tag || '').trim().toLowerCase()),
+            );
+            const listed = await pms(
+                `/library/sections/${encodeURIComponent(section)}/collections?X-Plex-Container-Size=300`,
+                server,
+                15000,
+            ).catch(() => null);
+            return asList<PlexMeta>(containerOf(listed).Metadata)
+                // Smart collections fill themselves from a filter and cannot take items by hand.
+                .filter((row) => row.ratingKey && String(row.smart || '') !== '1')
+                .map((row) => ({
+                    ratingKey: String(row.ratingKey),
+                    title: String(row.title || ''),
+                    hasItem: inside.has(String(row.title || '').trim().toLowerCase()),
+                }))
+                .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+        });
+        return { items };
+    }
+    if (path === '/api/media-player/collections' && method === 'POST') {
+        const title = String(body?.title || '').trim();
+        const ratingKey = String(body?.ratingKey || '').trim();
+        const server = resolveServer(body?.serverId, ratingKey);
+        if (!server || !title || !ratingKey) throw new Error('Missing collection details');
+        await withMapServer(server, async () => {
+            const { meta, section } = await readCollectionMeta(server, ratingKey);
+            const typeId = meta.type === 'show' ? 2 : meta.type === 'movie' ? 1 : 0;
+            if (!section || !typeId) throw new Error('This title cannot go in a collection');
+            const params = new URLSearchParams({
+                type: String(typeId),
+                title,
+                smart: '0',
+                sectionId: section,
+                uri: collectionItemUri(server, ratingKey),
+            });
+            await pmsPost(`/library/collections?${params.toString()}`, server, 20000);
+        });
+        clearPlayerGetCache();
+        return { ok: true, title };
+    }
+    const collectionAdd = path.match(/^\/api\/media-player\/collections\/([^/]+)\/items$/);
+    if (collectionAdd && method === 'POST') {
+        const collectionKey = decodeURIComponent(collectionAdd[1]).replace(/\D/g, '');
+        const ratingKey = String(body?.ratingKey || '').trim();
+        const server = resolveServer(body?.serverId, ratingKey);
+        if (!server || !collectionKey || !ratingKey) throw new Error('Missing collection details');
+        await withMapServer(server, () => pmsPost(
+            `/library/collections/${collectionKey}/items?${new URLSearchParams({ uri: collectionItemUri(server, ratingKey) }).toString()}`,
+            server,
+            20000,
+            'PUT',
+        ));
+        clearPlayerGetCache();
+        return { ok: true };
     }
     if (path === '/api/media-player/playlists') {
         const items = await pms('/playlists?playlistType=video').then(mapList).catch(() => []);
@@ -8116,6 +9485,15 @@ const wikiOccupationScore = (text: string) => {
     return value;
 };
 
+/**
+ * A same-name page is only used when it is about someone who works on screen or in audio. Without this,
+ * a narrator or a crew member with a common name got the biography, birth and death of an unrelated
+ * person (a Danish painter for a TV narrator).
+ */
+const isScreenPerson = (text: string) => (
+    /actor|actress|voice|narrator|filmmaker|director|screenwriter|producer|presenter|broadcaster|comedian|television|film|host|singer|musician|stunt|cinematograph|reporter|journalist|chef|personality|wrestler|model|entertainer/i.test(String(text || ''))
+);
+
 /** Direct mode has no TMDB key. Prefer Wikidata for DOB/place, Wikipedia for bio. */
 const loadWikipediaPerson = async (name: string) => {
     const queryName = String(name || '').trim();
@@ -8139,6 +9517,7 @@ const loadWikipediaPerson = async (name: string) => {
         const qid = String(hit?.id || '').trim();
         const label = String(hit?.label || '').trim();
         const desc = String(hit?.description || '').toLowerCase();
+        if (!isScreenPerson(desc)) continue;
         const entity = await loadWikidataEntityFacts(qid);
         if (!entity?.birthday && !entity?.placeOfBirth) continue;
         const sitelinks = await wikiApiJson(
@@ -8187,6 +9566,7 @@ const loadWikipediaPerson = async (name: string) => {
     for (const row of ranked.slice(0, 4)) {
         const facts = await loadWikidataPersonFacts(row.title);
         if (!facts) continue;
+        if (!isScreenPerson(`${row.snippet} ${String(facts.biography || '').slice(0, 360)}`)) continue;
         if (facts.biography || facts.birthday || facts.placeOfBirth) {
             return { ...facts, name: queryName, tmdbId: null as number | null };
         }
@@ -8217,7 +9597,7 @@ const wikiFetchJson = async (url: string) => {
     return null;
 };
 
-const loadDirectFacts = async (query: URLSearchParams) => {
+const loadWikiFacts = async (query: URLSearchParams) => {
     const mediaType = query.get('mediaType') === 'tv' ? 'tv' : 'movie';
     const title = String(query.get('title') || '').trim();
     const year = String(query.get('year') || '').trim();
@@ -8229,20 +9609,44 @@ const loadDirectFacts = async (query: URLSearchParams) => {
         title,
     ];
     let pageTitle = '';
-    const wanted = title.toLowerCase();
+    const coreOf = (value: string) => foldLoose(String(value || '').replace(/\s*\([^)]*\)\s*$/, ''));
+    const wantedCore = coreOf(title);
+    const typeHint = mediaType === 'tv' ? /tv|television|series|miniseries|sitcom/i : /film|movie/i;
     for (const searchTerm of searchAttempts) {
         const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchTerm)}&format=json&origin=*&srlimit=8`;
         const searchData = await wikiFetchJson(searchUrl);
         const hits = Array.isArray(searchData?.query?.search) ? searchData.query.search : [];
-        if (!hits.length) continue;
-        const hit = hits.find((row: { title?: string }) => {
-            const hitTitle = String(row?.title || '').toLowerCase();
-            return hitTitle === wanted
-                || hitTitle.startsWith(`${wanted} (`)
-                || hitTitle.includes(wanted);
-        }) || hits[0];
-        pageTitle = String(hit?.title || '').trim();
+        // Only a page whose title IS this title (ignoring a "(film)" style suffix): never a loose match,
+        // which gave facts about a different show.
+        const matches = hits
+            .map((row: { title?: string }) => String(row?.title || '').trim())
+            .filter((hitTitle: string) => hitTitle && !/disambiguation|^list of/i.test(hitTitle) && coreOf(hitTitle) === wantedCore);
+        if (!matches.length) continue;
+        const score = (hitTitle: string) => {
+            const paren = hitTitle.match(/\(([^)]*)\)\s*$/)?.[1] || '';
+            let value = 0;
+            if (!paren) value += 1;
+            if (paren && typeHint.test(paren)) value += 4;
+            if (year && paren.includes(year)) value += 3;
+            if (paren && !typeHint.test(paren) && !/\d{4}/.test(paren)) value -= 3;
+            return value;
+        };
+        pageTitle = [...matches].sort((x, y) => score(y) - score(x))[0] || '';
         if (pageTitle) break;
+    }
+    if (!pageTitle) {
+        // Search missed it: probe the usual Wikipedia names for a title directly.
+        const base = title.replace(/\s*\(\d{4}\)\s*$/, '').trim();
+        const guesses = mediaType === 'tv'
+            ? [`${base} (TV series)`, `${base} (American TV series)`, `${base} (British TV series)`, year ? `${base} (${year} TV series)` : '', `${base} (miniseries)`, `${base} (Canadian TV series)`, `${base} (Australian TV series)`, base]
+            : [`${base} (film)`, year ? `${base} (${year} film)` : '', `${base} (American film)`, `${base} (British film)`, base];
+        const wanted = guesses.filter(Boolean);
+        const probeUrl = `https://en.wikipedia.org/w/api.php?action=query&redirects=1&prop=extracts&exintro=1&explaintext=1&exlimit=20&titles=${encodeURIComponent(wanted.join('|'))}&format=json&origin=*`;
+        const probe = await wikiFetchJson(probeUrl);
+        const probed = Object.values(probe?.query?.pages || {}) as Array<{ title?: string; extract?: string; missing?: boolean }>;
+        const good = probed.filter((row) => row && row.missing == null && row.title && typeHint.test(String(row.extract || '').slice(0, 500)) && !/disambiguation/i.test(String(row.extract || '').slice(0, 200)));
+        const best = good.find((row) => year && String(row.extract || '').includes(year)) || good[0];
+        pageTitle = String(best?.title || '').trim();
     }
     if (!pageTitle) return { facts: [], fact: null, sources: { wikipedia: 0, tmdb: 0 } };
 
@@ -8252,18 +9656,262 @@ const loadDirectFacts = async (query: URLSearchParams) => {
     const pages = textData?.query?.pages || {};
     const page = Object.values(pages)[0] as { extract?: string; missing?: boolean } | undefined;
     if (!page || page.missing != null) return { facts: [], fact: null, sources: { wikipedia: 0, tmdb: 0 } };
-    const extract = wikiText(String(page.extract || ''));
-    const withoutPlot = extract.replace(/==\s*(Plot|Synopsis|Premise|Episodes|Cast|Reception|References|External links|See also)\s*==[\s\S]*?(?===|$)/gi, ' ');
-    const sentences = wikiSentences(withoutPlot);
+    const lead = String(page.extract || '').slice(0, 500);
+    // Tighter: when the year is known, the page's opening must mention it (give or take a year), and a
+    // page whose own name carries a different year is a different film or show.
+    if (/^\d{4}$/.test(year)) {
+        const wantYear = Number(year);
+        const nameYear = pageTitle.match(/\((\d{4})\b/)?.[1];
+        if (nameYear && Math.abs(Number(nameYear) - wantYear) > 1) return { facts: [], fact: null, sources: { wikipedia: 0, tmdb: 0 } };
+        const years = (lead.match(/\b(19|20)\d{2}\b/g) || []).map(Number);
+        if (years.length && !years.some((y) => Math.abs(y - wantYear) <= 1)) return { facts: [], fact: null, sources: { wikipedia: 0, tmdb: 0 } };
+    }
+    if (!typeHint.test(lead)) return { facts: [], fact: null, sources: { wikipedia: 0, tmdb: 0 } };
+    if (/^(list of|lists of)\b/i.test(pageTitle)) return { facts: [], fact: null, sources: { wikipedia: 0, tmdb: 0 } };
+    // Walk the raw extract line by line so headings stay headings (and never leak into a fact).
+    const skipSection = /^(plot|synopsis|premise|episodes?|cast|cast and characters|characters|reception|critical reception|references|external links|see also|notes|further reading|sources|bibliography|accolades|soundtrack|home media|upcoming|undated films|feature films|documentaries|filmography|awards and nominations)$/i;
+    let skipping = false;
+    const paragraphs: string[] = [];
+    String(page.extract || '').split(/\r?\n/).forEach((rawLine) => {
+        const line = rawLine.trim();
+        if (!line) return;
+        const heading = line.match(/^=+\s*(.+?)\s*=+$/);
+        if (heading) {
+            skipping = skipSection.test(heading[1].trim());
+            return;
+        }
+        if (skipping) return;
+        // Bullet-ish / list lines (short, no sentence end) are not trivia.
+        if (line.length < 60 || !/[.!?]["')\]]?$/.test(line)) return;
+        paragraphs.push(wikiText(line).replace(/\[\d+\]/g, '').replace(/\s*\(\s*\)/g, ''));
+    });
+    const sentences = wikiSentences(paragraphs.join(' '))
+        .filter((sentence) => !/={2,}/.test(sentence) && !/^\s*(see|main article)\b/i.test(sentence));
     const interesting = sentences.filter((sentence) => (
-        /budget|gross|award|oscar|nominat|direct|star|film|series|season|episode|based on|box office|premier|release|lawsuit|sue|acme|comedy|live-action|animation/i.test(sentence)
+        /budget|gross|award|oscar|nominat|direct|star|film|series|season|episode|based on|box office|premier|release|lawsuit|sue|acme|comedy|live-action|animation|inspired|shot|filmed|written|produc/i.test(sentence)
     ));
-    const facts = (interesting.length >= 2 ? interesting : sentences).slice(0, 12);
+    const facts = (interesting.length >= 2 ? interesting : sentences).slice(0, 40);
     return {
         facts,
         fact: facts[0] || null,
+        pageTitle,
         sources: { wikipedia: facts.length, tmdb: 0 },
     };
+};
+
+const tmdbCall = async (path: string, params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    const portal = String(readStoredPortalBaseUrl() || '').replace(/\/+$/, '');
+    const token = String(getSessionToken() || '').trim();
+    if (portal && token) {
+        const res = await fetch(`${portal}/api/discovery/proxy/${path}${qs ? `?${qs}` : ''}`, {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'ServerManagerPortal', Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+        }).catch(() => null);
+        if (res?.ok) {
+            const json = await res.json().catch(() => null);
+            if (json && typeof json === 'object') return json as any;
+        }
+    }
+    const key = readTmdbApiKey();
+    if (!key) return null;
+    const res = await fetch(`https://api.themoviedb.org/3/${path}?api_key=${encodeURIComponent(key)}${qs ? `&${qs}` : ''}`).catch(() => null);
+    if (!res?.ok) return null;
+    return await res.json().catch(() => null) as any;
+};
+
+/** Facts from TMDB: only for a result whose name AND year match the title, never a near miss. */
+const loadTmdbFacts = async (query: URLSearchParams): Promise<string[]> => {
+    const mediaType = query.get('mediaType') === 'tv' ? 'tv' : 'movie';
+    const title = String(query.get('title') || '').trim();
+    const year = String(query.get('year') || '').trim();
+    if (!title) return [];
+    const fold = (value: string) => foldLoose(String(value || '').replace(/\s*\(\d{4}\)\s*$/, ''));
+    const search = await tmdbCall(`search/${mediaType}`, { query: title });
+    const results = Array.isArray(search?.results) ? search.results as any[] : [];
+    const pick = results.filter((row) => {
+        const name = fold(row?.title || row?.name || '');
+        const original = fold(row?.original_title || row?.original_name || '');
+        if (name !== fold(title) && original !== fold(title)) return false;
+        if (/^\d{4}$/.test(year)) {
+            const date = String(row?.release_date || row?.first_air_date || '');
+            const rowYear = Number(date.slice(0, 4));
+            if (rowYear && Math.abs(rowYear - Number(year)) > 1) return false;
+        }
+        return true;
+    }).sort((a, b) => Number(b?.vote_count || 0) - Number(a?.vote_count || 0))[0];
+    if (!pick?.id) return [];
+    const d = await tmdbCall(`${mediaType}/${pick.id}`, { append_to_response: 'credits' });
+    if (!d) return [];
+    const name = String(d.title || d.name || title);
+    const out: string[] = [];
+    const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(2)} billion` : `$${Math.round(n / 1e6)} million`);
+    const list = (rows: any[], n = 3) => (Array.isArray(rows) ? rows.map((r) => String(r?.name || '').trim()).filter(Boolean).slice(0, n) : []);
+    if (d.tagline) out.push(`The tagline for ${name} was "${String(d.tagline).trim()}".`);
+    if (mediaType === 'movie') {
+        if (Number(d.budget) >= 1e6) out.push(`${name} had a budget of about ${money(Number(d.budget))}.`);
+        if (Number(d.revenue) >= 1e6) out.push(`${name} earned about ${money(Number(d.revenue))} at the box office.`);
+        if (Number(d.runtime) > 0) out.push(`${name} runs ${Math.floor(Number(d.runtime) / 60)}h ${Number(d.runtime) % 60}m.`);
+        const director = (d.credits?.crew || []).find((c: any) => c?.job === 'Director');
+        if (director?.name) out.push(`${name} was directed by ${director.name}.`);
+    } else {
+        const creators = list(d.created_by, 2);
+        if (creators.length) out.push(`${name} was created by ${creators.join(' and ')}.`);
+        if (Number(d.number_of_seasons) > 0) out.push(`${name} ran for ${d.number_of_seasons} season${d.number_of_seasons === 1 ? '' : 's'} and ${d.number_of_episodes} episodes.`);
+        const networks = list(d.networks, 2);
+        if (networks.length) out.push(`${name} aired on ${networks.join(' and ')}.`);
+        if (d.status === 'Ended' && d.last_air_date) out.push(`${name} ended in ${String(d.last_air_date).slice(0, 4)}.`);
+    }
+    const cast = list(d.credits?.cast, 4);
+    if (cast.length >= 2) out.push(`${name} stars ${cast.slice(0, -1).join(', ')} and ${cast[cast.length - 1]}.`);
+    const companies = list(d.production_companies, 2);
+    if (companies.length) out.push(`${name} was produced by ${companies.join(' and ')}.`);
+    const lang = String(d.original_language || '');
+    if (lang && lang !== 'en') {
+        try {
+            const langName = new Intl.DisplayNames(['en'], { type: 'language' }).of(lang);
+            if (langName) out.push(`${name} was originally made in ${langName}.`);
+        } catch { /* ignore */ }
+    }
+    if (Number(d.vote_average) > 0 && Number(d.vote_count) >= 200) out.push(`${name} has a ${Number(d.vote_average).toFixed(1)} out of 10 rating from ${Number(d.vote_count).toLocaleString('en-GB')} votes on TMDB.`);
+    return out.filter((row) => row.length >= 20);
+};
+
+const factsKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const dedupeFactList = (rows: string[]) => {
+    const seen = new Set<string>();
+    return rows.filter((row) => {
+        const key = factsKey(row);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+};
+const joinNames = (names: string[]) => (names.length <= 1
+    ? (names[0] || '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+const factDate = (iso: string) => {
+    const d = new Date(`${String(iso || '').slice(0, 10)}T12:00:00Z`);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+};
+
+/** TVmaze (free, no key): show facts, cast roles, alternative names and, for an episode, its air date, runtime and guest cast. */
+const loadTvmazeFacts = async (query: URLSearchParams): Promise<string[]> => {
+    if (query.get('mediaType') !== 'tv') return [];
+    const title = String(query.get('title') || '').trim();
+    const year = Number(query.get('year') || 0);
+    const season = Number(query.get('season') || 0);
+    const episodeNo = Number(query.get('episode') || 0);
+    if (!title) return [];
+    const core = (value: string) => foldLoose(String(value || '').replace(/\s*\([^)]*\)\s*$/, ''));
+    const show = await wikiFetchJson(`https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(title.replace(/\s*\([^)]*\)\s*$/, ''))}`);
+    if (!show?.id || core(show.name) !== core(title)) return [];
+    const premiered = Number(String(show.premiered || '').slice(0, 4));
+    if (year && premiered && Math.abs(premiered - year) > 1) return [];
+    const name = String(show.name || title);
+    const [cast, akas, episode] = await Promise.all([
+        wikiFetchJson(`https://api.tvmaze.com/shows/${show.id}/cast`),
+        wikiFetchJson(`https://api.tvmaze.com/shows/${show.id}/akas`),
+        season > 0 && episodeNo > 0
+            ? wikiFetchJson(`https://api.tvmaze.com/shows/${show.id}/episodebynumber?season=${season}&number=${episodeNo}`)
+            : Promise.resolve(null),
+    ]);
+    const out: string[] = [];
+    const where = String(show.network?.name || show.webChannel?.name || '').trim();
+    const start = factDate(show.premiered);
+    if (start) out.push(`${name} first aired${where ? ` on ${where}` : ''} on ${start}.`);
+    if (show.status === 'Ended' && show.ended) out.push(`${name} finished airing on ${factDate(show.ended)}.`);
+    if (show.status === 'Running') out.push(`${name} is still in production.`);
+    const runtime = Number(show.averageRuntime || show.runtime || 0);
+    if (runtime > 0) out.push(`An episode of ${name} usually runs about ${runtime} minutes.`);
+    if (Array.isArray(show.genres) && show.genres.length >= 2) out.push(`${name} is filed under ${joinNames(show.genres.slice(0, 3))}.`);
+    if (Number(show.rating?.average) > 0) out.push(`${name} has a ${Number(show.rating.average).toFixed(1)} out of 10 rating on TVmaze.`);
+    (Array.isArray(akas) ? akas : []).filter((row: any) => row?.name && row?.country?.name).slice(0, 3)
+        .forEach((row: any) => out.push(`In ${row.country.name}, ${name} is known as "${row.name}".`));
+    (Array.isArray(cast) ? cast : []).slice(0, 8).forEach((row: any) => {
+        const actor = String(row?.person?.name || '').trim();
+        const role = String(row?.character?.name || '').trim();
+        if (actor && role) out.push(`${actor} plays ${role} in ${name}.`);
+    });
+    if (episode?.id) {
+        const epName = String(episode.name || '').trim();
+        const label = epName ? `"${epName}"` : `Season ${season} episode ${episodeNo}`;
+        if (Number(episode.rating?.average) > 0) out.push(`${label} is rated ${Number(episode.rating.average).toFixed(1)} out of 10 on TVmaze.`);
+        const guests = await wikiFetchJson(`https://api.tvmaze.com/episodes/${episode.id}/guestcast`);
+        (Array.isArray(guests) ? guests : []).slice(0, 5).forEach((row: any) => {
+            const actor = String(row?.person?.name || '').trim();
+            const role = String(row?.character?.name || '').trim();
+            if (actor && role) out.push(`${actor} guest stars as ${role} in ${label}.`);
+        });
+    }
+    return out.filter((row) => row.length >= 20);
+};
+
+/** Wikidata facts about the work itself (filming places, source material, music, awards), found from its Wikipedia page. */
+const loadWikidataWorkFacts = async (pageTitle: string, name: string): Promise<string[]> => {
+    if (!pageTitle) return [];
+    const key = encodeURIComponent(pageTitle.replace(/ /g, '_'));
+    const props = await wikiApiJson(`https://en.wikipedia.org/w/api.php?action=query&prop=pageprops&ppprop=wikibase_item&redirects=1&titles=${key}&format=json&origin=*`);
+    const page = Object.values(props?.query?.pages || {})[0] as { pageprops?: { wikibase_item?: string } } | undefined;
+    const qid = String(page?.pageprops?.wikibase_item || '');
+    if (!/^Q\d+$/.test(qid)) return [];
+    const data = await wikiApiJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${qid}&props=claims&format=json&origin=*`);
+    const claims = data?.entities?.[qid]?.claims || {};
+    const idsOf = (prop: string): string[] => (Array.isArray(claims[prop]) ? claims[prop] : [])
+        .map((c: any) => String(c?.mainsnak?.datavalue?.value?.id || '')).filter((id: string) => /^Q\d+$/.test(id));
+    const wanted = {
+        filmed: idsOf('P915').slice(0, 3),
+        basedOn: idsOf('P144').slice(0, 2),
+        composer: idsOf('P86').slice(0, 2),
+        awards: idsOf('P166'),
+        country: idsOf('P495').slice(0, 2),
+        broadcaster: idsOf('P449').slice(0, 2),
+        distributor: idsOf('P750').slice(0, 2),
+        inspired: idsOf('P941').slice(0, 2),
+    };
+    const all = [...new Set(Object.values(wanted).flat())].slice(0, 50);
+    if (!all.length) return [];
+    const labelData = await wikiApiJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${all.join('|')}&props=labels&languages=en&format=json&origin=*`);
+    const label = (id: string) => String(labelData?.entities?.[id]?.labels?.en?.value || '').trim();
+    const names = (ids: string[]) => ids.map(label).filter(Boolean);
+    const out: string[] = [];
+    const filmed = names(wanted.filmed);
+    if (filmed.length) out.push(`${name} was filmed in ${joinNames(filmed)}.`);
+    const basedOn = names(wanted.basedOn);
+    if (basedOn.length) out.push(`${name} is based on ${joinNames(basedOn)}.`);
+    const inspired = names(wanted.inspired);
+    if (inspired.length) out.push(`${name} was inspired by ${joinNames(inspired)}.`);
+    const composer = names(wanted.composer);
+    if (composer.length) out.push(`The music for ${name} was composed by ${joinNames(composer)}.`);
+    const awards = names(wanted.awards);
+    if (awards.length) out.push(`${name} has received ${awards.length === 1 ? 'an award' : `${awards.length} awards`}, including ${joinNames(awards.slice(0, 2))}.`);
+    const country = names(wanted.country);
+    if (country.length) out.push(`${name} comes from ${joinNames(country)}.`);
+    const broadcaster = names(wanted.broadcaster);
+    if (broadcaster.length) out.push(`${name} was originally broadcast on ${joinNames(broadcaster)}.`);
+    const distributor = names(wanted.distributor);
+    if (distributor.length) out.push(`${name} was distributed by ${joinNames(distributor)}.`);
+    return out;
+};
+
+const directFactsCache = new Map<string, { facts: string[]; sources: Record<string, number> }>();
+
+const loadDirectFacts = async (query: URLSearchParams) => {
+    const cacheKey = query.toString();
+    const cached = directFactsCache.get(cacheKey);
+    if (cached) return { facts: cached.facts, fact: cached.facts[0] || null, sources: cached.sources };
+    const wiki = await loadWikiFacts(query).catch(() => ({ facts: [] as string[], pageTitle: '' } as { facts: string[]; pageTitle?: string }));
+    const wikiName = String(query.get('title') || '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
+    const [tmdb, tvmaze, wikidata] = await Promise.all([
+        loadTmdbFacts(query).catch(() => [] as string[]),
+        loadTvmazeFacts(query).catch(() => [] as string[]),
+        loadWikidataWorkFacts(String(wiki.pageTitle || ''), wikiName).catch(() => [] as string[]),
+    ]);
+    const facts = dedupeFactList([...(wiki.facts || []), ...wikidata, ...tvmaze, ...tmdb]);
+    const sources = { wikipedia: (wiki.facts || []).length, wikidata: wikidata.length, tvmaze: tvmaze.length, tmdb: tmdb.length };
+    if (facts.length) directFactsCache.set(cacheKey, { facts, sources });
+    return { facts, fact: facts[0] || null, sources };
 };
 
 export const handlePlexDirectRequest = async (url: string, options: RequestInit = {}) => {
@@ -8313,6 +9961,8 @@ export const handlePlexDirectRequest = async (url: string, options: RequestInit 
         const empty = { movie_results: [], tv_results: [], person_results: [] };
         if (!externalId) return empty;
         const source = String(parsed.searchParams.get('external_source') || 'imdb_id').trim() || 'imdb_id';
+        const native = await loadKotlinRoute(path, 'GET', parsed.searchParams, null, []).catch(() => ({ handled: false as const }));
+        if (native.handled) return native.value;
         const portal = String(readStoredPortalBaseUrl() || '').replace(/\/+$/, '');
         const token = String(getSessionToken() || '').trim();
         if (portal) {
@@ -8346,6 +9996,8 @@ export const handlePlexDirectRequest = async (url: string, options: RequestInit 
         const mediaType = discoveryDetail[1] as 'movie' | 'tv';
         const tmdbId = discoveryDetail[2];
         const empty = { networks: [], productionCompanies: [], watchProviders: [] };
+        const native = await loadKotlinRoute(path, 'GET', parsed.searchParams, null, []).catch(() => ({ handled: false as const }));
+        if (native.handled) return native.value;
         // Prefer the user's StreamPilot portal when configured (even in plex-direct auth).
         const portal = String(readStoredPortalBaseUrl() || '').replace(/\/+$/, '');
         const token = String(getSessionToken() || '').trim();
@@ -8421,3 +10073,10 @@ export const handlePlexDirectRequest = async (url: string, options: RequestInit 
     if (path.startsWith('/api/notifications')) return { notifications: [] };
     return method === 'GET' ? {} : { ok: true };
 };
+
+/** Parity recorder hook (read-only use from DevTools): replays any /api route through this client. */
+if (typeof window !== 'undefined') {
+    const hook = window as unknown as { __plexDirectRequest?: typeof handlePlexDirectRequest; __plexDirectInternals?: Record<string, unknown> };
+    hook.__plexDirectRequest = handlePlexDirectRequest;
+    hook.__plexDirectInternals = { mapItem, metadata, readServer, pms, hubsFrom, readHeroConfig, enabledServers, pinnedHubs, loadRecentFallbackHubs, fillPlexHomeHub, plexContinueWatchingItems, refreshContinueEpisodeThumbs, onDeckWeeks, withinOnDeckWeeks, PLEX_CONTINUE_WATCHING_PATH, loadServerHome, homePinCache, onDeckWeeksCache };
+}

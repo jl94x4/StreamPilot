@@ -6,9 +6,12 @@ import {
     formatEpisodeCode,
     formatPlayerDuration,
     plexBackdropUrl,
+    plexImageUrl,
     plexLogoUrl,
     progressPercent,
 } from './playerUtils';
+import { useNativeDialog } from '../plex-client/useNativeDialog';
+import { usePhoneNativeSheet } from './usePhoneNativeSheet';
 import type { PlayerItem } from './types';
 
 type Props = {
@@ -46,21 +49,91 @@ export const PlayerResumeDialog: React.FC<Props> = ({
     const episode = item.type === 'episode';
     const episodeCode = formatEpisodeCode(item);
     const heading = episode ? (item.showTitle || item.title) : item.title;
-    const episodeLine = episode
-        ? [episodeCode, item.title && item.title !== heading ? item.title : ''].filter(Boolean).join(' · ')
-        : '';
-    const artUrl = plexBackdropUrl(item.art || item.heroArt || item.thumb);
+    const episodeName = episode ? String(item.episodeTitle || item.title || '').trim() : '';
+    const episodeTitleLine = episodeName && episodeName !== heading ? episodeName : '';
+    const episodeLine = episode ? [item.seasonTitle && !episodeCode ? item.seasonTitle : '', episodeCode].filter(Boolean).join(' · ') : '';
+    // An episode shows its own still as the backdrop; the show art is only the fallback.
+    const stillPath = episode ? (item.episodeThumb || item.thumb) : '';
+    const artUrl = plexBackdropUrl(stillPath || item.art || item.heroArt || item.thumb);
     const logoUrl = plexLogoUrl(item.logo);
     const showLogo = Boolean(logoUrl) && !logoFailed;
     const timeLeftMs = durationMs > offsetMs ? durationMs - offsetMs : 0;
+    const aired = item.originallyAvailableAt ? new Date(item.originallyAvailableAt) : null;
+    const airedLabel = aired && Number.isFinite(aired.getTime())
+        ? aired.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+        : (item.year ? String(item.year) : '');
+    const rating = Number(item.audienceRating);
+    const metaBits = [
+        airedLabel,
+        String(item.contentRating || '').replace(/^[a-z]{2}\//i, ''),
+        Number.isFinite(rating) && rating > 0 ? `★ ${rating.toFixed(1)}` : '',
+        formatPlayerDuration(durationMs),
+    ].filter(Boolean);
+    const endsAt = timeLeftMs > 0
+        ? new Date(Date.now() + timeLeftMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+        : '';
+    const summary = String(item.summary || '').trim();
+
+    const abs = (url: string) => (/^https?:\/\//.test(url) ? url : '');
+    const dialogPayload = {
+            eyebrow: t('mediaPlayerPage.resumeTitle'),
+            art: abs(plexImageUrl(stillPath || item.art || item.heroArt || item.thumb, 960, 540, { quality: 80 })),
+            logo: abs(logoUrl || ''),
+            title: heading,
+            subtitle: [episodeLine, episodeTitleLine].filter(Boolean).join(' · '),
+            meta: metaBits.join(' · '),
+            summary,
+            progress: {
+                pct: durationMs > 0 ? progress : 0,
+                l: t('mediaPlayerPage.resumeFrom', { time: formatClock(offsetMs) }),
+                r: timeLeftMs > 0 ? `${formatPlayerDuration(timeLeftMs)} ${t('mediaPlayerPage.remaining')}${endsAt ? ` · Ends ${endsAt}` : ''}` : '',
+            },
+            row: true,
+            focus: 'resume',
+            buttons: [
+                { k: 'resume', l: t('mediaPlayerPage.resume'), p: true },
+                { k: 'start', l: t('mediaPlayerPage.startOver') },
+                { k: 'back', l: t('common.close') },
+            ],
+    };
+    const native = useNativeDialog(
+        dialogPayload,
+        (key) => {
+            if (key === 'resume') onResume();
+            else if (key === 'start') onStartOver();
+            else onClose();
+        },
+    );
+
+    // Phone with native screens on: drawn natively over the native title page (see usePhoneNativeSheet).
+    const phoneSheet = usePhoneNativeSheet({
+        kind: 'resume',
+        eyebrow: dialogPayload.eyebrow,
+        art: dialogPayload.art,
+        logo: dialogPayload.logo,
+        title: dialogPayload.title,
+        subtitle: dialogPayload.subtitle,
+        meta: dialogPayload.meta,
+        summary: dialogPayload.summary,
+        pct: dialogPayload.progress.pct,
+        left: dialogPayload.progress.l,
+        right: dialogPayload.progress.r,
+        resumeLabel: t('mediaPlayerPage.resume'),
+        startLabel: t('mediaPlayerPage.startOver'),
+    }, (id) => {
+        if (id === 'sheet:resume:resume') onResume();
+        else if (id === 'sheet:resume:start') onStartOver();
+        else if (id === 'sheet:close') onClose();
+    }, !tvShell);
 
     return (
         <div
-            className={`smp-resume${tvShell ? ' is-tv' : ''}`}
-            role="dialog"
-            aria-modal="true"
+            className={`smp-resume${tvShell ? ' is-tv' : ''}${native || phoneSheet !== 'web' ? ' invisible' : ''}`}
+            // Without these the hidden copy would count as an open web dialog and hide the native title page.
+            role={phoneSheet === 'web' ? 'dialog' : undefined}
+            aria-modal={phoneSheet === 'web' ? 'true' : undefined}
             aria-labelledby="player-resume-title"
-            data-tv-resume-dialog="1"
+            data-tv-resume-dialog={phoneSheet === 'web' ? '1' : undefined}
         >
             <div className="smp-resume-scrim" aria-hidden />
             <div className="smp-resume-card player-resume-dialog-enter">
@@ -88,6 +161,9 @@ export const PlayerResumeDialog: React.FC<Props> = ({
                         {heading}
                     </h2>
                     {episodeLine ? <p className="smp-resume-episode">{episodeLine}</p> : null}
+                    {episodeTitleLine ? <p className="smp-resume-episode-title">{episodeTitleLine}</p> : null}
+                    {metaBits.length ? <p className="smp-resume-meta">{metaBits.join(' · ')}</p> : null}
+                    {summary ? <p className="smp-resume-summary">{summary}</p> : null}
 
                     {durationMs > 0 ? (
                         <div className="smp-resume-progress">
@@ -97,7 +173,7 @@ export const PlayerResumeDialog: React.FC<Props> = ({
                             <div className="smp-resume-times">
                                 <span>{t('mediaPlayerPage.resumeFrom', { time: formatClock(offsetMs) })}</span>
                                 {timeLeftMs > 0 ? (
-                                    <span>{formatPlayerDuration(timeLeftMs)} {t('mediaPlayerPage.remaining')}</span>
+                                    <span>{formatPlayerDuration(timeLeftMs)} {t('mediaPlayerPage.remaining')}{endsAt ? ` · Ends ${endsAt}` : ''}</span>
                                 ) : null}
                             </div>
                         </div>

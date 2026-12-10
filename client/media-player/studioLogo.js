@@ -205,25 +205,115 @@ const STUDIO_ALIASES = {
     'illumination entertainment': 'illumination',
     'legendary': 'legendary pictures',
     'skydance': 'paramount',
+    // Plex studio tags that are a label of a bigger brand the catalogue does have.
+    'pacific data images': 'dreamworks',
+    'pdi': 'dreamworks',
+    'pdi dreamworks': 'dreamworks',
+    'dreamworks animation skg': 'dreamworks',
+    'amblin': 'universal',
+    'amblin entertainment': 'universal',
+    'illumination': 'universal',
+    'granada': 'itv',
+    'granada television': 'itv',
+    'carlton television': 'itv',
+    'itv studios': 'itv',
+    'itv productions': 'itv',
+    'itv studios global entertainment': 'itv',
+    'thames television': 'itv',
+    'lwt': 'itv',
+    'london weekend television': 'itv',
+    'bbc studios': 'bbc',
+    'bbc worldwide': 'bbc',
+    'bbc productions': 'bbc',
+    'bbc america': 'bbc',
+    'bbc films': 'bbc',
+    'channel 4 television': 'channel 4',
+    'channel four': 'channel 4',
+    'film4': 'channel 4',
+    'film4 productions': 'channel 4',
+    'sky studios': 'sky',
+    'sky documentaries': 'sky',
+    'sky cinema': 'sky',
+    'hbo films': 'hbo',
+    'hbo max': 'hbo',
+    'home box office': 'hbo',
+    'amazon studios': 'amazon',
+    'amazon mgm studios': 'amazon',
+    'amazon prime video': 'amazon',
+    'netflix studios': 'netflix',
+    'netflix animation': 'netflix',
+    'apple studios': 'apple tv',
+    'apple original films': 'apple tv',
+    'nbcuniversal': 'nbc',
+    'nbc studios': 'nbc',
+    'universal television': 'nbc',
+    'universal tv': 'nbc',
+    'abc studios': 'abc',
+    'abc signature': 'abc',
+    'warner bros discovery': 'warner bros pictures',
+    'warner horizon': 'warner bros pictures',
+    'warner horizon television': 'warner bros pictures',
+    'dc entertainment': 'warner bros pictures',
+    'dc studios': 'warner bros pictures',
+    'hanna barbera': 'warner bros pictures',
+    'cartoon network studios': 'warner bros pictures',
+    'lucasfilm animation': 'disney',
+    '20th television': '20th century studios',
+    'fox 2000': '20th century studios',
+    'fox 2000 pictures': '20th century studios',
+    'twentieth television': '20th century studios',
+    'blue sky studios': 'blue sky studios',
+    'nickelodeon movies': 'paramount',
+    'nickelodeon animation studio': 'paramount',
+    'paramount animation': 'paramount',
+    'mtv films': 'paramount',
+    'sony pictures television': 'sony pictures',
+    'sony pictures classics': 'sony pictures',
+    'tristar pictures': 'sony pictures',
+    'tri star pictures': 'sony pictures',
+    'screen gems': 'sony pictures',
+    'revolution studios': 'sony pictures',
+    'summit entertainment': 'lionsgate',
+    'lionsgate television': 'lionsgate',
+    'starz': 'lionsgate',
+    'a24': 'a24',
 };
 
-const normalizeCompanyName = (value = '') => String(value || '')
+/**
+ * String-in, string-out helpers below run over the whole studio / network catalogue on every
+ * focus move on TV (regex per row, plus sorts that normalise inside the comparator). The inputs
+ * repeat constantly, so each is remembered.
+ */
+const memoString = (fn, max = 1500) => {
+    const cache = new Map();
+    return (value = '') => {
+        const key = typeof value === 'string' ? value : String(value ?? '');
+        const hit = cache.get(key);
+        if (hit !== undefined) return hit;
+        const next = fn(key);
+        if (cache.size >= max) cache.clear();
+        cache.set(key, next);
+        return next;
+    };
+};
+
+const normalizeCompanyName = memoString((value) => String(value || '')
     .trim()
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[.+_\-–—]/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim());
 
 /** Drop legal/brand suffixes so "Universal Pictures" ≈ "Universal". */
-const coreCompanyName = (value = '') => normalizeCompanyName(value)
+const coreCompanyName = memoString((value) => normalizeCompanyName(value)
     .replace(STUDIO_SUFFIX_RE, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim());
 
-const compactCompanyName = (value = '') => normalizeCompanyName(value).replace(/\s+/g, '');
+const compactCompanyName = memoString((value) => normalizeCompanyName(value).replace(/\s+/g, ''));
 
-const aliasKey = (value = '') => {
+const aliasKey = memoString((value) => {
     const normalized = normalizeCompanyName(value);
     const compact = compactCompanyName(value);
     const core = coreCompanyName(value);
@@ -234,7 +324,7 @@ const aliasKey = (value = '') => {
         || STUDIO_ALIASES[compact]
         || STUDIO_ALIASES[core]
         || normalized;
-};
+});
 
 /** Public alias id for studio/network plate colors and browse dedupe. */
 export const companyAliasKey = (value = '') => aliasKey(value);
@@ -283,7 +373,7 @@ export const isStreamingBrandLabel = (name = '') => {
     return true;
 };
 
-const catalogAliasKey = (name = '') => {
+const catalogAliasKey = memoString((name) => {
     const normalized = normalizeCompanyName(name);
     const compact = compactCompanyName(name);
     const core = coreCompanyName(name);
@@ -296,10 +386,27 @@ const catalogAliasKey = (name = '') => {
         || STUDIO_ALIASES[compact]
         || STUDIO_ALIASES[core]
         || normalized;
-};
+});
 
+const matchMemo = new WeakMap();
 /** Match a Plex studio/network label to a Discover company logo entry. */
 export const matchDiscoverCompanyByName = (name, list = []) => {
+    // Same label against the same (constant) catalogue list: remembered per list.
+    if (!list || typeof list !== 'object') return matchDiscoverCompanyByNameUncached(name, list);
+    let byName = matchMemo.get(list);
+    if (!byName) {
+        byName = new Map();
+        matchMemo.set(list, byName);
+    }
+    const key = String(name ?? '');
+    if (byName.has(key)) return byName.get(key);
+    const hit = matchDiscoverCompanyByNameUncached(name, list);
+    if (byName.size >= 1000) byName.clear();
+    byName.set(key, hit);
+    return hit;
+};
+
+const matchDiscoverCompanyByNameUncached = (name, list = []) => {
     const want = normalizeCompanyName(name);
     if (!want) return null;
     const wantAlias = aliasKey(name);

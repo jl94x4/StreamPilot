@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, Film, Heart, Loader2, Music, Server, Tv } from 'lucide-react';
 import { useDiscoverI18n } from '../discovery/i18n';
 import { fetchMediaPlayerLibraries, fetchMediaPlayerServers, saveMediaPlayerServers } from '../media-player/api';
@@ -8,7 +8,11 @@ import { notifyPlayerServersChanged } from '../media-player/playerMemory';
 import { readPlayerSettings, writePlayerSettings } from '../media-player/playerSettings';
 import type { PlayerSection } from '../media-player/types';
 import { AuthMark, AuthMediaWall } from './AuthScreen';
-import { isAndroidTvUi } from './config';
+import { isAndroidTvUi, isPhoneUi } from './config';
+import { isNativePhoneHomeSupported } from './nativePhoneHome';
+import { nativePageHide, nativePageSet, onNativeHomeEvent } from './nativeHome';
+import { loadKotlinFirstRunPage } from './nativePlexClient';
+import { nativeAuthSupported, useNativeAuth } from './useNativeAuth';
 
 /** Set by a fresh sign-in; cleared once the picker is done (survives a restart mid-way). */
 export const FIRST_RUN_SETUP_KEY = 'plexClient.firstRunSetup';
@@ -113,9 +117,63 @@ export const PlexClientFirstRunSetup: React.FC<{ onDone: () => void }> = ({ onDo
             if (complete[key] === undefined) complete[key] = true;
         }
         writePlayerSettings({ ...readPlayerSettings(), homeLibraries: complete });
+        // The Home that loaded while this screen was open knew nothing of these choices: drop it
+        // (and anything still loading) so Home is built from the servers and libraries picked here.
+        notifyPlayerServersChanged();
         markFirstRunSetup(false);
         onDone();
     };
+
+    // Phone (beta setting "Native phone screens"): the whole screen is drawn by the shared native page container; the web copy below
+    // stays (hidden) and the taps run its own handlers.
+    const phonePage = !isTv && isPhoneUi() && readPlayerSettings().nativePhoneUi === true && isNativePhoneHomeSupported();
+    const [nativeShown, setNativeShown] = useState(false);
+    const phoneTypeLabel = (type: string) => (
+        type === 'movie'
+            ? t('mediaPlayerPage.homeLibraryMovies')
+            : type === 'show' ? t('mediaPlayerPage.homeLibraryShows') : t('mediaPlayerPage.homeLibraryMusic')
+    );
+    const phoneState = JSON.stringify({
+        loading,
+        servers: servers.map((server) => ({ id: server.id, name: server.name, enabled: server.enabled })),
+        libs: choices.map((library) => {
+            const type = String(library.type || '');
+            const server = manyServers ? serverName(library.serverId) : '';
+            return { title: library.title, type, sub: `${phoneTypeLabel(type)}${server ? ` · ${server}` : ''}`, shown: homeLibraryShown(picks, library.serverId, library.key) };
+        }),
+    });
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        let cancelled = false;
+        // The words come from the Kotlin string source (`ScreenStrings`), not from this page.
+        const extras = { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
+        void loadKotlinFirstRunPage({ data: JSON.parse(phoneState), extras }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json, { touch: true, top: 0 });
+            setNativeShown(true);
+        });
+        return () => { cancelled = true; };
+    }, [phonePage, phoneState, t]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+    const nativeActions = useRef<(key: string) => void>(() => undefined);
+    nativeActions.current = (key: string) => {
+        const [kind, ...rest] = key.split('~');
+        const arg = rest.join('~');
+        if (kind === 'fr-continue') { if (!loading && !savingServers) finish(); }
+        else if (kind === 'fr-all') setAll(shownCount < choices.length);
+        else if (kind === 'fr-server') void toggleServer(arg);
+        else if (kind === 'fr-lib') {
+            const library = choices[Number(arg)];
+            if (library) setPicks(toggleHomeLibraryPick(picks, libraries, library));
+        }
+    };
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        return onNativeHomeEvent('railOpen', (data) => {
+            const k = String(data.key || '');
+            if (k.startsWith('page~')) nativeActions.current(k.slice(5));
+        });
+    }, [phonePage]);
 
     const typeLabel = (type: string) => (
         type === 'movie'
@@ -123,8 +181,49 @@ export const PlexClientFirstRunSetup: React.FC<{ onDone: () => void }> = ({ onDo
             : type === 'show' ? t('mediaPlayerPage.homeLibraryShows') : t('mediaPlayerPage.homeLibraryMusic')
     );
 
+    // TV: the native sign-in view draws the whole screen (intro, server chips, library hearts); the web copy below stays for the web build.
+    const tvNative = isTv && nativeAuthSupported();
+    useNativeAuth(
+        tvNative
+            ? {
+                stage: 'setup',
+                eyebrow: 'Almost there',
+                title: 'Make Home',
+                titleAccent: 'yours.',
+                subtitle: 'Heart the libraries you want on Home. Empty a heart to keep that library’s pinned rows out of sight.',
+                count: !loading && choices.length ? `${shownCount} of ${choices.length} on Home` : '',
+                note: 'You can change all of this later in Settings → Home.',
+                loading,
+                loadingLabel: t('mediaPlayerPage.loading'),
+                serversLabel: t('mediaPlayerPage.plexServers'),
+                libsLabel: t('mediaPlayerPage.homeLibraries'),
+                empty: t('mediaPlayerPage.homeLibrariesEmpty'),
+                buttons: [
+                    { k: 'fr-continue', l: 'Continue to Home  →', p: true },
+                    ...(!loading && choices.length > 1 ? [{ k: 'fr-all', l: shownCount < choices.length ? 'Heart all' : 'Clear all' }] : []),
+                ],
+                servers: servers.map((server) => ({ id: server.id, name: server.name, enabled: server.enabled })),
+                libs: choices.map((library) => {
+                    const type = String(library.type || '');
+                    const server = manyServers ? serverName(library.serverId) : '';
+                    return { title: library.title, type, sub: `${typeLabel(type)}${server ? ` · ${server}` : ''}`, shown: homeLibraryShown(picks, library.serverId, library.key) };
+                }),
+            }
+            : null,
+        (key) => {
+            if (key === 'fr-continue') { if (!loading && !savingServers) finish(); }
+            else if (key === 'fr-all') setAll(shownCount < choices.length);
+            else if (key.startsWith('fr-server~')) void toggleServer(key.slice('fr-server~'.length));
+            else if (key.startsWith('fr-lib~')) {
+                const library = choices[Number(key.slice('fr-lib~'.length))];
+                if (library) setPicks(toggleHomeLibraryPick(picks, libraries, library));
+            }
+        },
+    );
+
+
     return (
-        <div className="smp-auth smp-setup relative min-h-screen overflow-x-hidden overflow-y-auto bg-[#06070b] text-zinc-100" data-tv-auth="1" data-tv-first-run="1">
+        <div className="smp-auth smp-setup relative min-h-screen overflow-x-hidden overflow-y-auto bg-[#06070b] text-zinc-100" data-tv-auth="1" data-tv-first-run="1" style={phonePage && nativeShown ? { visibility: 'hidden' } : undefined}>
             <AuthMediaWall />
             <div className="smp-setup-shell relative z-10">
                 <aside className="smp-setup-intro">
@@ -208,7 +307,9 @@ export const PlexClientFirstRunSetup: React.FC<{ onDone: () => void }> = ({ onDo
                             ) : null}
                             <p className="smp-setup-label">{t('mediaPlayerPage.homeLibraries')}</p>
                             {choices.length ? (
-                                <div className="smp-setup-grid" data-tv-rail="1">
+                                // Not data-tv-rail: that makes the remote treat the grid as one horizontal strip, so Left
+                                // only stepped back through the cards and never reached Continue. A plain grid uses spatial moves.
+                                <div className="smp-setup-grid">
                                     {choices.map((library) => {
                                         const shown = homeLibraryShown(picks, library.serverId, library.key);
                                         const type = String(library.type || '');

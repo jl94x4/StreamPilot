@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
     DiscoverGridSizeSelect,
@@ -11,7 +11,13 @@ import {
 } from './host';
 import { fetchMediaPlayerStudio, setMediaPlayerWatched } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
+import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
+import { loadKotlinStudioScreen, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { useNativeBrowseGrid } from './useNativeBrowseGrid';
+import { usePhoneNativeList } from './usePhoneNativeList';
+import { usePlayerSettings } from './usePlayerSettings';
+import { newSeasonInfo, premiereLineText } from './playerUtils';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 
 type Props = {
@@ -52,6 +58,50 @@ export const MediaPlayerStudio: React.FC<Props> = ({
     // Stable effect key for the alt tags (the array is rebuilt on every route read).
     const altList = (alts || []).join('\n');
 
+    const [settings] = usePlayerSettings();
+
+    // The poster grid is drawn by the native view on Android TV (Native Home on); the page keeps its own copy for actions,
+    // unless smpNativeScreens has 'studio': then Kotlin builds the heading, cards and layout and the page keeps no cards.
+    const kotlinScreen = nativeScreenOn('studio');
+    const [nativeDrawn, setNativeDrawn] = useState(false);
+    const noCopy = kotlinScreen && nativeDrawn;
+    const [menuItem, setMenuItem] = useState<PlayerItem | null>(null);
+    const menuRef = useRef<PlayerItemMenuHandle | null>(null);
+    useEffect(() => {
+        if (!menuItem) return undefined;
+        const id = window.setTimeout(() => menuRef.current?.openAt(), 0);
+        return () => window.clearTimeout(id);
+    }, [menuItem]);
+    useEffect(() => {
+        if (!noCopy) setMenuItem(null);
+    }, [noCopy]);
+    const kotlinCards = useCallback(
+        () => loadKotlinStudioScreen(studioKey, { name, sectionKey, mediaType, alts: altList ? altList.split('\n') : [], eyebrow }),
+        [studioKey, name, sectionKey, mediaType, altList, eyebrow],
+    );
+    useNativeBrowseGrid({
+        kotlinCards: kotlinScreen ? kotlinCards : undefined,
+        onTitleDrawn: setNativeDrawn,
+        onLongPressItem: noCopy ? setMenuItem : undefined,
+        active: tvShell,
+        loading,
+        error: Boolean(error),
+        items,
+        captions: {
+            sub: (item) => (item.year ? String(item.year) : ''),
+            note: (item) => (settings.showNewSeasonBadge && !item.heroCard ? premiereLineText(newSeasonInfo(item), t) || '' : ''),
+        },
+        tickPosition: settings.watchedTickPosition,
+        resetKey: `studio:${studioKey}`,
+        onOpenItem,
+        kotlinHeading: kotlinScreen ? { title, eyebrow } : undefined,
+        statusMessage: error || t('mediaPlayerPage.emptyStudio'),
+        retryLabel: t('common.retry'),
+        onRetry: retry,
+    });
+    // Phone: the native phone grid (beta setting); cards stay on the page for layout.
+    const phoneList = usePhoneNativeList({ tvShell, loading, error: Boolean(error), items, resetKey: `studio:${studioKey}`, onOpenItem, onPlay });
+
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
@@ -87,7 +137,7 @@ export const MediaPlayerStudio: React.FC<Props> = ({
     };
 
     return (
-        <div className="flex flex-col gap-5 pb-8">
+        <div className="flex flex-col gap-5 pb-8" data-tv-browse-root={tvShell ? '1' : undefined} data-tv-browse-layout={phoneList.phoneNative ? '1' : undefined}>
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <button
@@ -98,39 +148,60 @@ export const MediaPlayerStudio: React.FC<Props> = ({
                         <ArrowLeft className="h-4 w-4" />
                         {t('mediaPlayerPage.back')}
                     </button>
-                    <p className={discoveryTheme.personalEyebrow}>{eyebrow}</p>
-                    <h1 className={discoveryTheme.heading}>{title}</h1>
+                    <p className={discoveryTheme.personalEyebrow} style={noCopy ? { visibility: 'hidden' } : undefined}>{eyebrow}</p>
+                    <h1 className={discoveryTheme.heading} style={noCopy ? { visibility: 'hidden' } : undefined}>{title}</h1>
                 </div>
-                <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />
+                {phoneList.phoneShown ? null : <DiscoverGridSizeSelect value={gridSize} onChange={setGridSize} />}
             </div>
 
             {loading ? (
+                <div style={noCopy ? { visibility: 'hidden' } : undefined}>
                 <PosterGridSkeleton
                     className={upgraderPosterGridClass(gridSize)}
                     style={upgraderPosterGridStyle(gridSize)}
                     {...(tvShell ? { count: 24, variant: 'home' as const } : {})}
                 />
+                </div>
             ) : error && tvShell ? (
-                <PlayerTvStatusPanel title={error} onRetry={retry} onBack={onBack} />
+                <div style={noCopy ? { visibility: 'hidden' } : undefined}><PlayerTvStatusPanel title={error} onRetry={retry} onBack={onBack} /></div>
             ) : error ? (
                 <div className={discoveryTheme.emptyState}>
                     <p className={discoveryTheme.emptyTitle}>{error}</p>
                 </div>
             ) : !items.length ? (
-                <div className={discoveryTheme.emptyState}>
+                <div className={discoveryTheme.emptyState} style={noCopy ? { visibility: 'hidden' } : undefined}>
                     <p className={discoveryTheme.emptyTitle}>{t('mediaPlayerPage.emptyStudio')}</p>
                 </div>
             ) : (
-                <div className={upgraderPosterGridClass(gridSize)} style={upgraderPosterGridStyle(gridSize)}>
-                    {items.map((item) => (
+                <div
+                    className={upgraderPosterGridClass(gridSize)}
+                    style={upgraderPosterGridStyle(gridSize)}
+                    data-tv-browse-grid={tvShell || phoneList.phoneNative ? '1' : undefined}
+                    data-tv-row={tvShell ? '1' : undefined}
+                    data-tv-rail={tvShell ? '1' : undefined}
+                    data-tv-poster-grid={tvShell ? '1' : undefined}
+                >
+                    {noCopy ? null : items.map((item, index) => (
                         <PlayerPosterCard
                             key={item.ratingKey}
+                            browseIndex={tvShell ? index : undefined}
                             item={item}
                             onOpenItem={onOpenItem}
                             onPlay={onPlay}
                             onToggleWatched={toggleWatched}
                         />
                     ))}
+                    {noCopy && menuItem ? (
+                        <PlayerItemMenu
+                            key={String(menuItem.ratingKey)}
+                            ref={menuRef}
+                            hideTrigger
+                            item={menuItem}
+                            onOpenItem={onOpenItem}
+                            onPlay={onPlay}
+                        />
+                    ) : null}
+                    {phoneList.menu}
                 </div>
             )}
         </div>

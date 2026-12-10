@@ -1,0 +1,112 @@
+{
+ "route": "/api/media-player/playlists",
+ "at": 1796262116885,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/playlists?playlistType=video&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":1,\"Metadata\":[{\"ratingKey\":\"810165\",\"key\":\"/playlists/810165/items\",\"guid\":\"com.plexapp.agents.none://88b965ce-395b-4c53-976f-7a9c7d067596\",\"type\":\"playlist\",\"title\":\"Bed\",\"summary\":\"\",\"smart\":false,\"playlistType\":\"video\",\"composite\":\"/playlists/810165/composite/1789435435\",\"viewCount\":2,\"lastViewedAt\":1780364116,\"duration\":187055000,\"leafCount\":77,\"addedAt\":1780363780,\"updatedAt\":1789435435}]}}"
+  }
+ ],
+ "result": {
+  "items": [
+   {
+    "ratingKey": "810165",
+    "title": "Bed",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "playlist",
+    "year": null,
+    "summary": "",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Fplaylists%2F810165%2Fcomposite%2F1789435435&X-Plex-Token=TOKEN",
+    "art": null,
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F810165%2Fart%2F1789435435&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": null,
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 187055000,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": 77,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": null,
+    "audienceRating": null,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "tmdbId": null,
+    "originallyAvailableAt": null,
+    "genres": [],
+    "countries": [],
+    "addedAt": 1780363780000,
+    "lastViewedAt": 1780364116000,
+    "viewCount": 2,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "com.plexapp.agents.none://88b965ce-395b-4c53-976f-7a9c7d067596",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": false,
+    "tagline": "",
+    "studio": "",
+    "networkLabels": [],
+    "studioLabels": [],
+    "showTmdbId": null,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [],
+    "writers": [],
+    "directorPeople": [],
+    "writerPeople": [],
+    "cast": [],
+    "mediaInfo": [],
+    "versions": [],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   }
+  ]
+ },
+ "error": null
+}

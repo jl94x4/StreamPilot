@@ -1,0 +1,1 @@
+(async()=>{history.pushState({},'','/media-player/item/680860');window.dispatchEvent(new PopStateEvent('popstate'));await new Promise(r=>setTimeout(r,9000));return JSON.stringify(await window.__smpPhoneTitleShadow('680860'))})()

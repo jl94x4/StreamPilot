@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { DISCOVER_NETWORKS, DISCOVER_STUDIOS } from '../discovery/discoverConstants';
 import { DiscoveryLogo } from './host';
 import { shouldPreserveColorLogo } from '../discovery/discoveryLogoUtils';
@@ -22,7 +22,7 @@ type Props = {
  * Movies → studio, then streaming. Shows → network, then studio, then streaming.
  * Discovery+ keeps coloured D + white wordmark.
  */
-export const PlayerServiceBrandMark: React.FC<Props> = ({ item, className = '' }) => {
+export const useServiceBrandPick = (item: PlayerItem | null | undefined) => {
     const { preferences } = useDiscoveryPreferences();
     const [settings] = usePlayerSettings();
     const [failedKeys, setFailedKeys] = useState<string[]>([]);
@@ -40,7 +40,8 @@ export const PlayerServiceBrandMark: React.FC<Props> = ({ item, className = '' }
     const mediaType = resolved?.type === 'movie' ? 'movie' : 'show';
     const skip = new Set(failedKeys);
 
-    const preferred = (() => {
+    // Only re-resolved when what it reads changes (the catalogue match is not free on a TV stick).
+    const preferred = useMemo(() => {
         if (!enabled || !resolved) return null;
         const usable = (row: { key?: string; logoPath?: string; name?: string } | null | undefined) => {
             if (!row) return null;
@@ -56,7 +57,8 @@ export const PlayerServiceBrandMark: React.FC<Props> = ({ item, className = '' }
         // Ordered tiers (network, then studio, then streaming) win once they exist.
         // Sync covers the same Plex tags before the TMDB request returns.
         return fromTmdb || sync;
-    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [enabled, resolved, logos, mediaType, failedKeys]);
 
     // Hub rows often omit Guids — enrich so TMDB studio/network/streaming can load.
     useEffect(() => {
@@ -112,6 +114,20 @@ export const PlayerServiceBrandMark: React.FC<Props> = ({ item, className = '' }
     const failKey = String(preferred.key || preferred.logoPath || preferred.name || '').trim();
     // Discovery+: coloured icon + white text — must not run through brightness/invert.
     const preserveColor = shouldPreserveColorLogo(String(preferred.logoPath), preferred.name);
+    return {
+        preferred,
+        preserveColor,
+        fail: () => {
+            if (!failKey) return;
+            setFailedKeys((prev) => (prev.includes(failKey) ? prev : [...prev, failKey]));
+        },
+    };
+};
+
+export const PlayerServiceBrandMark: React.FC<Props> = ({ item, className = '' }) => {
+    const pick = useServiceBrandPick(item);
+    if (!pick) return null;
+    const { preferred, preserveColor, fail } = pick;
 
     return (
         <DiscoveryLogo
@@ -121,10 +137,7 @@ export const PlayerServiceBrandMark: React.FC<Props> = ({ item, className = '' }
             loading="eager"
             duotone={false}
             tone={preserveColor ? 'auto' : 'light'}
-            onError={() => {
-                if (!failKey) return;
-                setFailedKeys((prev) => (prev.includes(failKey) ? prev : [...prev, failKey]));
-            }}
+            onError={fail}
             className={`player-service-brand-mark ${preserveColor ? 'player-service-brand-mark--color' : ''} ${className}`.trim()}
         />
     );

@@ -1,0 +1,169 @@
+{
+ "route": "/api/media-player/person/999999999?name=Nobody%20Zzyzx",
+ "at": 1796318634115,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/sections?X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":8,\"allowSync\":false,\"title1\":\"Plex Library\",\"Directory\":[{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"6\",\"type\":\"movie\",\"title\":\"Movies\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":1,\"uuid\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"updatedAt\":1796268112,\"createdAt\":1667523137,\"scannedAt\":1795380565,\"content\":true,\"directory\":true,\"contentChangedAt\":117589435,\"hidden\":0,\"Location\":[{\"id\":39,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kmovies\"},{\"id\":25,\"path\":\"/var/lib/plexmediaserver/Library/secret/Standup\"},{\"id\":24,\"path\":\"/var/lib/plexmediaserver/Library/secret/ChristmasMovies\"},{\"id\":6,\"path\":\"/var/lib/plexmediaserver/Library/secret/Movies\"},{\"id\":54,\"path\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies\"},{\"id\":56,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kkids\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"3\",\"type\":\"movie\",\"title\":\"Movies - Misc\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"uuid\":\"b16f7abd-d27e-4d66-a37d-f17dcaa3fa58\",\"updatedAt\":1796317655,\"createdAt\":1667512622,\"scannedAt\":1795381108,\"content\":true,\"directory\":true,\"contentChangedAt\":117622935,\"hidden\":0,\"Location\":[{\"id\":11,\"path\":\"/var/lib/plexmediaserver/Library/secret/DocumentariesOld\"},{\"id\":3,\"path\":\"/var/lib/plexmediaserver/Library/secret/Documentaries\"},{\"id\":52,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kmisc\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"9\",\"type\":\"show\",\"title\":\"TV Shows\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"updatedAt\":1796307716,\"createdAt\":1667675460,\"scannedAt\":1795380449,\"content\":true,\"directory\":true,\"contentChangedAt\":117613203,\"hidden\":0,\"Location\":[{\"id\":45,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktvshows\"},{\"id\":9,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVShows\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"5\",\"type\":\"show\",\"title\":\"TV Shows - Kids\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"ac260491-d017-4d63-9228-5ada1e4b8413\",\"updatedAt\":1796220580,\"createdAt\":1667518538,\"scannedAt\":1792626106,\"content\":true,\"directory\":true,\"contentChangedAt\":117529210,\"hidden\":0,\"Location\":[{\"id\":5,\"path\":\"/var/lib/plexmediaserver/Library/secret/KidsTVShows\"},{\"id\":59,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kkidstv\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"10\",\"type\":\"show\",\"title\":\"TV Shows - Reality\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"b4f57491-e903-4997-8910-867df2b1cbc0\",\"updatedAt\":1796305785,\"createdAt\":1667947351,\"scannedAt\":1795392985,\"content\":true,\"directory\":true,\"contentChangedAt\":117610999,\"hidden\":0,\"Location\":[{\"id\":44,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktv\"},{\"id\":23,\"path\":\"/var/lib/plexmediaserver/Library/secret/YT/video\"},{\"id\":10,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs\"},{\"id\":58,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/Celebrity Big Brother (2024) (2024)\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"21\",\"type\":\"show\",\"title\":\"TV Shows - Sports\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"876501bd-6907-4fd5-93ef-4a65365f13e9\",\"updatedAt\":1796281130,\"createdAt\":1715935747,\"scannedAt\":1792273218,\"content\":true,\"directory\":true,\"contentChangedAt\":117599311,\"hidden\":0,\"Location\":[{\"id\":38,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktvsports\"},{\"id\":37,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVSports\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"15\",\"type\":\"show\",\"title\":\"TV Shows - zAnime\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"uuid\":\"a312362b-d89e-4412-9317-5e625f5d6924\",\"updatedAt\":1794431938,\"createdAt\":1676738345,\"scannedAt\":1792273259,\"content\":true,\"directory\":true,\"contentChangedAt\":115335483,\"hidden\":0,\"Location\":[{\"id\":57,\"path\":\"/var/lib/plexmediaserver/Library/secret/Anime\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"24\",\"type\":\"artist\",\"title\":\"Music\",\"agent\":\"tv.plex.agents.music\",\"scanner\":\"Plex Music\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":3,\"uuid\":\"5386261c-61f4-409c-a629-436648d6c3b3\",\"updatedAt\":1792263351,\"createdAt\":1721520955,\"scannedAt\":1792263293,\"content\":true,\"directory\":true,\"contentChangedAt\":112836691,\"hidden\":0,\"Location\":[{\"id\":47,\"path\":\"/music\"}]}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/6/all?type=1&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":6,\"librarySectionTitle\":\"Movies\",\"librarySectionUUID\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"Movies\",\"title2\":\"All Movies\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/6/all?type=1&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":6,\"librarySectionTitle\":\"Movies\",\"librarySectionUUID\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"Movies\",\"title2\":\"All Movies\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections?X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":3,\"allowSync\":false,\"title1\":\"Plex Library\",\"Directory\":[{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"2\",\"type\":\"movie\",\"title\":\"🎬 Movies 🍿\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"uuid\":\"4e203dca-f188-4300-bf1a-7c532cfa4dac\",\"updatedAt\":1796282683,\"createdAt\":1678395850,\"scannedAt\":1796282636,\"content\":true,\"directory\":true,\"contentChangedAt\":140527652862282,\"hidden\":0,\"Location\":[{\"id\":2,\"path\":\"/merge/MOVIES\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"3\",\"type\":\"show\",\"title\":\"⛩️ Anime 🌸\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"uuid\":\"743d8dfc-7727-4892-9444-a49106c03a45\",\"updatedAt\":1796314380,\"createdAt\":1678469083,\"scannedAt\":1796282627,\"content\":true,\"directory\":true,\"contentChangedAt\":140527652933250,\"hidden\":0,\"Location\":[{\"id\":3,\"path\":\"/merge/Anime\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"1\",\"type\":\"show\",\"title\":\"📽️ TV Shows 📺\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"uuid\":\"2dbcf2e1-5dec-411e-8c12-8b75a35fe48f\",\"updatedAt\":1796316013,\"createdAt\":1678391919,\"scannedAt\":1796286021,\"content\":true,\"directory\":true,\"contentChangedAt\":140527652933852,\"hidden\":0,\"Location\":[{\"id\":1,\"path\":\"/merge/TV SHOWS\"}]}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/9/all?type=2&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/3/all?type=1&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":3,\"librarySectionTitle\":\"Movies - Misc\",\"librarySectionUUID\":\"b16f7abd-d27e-4d66-a37d-f17dcaa3fa58\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"Movies - Misc\",\"title2\":\"All Movies - Misc\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/5/all?type=2&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":5,\"librarySectionTitle\":\"TV Shows - Kids\",\"librarySectionUUID\":\"ac260491-d017-4d63-9228-5ada1e4b8413\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Kids\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/10/all?type=2&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":10,\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionUUID\":\"b4f57491-e903-4997-8910-867df2b1cbc0\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Reality\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/21/all?type=2&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":21,\"librarySectionTitle\":\"TV Shows - Sports\",\"librarySectionUUID\":\"876501bd-6907-4fd5-93ef-4a65365f13e9\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Sports\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/15/all?type=2&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":15,\"librarySectionTitle\":\"TV Shows - zAnime\",\"librarySectionUUID\":\"a312362b-d89e-4412-9317-5e625f5d6924\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - zAnime\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/9/all?type=2&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":9,\"librarySectionTitle\":\"TV Shows\",\"librarySectionUUID\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/5/all?type=2&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":5,\"librarySectionTitle\":\"TV Shows - Kids\",\"librarySectionUUID\":\"ac260491-d017-4d63-9228-5ada1e4b8413\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Kids\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/3/all?type=1&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":3,\"librarySectionTitle\":\"Movies - Misc\",\"librarySectionUUID\":\"b16f7abd-d27e-4d66-a37d-f17dcaa3fa58\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"Movies - Misc\",\"title2\":\"All Movies - Misc\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/15/all?type=2&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":15,\"librarySectionTitle\":\"TV Shows - zAnime\",\"librarySectionUUID\":\"a312362b-d89e-4412-9317-5e625f5d6924\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - zAnime\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/10/all?type=2&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":10,\"librarySectionTitle\":\"TV Shows - Reality\",\"librarySectionUUID\":\"b4f57491-e903-4997-8910-867df2b1cbc0\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Reality\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/2/all?type=1&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":2,\"librarySectionTitle\":\"🎬 Movies 🍿\",\"librarySectionUUID\":\"4e203dca-f188-4300-bf1a-7c532cfa4dac\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"🎬 Movies 🍿\",\"title2\":\"All 🎬 Movies 🍿\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/21/all?type=2&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":21,\"librarySectionTitle\":\"TV Shows - Sports\",\"librarySectionUUID\":\"876501bd-6907-4fd5-93ef-4a65365f13e9\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"TV Shows - Sports\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/2/all?type=1&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":2,\"librarySectionTitle\":\"🎬 Movies 🍿\",\"librarySectionUUID\":\"4e203dca-f188-4300-bf1a-7c532cfa4dac\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"🎬 Movies 🍿\",\"title2\":\"All 🎬 Movies 🍿\",\"viewGroup\":\"movie\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/3/all?type=2&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":3,\"librarySectionTitle\":\"⛩️ Anime 🌸\",\"librarySectionUUID\":\"743d8dfc-7727-4892-9444-a49106c03a45\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"⛩️ Anime 🌸\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/1/all?type=2&actor=999999999&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":1,\"librarySectionTitle\":\"📽️ TV Shows 📺\",\"librarySectionUUID\":\"2dbcf2e1-5dec-411e-8c12-8b75a35fe48f\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"📽️ TV Shows 📺\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/3/all?type=2&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":3,\"librarySectionTitle\":\"⛩️ Anime 🌸\",\"librarySectionUUID\":\"743d8dfc-7727-4892-9444-a49106c03a45\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"⛩️ Anime 🌸\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-2.test:32400/library/sections/1/all?type=2&actor=Nobody+Zzyzx&X-Plex-Container-Start=0&X-Plex-Container-Size=40&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":0,\"totalSize\":0,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/show-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":1,\"librarySectionTitle\":\"📽️ TV Shows 📺\",\"librarySectionUUID\":\"2dbcf2e1-5dec-411e-8c12-8b75a35fe48f\",\"nocache\":true,\"thumb\":\"/:/resources/show.png\",\"title1\":\"📽️ TV Shows 📺\",\"title2\":\"All Shows\",\"viewGroup\":\"show\",\"viewMode\":65592}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/people/999999999?X-Plex-Token=TOKEN",
+   "status": 404,
+   "body": "<html><head><title>Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+  },
+  {
+   "url": "http://server-2.test:32400/library/people/999999999?X-Plex-Token=TOKEN",
+   "status": 404,
+   "body": "<html><head><title>Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+  },
+  {
+   "url": "https://discover.provider.plex.tv/library/search?query=Nobody+Zzyzx&limit=8&searchTypes=people&includeMetadata=1&X-Plex-Token=TOKEN&X-Plex-Product=StreamPilot&X-Plex-Version=1.0.0&X-Plex-Client-Identifier=3031ebbd-fa71-4c34-b2ff-f96137f3c7a9&X-Plex-Platform=Android&X-Plex-Platform-Version=14&X-Plex-Device=Android+TV&X-Plex-Device-Name=StreamPilot&X-Plex-Provides=player%2Ccontroller&X-Plex-Client-Profile-Extra=add-direct-play-profile%28type%3DvideoProfile%26container%3D*%26protocol%3Dhttp%26videoCodec%3D*%26audioCodec%3D*%26subtitleCodec%3Dsrt%2Cass%2Cssa%2Cpgs%2Cvobsub%2Cdvbsub%2Cmov_text%2Ceia_608%2Cwebvtt%2Ctx3g%2Csubrip%29%2Badd-direct-play-profile%28type%3DsubtitleProfile%26container%3D*%26codec%3Dpgs%2Cvobsub%2Csrt%2Cass%2Cssa%2Cdvbsub%2Cwebvtt%2Cmov_text%2Ctx3g%29%2Badd-transcode-target%28type%3DvideoProfile%26context%3Dstreaming%26protocol%3Dhls%26container%3Dmpegts%26videoCodec%3Dh264%2Chevc%26audioCodec%3Daac%2Cac3%2Ceac3%26subtitleCodec%3Dsrt%2Cass%2Cssa%2Cwebvtt%29",
+   "status": 400,
+   "body": "{\"Error\":{\"error\":\"Bad Request\",\"message\":\"Missing required param searchProviders!\",\"statusCode\":400}}"
+  },
+  {
+   "url": "https://www.wikidata.org/w/api.php?action=wbsearchentities&search=Nobody%20Zzyzx&language=en&uselang=en&type=item&limit=8&format=json&origin=*",
+   "status": 200,
+   "body": "{\"searchinfo\":{\"search\":\"Nobody Zzyzx\"},\"search\":[],\"success\":1}"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=Nobody%20Zzyzx&format=json&origin=*&srlimit=8",
+   "status": 200,
+   "body": "{\"batchcomplete\":\"\",\"query\":{\"searchinfo\":{\"totalhits\":2},\"search\":[{\"ns\":0,\"title\":\"List of films: X\\u2013Z\",\"pageid\":7818649,\"size\":61774,\"wordcount\":5850,\"snippet\":\"(1956) Zygon: When Being You Just Isn&#039;t Enough (2008) Zyzzyx Road (2006) <span class=\\\"searchmatch\\\">Zzyzx</span> (2006) Previous:\\u00a0\\u00a0List of films: U\\u2013W Lists of films Lists of actors List\",\"timestamp\":\"2026-11-24T13:24:18Z\"},{\"ns\":0,\"title\":\"List of recurring The Simpsons characters\",\"pageid\":292279,\"size\":272536,\"wordcount\":37722,\"snippet\":\"that he may be of Polish descent, or may also be inspired by the town of <span class=\\\"searchmatch\\\">Zzyzx</span>. In &quot;Bart Gets a &#039;Z&#039;&quot;, he can be seen sitting in the back row of Bart&#039;s\",\"timestamp\":\"2026-12-02T02:39:43Z\"}]}}"
+  }
+ ],
+ "result": {
+  "person": {
+   "id": "999999999",
+   "name": "Nobody Zzyzx",
+   "thumb": null
+  },
+  "items": [],
+  "profile": null
+ },
+ "error": null
+}

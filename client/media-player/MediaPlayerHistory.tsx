@@ -13,6 +13,7 @@ import {
 import { fetchMediaPlayerHistory, setMediaPlayerWatched } from './api';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { useNativeFailPanel } from './useNativeFailPanel';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 
 type Props = {
@@ -25,7 +26,7 @@ type Props = {
     playlistsEnabled?: boolean;
 };
 
-type HistoryGroup = { label: string; items: PlayerItem[] };
+export type HistoryGroup = { label: string; items: PlayerItem[] };
 
 const DAY_MS = 86_400_000;
 
@@ -39,7 +40,7 @@ const isTvShell = () => {
 };
 
 /** Today / Yesterday / This week / Earlier this month, then one group per month. */
-const groupHistory = (
+export const groupHistory = (
     items: PlayerItem[],
     t: (key: string) => string,
     locale: string,
@@ -117,6 +118,17 @@ export const MediaPlayerHistory: React.FC<Props> = ({
             )));
         }
     };
+
+    const failPanel = useNativeFailPanel({
+        active: !loading,
+        message: error || null,
+        title: t('mediaPlayerPage.loadError'),
+        retry: t('common.retry'),
+        close: t('common.back'),
+        onRetry: () => setAttempt((n) => n + 1),
+        onBack,
+    });
+    void failPanel;
 
     const heading = <h1 className={discoveryTheme.heading}>{t('mediaPlayerPage.navHistory')}</h1>;
 

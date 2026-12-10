@@ -6,7 +6,15 @@ import { plexImageUrl } from './playerUtils';
 import { isLivePosterArtUrl } from '../../lib/media-player/liveTv.js';
 import { isLanHttpImage, loadLanImage } from './lanImage';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
+import { useNativeFailPanel } from './useNativeFailPanel';
+import { isPhoneUi } from '../plex-client/config';
+import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
+import { isNativeHomeSupported, nativeLiveTvArt, nativeLiveTvFocus, nativeLiveTvHide, nativeLiveTvSet, nativePageHide, nativePageSet, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { useNativeDialog } from '../plex-client/useNativeDialog';
+import { loadKotlinLiveTvPage } from '../plex-client/nativePlexClient';
+import { usePlayerSettings } from './usePlayerSettings';
 import type { PlayerItem, PlayerPlayOptions } from './types';
+import { PLAYER_SCROLL_ID } from './paths';
 
 type GuideRow = {
     channel: {
@@ -142,6 +150,11 @@ const hasWideLiveArt = (item: PlayerItem | null) => {
 
 /** Title → wide backdrop (null: none found). Shared across visits to Live TV. */
 const heroBackdrops = new Map<string, string | null>();
+const backdropKey = (airing: PlayerItem) => {
+    const isShow = Boolean(airing.showTitle || airing.episodeTitle);
+    const title = String((isShow ? airing.showTitle : '') || airing.title || '').trim();
+    return `${isShow ? 'tv' : 'movie'}:${title.toLowerCase()}`;
+};
 /** Wait for focus to settle before looking a title up, so flicking through the guide stays light. */
 const HERO_BACKDROP_DELAY_MS = 400;
 /** The text follows every press; the big art waits this long, so flicking never decodes a backdrop per step. */
@@ -318,6 +331,41 @@ const LivePoster: React.FC<{
     );
 };
 
+/** The airing sheet on TV: the same card as the web one, drawn by the native dialog. */
+const LiveSheetNative: React.FC<{
+    sheet: PlayerItem;
+    onAir: boolean;
+    progress: number;
+    onWatch: () => void;
+    onClose: () => void;
+}> = ({ sheet, onAir: live, progress, onWatch, onClose }) => {
+    const { t } = useDiscoverI18n();
+    const abs = (url: string) => (/^https?:\/\//.test(url) ? url : '');
+    const channel = [sheet.liveChannelNumber, channelName(sheet.liveChannelTitle, sheet.liveChannelNumber)].filter(Boolean).join(' · ');
+    const heading = sheet.showTitle && sheet.episodeTitle ? sheet.showTitle : (sheet.episodeTitle || sheet.title);
+    const when = sheet.liveStartsAt
+        ? `${clock(Number(sheet.liveStartsAt))}${sheet.liveEndsAt ? ` – ${clock(Number(sheet.liveEndsAt))}` : ''}`
+        : '';
+    useNativeDialog({
+        eyebrow: `${channel}${live ? ` · ${t('mediaPlayerPage.liveTvOnAir')}` : ''}`,
+        art: abs(plexImageUrl(sheet.art || '', 960, 540, { quality: 80 }) || sheet.art || ''),
+        title: heading,
+        subtitle: [sheet.showTitle && sheet.episodeTitle ? sheet.episodeTitle : '', when].filter(Boolean).join(' · '),
+        summary: sheet.summary || '',
+        ...(live ? { progress: { pct: progress, l: '', r: '' } } : {}),
+        row: true,
+        focus: 'watch',
+        buttons: [
+            { k: 'watch', l: t('mediaPlayerPage.liveTvWatch'), p: true },
+            { k: 'back', l: t('common.close') },
+        ],
+    }, (key) => {
+        if (key === 'watch') onWatch();
+        else onClose();
+    });
+    return null;
+};
+
 /**
  * Live TV from the Plex server's DVR: a Guide grid (channels down the side, time across,
  * a now line) and an On Now row. Styled like the rest of the TV app.
@@ -429,6 +477,44 @@ export const PlayerLiveTv: React.FC<{
 
     const nowPct = startsAt && endsAt && nowSec >= startsAt && nowSec < endsAt ? pct(nowSec, startsAt, endsAt) : null;
 
+    // On phones the guide scrolls sideways: start with "now" just right of the channel column.
+    const guideRef = useRef<HTMLDivElement>(null);
+    const scrolledToNow = useRef(false);
+    useEffect(() => {
+        const el = guideRef.current;
+        if (!el || scrolledToNow.current || !rows.length || tab !== 'guide') return;
+        const line = el.querySelector<HTMLElement>('.smp-live-nowline');
+        const corner = el.querySelector<HTMLElement>('.smp-live-ruler-corner');
+        if (!line || !corner || el.scrollWidth <= el.clientWidth + 4) return;
+        scrolledToNow.current = true;
+        el.scrollLeft = Math.max(0, line.offsetLeft - corner.offsetWidth - 16);
+    }, [rows.length, tab, nowPct]);
+
+    // TV guide: the page stays put (details panel and time ruler pinned) and only the channel rows scroll,
+    // keeping the selected row about the middle of the rows that show. Moving down used to scroll the whole
+    // page, so the details panel ran off the top.
+    const rowsRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const rowsEl = rowsRef.current;
+        if (!rowsEl || !isTvShell || tab !== 'guide') return;
+        const centre = (target: HTMLElement | null) => {
+            const row = target?.closest<HTMLElement>('.smp-live-row');
+            if (!row || row.parentElement !== rowsEl) return;
+            const next = row.offsetTop - (rowsEl.clientHeight - row.offsetHeight) / 2;
+            rowsEl.scrollTop = Math.max(0, Math.min(rowsEl.scrollHeight - rowsEl.clientHeight, next));
+            const page = document.getElementById(PLAYER_SCROLL_ID);
+            if (page && page.scrollTop !== 0) page.scrollTop = 0;
+        };
+        const onFocusIn = (event: FocusEvent) => {
+            const target = event.target as HTMLElement | null;
+            centre(target);
+            // The remote's own scrolling runs after focus: settle once more on the next frame.
+            window.requestAnimationFrame(() => centre(target));
+        };
+        rowsEl.addEventListener('focusin', onFocusIn);
+        return () => rowsEl.removeEventListener('focusin', onFocusIn);
+    }, [isTvShell, tab, rows.length]);
+
     const openAiring = (airing: PlayerItem, row?: GuideRow) => setSheet({
         ...airing,
         liveChannelId: airing.liveChannelId || row?.channel.id,
@@ -474,13 +560,239 @@ export const PlayerLiveTv: React.FC<{
     const guideRows = rows.slice(0, 120);
     const cellsByRow = guideRows.map((row) => (row.airings.length ? row.airings : [placeholder(row)]));
 
+    // Phone (beta setting "Native phone screens"): the guide and On Now are drawn by the shared native page container; the web copy
+    // below stays for layout and for the airing sheet (the native page steps aside while the sheet is open).
+    const [settings] = usePlayerSettings();
+    const phonePage = !isTvShell && isPhoneUi() && settings.nativePhoneUi && isNativePhoneHomeSupported();
+    const [nativeShown, setNativeShown] = useState(false);
+    const airings = useMemo(() => {
+        const list: PlayerItem[] = [];
+        const add = (airing: PlayerItem) => { list.push(airing); return list.length - 1; };
+        const range = (airing: PlayerItem) => `${clock(Number(airing.liveStartsAt || startsAt))}${airing.liveEndsAt ? ` – ${clock(Number(airing.liveEndsAt))}` : ''}`;
+        const poster = (airing: PlayerItem, upNext: boolean) => {
+            const from = Number(airing.liveStartsAt || 0);
+            const to = Number(airing.liveEndsAt || 0);
+            const live = !upNext && onAir(airing, nowSec);
+            return {
+                k: add(airing),
+                title: channelName(airing.liveChannelTitle, airing.liveChannelNumber) || airingTitle(airing),
+                sub: live && to ? t('mediaPlayerPage.liveTvMinLeft', { n: Math.max(1, Math.round((to - nowSec) / 60)) }) : (from ? t('mediaPlayerPage.liveTvStartsAt', { time: clock(from) }) : ''),
+                img: plexImageUrl(airing.thumb || '', 240, 360) || airing.thumb || '',
+                ...(live && to ? { progress: pct(nowSec, from, to) / 100 } : {}),
+            };
+        };
+        return {
+            list,
+            data: {
+                rows: guideRows.map((row, index) => ({
+                    num: row.channel.number,
+                    name: channelName(row.channel.title, row.channel.number) || row.channel.callSign,
+                    logo: row.channel.thumb ? (plexImageUrl(row.channel.thumb, 120, 120) || row.channel.thumb) : '',
+                    cells: cellsByRow[index].filter((airing) => Number(airing.liveEndsAt || 0) > nowSec).slice(0, 10).map((airing) => ({
+                        k: add(withChannel(airing, row)),
+                        title: airingTitle(airing),
+                        time: onAir(airing, nowSec) ? `${t('mediaPlayerPage.liveTvLive')} · ${range(airing)}` : range(airing),
+                        live: onAir(airing, nowSec),
+                    })),
+                })),
+                now: nowRow.map((airing) => poster(airing, false)),
+                next: nextRow.map((airing) => poster(airing, true)),
+            },
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [guideRows, cellsByRow, nowRow, nextRow, minute, startsAt, t]);
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        if (sheet) {
+            void nativePageHide();
+            setNativeShown(false);
+            return undefined;
+        }
+        let cancelled = false;
+        // The words come from the Kotlin string source (`ScreenStrings`), not from this page.
+        const extras = {
+            phone: true, vw: window.innerWidth / 2, tab, server: serverName,
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+            ...(loading && !rows.length ? { state: 'loading' } : error && !rows.length ? { state: 'error', message: error } : {}),
+        };
+        void loadKotlinLiveTvPage({ data: airings.data, extras }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json, { touch: true, top: phoneHomeTop() });
+            setNativeShown(true);
+        });
+        return () => { cancelled = true; };
+    }, [phonePage, sheet, airings, tab, loading, error, rows.length, serverName, t]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+    const nativeActions = useRef<(key: string) => void>(() => undefined);
+    nativeActions.current = (key: string) => {
+        if (key === 'lt-back') { onBack(); return; }
+        const [kind, arg] = key.split('~');
+        if (kind === 'tab') { setTab(arg === 'onnow' ? 'onnow' : 'guide'); return; }
+        const airing = kind === 'air' ? airings.list[Number(arg)] : null;
+        if (!airing) return;
+        // An airing on now opens the sheet like the web page; Up next ones do too (the sheet's Watch tunes the channel).
+        openAiring(airing);
+    };
+    useEffect(() => {
+        if (!phonePage) return undefined;
+        return onNativeHomeEvent('railOpen', (data) => {
+            const k = String(data.key || '');
+            if (k.startsWith('page~')) nativeActions.current(k.slice(5));
+        });
+    }, [phonePage]);
+
+    // TV (native shell): the whole screen is NativeLiveTvView. This page keeps the data, the airing sheet and the actions.
+    const tvNative = isTvShell && isNativeHomeSupported();
+    const tvFailed = Boolean(error) && !rows.length && !loading;
+    const tvNativeShown = tvNative && !tvFailed;
+    const tvAirs = useMemo(() => {
+        if (!tvNativeShown) return null;
+        const list: PlayerItem[] = [];
+        const json: Record<string, unknown>[] = [];
+        const at = minute * 60;
+        const add = (airing: PlayerItem) => {
+            const starring = (airing.cast || []).slice(0, 3).map((row) => row.name).filter(Boolean);
+            const from = Number(airing.liveStartsAt || 0);
+            const to = Number(airing.liveEndsAt || 0);
+            const isShow = Boolean(airing.showTitle || airing.episodeTitle);
+            const wide = hasWideLiveArt(airing)
+                ? (plexImageUrl(airing.art || '', 1280, 720) || airing.art || '')
+                : (heroBackdrops.get(backdropKey(airing)) || '');
+            list.push(airing);
+            json.push({
+                t: airingTitle(airing),
+                ep: isShow ? [airing.parentIndex && airing.index ? `S${airing.parentIndex} · E${airing.index}` : '', airing.episodeTitle].filter(Boolean).join(' · ') : '',
+                ch: [airing.liveChannelNumber, channelName(airing.liveChannelTitle, airing.liveChannelNumber)].filter(Boolean).join(' · '),
+                sum: airing.summary || '',
+                cast: starring.join(', '),
+                art: wide,
+                poster: plexImageUrl(airing.thumb || '', 320, 480) || airing.thumb || '',
+                sub: channelName(airing.liveChannelTitle, airing.liveChannelNumber) || airingTitle(airing),
+                name: airing.liveChannelNumber || '',
+                pills: [
+                    ratingLabel(airing.contentRating),
+                    from ? `${clock(from)}${to ? ` – ${clock(to)}` : ''}` : '',
+                    lengthLabel(to - from),
+                    ...(airing.genres || []).slice(0, 2),
+                    resolutionLabel(airing.liveResolution),
+                ].filter(Boolean),
+                isNew: Boolean(airing.liveIsNew),
+                from,
+                to,
+                needArt: !wide,
+            });
+            return list.length - 1;
+        };
+        const now = nowRow.map(add);
+        const next = nextRow.map(add);
+        const guide = guideRows.map((row, index) => ({
+            num: row.channel.number,
+            name: channelName(row.channel.title, row.channel.number) || row.channel.callSign,
+            logo: row.channel.thumb ? (plexImageUrl(row.channel.thumb, 120, 120) || row.channel.thumb) : '',
+            cells: cellsByRow[index].slice(0, 14).map((airing) => {
+                const full = withChannel(airing, row);
+                const from = Number(airing.liveStartsAt || startsAt);
+                const to = Number(airing.liveEndsAt || endsAt);
+                return { a: add(full), from, to, time: `${clock(from)}${airing.liveEndsAt ? ` – ${clock(to)}` : ''}` };
+            }),
+        }));
+        const strings = {
+            title: t('mediaPlayerPage.liveTv'), guide: t('mediaPlayerPage.liveTvGuide'), onNow: t('mediaPlayerPage.liveTvOnNow'),
+            live: t('mediaPlayerPage.liveTvLive'), now: t('mediaPlayerPage.liveTvNow'), onAir: t('mediaPlayerPage.liveTvOnAir'),
+            upNext: t('mediaPlayerPage.liveTvUpNext'), minLeft: t('mediaPlayerPage.liveTvMinLeft', { n: '{n}' }),
+            startsAt: t('mediaPlayerPage.liveTvStartsAt', { time: '{time}' }), starring: t('mediaPlayerPage.liveTvStarring'),
+            isNew: t('mediaPlayerPage.liveTvNew'),
+            empty: tab === 'onnow' ? t('mediaPlayerPage.liveTvOnNowEmpty') : t('mediaPlayerPage.liveTvEmpty'),
+        };
+        return {
+            list,
+            data: {
+                tab, server: serverName, loading: loading && !rows.length, strings,
+                accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+                start: startsAt, end: endsAt, at,
+                hero: now.length ? now[0] : (next.length ? next[0] : -1),
+                airs: json, rows: guide, now, next,
+            },
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tvNativeShown, rows, nowRow, nextRow, minute, startsAt, endsAt, tab, serverName, loading, t]);
+    const tvJson = useMemo(() => (tvAirs ? JSON.stringify(tvAirs.data) : ''), [tvAirs]);
+    useEffect(() => {
+        if (tvJson) nativeLiveTvSet(tvJson);
+    }, [tvJson]);
+    useEffect(() => {
+        if (tvNative && !tvNativeShown) nativeLiveTvHide();
+    }, [tvNative, tvNativeShown]);
+    useEffect(() => () => { if (tvNative) nativeLiveTvHide(); }, [tvNative]);
+    const [tvFocus, setTvFocus] = useState(-1);
+    useEffect(() => {
+        const focusIdx = tvFocus >= 0 ? tvFocus : Number((tvAirs?.data as { hero?: number } | undefined)?.hero ?? -1);
+        const airing = tvAirs && focusIdx >= 0 ? tvAirs.list[focusIdx] : null;
+        if (!airing || hasWideLiveArt(airing)) return undefined;
+        const lookupTitle = String((airing.showTitle || airing.title || '')).trim();
+        if (!lookupTitle) return undefined;
+        const key = backdropKey(airing);
+        if (heroBackdrops.has(key)) {
+            const cached = heroBackdrops.get(key);
+            if (cached) nativeLiveTvArt(focusIdx, cached);
+            return undefined;
+        }
+        let cancelled = false;
+        const timer = window.setTimeout(() => {
+            void fetchLiveTvBackdrop(lookupTitle, Boolean(airing.showTitle || airing.episodeTitle), airing.year)
+                .then((res) => res?.url || null)
+                .catch(() => null)
+                .then((url) => {
+                    heroBackdrops.set(key, url);
+                    if (!cancelled && url) nativeLiveTvArt(focusIdx, url);
+                });
+        }, HERO_BACKDROP_DELAY_MS);
+        return () => { cancelled = true; window.clearTimeout(timer); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tvFocus, tvAirs]);
+    // The web copy is hidden: when the remote lands on it (the sidebar's Right, a Back from the sheet) it goes to the native screen.
+    useEffect(() => {
+        if (!tvNativeShown || sheet) return undefined;
+        const onFocusIn = (event: FocusEvent) => {
+            if ((event.target as HTMLElement | null)?.closest?.('[data-tv-live]')) nativeLiveTvFocus();
+        };
+        document.addEventListener('focusin', onFocusIn);
+        const id = window.setTimeout(nativeLiveTvFocus, 250);
+        return () => { document.removeEventListener('focusin', onFocusIn); window.clearTimeout(id); };
+    }, [tvNativeShown, sheet]);
+    const tvActions = useRef<(key: string) => void>(() => undefined);
+    tvActions.current = (key: string) => {
+        const [kind, arg] = key.split(':');
+        if (kind === 'lt-tab') { setTab(arg === 'onnow' ? 'onnow' : 'guide'); return; }
+        const airing = tvAirs?.list[Number(arg)];
+        if (!airing) return;
+        if (kind === 'lt-focus') setTvFocus(Number(arg));
+        else if (kind === 'lt-open') openAiring(airing);
+        else if (kind === 'lt-watch') watch(airing);
+    };
+    useEffect(() => {
+        if (!tvNative) return undefined;
+        return onNativeHomeEvent('liveTvKey', (data) => tvActions.current(String(data.key || '')));
+    }, [tvNative]);
+
+    const failPanel = useNativeFailPanel({
+        active: !loading && !rows.length,
+        message: error || null,
+        title: t('mediaPlayerPage.loadError'),
+        retry: t('common.retry'),
+        close: t('common.back'),
+        onRetry: () => { void load(); },
+        onBack,
+    });
+    void failPanel;
+
     const sheetOnAir = sheet ? onAir(sheet, nowSec) : false;
     const sheetProgress = sheet && sheetOnAir
         ? pct(nowSec, Number(sheet.liveStartsAt), Number(sheet.liveEndsAt))
         : 0;
 
     return (
-        <div className="smp-live" data-tv-live="1">
+        <div className={`smp-live${isTvShell && tab === 'guide' ? ' is-guide-tv' : ''}`} data-tv-live="1" style={(nativeShown && !sheet) || tvNativeShown ? { visibility: 'hidden' } : undefined}>
             <div data-tv-page-top="1" className="h-0 w-full" aria-hidden />
             <header className="smp-live-head">
                 <div className="min-w-0">
@@ -582,7 +894,11 @@ export const PlayerLiveTv: React.FC<{
                     <div className="smp-live-empty"><p>{t('mediaPlayerPage.liveTvOnNowEmpty')}</p></div>
                 ) : null)
             ) : (loading || rows.length) ? (
-                <div className="smp-live-guide">
+                <div
+                    ref={guideRef}
+                    className="smp-live-guide"
+                    style={{ ['--live-hours' as string]: String(Math.max(1, (endsAt - startsAt) / 3600 || 4)) } as React.CSSProperties}
+                >
                     <div className="smp-live-ruler" aria-hidden>
                         <div className="smp-live-ruler-corner">{nowPct != null ? t('mediaPlayerPage.liveTvNow') : ''}</div>
                         <div className="smp-live-ruler-track">
@@ -591,7 +907,7 @@ export const PlayerLiveTv: React.FC<{
                             ))}
                         </div>
                     </div>
-                    <div className="smp-live-rows">
+                    <div className="smp-live-rows" ref={rowsRef}>
                         {nowPct != null ? (
                             <div className="smp-live-nowline" style={{ ['--now' as string]: `${nowPct}` } as React.CSSProperties} aria-hidden />
                         ) : null}
@@ -667,8 +983,17 @@ export const PlayerLiveTv: React.FC<{
                 </div>
             ) : null}
 
+            {sheet && tvNative ? (
+                <LiveSheetNative
+                    sheet={sheet}
+                    onAir={sheetOnAir}
+                    progress={sheetProgress}
+                    onWatch={() => watch(sheet)}
+                    onClose={() => setSheet(null)}
+                />
+            ) : null}
             {sheet ? (
-                <div className={`smp-resume${isTvShell ? ' is-tv' : ''}`} role="dialog" aria-modal="true" aria-labelledby="live-sheet-title" data-tv-overlay="1">
+                <div className={`smp-resume${isTvShell ? ' is-tv' : ''}${tvNative ? ' invisible' : ''}`} role="dialog" aria-modal="true" aria-labelledby="live-sheet-title" data-tv-overlay="1" data-tv-resume-dialog="1">
                     <div className="smp-resume-scrim" aria-hidden onClick={() => setSheet(null)} />
                     <div className="smp-resume-card player-resume-dialog-enter">
                         <LiveImg src={sheet.art} className="smp-resume-art" />

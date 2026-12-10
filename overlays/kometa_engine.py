@@ -18,6 +18,7 @@ from typing import Any, Callable
 
 from PIL import Image
 
+import label_ledger as _ledger
 from kometa_detect import KometaDetector, Winner
 from kometa_render import compose_poster, has_overlay_marker, save_with_marker
 
@@ -1401,10 +1402,20 @@ def _load_stamp_original(
     ignore_backup = _should_ignore_overlay_backup(item, extra)
     title = getattr(item, "title", key)
 
+    poster = None
     if backup.exists() and not ignore_backup:
-        return Image.open(backup).convert("RGBA"), backup
+        # Labels can be stale or edited by hand. If the poster is no longer the one Overlays uploaded
+        # and does not carry our marker, someone replaced it (e.g. Poster Sets): the backup is obsolete.
+        if _ledger.poster_changed_since_stamp(item):
+            poster = _download_original(plex, item)
+            if poster is not None and not has_overlay_marker(poster):
+                ignore_backup = True
+                _progress(progress, f"Poster was replaced since Overlays stamped it: {title}")
+        if not ignore_backup:
+            return Image.open(backup).convert("RGBA"), backup
 
-    poster = _download_original(plex, item)
+    if poster is None:
+        poster = _download_original(plex, item)
     if poster is None:
         thumb = str(getattr(item, "thumb", None) or "").strip() or "(empty)"
         raise RuntimeError(f"failed to download poster (thumb={thumb})")
@@ -1471,6 +1482,7 @@ def _overlay_label_explained_locally(paths: dict | None, rating_key: str) -> boo
 
 def _add_overlay_label(item) -> None:
     try:
+        _ledger.record_labels(_ledger.item_key(item), ["Overlay"])
         item.addLabel("Overlay")
     except Exception:
         pass
@@ -1638,6 +1650,7 @@ def _sync_plex_labels(item, wanted: list[str], previous: list[str] | None = None
         if name.casefold() in present_keys:
             continue
         try:
+            _ledger.record_labels(_ledger.item_key(item), [name])
             item.addLabel(name)
         except Exception:
             pass

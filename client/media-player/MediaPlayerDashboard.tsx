@@ -11,11 +11,13 @@ import { MediaPlayerHome } from './MediaPlayerHome';
 import { MediaPlayerWatchlist } from './MediaPlayerWatchlist';
 import { MediaPlayerDownloads } from './MediaPlayerDownloads';
 import { MediaPlayerPlaylists } from './MediaPlayerPlaylists';
-import { MediaPlayerHistory } from './MediaPlayerHistory';
+import { MediaPlayerInsights } from './MediaPlayerInsights';
 import { getMediaDownloadLocalUrl, isMediaDownloadsSupported } from '../plex-client/mediaDownloads';
 import { isPhoneUi } from '../plex-client/config';
+import { isNativePlayerAvailable } from '../plex-client/nativePlayer';
+import { launchLiveNatively, launchTitleNatively, nativeLaunchEnabled, nativeNavOpenFrom, nativeOwpEnabled } from '../plex-client/nativePlexClient';
 import { MediaPlayerCollection } from './MediaPlayerCollection';
-import { MediaPlayerHub, seedHubItems } from './MediaPlayerHub';
+import { MediaPlayerHub, markHeroGrid, seedHubItems } from './MediaPlayerHub';
 import { MediaPlayerPlaylist } from './MediaPlayerPlaylist';
 import { MediaPlayerStudio } from './MediaPlayerStudio';
 import { lazyScreen, preloadScreensWhenIdle } from './lazyScreen';
@@ -27,20 +29,71 @@ import {
     getWatchTogetherClient,
     type WtRoomState,
 } from './watchTogetherClient';
-import { captureTvFocusSnapshot, hasRememberedTvFocus, rememberTvFocusKey, restoreTvFocusWhenReady } from '../plex-client/useTvRemote';
+import { captureTvFocusSnapshot, forgetTvFocusFor, hasRememberedTvFocus, rememberTvFocusKey, restoreTvFocusWhenReady } from '../plex-client/useTvRemote';
 import { isAndroidTvUi } from '../plex-client/config';
-import { PLAYER_APP_BASE, PLAYER_NAVIGATE_EVENT, PLAYER_SCROLL_ID, PLAYER_TV_NAV_EVENT } from './paths';
+import { isNativeHomeSupported, nativeDialogHide, nativeDialogSet, nativeHomeExitApp, nativeHomeReleaseFocus, nativePlaybackCover, onNativeHomeEvent } from '../plex-client/nativeHome';
+
+/**
+ * Keep the remote on a TV dialog (Resume, Still watching) while it is open. The page focusing its button is not
+ * enough: a native rail / bar behind it can hold Android focus (it got there first, or claims it a beat later),
+ * and then the keys moved things behind the dialog while the button could not be pressed. So the native layers
+ * give the remote back to the page, the primary button takes focus, and both are re-checked until it closes.
+ */
+const holdTvDialogFocus = (dialogSel: string, primarySel: string): (() => void) => {
+    let stopped = false;
+    let lastRelease = 0;
+    const settle = () => {
+        if (stopped) return;
+        const dialog = document.querySelector<HTMLElement>(dialogSel);
+        if (!dialog) return;
+        const active = document.activeElement as HTMLElement | null;
+        const inside = Boolean(active && dialog.contains(active));
+        // document.hasFocus() is false while a native view (not the WebView) has the remote.
+        if (!document.hasFocus() && Date.now() - lastRelease > 400) {
+            lastRelease = Date.now();
+            void nativeHomeReleaseFocus().then(() => {
+                if (stopped) return;
+                const btn = document.querySelector<HTMLElement>(primarySel);
+                const now = document.activeElement as HTMLElement | null;
+                if (btn && !(now && dialog.contains(now))) btn.focus({ preventScroll: true });
+            });
+        }
+        if (!inside) document.querySelector<HTMLElement>(primarySel)?.focus({ preventScroll: true });
+    };
+    const first = window.setTimeout(settle, 40);
+    const tick = window.setInterval(settle, 250);
+    const onFocusIn = (event: FocusEvent) => {
+        const dialog = document.querySelector<HTMLElement>(dialogSel);
+        const target = event.target as HTMLElement | null;
+        if (dialog && target && !dialog.contains(target)) window.setTimeout(settle, 0);
+    };
+    document.addEventListener('focusin', onFocusIn, true);
+    return () => {
+        stopped = true;
+        window.clearTimeout(first);
+        window.clearInterval(tick);
+        document.removeEventListener('focusin', onFocusIn, true);
+    };
+};
+import { PLAYER_APP_BASE, PLAYER_HOME_LIVE_EVENT, PLAYER_NAVIGATE_EVENT, PLAYER_SCROLL_ID, PLAYER_TV_NAV_EVENT } from './paths';
+import { PlayerOfflineBanner } from './PlayerOfflineBanner';
 import { usePlayerSettings } from './usePlayerSettings';
 import { PlayerResumeDialog } from './PlayerResumeDialog';
+import { PlayerVersionDialog } from './PlayerVersionDialog';
 import { PlayerStillWatchingDialog } from './PlayerStillWatchingDialog';
+import { PLAYER_EXIT_PROMPT_EVENT, PlayerExitDialog } from './PlayerExitDialog';
+import { LibraryOptionsSheet } from './LibraryOptionsSheet';
 import {
+    formatEpisodeCode,
     isMusicPlayerItem,
     isPlayerTrailer,
+    playerCardImageUrl,
     MUSIC_NOW_PLAYING_EVENT,
     playSessionIdFromSrc,
     resolveStartPlaybackQualityId,
     shouldOfferResume,
     filterQueueUnwatched,
+    isWeakTvDevice,
     shufflePlayerItems,
     sliceQueueToNextUnwatched,
     sliceQueueUnwatchedFromHere,
@@ -52,10 +105,12 @@ import {
     PLAYER_LIBRARIES_EVENT,
     PLAYER_SERVERS_EVENT,
     readAvChoice,
-    readMediaIndexChoice,
+    readVersionChoice,
+    readLibraryTab,
     rememberLastLibraryPath,
+    rememberLibraryTab,
     resolveAvChoiceForTracks,
-    writeMediaIndexChoice,
+    writeVersionChoice,
     readPlayerItemCache,
     readPlayerLibrariesCache,
     readPlayerNavExpanded,
@@ -150,6 +205,7 @@ type PendingResume = {
     mediaIndex?: number;
     audioStreamId?: string | null;
     subtitleStreamId?: string | null;
+    nativeQueue?: string[];
 };
 
 const decodePathPart = (part: string) => {
@@ -327,7 +383,10 @@ export const MediaPlayerDashboard: React.FC = () => {
     const pendingLiveTuneRef = useRef<PlayerItem | null>(null);
     const startPlaybackRef = useRef<(item: PlayerItem, opts?: PlayerPlayOptions) => Promise<void>>(async () => undefined);
     const [pendingResume, setPendingResume] = useState<PendingResume | null>(null);
+    const [pendingVersion, setPendingVersion] = useState<{ item: PlayerItem; opts: PlayerPlayOptions; current: number | null } | null>(null);
     const [pendingStillWatching, setPendingStillWatching] = useState<{ item: PlayerItem; opts: PlayerPlayOptions } | null>(null);
+    /** Back on Home with the sidebar open: "Exit StreamPilot?" (TV). */
+    const [exitPrompt, setExitPrompt] = useState(false);
     const autoplayStreakRef = useRef(0);
     const [navExpanded, setNavExpanded] = useState(() => {
         try {
@@ -403,12 +462,28 @@ export const MediaPlayerDashboard: React.FC = () => {
 
     useEffect(() => {
         try {
-            if (tvShell && settings.liteBillboard) document.documentElement.dataset.liteBillboard = '1';
+            if (tvShell && (settings.liteBillboard || isWeakTvDevice())) document.documentElement.dataset.liteBillboard = '1';
             else delete document.documentElement.dataset.liteBillboard;
+            // Only the person's own choice shrinks the art to 720p / q75. Fire TVs get the
+            // instant, fade-free Home but keep a sharper backdrop.
+            if (tvShell && settings.liteBillboard) document.documentElement.dataset.liteBillboardArt = '1';
+            else delete document.documentElement.dataset.liteBillboardArt;
         } catch {
             /* ignore */
         }
     }, [settings.liteBillboard, tvShell]);
+
+    // Fire TV sticks and low-memory TVs cannot hold the row slide / fades at a steady frame
+    // rate (the rows jumped and stuttered): there Home changes row instantly instead.
+    useEffect(() => {
+        try {
+            const weak = tvShell && isWeakTvDevice();
+            if (weak) document.documentElement.dataset.simpleMotion = '1';
+            else delete document.documentElement.dataset.simpleMotion;
+        } catch {
+            /* ignore */
+        }
+    }, [tvShell]);
 
     const syncFromLocation = useCallback(() => {
         setView(readPlayerView());
@@ -479,6 +554,7 @@ export const MediaPlayerDashboard: React.FC = () => {
         if (view.kind === 'library') {
             setKeepLibrary({ sectionKey: view.sectionKey, tab: view.tab });
             rememberLastLibraryPath(libraryPath(view.sectionKey, view.tab));
+            rememberLibraryTab(view.sectionKey, view.tab);
         } else if (
             view.kind === 'home'
             || view.kind === 'watchlist'
@@ -588,21 +664,39 @@ export const MediaPlayerDashboard: React.FC = () => {
         };
     }, [applyLibraries]);
 
-    const refreshServerStatus = useCallback(() => {
-        void fetchMediaPlayerServerStatus()
+    const [offlineServerNames, setOfflineServerNames] = useState<string[]>([]);
+    const [connectionDown, setConnectionDown] = useState(false);
+    const [statusChecking, setStatusChecking] = useState(false);
+    const statusFailuresRef = useRef(0);
+    const refreshServerStatus = useCallback(() => (
+        fetchMediaPlayerServerStatus()
             .then((data) => {
                 const rows = Array.isArray(data?.servers) ? data.servers : [];
                 // Always replace — never sticky-accumulate false offline marks from a blip.
-                const offline = rows
-                    .filter((row) => row && row.online === false && String(row.id || '').trim())
-                    .map((row) => String(row.id));
-                setOfflineServerIds(offline);
+                const down = rows.filter((row) => row && row.online === false && String(row.id || '').trim());
+                setOfflineServerIds(down.map((row) => String(row.id)));
+                setOfflineServerNames(down.map((row) => String(row.name || row.id)));
+                statusFailuresRef.current = 0;
+                setConnectionDown(false);
             })
             .catch(() => {
                 // Status probe failed (network blip) — do NOT paint every library offline.
                 setOfflineServerIds([]);
-            });
-    }, []);
+                setOfflineServerNames([]);
+                // One miss is a blip; two in a row (a minute apart) means the connection is down.
+                statusFailuresRef.current += 1;
+                if (statusFailuresRef.current >= 2) setConnectionDown(true);
+            })
+    ), []);
+
+    const retryServerStatus = useCallback(() => {
+        setStatusChecking(true);
+        void refreshServerStatus().finally(() => {
+            setStatusChecking(false);
+            // Reload Home in place if the server is back.
+            window.dispatchEvent(new Event(PLAYER_HOME_LIVE_EVENT));
+        });
+    }, [refreshServerStatus]);
 
     useEffect(() => {
         refreshServerStatus();
@@ -718,19 +812,55 @@ export const MediaPlayerDashboard: React.FC = () => {
             navigate(`${PLAYER_APP_BASE}/playlist/${encodeURIComponent(item.ratingKey)}`, opts);
             return;
         }
-        seedPlayerItemNav(item);
-        const serverQs = item.serverId ? `?server=${encodeURIComponent(item.serverId)}` : '';
-        const itemPath = `${PLAYER_APP_BASE}/item/${encodeURIComponent(item.ratingKey)}`;
-        // Destination path — so episode hubs can focus this card when the rail paints.
-        if (item.type === 'episode' || item.type === 'season') {
-            rememberTvFocusKey(item.ratingKey, itemPath);
+        const openOnPage = () => {
+            seedPlayerItemNav(item);
+            const serverQs = item.serverId ? `?server=${encodeURIComponent(item.serverId)}` : '';
+            const itemPath = `${PLAYER_APP_BASE}/item/${encodeURIComponent(item.ratingKey)}`;
+            // Destination path — so episode hubs can focus this card when the rail paints.
+            if (item.type === 'episode' || item.type === 'season') {
+                rememberTvFocusKey(item.ratingKey, itemPath);
+            } else {
+                // A fresh visit opens on Play / Resume, not wherever focus was left last time.
+                forgetTvFocusFor(itemPath);
+            }
+            navigate(`${itemPath}${serverQs}`, opts);
+        };
+        // Android TV: any other screen that opens a title (hero, history, collections, hubs, playlists...) shows it in the native navigator;
+        // the page stays where it is underneath (hidden) and its last Back hands the remote back to the card (`web~<key>`).
+        if (isAndroidTvUi() && isNativeHomeSupported() && !rawOpts?.replace && /^\d+$/.test(String(item.ratingKey))
+            && ['movie', 'show', 'season', 'episode'].includes(String(item.type || ''))) {
+            void nativeNavOpenFrom(String(item.ratingKey), `web~${item.ratingKey}`, item.serverId || undefined).then((shown) => { if (!shown) openOnPage(); });
+            return;
         }
-        navigate(`${itemPath}${serverQs}`, opts);
+        openOnPage();
     }, [navigate, view.kind]);
 
-    const openLibrary = useCallback((section: PlayerSection, tab: LibraryTab = 'home') => {
+    // The native title page opened from one of this app's web screens closed: show the page again and put the remote back on the card.
+    useEffect(() => {
+        if (!isAndroidTvUi() || !isNativeHomeSupported()) return undefined;
+        const offPage = onNativeHomeEvent('navPage', (data) => {
+            if (data.key === '1') document.documentElement.dataset.nativeNavPage = '1';
+            else delete document.documentElement.dataset.nativeNavPage;
+        });
+        const offBack = onNativeHomeEvent('navBack', (data) => {
+            if (String(data.key || '').startsWith('web~')) window.setTimeout(() => restoreTvFocusWhenReady(), 120);
+        });
+        return () => { offPage(); offBack(); };
+    }, []);
+
+    // The native title page asks for a page route (Watch Together's lobby): open it on the page, the navigator has stepped aside.
+    useEffect(() => {
+        if (!isNativeHomeSupported()) return undefined;
+        return onNativeHomeEvent('navRoute', (data) => {
+            const path = String(data.key || '');
+            if (path.startsWith(`${PLAYER_APP_BASE}/watch-together/`)) navigate(path);
+        });
+    }, [navigate]);
+
+    const openLibrary = useCallback((section: PlayerSection, tab?: LibraryTab) => {
         if (!section?.key) return;
-        const path = libraryPath(section.key, tab);
+        // A library opens on the tab it was last left on (Browse stays Browse), Recommended the first time.
+        const path = libraryPath(section.key, tab || (readLibraryTab(String(section.key)) as LibraryTab) || 'home');
         rememberLastLibraryPath(path);
         navigate(path);
     }, [navigate]);
@@ -740,7 +870,10 @@ export const MediaPlayerDashboard: React.FC = () => {
         navigate(`${PLAYER_APP_BASE}/library/${encodeURIComponent(sectionKey)}/collection/${encodeURIComponent(item.ratingKey)}`);
     }, [navigate]);
 
-    const openHub = useCallback((hub: Pick<PlayerLibraryHub, 'title' | 'identifier' | 'hubKey' | 'collectionRatingKey' | 'playlistRatingKey'> & { items?: PlayerItem[] }) => {
+    const openHub = useCallback((hub: Pick<PlayerLibraryHub, 'title' | 'identifier' | 'hubKey' | 'collectionRatingKey' | 'playlistRatingKey' | 'heroRow'> & { items?: PlayerItem[] }) => {
+        // A Heroes row keeps its 16:9 tiles on the page View more opens.
+        markHeroGrid(hub.collectionRatingKey, Boolean(hub.heroRow));
+        markHeroGrid(hub.hubKey, Boolean(hub.heroRow));
         if (hub.collectionRatingKey) {
             openItem({
                 ratingKey: hub.collectionRatingKey,
@@ -839,15 +972,82 @@ export const MediaPlayerDashboard: React.FC = () => {
             const key = String(ratingKey || '').trim();
             if (!key) return;
             const serverQs = serverId ? `?server=${encodeURIComponent(serverId)}` : '';
-            navigate(`${PLAYER_APP_BASE}/item/${encodeURIComponent(key)}${serverQs}`);
+            const openOnPage = () => {
+                forgetTvFocusFor(`${PLAYER_APP_BASE}/item/${encodeURIComponent(key)}`);
+                navigate(`${PLAYER_APP_BASE}/item/${encodeURIComponent(key)}${serverQs}`);
+            };
+            // Android TV: a Watch Next / Assistant open shows the title in the native navigator; the web item page is only the fallback.
+            if (isAndroidTvUi() && isNativeHomeSupported() && /^\d+$/.test(key)) {
+                void nativeNavOpenFrom(key, `web~${key}`, serverId || undefined).then((shown) => { if (!shown) openOnPage(); });
+                return;
+            }
+            openOnPage();
         };
         window.__SMP_SEARCH_FOR__ = searchFor;
         window.__SMP_OPEN_ITEM__ = openItem;
+        window.__SMP_OPEN_ROUTE__ = (path: string) => { if (String(path).startsWith(`${PLAYER_APP_BASE}/watch-together/`)) navigate(path); };
         return () => {
             if (window.__SMP_SEARCH_FOR__ === searchFor) delete window.__SMP_SEARCH_FOR__;
             if (window.__SMP_OPEN_ITEM__ === openItem) delete window.__SMP_OPEN_ITEM__;
+            delete window.__SMP_OPEN_ROUTE__;
         };
     }, [navigate, openSearch]);
+
+    // A song started from Kotlin (no page session): the player's own events drive the now-playing chip.
+    useEffect(() => {
+        let removers: Array<() => void> = [];
+        let cancelled = false;
+        let minimized = false;
+        let paused = false;
+        let key = '';
+        let positionMs = 0;
+        let durationMs = 0;
+        let title = '';
+        let item: PlayerItem | null = null;
+        const publish = () => {
+            if (!minimized || !item || playSessionRef.current) {
+                window.dispatchEvent(new CustomEvent(MUSIC_NOW_PLAYING_EVENT, { detail: null }));
+                return;
+            }
+            window.dispatchEvent(new CustomEvent(MUSIC_NOW_PLAYING_EVENT, { detail: { item, paused, positionMs, durationMs, minimized: true } }));
+        };
+        const load = async (ratingKey: string, fallbackTitle: string) => {
+            if (!ratingKey || playSessionRef.current) return;
+            key = ratingKey;
+            const page = await fetchMediaPlayerItem(ratingKey, { core: true }).catch(() => null);
+            if (cancelled || key !== ratingKey) return;
+            item = (page?.item as PlayerItem | undefined) || ({ ratingKey, title: fallbackTitle, type: 'track' } as PlayerItem);
+            publish();
+        };
+        void (async () => {
+            if (!(await isNativePlayerAvailable())) return;
+            const bridge = window.NativeMediaPlayer;
+            if (!bridge?.addListener || cancelled) return;
+            const add = async (event: string, handler: (data: Record<string, unknown>) => void) => {
+                try { const h = await bridge.addListener(event, handler); removers.push(() => { try { h.remove(); } catch { /* ignore */ } }); } catch { /* ignore */ }
+            };
+            await add('minimized', (d) => {
+                if (playSessionRef.current) return;
+                minimized = true;
+                paused = d.state === 'paused';
+                positionMs = Number(d.positionMs) || 0;
+                durationMs = Number(d.durationMs) || 0;
+                title = String(d.title || '');
+                void load(String(d.ratingKey || ''), title);
+            });
+            await add('advanced', (d) => { if (minimized) void load(String(d.ratingKey || ''), ''); });
+            await add('progress', (d) => {
+                if (!minimized || playSessionRef.current) return;
+                const nowPaused = d.state === 'paused';
+                positionMs = Number(d.positionMs) || 0;
+                durationMs = Number(d.durationMs) || durationMs;
+                if (nowPaused !== paused) { paused = nowPaused; publish(); }
+            });
+            await add('restored', () => { minimized = false; publish(); });
+            await add('closed', () => { minimized = false; item = null; publish(); });
+        })();
+        return () => { cancelled = true; removers.forEach((r) => r()); removers = []; };
+    }, []);
 
     useEffect(() => {
         const onNowPlaying = (event: Event) => {
@@ -933,6 +1133,76 @@ export const MediaPlayerDashboard: React.FC = () => {
             return;
         }
         if (current && !replacingInPlace && !playNextBridgeRef.current) return;
+        // More than one file (say 4K and 1080p): the remembered version for this title / show plays
+        // straight away; with none remembered we ask once. "Play version…" in the ⋯ menu always asks.
+        // Autoplay / queued next items never prompt.
+        const forcePick = opts.pickVersion === true;
+        if (
+            !replacingInPlace
+            && (forcePick || (!playNextBridgeRef.current && !opts.fromAutoplay && opts.mediaIndex == null))
+            && !opts.watchTogether
+            && !opts.offlineLocal
+            && item.ratingKey
+            && (item.type === 'movie' || item.type === 'episode')
+        ) {
+            let versioned: PlayerItem | null = (item.versions?.length || 0) > 1 ? item : null;
+            if (!versioned) {
+                const cached = readPlayerItemCache(item.ratingKey, item.serverId)?.item;
+                if ((cached?.versions?.length || 0) > 1) versioned = cached as PlayerItem;
+            }
+            if (!versioned && !item.versions?.length) {
+                const page = await fetchMediaPlayerItem(item.ratingKey, { core: true, serverId: item.serverId || null }).catch(() => null);
+                if ((page?.item?.versions?.length || 0) > 1) versioned = page!.item as PlayerItem;
+            }
+            if (versioned) {
+                const count = versioned.versions?.length || 0;
+                const saved = readVersionChoice(item);
+                const remembered = saved != null && saved < count ? saved : null;
+                if (!forcePick && remembered != null) {
+                    opts = { ...opts, mediaIndex: remembered };
+                } else {
+                    const offline = !forcePick && isPhoneUi() && isMediaDownloadsSupported()
+                        ? await getMediaDownloadLocalUrl({ ratingKey: item.ratingKey }).catch(() => '')
+                        : '';
+                    if (!offline) {
+                        setPendingResume(null);
+                        setPendingVersion({
+                            item: { ...item, versions: versioned.versions, mediaInfo: versioned.mediaInfo || item.mediaInfo },
+                            opts: { ...opts, pickVersion: false },
+                            current: remembered,
+                        });
+                        return;
+                    }
+                }
+            }
+        }
+        // Native launch (localStorage smpNativeLaunch): after the version sheet above, so the questions are the page's own;
+        // the resume question was asked in playItem. Kotlin starts the player and walks the queue.
+        if (
+            nativeLaunchEnabled()
+            && !replacingInPlace
+            && !opts.watchTogether
+            && !opts.offlineLocal
+            && item.ratingKey
+            && (item.type === 'movie' || item.type === 'episode' || item.type === 'trailer' || item.type === 'clip' || item.type === 'track')
+        ) {
+            const savedIndex = readVersionChoice(item);
+            const count = item.versions?.length || 0;
+            const index = opts.mediaIndex != null ? opts.mediaIndex : (savedIndex != null && (!count || savedIndex < count) ? savedIndex : undefined);
+            if (await launchTitleNatively(item, {
+                offsetMs: opts.offsetMs == null ? undefined : Number(opts.offsetMs),
+                askResume: false,
+                queue: opts.nativeQueue,
+                mediaIndex: index,
+                audioStreamId: opts.audioStreamId,
+                subtitleStreamId: opts.subtitleStreamId,
+            })) {
+                playNextBridgeRef.current = false;
+                setPlayNextBridge(false);
+                setPendingResume(null);
+                return;
+            }
+        }
         const gen = ++startPlaybackGenRef.current;
         startingPlayRef.current = true;
         if (isAndroidTvUi() && !replacingInPlace) captureTvFocusSnapshot();
@@ -1020,8 +1290,12 @@ export const MediaPlayerDashboard: React.FC = () => {
             const savedAv = readAvChoice(item.grandparentRatingKey || item.parentRatingKey, item.ratingKey);
             const rememberedIndex = opts.mediaIndex != null
                 ? opts.mediaIndex
-                : (readMediaIndexChoice(item.ratingKey) ?? undefined);
-            if (rememberedIndex != null) writeMediaIndexChoice(item.ratingKey, rememberedIndex);
+                : (() => {
+                    const saved = readVersionChoice(item);
+                    const count = item.versions?.length || 0;
+                    return saved != null && (!count || saved < count) ? saved : undefined;
+                })();
+            if (rememberedIndex != null) writeVersionChoice(item, rememberedIndex);
             const baseOpts = {
                 offsetMs: opts.offsetMs,
                 qualityId: resolveStartPlaybackQualityId(opts.qualityId, settings.defaultQualityId),
@@ -1108,11 +1382,47 @@ export const MediaPlayerDashboard: React.FC = () => {
     }, [settings.audioLanguage, settings.defaultQualityId, settings.subtitleMode, t]);
     startPlaybackRef.current = startPlayback;
 
+    // Music, gapless: the next track's play decision, made ahead without touching the screen; adopted when the player
+    // moves on to it by itself (no new stream, no gap).
+    const prepareGapless = useCallback(async (item: PlayerItem) => {
+        if (!item.ratingKey) return null;
+        try {
+            return await startMediaPlayerPlayback(item.ratingKey, {
+                offsetMs: 0,
+                qualityId: resolveStartPlaybackQualityId(undefined, settings.defaultQualityId),
+                audioLanguage: settings.audioLanguage,
+                subtitleMode: settings.subtitleMode,
+                serverId: item.serverId,
+            });
+        } catch {
+            return null;
+        }
+    }, [settings.audioLanguage, settings.defaultQualityId, settings.subtitleMode]);
+    const adoptGapless = useCallback((session: PlayerPlaySession) => {
+        if (!playSessionRef.current || !isMusicPlayerItem(playSessionRef.current.item)) return;
+        setPlaySession(session);
+    }, []);
+
     const startWatchTogetherPlayback = useCallback(async (state: WtRoomState) => {
         const offsetMs = Math.max(0, Number(state.positionMs) || 0);
         const hostKey = String(state.ratingKey || '').trim();
         const client = getWatchTogetherClient();
         const isHost = Boolean(client.localUserId && state.hostUserId && client.localUserId === state.hostUserId);
+        if (client.isOwp) {
+            // Open Watch Party: the room matched the title to this person's own library (or found none). The
+            // video player then lets the room drive playback, so nothing here commands the room.
+            try {
+                const own = await client.waitOwpChoice(15000);
+                if (!own?.ratingKey) {
+                    notify(t('mediaPlayerPage.watchTogetherNotInLibrary'), 'error');
+                    return;
+                }
+                await startPlayback(own, { offsetMs, skipResume: true });
+            } catch {
+                notify(t('mediaPlayerPage.watchTogetherNotInLibrary'), 'error');
+            }
+            return;
+        }
         try {
             let item: PlayerItem | null = null;
             if (isHost && hostKey) {
@@ -1179,6 +1489,8 @@ export const MediaPlayerDashboard: React.FC = () => {
         }
         let target = item;
         let nextOpts: PlayerPlayOptions = { ...opts };
+        // The keys of a queue this call built, for a native launch to walk (first is the title that starts).
+        let nativeQueue: string[] | undefined;
         if (opts.queue?.length) {
             const playable = opts.queue.filter((row) => row?.ratingKey);
             if (!playable.length) {
@@ -1188,6 +1500,7 @@ export const MediaPlayerDashboard: React.FC = () => {
             const [first, ...rest] = playable;
             setPlayNextQueue(rest);
             target = first;
+            nativeQueue = playable.map((row) => String(row.ratingKey));
             nextOpts = { ...opts, queue: undefined, shuffle: false, playFromHere: false };
         } else if ((
             opts.shuffle
@@ -1220,6 +1533,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                 const [first, ...rest] = rows;
                 setPlayNextQueue(rest);
                 target = first;
+                nativeQueue = rows.map((row) => String(row.ratingKey));
                 nextOpts = {
                     ...opts,
                     shuffle: false,
@@ -1239,6 +1553,8 @@ export const MediaPlayerDashboard: React.FC = () => {
             return;
         }
         if (target?.type === 'liveAiring' || (target?.liveChannelId && target?.liveDvrId)) {
+            // Experimental (localStorage smpNativeLaunch): tuned and played from Kotlin.
+            if (!nextOpts.watchTogether && await launchLiveNatively(target as unknown as Record<string, unknown>)) return;
             await startPlayback(target, { ...nextOpts, skipResume: true, offsetMs: 0 });
             return;
         }
@@ -1248,13 +1564,26 @@ export const MediaPlayerDashboard: React.FC = () => {
             return;
         }
         const playableType = target.type === 'movie' || target.type === 'episode' || target.type === 'clip' || target.type === 'trailer' || target.type === 'track';
+        // With the native launch on, a queue this call built goes along (startPlayback hands it to the native player after the
+        // page's own version and resume questions, so those sheets stay the web's).
+        if (nativeQueue && nativeLaunchEnabled()) nextOpts = { ...nextOpts, nativeQueue };
         if (!nextOpts.skipResume && playableType && shouldOfferResume(target, nextOpts.offsetMs)) {
+            if (settings.skipResumePrompt) {
+                // Settings → Playback → Skip the resume prompt: carry straight on from where it was left.
+                await startPlayback(target, {
+                    ...nextOpts,
+                    offsetMs: nextOpts.offsetMs == null ? Number(target.viewOffsetMs || 0) : Number(nextOpts.offsetMs),
+                    skipResume: true,
+                });
+                return;
+            }
             setPendingResume({
                 item: target,
                 offsetMs: nextOpts.offsetMs == null ? Number(target.viewOffsetMs || 0) : Number(nextOpts.offsetMs),
                 mediaIndex: nextOpts.mediaIndex,
                 audioStreamId: nextOpts.audioStreamId,
                 subtitleStreamId: nextOpts.subtitleStreamId,
+                nativeQueue: nextOpts.nativeQueue,
             });
             return;
         }
@@ -1275,12 +1604,15 @@ export const MediaPlayerDashboard: React.FC = () => {
             const trailers = extras.filter((row) => isPlayerTrailer(row) && row.ratingKey).slice(0, trailerCount);
             if (trailers.length) {
                 setPlayNextQueue((prev) => [...trailers.slice(1), target, ...prev.filter((row) => row.ratingKey !== target.ratingKey)]);
+                if (nativeLaunchEnabled() && !nextOpts.nativeQueue && target.ratingKey) {
+                    nextOpts = { ...nextOpts, nativeQueue: [...trailers.map((row) => String(row.ratingKey)), String(target.ratingKey)] };
+                }
                 target = trailers[0];
                 nextOpts = { ...nextOpts, skipResume: true, offsetMs: 0 };
             }
         }
         await startPlayback(target, nextOpts);
-    }, [navigate, settings.cinemaTrailerCount, settings.stillWatchingAfter, startPlayback, t]);
+    }, [navigate, settings.cinemaTrailerCount, settings.skipResumePrompt, settings.stillWatchingAfter, startPlayback, t]);
 
     // Back from the actor page to where the film was playing: carry on watching, no prompt.
     useEffect(() => {
@@ -1318,6 +1650,13 @@ export const MediaPlayerDashboard: React.FC = () => {
         return () => window.removeEventListener('smp-native-player-returned', onReturned);
     }, []);
 
+    // The native cover the player raised for play-next: the next player takes it down itself once its window
+    // is up. Here only when the hand-off ended without playing anything (nothing next, an error, Back) —
+    // dropping it as soon as the session existed showed the episode page before the player was on screen.
+    useEffect(() => {
+        if (!playNextBridge && !playSession) void nativePlaybackCover(false);
+    }, [playNextBridge, playSession]);
+
     // While the play-next black bridge is up, MediaPlayerVideo is unmounted so
     // __SMP_CLOSE_PLAYBACK__ is gone — Back must still cancel the hang.
     useEffect(() => {
@@ -1344,24 +1683,109 @@ export const MediaPlayerDashboard: React.FC = () => {
     }, [playNextBridge, playSession, cancelPlayNextBridge, t]);
 
     useEffect(() => {
-        if (!pendingResume) return undefined;
-        const id = window.setTimeout(() => {
-            const btn = document.querySelector<HTMLElement>('[data-tv-resume-primary="1"]');
-            btn?.focus();
-        }, 40);
-        return () => window.clearTimeout(id);
+        if (!pendingResume || tvShell && isNativeHomeSupported()) return undefined;
+        return holdTvDialogFocus('[data-tv-resume-dialog="1"]', '[data-tv-resume-primary="1"]');
     }, [pendingResume]);
 
+    // TV app: the exit and "Still watching?" boxes are drawn natively. The web boxes stay mounted, invisible, as the
+    // source of truth for every other piece of code that looks for them.
+    const nativeDialogs = tvShell && isNativeHomeSupported();
+    const nativeDialogRef = useRef<{ onKey: (key: string) => void }>({ onKey: () => undefined });
+    nativeDialogRef.current.onKey = (key: string) => {
+        if (exitPrompt) {
+            if (key === 'exit') {
+                setExitPrompt(false);
+                void nativeHomeExitApp();
+                return;
+            }
+            // Cancel or Back: back on the sidebar where it was.
+            setExitPrompt(false);
+            window.setTimeout(() => {
+                const nav = document.querySelector<HTMLElement>('[data-tv-nav-root="1"] [data-tv-nav="1"][data-tv-nav-active="1"]')
+                    || document.querySelector<HTMLElement>('[data-tv-nav-root="1"] [data-tv-nav="1"]');
+                nav?.focus({ preventScroll: true });
+            }, 60);
+            return;
+        }
+        if (pendingStillWatching) {
+            const pending = pendingStillWatching;
+            setPendingStillWatching(null);
+            autoplayStreakRef.current = 0;
+            if (key === 'continue') {
+                void playItem(pending.item, { ...pending.opts, fromAutoplay: false, skipResume: true });
+            }
+        }
+    };
+    const dialogJson = (() => {
+        if (!nativeDialogs) return '';
+        if (exitPrompt) {
+            return JSON.stringify({
+                title: t('mediaPlayerPage.exitTitle'),
+                body: t('mediaPlayerPage.exitBody'),
+                focus: 'cancel',
+                buttons: [
+                    { k: 'cancel', l: t('mediaPlayerPage.exitCancel') },
+                    { k: 'exit', l: t('mediaPlayerPage.exitConfirm'), p: true },
+                ],
+            });
+        }
+        if (pendingStillWatching) {
+            const it = pendingStillWatching.item;
+            const wide = it.type === 'episode';
+            const url = playerCardImageUrl(it.thumb, wide ? '16/9' : '2/3');
+            const code = formatEpisodeCode(it);
+            return JSON.stringify({
+                eyebrow: t('mediaPlayerPage.stillWatchingTitle'),
+                title: it.title,
+                subtitle: code || '',
+                body: t('mediaPlayerPage.stillWatchingBody', { title: it.showTitle || it.title }),
+                thumb: /^https?:\/\//.test(url) ? url : '',
+                thumbWide: wide,
+                left: true,
+                focus: 'continue',
+                buttons: [
+                    { k: 'continue', l: t('mediaPlayerPage.stillWatchingContinue'), p: true },
+                    { k: 'stop', l: t('mediaPlayerPage.stillWatchingStop') },
+                ],
+            });
+        }
+        return '';
+    })();
     useEffect(() => {
-        if (!pendingStillWatching) return undefined;
-        const id = window.setTimeout(() => {
-            const btn = document.querySelector<HTMLElement>('[data-tv-still-watching-primary="1"]');
-            btn?.focus();
-        }, 40);
-        return () => window.clearTimeout(id);
-    }, [pendingStillWatching]);
+        if (!nativeDialogs) return;
+        if (dialogJson) nativeDialogSet(dialogJson);
+        else nativeDialogHide();
+    }, [nativeDialogs, dialogJson]);
+    useEffect(() => {
+        if (!nativeDialogs) return undefined;
+        const off = onNativeHomeEvent('dialogPick', (data) => {
+            if (data?.key) nativeDialogRef.current.onKey(String(data.key));
+        });
+        return () => {
+            off();
+            nativeDialogHide();
+        };
+    }, [nativeDialogs]);
+
+    useEffect(() => {
+        if (!pendingStillWatching || nativeDialogs) return undefined;
+        return holdTvDialogFocus('[data-tv-still-watching-dialog="1"]', '[data-tv-still-watching-primary="1"]');
+    }, [pendingStillWatching, nativeDialogs]);
+
+    useEffect(() => {
+        const open = () => setExitPrompt(true);
+        window.addEventListener(PLAYER_EXIT_PROMPT_EVENT, open);
+        return () => window.removeEventListener(PLAYER_EXIT_PROMPT_EVENT, open);
+    }, []);
+
+    useEffect(() => {
+        if (!exitPrompt || nativeDialogs) return undefined;
+        // Cancel takes the focus: an extra Back or OK never quits by accident.
+        return holdTvDialogFocus('[data-tv-exit-dialog="1"]', '[data-tv-exit-cancel="1"]');
+    }, [exitPrompt, nativeDialogs]);
 
     const openSettings = useCallback(() => navigate(`${PLAYER_APP_BASE}/settings`), [navigate]);
+    const openWatchTogetherJoin = useCallback(() => navigate(`${PLAYER_APP_BASE}/watch-together/join`), [navigate]);
     const toggleNavExpanded = useCallback(() => {
         setNavExpanded((current) => {
             const next = !current;
@@ -1403,16 +1827,31 @@ export const MediaPlayerDashboard: React.FC = () => {
     }, [settings.viewMoreStyle]);
     useEffect(() => {
         const root = document.documentElement;
-        if (settings.appFont && settings.appFont !== 'default') root.dataset.appFont = settings.appFont;
+        // Default is Roboto; Switzer is the stylesheet's own face (no override).
+        const pageFont = !settings.appFont || settings.appFont === 'default' ? 'roboto' : settings.appFont;
+        if (pageFont !== 'switzer') root.dataset.appFont = pageFont;
         else delete root.dataset.appFont;
     }, [settings.appFont]);
+    useEffect(() => {
+        const root = document.documentElement;
+        if (settings.flatRatings) root.dataset.flatRatings = '1';
+        else delete root.dataset.flatRatings;
+    }, [settings.flatRatings]);
     const navContentInset = tvShell
         ? (navWide ? '18.5rem' : '6.75rem')
         : (navWide ? '18.25rem' : '6.5rem');
 
     return (
         <div className="relative flex h-full min-h-0 w-full flex-col">
-            {tvShell && settings.showClock && !playSession && view.kind !== 'settings' && !(view.kind === 'library' && view.tab === 'browse') ? <PlayerTvClock /> : null}
+            {!playSession && (offlineServerNames.length > 0 || connectionDown) ? (
+                <PlayerOfflineBanner
+                    names={connectionDown ? [] : offlineServerNames}
+                    checking={statusChecking}
+                    tv={tvShell}
+                    onRetry={retryServerStatus}
+                />
+            ) : null}
+            {tvShell && settings.showClock && (!playSession || musicMinimized) && view.kind !== 'settings' && view.kind !== 'history' && !(view.kind === 'library' && view.tab === 'browse') ? <PlayerTvClock /> : null}
             <MediaPlayerNav
                 libraries={libraries}
                 libraryOrder={settings.libraryNavOrder}
@@ -1429,6 +1868,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                 onOpenLibrary={openLibrary}
                 onOpenPlaylists={goPlaylists}
                 onOpenSettings={openSettings}
+                onOpenWatchTogetherJoin={isPhoneUi() && nativeOwpEnabled() ? openWatchTogetherJoin : undefined}
                 playlistsEnabled={settings.showPlaylists}
                 // Don't use navigator.onLine on TV — WebViews lie; per-server status is enough.
                 offline={false}
@@ -1450,7 +1890,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                                 ? (tvShell ? 'pl-[18.5rem]' : 'md:pl-[18.25rem]')
                                 : (tvShell ? 'pl-[6.75rem]' : 'md:pl-[6.5rem]')
                         }`
-                } ${musicMinimized ? 'pb-36' : ''}`}
+                }`}
                 style={isItemView ? { '--player-nav-inset': navContentInset } as React.CSSProperties : undefined}
             >
                 <div className={`mx-auto flex w-full flex-col ${isItemView ? 'max-w-none gap-0' : 'max-w-[2400px] gap-4'}`}>
@@ -1521,7 +1961,7 @@ export const MediaPlayerDashboard: React.FC = () => {
             ) : null}
             {view.kind === 'history' ? (
                 <div key="history" className={screenEnterClass(tvShell, tvScreenEnter)}>
-                    <MediaPlayerHistory
+                    <MediaPlayerInsights
                         onBack={goHome}
                         onOpenItem={openItem}
                         onPlay={playItem}
@@ -1622,7 +2062,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                     isAdmin={isAdmin}
                     playlistsEnabled={settings.showPlaylists}
                     playing={startingPlay}
-                    playbackActive={Boolean(playSession)}
+                    playbackActive={Boolean(playSession) && !musicMinimized}
                 />
                 </div>
             ) : null}
@@ -1677,6 +2117,7 @@ export const MediaPlayerDashboard: React.FC = () => {
                         mediaIndex: pendingResume.mediaIndex,
                         audioStreamId: pendingResume.audioStreamId,
                         subtitleStreamId: pendingResume.subtitleStreamId,
+                        nativeQueue: pendingResume.nativeQueue,
                         skipResume: true,
                     })}
                     onStartOver={() => void startPlayback(pendingResume.item, {
@@ -1684,15 +2125,51 @@ export const MediaPlayerDashboard: React.FC = () => {
                         mediaIndex: pendingResume.mediaIndex,
                         audioStreamId: pendingResume.audioStreamId,
                         subtitleStreamId: pendingResume.subtitleStreamId,
+                        nativeQueue: pendingResume.nativeQueue,
                         skipResume: true,
                     })}
                     onClose={() => setPendingResume(null)}
+                />
+            ) : null}
+            {pendingVersion ? (
+                <PlayerVersionDialog
+                    item={pendingVersion.item}
+                    currentIndex={pendingVersion.current}
+                    tvShell={tvShell}
+                    onPick={(index) => {
+                        const pending = pendingVersion;
+                        setPendingVersion(null);
+                        writeVersionChoice(pending.item, index);
+                        void startPlayback(pending.item, { ...pending.opts, mediaIndex: index });
+                    }}
+                    onClose={() => setPendingVersion(null)}
+                />
+            ) : null}
+            <LibraryOptionsSheet isAdmin={isAdmin} onToast={notify} />
+            {exitPrompt ? (
+                <PlayerExitDialog
+                    hidden={nativeDialogs}
+                    onCancel={() => {
+                        setExitPrompt(false);
+                        // Back on the sidebar where it was: its (hidden) web item takes the focus, and the native
+                        // sidebar takes the remote from there. Without this nothing in the open sidebar was lit.
+                        window.setTimeout(() => {
+                            const nav = document.querySelector<HTMLElement>('[data-tv-nav-root="1"] [data-tv-nav="1"][data-tv-nav-active="1"]')
+                                || document.querySelector<HTMLElement>('[data-tv-nav-root="1"] [data-tv-nav="1"]');
+                            nav?.focus({ preventScroll: true });
+                        }, 60);
+                    }}
+                    onExit={() => {
+                        setExitPrompt(false);
+                        void nativeHomeExitApp();
+                    }}
                 />
             ) : null}
             {pendingStillWatching ? (
                 <PlayerStillWatchingDialog
                     item={pendingStillWatching.item}
                     tvShell={tvShell}
+                    hidden={nativeDialogs}
                     onContinue={() => {
                         const pending = pendingStillWatching;
                         setPendingStillWatching(null);
@@ -1741,11 +2218,13 @@ export const MediaPlayerDashboard: React.FC = () => {
                     }}
                     onPlaybackError={(message) => notify(message, 'error')}
                     autoplayNext={settings.autoplayNext}
-                    autoSkipIntro={settings.skipIntroMode === 'auto' || settings.autoSkipIntro}
-                    autoSkipCredits={settings.skipCreditsMode === 'auto' || settings.autoSkipCredits}
+                    autoSkipIntro={settings.skipIntroMode === 'auto'}
+                    autoSkipCredits={settings.skipCreditsMode === 'auto'}
                     playNextQueue={playNextQueue}
                     onConsumePlayNext={consumePlayNext}
                     onPlayItem={playItem}
+                    onPrepareGapless={prepareGapless}
+                    onAdoptGapless={adoptGapless}
                 />
             ) : null}
             {playNextBridge && !playSession ? (
