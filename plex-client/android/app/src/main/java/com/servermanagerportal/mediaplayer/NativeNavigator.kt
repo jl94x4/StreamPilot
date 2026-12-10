@@ -1059,6 +1059,7 @@ object NativeNavigator {
         // The side menu stays on a title page: Left off the first card opens it, and while it is open it takes the keys
         if (event == "activity" && NativeChrome.menuOpen) NativeChrome.closeMenu() // the page got a key, so it has the remote: the menu goes (Right onto an episode closes it)
         if (event == "edgeLeft") { NativeChrome.openMenu(); return true }
+        if (event == "dialogPick" && key.startsWith("exit~")) return NativeChrome.handle(event, rowId, key) // the Exit dialog is the menu code's, even when a title opened over it
         if (NativeChrome.menuOpen || key.startsWith("nav~")) {
             if (event == "railOpen" && key.startsWith("nav~")) { closeAll(); return NativeChrome.handle(event, rowId, key) }
             if (NativeChrome.handle(event, rowId, key)) return true

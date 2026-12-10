@@ -117,6 +117,7 @@ final class NativePageView extends FrameLayout {
         int fill2; // a left-to-right fade ends in this colour
         boolean spoiler; // the picture is shown blurred and dimmed
         boolean homeRadius; // a poster takes the corner radius Settings gives Home's posters
+        boolean menuEdge; // Left off this card opens the side menu (first episode, first season tab, a show's seasons)
         boolean notify; // moving focus onto it tells the page (the episode rail spotlights as you move)
         List<Node> kids = new ArrayList<>();
         // layout result (page units, relative to the page origin)
@@ -370,6 +371,7 @@ final class NativePageView extends FrameLayout {
         n.borderColor = color(o.optString("borderColor"), 0);
         n.key = o.optString("key");
         n.notify = o.optBoolean("notify", false);
+        n.menuEdge = o.optBoolean("menuEdge", false);
         n.homeRadius = o.optBoolean("homeRadius", false);
         n.spoiler = o.optBoolean("spoiler", false);
         n.on = o.optBoolean("on", false);
@@ -1145,7 +1147,7 @@ final class NativePageView extends FrameLayout {
                 for (Node c : focusables) if (c.owner == null && c.y == first.y && c.x < to.x) to = c;
             }
         }
-        if (to == null && left) { if (focused.key.startsWith("ep~") || focused.key.startsWith("tab~")) listener.onPageEdgeLeft(); return true; } // the menu opens from the first episode or the first season tab only
+        if (to == null && left) { if (focused.key.startsWith("ep~") || focused.key.startsWith("tab~") || focused.menuEdge) listener.onPageEdgeLeft(); return true; } // the menu opens from the first episode or the first season tab only
         if (to != null) {
             if (to.notify && to.owner != null) lastEpisodeKey = to.key;
             focused = to;
