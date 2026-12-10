@@ -609,16 +609,13 @@ export const PlayerLiveTv: React.FC<{
             return undefined;
         }
         let cancelled = false;
-        const strings: Record<string, string> = {
-            liveTv: t('mediaPlayerPage.liveTv'), guide: t('mediaPlayerPage.liveTvGuide'), onNow: t('mediaPlayerPage.liveTvOnNow'), onAir: t('mediaPlayerPage.liveTvOnAir'),
-            upNext: t('mediaPlayerPage.liveTvUpNext'), empty: t('mediaPlayerPage.liveTvEmpty'), onNowEmpty: t('mediaPlayerPage.liveTvOnNowEmpty'), loading: t('mediaPlayerPage.loading'),
-        };
+        // The words come from the Kotlin string source (`ScreenStrings`), not from this page.
         const extras = {
             phone: true, vw: window.innerWidth / 2, tab, server: serverName,
             accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
             ...(loading && !rows.length ? { state: 'loading' } : error && !rows.length ? { state: 'error', message: error } : {}),
         };
-        void loadKotlinLiveTvPage({ data: airings.data, strings, extras }).then((json) => {
+        void loadKotlinLiveTvPage({ data: airings.data, extras }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json, { touch: true, top: phoneHomeTop() });
             setNativeShown(true);

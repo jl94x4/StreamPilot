@@ -155,9 +155,7 @@ export const MediaPlayerDownloads: React.FC<Props> = ({ onBack, onPlay, onToast 
     useEffect(() => {
         if (!phonePage) return undefined;
         let cancelled = false;
-        const keys = ['navDownloads', 'downloadsHint', 'downloadsEmpty', 'downloadsEmptyHint', 'downloadsUnavailable', 'downloadProgress', 'downloadError', 'downloadRemove', 'loading'];
-        const strings: Record<string, string> = {};
-        keys.forEach((k) => { strings[k] = t(`mediaPlayerPage.${k}`, { percent: '{percent}' }); });
+        // The words come from the Kotlin string source (`ScreenStrings`), not from this page.
         const rows = items.map((row) => ({
             id: row.id, ratingKey: row.ratingKey, title: row.title, type: row.type, status: row.status, error: row.error || '', bytes: row.bytes || 0, totalBytes: row.totalBytes || 0,
             img: thumbSrc(row), meta: { ...(row.meta || {}), showPoster: posterUrl(row.meta?.showPoster) },
@@ -167,7 +165,7 @@ export const MediaPlayerDownloads: React.FC<Props> = ({ onBack, onPlay, onToast 
             accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
             ...(loading ? { state: 'loading' } : !available ? { state: 'unavailable' } : {}),
         };
-        void loadKotlinDownloadsPage({ rows, strings, extras }).then((json) => {
+        void loadKotlinDownloadsPage({ rows, extras }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json, { touch: true, top: phoneHomeTop() });
             setNativeShown(true);

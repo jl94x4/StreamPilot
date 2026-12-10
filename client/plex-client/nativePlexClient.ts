@@ -227,11 +227,11 @@ export const loadKotlinInsightsPage = async (input: { items: unknown[]; strings?
 };
 
 /** The phone first-run setup page's spec for the native page container, or null (plugin missing / failed). */
-export const loadKotlinFirstRunPage = async (input: { data: unknown; strings: Record<string, string>; extras: Record<string, unknown> }): Promise<string | null> => {
+export const loadKotlinFirstRunPage = async (input: { data: unknown; strings?: Record<string, string>; extras: Record<string, unknown> }): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
-        const answer = await registerPlugin<CapPlexClient>('PlexClient').firstRunPage({ data: JSON.stringify(input.data), strings: JSON.stringify(input.strings), extras: JSON.stringify(input.extras) });
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').firstRunPage({ data: JSON.stringify(input.data), strings: JSON.stringify(input.strings ?? {}), extras: JSON.stringify(input.extras) });
         return answer.json || null;
     } catch {
         return null;
@@ -239,11 +239,11 @@ export const loadKotlinFirstRunPage = async (input: { data: unknown; strings: Re
 };
 
 /** The phone Watch Together lobby's spec for the native page container, or null (plugin missing / failed). */
-export const loadKotlinWatchTogetherPage = async (input: { data: unknown; strings: Record<string, string>; extras: Record<string, unknown> }): Promise<string | null> => {
+export const loadKotlinWatchTogetherPage = async (input: { data: unknown; strings?: Record<string, string>; extras: Record<string, unknown> }): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
-        const answer = await registerPlugin<CapPlexClient>('PlexClient').watchTogetherPage({ data: JSON.stringify(input.data), strings: JSON.stringify(input.strings), extras: JSON.stringify(input.extras) });
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').watchTogetherPage({ data: JSON.stringify(input.data), strings: JSON.stringify(input.strings ?? {}), extras: JSON.stringify(input.extras) });
         return answer.json || null;
     } catch {
         return null;
@@ -251,11 +251,11 @@ export const loadKotlinWatchTogetherPage = async (input: { data: unknown; string
 };
 
 /** The phone Live TV page's spec for the native page container, or null (plugin missing / failed). */
-export const loadKotlinLiveTvPage = async (input: { data: unknown; strings: Record<string, string>; extras: Record<string, unknown> }): Promise<string | null> => {
+export const loadKotlinLiveTvPage = async (input: { data: unknown; strings?: Record<string, string>; extras: Record<string, unknown> }): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
-        const answer = await registerPlugin<CapPlexClient>('PlexClient').liveTvPage({ data: JSON.stringify(input.data), strings: JSON.stringify(input.strings), extras: JSON.stringify(input.extras) });
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').liveTvPage({ data: JSON.stringify(input.data), strings: JSON.stringify(input.strings ?? {}), extras: JSON.stringify(input.extras) });
         return answer.json || null;
     } catch {
         return null;
@@ -263,11 +263,11 @@ export const loadKotlinLiveTvPage = async (input: { data: unknown; strings: Reco
 };
 
 /** The phone Downloads page's spec for the native page container, or null (plugin missing / failed). */
-export const loadKotlinDownloadsPage = async (input: { rows: unknown[]; strings: Record<string, string>; extras: Record<string, unknown> }): Promise<string | null> => {
+export const loadKotlinDownloadsPage = async (input: { rows: unknown[]; strings?: Record<string, string>; extras: Record<string, unknown> }): Promise<string | null> => {
     try {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
-        const answer = await registerPlugin<CapPlexClient>('PlexClient').downloadsPage({ rows: JSON.stringify(input.rows), strings: JSON.stringify(input.strings), extras: JSON.stringify(input.extras) });
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').downloadsPage({ rows: JSON.stringify(input.rows), strings: JSON.stringify(input.strings ?? {}), extras: JSON.stringify(input.extras) });
         return answer.json || null;
     } catch {
         return null;
