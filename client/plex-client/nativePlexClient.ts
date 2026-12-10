@@ -5,6 +5,7 @@
 type HomePayload = { hubs?: Array<{ identifier?: string; heroRow?: boolean; items?: Array<{ ratingKey?: string; heroArt?: string | null }> }>; libraries?: Array<{ key?: string }>; continueWatching?: Array<{ ratingKey?: string }>; partial?: boolean };
 
 type CapPlexClient = {
+    playEntry: (options: { item: Record<string, unknown>; opts: Record<string, unknown> }) => Promise<{ started: boolean; cancelled?: boolean }>;
     playTitle: (options: { ratingKey: string; serverId?: string; offsetMs?: number; askResume?: boolean; queue?: string[]; mediaIndex?: number; audioStreamId?: string; subtitleStreamId?: string }) => Promise<{ started: boolean }>;
     playLive: (options: { item: Record<string, unknown> }) => Promise<{ started: boolean }>;
     route: (options: { path: string; method?: string; query?: string; body?: unknown; groups?: string[]; searchExcluded?: string[]; context?: Record<string, unknown> }) => Promise<{ handled: boolean; json?: string }>;
@@ -441,6 +442,27 @@ export const launchTitleNatively = async (item: { ratingKey?: string; serverId?:
             // null / '' = subtitles off, which Plex spells 0; undefined = no pick.
             subtitleStreamId: opts.subtitleStreamId === undefined ? undefined : (String(opts.subtitleStreamId || '').replace(/\D/g, '') || '0'),
         });
+        return answer?.started === true;
+    } catch {
+        return false;
+    }
+};
+
+/**
+ * The page's whole Play entry in Kotlin (`PlayEntry`): the queue for a show / season / album, shuffle and play-from-here, the resume and
+ * version questions (drawn natively), cinema trailers, the music swap, then the player. Resolves true when Kotlin took the press (opened the
+ * player, or the person closed a question); false leaves it to the page's own entry (a playlist, Live TV, Watch Together, a download, a web preview).
+ */
+export const playEntryNatively = async (item: Record<string, unknown>, opts: Record<string, unknown>): Promise<boolean> => {
+    if (!nativeLaunchEnabled() || !item?.ratingKey) return false;
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return false;
+        const queue = Array.isArray(opts.queue) ? (opts.queue as Array<{ ratingKey?: string }>).map((row) => String(row?.ratingKey || '')).filter(Boolean) : undefined;
+        const clean: Record<string, unknown> = {};
+        for (const [name, value] of Object.entries(opts)) if (value !== undefined && typeof value !== 'function') clean[name] = value;
+        if (queue) clean.queue = queue;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').playEntry({ item: JSON.parse(JSON.stringify(item)), opts: clean });
         return answer?.started === true;
     } catch {
         return false;

@@ -245,7 +245,7 @@ object NativeNavigator {
         busy = true
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, offsetMs, if (ask) versionChooser(context) else null, true, false, takeQueue(key), pick)
+                val intent = PlayerLauncher.intent(context, key, stack.lastOrNull()?.serverId, offsetMs, PlayPrompts.chooser(context), true, true, takeQueue(key), pick)
                 if (intent == null) { android.util.Log.i("NativeNav", "cannot play $key natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)
@@ -410,41 +410,6 @@ object NativeNavigator {
         runEffects(context, top, r.effects, "act~watched:${top.key}")
     }
 
-    @Volatile private var versionLatch: java.util.concurrent.CountDownLatch? = null
-    @Volatile private var versionAnswer = -1
-
-    /** Several versions and none remembered: the Play press asks which, in the context menu's list (the web's version picker), and remembers the answer like `startPlay` did. */
-    private fun versionChooser(context: Context) = object : PlayerLauncher.Chooser {
-        override fun resume(title: String, offsetMs: Long, durationMs: Long): Int = 0
-        override fun version(title: String, labels: List<String>): Int {
-            val top = synchronized(stack) { stack.lastOrNull() } ?: return -1
-            val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
-            val latch = java.util.concurrent.CountDownLatch(1)
-            versionAnswer = -1
-            versionLatch = latch
-            val items = org.json.JSONArray(); val acts = ArrayList<String>()
-            fun row(label: String, act: String, icon: String) { items.put(JSONObject().put("k", "row").put("label", label).put("icon", if (icon.isEmpty()) "" else NativeTitleMenu.icon(icon)).put("chev", false).put("dis", false).put("sub", false).put("cur", false)); acts.add(act) }
-            row(strings.t("mediaPlayerPage.cancel"), "pk:cancel", "chevron-left")
-            labels.forEachIndexed { i, l -> row(l, "pk:v:$i", "") }
-            menuActs = acts
-            menuOpen = true
-            NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", strings.t("mediaPlayerPage.playVersion").trimEnd('…')).put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
-            latch.await(120, java.util.concurrent.TimeUnit.SECONDS)
-            versionLatch = null
-            val picked = versionAnswer
-            if (picked >= 0) {
-                val item = top.extras?.optJSONObject("itemJson")
-                val owner = when (item?.optString("type")) {
-                    "episode" -> Js.str(item.opt("grandparentRatingKey"))
-                    "season" -> Js.str(item.opt("parentRatingKey"))
-                    else -> top.key
-                }.ifEmpty { top.key }
-                PlayerMemory(CapacitorPrefs(context), NativeUserData.dataPrefix()).writeVersionChoice(owner, "movie", null, picked)
-            }
-            return picked
-        }
-    }
-
     /** A season pill (`season:<key>`) swaps the page in place; the Show pill (`show:<key>`) opens the show on top. */
     private fun tab(context: Context, tab: String) {
         val target = tab.substringAfter(":", "")
@@ -530,7 +495,6 @@ object NativeNavigator {
 
     private fun closeMenu() {
         menuOpen = false
-        versionLatch?.countDown()
         menuClosedAt = System.currentTimeMillis()
         NativeHomePlugin.instance?.showMenuJson(null)
     }
@@ -562,11 +526,6 @@ object NativeNavigator {
     private fun menuPick(context: Context, row: Int, sub: String) {
         val act = menuActs.getOrNull(row) ?: return
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
-        if (versionLatch != null) {
-            if (act.startsWith("pk:v:")) versionAnswer = act.removePrefix("pk:v:").toIntOrNull() ?: -1
-            closeMenu()
-            return
-        }
         if (act == "manage") { manageMenu(context); return }
         if (act == "collection") { collectionMenu(context); return }
         if (act == "main") { menu(context); return }

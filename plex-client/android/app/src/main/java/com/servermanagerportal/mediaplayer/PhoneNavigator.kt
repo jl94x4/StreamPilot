@@ -196,7 +196,7 @@ object PhoneNavigator {
         busy = true
         Thread {
             try {
-                val intent = PlayerLauncher.intent(context, key, serverId, offsetMs, null, true, false, synchronized(playNextQueue) { if (playNextQueue.isEmpty()) null else (listOf(key) + playNextQueue.filter { it != key }).also { playNextQueue.clear() } }, pick)
+                val intent = PlayerLauncher.intent(context, key, serverId, offsetMs, PlayPrompts.chooser(context), true, true, synchronized(playNextQueue) { if (playNextQueue.isEmpty()) null else (listOf(key) + playNextQueue.filter { it != key }).also { playNextQueue.clear() } }, pick)
                 if (intent == null) { android.util.Log.i("PhoneNav", "cannot play $key natively"); return@Thread }
                 activity.runOnUiThread {
                     PlayerBridge.get().setPlayerForeground(true)
