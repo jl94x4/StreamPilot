@@ -39,6 +39,7 @@ class PlexRoutes(
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
     private val people by lazy { PersonProfiles(transport, state::clientId, tokens.session) }
     private val portalClient by lazy { PortalClient(tokens.portal, tokens.session, transport) }
+    private val discoveryFacts by lazy { DiscoveryFacts(transport, portalClient, { nativeSettings?.tmdbApiKey().orEmpty() }, people::wikiText) }
     private val backdrops by lazy { LiveBackdrop(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }, portalClient) }
     /** Sign-in answers over the mirrored keys: reads see what the JS mirrored plus this call's own writes; the writes are only recorded and handed back (`_writes`) for the JS to store. */
     private class Recording(private val base: KeyValueStore) : KeyValueWriter {
@@ -176,6 +177,7 @@ class PlexRoutes(
     private fun handleUncached(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject): JSONObject? {
         val on = { g: String -> "all" in groups || g in groups }
         if (on("discovery") && method.equals("GET", true) && path.startsWith("/api/discovery/proxy/")) return discovery(path, rawQuery)
+        if (on("discovery") && method.equals("GET", true) && path == "/api/discovery/fact") return discoveryFacts.load(parseQuery(rawQuery).first)
         if (path.startsWith("/api/auth/")) return auth(path, method, body, groups)
         if (path == "/api/media-player/servers" && method.equals("POST", true) && ("all" in groups || "authwrites" in groups)) return serverSelection(body)
         val prefix = "/api/media-player"

@@ -9954,6 +9954,8 @@ export const handlePlexDirectRequest = async (url: string, options: RequestInit 
         return result;
     }
     if (path === '/api/discovery/fact' && method === 'GET') {
+        const native = await loadKotlinRoute(path, 'GET', parsed.searchParams, null, []).catch(() => ({ handled: false as const }));
+        if (native.handled) return native.value;
         return loadDirectFacts(parsed.searchParams).catch(() => ({ facts: [], fact: null, sources: { wikipedia: 0, tmdb: 0 } }));
     }
     // IMDB → TMDB id (libraries that only store imdb:// Guids).
