@@ -184,13 +184,10 @@ object NativeBoot {
                 val profiles = NativeItemExtras.routes(context).handle("/api/auth/plex/home-profiles", "GET", "", JSONObject(), setOf("all"))
                 val users = profiles?.optJSONArray("users") ?: JSONArray()
                 val list = (0 until users.length()).mapNotNull { users.optJSONObject(it) }.filter { it.optString("id").isNotEmpty() }
-                if (profiles?.optBoolean("available") != true || list.size < 2) {
-                    activity.runOnUiThread { AppToast.show(activity, "There is no other profile to switch to.", false) }
-                    NativeChrome.setActive("Home"); NativeHomePlugin.instance?.restoreHome(); return@Thread
-                }
+                // a single profile or a plain account still gets the screen: it carries Log out
                 NativeBrowse.close(); NativeSettingsScreen.close(); NativeChrome.stop()
                 NativeHomePlugin.instance?.hideRowsNative()
-                NativeBootAuth.startPicker(context, JSONArray(list)) { showHome(activity) }
+                NativeBootAuth.startPicker(context, JSONArray(if (profiles?.optBoolean("available") == true) list else emptyList<JSONObject>())) { NativeChrome.setActive("Home"); showHome(activity) }
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "switch user failed: ${e.message}") }
         }.start()
     }

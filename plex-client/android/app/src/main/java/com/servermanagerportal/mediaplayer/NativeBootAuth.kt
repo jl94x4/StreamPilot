@@ -96,8 +96,10 @@ object NativeBootAuth {
                     list.put(JSONObject().put("id", u.optString("id")).put("name", u.optString("title").ifEmpty { u.optString("username").ifEmpty { u.optString("id") } })
                         .put("thumb", u.optString("thumb").takeIf { it != "null" }.orEmpty()).put("prot", u.optBoolean("protected")))
                 }
-                o.put("stage", "profiles").put("title", "Who’s watching?").put("subtitle", "Choose a Plex Home profile to continue.").put("error", homeError).put("users", list)
-                    .put("buttons", if (pickerOnly) JSONArray() else JSONArray().put(button("start-over", "Use a different account")))
+                val none = list.length() == 0
+                o.put("stage", "profiles").put("title", if (none) "Account" else "Who’s watching?")
+                    .put("subtitle", if (none) "Press Back to stay signed in, or log out of this Plex account." else "Choose a Plex Home profile to continue.").put("error", homeError).put("users", list)
+                    .put("buttons", if (pickerOnly) JSONArray().put(button("logout", "Log out")) else JSONArray().put(button("start-over", "Use a different account")))
             }
             Stage.PIN -> o.put("stage", "text").put("title", "Link this device").put("subtitle", "On any phone or computer, open plex.tv/link and enter the code below.")
                 .put("code", pinCode).put("codeHint", "Enter this at plex.tv/link").put("status", "Waiting for Plex").put("error", error)
@@ -115,6 +117,15 @@ object NativeBootAuth {
         when {
             key == "auth-plex" -> if (!busy) login(context)
             pickerOnly && key == "back" -> finish()
+            pickerOnly && key == "logout" -> if (!busy) {
+                // The WebView app's "Log out": forget the servers and tokens, then the same sign-in screen a first launch shows.
+                busy = true; render()
+                Thread {
+                    try { call(context, "/api/auth/logout", JSONObject()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "logout failed: ${e.message}") }
+                    NativeAppLog.add("auth", "Logged out")
+                    pickerOnly = false; reset(); render()
+                }.start()
+            }
             key == "start-over" || key == "back" -> if (stage != Stage.CONNECT) { reset(); render() }
             key.startsWith("user:") -> {
                 val parts = key.split(":")
