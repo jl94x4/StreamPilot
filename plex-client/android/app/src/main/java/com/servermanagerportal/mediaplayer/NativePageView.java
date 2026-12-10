@@ -573,7 +573,19 @@ final class NativePageView extends FrameLayout {
         setAlpha(on ? 0f : 1f);
     }
 
+    /** A page that opens over Home: a short fade and rise, so it does not snap in. Drawn once on the compositor (a layer), no per-frame work in the page. */
+    void enter() {
+        if (suppressed) return;
+        animate().cancel();
+        setAlpha(0f);
+        setTranslationY(getResources().getDisplayMetrics().density * 18f);
+        animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).withLayer().start();
+    }
+
     void clear() {
+        animate().cancel();
+        setTranslationY(0f);
+        setAlpha(suppressed ? 0f : 1f);
         if (focused != null) memoKey = focused.key;
         roots.clear();
         focusables.clear();

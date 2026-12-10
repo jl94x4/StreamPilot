@@ -126,6 +126,7 @@ object NativeBoot {
                 val json = homeRows(context, home)
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
                 android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
+                NativeItemExtras.warmWatchlist(context)
                 NativeAppLog.add("home", "Home loaded: " + JSONObject(json).optJSONArray("rows")?.length() + " rows")
                 if (isTv(context)) {
                     NativeHomePlugin.instance?.showRowsJson(json)

@@ -55,6 +55,20 @@ object NativeItemExtras {
     }
 
     /** The extras Kotlin derives for [key] (movie / show), or null when the title is not one of those or cannot be loaded. */
+    /** Rating keys on the Watchlist as of the last full build or [warmWatchlist]; the quick first draw reads this and never waits for plex.tv. */
+    @Volatile private var watchlistKeys: Set<String>? = null
+
+    /** Loads the Watchlist keys in the background (Home is up) so the first title opened already knows. */
+    fun warmWatchlist(context: Context) {
+        if (watchlistKeys != null) return
+        Thread {
+            try {
+                val wl = routes(context).handle("/api/media-player/watchlist", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("items")
+                watchlistKeys = (0 until (wl?.length() ?: 0)).mapNotNull { Js.str(wl!!.optJSONObject(it)?.opt("ratingKey")).takeIf { k -> k.isNotEmpty() } }.toSet()
+            } catch (_: Exception) { }
+        }.start()
+    }
+
     fun build(context: Context, key: String, serverId: String?, skipMore: Boolean = false): JSONObject? {
         val routes = routes(context)
         val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
@@ -105,12 +119,17 @@ object NativeItemExtras {
             if (at >= rails.length()) merged.put(rail)
             extras.put("rails", merged)
         }
-        // the page also marks a title that is on the Watchlist (its own request, same route)
-        val onWatchlist = try {
+        // the page also marks a title that is on the Watchlist (its own request, same route). The first request after launch asks
+        // plex.tv and took 4 s on the emulator: the quick first draw only reads what is already known, and the full build (which
+        // follows at once) fetches and refreshes it, so a title never waits for plex.tv to appear.
+        val onWatchlist = if (skipMore) watchlistKeys?.contains(key) == true else try {
             val wl = routes.handle("/api/media-player/watchlist", "GET", "", JSONObject(), groups)?.optJSONArray("items")
-            (0 until (wl?.length() ?: 0)).any { Js.str(wl!!.optJSONObject(it)?.opt("ratingKey")) == key }
+            val keys = (0 until (wl?.length() ?: 0)).mapNotNull { Js.str(wl!!.optJSONObject(it)?.opt("ratingKey")).takeIf { k -> k.isNotEmpty() } }.toSet()
+            watchlistKeys = keys
+            keys.contains(key)
         } catch (_: Exception) { false }
         if (onWatchlist) item.put("watchlisted", true)
+        android.util.Log.i("NativeNav", "build $key item=${tB - tA}ms more=${tC - tB}ms watchlist+rest=${System.currentTimeMillis() - tC}ms")
         extras.put("actionsInput", actionInput(item, answer.optJSONObject("onDeck") ?: onDeck, extraRows.length() > 0, settings, code))
         extras.put("chips", ItemChips.derive(item, hdr, 0, env))
         extras.put("pills", ItemChips.ratingPills(item.optJSONObject("ratings"), settings.optJSONObject("ratingSources")))

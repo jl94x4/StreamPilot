@@ -95,7 +95,9 @@ public class NativeHomePlugin extends Plugin {
                     ((android.widget.FrameLayout.LayoutParams) lp).topMargin = top;
                     v.setLayoutParams(lp);
                 }
+                final boolean wasShown = v.getVisibility() == View.VISIBLE;
                 v.setData(new org.json.JSONObject(json));
+                if (!wasShown) v.enter(); // a page coming up from Home / a grid settles in; a rebuild or a Back between pages does not replay it
                 if (!touch && !v.hasFocusInside()) v.requestFocusInside();
             } catch (Throwable err) {
                 android.util.Log.w("SPSwallowed", "NativeHomePlugin:showPageJson", err);
