@@ -1,0 +1,188 @@
+package com.servermanagerportal.mediaplayer
+
+import android.app.Activity
+import android.content.Context
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.NativeSettings
+import com.servermanagerportal.mediaplayer.data.NativeUserData
+import com.servermanagerportal.mediaplayer.data.PlayerSettingsModel
+import com.servermanagerportal.mediaplayer.data.SettingsDraft
+import com.servermanagerportal.mediaplayer.data.SettingsSave
+import com.servermanagerportal.mediaplayer.data.SettingsSchema
+import com.servermanagerportal.mediaplayer.data.Strings
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The TV Settings screen with no web page (A4): eyebrow, title, hint, the tab bar, the tab's rows from [SettingsSchema], the Save /
+ * Discard bar and the version line go to the shared native settings view as the page's scan used to. Presses run through
+ * [SettingsSchema.press] into a [SettingsDraft]; Save is [SettingsSave] on the store the app reads. Not built here yet: the Logs and
+ * Account tabs, and typed inputs.
+ */
+object NativeSettingsScreen {
+    @Volatile var open = false
+        private set
+    private var context: Context? = null
+    private var act: Activity? = null
+    private var strings: Strings? = null
+    private var draft: SettingsDraft? = null
+    private var libs: List<SettingsSchema.Library> = emptyList()
+    private var tab = "home"
+    private var status = ""
+    private var statusErr = false
+    private var pickerKeys: List<String> = emptyList()
+    private var pickerRow = ""
+    private var pickerAt = 0L
+    private val tabs = listOf("home" to "settingsTabHome", "layout" to "settingsTabMenuLibraries", "playback" to "settingsTabPlayback",
+        "audio" to "settingsTabAudioSubtitles", "titles" to "settingsTabTitlePages", "display" to "settingsTabAppearance", "screensaver" to "settingsTabScreensaver")
+
+    fun open(activity: Activity, libraries: List<NativeChrome.Lib>) {
+        val c = activity.applicationContext
+        act = activity
+        Thread {
+            try {
+                val prefs = CapacitorPrefs(c)
+                val ns = NativeSettings(prefs)
+                val prefix = NativeUserData.dataPrefix()
+                strings = Strings.forLocale(c, prefs.get(prefix + "discoverUiLocale") ?: "en")
+                context = c
+                libs = libraries.map { SettingsSchema.Library(it.key, it.title, it.type, it.serverId, it.serverName) }
+                val hero = ns.heroConfig()
+                draft = SettingsDraft(ns.player(), hero.optBoolean("continueWatchingSeasonPoster", false), hero.optString("mode", "trending_week"),
+                    hero.optBoolean("seasonalInWindowOnly", false), prefs.get(SettingsSave.KEY_PORTAL.let { prefix + it }).orEmpty(), prefs.get(prefix + SettingsSave.KEY_RELAY).orEmpty())
+                tab = "home"; status = ""; statusErr = false; menuOpen = false; open = true
+                push(true)
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "settings failed: ${e.message}") }
+        }.start()
+    }
+
+    private var menuOpen = false
+    /** The side menu opened or closed over the screen: the page moves right (its left edge with the menu open is 166.5). */
+    fun menu(openNow: Boolean) { if (menuOpen != openNow) { menuOpen = openNow; push() } }
+
+    fun currentTab() = tab
+
+    fun close() {
+        if (!open) return
+        open = false
+        NativeHomePlugin.instance?.hideSettingsNative()
+    }
+
+    private fun t(key: String) = strings!!.t("mediaPlayerPage.$key")
+
+    private fun schema() = SettingsSchema(draft!!.draft, strings!!)
+    private fun rows(): JSONArray = schema().rows(tab, libs, draft!!.cwSeasonPoster) ?: JSONArray()
+
+    private fun payload(): JSONObject {
+        val d = draft!!
+        val out = JSONArray()
+        out.put(JSONObject().put("k", "eyebrow").put("t", strings!!.t("navigation.mediaPlayer")))
+        out.put(JSONObject().put("k", "title").put("t", t("settings")))
+        out.put(JSONObject().put("k", "hint").put("t", t("settingsHintTv")))
+        val keys = JSONArray(); val labels = JSONArray(); val dis = JSONArray()
+        var sel = 0
+        tabs.forEachIndexed { i, (id, label) -> keys.put("tab:$id"); labels.put(t(label)); dis.put(false); if (id == tab) sel = i }
+        out.put(JSONObject().put("k", "tabs").put("keys", keys).put("labels", labels).put("sel", sel).put("dis", dis))
+        val r = rows()
+        for (i in 0 until r.length()) out.put(r.get(i))
+        val msg = if (d.dirty) t("unsavedSettings") else status
+        if (msg.isNotEmpty()) out.put(JSONObject().put("k", "status").put("t", msg).put("err", !d.dirty && statusErr))
+        out.put(JSONObject().put("k", "save").put("keys", JSONArray().put("save").put("discard")).put("labels", JSONArray().put(t("saveSettings")).put(t("discardChanges")))
+            .put("dis", JSONArray().put(!d.dirty).put(!d.dirty)))
+        val v = try { context!!.packageManager.getPackageInfo(context!!.packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }
+        if (v.isNotEmpty()) out.put(JSONObject().put("k", "ver").put("t", t("appVersion").replace("{version}", v)))
+        return JSONObject().put("accent", accent()).put("editing", "").put("rows", out)
+    }
+
+    private fun accent() = draft!!.draft.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
+
+    private fun push(first: Boolean = false) {
+        if (!open) return
+        NativeHomePlugin.instance?.showSettingsJson(payload().toString(), if (menuOpen) 166.5f else 60.75f, if (menuOpen) 780f else 885.75f, 960f)
+        if (first) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHomePlugin.instance?.focusSettingsKey("tab:$tab") }, 200)
+    }
+
+    private fun rowKind(key: String): String {
+        val r = rows()
+        for (i in 0 until r.length()) { val o = r.getJSONObject(i); if (o.optJSONArray("keys")?.let { ks -> (0 until ks.length()).any { ks.optString(it) == key } } == true) return o.optString("k") }
+        return ""
+    }
+
+    /** True when the event was the screen's. */
+    fun handle(event: String, rowId: String, key: String): Boolean {
+        if (!open) return false
+        when (event) {
+            "dialogPick" -> { pick(key); return true }
+            "back" -> {
+                if (pickerKeys.isNotEmpty()) { closePicker(); return true }
+                close(); NativeHomePlugin.instance?.restoreHome(); NativeChrome.setActive("Home"); NativeChrome.cover(false); return true
+            }
+            "railHandoff" -> if (key.startsWith("settings~") && rowId == "left") { NativeChrome.openMenu(); return true }
+            "railFocus", "railOpen" -> {
+                if (!key.startsWith("settings~")) return false
+                val k = key.removePrefix("settings~")
+                if (k.startsWith("tab:")) { val id = k.removePrefix("tab:"); if (id != tab) { tab = id; status = ""; push() }; return true }
+                if (event == "railFocus") return true
+                press(k)
+                return true
+            }
+            "railActivity" -> return true
+        }
+        return false
+    }
+
+    private fun press(key: String) {
+        val d = draft ?: return
+        val c = context ?: return
+        if (System.currentTimeMillis() - pickerAt < 500 && pickerKeys.isNotEmpty()) return
+        if (key == "save") {
+            Thread {
+                try {
+                    val res = SettingsSave(CapacitorPrefs(c), NativeUserData.dataPrefix()).save(d)
+                    status = if (res.ok) t("settingsSaved") else res.error.ifEmpty { t("settingsSaveError") }
+                    statusErr = !res.ok
+                } catch (e: Exception) { status = t("settingsSaveError"); statusErr = true }
+                push()
+            }.start()
+            return
+        }
+        if (key == "discard") { d.discard(); status = ""; push(); return }
+        when (rowKind(key)) {
+            "input" -> { AppToast.show(act, "Typing a value needs the web page for now.", false); return }
+            "choice" -> {
+                val s = schema()
+                val values = s.choices(tab, key, libs, d.cwSeasonPoster)
+                val labels = s.choiceLabels(tab, key, libs, d.cwSeasonPoster)
+                if (values.isEmpty()) return
+                pickerKeys = values; pickerRow = key; pickerAt = System.currentTimeMillis()
+                val buttons = JSONArray()
+                labels.forEachIndexed { i, l -> buttons.put(JSONObject().put("l", l).put("k", "pk~$i")) }
+                val title = rows().let { r -> (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull { it.optJSONArray("keys")?.optString(0) == key }?.optString("t").orEmpty() }
+                NativeHomePlugin.instance?.showDialogJson(JSONObject().put("title", title).put("buttons", buttons).put("accent", accent()).toString())
+                return
+            }
+        }
+        apply(key, "")
+    }
+
+    private fun apply(key: String, value: String) {
+        val d = draft ?: return
+        val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return
+        d.apply(patch)
+        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft) } catch (_: Exception) { }
+        push()
+    }
+
+    private fun closePicker() { pickerKeys = emptyList(); NativeHomePlugin.instance?.showDialogJson(null) }
+
+    private fun pick(key: String) {
+        if (pickerKeys.isEmpty()) return
+        if (System.currentTimeMillis() - pickerAt < 600) return
+        val at = key.removePrefix("pk~").toIntOrNull()
+        val row = pickerRow
+        val value = at?.let { pickerKeys.getOrNull(it) }
+        closePicker()
+        if (value != null) apply(row, value)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHomePlugin.instance?.focusSettingsKey(row) }, 120)
+    }
+}

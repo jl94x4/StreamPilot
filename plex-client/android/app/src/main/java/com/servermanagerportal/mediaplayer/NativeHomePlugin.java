@@ -1554,6 +1554,34 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    /** `setSettings` + `setSettingsRect` without a PluginCall (Kotlin Settings, no web page); the Home rows go while it is up. */
+    void showSettingsJson(final String json, final float x, final float w, final float vw) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                ensureView(activity);
+                if (view.getVisibility() == View.VISIBLE) { view.leaveBrowse(); view.setVisibility(View.INVISIBLE); }
+                setWebTransparent(true);
+                NativeSettingsView sv = ensureSettings(activity);
+                sv.setData(new org.json.JSONObject(json));
+                sv.setRect(x, 0f, w, 540f, vw);
+            } catch (Throwable t) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:showSettingsJson " + t.getClass().getSimpleName() + " " + t.getMessage()); }
+        });
+    }
+
+    void hideSettingsNative() {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> { if (settingsView != null) settingsView.clear(); });
+    }
+
+    void focusSettingsKey(final String key) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> { if (settingsView != null) { if (backCallback != null) backCallback.setEnabled(true); settingsView.focusKey(key); } });
+    }
+
     @PluginMethod
     public void setSettingsRect(PluginCall call) {
         final double x = call.getDouble("x", 0.0);

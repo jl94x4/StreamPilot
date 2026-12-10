@@ -25,7 +25,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         /** The navigation sound to preview as it is picked. */
         var sound: String? = null
     }
-    private class Act(val run: (Patch, String) -> Unit, val values: List<String> = emptyList())
+    private class Act(val run: (Patch, String) -> Unit, val values: List<String> = emptyList(), val labels: List<String> = emptyList())
     private val acts = HashMap<String, Act>()
 
     private fun t(key: String, vars: Map<String, Any?> = emptyMap()) = strings.t("mediaPlayerPage.$key", vars)
@@ -44,7 +44,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         fun note(text: String, err: Boolean = false) { out.put(JSONObject().put("k", "p").put("t", text).put("err", err)) }
         fun choice(title: String, hint: String, value: String, options: List<Option>, act: Act? = null) {
             val key = key("choice", title)
-            if (act != null) acts[key] = Act(act.run, options.map { it.value })
+            if (act != null) acts[key] = Act(act.run, options.map { it.value }, options.map { it.label })
             val shown = (options.firstOrNull { it.value == value } ?: options.first()).label
             out.put(JSONObject().put("k", "choice").put("t", title).put("d", hint).put("v", shown)
                 .put("keys", JSONArray().put(key)).put("labels", JSONArray().put(title)).put("dis", JSONArray().put(false)))
@@ -415,6 +415,13 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         acts.clear()
         rows(tab, libraries, cwSeasonPoster, locale, perf)
         return acts[rowKey]?.values ?: emptyList()
+    }
+
+    /** What a picker row shows for each of its [choices] (same order). */
+    fun choiceLabels(tab: String, rowKey: String, libraries: List<Library> = emptyList(), cwSeasonPoster: Boolean = false, perf: PerfFlags = PerfFlags(), locale: Locale = Locale.ENGLISH): List<String> {
+        acts.clear()
+        rows(tab, libraries, cwSeasonPoster, locale, perf)
+        return acts[rowKey]?.labels ?: emptyList()
     }
 
     /** One Plex server of the account (Settings > Account). */

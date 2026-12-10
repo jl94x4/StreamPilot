@@ -18,7 +18,7 @@ import java.util.Locale
  * through [NativeNavigator]'s Home interceptor, which asks [handle] first.
  */
 object NativeChrome {
-    class Lib(val key: String, val title: String, val type: String)
+    class Lib(val key: String, val title: String, val type: String, val serverId: String = "", val serverName: String = "")
 
     @Volatile var on = false
         private set
@@ -53,8 +53,12 @@ object NativeChrome {
     fun stop() { on = false; ui.removeCallbacks(clockTick); NativeHomePlugin.instance?.showChromeJson(JSONObject().put("vw", 960).put("hidden", true).toString()) }
 
     @Volatile private var covered = false
+    /** The library list scrolls inside 180..449.5 (the page scrolled its own and the scan followed); rows are 27.5 apart from 184. */
+    private var scrollY = 0.0
     /** A title page (or another screen) covers the menu: it goes, and comes back with Home. */
     fun cover(on: Boolean) { if (covered == on) return; covered = on; if (this.on) push() }
+
+    fun openMenu() { expand() }
 
     fun refresh() { if (on) push() }
 
@@ -90,7 +94,7 @@ object NativeChrome {
             val top = tpl.getJSONArray("top")
             for (i in 0 until top.length()) { val t = top.getJSONObject(i); items.put(item(t, index++, t.getString("l"), t.getDouble("y")).also { it.put("k", "${index - 1}|${t.getString("l")}") }) }
             val libT = tpl.getJSONObject("libs")
-            var y = 184.0
+            var y = 184.0 - scrollY
             for (lib in libs) {
                 val t = libT.optJSONObject(lib.type) ?: libT.getJSONObject("movie")
                 items.put(item(t, index, lib.title, y).also { it.put("ct", 180.0).put("cb", 449.5) }); index++
@@ -115,9 +119,10 @@ object NativeChrome {
 
     private fun expand() {
         if (!on || expanded) return
-        expanded = true
+        expanded = true; scrollY = 0.0
         push()
-        NativeHomePlugin.instance?.setRowsShiftNative(205f, true)
+        NativeSettingsScreen.menu(true)
+        NativeHomePlugin.instance?.setRowsShiftNative(235f, true)
         val key = payload(true).getJSONObject("nav").getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optBoolean("a") } ?: a.getJSONObject(0) }.getString("k")
         ui.postDelayed({ NativeHomePlugin.instance?.focusChromeKey(key) }, 60)
     }
@@ -126,23 +131,43 @@ object NativeChrome {
         if (!expanded) return
         expanded = false
         push()
+        NativeSettingsScreen.menu(false)
         NativeHomePlugin.instance?.setRowsShiftNative(0f, false)
-        if (focusRows) NativeHomePlugin.instance?.focusRowsNative()
+        if (focusRows) {
+            val pl = NativeHomePlugin.instance
+            if (NativeSettingsScreen.open) pl?.focusSettingsKey("tab:" + NativeSettingsScreen.currentTab())
+            else if (NativeBrowse.open) pl?.focusBrowseKey(NativeBrowse.lastCard)
+            else pl?.focusRowsNative()
+        }
     }
 
     /** True when the event was the menu's. */
     fun handle(event: String, rowId: String, key: String): Boolean {
+        if (NativeSettingsScreen.open && NativeSettingsScreen.handle(event, rowId, key)) return true
         if (!on) return false
         when (event) {
             "browseOpen" -> { NativeBrowse.lastCard = key; return false }
             "edgeLeft" -> { if (NativeNavigator.active) return false; expand(); return true }
-            "railFocus", "railActivity", "railHoldEnd", "railLongPress", "railVertical" -> return key.startsWith("nav~") || event == "railActivity" && expanded
+            "railFocus" -> {
+                if (!key.startsWith("nav~")) return false
+                val idx = key.removePrefix("nav~").substringBefore('|').toIntOrNull() ?: return true
+                val first = 5; val last = first + libs.size + 1 // libraries, More, Playlists
+                if (expanded && idx in first..last) {
+                    val base = 184.0 + (idx - first) * 27.5
+                    val top = base - scrollY; val bottom = top + 25.0
+                    val next = if (top < 184.0) base - 184.0 else if (bottom > 449.5) base + 25.0 - 449.5 else scrollY
+                    if (next != scrollY) { scrollY = next.coerceAtLeast(0.0); push() }
+                } else if (expanded && idx < first && scrollY != 0.0) { scrollY = 0.0; push() }
+                return true
+            }
+            "railActivity", "railHoldEnd", "railLongPress", "railVertical" -> return key.startsWith("nav~") || event == "railActivity" && expanded
             "railHandoff" -> { if (!key.startsWith("nav~")) return false; collapse(); return true }
             "railOpen" -> {
                 if (!key.startsWith("nav~")) return false
                 val title = key.removePrefix("nav~").substringAfter('|')
                 collapse(false)
                 NativeBrowse.close()
+                NativeSettingsScreen.close()
                 active = title
                 open(title)
                 return true

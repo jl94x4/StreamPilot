@@ -112,7 +112,7 @@ object NativeBoot {
                 if (isTv(context)) {
                     NativeHomePlugin.instance?.showRowsJson(json)
                     val libs = (0 until (home.optJSONArray("libraries")?.length() ?: 0)).mapNotNull { home.optJSONArray("libraries")?.optJSONObject(it) }
-                        .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type"))) }
+                        .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
                     NativeChrome.open = { title -> menuOpen(activity, title) }
                     val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
                     NativeChrome.start(context, libs, me?.optString("thumb")?.takeIf { it != "null" }.orEmpty(), me?.optString("username").orEmpty())
@@ -136,6 +136,7 @@ object NativeBoot {
     private fun menuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "menu $title")
         if (title == "Home") { NativeHomePlugin.instance?.restoreHome(); return }
+        if (title == "Settings") { NativeSettingsScreen.open(activity, NativeChrome.libraries()); return }
         val lib = NativeChrome.libraries().firstOrNull { it.title == title }
         if (lib != null) { NativeBrowse.open(activity, lib.key, lib.title, lib.type); return }
         AppToast.show(activity, "$title is not available without the web page yet.", false)
