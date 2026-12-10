@@ -111,10 +111,12 @@ object NativeBoot {
                 android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
                 if (isTv(context)) {
                     NativeHomePlugin.instance?.showRowsJson(json)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 700)
                     val libs = (0 until (home.optJSONArray("libraries")?.length() ?: 0)).mapNotNull { home.optJSONArray("libraries")?.optJSONObject(it) }
                         .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
                     NativeChrome.open = { title -> menuOpen(activity, title) }
                     val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
+                    NativeHero.init(context)
                     NativeChrome.start(context, libs, me?.optString("thumb")?.takeIf { it != "null" }.orEmpty(), me?.optString("username").orEmpty())
                 }
                 else {
@@ -136,6 +138,7 @@ object NativeBoot {
     private fun menuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "menu $title")
         if (title == "Home") { NativeHomePlugin.instance?.restoreHome(); return }
+        if (title != "Home") NativeHomePlugin.instance?.clearBillboardNative()
         if (title == "Search") { NativeSearch.open(activity); return }
         if (title == "Insights") { NativeInsights.open(activity); return }
         if (title == "Live TV") { NativeLiveTv.open(activity); return }
@@ -209,6 +212,7 @@ object NativeBoot {
         fun row(id: String, title: String, list: List<JSONObject>, landscape: Boolean): JSONObject? {
             if (list.isEmpty()) return null
             val music = list.all { BrowseCards.isMusic(it) }
+            list.take(40).forEach { NativeHero.put(it) }
             val cards = BrowseCards.cards(list.take(40), music, captions, "bottom-left", landscape, spoilerShows)
             for (i in 0 until cards.length()) {
                 val item = list[i]

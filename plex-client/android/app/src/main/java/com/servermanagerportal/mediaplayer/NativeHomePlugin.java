@@ -172,6 +172,7 @@ public class NativeHomePlugin extends Plugin {
                 view.setVisibility(View.VISIBLE);
                 setWebTransparent(true);
                 backCallback.setEnabled(true);
+                NativeHero.INSTANCE.restore();
                 view.restoreFocus();
             } catch (Throwable t) {
                 android.util.Log.w("SPSwallowed", "NativeHomePlugin:restoreHome", t);
@@ -606,6 +607,12 @@ public class NativeHomePlugin extends Plugin {
         if (activity != null) applyBrowse(activity, json, vw, true, rgb, false, null);
     }
 
+    void focusHeaderNative(final String key) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> { if (libHeader != null) { if (backCallback != null) backCallback.setEnabled(true); libHeader.focusKey(key); } });
+    }
+
     void focusBrowseKey(final String key) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -894,6 +901,24 @@ public class NativeHomePlugin extends Plugin {
                 home.setBillboard(json);
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomePlugin:666" + " " + ignored.getClass().getSimpleName()); }
             call.resolve();
+        });
+    }
+
+    void clearBillboardNative() {
+        final Activity activity = getActivity();
+        if (activity != null) activity.runOnUiThread(() -> { if (view != null) view.clearBillboard(); });
+    }
+
+    /** `setBillboard` without a PluginCall (Kotlin Home, no web page). */
+    void showBillboardJson(final String json) {
+        final Activity activity = getActivity();
+        final NativeHomeView home = view;
+        if (activity == null || home == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
+                home.setBillboard(json);
+            } catch (Throwable err) { android.util.Log.w("SPSwallowed", "showBillboardJson " + err); }
         });
     }
 
