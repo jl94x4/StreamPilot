@@ -3,6 +3,9 @@ package com.servermanagerportal.mediaplayer
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.NativeUserData
+import com.servermanagerportal.mediaplayer.data.Strings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -141,6 +144,16 @@ object NativeChrome {
         }
     }
 
+    @Volatile private var exitShown = false
+    private fun showExit() {
+        val a = NativeHomePlugin.instance?.activity ?: return
+        val s = Strings.forLocale(a.applicationContext, CapacitorPrefs(a.applicationContext).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        exitShown = true
+        NativeHomePlugin.instance?.showDialogJson(JSONObject().put("title", s.t("mediaPlayerPage.exitTitle")).put("body", s.t("mediaPlayerPage.exitBody")).put("accent", "247 198 0")
+            .put("buttons", JSONArray().put(JSONObject().put("l", s.t("mediaPlayerPage.exitConfirm")).put("k", "exit~ok")).put(JSONObject().put("l", s.t("mediaPlayerPage.exitCancel")).put("k", "exit~cancel"))).put("focus", "exit~cancel").toString())
+    }
+    private fun hideExit() { exitShown = false; NativeHomePlugin.instance?.showDialogJson(null); NativeHomePlugin.instance?.focusRowsNative() }
+
     /** True when the event was the menu's. */
     fun handle(event: String, rowId: String, key: String): Boolean {
         if (event == "focus" && !NativeBrowse.recommended) NativeHero.focus(key)
@@ -151,6 +164,7 @@ object NativeChrome {
         if (NativeLiveTv.open && NativeLiveTv.handle(event, key)) return true
         if (!on) return false
         when (event) {
+            "dialogPick" -> { if (!exitShown) return false; hideExit(); if (key == "exit~ok") NativeHomePlugin.instance?.activity?.finish(); return true }
             "browseOpen" -> { NativeBrowse.lastCard = key; return false }
             "edgeLeft" -> { if (NativeNavigator.active) return false; expand(); return true }
             "railFocus" -> {
@@ -181,9 +195,11 @@ object NativeChrome {
                 return true
             }
             "back" -> {
+                if (exitShown) { hideExit(); return true }
                 if (NativeBrowse.open && !expanded) { NativeBrowse.close(); NativeHomePlugin.instance?.restoreHome(); setActive("Home"); return true }
                 if (expanded) { collapse(); return true }
-                return false
+                if (NativeNavigator.active) return false
+                showExit(); return true
             }
         }
         return false
