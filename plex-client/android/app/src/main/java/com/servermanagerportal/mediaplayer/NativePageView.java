@@ -89,8 +89,10 @@ final class NativePageView extends FrameLayout {
         int align; // 0 start, 1 center, 2 end
         float[] widths = new float[0];
         float colW, minH, maxW, ring, up, endPad, anchorTo, anchorBase;
+        boolean clip; // an hscroll that clips at its own width (the season tab bar)
         boolean anchorEnd; // a root spacer with anchorTo grows so the root block flagged anchorEnd starts at that y (a hero anchored to the bottom)
         float scrollX;
+        float hpad; // extra width an autoWidth child adds to its text (beyond 2 x pad)
         Node owner; // the hscroll a card sits in
         // an action pill like the web's: accent (primary) or glass, white when focused, its icon and label measured off the web button
         boolean italic, shadow, tint;
@@ -179,6 +181,25 @@ final class NativePageView extends FrameLayout {
             case "flac": return new int[] {0xFFC7D2FE, 0x3D4F46E5, 0x80818CF8};
             default: return new int[] {0xFFE2E8F0, 0x2E94A3B8, 0x5994A3B8}; // sd / other
         }
+    }
+
+    /** Width of a box holding one tab hscroll (autoWidth tabs): the tabs end to end plus the box padding, capped at the box's maxW (the web bar's max-width). */
+    private float tabTrackWidth(Node box) {
+        Node sc = box.kids.isEmpty() ? null : box.kids.get(0);
+        if (sc == null || !"hscroll".equals(sc.type)) return box.maxW;
+        float g = sc.gap >= 0f ? sc.gap : gap;
+        float sum = 0f;
+        for (int i = 0; i < sc.kids.size(); i++) sum += autoWidth(sc.kids.get(i)) + (i > 0 ? g : 0f);
+        float w = sum + sc.endPad + 2f * box.pad;
+        return box.maxW > 0f ? Math.min(w, box.maxW) : w;
+    }
+
+    /** A tab-like child of an hscroll with no column width: its first text's width plus the box's padding on both sides (the web pill hugs its label). */
+    private float autoWidth(Node c) {
+        Node t = c;
+        while (t != null && (t.text == null || t.text.isEmpty()) && !t.kids.isEmpty()) t = t.kids.get(0);
+        float text = t != null && t.text != null && !t.text.isEmpty() ? textUnits(t.text, t.weight, t.size) : 0f;
+        return text + 2f * c.pad + c.hpad;
     }
 
     private float textUnits(String text, int weight, float size) {
@@ -292,6 +313,7 @@ final class NativePageView extends FrameLayout {
                 if (wd.optDouble(i, 0) < 0) {
                     JSONObject c = kids.optJSONObject(i);
                     if (c != null && c.optBoolean("autoW", false)) continue; // a pill sized from its text at layout (pillTextWidth)
+                    if (c != null && wd.optDouble(i, 0) == -3) continue; // a tab track sized from its tabs at layout (tabTrackWidth)
                     wd.put(i, c == null ? 0 : c.optDouble("w", 0));
                 }
             }
@@ -404,10 +426,12 @@ final class NativePageView extends FrameLayout {
         n.heroH = (float) o.optDouble("heroH", 47.5);
         n.heroW = (float) o.optDouble("heroW", 200);
         n.hug = o.optBoolean("hug", false);
+        n.clip = o.optBoolean("clip", false);
         n.fixed = o.optBoolean("fixed", false);
         n.vcenter = o.optBoolean("vcenter", false);
         n.colW = (float) o.optDouble("colW", 0);
         n.endPad = (float) o.optDouble("endPad", 0);
+        n.hpad = (float) o.optDouble("hpad", 0);
         n.anchorTo = (float) o.optDouble("anchorTo", 0);
         n.absY = (float) o.optDouble("absY", 0);
         n.dx = (float) o.optDouble("dx", 0);
@@ -740,8 +764,9 @@ final class NativePageView extends FrameLayout {
                 for (Node c : n.kids) {
                     c.owner = n;
                     markOwner(c, n);
-                    mh = Math.max(mh, measure(c, x + n.dx + cx, y, n.colW));
-                    cx += n.colW + g;
+                    float cw = n.colW > 0f ? n.colW : autoWidth(c);
+                    mh = Math.max(mh, measure(c, x + n.dx + cx, y, cw));
+                    cx += cw + g;
                 }
                 n.height = Math.max(mh, n.minH);
                 n.h = Math.max(0f, cx - g) + n.endPad; // content width
@@ -763,6 +788,7 @@ final class NativePageView extends FrameLayout {
                 for (int c = 0; c < n.widths.length && c < n.kids.size(); c++) {
                     Node kid = n.kids.get(c);
                     if (n.widths[c] == -2f && kid.btn && kid.autoW) n.widths[c] = pillTextWidth(kid);
+                    if (n.widths[c] == -3f) n.widths[c] = tabTrackWidth(kid); // a tab track: its tabs' width, at most the box's maxW
                 }
                 for (int c = 0; c < cols; c++) {
                     if (n.widths.length > 0 && n.widths[c] > 0f) fixedSum += n.widths[c];
@@ -1059,6 +1085,7 @@ final class NativePageView extends FrameLayout {
             if (along <= 1f) continue;
             // a card that overlaps the source's span on the other axis is a straight neighbour
             boolean overlap = dx != 0 ? (c.y < from.y + from.height && c.y + c.height > from.y) : (c.x - sx(c) < from.x - sx(from) + from.w && c.x - sx(c) + c.w > from.x - sx(from));
+            if (dx != 0 && !overlap && from.owner != null) continue; // a rail (season tabs, episode cards) ends at its last card: Left / Right never jumps to another row
             float score = along + across * (overlap ? 0.5f : 3f);
             if (score < bestScore) {
                 bestScore = score;
@@ -1178,7 +1205,8 @@ final class NativePageView extends FrameLayout {
                     return;
                 case "hscroll": {
                     canvas.save();
-                    canvas.clipRect(n.x * k - 7f * k, n.y * k - 7f * k, Math.max((n.x + n.w) * k + 7f * k, vw * k), (n.y + n.height) * k + 7f * k); // room for a lifted card and its ring; a rail runs on to the screen's edge, as the web's does
+                    if (n.clip) canvas.clipRect(n.x * k, n.y * k - 7f * k, (n.x + n.w) * k, (n.y + n.height) * k + 7f * k); // a tab bar: nothing shows outside its track
+                    else canvas.clipRect(n.x * k - 7f * k, n.y * k - 7f * k, Math.max((n.x + n.w) * k + 7f * k, vw * k), (n.y + n.height) * k + 7f * k); // room for a lifted card and its ring; a rail runs on to the screen's edge, as the web's does
                     canvas.translate(-n.scrollX * k, 0f);
                     boolean pushed = false;
                     for (Node c : n.kids) {

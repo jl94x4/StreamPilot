@@ -68,22 +68,19 @@ class ItemPage {
         // a movie / show page is laid out up from the web's button row: its top, and where the synopsis ends and how wide it runs
         val lay = if (tabs.isEmpty()) JSONObject().put("rowTop", MOVIE_ROW_TOP).put("synBottom", MOVIE_SYN_BOTTOM) else null
         if (tabs.isNotEmpty()) {
-            // the web's season pills: a dark rounded track holding the tabs, the open one a lighter chip
-            val tw = tabs.map { t -> if (t.optString("label").length <= 4) 41.0 else 55.5 }
-            val trackW = 5.5 + tw.sum() + 4.5 * tabs.size + 3.0 + 5.5
-            val widths = JSONArray().also { w -> w.put(5.5); tw.forEach { w.put(it) }; w.put(0.0) }
-            val inner = JSONObject().put("type", "row").put("widths", widths).put("gap", 4.5).put("vcenter", true).put("children", JSONArray().also { a ->
-                a.put(JSONObject().put("type", "spacer").put("h", 1.0))
+            // the web's season pills: a dark rounded track holding the tabs, the open one a lighter chip. Each tab hugs its label, and
+            // the track is at most the web bar's max-width (52rem = 560 units) and scrolls: a show with 72 seasons keeps the same bar.
+            val inner = JSONObject().put("type", "hscroll").put("clip", true).put("gap", 4.5).put("top", 0.0).put("endPad", 3.0).put("minH", 22.0).put("children", JSONArray().also { a ->
+                a.put(JSONObject().put("type", "spacer").put("h", 1.0).put("hpad", 5.5))
                 tabs.forEach { t ->
                     val on = t.optBoolean("active", false)
-                    a.put(JSONObject().put("type", "box").put("key", "tab~" + t.optString("key")).put("pad", 5.0).put("minH", 22.0).put("radius", 11.0).put("fill", if (on) "#33FFFFFF" else "#00000000")
+                    a.put(JSONObject().put("type", "box").put("key", "tab~" + t.optString("key")).put("pad", 5.0).put("hpad", 11.5).put("minH", 22.0).put("radius", 11.0).put("fill", if (on) "#33FFFFFF" else "#00000000")
                         .put("children", arr(text(t.optString("label"), 9.2, if (on) 700 else 500, "#FFFFFFFF", 12.0, maxLines = 1, align = "center", top = 2.2))))
                 }
-                a.put(JSONObject().put("type", "spacer").put("h", 1.0))
             })
             blocks.put(JSONObject().put("type", "spacer").put("h", 9.5))
-            blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(trackW).put(0.0)).put("gap", 0.0).put("vcenter", false).put("children", JSONArray()
-                .put(JSONObject().put("type", "box").put("pad", 2.75).put("radius", 14.0).put("fill", "#A6000000").put("children", arr(inner)))
+            blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(-3.0).put(0.0)).put("gap", 0.0).put("vcenter", false).put("children", JSONArray()
+                .put(JSONObject().put("type", "box").put("pad", 2.75).put("maxW", 560.0).put("radius", 14.0).put("fill", "#A6000000").put("children", arr(inner)))
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
         blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", if (isSeason) 257.5 else 242.5) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")).put("adj", true) })
