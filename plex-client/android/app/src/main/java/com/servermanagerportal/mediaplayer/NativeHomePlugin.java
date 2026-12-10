@@ -80,6 +80,12 @@ public class NativeHomePlugin extends Plugin {
                     view.setVisibility(View.VISIBLE);
                     view.enterDetails(backdrop, "", true, false);
                     setWebTransparent(true);
+                    final View layer = view;
+                    layer.setTranslationY(0f);
+                    v.setScrollListener(px -> layer.setTranslationY(-px)); // the picture moves with the page, as on the web page
+                } else {
+                    v.setScrollListener(null);
+                    if (view != null) view.setTranslationY(0f);
                 }
                 // Back goes to the navigator while its page is up
                 if (backCallback != null) backCallback.setEnabled(true);
@@ -103,6 +109,8 @@ public class NativeHomePlugin extends Plugin {
         if (activity == null || pageView == null) return;
         activity.runOnUiThread(() -> {
             boolean had = pageView.hasFocusInside();
+            pageView.setScrollListener(null);
+            if (view != null) view.setTranslationY(0f);
             pageView.clear();
             if (backCallback != null) backCallback.setEnabled(false);
             if (view != null) {

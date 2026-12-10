@@ -848,7 +848,7 @@ object NativeNavigator {
         var name = ""
         for (i in 0 until rails.length()) {
             val cards = rails.optJSONObject(i)?.optJSONArray("cards") ?: continue
-            for (j in 0 until cards.length()) if (cards.optJSONObject(j)?.optString("key") == id) name = cards.getJSONObject(j).optString("title")
+            for (j in 0 until cards.length()) if (cards.optJSONObject(j)?.optString("key") == id) { name = cards.getJSONObject(j).optString("title"); personFallback[id] = cards.getJSONObject(j).optString("img") }
         }
         if (name.isEmpty() || busy) return
         busy = true
@@ -856,6 +856,8 @@ object NativeNavigator {
     }
 
     private var bioOpen = false
+    /** The photo on the cast card that opened a person, for when the person has no thumb of their own. */
+    private val personFallback = HashMap<String, String>()
     private fun bio(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         if (!top.person || busy) return
@@ -884,7 +886,7 @@ object NativeNavigator {
         val path = if (profile == null || profile.isNull("profilePath")) "" else profile.optString("profilePath").trim()
         val photo = when {
             path.isNotEmpty() -> if (path.startsWith("http")) path else "https://image.tmdb.org/t/p/h632" + (if (path.startsWith("/")) path else "/$path")
-            else -> ItemImages.resize(bundle.optJSONObject("person")?.takeIf { !it.isNull("thumb") }?.optString("thumb"), 600, 600, 72) ?: ""
+            else -> ItemImages.resize(bundle.optJSONObject("person")?.takeIf { !it.isNull("thumb") }?.optString("thumb"), 600, 600, 72) ?: personFallback[id].orEmpty()
         }
         val art = rows.map { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("art")) }.filter { it.isNotEmpty() }.ifEmpty { rows.map { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("thumb")) }.filter { it.isNotEmpty() } }
         val backdrop = art.randomOrNull()?.let { ItemImages.backdrop(it, dev) } ?: ""

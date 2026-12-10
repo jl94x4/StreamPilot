@@ -146,6 +146,11 @@ final class NativePageView extends FrameLayout {
 
     private final NativeHomeImages images;
     private final java.util.Map<String, android.graphics.Bitmap> bitmaps = new java.util.HashMap<>();
+    /** Told the scroll offset (px) so a backdrop layer behind the page can move with it. */
+    interface ScrollListener { void onScroll(float px); }
+    private ScrollListener scrollListener;
+    private float reportedScrollY = Float.NaN;
+    void setScrollListener(ScrollListener l) { scrollListener = l; reportedScrollY = Float.NaN; if (l == null) return; invalidate(); }
     private String backdropUrl = "";
     private float backdropH;
 
@@ -1176,6 +1181,7 @@ final class NativePageView extends FrameLayout {
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (scrollListener != null && scrollY != reportedScrollY) { reportedScrollY = scrollY; scrollListener.onScroll(scrollY); }
             canvas.save();
             canvas.translate(0f, -scrollY);
             drawBackdrop(canvas);
