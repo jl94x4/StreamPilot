@@ -23,6 +23,7 @@ object NativeHero {
     private var lastRow = ""
     private var strings: Strings? = null
     private var dateFormat = "long"
+    private var sources: JSONObject? = null
 
     @Volatile var firstKey = ""
     fun put(item: JSONObject) { val k = Js.str(item.opt("ratingKey")); if (k.isNotEmpty()) { items[k] = item; if (firstKey.isEmpty()) firstKey = k } }
@@ -31,9 +32,12 @@ object NativeHero {
     fun showFirst() { lastKey = ""; if (firstKey.isNotEmpty()) focus(firstKey) }
 
     fun init(context: Context) {
+        appContext = context.applicationContext
         val prefs = CapacitorPrefs(context)
         strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
-        dateFormat = NativeSettings(prefs).player().optString("dateFormat", "long").ifEmpty { "long" }
+        val player = NativeSettings(prefs).player()
+        dateFormat = player.optString("dateFormat", "long").ifEmpty { "long" }
+        sources = player.optJSONObject("ratingSources")
     }
 
     private fun t(key: String, vars: Map<String, Any?> = emptyMap()): String {
@@ -48,6 +52,34 @@ object NativeHero {
         lastKey = key; current = key
         val plugin = NativeHomePlugin.instance ?: return
         try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${e.message}") }
+        if (ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 && !fetched.contains(key)) {
+            ui.removeCallbacksAndMessages("hero")
+            ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 700)
+        }
+    }
+
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val fetched = java.util.Collections.synchronizedSet(HashSet<String>())
+    @Volatile private var appContext: Context? = null
+
+    /** The ratings (Rotten Tomatoes / IMDb / TMDB) come with the full item: fetched once for the card the remote rests on, then the copy is drawn again. */
+    private fun hydrate(key: String) {
+        android.util.Log.i("NativeBoot", "hero hydrate start $key ctx=${appContext != null} cur=$current")
+        val c = appContext ?: return
+        if (key != current || !fetched.add(key)) return
+        Thread {
+            try {
+                val item = items[key] ?: return@Thread
+                val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
+                val full = NativeItemExtras.routes(c).handle("/api/media-player/item/$key", "GET", q, JSONObject(), setOf("all"))?.optJSONObject("item") ?: run { android.util.Log.i("NativeBoot", "hero hydrate null"); return@Thread }
+                android.util.Log.i("NativeBoot", "hero hydrate $key keys=${full.keys().asSequence().toList()} item=${full.optJSONObject("item")?.keys()?.asSequence()?.toList()}")
+                val ratings = full.optJSONObject("ratings") ?: return@Thread
+                item.put("ratings", ratings)
+                if (str(item.opt("summary")).isEmpty() && full.optString("summary").isNotEmpty()) item.put("summary", full.optString("summary"))
+                if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia"))
+                if (key == current) NativeHomePlugin.instance?.showBillboardJson(payload(item).toString())
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${e.message}") }
+        }.start()
     }
 
     private fun str(v: Any?) = Js.str(v).let { if (it == "null") "" else it }
@@ -71,7 +103,7 @@ object NativeHero {
         val castText = listOf(if (directors.isNotEmpty()) t("mediaPlayerPage.directedByNames", mapOf("names" to directors.take(2).joinToString(", "))) else "", cast.take(4).joinToString(", ")).filter { it.isNotEmpty() }.joinToString("\n")
         return JSONObject().put("key", str(item.opt("ratingKey"))).put("dir", "").put("logo", ItemImages.logo(str(item.opt("logo"))) ?: "").put("title", title)
             .put("tagline", if (epCode.isEmpty() && epTitle.isEmpty()) str(item.opt("tagline")).trim() else "").put("watched", item.optBoolean("watched"))
-            .put("meta", parts).put("csm", "").put("pills", JSONArray()).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
+            .put("meta", parts).put("csm", item.optJSONObject("commonSenseMedia")?.optString("ageLabel").orEmpty().let { if (it == "null") "" else it }).put("pills", try { ItemChips.ratingPills(item.optJSONObject("ratings"), sources) } catch (_: Exception) { JSONArray() }).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
             .put("svc", "").put("svcData", "").put("svcColor", "")
     }
 }
