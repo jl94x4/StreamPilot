@@ -548,7 +548,7 @@ export const NativeSettingsBridge: React.FC = () => {
                 else webPress();
                 return;
             }
-            if (key === 'save') saveShadow();
+            if (key === 'save' && !nativeScreenOn('settingsSave')) saveShadow();
             // Toggles, hearts, reorder arrows, Save / Discard: native keeps the remote.
             if (kind === 'toggle' || kind === 'heart' || kind === 'reorder') {
                 if (nativeScreenOn('settingsPress')) {

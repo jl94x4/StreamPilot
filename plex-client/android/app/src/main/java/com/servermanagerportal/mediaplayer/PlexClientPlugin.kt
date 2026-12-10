@@ -684,31 +684,57 @@ class PlexClientPlugin : Plugin() {
     @PluginMethod
     fun settingsSave(call: PluginCall) {
         try {
-            val st = org.json.JSONObject(call.getString("state") ?: "{}")
-            val mem = object : com.servermanagerportal.mediaplayer.data.KeyValueWriter {
-                val map = linkedMapOf<String, String>()
-                override fun get(key: String) = map[key]
-                override fun put(key: String, value: String) { map[key] = value }
-                override fun remove(key: String) { map.remove(key) }
-            }
-            val direct = st.optString("direct")
-            if (direct.isNotEmpty()) mem.put(com.servermanagerportal.mediaplayer.data.NativeSettings.DIRECT_KEY, direct)
-            val before = LinkedHashMap(mem.map)
-            val hero = st.optJSONObject("hero") ?: org.json.JSONObject()
-            val d = com.servermanagerportal.mediaplayer.data.SettingsDraft(
-                st.optJSONObject("saved") ?: org.json.JSONObject(), hero.optBoolean("savedCw"), hero.optString("savedMode", "trending_week"), hero.optBoolean("savedSeasonal"),
-                st.optString("portalSaved"), st.optString("relaySaved"))
-            d.apply(com.servermanagerportal.mediaplayer.data.SettingsSchema.Patch(st.optJSONObject("draft") ?: org.json.JSONObject(), hero.optBoolean("cw"), null))
-            d.setHeroMode(hero.optString("mode", "trending_week")); d.setHeroSeasonalOnly(hero.optBoolean("seasonal"))
-            d.portalUrl = st.optString("portal"); d.wtRelayUrl = st.optString("relay")
-            val r = com.servermanagerportal.mediaplayer.data.SettingsSave(mem, "").save(d)
-            val writes = org.json.JSONObject()
-            mem.map.forEach { (k, v) -> if (before[k] != v) writes.put(k, v) }
-            before.keys.filter { it !in mem.map }.forEach { writes.put(it, org.json.JSONObject.NULL) }
-            call.resolve(JSObject().put("json", org.json.JSONObject().put("ok", r.ok).put("field", r.field).put("error", r.error).put("writes", writes).toString()))
+            call.resolve(JSObject().put("json", runSettingsSave(call, commit = false).toString()))
         } catch (e: Exception) {
             call.reject("settingsSave failed: ${e.message}")
         }
+    }
+
+    /**
+     * {state} -> {json: "{ok, field?, error?, writes, committed}"}: the real Save. Same work as [settingsSave], and when the draft is valid the writes also go to the
+     * stores native code reads (`SettingsCommit`), so a native screen sees the new settings at once. The caller (the page) applies the same `writes` to its own `localStorage`.
+     */
+    @PluginMethod
+    fun settingsCommit(call: PluginCall) {
+        try {
+            call.resolve(JSObject().put("json", runSettingsSave(call, commit = true).toString()))
+        } catch (e: Exception) {
+            call.reject("settingsCommit failed: ${e.message}")
+        }
+    }
+
+    private fun runSettingsSave(call: PluginCall, commit: Boolean): org.json.JSONObject {
+        val st = org.json.JSONObject(call.getString("state") ?: "{}")
+        val mem = object : com.servermanagerportal.mediaplayer.data.KeyValueWriter {
+            val map = linkedMapOf<String, String>()
+            override fun get(key: String) = map[key]
+            override fun put(key: String, value: String) { map[key] = value }
+            override fun remove(key: String) { map.remove(key) }
+        }
+        val direct = st.optString("direct")
+        if (direct.isNotEmpty()) mem.put(com.servermanagerportal.mediaplayer.data.NativeSettings.DIRECT_KEY, direct)
+        // The saved addresses are in the copy too, so clearing one shows up as a removal in `writes`.
+        st.optString("portalSaved").takeIf { it.isNotEmpty() }?.let { mem.put(com.servermanagerportal.mediaplayer.data.SettingsSave.KEY_PORTAL, it) }
+        st.optString("relaySaved").takeIf { it.isNotEmpty() }?.let { mem.put(com.servermanagerportal.mediaplayer.data.SettingsSave.KEY_RELAY, it) }
+        val before = LinkedHashMap(mem.map)
+        val hero = st.optJSONObject("hero") ?: org.json.JSONObject()
+        val d = com.servermanagerportal.mediaplayer.data.SettingsDraft(
+            st.optJSONObject("saved") ?: org.json.JSONObject(), hero.optBoolean("savedCw"), hero.optString("savedMode", "trending_week"), hero.optBoolean("savedSeasonal"),
+            st.optString("portalSaved"), st.optString("relaySaved"))
+        d.apply(com.servermanagerportal.mediaplayer.data.SettingsSchema.Patch(st.optJSONObject("draft") ?: org.json.JSONObject(), hero.optBoolean("cw"), null))
+        d.setHeroMode(hero.optString("mode", "trending_week")); d.setHeroSeasonalOnly(hero.optBoolean("seasonal"))
+        d.portalUrl = st.optString("portal"); d.wtRelayUrl = st.optString("relay")
+        val r = com.servermanagerportal.mediaplayer.data.SettingsSave(mem, "").save(d)
+        val writes = org.json.JSONObject()
+        mem.map.forEach { (k, v) -> if (before[k] != v) writes.put(k, v) }
+        before.keys.filter { it !in mem.map }.forEach { writes.put(it, org.json.JSONObject.NULL) }
+        var committed = 0
+        if (commit && r.ok) {
+            val asMap = linkedMapOf<String, String?>()
+            writes.keys().forEach { k -> asMap[k] = if (writes.isNull(k)) null else writes.getString(k) }
+            committed = com.servermanagerportal.mediaplayer.data.SettingsCommit.apply(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(context), asMap).size
+        }
+        return org.json.JSONObject().put("ok", r.ok).put("field", r.field).put("error", r.error).put("writes", writes).put("committed", committed)
     }
 
     /** {menuOpen?: bool, title?: string, state?: 'loading' | 'empty' | 'failed', message?: string, retry?: string} -> {json: "{count, cards, layout, vw}"}: the native Watchlist screen's cards and layout, from Plex and the native settings only. */

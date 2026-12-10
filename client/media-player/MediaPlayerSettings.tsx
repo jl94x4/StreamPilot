@@ -60,7 +60,11 @@ import {
     readPlayerSettings,
     writePlayerSettings,
     PLAYER_HOME_TRAILER_SOURCES,
+    PLAYER_SETTINGS_EVENT,
+    PLAYER_SETTINGS_KEY,
+    normalizePlayerSettings,
 } from './playerSettings';
+import { loadKotlinSettingsCommit, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { usePlayerSettings } from './usePlayerSettings';
 import { formatPlayerDate } from './playerUtils';
 import { RowHeaderMark } from '../shared/RowHeaderMark';
@@ -1117,8 +1121,81 @@ export const MediaPlayerSettings: React.FC<Props> = ({ onBack, isAdmin = false }
         return true;
     };
 
+    // The real Save on a TV (smpNativeScreens=settingsSave): Kotlin (`SettingsSave`) works out the writes and puts them where native code reads them (`SettingsCommit`);
+    // the page then applies the same writes to its own localStorage and state, so both copies agree at once. Returns null when Kotlin cannot be asked (the page saves itself).
+    const saveWithKotlin = async (): Promise<boolean | null> => {
+        const heroLive = canEditHero && heroBaseline;
+        const get = (k: string) => { try { return window.localStorage.getItem(k) || ''; } catch { return ''; } };
+        const res = await loadKotlinSettingsCommit({
+            draft: settings,
+            saved: readPlayerSettings(),
+            direct: get('plexClient.directSettings'),
+            hero: {
+                mode: heroLive ? heroMode : heroBaseline?.mode ?? heroMode,
+                seasonal: heroLive ? heroSeasonalOnly : heroBaseline?.seasonalInWindowOnly ?? heroSeasonalOnly,
+                cw: heroLive ? cwSeasonPoster : heroBaseline?.continueWatchingSeasonPoster ?? cwSeasonPoster,
+                savedMode: heroBaseline?.mode ?? heroMode,
+                savedSeasonal: heroBaseline?.seasonalInWindowOnly ?? heroSeasonalOnly,
+                savedCw: heroBaseline?.continueWatchingSeasonPoster ?? cwSeasonPoster,
+            },
+            portal: showPortalUrlField ? portalUrlDraft : portalUrlBaseline,
+            portalSaved: portalUrlBaseline,
+            relay: showWtRelayField ? wtRelayDraft : wtRelayBaseline,
+            relaySaved: wtRelayBaseline,
+        });
+        if (!res) return null;
+        if (!res.ok) {
+            if (res.field === 'relay') setWtRelayError(res.error || t('mediaPlayerPage.settingsWtRelayUrlInvalid'));
+            else setPortalError(res.error || t('mediaPlayerPage.settingsPortalUrlInvalid'));
+            return false;
+        }
+        const w = res.writes;
+        const put = (key: string) => { if (key in w) { try { if (w[key] === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, String(w[key])); } catch { /* ignore */ } } };
+        if ('plexClient.wtRelayUrl' in w) {
+            writeStoredWtRelayUrl(String(w['plexClient.wtRelayUrl'] || ''));
+            const url = readStoredWtRelayUrl();
+            setWtRelayBaseline(url); setWtRelayDraft(url); setWtRelayError('');
+        }
+        if ('plexClient.portalBaseUrl' in w) {
+            writeStoredPortalBaseUrl(String(w['plexClient.portalBaseUrl'] || ''));
+            const url = readStoredPortalBaseUrl();
+            setPortalUrlBaseline(url); setPortalUrlDraft(url); setPortalError('');
+        }
+        if (PLAYER_SETTINGS_KEY in w || 'plexClient.directSettings' in w) {
+            put('plexClient.directSettings');
+            put(PLAYER_SETTINGS_KEY);
+            window.dispatchEvent(new Event(PLAYER_SETTINGS_EVENT));
+            // Off the Plex-direct path the server keeps a copy too (direct mode: the same local merge again).
+            try { void saveMediaPlayerSettings(normalizePlayerSettings(JSON.parse(get(PLAYER_SETTINGS_KEY)))).catch(() => undefined); } catch { /* ignore */ }
+        }
+        if ('plexClient.homeHeroConfig' in w) {
+            put('plexClient.homeHeroConfig');
+            try {
+                const hero = JSON.parse(String(w['plexClient.homeHeroConfig'] || '{}')) as { mode?: string; seasonalInWindowOnly?: boolean; continueWatchingSeasonPoster?: boolean };
+                const mode = HERO_MODE_VALUES.includes(hero.mode as HeroMode) ? (hero.mode as HeroMode) : heroMode;
+                setHeroMode(mode);
+                setHeroSeasonalOnly(hero.seasonalInWindowOnly === true);
+                setCwSeasonPoster(hero.continueWatchingSeasonPoster === true);
+                setHeroBaseline({ mode, seasonalInWindowOnly: hero.seasonalInWindowOnly === true, continueWatchingSeasonPoster: hero.continueWatchingSeasonPoster === true });
+                void saveMediaPlayerHomeHeroConfig({ mode, seasonalInWindowOnly: hero.seasonalInWindowOnly === true, continueWatchingSeasonPoster: hero.continueWatchingSeasonPoster === true }).catch(() => undefined);
+            } catch { /* ignore */ }
+            clearHeroSlidesCache();
+        }
+        return true;
+    };
+
     const handleSave = async () => {
         try {
+            if (nativeScreenOn('settingsSave')) {
+                const done = await saveWithKotlin();
+                if (done !== null) {
+                    if (!done) { setSaveState('error'); return; }
+                    setSaveState('saved');
+                    if (tvShell && isNativeHomeSupported()) nativeToast(t('mediaPlayerPage.settingsSaved'));
+                    else setToasts((prev) => pushToast(prev, t('mediaPlayerPage.settingsSaved'), 'success'));
+                    return;
+                }
+            }
             if (!persistWtRelayUrl() || !persistPortalUrl()) {
                 setSaveState('error');
                 return;

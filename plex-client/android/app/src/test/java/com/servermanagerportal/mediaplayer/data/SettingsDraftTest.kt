@@ -112,4 +112,23 @@ class SettingsDraftTest {
     }
 
     @Test fun anUnknownRowHasNoAction() { ready(); assertNull(schema().press("playback", "playback|toggle|nope")) }
+    @Test fun everyToggleAndChoiceOnEveryTabHasAnAction() {
+        ready()
+        // Weather on shows the city, position and unit rows too.
+        val settings = JSONObject(device.toString()).put("screensaverWeather", "glass")
+        val s = schema(settings)
+        val missing = ArrayList<String>()
+        for (tab in listOf("home", "layout", "playback", "audio", "titles", "display", "screensaver")) {
+            val rows = s.rows(tab, emptyList(), false, java.util.Locale.ENGLISH, SettingsSchema.PerfFlags()) ?: continue
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONObject(i)
+                if (row.getString("k") != "toggle" && row.getString("k") != "choice") continue
+                val k = row.getJSONArray("keys").getString(0)
+                if (tab == "display" && k.contains("perf", ignoreCase = true)) continue
+                val value = if (row.getString("k") == "choice") s.choices(tab, k, emptyList(), false, SettingsSchema.PerfFlags(), java.util.Locale.ENGLISH).firstOrNull() ?: "" else ""
+                if (SettingsSchema(settings, strings()).press(tab, k, value) == null) missing.add(k)
+            }
+        }
+        assertEquals(emptyList<String>(), missing)
+    }
 }

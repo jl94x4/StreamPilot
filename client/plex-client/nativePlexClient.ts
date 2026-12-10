@@ -13,6 +13,7 @@ type CapPlexClient = {
     textPrompt: (options: { title: string; value: string; hint?: string; ok?: string; cancel?: string }) => Promise<{ text: string; cancelled: boolean }>;
     settingsAccountPress: (options: { rowKey: string; account: string; locale: string }) => Promise<{ json: string }>;
     settingsSave: (options: { state: string }) => Promise<{ json: string }>;
+    settingsCommit: (options: { state: string }) => Promise<{ json: string }>;
     itemPage: (options: { extras: string }) => Promise<{ json: string }>;
     itemWrite: (options: { input: string }) => Promise<{ json: string }>;
     insightDetail: (options: { items: string; strings: string; locale: string; kind: string; accent: string; extras?: string }) => Promise<{ json: string }>;
@@ -147,7 +148,7 @@ export const loadKotlinRoute = async (
  * On by default (9 Dec). localStorage `smpNativeScreens` overrides: a comma list picks screens (it may add `pagewrites`, the
  * page-model write reducer, still experimental), `off` / `none` returns every screen to the web page.
  */
-const DEFAULT_NATIVE_SCREENS = ['collection', 'hub', 'insights', 'item', 'library', 'person', 'playlists', 'studio', 'watchlist', 'watchtogether'];
+const DEFAULT_NATIVE_SCREENS = ['collection', 'hub', 'insights', 'item', 'library', 'person', 'playlists', 'settingsInput', 'settingsPress', 'settingsSave', 'studio', 'watchlist', 'watchtogether'];
 export const nativeScreenOn = (name: string): boolean => {
     try {
         const raw = localStorage.getItem('smpNativeScreens');
@@ -546,6 +547,21 @@ export const loadKotlinSettingsSave = async (state: unknown): Promise<{ ok: bool
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform()) return null;
         const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsSave({ state: JSON.stringify(state) });
+        return answer.json ? JSON.parse(answer.json) : null;
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * The real Save: Kotlin works out what Save writes (`SettingsSave`) and, when the draft is valid, writes it to the stores native code reads
+ * (`SettingsCommit`). The caller applies the same `writes` to the page's own localStorage. Null when Kotlin cannot be asked (the page then saves itself).
+ */
+export const loadKotlinSettingsCommit = async (state: unknown): Promise<{ ok: boolean; field: string; error: string; writes: Record<string, string | null>; committed: number } | null> => {
+    try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return null;
+        const answer = await registerPlugin<CapPlexClient>('PlexClient').settingsCommit({ state: JSON.stringify(state) });
         return answer.json ? JSON.parse(answer.json) : null;
     } catch {
         return null;
