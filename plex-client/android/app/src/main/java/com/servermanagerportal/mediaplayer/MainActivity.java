@@ -507,6 +507,11 @@ public class MainActivity extends BridgeActivity {
         if (content != null) {
             for (int i = content.getChildCount() - 1; i >= 0; i--) {
                 android.view.View c = content.getChildAt(i);
+                if (c instanceof NativeScreensaverView && c.getVisibility() == android.view.View.VISIBLE) {
+                    // the screensaver sits over everything: any key must reach it even when the page or WebView holds the focus
+                    if (c.dispatchKeyEvent(event)) return true;
+                    break;
+                }
                 if (c instanceof NativeDialogView && c.getVisibility() == android.view.View.VISIBLE) {
                     if (c.dispatchKeyEvent(event)) return true;
                     break;
