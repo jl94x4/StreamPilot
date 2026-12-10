@@ -323,6 +323,14 @@ object NativeBoot {
             val hero = Js.truthy(hub.opt("heroRow"))
             row(hub.optString("identifier").ifEmpty { "hub:" + hub.optString("title") }, hub.optString("title"), list, hero)?.let { rows.put(it) }
         }
+        run {
+            val pools = HashMap<String, List<JSONObject>>()
+            pools["continue"] = cw
+            pools["watchlist"] = watchlistItems.orEmpty()
+            for (hub in hubs) pools["hub:" + hub.optString("identifier") + " " + hub.optString("title")] = items(hub.optJSONArray("items"))
+            pools["all"] = pools.values.flatten().filter { !BrowseCards.isMusic(it) }
+            NativeScreensaver.setPools(pools)
+        }
         return JSONObject().put("fresh", false).put("surface", "7 8 12").put("accent", "247 198 0")
             .put("tint", player.optBoolean("detailsArtworkTint", true)).put("rows", rows).toString()
     }

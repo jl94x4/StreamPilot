@@ -1,0 +1,144 @@
+package com.servermanagerportal.mediaplayer
+
+import android.app.Activity
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import com.servermanagerportal.mediaplayer.data.BrowseCards
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.Js
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The TV screensaver with no web page: after the idle delay (Settings > Screensaver) on Home it cycles artwork from the chosen source
+ * through [NativeScreensaverView] (via the plugin's setScreensaver), and any remote key dismisses it. The pool is Home's own titles
+ * (Plex data only): Continue Watching, the Watchlist, or the Home row that matches the source.
+ */
+object NativeScreensaver {
+    private val ui = Handler(Looper.getMainLooper())
+    @Volatile private var pools: Map<String, List<JSONObject>> = emptyMap()
+    @Volatile private var showing = false
+    @Volatile private var swallowUp = 0
+    private var deck: List<JSONObject> = emptyList()
+    private var index = 0
+    private var gen = 0
+    private var activity: Activity? = null
+
+    private val idle = Runnable { start() }
+    private val next = Runnable { advance() }
+
+    /** Home calls this with the pools it just built (continue, watchlist, every hub's titles by hub name). */
+    fun setPools(p: Map<String, List<JSONObject>>) { pools = p }
+
+    private fun settings(): JSONObject = try { com.servermanagerportal.mediaplayer.data.NativeSettings(CapacitorPrefs(activity!!.applicationContext)).player() } catch (_: Exception) { JSONObject() }
+
+    private fun delayMs(): Long = settings().optInt("screensaverDelayMin", 2) * 60_000L
+
+    /** Every key press in MainActivity: wakes from the screensaver (and eats that key), or restarts the idle timer. */
+    @JvmStatic fun onKey(a: Activity, e: KeyEvent): Boolean {
+        activity = a
+        if (showing) {
+            if (e.action == KeyEvent.ACTION_DOWN) { stop(); swallowUp = e.keyCode }
+            return true
+        }
+        if (e.action == KeyEvent.ACTION_UP && swallowUp == e.keyCode) { swallowUp = 0; return true }
+        rearm()
+        return false
+    }
+
+    @JvmStatic fun rearm() {
+        ui.removeCallbacks(idle)
+        if (activity == null) return
+        ui.postDelayed(idle, Math.max(30_000L, delayMs()))
+    }
+
+    private fun homeVisible(): Boolean =
+        !PlayerBridge.get().isPlayerForeground() && !NativeNavigator.active && !NativeBrowse.open && !NativeSettingsScreen.open
+
+    private fun poolFor(source: String): List<JSONObject> {
+        val p = pools
+        val all = p["all"].orEmpty()
+        val pick: List<JSONObject>? = when (source) {
+            "continue_watching" -> p["continue"]
+            "watchlist" -> p["watchlist"]
+            "trending" -> match(p, "trend")
+            "popular" -> match(p, "popular|top")
+            "new_releases" -> match(p, "new|release")
+            "recently_added" -> match(p, "recent")
+            "most_watched" -> match(p, "most")
+            "unwatched" -> all.filter { !it.optBoolean("watched") }
+            "recommended" -> match(p, "recommend|because")
+            else -> all
+        }
+        return (pick?.takeIf { it.isNotEmpty() } ?: p["continue"]?.takeIf { it.isNotEmpty() } ?: all)
+            .filter { art(it).isNotEmpty() }
+    }
+
+    private fun match(p: Map<String, List<JSONObject>>, re: String): List<JSONObject>? {
+        val rx = Regex(re, RegexOption.IGNORE_CASE)
+        return p.filterKeys { it.startsWith("hub:") && rx.containsMatchIn(it) }.values.flatten().takeIf { it.isNotEmpty() }
+    }
+
+    private fun art(item: JSONObject): String =
+        Js.str(item.opt("art")).ifEmpty { Js.str(item.opt("heroArt")) }.ifEmpty { Js.str(item.opt("thumb")) }.let { if (it == "null") "" else it }
+
+    private fun url(item: JSONObject): String {
+        val a = activity ?: return ""
+        val src = art(item)
+        if (src.isEmpty()) return ""
+        return BrowseCards.absoluteUrl(com.servermanagerportal.mediaplayer.data.ItemImages.backdrop(src, NativeItemExtras.device(a.applicationContext, false)).orEmpty())
+    }
+
+    private fun start() {
+        val a = activity ?: return
+        val s = settings()
+        if (!homeVisible()) { rearm(); return }
+        val items = poolFor(s.optString("screensaverSource", "continue_watching"))
+        if (items.isEmpty()) { rearm(); return }
+        deck = items.shuffled().distinctBy { Js.str(it.opt("grandparentRatingKey")).ifEmpty { Js.str(it.opt("ratingKey")) } }
+        index = 0
+        showing = true
+        show(s)
+    }
+
+    private fun show(s: JSONObject) {
+        val a = activity ?: return
+        val item = deck[index % deck.size]
+        val nextItem = deck[(index + 1) % deck.size]
+        val title = Js.str(item.opt("grandparentTitle")).ifEmpty { Js.str(item.opt("showTitle")) }.ifEmpty { Js.str(item.opt("title")) }
+        val look = s.optString("screensaverStyle", "slideshow")
+        val info = s.optString("screensaverInfo", "title")
+        val pos = s.optString("screensaverClockPos", "bottomLeft")
+        val isClock = look == "clock"
+        val o = JSONObject()
+            .put("look", look).put("dim", s.optString("screensaverDim", "medium")).put("size", s.optString("screensaverClockSize", "medium"))
+            .put("transition", if (NativeMotion.reduce) "instant" else s.optString("screensaverTransition", "fade"))
+            .put("slideMs", s.optInt("screensaverSlideSec", 14) * 1000).put("gen", ++gen)
+            .put("art", url(item)).put("nextArt", url(nextItem)).put("logo", ItemImagesLogo(item))
+            .put("title", title).put("meta", "").put("summary", Js.str(item.opt("summary")).take(320).let { if (it == "null") "" else it })
+            .put("details", info == "details" || look == "spotlight").put("showTitle", !isClock && look != "posters" && info != "clock")
+            .put("posters", JSONArray(if (look == "posters") deck.map { BrowseCards.cardImage(it, false) }.filter { it.isNotEmpty() } else emptyList<String>())).put("rows", 3)
+            .put("clockPos", pos).put("showClock", isClock || pos != "off").put("watermark", "")
+            .put("nudge", JSONObject.NULL).put("fact", "").put("canOpen", false).put("trailer", false).put("weather", JSONObject.NULL)
+        NativeHomePlugin.instance?.showScreensaverNative(a, o.toString())
+        ui.removeCallbacks(next)
+        ui.postDelayed(next, s.optInt("screensaverSlideSec", 14) * 1000L)
+    }
+
+    @Suppress("FunctionName")
+    private fun ItemImagesLogo(item: JSONObject): String = com.servermanagerportal.mediaplayer.data.ItemImages.logo(Js.str(item.opt("logo"))) ?: ""
+
+    private fun advance() {
+        if (!showing) return
+        index++
+        show(settings())
+    }
+
+    private fun stop() {
+        showing = false
+        ui.removeCallbacks(next)
+        NativeHomePlugin.instance?.hideScreensaverNative()
+        rearm()
+    }
+}

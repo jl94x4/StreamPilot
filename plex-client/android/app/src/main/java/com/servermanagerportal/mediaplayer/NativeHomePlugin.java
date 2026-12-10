@@ -1487,6 +1487,30 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    /** The native screensaver controller's entry: draw this frame over everything. */
+    void showScreensaverNative(final Activity activity, final String json) {
+        activity.runOnUiThread(() -> {
+            try {
+                if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+                if (screensaverView == null) {
+                    screensaverView = new NativeScreensaverView(activity, images, key -> { });
+                    ViewGroup parent = activity.findViewById(android.R.id.content);
+                    parent.addView(screensaverView, new android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                screensaverView.setData(new org.json.JSONObject(json));
+                screensaverView.bringToFront();
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:showScreensaverNative " + t.getClass().getSimpleName());
+            }
+        });
+    }
+
+    void hideScreensaverNative() {
+        final Activity activity = getActivity();
+        if (activity != null && screensaverView != null) activity.runOnUiThread(() -> screensaverView.clear());
+    }
+
     @PluginMethod
     public void hideScreensaver(PluginCall call) {
         final Activity activity = getActivity();
