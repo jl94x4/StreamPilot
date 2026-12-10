@@ -1325,3 +1325,6 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 
 ### A4 no-page boot is the default on TV (10 Dec)
 - `NativeBoot.noPage`: a stored switch wins (`--ez noPage false` goes back to the web page, `true` forces it on); with nothing stored it is on when the device is a TV. The debuggable-build check is gone, so release builds boot the same way. Walked on TV: the stored switch cleared, a launcher start (no extras) booted straight to native Home (15 rows). The phone still boots the web page unless forced. Sign-in from signed-out is not walked yet.
+
+### A4 signed-out cold start walked (10 Dec)
+- On the TV emulator, with the session token, owner token and home user id removed from the store, a launcher start showed the native "Link this device" screen (4-character code, "Enter this at plex.tv/link", "Waiting for Plex", Start over), log "session authed=false". The link itself was not completed by me; afterwards the app was signed in again and Home loaded (15 rows), so the sign-in to Home hand-off ran, but I did not watch it. A deep link arriving signed-out waits for Home and fires after it (code path only, not walked).
