@@ -154,6 +154,7 @@ object NativeNavigator {
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
     fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false): Boolean {
         val t0 = System.currentTimeMillis()
+        val topAtStart = synchronized(stack) { stack.lastOrNull()?.key } // a same-title rebuild (full build, write) only lands if that page is still the one on top
         val item = NativeItemExtras.build(context, key, serverId, skipMore = quick)
         lastWasItem = item != null
         val extras = item ?: NativeHubPage.build(context, key, serverId, spotlight) ?: return false
@@ -174,6 +175,8 @@ object NativeNavigator {
         val json = ItemPage().page(extras).toString()
         android.util.Log.i("NativeNav", "open $key built in ${System.currentTimeMillis() - t0}ms focus=${extras.optString("focusKey")} spotlight=${extras.optString("spotlight")} eps=${extras.optJSONArray("episodes")?.length()}")
         val plugin = NativeHomePlugin.instance ?: return false
+        // The build takes seconds (the /more route): when the user has moved on meanwhile (opened a season or episode over this title) the late page must not replace theirs
+        if (replace && key == topAtStart && synchronized(stack) { stack.lastOrNull()?.key } != key) { android.util.Log.i("NativeNav", "dropped a late rebuild of $key"); return false }
         epoch += 1
         synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(Entry(key, serverId, json, extras.optString("backdrop"), input, extras)) }
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
