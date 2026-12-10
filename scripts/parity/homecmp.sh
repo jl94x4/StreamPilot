@@ -7,8 +7,8 @@ export WSMOD="$SP/../../../../../node_modules/ws"
 A="adb -s $1"
 mkdir -p "$SP/out"
 PID=$($A shell pidof com.streampilot.mediaplayer | tr -d '\r')
-$A forward tcp:9336 localabstract:webview_devtools_remote_$PID >/dev/null
-WS=$(curl -s -m 5 localhost:9336/json | grep -o 'ws://[^"]*' | head -1)
+$A forward tcp:9338 localabstract:webview_devtools_remote_$PID >/dev/null
+WS=$(curl -s -m 5 localhost:9338/json | grep -o 'ws://[^"]*' | head -1)
 sed "s/__FULL__/$([ "$3" = 1 ] && echo true || echo false)/" "$SP/homecmp.tpl.js" > "$SP/out/homecmp.$2.js"
 timeout 120 node "$SP/ev.cjs" "$WS" "$SP/out/homecmp.$2.js" > "$SP/out/homecmp.$2.json"
 cat "$SP/out/homecmp.$2.json"
