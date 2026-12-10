@@ -1,8 +1,8 @@
 /**
  * Runtime proof that the TV app never creates a WebView: starts the app on a device / emulator over adb and
  * fails if, after the boot, any of these show up.
- *   - an app process or a system `webview_zygote` / `sandboxed_process*` / `*webview*` process started for the app
- *   - the app's memory map has a WebView / Chromium library (`libwebviewchromium`, `libmonochrome`, `webview` apk)
+ *   - a WebView renderer (`sandboxed_process*`) or WebView app process (`webview_zygote` itself is a system process and ignored)
+ *   - the app's memory map has the Chromium engine (`libwebviewchromium.so`, `libmonochrome`, the WebView / Trichrome apk)
  *   - logcat has Chromium / WebView start-up lines for the app (`chromium`, `WebViewFactory`, `cr_`)
  *
  * Usage: node scripts/check-tv-no-webview.mjs [--serial emulator-5554] [--wait 25] [--package com.streampilot.mediaplayer]
@@ -45,15 +45,18 @@ if (!/^\d+$/.test(pid)) fail('The app is not running after the wait (crashed?):\
 // 1. processes
 const ps = adb('shell', 'ps', '-A').out.split('\n');
 for (const line of ps) {
-    if (/webview_zygote|sandboxed_process|com\.google\.android\.webview|com\.android\.webview/.test(line)) findings.push('process: ' + line.trim());
+    // `webview_zygote` is a system process that exists on every device; the renderer and the WebView app are not.
+    if (/sandboxed_process|com\.google\.android\.webview|com\.android\.webview|org\.chromium/.test(line)) findings.push('process: ' + line.trim());
 }
 // 2. memory map of the app process
 const maps = adb('shell', 'run-as', pkg, 'cat', `/proc/${pid}/maps`).out;
 if (/run-as:|Permission denied|not debuggable/.test(maps) && !/\.so/.test(maps)) {
     console.warn('Could not read the memory map (release build?): skipping that check.');
 } else {
-    const hits = new Set(maps.split('\n').filter((l) => /webview|chromium|monochrome|libwebviewchromium/i.test(l))
-        .map((l) => l.trim().split(/\s+/).pop()));
+    // The framework maps libwebviewchromium_loader / _plat_support and the WebView resource overlay into every app;
+    // the Chromium engine itself (libwebviewchromium.so, libmonochrome, the WebView APK / Trichrome) only loads with a WebView.
+    const engine = /libwebviewchromium\.so|libmonochrome|libchrome|trichrome|webviewgoogle|com\.google\.android\.webview|com\.android\.webview|\/webview\//i;
+    const hits = new Set(maps.split('\n').filter((l) => engine.test(l)).map((l) => l.trim().split(/\s+/).pop()));
     for (const h of hits) findings.push('mapped: ' + h);
 }
 // 3. log lines
