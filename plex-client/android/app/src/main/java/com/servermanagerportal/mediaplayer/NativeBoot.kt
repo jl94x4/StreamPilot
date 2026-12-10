@@ -136,6 +136,7 @@ object NativeBoot {
     private fun menuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "menu $title")
         if (title == "Home") { NativeHomePlugin.instance?.restoreHome(); return }
+        if (title == "Switch User") { switchUser(activity); return }
         if (title == "Watchlist") { NativeBrowse.openList(activity, "watchlist"); return }
         if (title == "Playlists") { NativeBrowse.openList(activity, "playlists"); return }
         if (title == "Settings") { NativeSettingsScreen.open(activity, NativeChrome.libraries()); return }
@@ -144,6 +145,25 @@ object NativeBoot {
         AppToast.show(activity, "$title is not available without the web page yet.", false)
         NativeChrome.setActive("Home")
         NativeHomePlugin.instance?.focusRowsNative()
+    }
+
+    /** Switch User: the profile picker over everything; a pick (and its PIN) switches the session, then Home loads again for the new user. */
+    private fun switchUser(activity: Activity) {
+        val context = activity.applicationContext
+        Thread {
+            try {
+                val profiles = NativeItemExtras.routes(context).handle("/api/auth/plex/home-profiles", "GET", "", JSONObject(), setOf("all"))
+                val users = profiles?.optJSONArray("users") ?: JSONArray()
+                val list = (0 until users.length()).mapNotNull { users.optJSONObject(it) }.filter { it.optString("id").isNotEmpty() }
+                if (profiles?.optBoolean("available") != true || list.size < 2) {
+                    activity.runOnUiThread { AppToast.show(activity, "There is no other profile to switch to.", false) }
+                    NativeChrome.setActive("Home"); NativeHomePlugin.instance?.restoreHome(); return@Thread
+                }
+                NativeBrowse.close(); NativeSettingsScreen.close(); NativeChrome.stop()
+                NativeHomePlugin.instance?.hideRowsNative()
+                NativeBootAuth.startPicker(context, JSONArray(list)) { showHome(activity) }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "switch user failed: ${e.message}") }
+        }.start()
     }
 
     /** `GET /home` the way `PlexClientPlugin.home` answers it (the route table has no `/home`; the page asked the plugin). */

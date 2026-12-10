@@ -1570,6 +1570,13 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    /** The Home rows go (a full-screen native screen such as the profile picker is next). */
+    void hideRowsNative() {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> { if (view != null) { view.leaveBrowse(); view.setVisibility(View.INVISIBLE); } });
+    }
+
     void hideSettingsNative() {
         final Activity activity = getActivity();
         if (activity == null) return;
