@@ -3,8 +3,6 @@ package com.servermanagerportal.mediaplayer.data
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLDecoder
-import java.text.Collator
-import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
@@ -17,21 +15,6 @@ class LibraryFacets(private val client: PlexClient, private val state: PlexState
     companion object {
         const val FILTER_FACET_CAP = 250
         private val pool = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
-
-        /** `localeCompare(b, undefined, { numeric: true })`: digit runs compare as numbers, the rest by the collator. */
-        fun numericCompare(a: String, b: String, collator: Collator = Collator.getInstance(Locale.ROOT)): Int {
-            val runs = Regex("(\\d+)|(\\D+)")
-            val x = runs.findAll(a).map { it.value }.toList()
-            val y = runs.findAll(b).map { it.value }.toList()
-            for (i in 0 until minOf(x.size, y.size)) {
-                val p = x[i]; val q = y[i]
-                val digits = p[0].isDigit() && q[0].isDigit()
-                val c = if (digits) p.trimStart('0').let { l -> q.trimStart('0').let { r -> if (l.length != r.length) l.length.compareTo(r.length) else l.compareTo(r) } }
-                else collator.compare(p, q)
-                if (c != 0) return c
-            }
-            return x.size.compareTo(y.size)
-        }
 
         /** `mapFirstCharacters`: the A-Z bar's `{key, title}` rows from Plex's firstCharacter directories. */
         fun mapFirstCharacters(data: JSONObject?): List<Pair<String, String>> {
@@ -47,8 +30,8 @@ class LibraryFacets(private val client: PlexClient, private val state: PlexState
                 jump to (if (label.length == 1) label.uppercase() else label.ifEmpty { jump })
             }.filter { it.first.isNotEmpty() && it.second.isNotEmpty() && it.first.length <= 8 && !Regex("[&=\\s]").containsMatchIn(it.first) }
             val seen = HashSet<String>()
-            val collator = Collator.getInstance(Locale.ROOT)
-            return rows.filter { seen.add(it.first) }.sortedWith { a, b -> numericCompare(a.second, b.second, collator) }
+            val compare = JsCollator.comparator(numeric = true)
+            return rows.filter { seen.add(it.first) }.sortedWith { a, b -> compare.compare(a.second, b.second) }
         }
 
         private fun decode(s: String) = try { URLDecoder.decode(s.replace("+", "%2B"), "UTF-8") } catch (_: Exception) { s }
@@ -122,9 +105,9 @@ class LibraryFacets(private val client: PlexClient, private val state: PlexState
             sortTitles[ratingKey] = Js.str(Js.first(meta.opt("titleSort"), meta.opt("title"), item.opt("title")))
             items.add(item)
         }
-        val collator = Collator.getInstance(Locale.ROOT).apply { strength = Collator.PRIMARY }
+        val compare = JsCollator.comparator(base = true, numeric = true)
         fun sortKey(i: JSONObject) = sortTitles[i.optString("ratingKey")] ?: i.optString("title")
-        return items.sortedWith { a, b -> numericCompare(sortKey(a), sortKey(b), collator) }
+        return items.sortedWith { a, b -> compare.compare(sortKey(a), sortKey(b)) }
     }
 
     fun collections(libraryKey: String): JSONObject {
