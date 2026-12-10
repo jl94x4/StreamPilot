@@ -396,6 +396,8 @@ export const en = {
         reduceMotionHint: 'Skip poster zoom and screen-enter animations on TV. Focus rings stay.',
         liteBillboard: 'Lighter billboard',
         liteBillboardHint: 'For slower TV sticks: Home art switches instantly instead of fading, uses one background colour and loads a smaller image. Takes full effect after a restart.',
+        glassTabs: 'Glassy season tabs',
+        glassTabsHint: 'The Show / Season tabs on a title page are frosted glass that takes the colour of the page behind them. Off makes them a solid dark bar.',
         detailsArtworkTint: 'Coloured fade',
         detailsArtworkTintHint: 'Home and movie, show, season and episode pages fade into a colour taken from the artwork. Off fades into black.',
         moreInfo: 'More info',

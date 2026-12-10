@@ -1229,7 +1229,15 @@ public class NativeHomePlugin extends Plugin {
     void setRowsShiftNative(final float px, final boolean blocked) {
         final Activity activity = getActivity();
         if (activity == null) return;
-        activity.runOnUiThread(() -> { if (view != null) { view.setRowsShift(px); view.setBlocked(blocked); } });
+        activity.runOnUiThread(() -> {
+            if (view != null) { view.setRowsShift(px); view.setBlocked(blocked); }
+            // a title page slides over with the menu too (it used to sit under it)
+            if (pageView != null) {
+                float d = pageView.getVisibility() == View.VISIBLE ? activity.getResources().getDisplayMetrics().density * px : 0f;
+                pageView.animate().cancel();
+                pageView.animate().translationX(d).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            }
+        });
     }
 
     /** Focus back on Home's rows (what `focusRows` does for the page). */

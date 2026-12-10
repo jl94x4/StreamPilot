@@ -62,6 +62,7 @@ class ItemPage {
         val blocks = JSONArray()
         // hero: a gap so the identity sits low on the backdrop like the web page
         val tabs = list(extras.optJSONArray("tabs"))
+        val glass = extras.optBoolean("glassTabs", true)
         // a show page keeps its description as narrow as the episode page's
         val isSeason = extras.optBoolean("season", false)
         val isShow = list(extras.optJSONArray("rails")).any { it.optBoolean("seasons") }
@@ -74,13 +75,13 @@ class ItemPage {
                 a.put(JSONObject().put("type", "spacer").put("h", 1.0).put("hpad", 5.5))
                 tabs.forEach { t ->
                     val on = t.optBoolean("active", false)
-                    a.put(JSONObject().put("type", "box").put("key", "tab~" + t.optString("key")).put("pad", 5.0).put("hpad", 11.5).put("minH", 22.0).put("radius", 11.0).put("fill", if (on) "#33FFFFFF" else "#00000000")
+                    a.put(JSONObject().put("type", "box").put("key", "tab~" + t.optString("key")).put("pad", 5.0).put("hpad", 11.5).put("minH", 22.0).put("radius", 11.0).put("fill", if (on) (if (glass) "#40FFFFFF" else "#33FFFFFF") else "#00000000")
                         .put("children", arr(text(t.optString("label"), 9.2, if (on) 700 else 500, "#FFFFFFFF", 12.0, maxLines = 1, align = "center", top = 2.2))))
                 }
             })
             blocks.put(JSONObject().put("type", "spacer").put("h", 9.5))
             blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(-3.0).put(0.0)).put("gap", 0.0).put("vcenter", false).put("children", JSONArray()
-                .put(JSONObject().put("type", "box").put("pad", 2.75).put("maxW", 560.0).put("radius", 14.0).put("fill", "#A6000000").put("children", arr(inner)))
+                .put(JSONObject().put("type", "box").put("pad", 2.75).put("maxW", 560.0).put("radius", 14.0).put("fill", if (glass) "#26FFFFFF" else "#A6000000").apply { if (glass) put("border", 0.5).put("borderColor", "#33FFFFFF") }.put("children", arr(inner)))
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
         blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", if (isSeason) 257.5 else 242.5) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")).put("adj", true) })

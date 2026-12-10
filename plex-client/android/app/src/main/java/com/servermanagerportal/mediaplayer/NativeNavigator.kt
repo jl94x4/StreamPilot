@@ -176,6 +176,7 @@ object NativeNavigator {
             val parsed = ItemActions.fromJson(input)
             extras.put("actions", ItemActions.rows(parsed, key, strings)).put("actionGap", 4.5)
         }
+        extras.put("glassTabs", settings.optBoolean("glassTabs", true))
         extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" })
         extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: "act~play:$key")
         if (spotlight.isNotEmpty() || (replace && focus != null) || refresh) extras.put("keep", true)
