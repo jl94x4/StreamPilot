@@ -3,7 +3,11 @@ import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
 import { useDiscoverI18n } from '../media-player/host';
 import { readApkWhatsNewSeen, writeApkWhatsNewSeen } from '../media-player/playerMemory';
-import { getPlexClientAppVersion } from './config';
+import { getPlexClientAppVersion, isPhoneUi } from './config';
+import { isNativePhoneHomeSupported } from './nativePhoneHome';
+import { nativePhoneDialogHide, nativePhoneDialogShow, onNativePhoneDialogAction } from './nativePhoneDialog';
+import { readPlayerSettings } from '../media-player/playerSettings';
+import { isNativeHomeSupported, nativeHomeReleaseFocus } from './nativeHome';
 
 type WhatsNewSection = { title: string; items: string[] };
 type WhatsNewRelease = { version: string; sections: WhatsNewSection[] };
@@ -73,6 +77,2203 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.885': [
+        {
+            title: 'TV',
+            items: [
+                'A title opened from a card no longer loses the remote after about 30 seconds, and its picture and logo are no longer repainted by the page underneath',
+                'Screensaver: Up and every other button now respond, and the remote reaches it even when a page holds focus',
+                'Cast names on the title page are slightly smaller, and What’s New takes the remote as soon as it opens',
+                'Title page: Watch Together opens the lobby, and Play asks which version when a title has more than one file',
+                'Settings: every row on every tab is now worked out natively, and Save is written natively too, so a change shows everywhere at once; clearing the portal address now sticks',
+            ],
+        },
+        {
+            title: 'Phone',
+            items: [
+                'More menu on a title: Watch Together opens the lobby for that title',
+            ],
+        },
+    ],
+    '1.0.884': [
+        {
+            title: 'TV',
+            items: [
+                'Native screens are now on by default for Home, titles, episodes, cast and search',
+                'Season bar on shows with many seasons keeps its width, hugs the labels and stops at its last season',
+                'Episode, show, movie and cast pages: Up, Down, Left and Right now move exactly as before, and the last card keeps focus at the end of a row',
+                'Cast page lists one credit per row and keeps the actor photo; the title page picture now moves with the page and fades into it',
+                'Opening a title no longer shows the previous picture while the new one loads',
+            ],
+        },
+    ],
+    '1.0.883': [
+        {
+            title: 'Phone',
+            items: [
+                'Native Title page: the Rate stars, the Resume playback card, the Select version list and the More menu are now drawn natively over the page instead of opening web sheets',
+                'Native Title page: Watch, Start over, Watchlist, Mark watched, Rate and Trailer now act directly, with no hidden web button behind them',
+                'Native Title page: starts from the poster you tapped while the rest of the page is still loading',
+            ],
+        },
+        {
+            title: 'TV',
+            items: [
+                'Show and movie descriptions wrap over as many lines as they need (up to eight) instead of being cut off, and end about half way across the screen',
+                'Play, Resume, Start over, Shuffle and trailers now start the player straight from the app, with the same resume, version, audio and subtitle choices as before',
+            ],
+        },
+    ],
+    '1.0.882': [
+        {
+            title: 'Phone',
+            items: [
+                'Native Title page: opens straight from the poster you tapped, shows once, and keeps one colour with no second load',
+                'Native Title page: the web page behind it is silent (no flashing colours or edge glow) and the page waits until the layout has settled before showing',
+            ],
+        },
+    ],
+    '1.0.881': [
+        {
+            title: 'Phone',
+            items: [
+                'Native Title page: opens once in its final colour (taken from the artwork) instead of loading twice and changing colour, with a longer, smoother fade, the backdrop no longer cut off at the top, and the title and details sitting a little lower',
+                'Native Title page: rows such as Cast, Extras and Related run to the edge of the screen instead of ending in a hard line',
+                'Native Home and Library: long-press a poster for the item menu (Watch, Play next, Watchlist, Mark watched, and more)',
+                'Native Home and Library: the New Season premiere line shows under posters when Settings > New season badge is on',
+            ],
+        },
+        {
+            title: 'TV',
+            items: [
+                'Trailers row cards now use textless TMDB pictures; the clear logo stays on the billboard',
+                'Trailers row no longer refreshes while you scroll it, and focus returns to the row after opening the menu and coming back',
+            ],
+        },
+    ],
+    '1.0.880': [
+        {
+            title: 'New',
+            items: [
+                'Trailers row on Home (Settings > Home > Trailers row, off by default): trailers from Plex under Continue Watching, on phone and TV. Choose TV, movies or both, hide titles already in your library, or show only upcoming releases. Trailers play inside the app',
+                'TV: the Trailers row uses Plex’s 16:9 cover art, and the billboard shows the clear logo, description, Movie or TV show, release date, and whether it is in theatres or only on a streaming service (for example Only on Netflix)',
+                'Trailers row: choose which Plex lists feed it (Trending, New, Upcoming Blockbusters, From Your Watchlist, Coming Soon). The row is shuffled each time you come back to Home, and long-press on a trailer now offers just Watch Trailer and Add to Watchlist',
+                'Trailers row pictures come from TMDB by default: full HD backgrounds and covers with the title on. Switch to Plex-only pictures in Settings > Home > Trailer pictures. The billboard also shows the tagline, director and cast',
+                'Screensaver: new Trailers source. Press Down on a trailer slide to play it',
+                'Removed the shadow behind the Watched pill on the TV billboard',
+                'Phone: poster rows on the native Home show titles under the posters again',
+            ],
+        },
+    ],
+    '1.0.879': [
+        {
+            title: 'Phone',
+            items: [
+                'Native phone screens (beta) now cover TV show, season and episode pages: episode list, season and episode pickers, start over, and swipe left or right on an episode to go to the next or previous one',
+                'Native phone Settings (beta): all tabs, switches, option rows, the library order list and the Portal URL box, with the same Save and Discard bar',
+                'Media Info on episode pages no longer cuts off its first row',
+            ],
+        },
+    ],
+    '1.0.878': [
+        {
+            title: 'Fixes',
+            items: [
+                'Episode and season pages no longer draw the title over the season tabs on lower-density screens (Fire TV Stick)',
+                'Episodes and cast no longer skip one on a single Left / Right press with some remotes',
+                'Opening a movie or show no longer flashes a flat dark screen before the picture appears: the Home picture stays up and the title page fades in over it',
+                'New setting, Home: Plex-style navigation. Moves around the rows like the official Plex app: the poster you are on stays at the left edge while the row slides, and Up and Down take you to the poster each row was last on (the first one on a row you have not visited). Off by default',
+                'The text on the left of Home and title-page pictures reads more clearly: the left-hand fade is slightly stronger where bright artwork ran under the words',
+                'Backing out of a title no longer blinks to an empty screen before Home fades back in: the picture stays up until Home takes over',
+                'Home no longer stays pushed to the right (as if the side menu were open) when the side menu is not on screen',
+                'Going Back to Home from a title page no longer bounces around or lands on the wrong poster: the Watchlist and On Now rows stay put while you are away, so nothing shifts under the remembered spot',
+                'Rewind and fast forward no longer race ahead from a single press on remotes that report presses slowly',
+                'Home no longer blinks and jumps back to the first poster when the rows finish loading while you are moving along them',
+                'Search: Clear history no longer leaves an "a" in the search box',
+                'Long File info is no longer cut off at the bottom; Up and Down scroll it',
+                'Larger profile pictures on Who’s watching, with a ring on the chosen one',
+                'Playlists no longer all show the watched tick',
+                'Backgrounds on Home and title pages no longer smear into streaks at the right-hand edge',
+                'The text over Home and title-page pictures has a shadow in the picture’s own colour instead of black, so bright backdrops no longer look smudged',
+                'Live TV guide: the details at the top and the time bar stay put while you scroll down the channels, and the selected channel stays near the middle',
+                'Collections are ordered by their Plex sort title',
+                'Choosing the subtitle option that is already on no longer restarts the video',
+                'Changing subtitles, audio or quality on a server stream no longer jumps to the wrong time (or saves the wrong resume point)',
+                'What’s New now always has the remote when it opens, even while Home is still loading',
+                'The sign-in screen has its moving poster wall back, with larger text and a centred profile picker whose pictures and names are no longer cut off',
+                'The screensaver now starts on any page after the set idle time, not only on Home',
+                'Screensaver: the soft shading behind the clock, Did you know? and the weather is back, and Settings → Screensaver → Shading (Light, Medium, Dark) works again',
+                'Library pages: a tall title no longer runs up into the library name and tabs, and the library name now lines up with the tabs',
+                'Pop-up boxes (Resume, Exit and others) are a little smaller, with slimmer buttons',
+                'New look for short messages such as Settings saved: the app’s own style, with a tick (or a red mark when something goes wrong)',
+            ],
+        },
+        {
+            title: 'New options',
+            items: [
+                'Continue Watching and Recently Added: choose the series poster or the season poster',
+                'Libraries open on: where you left it, Recommended or Browse; and a default sort for Browse',
+                'Search in: choose which libraries search looks in',
+                'Delete in menus: turn it off so a title cannot be deleted by accident',
+                'Player info chips: hide Direct Play, resolution, codecs and the buffered time on the player',
+                'Who’s on screen: Off, Automatically on pause, or a Button on pause',
+                'Voice search key on the search keyboard',
+                'Subtitles button (CC) on the player controls, next to Settings: one press opens the subtitle list',
+                'Home: the ratings row (Rotten Tomatoes, IMDb, TMDB) now shows under the date line, the same as on title pages',
+            ],
+        },
+    ],
+    '1.0.877': [
+        {
+            title: 'Fixes',
+            items: [
+                'TV screens are now always drawn natively: the Native Home (BETA) switch is gone, and TVs that had it saved as off are switched over',
+                'Fixed slower TV sticks and boxes sometimes starting in the phone layout (very small pages, no side menu, remote not working), especially on the first start after installing',
+            ],
+        },
+    ],
+    '1.0.876': [
+        {
+            title: 'Fixes',
+            items: [
+                'Settings → Logs now records why a TV shows the plain Settings page instead of the native one, to help track down display problems on some devices',
+            ],
+        },
+    ],
+    '1.0.875': [
+        {
+            title: 'Fixes',
+            items: [
+                'Fixed oversized Settings rows, dialogs and other screens running off the edge on devices with an older Android System WebView (such as some NVIDIA Shields)',
+                'Settings → Logs now shows the Android System WebView version under This device',
+            ],
+        },
+    ],
+    '1.0.874': [
+        {
+            title: 'Under the hood',
+            items: [
+                'Leaner app build: unused library code is now stripped out of the Play Store version',
+            ],
+        },
+    ],
+    '1.0.872': [
+        {
+            title: 'Audio enhancements',
+            items: [
+                'New Boost dialog and Normalize loudness switches in Settings → Playback, the same Plex server features as the official apps',
+                'Boost dialog brings speech forward; Normalize loudness evens out very loud scenes (needs the server to have analysed the title, Plex Pass)',
+                'The server does the work, so the stream goes through Plex rather than Direct Play while either is on; the audio is copied when the server can and re-encoded when it has to',
+                'A pill in the player shows "Dialog boost" and/or "Normalized" while the server is applying them',
+            ],
+        },
+        {
+            title: 'Music',
+            items: [
+                'New live Now Playing widget at the top right of every page while music plays: album art, title, artist, progress, Pause and Next',
+                'Music keeps playing as you browse the app; press Up from the top of a page to reach the widget',
+                'Album and artist pages have a stronger fade over the backdrop so the text is easier to read',
+                'Music library page: album rows are square again and no longer overlap the title details above them',
+                'Up from any poster on the top row jumps straight to the Now Playing widget while music plays',
+                'Music no longer appears in Continue Watching',
+                'Less lag while music plays: the widget updates once a second instead of on every playback tick',
+                'Now Playing widget shows the time played and the time left on the track',
+                'Search (TV): the search icon is no longer clipped, and result titles, years and resolutions are a little larger',
+                'Much less lag with the Now Playing widget up: it no longer redraws the whole screen or rescans the page every second, and title pages scroll normally with it showing',
+                'Title pages with music playing: Up now walks back through the page (extras, cast, buttons) before reaching the Now Playing widget, which is always the last stop going Up',
+                'Title pages with music playing no longer break when scrolling (the page stayed scroll-locked by the minimized player); the widget scrolls away with the page, Up from Play reaches it, Down goes back to Play',
+                'Music no longer shows watched ticks, "Watched" labels or progress bars on artists, albums and tracks',
+                'Artist pages show a Known For list of the artist’s 10 most popular tracks above the albums (the same song on several albums is listed once); select one to play it',
+                'Artist and album pages keep the description to a few lines instead of a wall of text',
+                'Track lists on album and artist pages: each track is its own rounded, outlined dark-grey card with larger text',
+                'Artist, album and track pages use a dark grey page instead of near-black',
+                'Starting playback: the loading spinner before the player opens is now the same size and colour as the player’s own, so it no longer jumps from a tiny grey spinner to a big one',
+                'Album and artist pages: tighter spacing between the artist, title, details and description, with a dot between the date and track count',
+                'Genre pills are colour-coded, each genre with its own colour',
+                'Music player: the album now comes in a CD jewel case that swings open, with the booklet in the lid and the disc spinning in the tray while it plays (it winds down when you pause)',
+                'The CD is printed with the artist’s picture (the cover stays in the case lid)',
+                'Music playback no longer shows the Up Next card near the end of a track; it just moves on to the next song',
+                'Lyrics: songs with Plex lyrics show them in time with the music under the CD (switch them off in the player’s Settings)',
+                'Radio: a new Radio button on artist, album and track pages plays a mix of that artist’s best songs and similar artists (Plex’s sonic analysis)',
+                'Vinyl: pick Player → Vinyl in the music player’s Settings for a turntable, with the record sliding out of its sleeve and the tonearm swinging in',
+                'Beat pulse: soft rings pulse around the spinning disc while music plays (switch off in the player’s Settings)',
+                'Crossfade: fade songs into each other over 3 or 6 seconds (music player Settings)',
+                'Album pages: Disc 1 / Disc 2 headings on multi-disc albums, play counts on tracks, and a heart beside each track to love it in Plex',
+                'Music playback no longer shows the "Audio only" message',
+                'Artist pages: born date and age (or when a band formed) with the place, active since, and the artist’s styles and moods as tags (birth and formed dates from MusicBrainz)',
+                'Search: music now has its own rows (Artists, Albums and Songs) with square artwork; picking a song plays it',
+                'Search: Up and Down between result rows are much quicker, Episodes now sit near the bottom, and the focus border matches Home (also on title-page rows)',
+                'Search: People are round photos like the cast on title pages, with the usual placeholder when there is no photo',
+                'Home: rows no longer flash when the app refreshes them in the background (only the posters that changed update, and keep their old picture until the new one is ready)',
+                'Music player: the track number under the artist, and the file’s quality in a pill under the seek bar (for example FLAC 24-bit / 96 kHz · Hi-Res)',
+                'Music player: a heart beside Next loves the playing song in Plex',
+                'Music player: the open sleeve shows another of the album’s pictures when Plex has one',
+                'Artist and album pages: album anniversaries, for example "Camino Palmero turned 25 on July 10"',
+                'Gapless music: the next song is lined up in the player before the current one ends, so albums play straight through with no gap',
+                'Fixed: songs could skip to the next track up to two minutes before they finished',
+                'Native TV pages are now on by default (Settings → Playback diagnostics to turn off)',
+            ],
+        },
+        {
+            title: 'Fixes',
+            items: [
+                'Manage: the clear logo now replaces the title in the header, the first available picture is focused when it opens or you switch tabs, and a picture that would not load falls back to the original file',
+                'Screensaver: the bottom-left clock no longer wraps onto two lines',
+                'Library Browse: the focus border is now the same thickness as on Home',
+                'New Settings → Playback switch, Skip the resume box (off by default): carries straight on from where you left off',
+                'Title pages: cast and actor names, and their character names, are larger on the TV',
+                'Search: movie and episode results show their resolution (for example 4K or 1080p) so you can pick the right copy',
+                'Settings (TV): Down now walks the tab list instead of jumping into the first setting; Right enters the page',
+                'Title pages: the backdrop comes back after you back out of a movie',
+                'Resume, Select version and the other player dialogs are a bit bigger on the TV, with the logo centred',
+                'Home: coming back out of the sidebar keeps checking that a poster has the remote, so focus is not left on nothing on slower TVs',
+            ],
+        },
+    ],
+    '1.0.871': [
+        {
+            title: 'Manage',
+            items: [
+                'Change artwork, Edit metadata, Fix match and Play history have a new, cleaner look: rounded panels, pill tabs, tidier artwork tiles and a Save bar that stays in view',
+                'On the TV they now fill the screen instead of a small box',
+                'On phones they slide up from the bottom as a sheet',
+                'Fixed phones getting stuck after opening Manage, where touching it opened other titles or menus behind it and the menu could not be closed',
+                'Fixed the TV menu giving the remote back to the rows while a dialog opened from it was showing',
+            ],
+        },
+    ],
+    '1.0.870': [
+        {
+            title: 'Dialogs and screensaver',
+            items: [
+                'On the TV, Resume, Select version, Mark season watched and Watch Together are now drawn natively, so they open instantly',
+                'On the TV, the screensaver (slideshow, pan and zoom, gallery, spotlight, poster wall and clock) is now drawn natively, so it runs smoothly and wakes straight away',
+            ],
+        },
+    ],
+    '1.0.869': [
+        {
+            title: 'Dialogs',
+            items: [
+                'On the TV, the "Exit StreamPilot?" and "Still watching?" boxes are now drawn natively, so they open instantly and respond straight away',
+            ],
+        },
+    ],
+    '1.0.868': [
+        {
+            title: 'Sign-in and profiles',
+            items: [
+                'On the TV, the sign-in screen, the link code and "Who’s watching?" (including the PIN pad) are now drawn natively, so they open instantly and respond straight away',
+                'On phones, the sign-in screen now sits higher up the page instead of at the bottom',
+            ],
+        },
+    ],
+    '1.0.867': [
+        {
+            title: 'Loading screen',
+            items: [
+                'The loading screen when the app starts is now drawn natively, so it appears at once and its animation stays smooth while the app loads',
+            ],
+        },
+        {
+            title: 'Directors',
+            items: [
+                'The Home banner and the title page now show "Directed by" the director name (the banner shows it on a line above the cast, the title page next to Top Cast)',
+            ],
+        },
+    ],
+    '1.0.863': [
+        {
+            title: 'Screensaver',
+            items: [
+                'Saving Settings now shows a "Settings saved" message',
+                'Screensaver weather: type your city in Settings if the automatic place is wrong',
+                'Screensaver: the Clock style can now sit in the top left, top right or bottom right, and the weather sits beside it when both are in the same bottom corner (left of a right clock, right of a left clock)',
+                'Screensaver weather has a position setting: bottom right or bottom left',
+                'New Weather option for the TV screensaver: shows the weather where you are in the bottom right, found from your internet connection',
+                'Five looks to choose from in Settings > Screensaver > Weather: Minimal, Glass card, Round badge, Big temperature and a 3-day forecast',
+                'Temperature unit can be Auto, Celsius or Fahrenheit',
+            ],
+        },
+    ],
+    '1.0.861': [
+        {
+            title: 'Title pages',
+            items: [
+                'Fixed a harmless "Preferences.then() is not implemented" error that appeared in Logs on every launch',
+                'Phone: this What\'s New list is much smaller so more of it fits on screen, and its Continue button is a black round button like the rest of the app',
+                'Logs tab: server error pages are shown as plain text, and Save and Discard are hidden on that tab',
+                'New Logs tab in Settings (phone and TV): what each Home load received, failed server requests and errors, with Copy and Clear, for easier troubleshooting',
+                'Phone: Settings tabs are centred and round like the TV ones, and Save now comes before Discard',
+                'Phone: Settings rows, switches and tabs are smaller, and the item menu text is smaller',
+                'Phone: the Change artwork, Edit and Match screens no longer run under the status bar',
+                'Phone: Continue Watching waits longer for a slow server before giving up',
+                'Watch Together: your own profile picture now shows in the room list',
+                'Settings: Save and Discard are now matching round buttons, white when highlighted',
+                'Settings has a new layout: sections on the left, settings on the right, descriptions show when a row is highlighted',
+                'Watch Together: the button now asks whether to host a party or join one, so you no longer need Settings to join',
+                'The description now shows up to five lines instead of three',
+                'New "More details" entry in the item menu shows the full description',
+                'File Info now sits at the bottom of the item menu',
+                'Settings now shows the screen and drawing resolution under the app version, so you can check whether the interface is rendering in 4K',
+                'Seeking forward to the very end of a film or episode now finishes it (and moves on to the next episode) instead of leaving the player stuck on the last second',
+                'Browse: the watched marker on posters is much smaller, and Back from deep in a library now scrolls to the top and the tabs instead of seeming to do nothing',
+                'New app font: Circular Std, the typeface Plex itself uses (Settings > App font)',
+                'The app gold is now Plex yellow (#F7C600) everywhere: buttons, highlights, focus rings and progress bars',
+            ],
+        },
+    ],
+    '1.0.845': [
+        {
+            title: 'Home',
+            items: [
+                'A backdrop that fails to load now shows a plain black background instead of the picture from the title before',
+                'Behind the scenes: failures that used to be silently ignored are now logged, held scrubbing skips out-of-date preview frames, and the app no longer allows Android to back up its data',
+            ],
+        },
+        {
+            title: 'Video player',
+            items: [
+                'Scrubbing now shows a strip of frames either side of the preview, so you can see what is coming up (when your server has video preview thumbnails)',
+                'New Settings option: Chapters (on by default) shows or hides the Chapters button, chapter name and chapter marks on the player controls',
+            ],
+        },
+        {
+            title: 'Title page',
+            items: [
+                'New option in Settings > Title page (TV): Cinematic title pages (off by default). The picture drifts in slowly and the logo and text fade up when a title opens',
+            ],
+        },
+        {
+            title: 'Phone app',
+            items: [
+                'Tapping an episode in a show now opens that episode’s page (with its details and Watch button) instead of starting it straight away, like the Plex app',
+            ],
+        },
+        {
+            title: 'Did you know?',
+            items: [
+                'The Did you know box now hides itself when there is nothing to show instead of saying there is no trivia',
+                'Many more facts from more sources: TVmaze (cast roles, air dates, alternative names, guest stars for the episode you are on) and Wikidata (filming locations, source material, composers, awards), plus facts from your own library (directors, writers, guest stars, runtime, air date)',
+            ],
+        },
+        {
+            title: 'Manage',
+            items: [
+                'New Manage option on the ... menu for the server owner (phone and TV): edit metadata (title, summary, release date and more), change posters, backgrounds and logos, fix a wrong match, analyze, refresh and see play history',
+            ],
+        },
+    ],
+    '1.0.835': [
+        {
+            title: 'Home',
+            items: [
+                'Continue Watching now shows a poster you changed in Plex (it was holding on to the old one while Recently Added updated)',
+                'Recently added and Continue Watching now update in place within about half a minute of a change on your server, and a changed cover or poster is picked up too (the check now notices artwork changes, runs every 30 seconds instead of 90, and reacts faster)',
+            ],
+        },
+        {
+            title: 'Menus',
+            items: [
+                'The title in the ... menu is now centred (when there is no logo)',
+            ],
+        },
+        {
+            title: 'Watched status',
+            items: [
+                'Marking an episode or title unwatched now clears its resume point too: the Resume button, progress bar and Start over entry go away',
+            ],
+        },
+        {
+            title: 'Title page',
+            items: [
+                'The title page now stays in view beside the ... menu (the episode cards, text and buttons used to disappear while it was open)',
+            ],
+        },
+        {
+            title: 'Video player',
+            items: [
+                'New Chapters button next to Settings on the player controls, and the current chapter name shows above the seek bar (clear of the other info)',
+                'Phones and tablets get 10 second back / forward buttons beside play / pause',
+                'The seek bar marks where each chapter starts, and scrubbing shows the chapter name above the preview',
+                'Seeking with the remote now shows the preview thumbnail too',
+                'The Chapters list opens on the chapter you are in (the tick was stuck on Chapter 1) and shows a frame for each chapter when your server has video preview thumbnails',
+            ],
+        },
+    ],
+    '1.0.833': [
+        {
+            title: 'Title page',
+            items: [
+                'New option in Settings > Title page > Button names (off by default): the icon buttons next to Watch open up to show what they do (Mark as watched, Watch Together, File Info...) when you move onto them',
+            ],
+        },
+    ],
+    '1.0.832': [
+        {
+            title: 'Phone app',
+            items: [
+                'The side menu no longer shows the More entry',
+            ],
+        },
+    ],
+    '1.0.831': [
+        {
+            title: 'Home and library pages',
+            items: [
+                'The last row now moves up into the same place as every other row, instead of stopping short with the row above it still showing',
+            ],
+        },
+    ],
+    '1.0.830': [
+        {
+            title: 'Leaving the app',
+            items: [
+                'Back on Home opens the side menu, and Back again asks "Exit StreamPilot?" with Cancel selected, so you can close the app from the remote without quitting by accident',
+            ],
+        },
+        {
+            title: 'Scan your libraries (server admins)',
+            items: [
+                'A new ⋯ button next to Recommended / Browse / Collections on a library page lets you scan the library for new files or refresh all of its metadata',
+                'Hold OK (or press Menu) on a library in the side menu for the same options',
+                'A message confirms the scan has started, and pressing it again while a scan is running is ignored',
+            ],
+        },
+    ],
+    '1.0.829': [
+        {
+            title: 'Home and title pages',
+            items: [
+                'The description is a little narrower, and the fade now sits only behind the text (which has a soft shadow): the rest of the picture shows in its full colour and contrast, no longer washed out',
+                'Pictures moved right to keep faces clear of the text no longer show a hard line where they begin: their edge blends into the background',
+                'Pictures with plain sky above the people are no longer raised so far that heads get cut off at the top',
+                'The fade now matches the picture\'s own colour instead of always going dark: a yellow picture fades into yellow, a blue one into blue',
+                'Rows that two servers share (a collection with the same name on both) now always show your copy of a title, with your artwork, instead of sometimes picking the other server\'s copy at random',
+                'Opening a title from Search no longer leaves the search results and keyboard drawn over the title page, and Back puts you straight back on the results with the remote working',
+                'Movie and show overviews show up to three lines (like Home), so a long one no longer pushes the seasons off the bottom of the screen',
+            ],
+        },
+    ],
+    '1.0.828': [
+        {
+            title: 'Navigation',
+            items: [
+                'When the side menu opens, each name now stays put next to its icon instead of sliding away from it',
+            ],
+        },
+    ],
+    '1.0.827': [
+        {
+            title: 'Show pages',
+            items: [
+                'Season posters are a little bigger, and the "Seasons" heading above them is larger and easier to read',
+            ],
+        },
+    ],
+    '1.0.826': [
+        {
+            title: 'Menus',
+            items: [
+                'Long-press menu text is a little smaller again (about 10% under the original size)',
+            ],
+        },
+    ],
+    '1.0.825': [
+        {
+            title: 'Menus',
+            items: [
+                'Long-press menus use slightly smaller text (about 5%), so more fits without feeling cramped',
+            ],
+        },
+    ],
+    '1.0.824': [
+        {
+            title: 'Episode pages',
+            items: [
+                'Moving left and right along the episodes no longer jumps the highlight up to "Show" in the season bar when the next episode has different artwork',
+            ],
+        },
+    ],
+    '1.0.823': [
+        {
+            title: 'Player',
+            items: [
+                'When your server stops playback (for example "stop playback paused for X minutes", or an admin pressing Stop), the player now stops and shows the server\'s message, like the official Plex apps',
+                'Next episode (the player\'s skip button, Skip Credits or autoplay) goes straight to the next episode on a black loading screen, instead of flashing the episode list in between',
+                'The whole player now uses your app font (clock, times, badges, menus, Skip intro, cast), and the cast photos’ focus ring uses your focus ring colour and thickness',
+                'The player clock matches Home: same place, size and pill, and it follows your 24-hour clock setting',
+                'Skip intro / Skip credits moves up with the controls when the cast strip is open, instead of covering the cast',
+                'The Resume and Still watching boxes always take the remote when they open, so the buttons can be pressed and nothing moves behind them',
+                'New title block in the player: logo, an accent S1 · E2 tag with the episode name, then runtime and date, all lined up on the left in your app font over a soft corner fade, so it stays readable on bright scenes',
+            ],
+        },
+        {
+            title: 'Clear logos',
+            items: [
+                'Logos on Home, title pages and the long-press menu are drawn at their exact on-screen size, so their edges are smooth instead of jagged',
+                'The same for network, studio and streaming service logos (Paramount+, Universal, Marvel...) on Home and title pages',
+            ],
+        },
+        {
+            title: 'Title pages',
+            items: [
+                'Opening a movie or show lands on Watch / Resume again, even if you last left that page on a season or cast card',
+                'Episode cards are no longer cut off at the bottom',
+                'The info row (rating, date, runtime, age rating, episode count) no longer squashes its last item',
+                'Descriptions are the same size as on Home, and summaries with blank lines in them no longer show a gap mid-text',
+                'A little more space between the posters and their titles in the related rows',
+                'Switching season with the season bar goes straight to the new season: no flick back to "Show" and no blank loading page in between',
+                'Cast on episode and season pages, and the cast strip in the player (press Down), are now the same size and spacing as on movie pages',
+            ],
+        },
+        {
+            title: 'Appearance',
+            items: [
+                'Roboto is now the default app font. Switzer, the previous default, is still in Settings → App font',
+                'Cast profile pages: the name is centered under the photo, the bio uses the same text size as Home, and opening "More" no longer draws a white box around it',
+            ],
+        },
+    ],
+    '1.0.821': [
+        {
+            title: 'Clear logos',
+            items: [
+                'Title logos are sharp again on Home, title pages, menus and the player: large logos are now shrunk smoothly instead of coming out jagged or blocky',
+            ],
+        },
+    ],
+    '1.0.820': [
+        {
+            title: 'Settings',
+            items: [
+                'Settings are regrouped so related options sit together, each tab split into headed sections: Home (Continue Watching, Rows on Home), Menu & libraries (side menu, order, Home libraries), Playback (Player, Quality, Up next, Picture), Audio & Subtitles, Title pages (theme music, trailer preview, ratings), Appearance (colour and text, posters and rows, clock and dates, sound and performance), Screensaver and Account',
+                'Nothing was removed or reset: every setting keeps its value, it has just moved to where you would look for it',
+            ],
+        },
+    ],
+    '1.0.819': [
+        {
+            title: 'Fixes',
+            items: [
+                'Settings → Coloured fade now covers Home too: with it off, Home fades into black like title pages instead of a colour taken from the artwork',
+            ],
+        },
+    ],
+    '1.0.818': [
+        {
+            title: 'Fixes',
+            items: [
+                'Changing settings on the Display tab (font, colours, corners) no longer blanks the screen',
+            ],
+        },
+    ],
+    '1.0.817': [
+        {
+            title: 'Title pages',
+            items: [
+                'Movie, show, season and episode pages now fade like Home, into a colour taken from the artwork',
+                'Turn it off in Settings (Coloured fade on title pages) to fade into black instead',
+            ],
+        },
+    ],
+    '1.0.816': [
+        {
+            title: 'Home',
+            items: [
+                'Back from a title keeps Home exactly as it was: same rows, same order, focus on the poster you opened',
+                'Shuffled rows and Because you watched rows only change when you pick Home in the menu',
+            ],
+        },
+    ],
+    '1.0.815': [
+        {
+            title: 'Fixes',
+            items: [
+                'Title logos no longer show twice, slightly offset',
+                'Back to Home lands on the poster you opened, scrolled into view, with its own backdrop and title',
+                'Opening a title no longer moves focus onto the hidden Home posters behind it',
+            ],
+        },
+    ],
+    '1.0.814': [
+        {
+            title: 'Home',
+            items: [
+                'Going Back from a show or episode page always puts focus back on the poster you came from',
+            ],
+        },
+    ],
+    '1.0.813': [
+        {
+            title: 'Season tabs',
+            items: [
+                'Up from any episode now goes straight to the season you are in on the top bar, instead of losing focus',
+            ],
+        },
+    ],
+    '1.0.812': [
+        {
+            title: 'Fixes',
+            items: [
+                'Going Back to Home and straight into another title no longer leaves the Home rows showing behind the title page',
+            ],
+        },
+    ],
+    '1.0.811': [
+        {
+            title: 'Show, season and episode pages',
+            items: [
+                'Up and Down between the episodes, Watch and the cast now move straight away, like on movie pages',
+                'Up from an episode to the season tabs works first time',
+            ],
+        },
+    ],
+    '1.0.810': [
+        {
+            title: 'Smoother title pages',
+            items: [
+                'The big background picture now moves exactly with the page instead of trailing it while you scroll',
+                'Handing the remote between the page and the cast / related rows no longer stalls the screen for a moment',
+                'The old highlight no longer lingers on the row you just left',
+                'The tick on watched related titles is visible again',
+            ],
+        },
+    ],
+    '1.0.809': [
+        {
+            title: 'Cast',
+            items: [
+                'Cast role names under the actor are no longer cut off at the bottom',
+            ],
+        },
+    ],
+    '1.0.808': [
+        {
+            title: 'Title page',
+            items: [
+                'Only one highlight at a time when moving up and down between rows (the old one lingered)',
+                'Cast role lines are no longer cut off at the bottom',
+            ],
+        },
+    ],
+    '1.0.807': [
+        {
+            title: 'Smoother scrolling',
+            items: [
+                'Fixed the small backwards jerk at the start of each scroll on title pages',
+            ],
+        },
+    ],
+    '1.0.806': [
+        {
+            title: 'Faster title pages',
+            items: [
+                'Moving up and down between Resume, cast and related is now instant, with no lag before the highlight follows you',
+                'Pressing Up on Resume no longer flashes',
+            ],
+        },
+    ],
+    '1.0.805': [
+        {
+            title: 'Title page fixes',
+            items: [
+                'The watched tick on related titles is back to a sensible size',
+                'Less flicker on the cast photos and the Resume button',
+                'The page no longer jumps to the top before landing on Related',
+            ],
+        },
+    ],
+    '1.0.804': [
+        {
+            title: 'Smoother scrolling',
+            items: [
+                'Moving up and down on title and actor pages now glides instead of snapping',
+            ],
+        },
+    ],
+    '1.0.803': [
+        {
+            title: 'Watched',
+            items: [
+                'Marking an episode watched or unwatched no longer says something went wrong when you have two servers',
+            ],
+        },
+    ],
+    '1.0.802': [
+        {
+            title: 'Browse A-Z',
+            items: [
+                'Picking a letter now lands on the first title of that letter (it could open on the letter before)',
+                'Pressing Up on "All" in the A-Z bar stays put instead of jumping to the tabs',
+            ],
+        },
+    ],
+    '1.0.801': [
+        {
+            title: 'Library',
+            items: [
+                'The sort and Filters buttons are now native too, and move in step with the library header as you scroll',
+                'Collection and Studio pages now use the smooth native poster grid',
+                'More space between posters, and the focus outline stays inside the poster so it no longer clashes with its neighbour',
+            ],
+        },
+    ],
+    '1.0.800': [
+        {
+            title: 'Filters menu',
+            items: [
+                'Filters menu is wider so nothing is cut off, unset filters simply say "All", and there is a gap before each arrow',
+            ],
+        },
+    ],
+    '1.0.799': [
+        {
+            title: 'Fixes',
+            items: [
+                'The library Filters menu shows each filter and its current value separately again (Sort by … Title)',
+            ],
+        },
+    ],
+    '1.0.798': [
+        {
+            title: 'Library header',
+            items: [
+                'The library title and tabs (Recommended, Browse, Collections, Studios) are now native, and move in step with the poster grid as you scroll',
+            ],
+        },
+    ],
+    '1.0.797': [
+        {
+            title: 'Watchlist',
+            items: [
+                'Your Watchlist is now native: the poster grid scrolls smoothly, and coming back from a title returns instantly without reloading',
+            ],
+        },
+    ],
+    '1.0.796': [
+        {
+            title: 'Side menu',
+            items: [
+                'The side menu and the clock are now native: the menu opens and moves instantly, with the same look as before',
+            ],
+        },
+    ],
+    '1.0.795': [
+        {
+            title: 'Backdrops',
+            items: [
+                'Fire TV Stick and other low-memory devices now get the same full-colour backdrops as everything else (smooth fades, no banding)',
+            ],
+        },
+    ],
+    '1.0.793': [
+        {
+            title: 'Search',
+            items: [
+                'Search is now native: the on-screen keyboard and the results rows are drawn natively, so typing and moving about are much smoother',
+                'A leftover search (one you picked from history) is cleared the moment you press a key, so you start fresh',
+            ],
+        },
+    ],
+    '1.0.792': [
+        {
+            title: 'Backdrops',
+            items: [
+                'Faces that would sit under the description text now slide right so they are clear of it',
+            ],
+        },
+    ],
+    '1.0.791': [
+        {
+            title: 'Backdrops',
+            items: [
+                'Pictures only lift or slide sideways when there is a lot of empty room at the top or right - everything else stays put',
+            ],
+        },
+    ],
+    '1.0.790': [
+        {
+            title: 'Backdrops',
+            items: [
+                'Backdrop fades now use the dominant colour of the picture (a white poster fades grey, a blue one blue) - no more muddy brown',
+                'Pictures with a group of people and empty space on the right slide further right so everyone is in view',
+            ],
+        },
+    ],
+    '1.0.788': [
+        {
+            title: 'Backdrops',
+            items: [
+                'Artwork with black bars along its edges is cropped, so no hard line shows at the top or sides',
+                'Where a picture starts part-way across the screen, its edge is now blended in with no visible line',
+            ],
+        },
+    ],
+    '1.0.787': [
+        {
+            title: 'Backdrops',
+            items: [
+                'Home and library backdrops now fade out over a much longer, softer distance, with no hard edge where the picture starts',
+            ],
+        },
+    ],
+    '1.0.786': [
+        {
+            title: 'Backdrops',
+            items: [
+                'Home backdrop fades now take their colour from the picture itself (no more brown fade over a blue or red image)',
+                'Faces and the main action are kept in view, no longer clipped at the right edge',
+            ],
+        },
+    ],
+    '1.0.785': [
+        {
+            title: 'Settings',
+            items: [
+                'The Settings screen is now drawn natively, so moving through tabs and long lists is smoother. Every setting works as before: switches, pickers, reorder arrows, library hearts, text fields and Save / Discard',
+                'Pickers open on the value that is on now',
+            ],
+        },
+    ],
+    '1.0.784': [
+        {
+            title: 'Episode pages',
+            items: [
+                'The episode title, details line, ratings and description are now drawn natively, so they swap cleanly (no ghosting) as you move between episodes',
+            ],
+        },
+    ],
+    '1.0.783': [
+        {
+            title: 'Episode rows',
+            items: [
+                'The highlight border around an episode card no longer flickers when you move between episodes',
+            ],
+        },
+    ],
+    '1.0.782': [
+        {
+            title: 'Smoother details pages',
+            items: [
+                'The buttons, text, cast rows and season bar now move with the page while you scroll, so details pages no longer flicker',
+                'Switching backdrops is lighter on memory, especially on Fire TV sticks',
+            ],
+        },
+    ],
+    '1.0.781': [
+        {
+            title: 'Backdrops',
+            items: [
+                'Backdrops are now full 1080p at quality 95 everywhere, Fire TV included, and a cut-off picture is downloaded again instead of showing coloured lines',
+            ],
+        },
+    ],
+    '1.0.780': [
+        {
+            title: 'Android TV test',
+            items: [
+                'Native season bar on episode and season pages (Show, Season 1, Season 2 ...)',
+            ],
+        },
+    ],
+    '1.0.779': [
+        {
+            title: 'Android TV test',
+            items: [
+                'Native details buttons: Play / Resume, restart, watched, watch together, info and more are drawn natively on movie, show and episode pages',
+            ],
+        },
+    ],
+    '1.0.778': [
+        {
+            title: 'Android TV test',
+            items: [
+                'Native Home billboard: the age rating icon and the studio, network and streaming logos are back, and tall billboards are no longer cut off',
+                'Native movie and show pages: the logo, date / runtime chips, rating pills and synopsis are drawn natively',
+            ],
+        },
+    ],
+    '1.0.777': [
+        {
+            title: 'Android TV test',
+            items: [
+                'Native Home: the billboard (logo, episode line, synopsis, cast) is now drawn natively, following the focused poster and the sidebar',
+            ],
+        },
+    ],
+    '1.0.776': [
+        {
+            title: 'Android TV test',
+            items: [
+                'Hide spoilers: the blurred episode stills are now smooth instead of pixelated',
+                'Hide spoilers now also hides an episode you have only part watched, until you finish it',
+            ],
+        },
+    ],
+    '1.0.775': [
+        {
+            title: 'Android TV test',
+            items: [
+                'Hide spoilers now works in Native Home: unwatched episode stills are blurred on the episode rail and on Home, and the rail stays native',
+            ],
+        },
+    ],
+    '1.0.774': [
+        {
+            title: 'Android TV test',
+            items: [
+                'Native Home now follows your Display settings: poster corners, row marker, text size and the View more card (Backdrop, Mosaic, Deck, Minimal)',
+                'Settings always opens on the Home tab, so the remote never starts on a stray row',
+            ],
+        },
+    ],
+    '1.0.773': [
+        {
+            title: 'Android TV test',
+            items: [
+                'The clear logo no longer shows a white box behind it when a show or movie page opens',
+                'The native episode rail now hides while a video is playing',
+            ],
+        },
+    ],
+    '1.0.772': [
+        {
+            title: 'Android TV test',
+            items: [
+                'Very bright posters (like Lady) now give a calmer, toned down Home backdrop',
+                'The Native Home switch in Settings is now marked BETA',
+                'Episode pages: the fade now carries on under the cast photos',
+            ],
+        },
+    ],
+    '1.0.771': [
+        {
+            title: 'Android TV test',
+            items: [
+                'Changing the app font now previews live on the page text while you are in Settings',
+            ],
+        },
+    ],
+    '1.0.770': [
+        {
+            title: 'Android TV test',
+            items: [
+                'New Native Home (test) switch in Settings, Display: draws Home with native TV graphics for smoother left and right. Off by default',
+                'Native Home also draws the Recommended page of each library, the backdrop on movie, show and episode pages, and the season episode rail',
+                'Native Home also draws the Browse grid of each library, with the same scrolling, A to Z bar and filters',
+                'Native Home also draws the Collections tab, and the cast, guest star and related rails on movie and show pages',
+                'Thick focus rings on Browse and the rails now stay inside the gap between posters instead of covering the next title',
+                'Movie and show pages: the backdrop now scrolls and fades into the page colour all the way down, with the fade drawn natively so it no longer flickers while scrolling',
+                'Episode pages: the episode rail now always appears and takes focus on the episode you are up to when the page opens',
+                'Episode rail: focus no longer drops while scrolling quickly, and the focus ring stays put when you select an episode instead of flashing',
+                "The What's New window now takes the remote straight away on launch, instead of the Home rows moving behind it",
+                'Stepping through episodes no longer blinks the title and details: the text swaps at once instead of fading in from nothing',
+                'Episode and cast rails: the focus ring no longer drops out and returns a moment after you land on a card',
+                'Studios tab: the network and studio tiles now draw natively, so scrolling them is smoother, and Back lands on the tile you opened',
+                'Title menus (hold Select on a poster, or the ⋯ button) now open natively, so they appear instantly and scroll smoothly',
+                'Home and library backdrops now find the people in the picture and slide them into view instead of leaving them behind the text',
+                'The app font setting now applies to the native rows, menus, Studios and cast / episode rails too, not just the page text',
+                'Native posters follow your Settings: accent colour and focus ring thickness',
+            ],
+        },
+    ],
+    '1.0.768': [
+        {
+            title: 'Fire TV',
+            items: [
+                'Smoother Home on Fire TV sticks: the Home picture and its shading are now drawn as one layer instead of two',
+                'Pressing left and right does less work on a Fire TV: remembering your spot and fetching title details now wait until you pause',
+            ],
+        },
+    ],
+    '1.0.767': [
+        {
+            title: 'Sound on TV',
+            items: [
+                'With Passthrough on, films now play untunneled on TV (like Kodi) so the remote volume keeps working on a Shield',
+            ],
+        },
+    ],
+    '1.0.766': [
+        {
+            title: 'Home rows',
+            items: [
+                'A title no longer shows twice in the same row (for example a movie on two servers)',
+            ],
+        },
+    ],
+    '1.0.765': [
+        {
+            title: 'Home rows',
+            items: [
+                'The loading placeholders on a Heroes View more page are now wide 16:9 tiles too',
+            ],
+        },
+    ],
+    '1.0.764': [
+        {
+            title: 'Home rows',
+            items: [
+                'Heroes View more pages now show the cover art of each title, like the Home row',
+                'On TV, going up to the top of a collection page no longer cuts off its title',
+            ],
+        },
+    ],
+    '1.0.763': [
+        {
+            title: 'Home rows',
+            items: [
+                'View more on a Heroes row now keeps the wide 16:9 tiles instead of switching to posters',
+            ],
+        },
+    ],
+    '1.0.762': [
+        {
+            title: 'Sound',
+            items: [
+                'Multichannel AAC and HE-AAC (5.1) keep all their channels instead of being downmixed to stereo by the TV decoder',
+            ],
+        },
+    ],
+    '1.0.761': [
+        {
+            title: 'Sound',
+            items: [
+                'Multichannel AAC and HE-AAC (5.1) keep all their channels: the app decodes AAC itself instead of using your TV decoder, which downmixed it to stereo',
+                'Bitstream: TrueHD / Atmos is now offered to your TV or receiver for any channel layout, not only the ones Android lists',
+            ],
+        },
+    ],
+    '1.0.760': [
+        {
+            title: 'Sound',
+            items: [
+                'TrueHD and Atmos now go out as the real bitstream when Bitstream is on, even if your TV or receiver does not list TrueHD, instead of being turned into PCM 7.1',
+            ],
+        },
+    ],
+    '1.0.759': [
+        {
+            title: 'Continue Watching',
+            items: [
+                'Continue Watching now refreshes on first load: titles you finished or removed elsewhere no longer linger',
+                'Remove from Continue Watching is now the first option under the rating in the ⋯ menu',
+            ],
+        },
+    ],
+    '1.0.758': [
+        {
+            title: 'Downloads',
+            items: [
+                'Downloads keep going after a dropped connection or a Plex hiccup: they reconnect and pick up where they stopped',
+                'Retry continues a half-finished download instead of starting again',
+                'Converted downloads start a fresh Plex session each try, which fixes the random "400 Bad Request"',
+                'The Downloads page now looks like the library: Movies and TV tabs, posters, season pills and episodes',
+            ],
+        },
+    ],
+    '1.0.757': [
+        {
+            title: 'Ratings',
+            items: [
+                'Episodes missing their IMDb or Rotten Tomatoes score now get it from Plex, like the Plex app',
+            ],
+        },
+    ],
+    '1.0.756': [
+        {
+            title: 'Play version',
+            items: [
+                'Play version in the ⋯ menu to choose between 4K, 1080p and other files; your pick is remembered for that movie or show',
+                'The first time you play a title with several versions it asks once, then Play just uses your choice',
+            ],
+        },
+    ],
+    '1.0.755': [
+        {
+            title: 'Skip intro and credits',
+            items: [
+                'Auto skip now shows the Skip button with a 5 second countdown first, like the official app',
+                'A Manual or Off choice is no longer overridden by an old auto-skip setting',
+            ],
+        },
+    ],
+    '1.0.754': [
+        {
+            title: 'Choosing a version',
+            items: [
+                'Playing a title with more than one file (4K and 1080p) asks which one, from Home, Continue Watching and the Resume prompt too',
+            ],
+        },
+    ],
+    '1.0.753': [
+        {
+            title: 'Downloads',
+            items: [
+                'Starting a new download queues it behind the current one instead of failing it',
+            ],
+        },
+    ],
+    '1.0.752': [
+        {
+            title: 'TV ratings',
+            items: [
+                'New Plain ratings setting shows IMDb, TMDB and other scores without the coloured boxes',
+            ],
+        },
+    ],
+    '1.0.751': [
+        {
+            title: 'Downloads',
+            items: [
+                'Tapping Download scrolls to the quality options',
+                'Tidier spacing on the Downloads page',
+            ],
+        },
+    ],
+    '1.0.750': [
+        {
+            title: 'Downloads',
+            items: [
+                'A round pill on the Downloads button shows how many are in progress',
+            ],
+        },
+    ],
+    '1.0.749': [
+        {
+            title: 'Downloads',
+            items: [
+                'Fixed downloads failing with a smaller quality selected, and failure messages now say why',
+            ],
+        },
+    ],
+    '1.0.748': [
+        {
+            title: 'Downloads',
+            items: [
+                'Retry button on a failed download',
+            ],
+        },
+    ],
+    '1.0.747': [
+        {
+            title: 'Downloads',
+            items: [
+                'Downloads keep going when the app is in the background, with a notification',
+            ],
+        },
+    ],
+    '1.0.746': [
+        {
+            title: 'Downloads',
+            items: [
+                'Downloads are organised like a library: Show, Season, then Episodes, with Movies on their own',
+            ],
+        },
+    ],
+    '1.0.745': [
+        {
+            title: 'Downloads',
+            items: [
+                'Pick a quality (including smaller converted copies) before downloading, with an estimated size',
+            ],
+        },
+    ],
+    '1.0.744': [
+        {
+            title: 'TV',
+            items: [
+                'Season bar: even spacing at the start and reliable left and right movement along it',
+            ],
+        },
+    ],
+    '1.0.743': [
+        {
+            title: 'Resume and details',
+            items: [
+                'Resume prompt is wider and shows the episode still, air date, rating and summary',
+                'Details for a title no longer in the library open its show instead of a blank card',
+            ],
+        },
+    ],
+    '1.0.742': [
+        {
+            title: 'Screensaver',
+            items: [
+                'Did you know? facts under the picture on the TV screensaver, from Wikipedia, TMDB and your own Plex data (Settings, Screensaver, on by default)',
+                'The clock and logo now stay in the same spot on every slide, however wide the logo is',
+            ],
+        },
+        {
+            title: 'Did you know?',
+            items: [
+                'Cleaner facts with no wiki headings or list junk, and much stricter matching so a fact is never about the wrong show',
+                'Many more facts per title, with a TMDB source added',
+            ],
+        },
+        {
+            title: 'Premiere dates',
+            items: [
+                'Premiere dates can now be turned on from phone Settings too',
+                'Titles page layout on phones fixed for long release dates',
+            ],
+        },
+        {
+            title: 'Fonts',
+            items: [
+                'New app fonts: Creato Display, Liberation Sans, Altone, Codec, Just Sans and Times New Romance',
+            ],
+        },
+        {
+            title: 'Home and fixes',
+            items: [
+                'Continue Watching now follows the Weeks to consider for Continue Watching setting on your Plex server',
+                'Fewer app restarts when pausing on TV: the face scan uses less memory and skips itself when the TV is short on memory',
+            ],
+        },
+    ],
+    '1.0.722': [
+        {
+            title: 'Rows',
+            items: [
+                'View more shows a Loading more spinner while it fetches, and End of list when there is nothing left',
+                'Random-order rows now keep loading more titles as you scroll too',
+            ],
+        },
+    ],
+    '1.0.721': [
+        {
+            title: 'Rows',
+            items: [
+                'View more now keeps loading titles as you scroll, on Home and on library Recommended rows',
+                'Library Recommended rows on TV now end with a View more tile',
+            ],
+        },
+    ],
+    '1.0.720': [
+        {
+            title: 'Dates',
+            items: [
+                'A release date still to come now reads Releasing on, in orange',
+            ],
+        },
+    ],
+    '1.0.719': [
+        {
+            title: 'Overview',
+            items: [
+                'The movie tagline now shows under the logo on the overview page',
+            ],
+        },
+    ],
+    '1.0.718': [
+        {
+            title: 'Premiere dates',
+            items: [
+                'New optional setting, Premiere dates (off by default): shows Premieres Today and similar under a title when a new season or release has just landed',
+                'The overview page shows the full release date, orange when it is still to come',
+            ],
+        },
+    ],
+    '1.0.717': [
+        {
+            title: 'Multiple servers',
+            items: [
+                'Fixed missing or cropped posters on Recently Added rows from your second server',
+            ],
+        },
+    ],
+    '1.0.716': [
+        {
+            title: 'Multiple servers',
+            items: [
+                'The server name now shows reliably in File info and the long-press menu when you use more than one server',
+            ],
+        },
+        {
+            title: 'Home rows',
+            items: [
+                'Collections labelled PMM, Overlay or Trending are no longer merged into one row just because they share that label',
+            ],
+        },
+    ],
+    '1.0.715': [
+        {
+            title: 'Multiple servers',
+            items: [
+                'File info and the long-press menu now show which server an item is on (the menu line appears when you have more than one server)',
+            ],
+        },
+        {
+            title: 'Fixes',
+            items: [
+                'The clock no longer sits on top of the close button on the File info screen',
+            ],
+        },
+    ],
+    '1.0.714': [
+        {
+            title: 'Look and feel',
+            items: [
+                'Menu rows have more room between the text and the highlight, so long-press menus no longer look cramped',
+            ],
+        },
+    ],
+    '1.0.713': [
+        {
+            title: 'Collections',
+            items: [
+                'Server admins can now add a movie or show to a collection from its menu, or create a new collection with it',
+            ],
+        },
+    ],
+    '1.0.712': [
+        {
+            title: 'Connection',
+            items: [
+                'A banner now tells you when a server cannot be reached, with a Retry button on phone, and it clears itself once the server is back',
+            ],
+        },
+        {
+            title: 'Look and feel',
+            items: [
+                'A new start-up screen with an orange glow, speed streaks and a loading line',
+            ],
+        },
+    ],
+    '1.0.711': [
+        {
+            title: 'Look and feel',
+            items: [
+                'TV Settings tabs now look like the Browse tabs',
+                'The focused profile in Switch User keeps just the orange ring, with no grey card behind it',
+            ],
+        },
+    ],
+    '1.0.710': [
+        {
+            title: 'Look and feel',
+            items: [
+                'Redesigned Switch User: larger profile tiles, clear Watching and Auto sign-in tags, a proper switch for automatic sign-in and a clearer Log out',
+                'Redesigned TV Settings: tabs now match the Browse pills, toggles are switches and choices show their current value in a pill',
+            ],
+        },
+    ],
+    '1.0.709': [
+        {
+            title: 'Home',
+            items: [
+                'On TV the app now lands on the first card when it opens, even after Home finishes loading',
+                'View more keeps loading more titles as you scroll, instead of stopping after one batch',
+            ],
+        },
+    ],
+    '1.0.708': [
+        {
+            title: 'Performance',
+            items: [
+                'Smoother TV animations: the Home banner dots no longer animate their size, and spinners run on their own layer',
+            ],
+        },
+    ],
+    '1.0.707': [
+        {
+            title: 'Home',
+            items: [
+                'Home no longer gets stuck on just Continue Watching and Watchlist when your server is slow to list its pinned rows: the app waits for them and shows Recently Added meanwhile',
+                'Reordering libraries from More no longer reloads Home',
+            ],
+        },
+    ],
+    '1.0.706': [
+        {
+            title: 'Menu',
+            items: [
+                'The libraries button is now called More, and its panel is smaller, matches the side menu colour and splits libraries by server',
+            ],
+        },
+    ],
+    '1.0.705': [
+        {
+            title: 'Menu',
+            items: [
+                'Log out moved into Switch User: open it and press Log out under the profiles',
+                'Manage libraries now opens as a panel beside the side menu, like Plex: heart, reorder and open libraries, split by server',
+            ],
+        },
+    ],
+    '1.0.704': [
+        {
+            title: 'Libraries',
+            items: [
+                'New Manage libraries button in the side menu: heart libraries to show or hide them and move them up or down, right there, no trip to Settings',
+                'Libraries are split by server, and every change applies straight away',
+            ],
+        },
+    ],
+    '1.0.703': [
+        {
+            title: 'Home',
+            items: [
+                'Tap to resume now works on the Continue Watching row on TV too',
+            ],
+        },
+    ],
+    '1.0.702': [
+        {
+            title: 'Home',
+            items: [
+                'With Tap to resume on, tapping any Continue Watching episode or movie plays it, including a new or next-up episode, which starts from the beginning',
+            ],
+        },
+    ],
+    '1.0.701': [
+        {
+            title: 'Home',
+            items: [
+                'Tap to resume is off by default: tapping a Continue Watching title opens its page again, and you can switch tap to resume on in Settings',
+            ],
+        },
+    ],
+    '1.0.700': [
+        {
+            title: 'Home',
+            items: [
+                'New setting Tap to resume (off by default): tapping a Continue Watching title resumes it straight away, and holding it still gives Start over, the title page and more',
+                'Resume from the hold menu no longer shows a second Resume / Start over popup, and Start over is now in that menu',
+            ],
+        },
+        {
+            title: 'Player',
+            items: [
+                'If the audio output fails mid-playback (AudioTrack write failed), the player now rebuilds it and carries on instead of showing an error',
+                'Back while a playback error is showing leaves the player straight away',
+                'File info shows which server the title is on',
+            ],
+        },
+    ],
+    '1.0.699': [
+        {
+            title: 'Phone',
+            items: [
+                'Live TV guide on phones scrolls sideways with a readable width per hour, keeps the channel column pinned, and opens at the current time',
+                'The minutes left label on the Live TV card no longer wraps',
+            ],
+        },
+    ],
+    '1.0.698': [
+        {
+            title: 'Player',
+            items: [
+                'The More like this card at the end only shows when nothing is left to play (the last episode of a season or series, or a movie), and it has a Keep watching button to put it away',
+            ],
+        },
+    ],
+    '1.0.697': [
+        {
+            title: 'Phone',
+            items: [
+                'Title pages use the Square Art from Plex as the cover when a movie or show has one, and the cover image shows more before it fades',
+                'The movie tagline sits under the clear logo',
+                'The Watchlist button just says Watchlist, and Related rows use the same poster size and caption size as Home',
+            ],
+        },
+    ],
+    '1.0.696': [
+        {
+            title: 'Phone',
+            items: [
+                'The More and Rate sheets slide up from the bottom and can be swiped back down; More is shorter, and Rate now covers the full width',
+                'Browse shows three posters across by default, loads the whole library as you scroll, and has an A to Z strip down the right edge that you can slide your thumb along',
+                'Library tabs look like the TV pills, poster sizes match between Home, Browse and Collections, and the server name sits at the end of each row title',
+                'Continue Watching shows once when you have more than one server, and Home keeps retrying until every server rows arrive',
+                'The first-run library picker is smaller, the menu border is softer and the app icon fills its shape',
+            ],
+        },
+        {
+            title: 'Libraries',
+            items: [
+                'TV show libraries can be sorted by Last episode date added, so shows with new episodes come first',
+            ],
+        },
+    ],
+    '1.0.695': [
+        {
+            title: 'Phone',
+            items: [
+                'Playback works on phones again (it stopped on Playback is starting and then showed Could not start playback)',
+                'Title pages show Watchlist, Trailer, Rate, Mark watched and More under Watch, like Plex, and More opens as a bottom sheet',
+                'The player controls in portrait no longer overlap: the Direct Play and resolution chips sit on their own line',
+                'Did you know shows its full text, and the actor page is tidier',
+            ],
+        },
+    ],
+    '1.0.694': [
+        {
+            title: 'Libraries',
+            items: [
+                'Library Recommended is remembered between launches, so every row is there instantly and refreshes quietly in the background',
+                'New items now appear on the Recommended rows of a library while you are looking at them, not only after you reopen it',
+            ],
+        },
+    ],
+    '1.0.693': [
+        {
+            title: 'Libraries',
+            items: [
+                'Library Recommended now waits for Plex to build all of its rows (big TV libraries could take longer than the app allowed and showed only three), and shows Recently Added straight away while it loads',
+                'The big background on Home and Recommended no longer flips to a different picture a moment after you land on a title',
+            ],
+        },
+    ],
+    '1.0.692': [
+        {
+            title: 'Home and libraries',
+            items: [
+                'Moving up and down between rows now returns you to the title you were on in that row, instead of jumping to the same title as the row you left',
+            ],
+        },
+    ],
+    '1.0.691': [
+        {
+            title: 'Libraries',
+            items: [
+                'Recommended in a library now remembers where you were on each row, like Home does, instead of jumping back to a title further along when you move up or down',
+            ],
+        },
+    ],
+    '1.0.690': [
+        {
+            title: 'Insights',
+            items: [
+                'Opening the side menu on Insights no longer throws you back to the top of the page',
+            ],
+        },
+    ],
+    '1.0.689': [
+        {
+            title: 'Insights',
+            items: [
+                'On TV, Recently watched is now a set of rows like Home, one per month, so Up and Down always show a bit of the next row and nothing goes blank',
+            ],
+        },
+    ],
+    '1.0.688': [
+        {
+            title: 'Insights',
+            items: [
+                'On TV, the Recently watched list only draws the group you are on and the ones next to it, so the page no longer shows blank areas under the row you are on',
+            ],
+        },
+    ],
+    '1.0.687': [
+        {
+            title: 'Insights',
+            items: [
+                'Moving down the history rows now jumps like Home does, keeping a sliver of the rows above and below in view',
+            ],
+        },
+    ],
+    '1.0.686': [
+        {
+            title: 'Insights',
+            items: [
+                'Down through the Fun facts now steps through each line of boxes instead of jumping past them to the next row',
+                'The last rows on the page no longer scroll up to the top of an empty screen; they stop at the bottom with the rows above still showing',
+            ],
+        },
+    ],
+    '1.0.685': [
+        {
+            title: 'Insights',
+            items: [
+                'Moving up and down the rows now centres the row you are on, so the one above and the one below always peek in and you can see where you are',
+                'More stats: age ratings and countries of what you watch, plus new fun facts (average film length, newest film, busiest hour, most watched studio, the show you spent longest on, your average rating and shows still going)',
+                'Every new box opens its own detail panel',
+            ],
+        },
+    ],
+    '1.0.683': [
+        {
+            title: 'Screensaver',
+            items: [
+                'Show backgrounds follow the one picked in Plex everywhere (Home, Continue Watching, screensaver), instead of an older cached picture',
+                'The screensaver picks up a show\'s current background each time it starts, instead of the one from when the app opened',
+            ],
+        },
+    ],
+    '1.0.682': [
+        {
+            title: 'People',
+            items: [
+                'A person with no photo shows their initials on a dark circle instead of a blank white one',
+                'A person page no longer borrows the biography, birth and death of an unrelated person with the same name (a TV narrator showing a Danish painter)',
+            ],
+        },
+    ],
+    '1.0.681': [
+        {
+            title: 'Player',
+            items: [
+                'The player cast strip lists people in the same order as the episode page (guest stars first)',
+                'Cast members with no photo show their initials in a circle instead of an empty one',
+            ],
+        },
+    ],
+    '1.0.680': [
+        {
+            title: 'Player',
+            items: [
+                'Cast names and roles in the player are a little smaller',
+            ],
+        },
+    ],
+    '1.0.679': [
+        {
+            title: 'Player',
+            items: [
+                'The cast strip in the player now circles just the selected photo with a thin accent line, instead of filling the whole card white',
+            ],
+        },
+    ],
+    '1.0.678': [
+        {
+            title: 'Insights',
+            items: [
+                'Selected Insights boxes no longer turn their text dark: just the accent outline, with the text staying white',
+            ],
+        },
+    ],
+    '1.0.677': [
+        {
+            title: 'Insights',
+            items: [
+                'Selected Insights boxes keep their text readable and get a slightly thicker accent outline',
+            ],
+        },
+    ],
+    '1.0.676': [
+        {
+            title: 'Insights',
+            items: [
+                'Selected Insights boxes keep a thin accent outline only, never a white fill',
+                'The corner clock is hidden on the Insights page',
+                'The loading placeholder now matches the page: stat tiles, breakdown cards, the viewing-times chart and facts, instead of a poster grid',
+            ],
+        },
+    ],
+    '1.0.675': [
+        {
+            title: 'Insights',
+            items: [
+                'Boxes on the Insights page show a thin accent outline when selected, and no longer fill in',
+            ],
+        },
+    ],
+    '1.0.674': [
+        {
+            title: 'Look',
+            items: [
+                'Posters are now slightly rounded by default (change it in Settings → Appearance)',
+            ],
+        },
+        {
+            title: 'Player',
+            items: [
+                'Who is on screen: each cast member is circled in your accent colour with just their name, instead of a big white box',
+            ],
+        },
+    ],
+    '1.0.673': [
+        {
+            title: 'Screensaver',
+            items: [
+                'A small arrow pulses at the top of the screensaver: press Up on the remote to open the title that is showing',
+            ],
+        },
+    ],
+    '1.0.672': [
+        {
+            title: 'Player',
+            items: [
+                'Some MKV files (often older TrueHD / DTS remuxes) were treated as unable to seek, so resuming or seeking switched them to a server transcode. They now Direct Play, resume and seek normally',
+            ],
+        },
+    ],
+    '1.0.671': [
+        {
+            title: 'Player',
+            items: [
+                'Left and Right seek straight away, without bringing the controls up first. The controls appear as you seek, and further presses keep seeking',
+                'Quick presses add up: press three times to jump 30 seconds in one go. The on-screen number shows the total',
+                'Hold Left or Right and seeking speeds up the longer you hold',
+            ],
+        },
+    ],
+    '1.0.670': [
+        {
+            title: 'Library Browse',
+            items: [
+                'Press OK on the sort you already have to flip it between ascending and descending. An arrow on the Sort button and in the list shows which way it is sorted, and the list stays open so you can flip it straight away (Back closes it)',
+                'When Browse is sorted by something other than title or year, each poster shows that value after the year: bitrate, file size, duration, resolution, rating, date added, last played, release date or play count',
+            ],
+        },
+    ],
+    '1.0.669': [
+        {
+            title: 'Library Browse',
+            items: [
+                'Sort and filters are simpler with the remote: two buttons, Sort and Filters, open the same side panel. Up and down to move, OK to pick, Back to close. Sort by is also at the top of the Filters panel, so you can change it at any time, filters or not',
+                'New filters for films: Bitrate, Video codec, Audio codec, Audio channels, Dolby Vision, HDR10+ and Dolby Atmos. Films can also be sorted by Bitrate or File size',
+                'Active filters are listed beside the buttons instead of as extra buttons, and Down from the library tabs now always lands on Sort',
+            ],
+        },
+    ],
+    '1.0.668': [
+        {
+            title: 'Big 4K remuxes',
+            items: [
+                'Films with only TrueHD or DTS / DTS-HD audio, like most 4K remuxes, now Direct Play. The app decodes that audio itself when your TV or receiver cannot take it, as Kodi does, so nothing is sent to your server to transcode. Before, they failed with a playback error on servers with transcoding turned off',
+                'If your TV or receiver supports TrueHD / DTS, turn on Settings → Bitstream audio to send it untouched for Atmos and DTS:X',
+                'The player now keeps far more of a big file in memory when the app talks to Plex directly, so short network dips no longer stop playback',
+                'Seeking in the rare file written without a seek index now switches to a stream that starts where you asked, instead of jumping back to the beginning',
+            ],
+        },
+    ],
+    '1.0.667': [
+        {
+            title: 'Fixes',
+            items: [
+                'Opening the side menu on a title page no longer pushes the page twice as far as it should, which left a large empty gap between the menu and the title',
+                'The StreamPilot logo on the loading screen no longer shows as a broken image when the app reloads while on a title page, and the app fonts load properly in that case too',
+            ],
+        },
+    ],
+    '1.0.666': [
+        {
+            title: 'Faster remote',
+            items: [
+                'The quicker remote from the last update now covers title pages too (Watch and the buttons beside it, seasons, episodes, cast and extras), plus Settings, library tabs and filters, Search and the hold-OK menu on a poster',
+            ],
+        },
+    ],
+    '1.0.665': [
+        {
+            title: 'Faster remote',
+            items: [
+                'Moving along rows, between rows and in and out of the side menu does much less work per press. After every press, Android was searching the whole page for a text box to decide what the on-screen keyboard\'s Next button should do, even with no keyboard open. Posters and side menu entries no longer set that search off, which roughly halves the work behind each press',
+            ],
+        },
+    ],
+    '1.0.664': [
+        {
+            title: 'Playback',
+            items: [
+                'Very large files such as 4K remuxes buffer far less. The player used to keep only a few seconds of a 100 Mbps file in memory, so any short network dip stopped playback. It now sizes its buffer from the file\'s bitrate and the memory your device has, and waits a moment longer before starting heavy files so playback has something in hand',
+                'The stats overlay shows the right bitrate for files above 100 Mbps',
+            ],
+        },
+    ],
+    '1.0.662': [
+        {
+            title: 'Libraries',
+            items: [
+                'The library hearts under Settings → Home layout now apply the moment you tap them, with no need to press Save. Before, a heart changed on the TV and left with Back was never saved, so the library stayed in the sidebar and on Home',
+                'An empty heart drops the library from the sidebar, the library row along the top and its rows on Home straight away; filling it again brings them all back without restarting the app',
+            ],
+        },
+    ],
+    '1.0.661': [
+        {
+            title: 'Phone title pages',
+            items: [
+                'Show pages list their seasons again ("8 Seasons" with the posters), like the Plex app',
+                'A season page has "Season 2" with a down arrow under the logo: tap it to jump to any other season from a sheet with each season poster and episode count',
+                'Tapping an episode title now opens a proper episode sheet: each episode with its still, episode number, air date and summary, the one you are on highlighted, and Go to Season and Go to Show side by side at the bottom',
+                'The round buttons under Watch are smaller, all the same width and centred with even spacing, with lighter labels. File Info and Add to Playlist live in the More menu',
+                'Lighter text throughout, a "Directed by" line under the summary in place of the long credits block, bigger cast photos and wider trailer stills',
+            ],
+        },
+    ],
+    '1.0.660': [
+        {
+            title: 'Phone title pages',
+            items: [
+                'Movie, show and episode pages on a phone now follow the Plex app layout: the back button floats over the artwork and becomes a bar with the title as you scroll, the year, length, genre and rating sit on one plain line under the logo, and the Watch button has the start-over circle beside it',
+                'The round action buttons now have a label under each one and scroll sideways, so none are cut off: Add to Watchlist, Watch Trailer, Mark as Watched, Watch Together, File Info and More',
+                'The summary shows three lines with a Read more, and the Video, Audio and Subtitles rows read as a quiet list with the chosen subtitles in your accent colour',
+                'A show with several seasons lists the episodes right on its page under a Season picker: tap Season 2 to switch seasons from a bottom sheet. Episode rows have a still, an episode badge, the date and a short summary, with a line between each',
+                'On an episode page, tap the episode title to open a sheet of every episode in the season, with Go to Season and Go to Show underneath',
+                'Cast, trailers and related rails have bolder headings and smaller cast photos',
+            ],
+        },
+    ],
+    '1.0.659': [
+        {
+            title: 'Libraries',
+            items: [
+                'The hearts under Settings → Libraries to show now also decide which libraries appear in the sidebar and in the library row along the top of Home: an empty heart hides a library from all of them. This replaces the separate per-library sidebar switches added in the last version',
+                'Browsing a library on a phone is tidier: the long block of filter dropdowns is now one Filters button next to the sort, like on the TV. Pick a filter from the list, and the filters you have on show as chips you can tap to remove',
+            ],
+        },
+    ],
+    '1.0.658': [
+        {
+            title: 'Libraries',
+            items: [
+                'A library now opens on the tab you left it on, so a library you browse stays on Browse instead of going back to Recommended each time, even after the app is closed',
+                'A library keeps its sort order (Title, Date Added and so on) between visits, including after the app is closed',
+                'Choose which libraries show in the sidebar: Settings has a switch for each library, next to the other sidebar switches. A library you turn off still shows on Home and in Search',
+                'The sidebar list of libraries follows the remote smoothly all the way down, however many libraries you have',
+            ],
+        },
+    ],
+    '1.0.657': [
+        {
+            title: 'Insights',
+            items: [
+                'Insights now shows your series as well as your films reliably: it opens straight away on your newest titles from every library, then reads the rest of your history behind it. If a library is slow, the page says so instead of leaving it out',
+                'Fixed series that went missing from Insights on some servers (the server hands back shorter pages than asked for, and the rest of the history was being skipped)',
+                'The remote now walks Insights box by box in every direction, no longer jumps to the middle of the page, and every box can be selected; the page opens on its first box',
+                'Closing a pop-up on Insights no longer bounces the page back to the top: you stay on the box you opened',
+            ],
+        },
+    ],
+    '1.0.656': [
+        {
+            title: 'Insights',
+            items: [
+                'Select any box on Insights to see the detail behind it: hours watched break down into films and series with where the time went, genres list every genre with its top titles, decades and studios show the titles behind each bar, when you watch shows every hour and day, and each fun fact opens to its own list',
+                'Pick a title in any of those lists to open it',
+                'Insights can be turned off in Settings (Home tab, Show Insights in the menu), and nothing is loaded for it while it is off',
+            ],
+        },
+    ],
+    '1.0.655': [
+        {
+            title: 'Insights',
+            items: [
+                'History is now Insights: your watching in numbers. Hours watched, titles, episodes, shows finished and movies rewatched, your top genres, decades and studios, when you watch, fun facts, and the shows and films you come back to most',
+                'Your recently watched list is still there, at the bottom of the page',
+                'Hours are estimated from run times and play counts, and times of day count each title once, when you last watched it',
+            ],
+        },
+        {
+            title: 'Screensaver',
+            items: [
+                'The screensaver picture is brighter: the default shading is lighter, and the Light shading option is lighter still',
+            ],
+        },
+    ],
+    '1.0.654': [
+        {
+            title: 'Screensaver',
+            items: [
+                'Three new screensaver styles: Gallery (each picture framed with its title below), Spotlight (full picture with the title, details and summary), and Poster wall (rows of posters drifting across the screen)',
+                'New screensaver settings: what to show with the art, clock position (any corner, centre or off), clock size, shading, instant or fade between pictures, and whether to show the picture source',
+            ],
+        },
+    ],
+    '1.0.653': [
+        {
+            title: 'Watch Together',
+            items: [
+                'The Watch Together setup screen text can now be translated like the rest of the app',
+                'The Join Watch Together hint in Settings no longer says a relay does the work, which is not true for rooms hosted on a device',
+            ],
+        },
+    ],
+    '1.0.652': [
+        {
+            title: 'Watchlist',
+            items: [
+                'With more than one server, removing a title from the Watchlist can no longer hide a different title from another server that shares its id',
+            ],
+        },
+    ],
+    '1.0.651': [
+        {
+            title: 'Player',
+            items: [
+                'Picture in picture now works properly: press Home while something is playing and it shrinks to a small window instead of stopping',
+                'The window takes the shape of the film or episode and has its own play / pause button. Closing it ends playback and saves your place',
+            ],
+        },
+    ],
+    '1.0.650': [
+        {
+            title: 'Watchlist',
+            items: [
+                'Removing a title from your Watchlist now takes it out of the Watchlist row on Home, and off the Watchlist page, straight away instead of after the next refresh',
+            ],
+        },
+    ],
+    '1.0.649': [
+        {
+            title: 'Fire TV',
+            items: [
+                'The Home screen colour follows the artwork again on Fire TV: the fade at the bottom of the billboard matches the title in focus. It changes instantly rather than animating, so Home stays smooth',
+            ],
+        },
+    ],
+    '1.0.648': [
+        {
+            title: 'Menus',
+            items: [
+                'The clear logo at the top of the title menu is bigger and easier to read',
+            ],
+        },
+    ],
+    '1.0.647': [
+        {
+            title: 'Phone',
+            items: [
+                'Phone Settings now has the same tabs as the TV app, in the same places: Home, Home layout, Playback, Audio & subtitles, Display and Account. TV-only options are left out, and Save and Discard stay at the bottom of the screen',
+                'Poster corners, Text size and Accent colour now actually change things on a phone',
+                'Film and episode pages on a phone have a tidy action area: the Resume button with the next-episode button beside it, then one even row of round icons. Start from beginning is now a round icon like on TV',
+            ],
+        },
+    ],
+    '1.0.646': [
+        {
+            title: 'Phone',
+            items: [
+                'The Home loading screen on phones now matches the real Home: no big banner, small library chips, a wide Continue Watching row and three-across poster rows',
+                'Settings → Titles on phones now has Poster corners, Text size and App font, which were only on TV',
+            ],
+        },
+    ],
+    '1.0.645': [
+        {
+            title: 'Watch Together',
+            items: [
+                'Finding your router to open the port is more reliable on phones: it asks over Wi-Fi specifically, asks the router directly, and tries each local address',
+                'If no router answers, the message now says which address it looked from and what it heard, so the problem is easy to pin down',
+            ],
+        },
+    ],
+    '1.0.644': [
+        {
+            title: 'Watch Together',
+            items: [
+                'People in a Watch Together room now show their profile picture instead of just a letter',
+            ],
+        },
+    ],
+    '1.0.643': [
+        {
+            title: 'Watch Together',
+            items: [
+                'Fixed Watch Together sitting on "Connecting" forever when you start a room on your own device',
+                'Starting a room now shows what it is doing, step by step, on a proper full-screen page with the film behind it. If it takes too long you get a message and a Try again button',
+                'Pause and play now stay in sync on the TV player: when one person pauses or resumes, everyone else does too',
+            ],
+        },
+    ],
+    '1.0.642': [
+        {
+            title: 'Setup',
+            items: [
+                'First-run setup now keeps your choices: servers and libraries you switch off no longer come back on Home',
+                'A server that connects slowly can no longer re-enable itself after you turned it off during setup',
+            ],
+        },
+    ],
+    '1.0.641': [
+        {
+            title: 'Screensaver',
+            items: [
+                'Clear logos on the screensaver are bigger and have a minimum size, so small or square ones like Ali G and the Idaho murders are easy to read',
+            ],
+        },
+    ],
+    '1.0.640': [
+        {
+            title: 'Details pages',
+            items: [
+                'Cleaner action row: Start from beginning and Trailer are now round icon buttons, and the Resume button is wider with slightly smaller text so "Resume • 33m left" stays on one line',
+            ],
+        },
+    ],
+    '1.0.639': [
+        {
+            title: 'Fire TV',
+            items: [
+                'Backdrops on Fire TV devices with 2 GB of memory now load at full 1080p, so they are as sharp as on other TVs. Devices with 1 GB keep the smaller size to stay smooth',
+            ],
+        },
+    ],
+    '1.0.638': [
+        {
+            title: 'Fire TV',
+            items: [
+                'Backdrops on Fire TV sticks are sharper: they load at a higher size and quality than before, while Home keeps its smooth, instant switching',
+            ],
+        },
+    ],
+    '1.0.637': [
+        {
+            title: 'Compatibility',
+            items: [
+                'The app can be installed again on Ethernet-only boxes and TVs that have no Wi-Fi radio',
+            ],
+        },
+    ],
+    '1.0.636': [
+        {
+            title: 'Details pages',
+            items: [
+                'The Resume button now has a progress ring at the start, like Plex, showing how far through you are',
+            ],
+        },
+    ],
+    '1.0.635': [
+        {
+            title: 'Details pages',
+            items: [
+                'The Resume button now shows how long is left, like Plex does: "Resume • 1h 39m left". On a show it follows the episode you are on',
+            ],
+        },
+    ],
+    '1.0.634': [
+        {
+            title: 'Profiles',
+            items: [
+                'Long profile names on the Who\'s watching screen now show in full, and the profile tiles are a little bigger',
+            ],
+        },
+    ],
+    '1.0.633': [
+        {
+            title: 'Profiles',
+            items: [
+                'Long profile names on the Who\'s watching screen now show in full instead of being cut off with "...", and the profile tiles are a little bigger',
+            ],
+        },
+    ],
+    '1.0.632': [
+        {
+            title: 'Watch Together',
+            items: [
+                'Watch Together no longer needs a relay: your device can host the room itself. Start a watch party and share the invite code; friends type it in and connect straight to you',
+                'The app opens a port on your router by itself (UPnP) so friends outside your home can join. If your router does not allow that, friends on your Wi-Fi can still join, and the app tells you plainly how far the invite reaches',
+                'If you have a relay set up and your device cannot be reached from outside, the relay is used instead so everyone can still join',
+            ],
+        },
+    ],
+    '1.0.631': [
+        {
+            title: 'Playback',
+            items: [
+                'Autoplay now moves on to the next episode at the end even when the player does not report the end of the stream (the Up Next card used to sit there until you pressed Play now)',
+                'Fixed the top-left info sometimes showing the previous episode after the next one starts: a late update for the old episode can no longer overwrite the new one',
+                'That same stale update could also report progress against the old episode, leaving it looking half watched until you refreshed the page',
+            ],
+        },
+    ],
+    '1.0.630': [
+        {
+            title: 'Screensaver',
+            items: [
+                'Continue Watching screensaver: movies now use their real background instead of the designed card picture, which could show as black',
+                'A screensaver picture that fails to load is skipped instead of leaving a black screen',
+            ],
+        },
+    ],
+    '1.0.629': [
+        {
+            title: 'Libraries',
+            items: [
+                'Opening a library for the first time (Recommended tab) shows its rows much sooner: the rows appear first and the cover art, brand logos and extra details fill in right after',
+            ],
+        },
+    ],
+    '1.0.628': [
+        {
+            title: 'Home',
+            items: [
+                'Fixed the top of the studio or network logo being cut off above the title for shows with a lot of details (long synopsis, cast line, episode line); the details now have room to grow upward',
+            ],
+        },
+    ],
+    '1.0.627': [
+        {
+            title: 'Setup',
+            items: [
+                'First-time setup: pressing Left from the library list now moves to Continue to Home, so the setup can be finished with the remote',
+            ],
+        },
+    ],
+    '1.0.626': [
+        {
+            title: 'Smoother Home',
+            items: [
+                'Moving between titles and rows does much less work: studio and network logos are matched once instead of on every move, row positions are no longer measured on every press, and Home pages no longer re-render for nothing',
+                'Title-page photos (cast and season pictures) are only loaded for the title you stop on, instead of for every nearby title, which cut about 70 image requests on every row change',
+                'Background loading (title details, Home refreshes) now waits until the remote has been still for a moment, so it no longer lands in the middle of a row change',
+            ],
+        },
+    ],
+    '1.0.625': [
+        {
+            title: 'Home',
+            items: [
+                'Moving down from a 16:9 row to a poster row (or the other way) now slides smoothly into place instead of jumping and snapping',
+            ],
+        },
+    ],
+    '1.0.624': [
+        {
+            title: 'Home',
+            items: [
+                'Pressing Home in the side menu from far down the page now jumps straight back to the top row instead of flickering through every row on the way',
+            ],
+        },
+    ],
+    '1.0.623': [
+        {
+            title: 'Home',
+            items: [
+                'Continue Watching is refreshed from the server every time Home opens, so it can no longer get stuck on an old list (seen on Fire TV sticks, where the slower full refresh never finished)',
+            ],
+        },
+    ],
+    '1.0.622': [
+        {
+            title: 'Home',
+            items: [
+                'Fire TV sticks and low-memory TVs now move between Home rows instantly, with no slide or fades, so the rows can no longer jump or stutter there. Other TVs keep the full Plex-style glide',
+                'Fixed the whole Home column (details and rows) getting dragged up the screen so the row below showed far too much: the Home area can no longer be scrolled by focus moves',
+                'Home rows line up with the title and details again instead of sitting a long way to the right',
+                'Going down a row now matches going up: the row you leave disappears at once instead of flying up the screen',
+                'Fixed Home going down a row: the row you left no longer jumps to the top of the screen while it fades, it slides up smoothly with the rest',
+                'Fixed the rows jumping up and down (and the row below popping in) as you move left and right between titles: the details above the rows no longer change where the rows sit',
+                'On Fire TV sticks the Home background, details and colour now change together instead of one after another',
+                'Fire TV sticks load a lighter background image, which stops backdrops drawing in torn or blocky strips when the stick runs short of graphics memory',
+            ],
+        },
+    ],
+    '1.0.621': [
+        {
+            title: 'Home',
+            items: [
+                'Fixed Home rows bouncing back and forth on Fire TV sticks and other slower TVs when moving up and down: the slide now carries on from exactly where it is, even when several presses arrive quickly',
+                'Moving between titles no longer redraws every row of posters, which stalled the slide on slower sticks',
+            ],
+        },
+    ],
+    '1.0.620': [
+        {
+            title: 'Smoother on slower TVs',
+            items: [
+                'The Home background art cross-fades on the graphics chip instead of redrawing the whole screen on every frame, so moving between titles judders far less',
+                'Posters and backgrounds are kept on the TV when you sign in through your portal too, so titles you have seen show instantly, even after a restart',
+                'TVs that draw the app below 1080p, or have 2 GB of memory or less, load a lighter background image that looks the same on their screen',
+                'Title logos remember their sizing between launches, so they appear straight away instead of popping in',
+            ],
+        },
+    ],
     '1.0.619': [
         {
             title: 'Home',
@@ -4114,6 +6315,7 @@ export const ApkWhatsNew: React.FC = () => {
     const { t } = useDiscoverI18n();
     const version = useMemo(() => getPlexClientAppVersion() || '', []);
     const [open, setOpen] = useState(false);
+    const tvNativeNotes = isNativeHomeSupported();
     const buttonRef = useRef<HTMLButtonElement>(null);
     const releases = useMemo(() => recentWhatsNewReleases(version, 10), [version]);
     const seenKey = useMemo(() => currentNotesSeenKey(version), [version]);
@@ -4126,7 +6328,7 @@ export const ApkWhatsNew: React.FC = () => {
     }, [releases.length, seenKey, version]);
 
     useEffect(() => {
-        if (!open) return undefined;
+        if (!open || tvNativeNotes) return undefined;
         const focusContinue = () => {
             const btn = buttonRef.current
                 || document.querySelector<HTMLElement>('[data-tv-whats-new-primary="1"]');
@@ -4138,11 +6340,20 @@ export const ApkWhatsNew: React.FC = () => {
             }
             return document.activeElement === btn;
         };
+        // Native Home holds the Android focus on first launch: hand it to the page so the dialog gets the keys.
+        void nativeHomeReleaseFocus().then(focusContinue);
         focusContinue();
         let attempts = 24;
         const timer = window.setInterval(() => {
             if (focusContinue() || attempts-- <= 0) window.clearInterval(timer);
         }, 40);
+        // For as long as it is open: native Home finishing its first load can take the remote back (the page then
+        // still shows Continue focused, but the WebView has lost Android focus and the keys go to the rows behind).
+        const guard = window.setInterval(() => {
+            const inside = !!(document.activeElement as HTMLElement | null)?.closest?.('[data-tv-whats-new="1"]');
+            if (inside && document.hasFocus()) return;
+            void nativeHomeReleaseFocus().then(focusContinue);
+        }, 400);
         const onFocusIn = (event: FocusEvent) => {
             const target = event.target as HTMLElement | null;
             if (target?.closest?.('[data-tv-whats-new="1"]')) return;
@@ -4151,20 +6362,53 @@ export const ApkWhatsNew: React.FC = () => {
         document.addEventListener('focusin', onFocusIn, true);
         return () => {
             window.clearInterval(timer);
+            window.clearInterval(guard);
             document.removeEventListener('focusin', onFocusIn, true);
         };
-    }, [open]);
-
-    if (!open || !releases.length) return null;
+    }, [open, tvNativeNotes]);
 
     const dismiss = () => {
         writeApkWhatsNewSeen(seenKey);
         setOpen(false);
     };
+    const dismissRef = useRef(dismiss);
+    dismissRef.current = dismiss;
+
+    // Phone (beta setting "Native phone screens"): the notes are drawn by the native dialog; the web modal below stays mounted, hidden.
+    const phoneNative = (isPhoneUi() && readPlayerSettings().nativePhoneUi === true && isNativePhoneHomeSupported()) || tvNativeNotes;
+    const [nativeShown, setNativeShown] = useState(false);
+    useEffect(() => {
+        if (!phoneNative || !open || !releases.length) {
+            void nativePhoneDialogHide();
+            setNativeShown(false);
+            return undefined;
+        }
+        const spec = {
+            tv: tvNativeNotes,
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0',
+            eyebrow: t('mediaPlayerPage.apkWhatsNewTitle'),
+            title: version,
+            latest: 'Latest',
+            button: t('mediaPlayerPage.apkWhatsNewContinue'),
+            releases: releases.map((release) => ({
+                version: release.version,
+                showVersion: releases.length > 1,
+                latest: release.version === releases[0]?.version,
+                sections: release.sections,
+            })),
+        };
+        void nativePhoneDialogShow(JSON.stringify(spec)).then((ok) => { if (ok) setNativeShown(true); });
+        const off = onNativePhoneDialogAction(() => dismissRef.current());
+        return () => off();
+    }, [phoneNative, open, releases, version, t]);
+    useEffect(() => () => { void nativePhoneDialogHide(); }, []);
+
+    if (!open || !releases.length) return null;
 
     const modal = (
         <div
             className="fixed inset-0 z-[4200] flex items-center justify-center bg-black/70 p-5 sm:p-8"
+            style={phoneNative && nativeShown ? { visibility: 'hidden' } : undefined}
             role="dialog"
             aria-modal="true"
             aria-labelledby="apk-whats-new-title"
@@ -4180,7 +6424,7 @@ export const ApkWhatsNew: React.FC = () => {
                 className="player-popup-surface relative z-10 flex w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/10 shadow-[0_28px_90px_rgba(0,0,0,0.55)]"
                 style={{ height: 'min(calc(100vh / var(--tv-zoom, 1) - 3rem), 56rem)' }}
             >
-                <div className="shrink-0 px-7 pb-3 pt-7">
+                <div data-wn-head="1" className="shrink-0 px-7 pb-3 pt-7">
                     <div className="mb-4 flex items-center gap-2 text-plex">
                         <Sparkles className="h-5 w-5 shrink-0" />
                         <span className="text-xs font-bold uppercase tracking-[0.2em]">
@@ -4228,7 +6472,7 @@ export const ApkWhatsNew: React.FC = () => {
                         </div>
                     ))}
                 </div>
-                <div className="shrink-0 border-t border-white/10 px-7 py-5">
+                <div data-wn-foot="1" className="shrink-0 border-t border-white/10 px-7 py-5">
                     <button
                         ref={buttonRef}
                         type="button"
@@ -4236,7 +6480,7 @@ export const ApkWhatsNew: React.FC = () => {
                         data-tv-action="1"
                         data-tv-whats-new-primary="1"
                         onClick={dismiss}
-                        className="flex w-full min-h-[3.25rem] items-center justify-center rounded-2xl bg-plex px-5 py-3.5 text-base font-bold text-white outline-none"
+                        className="flex w-full min-h-[3.25rem] items-center justify-center rounded-full border border-white/15 bg-[#1c1e24] px-5 py-3.5 text-base font-bold text-white outline-none transition-colors hover:border-white hover:bg-white hover:text-[#111] focus:border-white focus:bg-white focus:text-[#111] focus-visible:border-white focus-visible:bg-white focus-visible:text-[#111]"
                     >
                         {t('mediaPlayerPage.apkWhatsNewContinue')}
                     </button>

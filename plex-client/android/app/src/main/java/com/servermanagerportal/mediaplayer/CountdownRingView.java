@@ -43,13 +43,13 @@ public class CountdownRingView extends View {
         fill.setColor(0xB3000000);
         text.setColor(Color.WHITE);
         text.setTextAlign(Paint.Align.CENTER);
-        text.setTypeface(Typeface.DEFAULT_BOLD);
+        text.setTypeface(NativeFonts.face(context, 700));
     }
 
     private static int accentColor(Context context) {
         TypedValue value = new TypedValue();
         if (context.getTheme().resolveAttribute(R.attr.playerAccent, value, true)) return value.data;
-        return 0xFFF59E0B;
+        return 0xFFF7C600;
     }
 
     private float dp(float value) {

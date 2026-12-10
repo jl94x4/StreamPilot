@@ -1,0 +1,2208 @@
+{
+ "route": "/api/media-player/libraries/id-1%3A%3A6?start=0&size=12&sort=titleSort:asc&unwatched=1",
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [
+  {
+   "url": "http://server-1.test:32400/library/sections?X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":8,\"allowSync\":false,\"title1\":\"Plex Library\",\"Directory\":[{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"6\",\"type\":\"movie\",\"title\":\"Movies\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":1,\"uuid\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"updatedAt\":1796235193,\"createdAt\":1667523137,\"scannedAt\":1795380565,\"content\":true,\"directory\":true,\"contentChangedAt\":117545708,\"hidden\":0,\"Location\":[{\"id\":39,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kmovies\"},{\"id\":25,\"path\":\"/var/lib/plexmediaserver/Library/secret/Standup\"},{\"id\":24,\"path\":\"/var/lib/plexmediaserver/Library/secret/ChristmasMovies\"},{\"id\":6,\"path\":\"/var/lib/plexmediaserver/Library/secret/Movies\"},{\"id\":54,\"path\":\"/var/lib/plexmediaserver/Library/secret/KidsMovies\"},{\"id\":56,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kkids\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"3\",\"type\":\"movie\",\"title\":\"Movies - Misc\",\"agent\":\"tv.plex.agents.movie\",\"scanner\":\"Plex Movie\",\"language\":\"en-US\",\"uuid\":\"b16f7abd-d27e-4d66-a37d-f17dcaa3fa58\",\"updatedAt\":1796203995,\"createdAt\":1667512622,\"scannedAt\":1795381108,\"content\":true,\"directory\":true,\"contentChangedAt\":117516036,\"hidden\":0,\"Location\":[{\"id\":11,\"path\":\"/var/lib/plexmediaserver/Library/secret/DocumentariesOld\"},{\"id\":3,\"path\":\"/var/lib/plexmediaserver/Library/secret/Documentaries\"},{\"id\":52,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kmisc\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"9\",\"type\":\"show\",\"title\":\"TV Shows\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"24a97704-1d78-483e-9313-811c18c5ae68\",\"updatedAt\":1796240027,\"createdAt\":1667675460,\"scannedAt\":1795380449,\"content\":true,\"directory\":true,\"contentChangedAt\":117550419,\"hidden\":0,\"Location\":[{\"id\":45,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktvshows\"},{\"id\":9,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVShows\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"5\",\"type\":\"show\",\"title\":\"TV Shows - Kids\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"ac260491-d017-4d63-9228-5ada1e4b8413\",\"updatedAt\":1796220580,\"createdAt\":1667518538,\"scannedAt\":1792626106,\"content\":true,\"directory\":true,\"contentChangedAt\":117529210,\"hidden\":0,\"Location\":[{\"id\":5,\"path\":\"/var/lib/plexmediaserver/Library/secret/KidsTVShows\"},{\"id\":59,\"path\":\"/var/lib/plexmediaserver/Library/secret/4kkidstv\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"10\",\"type\":\"show\",\"title\":\"TV Shows - Reality\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"b4f57491-e903-4997-8910-867df2b1cbc0\",\"updatedAt\":1796257106,\"createdAt\":1667947351,\"scannedAt\":1795392985,\"content\":true,\"directory\":true,\"contentChangedAt\":117582580,\"hidden\":0,\"Location\":[{\"id\":44,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktv\"},{\"id\":23,\"path\":\"/var/lib/plexmediaserver/Library/secret/YT/video\"},{\"id\":10,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs\"},{\"id\":58,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVDocs/Celebrity Big Brother (2024) (2024)\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"21\",\"type\":\"show\",\"title\":\"TV Shows - Sports\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":2,\"uuid\":\"876501bd-6907-4fd5-93ef-4a65365f13e9\",\"updatedAt\":1796259059,\"createdAt\":1715935747,\"scannedAt\":1792273218,\"content\":true,\"directory\":true,\"contentChangedAt\":117584362,\"hidden\":0,\"Location\":[{\"id\":38,\"path\":\"/var/lib/plexmediaserver/Library/secret/4ktvsports\"},{\"id\":37,\"path\":\"/var/lib/plexmediaserver/Library/secret/TVSports\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"15\",\"type\":\"show\",\"title\":\"TV Shows - zAnime\",\"agent\":\"tv.plex.agents.series\",\"scanner\":\"Plex TV Series\",\"language\":\"en-US\",\"uuid\":\"a312362b-d89e-4412-9317-5e625f5d6924\",\"updatedAt\":1794431938,\"createdAt\":1676738345,\"scannedAt\":1792273259,\"content\":true,\"directory\":true,\"contentChangedAt\":115335483,\"hidden\":0,\"Location\":[{\"id\":57,\"path\":\"/var/lib/plexmediaserver/Library/secret/Anime\"}]},{\"allowSync\":true,\"filters\":true,\"refreshing\":false,\"key\":\"24\",\"type\":\"artist\",\"title\":\"Music\",\"agent\":\"tv.plex.agents.music\",\"scanner\":\"Plex Music\",\"language\":\"en-US\",\"metadataAgentProviderGroupId\":3,\"uuid\":\"5386261c-61f4-409c-a629-436648d6c3b3\",\"updatedAt\":1792263351,\"createdAt\":1721520955,\"scannedAt\":1792263293,\"content\":true,\"directory\":true,\"contentChangedAt\":112836691,\"hidden\":0,\"Location\":[{\"id\":47,\"path\":\"/music\"}]}]}}"
+  },
+  {
+   "url": "http://server-1.test:32400/library/sections/6/all?X-Plex-Container-Start=0&X-Plex-Container-Size=12&includeGuids=1&sort=titleSort%3Aasc&unwatched=1&type=1&X-Plex-Token=TOKEN",
+   "status": 200,
+   "body": "{\"MediaContainer\":{\"size\":12,\"totalSize\":8818,\"offset\":0,\"allowSync\":true,\"art\":\"/:/resources/movie-fanart.jpg\",\"identifier\":\"com.plexapp.plugins.library\",\"librarySectionID\":6,\"librarySectionTitle\":\"Movies\",\"librarySectionUUID\":\"98e3f449-91c5-4a64-ae77-0ee7f4f5c75b\",\"thumb\":\"/:/resources/movie.png\",\"title1\":\"Movies\",\"title2\":\"All Movies\",\"viewGroup\":\"movie\",\"viewMode\":65592,\"Metadata\":[{\"ratingKey\":\"782034\",\"key\":\"/library/metadata/782034\",\"guid\":\"plex://movie/6799b4a14c68b7ec7cb33bb3\",\"slug\":\"worstchristmasever\",\"editionTitle\":\"1080P\",\"studio\":\"Mo-tivation Unlimited\",\"type\":\"movie\",\"title\":\"#WorstChristmasEver\",\"summary\":\"A divorced dad reluctantly joins his ex-wife's Christmas celebration in Atlanta for his kids' sake and unexpectedly meets someone who might help him believe in love again.\",\"audienceRating\":5.0,\"year\":2025,\"tagline\":\"Deck the halls, not your family\",\"thumb\":\"/library/metadata/782034/thumb/1787601737\",\"art\":\"/library/metadata/782034/art/1787601737\",\"duration\":5991840,\"originallyAvailableAt\":\"2025-11-13\",\"addedAt\":1764534843,\"updatedAt\":1787601737,\"audienceRatingImage\":\"themoviedb://image.rating\",\"Media\":[{\"id\":1114401,\"duration\":5991840,\"bitrate\":9320,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":2,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1119168,\"key\":\"/library/parts/1119168/1762992000/file.mkv\",\"duration\":5991840,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/#WorstChristmasEver (2025)/#WorstChristmasEver (2025) - WEBDL-1080p - h264 EAC3 - playWEB.mkv\",\"size\":6980581402,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"#WorstChristmasEver\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/782034/thumb/1787601737\"},{\"alt\":\"#WorstChristmasEver\",\"type\":\"background\",\"url\":\"/library/metadata/782034/art/1787601737\"},{\"alt\":\"#WorstChristmasEver\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/782034/squareArt/1787601737\"}],\"UltraBlurColors\":{\"topLeft\":\"580c0b\",\"topRight\":\"263617\",\"bottomRight\":\"77351a\",\"bottomLeft\":\"954117\"},\"Guid\":[{\"id\":\"imdb://tt35497216\"},{\"id\":\"tmdb://1466266\"},{\"id\":\"tvdb://371829\"}],\"Genre\":[{\"tag\":\"Comedy\"},{\"tag\":\"Drama\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"Tony L. Patterson\"},{\"tag\":\"Maurice Hall\"}],\"Writer\":[{\"tag\":\"Maurice Hall\"},{\"tag\":\"Tony L. Patterson\"}],\"Role\":[{\"tag\":\"B.J. Britt\"},{\"tag\":\"Tyler Lofton\"},{\"tag\":\"Mo Ashley\"}]},{\"ratingKey\":\"740885\",\"key\":\"/library/metadata/740885\",\"guid\":\"plex://movie/5d776c7323d5a3001f51bb22\",\"slug\":\"1-night\",\"editionTitle\":\"PG-13 • 1080P\",\"studio\":\"Sorrento Productions\",\"type\":\"movie\",\"title\":\"1 Night\",\"originalTitle\":\"One Night\",\"contentRating\":\"PG-13\",\"summary\":\"Bea, a worrisome teenager, reconnects with her introverted childhood friend, Andy. The two overcome their differences in social status one night after their high school prom. Thirty-something Elizabeth must decide whether to salvage her relationship with Drew after much personal disappointment. Past and present collide as two couples explore love over the course of one night at a hotel.\",\"audienceRating\":6.2,\"year\":2016,\"tagline\":\"Love can happen at any time.\",\"thumb\":\"/library/metadata/740885/thumb/1787601697\",\"art\":\"/library/metadata/740885/art/1787601697\",\"duration\":4526752,\"originallyAvailableAt\":\"2016-10-14\",\"addedAt\":1756334063,\"updatedAt\":1787601697,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/740886\",\"Media\":[{\"id\":1034453,\"duration\":4526752,\"bitrate\":5008,\"width\":1912,\"height\":852,\"aspectRatio\":2.2,\"audioChannels\":6,\"audioCodec\":\"ac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1039221,\"key\":\"/library/parts/1039221/1476403200/file.mkv\",\"duration\":4526752,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/1 Night (2016)/1 Night (2016) - WEBDL-1080p - h264 AC3 - FGT.mkv\",\"size\":2833472614,\"container\":\"mkv\",\"hasThumbnail\":\"1\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"1 Night\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/740885/thumb/1787601697\"},{\"alt\":\"1 Night\",\"type\":\"background\",\"url\":\"/library/metadata/740885/art/1787601697\"},{\"alt\":\"1 Night\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/740885/squareArt/1787601697\"}],\"UltraBlurColors\":{\"topLeft\":\"233033\",\"topRight\":\"292a33\",\"bottomRight\":\"32343b\",\"bottomLeft\":\"91413d\"},\"Guid\":[{\"id\":\"imdb://tt4126694\"},{\"id\":\"tmdb://416691\"},{\"id\":\"tvdb://10637\"}],\"Genre\":[{\"tag\":\"Romance\"},{\"tag\":\"Drama\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"Minhal Baig\"}],\"Writer\":[{\"tag\":\"Minhal Baig\"}],\"Role\":[{\"tag\":\"Kyle Allen\"},{\"tag\":\"Isabelle Fuhrman\"},{\"tag\":\"Justin Chatwin\"}]},{\"ratingKey\":\"787370\",\"key\":\"/library/metadata/787370\",\"guid\":\"plex://movie/5d77695551dd69001fe15e41\",\"slug\":\"1-out-of-7\",\"editionTitle\":\"gb/15 • 1080P\",\"studio\":\"Blue Marlin Productions\",\"type\":\"movie\",\"title\":\"1 Out of 7\",\"contentRating\":\"gb/15\",\"summary\":\"Runaway teen Lexi find herself alone and pregnant on the streets. Seemingly beyond hope, she must turn to Devon, a woman with her own demons, to help her find a way back from her past mistakes.\",\"audienceRating\":5.6,\"year\":2012,\"tagline\":\"Two million American youth run away from home each year. One in seven will live on the streets before the age of 18. This is one of their stories.\",\"thumb\":\"/library/metadata/787370/thumb/1787601769\",\"art\":\"/library/metadata/787370/art/1787601769\",\"duration\":5390302,\"originallyAvailableAt\":\"2012-03-09\",\"addedAt\":1768409444,\"updatedAt\":1787601769,\"audienceRatingImage\":\"themoviedb://image.rating\",\"primaryExtraKey\":\"/library/metadata/787371\",\"Media\":[{\"id\":1121244,\"duration\":5390302,\"bitrate\":2229,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"aac\",\"videoCodec\":\"hevc\",\"videoResolution\":\"1080\",\"container\":\"mp4\",\"videoFrameRate\":\"24p\",\"optimizedForStreaming\":0,\"audioProfile\":\"lc\",\"has64bitOffsets\":false,\"videoProfile\":\"main 10\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1126009,\"key\":\"/library/parts/1126009/1331251200/file.mp4\",\"duration\":5390302,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/1 Out of 7 (2012)/1 Out of 7 (2012) - WEBRip-1080p - x265 AAC - RARBG.mp4\",\"size\":1501835007,\"audioProfile\":\"lc\",\"container\":\"mp4\",\"has64bitOffsets\":false,\"optimizedForStreaming\":false,\"videoProfile\":\"main 10\"}]}],\"Image\":[{\"alt\":\"1 Out of 7\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/787370/thumb/1787601769\"},{\"alt\":\"1 Out of 7\",\"type\":\"background\",\"url\":\"/library/metadata/787370/art/1787601769\"}],\"UltraBlurColors\":{\"topLeft\":\"09020e\",\"topRight\":\"0b0b0c\",\"bottomRight\":\"14042b\",\"bottomLeft\":\"201b1b\"},\"Guid\":[{\"id\":\"imdb://tt1523987\"},{\"id\":\"tmdb://110504\"},{\"id\":\"tvdb://50134\"}],\"Genre\":[{\"tag\":\"Drama\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"York Shackleton\"}],\"Writer\":[{\"tag\":\"York Shackleton\"}],\"Role\":[{\"tag\":\"Laura Ramsey\"},{\"tag\":\"Toby Hemingway\"},{\"tag\":\"Vivica A. Fox\"}]},{\"ratingKey\":\"467736\",\"key\":\"/library/metadata/467736\",\"guid\":\"plex://movie/5d7768265af944001f1f6977\",\"slug\":\"2-fast-2-furious\",\"editionTitle\":\"gb/12A • 4K\",\"studio\":\"Ardustry Entertainment\",\"type\":\"movie\",\"title\":\"2 Fast 2 Furious\",\"contentRating\":\"gb/12A\",\"contentRatingAge\":14,\"summary\":\"EX LAPD cop Brian O'Conner (Paul Walker) teams up with his ex-con friend Roman Pearce (Tyrese Gibson) and works with undercover U.S. Customs Service agent Monica Fuentes (Eva Mendes) to bring Miami-based drug lord Carter Verone (Cole Hauser) down.\",\"audienceRating\":6.5,\"year\":2003,\"tagline\":\"How fast do you like it?\",\"thumb\":\"/library/metadata/467736/thumb/1792196457\",\"art\":\"/library/metadata/467736/art/1792196457\",\"duration\":6454865,\"originallyAvailableAt\":\"2003-06-05\",\"addedAt\":1688478352,\"updatedAt\":1792196457,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/467737\",\"Media\":[{\"id\":752165,\"duration\":6454865,\"bitrate\":67610,\"width\":3840,\"height\":2160,\"aspectRatio\":1.78,\"audioChannels\":8,\"audioCodec\":\"dca\",\"videoCodec\":\"hevc\",\"videoResolution\":\"4k\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma + dts:x\",\"videoProfile\":\"main 10\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":754899,\"key\":\"/library/parts/754899/1732473217/file.mkv\",\"duration\":6454865,\"file\":\"/var/lib/plexmediaserver/Library/secret/4kmovies/2 Fast 2 Furious (2003)/2 Fast 2 Furious (2003) [Remux-2160p].mkv\",\"size\":54551525048,\"audioProfile\":\"ma + dts:x\",\"container\":\"mkv\",\"videoProfile\":\"main 10\"}]},{\"id\":620238,\"duration\":6461792,\"bitrate\":38339,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":8,\"audioCodec\":\"dca\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"ma + dts:x\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":622554,\"key\":\"/library/parts/622554/1054771200/file.mkv\",\"duration\":6461792,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/2 Fast 2 Furious (2003)/2.Fast.2.Furious.2003.Remux-1080p.mkv\",\"size\":30967534190,\"audioProfile\":\"ma + dts:x\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"2 Fast 2 Furious\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/467736/thumb/1792196457\"},{\"alt\":\"2 Fast 2 Furious\",\"type\":\"background\",\"url\":\"/library/metadata/467736/art/1792196457\"},{\"alt\":\"2 Fast 2 Furious\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/467736/clearLogo/1792196457\"},{\"alt\":\"2 Fast 2 Furious\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/467736/squareArt/1792196457\"}],\"UltraBlurColors\":{\"topLeft\":\"162e4f\",\"topRight\":\"30618f\",\"bottomRight\":\"345e96\",\"bottomLeft\":\"1c2c56\"},\"Guid\":[{\"id\":\"imdb://tt0322259\"},{\"id\":\"tmdb://584\"},{\"id\":\"tvdb://20800\"}],\"Genre\":[{\"tag\":\"Action\"},{\"tag\":\"Crime\"}],\"Country\":[{\"tag\":\"Germany\"},{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"John Singleton\"}],\"Writer\":[{\"tag\":\"Gary Scott Thompson\"},{\"tag\":\"Michael Brandt\"}],\"Role\":[{\"tag\":\"Paul Walker\"},{\"tag\":\"Tyrese Gibson\"},{\"tag\":\"Eva Mendes\"}]},{\"ratingKey\":\"11073\",\"key\":\"/library/metadata/11073\",\"guid\":\"plex://movie/5d7769a023d5a3001f4fa465\",\"slug\":\"2-guns\",\"editionTitle\":\"gb/15 • 1080P\",\"studio\":\"Universal Pictures\",\"type\":\"movie\",\"title\":\"2 Guns\",\"contentRating\":\"gb/15\",\"contentRatingAge\":17,\"summary\":\"A DEA agent and an undercover Naval Intelligence officer who have been tasked with investigating one another find they have been set up by the mob -- the very organization the two men believe they have been stealing money from.\",\"audienceRating\":6.5,\"year\":2013,\"tagline\":\"Never rob a bank across from a diner with the best donuts in three counties.\",\"thumb\":\"/library/metadata/11073/thumb/1778631707\",\"art\":\"/library/metadata/11073/art/1778631707\",\"duration\":6555360,\"originallyAvailableAt\":\"2013-08-01\",\"addedAt\":1613986996,\"updatedAt\":1778631707,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/11081\",\"Media\":[{\"id\":1043398,\"duration\":6555360,\"bitrate\":29223,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"dca\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"dts\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1048166,\"key\":\"/library/parts/1048166/1375401600/file.mkv\",\"duration\":6555360,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/2 Guns (2013)/2 Guns (2013) - Bluray-1080p - x264 DTS - NTb.mkv\",\"size\":23945930841,\"audioProfile\":\"dts\",\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"2 Guns\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/11073/thumb/1778631707\"},{\"alt\":\"2 Guns\",\"type\":\"background\",\"url\":\"/library/metadata/11073/art/1778631707\"},{\"alt\":\"2 Guns\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/11073/clearLogo/1778631707\"},{\"alt\":\"2 Guns\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/11073/squareArt/1778631707\"}],\"UltraBlurColors\":{\"topLeft\":\"452406\",\"topRight\":\"894b14\",\"bottomRight\":\"5b3f10\",\"bottomLeft\":\"7d5412\"},\"Guid\":[{\"id\":\"imdb://tt1272878\"},{\"id\":\"tmdb://136400\"},{\"id\":\"tvdb://1783\"}],\"Genre\":[{\"tag\":\"Thriller\"},{\"tag\":\"Action\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"Crime Movies (Top Rated From 1980 to Today)\"}],\"Director\":[{\"tag\":\"Baltasar Kormákur\"}],\"Writer\":[{\"tag\":\"Blake Masters\"},{\"tag\":\"Steven Grant\"}],\"Role\":[{\"tag\":\"Denzel Washington\"},{\"tag\":\"Mark Wahlberg\"},{\"tag\":\"Paula Patton\"}]},{\"ratingKey\":\"698803\",\"key\":\"/library/metadata/698803\",\"guid\":\"plex://movie/5ed547c5dc62800041e3910b\",\"slug\":\"2-hearts\",\"editionTitle\":\"gb/12 • 1080P\",\"studio\":\"Silver Lion Films\",\"type\":\"movie\",\"title\":\"2 Hearts\",\"contentRating\":\"gb/12\",\"contentRatingAge\":11,\"summary\":\"For two couples the future unfolds in different decades and different places, but a hidden connection will bring them together in a way no one could have predicted. Based on an inspirational true story, 2 Hearts is a romantic journey that celebrates life, love and generosity of spirit, and challenges audiences to believe miracles are possible.\",\"audienceRating\":7.2,\"year\":2020,\"tagline\":\"Discover the mystery that connects them all.\",\"thumb\":\"/library/metadata/698803/thumb/1780764988\",\"art\":\"/library/metadata/698803/art/1780764988\",\"duration\":6103389,\"originallyAvailableAt\":\"2020-10-16\",\"addedAt\":1741133404,\"updatedAt\":1780764988,\"audienceRatingImage\":\"themoviedb://image.rating\",\"primaryExtraKey\":\"/library/metadata/698804\",\"Media\":[{\"id\":948060,\"duration\":6103389,\"bitrate\":4544,\"width\":1920,\"height\":800,\"aspectRatio\":2.35,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":952826,\"key\":\"/library/parts/952826/1602806400/file.mkv\",\"duration\":6103389,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/2 Hearts (2020)/2.Hearts.2020.WEBDL-1080p.EVO.mkv\",\"size\":3466586835,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"2 Hearts\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/698803/thumb/1780764988\"},{\"alt\":\"2 Hearts\",\"type\":\"background\",\"url\":\"/library/metadata/698803/art/1780764988\"},{\"alt\":\"2 Hearts\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/698803/clearLogo/1780764988\"},{\"alt\":\"2 Hearts\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/698803/squareArt/1780764988\"}],\"UltraBlurColors\":{\"topLeft\":\"123144\",\"topRight\":\"252a2b\",\"bottomRight\":\"532719\",\"bottomLeft\":\"8e4238\"},\"Guid\":[{\"id\":\"imdb://tt5616176\"},{\"id\":\"tmdb://710356\"},{\"id\":\"tvdb://136324\"}],\"Genre\":[{\"tag\":\"Drama\"},{\"tag\":\"Romance\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"Lance Hool\"}],\"Writer\":[{\"tag\":\"Veronica Hool\"},{\"tag\":\"Robin U. Russin\"}],\"Role\":[{\"tag\":\"Jacob Elordi\"},{\"tag\":\"Adan Canto\"},{\"tag\":\"Tiera Skovbye\"}]},{\"ratingKey\":\"630112\",\"key\":\"/library/metadata/630112\",\"guid\":\"plex://movie/62d28c8ec6dc1ca9b1c9f2d2\",\"slug\":\"3-days-in-malay\",\"editionTitle\":\"gb/15 • 1080P\",\"studio\":\"Hillin Entertainment\",\"type\":\"movie\",\"title\":\"3 Days in Malay\",\"contentRating\":\"gb/15\",\"summary\":\"A small group must defend an airfield for three days against the Japanese assault during the fight for Malay in World War 2.\",\"audienceRating\":4.8,\"year\":2023,\"thumb\":\"/library/metadata/630112/thumb/1776313593\",\"art\":\"/library/metadata/630112/art/1776313593\",\"duration\":5920832,\"originallyAvailableAt\":\"2023-08-11\",\"addedAt\":1722884489,\"updatedAt\":1776313593,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/630113\",\"Media\":[{\"id\":840770,\"duration\":5920832,\"bitrate\":12906,\"width\":1920,\"height\":804,\"aspectRatio\":2.35,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"hevc\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"main 10\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":844833,\"key\":\"/library/parts/844833/1691712000/file.mkv\",\"duration\":5920832,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/3 Days in Malay (2023)/3.Days.in.Malay.2023.Bluray-1080p.LEGi0N.mkv\",\"size\":9551764887,\"container\":\"mkv\",\"hasThumbnail\":\"1\",\"videoProfile\":\"main 10\"}]}],\"Image\":[{\"alt\":\"3 Days in Malay\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/630112/thumb/1776313593\"},{\"alt\":\"3 Days in Malay\",\"type\":\"background\",\"url\":\"/library/metadata/630112/art/1776313593\"},{\"alt\":\"3 Days in Malay\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/630112/clearLogo/1776313593\"},{\"alt\":\"3 Days in Malay\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/630112/squareArt/1776313593\"}],\"UltraBlurColors\":{\"topLeft\":\"0d0202\",\"topRight\":\"361a0c\",\"bottomRight\":\"271c1b\",\"bottomLeft\":\"63331f\"},\"Guid\":[{\"id\":\"imdb://tt21158192\"},{\"id\":\"tmdb://1152624\"},{\"id\":\"tvdb://351677\"}],\"Genre\":[{\"tag\":\"Action\"},{\"tag\":\"Adventure\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"Louis Mandylor\"}],\"Writer\":[{\"tag\":\"Brandon Slagle\"}],\"Role\":[{\"tag\":\"Louis Mandylor\"},{\"tag\":\"Donald Cerrone\"},{\"tag\":\"Quinton 'Rampage' Jackson\"}]},{\"ratingKey\":\"749165\",\"key\":\"/library/metadata/749165\",\"guid\":\"plex://movie/5d776f2223d5a3001f533285\",\"slug\":\"3-from-hell\",\"editionTitle\":\"gb/18 • 1080P\",\"studio\":\"Lionsgate\",\"type\":\"movie\",\"title\":\"3 from Hell\",\"contentRating\":\"gb/18\",\"summary\":\"After barely surviving a furious shootout with the police, Baby Firefly, Otis Driftwood and Captain Spaulding are behind bars. But pure evil cannot be contained. Teaming up with Otis’ half-brother Winslow, the demented Firefly clan escape to unleash a whole new wave of murder, madness and mayhem.\",\"audienceRating\":5.8,\"year\":2019,\"tagline\":\"Murder... Madness... Mayhem.\",\"thumb\":\"/library/metadata/749165/thumb/1782328796\",\"art\":\"/library/metadata/749165/art/1782328796\",\"duration\":6948609,\"originallyAvailableAt\":\"2019-09-16\",\"addedAt\":1762763397,\"updatedAt\":1782328796,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/749166\",\"Media\":[{\"id\":1045464,\"duration\":6948609,\"bitrate\":6203,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"ac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1050231,\"key\":\"/library/parts/1050231/1568592000/file.mkv\",\"duration\":6948609,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/3 from Hell (2019)/3 from Hell (2019) - Bluray-1080p - x264 AC3 - nikt0.mkv\",\"size\":5387419295,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"3 from Hell\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/749165/thumb/1782328796\"},{\"alt\":\"3 from Hell\",\"type\":\"background\",\"url\":\"/library/metadata/749165/art/1782328796\"},{\"alt\":\"3 from Hell\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/749165/clearLogo/1782328796\"},{\"alt\":\"3 from Hell\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/749165/squareArt/1782328796\"}],\"UltraBlurColors\":{\"topLeft\":\"120303\",\"topRight\":\"8b4925\",\"bottomRight\":\"814020\",\"bottomLeft\":\"a22f1e\"},\"Guid\":[{\"id\":\"imdb://tt8134742\"},{\"id\":\"tmdb://489064\"},{\"id\":\"tvdb://18271\"}],\"Genre\":[{\"tag\":\"Horror\"},{\"tag\":\"Action\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"Rob Zombie\"}],\"Writer\":[{\"tag\":\"Rob Zombie\"}],\"Role\":[{\"tag\":\"Sheri Moon Zombie\"},{\"tag\":\"Bill Moseley\"},{\"tag\":\"Richard Brake\"}]},{\"ratingKey\":\"842615\",\"key\":\"/library/metadata/842615\",\"guid\":\"plex://movie/63123407d6862cb20b680aa8\",\"slug\":\"the-3-killer-pigs\",\"editionTitle\":\"1080P\",\"studio\":\"AZ Pure\",\"type\":\"movie\",\"title\":\"The 3 Killer Pigs\",\"titleSort\":\"3 Killer Pigs\",\"summary\":\"A desperate farmer resorts to the unthinkable to reclaim his livestock. A blood pact unleashes killer pigs returning to their nightmare's genesis. The farmhouse and inhabitants are shrouded in darkness when the three piggies come home.\",\"audienceRating\":10.0,\"year\":2026,\"thumb\":\"/library/metadata/842615/thumb/1793010613\",\"art\":\"/library/metadata/842615/art/1793010613\",\"duration\":5727168,\"originallyAvailableAt\":\"2026-10-23\",\"addedAt\":1792895906,\"updatedAt\":1793010613,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"Media\":[{\"id\":1183216,\"duration\":5727168,\"bitrate\":6543,\"width\":1920,\"height\":800,\"aspectRatio\":2.35,\"audioChannels\":6,\"audioCodec\":\"eac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1187983,\"key\":\"/library/parts/1187983/1792895737/file.mkv\",\"duration\":5727168,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/The 3 Killer Pigs (2026)/The 3 Killer Pigs (2026) - WEBDL-1080p - h264 EAC3 - BYNDR.mkv\",\"size\":4685947813,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"The 3 Killer Pigs\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/842615/thumb/1793010613\"},{\"alt\":\"The 3 Killer Pigs\",\"type\":\"background\",\"url\":\"/library/metadata/842615/art/1793010613\"},{\"alt\":\"The 3 Killer Pigs\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/842615/squareArt/1793010613\"}],\"UltraBlurColors\":{\"topLeft\":\"531509\",\"topRight\":\"6d3c22\",\"bottomRight\":\"6a3921\",\"bottomLeft\":\"5f0403\"},\"Guid\":[{\"id\":\"imdb://tt21950128\"},{\"id\":\"tmdb://1393398\"}],\"Genre\":[{\"tag\":\"Horror\"},{\"tag\":\"Thriller\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"Thomas J. Churchill\"}],\"Writer\":[{\"tag\":\"Thomas J. Churchill\"}],\"Role\":[{\"tag\":\"Brian Austin Green\"},{\"tag\":\"William McNamara\"},{\"tag\":\"Robert Carradine\"}]},{\"ratingKey\":\"837857\",\"key\":\"/library/metadata/837857\",\"guid\":\"plex://movie/5d776885594b2b001e68e897\",\"slug\":\"3-strikes\",\"editionTitle\":\"gb/18 • 1080P\",\"studio\":\"Absolute Entertainment (II)\",\"type\":\"movie\",\"title\":\"3 Strikes\",\"contentRating\":\"gb/18\",\"summary\":\"Brian Hooks plays a character who is just released from jail. And the state adopts a \\\"3 strikes\\\" rule for felons that involves serious penalties. Hooks has 2 strikes, and wants to change his life for the better. When a friend picks him up, they are pulled over, and his friend shoots at police officers, and Hooks escapes. Now Hooks, a wanted man, must clear his name of having nothing to do with the shooting.\",\"audienceRating\":5.6,\"year\":2000,\"tagline\":\"the few, the proud, the paroled.\",\"thumb\":\"/library/metadata/837857/thumb/1790550011\",\"art\":\"/library/metadata/837857/art/1790550011\",\"duration\":4931260,\"originallyAvailableAt\":\"2000-03-01\",\"addedAt\":1789827598,\"updatedAt\":1790550011,\"audienceRatingImage\":\"themoviedb://image.rating\",\"primaryExtraKey\":\"/library/metadata/837858\",\"Media\":[{\"id\":1177394,\"duration\":4931260,\"bitrate\":1745,\"width\":1916,\"height\":1036,\"aspectRatio\":1.85,\"audioChannels\":6,\"audioCodec\":\"aac\",\"videoCodec\":\"hevc\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"audioProfile\":\"lc\",\"videoProfile\":\"main\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":1182161,\"key\":\"/library/parts/1182161/951868800/file.mkv\",\"duration\":4931260,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/3 Strikes (2000)/3 Strikes (2000) - WEBDL-1080p - x265 AAC - Radarr.mkv\",\"size\":1075438371,\"audioProfile\":\"lc\",\"container\":\"mkv\",\"videoProfile\":\"main\"}]}],\"Image\":[{\"alt\":\"3 Strikes\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/837857/thumb/1790550011\"},{\"alt\":\"3 Strikes\",\"type\":\"background\",\"url\":\"/library/metadata/837857/art/1790550011\"},{\"alt\":\"3 Strikes\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/837857/squareArt/1790550011\"}],\"UltraBlurColors\":{\"topLeft\":\"2f140a\",\"topRight\":\"38322a\",\"bottomRight\":\"894a2e\",\"bottomLeft\":\"673420\"},\"Guid\":[{\"id\":\"imdb://tt0199290\"},{\"id\":\"tmdb://47816\"},{\"id\":\"tvdb://25942\"}],\"Genre\":[{\"tag\":\"Comedy\"},{\"tag\":\"Action\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"DJ Pooh\"}],\"Writer\":[{\"tag\":\"DJ Pooh\"}],\"Role\":[{\"tag\":\"Brian Hooks\"},{\"tag\":\"N'Bushe Wright\"},{\"tag\":\"Faizon Love\"}]},{\"ratingKey\":\"312889\",\"key\":\"/library/metadata/312889\",\"guid\":\"plex://movie/5d77682e2ec6b5001f6bb048\",\"slug\":\"310-to-yuma\",\"editionTitle\":\"gb/15 • 1080P\",\"studio\":\"Lionsgate\",\"type\":\"movie\",\"title\":\"3:10 to Yuma\",\"contentRating\":\"gb/15\",\"contentRatingAge\":15,\"summary\":\"In Arizona in the late 1800s, infamous outlaw Ben Wade and his vicious gang of thieves and murderers have plagued the Southern Railroad. When Wade is captured, Civil War veteran Dan Evans, struggling to survive on his drought-plagued ranch, volunteers to deliver him alive to the \\\"3:10 to Yuma\\\", a train that will take the killer to trial.\",\"audienceRating\":7.2,\"year\":2007,\"tagline\":\"Time waits for one man.\",\"thumb\":\"/library/metadata/312889/thumb/1776313536\",\"art\":\"/library/metadata/312889/art/1776313536\",\"duration\":7366432,\"originallyAvailableAt\":\"2007-09-06\",\"addedAt\":1673226008,\"updatedAt\":1776313536,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/312919\",\"Media\":[{\"id\":405607,\"duration\":7366432,\"bitrate\":27057,\"width\":1920,\"height\":1080,\"aspectRatio\":1.78,\"audioChannels\":6,\"audioCodec\":\"truehd\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":407136,\"key\":\"/library/parts/407136/1189036800/file.mkv\",\"duration\":7366432,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/310 to Yuma (2007)/310.to.Yuma.2007.Remux-1080p.mkv\",\"size\":24914023661,\"container\":\"mkv\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"3:10 to Yuma\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/312889/thumb/1776313536\"},{\"alt\":\"3:10 to Yuma\",\"type\":\"background\",\"url\":\"/library/metadata/312889/art/1776313536\"},{\"alt\":\"3:10 to Yuma\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/312889/clearLogo/1776313536\"},{\"alt\":\"3:10 to Yuma\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/312889/squareArt/1776313536\"}],\"UltraBlurColors\":{\"topLeft\":\"372c10\",\"topRight\":\"715a29\",\"bottomRight\":\"433515\",\"bottomLeft\":\"695225\"},\"Guid\":[{\"id\":\"imdb://tt0381849\"},{\"id\":\"tmdb://5176\"},{\"id\":\"tvdb://1862\"}],\"Genre\":[{\"tag\":\"Western\"},{\"tag\":\"Crime\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Collection\":[{\"tag\":\"Crime Movies (Top Rated From 1980 to Today)\"}],\"Director\":[{\"tag\":\"James Mangold\"}],\"Writer\":[{\"tag\":\"Michael Brandt\"},{\"tag\":\"Derek Haas\"}],\"Role\":[{\"tag\":\"Russell Crowe\"},{\"tag\":\"Christian Bale\"},{\"tag\":\"Peter Fonda\"}]},{\"ratingKey\":\"45186\",\"key\":\"/library/metadata/45186\",\"guid\":\"plex://movie/5d776c03594b2b001e6e8cb4\",\"slug\":\"the-4th\",\"editionTitle\":\"TV-MA • 1080P\",\"studio\":\"Hothouse Productions\",\"type\":\"movie\",\"title\":\"The 4th\",\"titleSort\":\"4th\",\"contentRating\":\"TV-MA\",\"summary\":\"It's the Fourth of July in Los Angeles, and Jamie, a broke illustrator who is behind on his rent, tries to throw a cookout while his overbearing roommate is out of town, but everything seems to go wrong.\",\"audienceRating\":4.6,\"year\":2016,\"tagline\":\"He just wants to have a cookout\",\"thumb\":\"/library/metadata/45186/thumb/1792287585\",\"art\":\"/library/metadata/45186/art/1792287585\",\"duration\":4873760,\"originallyAvailableAt\":\"2016-01-23\",\"addedAt\":1500893143,\"updatedAt\":1792287585,\"audienceRatingImage\":\"themoviedb://image.rating\",\"chapterSource\":\"media\",\"primaryExtraKey\":\"/library/metadata/45207\",\"Media\":[{\"id\":99374,\"duration\":4873760,\"bitrate\":4917,\"width\":1916,\"height\":800,\"aspectRatio\":2.35,\"audioChannels\":6,\"audioCodec\":\"ac3\",\"videoCodec\":\"h264\",\"videoResolution\":\"1080\",\"container\":\"mkv\",\"videoFrameRate\":\"24p\",\"videoProfile\":\"high\",\"hasVoiceActivity\":false,\"Part\":[{\"id\":99375,\"key\":\"/library/parts/99375/1500893143/file.mkv\",\"duration\":4873760,\"file\":\"/var/lib/plexmediaserver/Library/secret/Movies/The 4th (2016)/The.4th.2016.WEBDL-1080p.mkv\",\"size\":2995672000,\"container\":\"mkv\",\"hasThumbnail\":\"1\",\"videoProfile\":\"high\"}]}],\"Image\":[{\"alt\":\"The 4th\",\"type\":\"coverPoster\",\"url\":\"/library/metadata/45186/thumb/1792287585\"},{\"alt\":\"The 4th\",\"type\":\"background\",\"url\":\"/library/metadata/45186/art/1792287585\"},{\"alt\":\"The 4th\",\"type\":\"clearLogo\",\"url\":\"/library/metadata/45186/clearLogo/1792287585\"},{\"alt\":\"The 4th\",\"type\":\"backgroundSquare\",\"url\":\"/library/metadata/45186/squareArt/1792287585\"}],\"UltraBlurColors\":{\"topLeft\":\"402710\",\"topRight\":\"725929\",\"bottomRight\":\"7a5529\",\"bottomLeft\":\"914422\"},\"Guid\":[{\"id\":\"imdb://tt5278214\"},{\"id\":\"tmdb://373447\"},{\"id\":\"tvdb://32705\"}],\"Genre\":[{\"tag\":\"Comedy\"}],\"Country\":[{\"tag\":\"United States of America\"}],\"Director\":[{\"tag\":\"Andre Hyland\"}],\"Writer\":[{\"tag\":\"Andre Hyland\"}],\"Role\":[{\"tag\":\"Andre Hyland\"},{\"tag\":\"Eliza Coupe\"},{\"tag\":\"Matthew Cardarople\"}]}]}}"
+  }
+ ],
+ "result": {
+  "title": "Movies",
+  "type": "movie",
+  "total": 8818,
+  "offset": 0,
+  "items": [
+   {
+    "ratingKey": "782034",
+    "title": "#WorstChristmasEver",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2025,
+    "summary": "A divorced dad reluctantly joins his ex-wife's Christmas celebration in Atlanta for his kids' sake and unexpectedly meets someone who might help him believe in love again.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F782034%2Fthumb%2F1787601737&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F782034%2Fart%2F1787601737&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F782034%2Fart%2F1787601737&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F782034%2FsquareArt%2F1787601737&X-Plex-Token=TOKEN",
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/782034/thumb/1787601737",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5991840,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": null,
+    "audienceRating": 5,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt35497216",
+     "tmdb": 1466266,
+     "tvdb": "371829"
+    },
+    "tmdbId": 1466266,
+    "originallyAvailableAt": "2025-11-13",
+    "genres": [
+     "Comedy",
+     "Drama"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1764534843000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/6799b4a14c68b7ec7cb33bb3",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Deck the halls, not your family",
+    "studio": "Mo-tivation Unlimited",
+    "networkLabels": [],
+    "studioLabels": [
+     "Mo-tivation Unlimited"
+    ],
+    "showTmdbId": 1466266,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Tony L. Patterson",
+     "Maurice Hall"
+    ],
+    "writers": [
+     "Maurice Hall",
+     "Tony L. Patterson"
+    ],
+    "directorPeople": [
+     {
+      "id": "Tony L. Patterson",
+      "name": "Tony L. Patterson",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Maurice Hall",
+      "name": "Maurice Hall",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Maurice Hall",
+      "name": "Maurice Hall",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Tony L. Patterson",
+      "name": "Tony L. Patterson",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "B.J. Britt",
+      "name": "B.J. Britt",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Tyler Lofton",
+      "name": "Tyler Lofton",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Mo Ashley",
+      "name": "Mo Ashley",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1114401",
+      "container": "mkv",
+      "bitrate": 9320,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 2,
+      "durationMs": 5991840,
+      "parts": [
+       {
+        "id": "1119168",
+        "fileName": "#WorstChristmasEver (2025) - WEBDL-1080p - h264 EAC3 - playWEB.mkv",
+        "size": 6980581402,
+        "container": "mkv",
+        "durationMs": 5991840,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1114401",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 9320,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "740885",
+    "title": "1 Night",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2016,
+    "summary": "Bea, a worrisome teenager, reconnects with her introverted childhood friend, Andy. The two overcome their differences in social status one night after their high school prom. Thirty-something Elizabeth must decide whether to salvage her relationship with Drew after much personal disappointment. Past and present collide as two couples explore love over the course of one night at a hotel.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fthumb%2F1787601697&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fart%2F1787601697&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2Fart%2F1787601697&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F740885%2FsquareArt%2F1787601697&X-Plex-Token=TOKEN",
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/740885/thumb/1787601697",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 4526752,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "PG-13",
+    "audienceRating": 6.2,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt4126694",
+     "tmdb": 416691,
+     "tvdb": "10637"
+    },
+    "tmdbId": 416691,
+    "originallyAvailableAt": "2016-10-14",
+    "genres": [
+     "Romance",
+     "Drama"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1756334063000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776c7323d5a3001f51bb22",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Love can happen at any time.",
+    "studio": "Sorrento Productions",
+    "networkLabels": [],
+    "studioLabels": [
+     "Sorrento Productions"
+    ],
+    "showTmdbId": 416691,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Minhal Baig"
+    ],
+    "writers": [
+     "Minhal Baig"
+    ],
+    "directorPeople": [
+     {
+      "id": "Minhal Baig",
+      "name": "Minhal Baig",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Minhal Baig",
+      "name": "Minhal Baig",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Kyle Allen",
+      "name": "Kyle Allen",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Isabelle Fuhrman",
+      "name": "Isabelle Fuhrman",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Justin Chatwin",
+      "name": "Justin Chatwin",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1034453",
+      "container": "mkv",
+      "bitrate": 5008,
+      "width": 1912,
+      "height": 852,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "audioChannels": 6,
+      "durationMs": 4526752,
+      "parts": [
+       {
+        "id": "1039221",
+        "fileName": "1 Night (2016) - WEBDL-1080p - h264 AC3 - FGT.mkv",
+        "size": 2833472614,
+        "container": "mkv",
+        "durationMs": 4526752,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1034453",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "container": "mkv",
+      "bitrate": 5008,
+      "width": 1912,
+      "height": 852
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "787370",
+    "title": "1 Out of 7",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2012,
+    "summary": "Runaway teen Lexi find herself alone and pregnant on the streets. Seemingly beyond hope, she must turn to Devon, a woman with her own demons, to help her find a way back from her past mistakes.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F787370%2Fthumb%2F1787601769&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F787370%2Fart%2F1787601769&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F787370%2Fart%2F1787601769&X-Plex-Token=TOKEN",
+    "squareArt": null,
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/787370/thumb/1787601769",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5390302,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/15",
+    "audienceRating": 5.6,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt1523987",
+     "tmdb": 110504,
+     "tvdb": "50134"
+    },
+    "tmdbId": 110504,
+    "originallyAvailableAt": "2012-03-09",
+    "genres": [
+     "Drama"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1768409444000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d77695551dd69001fe15e41",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Two million American youth run away from home each year. One in seven will live on the streets before the age of 18. This is one of their stories.",
+    "studio": "Blue Marlin Productions",
+    "networkLabels": [],
+    "studioLabels": [
+     "Blue Marlin Productions"
+    ],
+    "showTmdbId": 110504,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "York Shackleton"
+    ],
+    "writers": [
+     "York Shackleton"
+    ],
+    "directorPeople": [
+     {
+      "id": "York Shackleton",
+      "name": "York Shackleton",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "York Shackleton",
+      "name": "York Shackleton",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Laura Ramsey",
+      "name": "Laura Ramsey",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Toby Hemingway",
+      "name": "Toby Hemingway",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Vivica A. Fox",
+      "name": "Vivica A. Fox",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1121244",
+      "container": "mp4",
+      "bitrate": 2229,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "hevc",
+      "audioCodec": "aac",
+      "audioChannels": 6,
+      "durationMs": 5390302,
+      "parts": [
+       {
+        "id": "1126009",
+        "fileName": "1 Out of 7 (2012) - WEBRip-1080p - x265 AAC - RARBG.mp4",
+        "size": 1501835007,
+        "container": "mp4",
+        "durationMs": 5390302,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1121244",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "hevc",
+      "audioCodec": "aac",
+      "container": "mp4",
+      "bitrate": 2229,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "467736",
+    "title": "2 Fast 2 Furious",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2003,
+    "summary": "EX LAPD cop Brian O'Conner (Paul Walker) teams up with his ex-con friend Roman Pearce (Tyrese Gibson) and works with undercover U.S. Customs Service agent Monica Fuentes (Eva Mendes) to bring Miami-based drug lord Carter Verone (Cole Hauser) down.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F467736%2Fthumb%2F1792196457&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F467736%2Fart%2F1792196457&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F467736%2Fart%2F1792196457&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F467736%2FsquareArt%2F1792196457&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/467736/clearLogo/1792196457?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/467736/thumb/1792196457",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6454865,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/12A",
+    "audienceRating": 6.5,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt0322259",
+     "tmdb": 584,
+     "tvdb": "20800"
+    },
+    "tmdbId": 584,
+    "originallyAvailableAt": "2003-06-05",
+    "genres": [
+     "Action",
+     "Crime"
+    ],
+    "countries": [
+     "Germany",
+     "United States of America"
+    ],
+    "addedAt": 1688478352000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d7768265af944001f1f6977",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "How fast do you like it?",
+    "studio": "Ardustry Entertainment",
+    "networkLabels": [],
+    "studioLabels": [
+     "Ardustry Entertainment"
+    ],
+    "showTmdbId": 584,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "John Singleton"
+    ],
+    "writers": [
+     "Gary Scott Thompson",
+     "Michael Brandt"
+    ],
+    "directorPeople": [
+     {
+      "id": "John Singleton",
+      "name": "John Singleton",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Gary Scott Thompson",
+      "name": "Gary Scott Thompson",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Michael Brandt",
+      "name": "Michael Brandt",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Paul Walker",
+      "name": "Paul Walker",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Tyrese Gibson",
+      "name": "Tyrese Gibson",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Eva Mendes",
+      "name": "Eva Mendes",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "752165",
+      "container": "mkv",
+      "bitrate": 67610,
+      "width": 3840,
+      "height": 2160,
+      "videoResolution": "4k",
+      "videoCodec": "hevc",
+      "audioCodec": "dca",
+      "audioChannels": 8,
+      "durationMs": 6454865,
+      "parts": [
+       {
+        "id": "754899",
+        "fileName": "2 Fast 2 Furious (2003) [Remux-2160p].mkv",
+        "size": 54551525048,
+        "container": "mkv",
+        "durationMs": 6454865,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     },
+     {
+      "id": "620238",
+      "container": "mkv",
+      "bitrate": 38339,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca",
+      "audioChannels": 8,
+      "durationMs": 6461792,
+      "parts": [
+       {
+        "id": "622554",
+        "fileName": "2.Fast.2.Furious.2003.Remux-1080p.mkv",
+        "size": 30967534190,
+        "container": "mkv",
+        "durationMs": 6461792,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "752165",
+      "mediaIndex": 0,
+      "label": "4K",
+      "resolution": "4K",
+      "scanType": null,
+      "videoCodec": "hevc",
+      "audioCodec": "dca",
+      "container": "mkv",
+      "bitrate": 67610,
+      "width": 3840,
+      "height": 2160
+     },
+     {
+      "id": "620238",
+      "mediaIndex": 1,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca",
+      "container": "mkv",
+      "bitrate": 38339,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "11073",
+    "title": "2 Guns",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2013,
+    "summary": "A DEA agent and an undercover Naval Intelligence officer who have been tasked with investigating one another find they have been set up by the mob -- the very organization the two men believe they have been stealing money from.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F11073%2Fthumb%2F1778631707&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F11073%2Fart%2F1778631707&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F11073%2Fart%2F1778631707&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F11073%2FsquareArt%2F1778631707&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/11073/clearLogo/1778631707?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/11073/thumb/1778631707",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6555360,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/15",
+    "audienceRating": 6.5,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt1272878",
+     "tmdb": 136400,
+     "tvdb": "1783"
+    },
+    "tmdbId": 136400,
+    "originallyAvailableAt": "2013-08-01",
+    "genres": [
+     "Thriller",
+     "Action"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1613986996000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d7769a023d5a3001f4fa465",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Never rob a bank across from a diner with the best donuts in three counties.",
+    "studio": "Universal Pictures",
+    "networkLabels": [],
+    "studioLabels": [
+     "Universal Pictures"
+    ],
+    "showTmdbId": 136400,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Baltasar Kormákur"
+    ],
+    "writers": [
+     "Blake Masters",
+     "Steven Grant"
+    ],
+    "directorPeople": [
+     {
+      "id": "Baltasar Kormákur",
+      "name": "Baltasar Kormákur",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Blake Masters",
+      "name": "Blake Masters",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Steven Grant",
+      "name": "Steven Grant",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Denzel Washington",
+      "name": "Denzel Washington",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Mark Wahlberg",
+      "name": "Mark Wahlberg",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Paula Patton",
+      "name": "Paula Patton",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1043398",
+      "container": "mkv",
+      "bitrate": 29223,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "dca",
+      "audioChannels": 6,
+      "durationMs": 6555360,
+      "parts": [
+       {
+        "id": "1048166",
+        "fileName": "2 Guns (2013) - Bluray-1080p - x264 DTS - NTb.mkv",
+        "size": 23945930841,
+        "container": "mkv",
+        "durationMs": 6555360,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1043398",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "dca",
+      "container": "mkv",
+      "bitrate": 29223,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "698803",
+    "title": "2 Hearts",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2020,
+    "summary": "For two couples the future unfolds in different decades and different places, but a hidden connection will bring them together in a way no one could have predicted. Based on an inspirational true story, 2 Hearts is a romantic journey that celebrates life, love and generosity of spirit, and challenges audiences to believe miracles are possible.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F698803%2Fthumb%2F1780764988&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F698803%2Fart%2F1780764988&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F698803%2Fart%2F1780764988&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F698803%2FsquareArt%2F1780764988&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/698803/clearLogo/1780764988?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/698803/thumb/1780764988",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6103389,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/12",
+    "audienceRating": 7.2,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt5616176",
+     "tmdb": 710356,
+     "tvdb": "136324"
+    },
+    "tmdbId": 710356,
+    "originallyAvailableAt": "2020-10-16",
+    "genres": [
+     "Drama",
+     "Romance"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1741133404000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5ed547c5dc62800041e3910b",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Discover the mystery that connects them all.",
+    "studio": "Silver Lion Films",
+    "networkLabels": [],
+    "studioLabels": [
+     "Silver Lion Films"
+    ],
+    "showTmdbId": 710356,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Lance Hool"
+    ],
+    "writers": [
+     "Veronica Hool",
+     "Robin U. Russin"
+    ],
+    "directorPeople": [
+     {
+      "id": "Lance Hool",
+      "name": "Lance Hool",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Veronica Hool",
+      "name": "Veronica Hool",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Robin U. Russin",
+      "name": "Robin U. Russin",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Jacob Elordi",
+      "name": "Jacob Elordi",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Adan Canto",
+      "name": "Adan Canto",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Tiera Skovbye",
+      "name": "Tiera Skovbye",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "948060",
+      "container": "mkv",
+      "bitrate": 4544,
+      "width": 1920,
+      "height": 800,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 6103389,
+      "parts": [
+       {
+        "id": "952826",
+        "fileName": "2.Hearts.2020.WEBDL-1080p.EVO.mkv",
+        "size": 3466586835,
+        "container": "mkv",
+        "durationMs": 6103389,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "948060",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 4544,
+      "width": 1920,
+      "height": 800
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "630112",
+    "title": "3 Days in Malay",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2023,
+    "summary": "A small group must defend an airfield for three days against the Japanese assault during the fight for Malay in World War 2.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F630112%2Fthumb%2F1776313593&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F630112%2Fart%2F1776313593&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F630112%2Fart%2F1776313593&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F630112%2FsquareArt%2F1776313593&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/630112/clearLogo/1776313593?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/630112/thumb/1776313593",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5920832,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/15",
+    "audienceRating": 4.8,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt21158192",
+     "tmdb": 1152624,
+     "tvdb": "351677"
+    },
+    "tmdbId": 1152624,
+    "originallyAvailableAt": "2023-08-11",
+    "genres": [
+     "Action",
+     "Adventure"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1722884489000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/62d28c8ec6dc1ca9b1c9f2d2",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "Hillin Entertainment",
+    "networkLabels": [],
+    "studioLabels": [
+     "Hillin Entertainment"
+    ],
+    "showTmdbId": 1152624,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Louis Mandylor"
+    ],
+    "writers": [
+     "Brandon Slagle"
+    ],
+    "directorPeople": [
+     {
+      "id": "Louis Mandylor",
+      "name": "Louis Mandylor",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Brandon Slagle",
+      "name": "Brandon Slagle",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Louis Mandylor",
+      "name": "Louis Mandylor",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Donald Cerrone",
+      "name": "Donald Cerrone",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Quinton 'Rampage' Jackson",
+      "name": "Quinton 'Rampage' Jackson",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "840770",
+      "container": "mkv",
+      "bitrate": 12906,
+      "width": 1920,
+      "height": 804,
+      "videoResolution": "1080",
+      "videoCodec": "hevc",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 5920832,
+      "parts": [
+       {
+        "id": "844833",
+        "fileName": "3.Days.in.Malay.2023.Bluray-1080p.LEGi0N.mkv",
+        "size": 9551764887,
+        "container": "mkv",
+        "durationMs": 5920832,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "840770",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "hevc",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 12906,
+      "width": 1920,
+      "height": 804
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "749165",
+    "title": "3 from Hell",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2019,
+    "summary": "After barely surviving a furious shootout with the police, Baby Firefly, Otis Driftwood and Captain Spaulding are behind bars. But pure evil cannot be contained. Teaming up with Otis’ half-brother Winslow, the demented Firefly clan escape to unleash a whole new wave of murder, madness and mayhem.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F749165%2Fthumb%2F1782328796&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F749165%2Fart%2F1782328796&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F749165%2Fart%2F1782328796&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F749165%2FsquareArt%2F1782328796&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/749165/clearLogo/1782328796?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/749165/thumb/1782328796",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 6948609,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/18",
+    "audienceRating": 5.8,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt8134742",
+     "tmdb": 489064,
+     "tvdb": "18271"
+    },
+    "tmdbId": 489064,
+    "originallyAvailableAt": "2019-09-16",
+    "genres": [
+     "Horror",
+     "Action"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1762763397000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776f2223d5a3001f533285",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Murder... Madness... Mayhem.",
+    "studio": "Lionsgate",
+    "networkLabels": [],
+    "studioLabels": [
+     "Lionsgate"
+    ],
+    "showTmdbId": 489064,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Rob Zombie"
+    ],
+    "writers": [
+     "Rob Zombie"
+    ],
+    "directorPeople": [
+     {
+      "id": "Rob Zombie",
+      "name": "Rob Zombie",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Rob Zombie",
+      "name": "Rob Zombie",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Sheri Moon Zombie",
+      "name": "Sheri Moon Zombie",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Bill Moseley",
+      "name": "Bill Moseley",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Richard Brake",
+      "name": "Richard Brake",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1045464",
+      "container": "mkv",
+      "bitrate": 6203,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "audioChannels": 6,
+      "durationMs": 6948609,
+      "parts": [
+       {
+        "id": "1050231",
+        "fileName": "3 from Hell (2019) - Bluray-1080p - x264 AC3 - nikt0.mkv",
+        "size": 5387419295,
+        "container": "mkv",
+        "durationMs": 6948609,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1045464",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "container": "mkv",
+      "bitrate": 6203,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "842615",
+    "title": "The 3 Killer Pigs",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2026,
+    "summary": "A desperate farmer resorts to the unthinkable to reclaim his livestock. A blood pact unleashes killer pigs returning to their nightmare's genesis. The farmhouse and inhabitants are shrouded in darkness when the three piggies come home.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F842615%2Fthumb%2F1793010613&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F842615%2Fart%2F1793010613&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F842615%2Fart%2F1793010613&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F842615%2FsquareArt%2F1793010613&X-Plex-Token=TOKEN",
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/842615/thumb/1793010613",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 5727168,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": null,
+    "audienceRating": 10,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt21950128",
+     "tmdb": 1393398,
+     "tvdb": null
+    },
+    "tmdbId": 1393398,
+    "originallyAvailableAt": "2026-10-23",
+    "genres": [
+     "Horror",
+     "Thriller"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1792895906000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/63123407d6862cb20b680aa8",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "",
+    "studio": "AZ Pure",
+    "networkLabels": [],
+    "studioLabels": [
+     "AZ Pure"
+    ],
+    "showTmdbId": 1393398,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Thomas J. Churchill"
+    ],
+    "writers": [
+     "Thomas J. Churchill"
+    ],
+    "directorPeople": [
+     {
+      "id": "Thomas J. Churchill",
+      "name": "Thomas J. Churchill",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Thomas J. Churchill",
+      "name": "Thomas J. Churchill",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Brian Austin Green",
+      "name": "Brian Austin Green",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "William McNamara",
+      "name": "William McNamara",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Robert Carradine",
+      "name": "Robert Carradine",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1183216",
+      "container": "mkv",
+      "bitrate": 6543,
+      "width": 1920,
+      "height": 800,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "audioChannels": 6,
+      "durationMs": 5727168,
+      "parts": [
+       {
+        "id": "1187983",
+        "fileName": "The 3 Killer Pigs (2026) - WEBDL-1080p - h264 EAC3 - BYNDR.mkv",
+        "size": 4685947813,
+        "container": "mkv",
+        "durationMs": 5727168,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1183216",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "eac3",
+      "container": "mkv",
+      "bitrate": 6543,
+      "width": 1920,
+      "height": 800
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "837857",
+    "title": "3 Strikes",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2000,
+    "summary": "Brian Hooks plays a character who is just released from jail. And the state adopts a \"3 strikes\" rule for felons that involves serious penalties. Hooks has 2 strikes, and wants to change his life for the better. When a friend picks him up, they are pulled over, and his friend shoots at police officers, and Hooks escapes. Now Hooks, a wanted man, must clear his name of having nothing to do with the shooting.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F837857%2Fthumb%2F1790550011&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F837857%2Fart%2F1790550011&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F837857%2Fart%2F1790550011&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F837857%2FsquareArt%2F1790550011&X-Plex-Token=TOKEN",
+    "logo": null,
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/837857/thumb/1790550011",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 4931260,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/18",
+    "audienceRating": 5.6,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt0199290",
+     "tmdb": 47816,
+     "tvdb": "25942"
+    },
+    "tmdbId": 47816,
+    "originallyAvailableAt": "2000-03-01",
+    "genres": [
+     "Comedy",
+     "Action"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1789827598000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776885594b2b001e68e897",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "the few, the proud, the paroled.",
+    "studio": "Absolute Entertainment (II)",
+    "networkLabels": [],
+    "studioLabels": [
+     "Absolute Entertainment (II)"
+    ],
+    "showTmdbId": 47816,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "DJ Pooh"
+    ],
+    "writers": [
+     "DJ Pooh"
+    ],
+    "directorPeople": [
+     {
+      "id": "DJ Pooh",
+      "name": "DJ Pooh",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "DJ Pooh",
+      "name": "DJ Pooh",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Brian Hooks",
+      "name": "Brian Hooks",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "N'Bushe Wright",
+      "name": "N'Bushe Wright",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Faizon Love",
+      "name": "Faizon Love",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "1177394",
+      "container": "mkv",
+      "bitrate": 1745,
+      "width": 1916,
+      "height": 1036,
+      "videoResolution": "1080",
+      "videoCodec": "hevc",
+      "audioCodec": "aac",
+      "audioChannels": 6,
+      "durationMs": 4931260,
+      "parts": [
+       {
+        "id": "1182161",
+        "fileName": "3 Strikes (2000) - WEBDL-1080p - x265 AAC - Radarr.mkv",
+        "size": 1075438371,
+        "container": "mkv",
+        "durationMs": 4931260,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "1177394",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "hevc",
+      "audioCodec": "aac",
+      "container": "mkv",
+      "bitrate": 1745,
+      "width": 1916,
+      "height": 1036
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "312889",
+    "title": "3:10 to Yuma",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2007,
+    "summary": "In Arizona in the late 1800s, infamous outlaw Ben Wade and his vicious gang of thieves and murderers have plagued the Southern Railroad. When Wade is captured, Civil War veteran Dan Evans, struggling to survive on his drought-plagued ranch, volunteers to deliver him alive to the \"3:10 to Yuma\", a train that will take the killer to trial.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F312889%2Fthumb%2F1776313536&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F312889%2Fart%2F1776313536&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F312889%2Fart%2F1776313536&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F312889%2FsquareArt%2F1776313536&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/312889/clearLogo/1776313536?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/312889/thumb/1776313536",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 7366432,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "gb/15",
+    "audienceRating": 7.2,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt0381849",
+     "tmdb": 5176,
+     "tvdb": "1862"
+    },
+    "tmdbId": 5176,
+    "originallyAvailableAt": "2007-09-06",
+    "genres": [
+     "Western",
+     "Crime"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1673226008000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d77682e2ec6b5001f6bb048",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "Time waits for one man.",
+    "studio": "Lionsgate",
+    "networkLabels": [],
+    "studioLabels": [
+     "Lionsgate"
+    ],
+    "showTmdbId": 5176,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "James Mangold"
+    ],
+    "writers": [
+     "Michael Brandt",
+     "Derek Haas"
+    ],
+    "directorPeople": [
+     {
+      "id": "James Mangold",
+      "name": "James Mangold",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Michael Brandt",
+      "name": "Michael Brandt",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Derek Haas",
+      "name": "Derek Haas",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Russell Crowe",
+      "name": "Russell Crowe",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Christian Bale",
+      "name": "Christian Bale",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Peter Fonda",
+      "name": "Peter Fonda",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "405607",
+      "container": "mkv",
+      "bitrate": 27057,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "truehd",
+      "audioChannels": 6,
+      "durationMs": 7366432,
+      "parts": [
+       {
+        "id": "407136",
+        "fileName": "310.to.Yuma.2007.Remux-1080p.mkv",
+        "size": 24914023661,
+        "container": "mkv",
+        "durationMs": 7366432,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "405607",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "truehd",
+      "container": "mkv",
+      "bitrate": 27057,
+      "width": 1920,
+      "height": 1080
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   },
+   {
+    "ratingKey": "45186",
+    "title": "The 4th",
+    "showTitle": null,
+    "seasonTitle": null,
+    "type": "movie",
+    "year": 2016,
+    "summary": "It's the Fourth of July in Los Angeles, and Jamie, a broke illustrator who is behind on his rent, tries to throw a cookout while his overbearing roommate is out of town, but everything seems to go wrong.",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F45186%2Fthumb%2F1792287585&X-Plex-Token=TOKEN",
+    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F45186%2Fart%2F1792287585&X-Plex-Token=TOKEN",
+    "heroArt": null,
+    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F45186%2Fart%2F1792287585&X-Plex-Token=TOKEN",
+    "squareArt": "http://server-1.test:32400/photo/:/transcode?width=1080&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F45186%2FsquareArt%2F1792287585&X-Plex-Token=TOKEN",
+    "logo": "http://server-1.test:32400/library/metadata/45186/clearLogo/1792287585?X-Plex-Token=TOKEN",
+    "themeKey": null,
+    "themeUrl": null,
+    "thumbPath": "/library/metadata/45186/thumb/1792287585",
+    "parentThumbPath": null,
+    "grandparentThumbPath": null,
+    "durationMs": 4873760,
+    "viewOffsetMs": 0,
+    "index": null,
+    "parentIndex": null,
+    "leafCount": null,
+    "viewedLeafCount": 0,
+    "childCount": null,
+    "parentRatingKey": null,
+    "grandparentRatingKey": null,
+    "contentRating": "TV-MA",
+    "audienceRating": 4.6,
+    "commonSenseMedia": null,
+    "userRating": null,
+    "ratings": {
+     "imdb": null,
+     "rottenTomatoes": null,
+     "popcorn": null,
+     "tmdb": null,
+     "tvdb": null
+    },
+    "externalIds": {
+     "imdb": "tt5278214",
+     "tmdb": 373447,
+     "tvdb": "32705"
+    },
+    "tmdbId": 373447,
+    "originallyAvailableAt": "2016-01-23",
+    "genres": [
+     "Comedy"
+    ],
+    "countries": [
+     "United States of America"
+    ],
+    "addedAt": 1500893143000,
+    "lastViewedAt": null,
+    "viewCount": 0,
+    "watched": false,
+    "extraType": null,
+    "plexGuid": "plex://movie/5d776c03594b2b001e6e8cb4",
+    "showPlexGuid": null,
+    "extraSubtype": null,
+    "canPlay": true,
+    "tagline": "He just wants to have a cookout",
+    "studio": "Hothouse Productions",
+    "networkLabels": [],
+    "studioLabels": [
+     "Hothouse Productions"
+    ],
+    "showTmdbId": 373447,
+    "librarySectionID": null,
+    "serverId": "id-1",
+    "directors": [
+     "Andre Hyland"
+    ],
+    "writers": [
+     "Andre Hyland"
+    ],
+    "directorPeople": [
+     {
+      "id": "Andre Hyland",
+      "name": "Andre Hyland",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "writerPeople": [
+     {
+      "id": "Andre Hyland",
+      "name": "Andre Hyland",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "cast": [
+     {
+      "id": "Andre Hyland",
+      "name": "Andre Hyland",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Eliza Coupe",
+      "name": "Eliza Coupe",
+      "role": "",
+      "thumb": null
+     },
+     {
+      "id": "Matthew Cardarople",
+      "name": "Matthew Cardarople",
+      "role": "",
+      "thumb": null
+     }
+    ],
+    "mediaInfo": [
+     {
+      "id": "99374",
+      "container": "mkv",
+      "bitrate": 4917,
+      "width": 1916,
+      "height": 800,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "audioChannels": 6,
+      "durationMs": 4873760,
+      "parts": [
+       {
+        "id": "99375",
+        "fileName": "The.4th.2016.WEBDL-1080p.mkv",
+        "size": 2995672000,
+        "container": "mkv",
+        "durationMs": 4873760,
+        "video": {
+         "codec": null,
+         "displayTitle": null,
+         "width": null,
+         "height": null,
+         "frameRate": null,
+         "colorTrc": null,
+         "colorPrimaries": null,
+         "DOVIPresent": null,
+         "DOVIProfile": null,
+         "videoDynamicRange": null,
+         "videoDynamicRangeType": null
+        },
+        "audio": [],
+        "subtitles": []
+       }
+      ]
+     }
+    ],
+    "versions": [
+     {
+      "id": "99374",
+      "mediaIndex": 0,
+      "label": "1080p",
+      "resolution": "1080p",
+      "scanType": null,
+      "videoCodec": "h264",
+      "audioCodec": "ac3",
+      "container": "mkv",
+      "bitrate": 4917,
+      "width": 1916,
+      "height": 800
+     }
+    ],
+    "markers": {
+     "intro": null,
+     "credits": null
+    },
+    "chapters": [],
+    "frameRate": null
+   }
+  ]
+ },
+ "error": null
+}

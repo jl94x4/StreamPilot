@@ -81,8 +81,18 @@ export type NativePlayerSessionPayload = {
     subtitle?: string;
     /** Episode/movie meta under the title, e.g. "S1 · E8 · Show · 1 hour 59 minutes". */
     meta?: string;
+    /** The title block as parts the player styles itself: episode code tag, episode name, muted details. */
+    metaParts?: { code: string; name: string; details: string[] } | null;
     logoUrl?: string;
     posterUrl?: string;
+    /** Music: the artist picture printed on the spinning CD. */
+    discUrl?: string;
+    /** Music: "Track 4 · Disc 2" for the player's info line. */
+    trackLine?: string;
+    /** Music: the song is loved (Plex rating 10). */
+    loved?: boolean;
+    /** Music: the album, for its other artwork on the open sleeve. */
+    albumKey?: string;
     /** Android TV home "Continue Watching" row. Native downloads artUrl once and serves it token-free. */
     watchNext?: {
         serverId?: string;
@@ -103,7 +113,11 @@ export type NativePlayerSessionPayload = {
     frameRate?: number | null;
     nightMode?: boolean;
     whoIsOnScreen?: boolean;
+    whoIsOnScreenManual?: boolean;
+    /** Settings > Player info chips (Direct Play, resolution, codecs, buffered time). */
+    infoChips?: boolean;
     matchFrameRate?: boolean;
+    showChapters?: boolean;
     subtitleStyle?: {
         size?: number;
         color?: string;
@@ -196,6 +210,9 @@ export type NativePlayerStreamChangeEvent = {
     mediaIndex?: number;
     positionMs?: number;
     reason?: string;
+    /** The player already swapped to `src` itself; the page only keeps its state in step. */
+    handled?: boolean;
+    src?: string;
 };
 
 export type NativePlayerUpdateSrcOptions = {
@@ -214,6 +231,7 @@ type CapNativeMediaPlayerPlugin = {
     setSpeed(opts: { speed: number }): Promise<{ ok: boolean }>;
     setPaused(opts: { paused: boolean }): Promise<{ ok: boolean }>;
     skipNext(): Promise<{ ok: boolean }>;
+    queueNext(opts: Record<string, unknown>): Promise<{ ok: boolean }>;
     show(): Promise<{ ok: boolean }>;
     close(): Promise<{ ok: boolean }>;
     addListener(event: string, cb: (data: Record<string, unknown>) => void): Promise<{ remove: () => void }> | { remove: () => void };
@@ -228,6 +246,7 @@ type NativeMediaPlayerBridge = {
     setSpeed: (speed: number) => Promise<boolean>;
     setPaused: (paused: boolean) => Promise<boolean>;
     skipNext: () => Promise<boolean>;
+    queueNext?: (opts: { url: string; headers?: Record<string, string>; session: NativePlayerSessionPayload }) => Promise<boolean>;
     show: () => Promise<boolean>;
     close: () => Promise<boolean>;
     addListener: CapNativeMediaPlayerPlugin['addListener'];
@@ -273,7 +292,11 @@ export const installNativeMediaPlayerBridge = () => {
             },
             open: async (opts) => {
                 const playerPrefs = readPlayerSettings();
-                const result = await CapNativeMediaPlayer.open({
+                // The native rails sit above the page: hide them while the player screen is up.
+                document.documentElement.dataset.nativePlayerOpen = '1';
+                let result: Awaited<ReturnType<typeof CapNativeMediaPlayer.open>>;
+                try {
+                result = await CapNativeMediaPlayer.open({
                     url: opts.url,
                     title: opts.title,
                     logoUrl: opts.logoUrl || '',
@@ -290,6 +313,9 @@ export const installNativeMediaPlayerBridge = () => {
                     showClock: playerPrefs.showClock,
                     sessionJson: opts.session ? JSON.stringify(opts.session) : '',
                 });
+                } finally {
+                    delete document.documentElement.dataset.nativePlayerOpen;
+                }
                 return {
                     ended: !!result?.ended,
                     positionMs: Math.max(0, Math.floor(Number(result?.positionMs) || 0)),
@@ -301,6 +327,18 @@ export const installNativeMediaPlayerBridge = () => {
                     watchedHandled: !!result?.watchedHandled,
                     openPerson: parseOpenPerson(result?.openPerson),
                 };
+            },
+            queueNext: async (opts) => {
+                try {
+                    const result = await CapNativeMediaPlayer.queueNext({
+                        url: opts.url,
+                        headers: opts.headers,
+                        sessionJson: JSON.stringify(opts.session),
+                    });
+                    return !!result?.ok;
+                } catch {
+                    return false;
+                }
             },
             updateSrc: async (opts) => {
                 try {
@@ -427,6 +465,8 @@ const attachTransientListeners = async (opts: NativePlayerOpenOptions) => {
                 mediaIndex: data.mediaIndex != null ? Number(data.mediaIndex) : undefined,
                 positionMs: data.positionMs != null ? Math.max(0, Math.floor(Number(data.positionMs) || 0)) : undefined,
                 reason: data.reason != null ? String(data.reason) : undefined,
+                handled: data.handled === true ? true : undefined,
+                src: data.src != null ? String(data.src) : undefined,
             });
         });
     }
@@ -538,6 +578,13 @@ export const openNativePlayer = async (
     } finally {
         detach();
     }
+};
+
+/** Music, gapless: line up the next track in the player so it starts the moment this one ends. */
+export const queueNativePlayerNext = async (opts: { url: string; headers?: Record<string, string>; session: NativePlayerSessionPayload }): Promise<boolean> => {
+    const bridge = window.NativeMediaPlayer;
+    if (!bridge?.queueNext) return false;
+    return bridge.queueNext(opts);
 };
 
 export const updateNativePlayerSrc = async (opts: NativePlayerUpdateSrcOptions): Promise<boolean> => {

@@ -8,12 +8,16 @@ import { apiFetch } from '../shared/api';
 import { PlexHomeSwitchModal, type PlexHomeProfile } from '../shared/PlexHomeSwitchModal';
 import { lazyScreen } from '../media-player/lazyScreen';
 import { applyPerfFlags, PlayerPerfOverlay } from '../media-player/PlayerPerfOverlay';
+import { useNativeContextMenu } from '../media-player/useNativeContextMenu';
 import { installPlayerAppearance } from '../media-player/playerAppearance';
 import { installNavigationSounds } from '../media-player/navSounds';
 import { PlexClientAuthScreen, PlexClientBootSplash } from './AuthScreen';
 import { firstRunSetupPending, markFirstRunSetup, PlexClientFirstRunSetup } from './FirstRunSetup';
 import { hydratePlexClientAuthStorage } from './authPersistence';
+import { startUserDataExport } from './userDataExport';
 import { withBootTimeout } from './bootTimeout';
+import { nativeBootDone } from './nativeHome';
+import { nativeAuthPhoneSupported, nativeAuthSupported, useNativeAuth } from './useNativeAuth';
 import {
     bootstrapPlexClientConfig,
     clearPlexClientSession,
@@ -25,6 +29,16 @@ import {
 import { installMediaDownloadsBridge } from './mediaDownloads';
 import { installNativeMediaPlayerBridge } from './nativePlayer';
 import { useTvRemote } from './useTvRemote';
+
+// Test aid: localStorage smpHideWeb='1' stops the WebView drawing anything (layout, focus and keys still run; opacity not visibility, which would make the page unfocusable) so only the native screens show.
+try {
+    if (localStorage.getItem('smpHideWeb') === '1') {
+        const st = document.createElement('style');
+        st.textContent = 'html, body, #root { opacity: 0 !important; background: #000 !important; }';
+        document.head.appendChild(st);
+    }
+} catch { /* ignore */ }
+
 
 // Its notes are ~45KB; it decides to show after start-up, so it loads alongside, not before.
 // Diagnostics switches (Settings → Display) apply before Home first paints.
@@ -59,17 +73,24 @@ const PlexClientApp: React.FC = () => {
     const [homePickerError, setHomePickerError] = useState('');
 
     useTvRemote(ready && tvReady);
+    useNativeContextMenu(ready && tvReady);
 
     useEffect(() => {
         let cancelled = false;
         const boot = async () => {
             await withBootTimeout(hydratePlexClientAuthStorage(), 2000);
             bootstrapPlexClientConfig();
-            const tv = await withBootTimeout(detectAndApplyTvUi(), 3000);
+            // A cold first start on a slow stick can take well over 3s to answer. Giving up early
+            // drew the phone layout on TVs (tiny pages, no menu, no remote), so wait for the answer.
+            const tv = await withBootTimeout(detectAndApplyTvUi(), 20000);
             if (cancelled) return;
-            setTvReady(tv || isAndroidTvUi());
+            const tvNow = Boolean(tv || isAndroidTvUi());
+            // index.html reloads once as TV if Android's TV mark still lands after this.
+            (window as unknown as { __SMP_BOOTED_AS_PHONE__?: boolean }).__SMP_BOOTED_AS_PHONE__ = !tvNow;
+            setTvReady(tvNow);
             installNativeMediaPlayerBridge();
             installMediaDownloadsBridge();
+            startUserDataExport();
             setReady(true);
             const token = getSessionToken();
             if (!token) {
@@ -206,6 +227,41 @@ const PlexClientApp: React.FC = () => {
         return () => window.removeEventListener(PLAYER_LOGOUT_EVENT, onLogout);
     }, []);
 
+    // The native loading screen (Android) stays until the page shows something other than its own splash.
+    const showingSplash = !ready || checking || (authed && !homePickerDone && homePickerUsers.length <= 1);
+    useEffect(() => {
+        if (!showingSplash) nativeBootDone();
+    }, [showingSplash]);
+
+    const pickerShowing = ready && !checking && authed && !homePickerDone && homePickerUsers.length > 1;
+    useNativeAuth(
+        pickerShowing && (nativeAuthSupported() || nativeAuthPhoneSupported())
+            ? {
+                stage: 'profiles',
+                title: 'Who’s watching?',
+                subtitle: 'Choose a Plex Home profile to continue.',
+                error: homePickerError,
+                users: homePickerUsers.map((u) => ({
+                    id: u.id,
+                    name: u.title || u.id,
+                    thumb: u.thumb,
+                    prot: Boolean(u.protected),
+                })),
+            }
+            : null,
+        (key) => {
+            if (!pickerShowing) return;
+            if (key === 'back') {
+                setHomePickerDone(true);
+            } else if (key.startsWith('user:')) {
+                const [, id, pinValue] = key.split(':');
+                const user = homePickerUsers.find((u) => u.id === id);
+                if (user && !homePickerBusy) void handleHomePickerSelect(user, pinValue || undefined);
+            }
+        },
+        true,
+    );
+
     if (!ready || checking) {
         return <PlexClientBootSplash />;
     }
@@ -216,7 +272,7 @@ const PlexClientApp: React.FC = () => {
 
     if (!homePickerDone && homePickerUsers.length > 1) {
         return (
-            <div className="min-h-screen bg-[#07080c] text-zinc-100">
+            <div className="min-h-screen bg-[#07080c] text-zinc-100" style={nativeAuthPhoneSupported() ? { visibility: 'hidden' } : undefined}>
                 <PlexHomeSwitchModal
                     open
                     loginMode

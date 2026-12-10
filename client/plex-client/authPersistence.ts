@@ -7,17 +7,22 @@ import { STORAGE_AUTH_MODE, STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_HOME_AUTO_SIGNI
 
 const AUTH_KEYS = [STORAGE_TOKEN, STORAGE_PORTAL, STORAGE_WT_RELAY, STORAGE_AUTH_MODE, STORAGE_PLEX_SERVER, STORAGE_PLEX_SERVERS, STORAGE_PLEX_CLIENT_ID, STORAGE_PLEX_OWNER_TOKEN, STORAGE_PLEX_HOME_USER, STORAGE_PLEX_HOME_AUTO_SIGNIN] as const;
 
-const preferencesApi = async () => {
+type PreferencesPlugin = (typeof import('@capacitor/preferences'))['Preferences'];
+
+// The plugin object is wrapped on its way out: a promise resolved with a Capacitor plugin makes the runtime look
+// for `.then` on it, which Capacitor answers with an "is not implemented on android" error on every launch.
+const preferencesApi = async (): Promise<{ plugin: PreferencesPlugin } | null> => {
     const { Capacitor } = await import('@capacitor/core');
     if (!Capacitor.isNativePlatform()) return null;
     const { Preferences } = await import('@capacitor/preferences');
-    return Preferences;
+    return { plugin: Preferences };
 };
 
 export const mirrorAuthToNativeStorage = async (key: string, value: string) => {
     try {
-        const Preferences = await withBootTimeout(preferencesApi(), 1500);
-        if (!Preferences) return;
+        const api = await withBootTimeout(preferencesApi(), 1500);
+        if (!api) return;
+        const Preferences = api.plugin;
         const op = value ? Preferences.set({ key, value }) : Preferences.remove({ key });
         await withBootTimeout(op, 1500);
     } catch {
@@ -29,8 +34,9 @@ export const mirrorAuthToNativeStorage = async (key: string, value: string) => {
 export const hydratePlexClientAuthStorage = async () => {
     if (typeof window === 'undefined') return;
     try {
-        const Preferences = await preferencesApi();
-        if (!Preferences) return;
+        const api = await preferencesApi();
+        if (!api) return;
+        const Preferences = api.plugin;
         for (const key of AUTH_KEYS) {
             let local = '';
             try {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PLAYER_SCROLL_ID } from './paths';
+import { readPlayerSettings } from './playerSettings';
 import { pushRecentSearch } from './recentSearch.js';
 import type { PlayerHome, PlayerItem, PlayerItemPage, PlayerSection } from './types';
 
@@ -15,6 +16,8 @@ export const PLAYER_SEARCH_CLEAR_EVENT = 'smp-player-search-clear';
 export const PLAYER_RECENT_SEARCHES_KEY = 'portal-media-player-recent-searches-v1';
 export const PLAYER_LOCAL_PLAYBACK_KEY = 'portal-media-player-local-playback';
 export const PLAYER_LIBRARY_STATE_KEY = 'portal-media-player-library-state-v2';
+/** Per library: the tab it was last left on, and its sort. Kept across restarts (filters are not). */
+export const PLAYER_LIBRARY_PREFS_KEY = 'portal-media-player-library-prefs-v1';
 export const PLAYER_MINI_WIDTH_KEY = 'portal-media-player-mini-width';
 export const PLAYER_NAV_EXPANDED_KEY = 'portal-media-player-nav-expanded';
 export const PLAYER_AV_CHOICES_KEY = 'portal-media-player-av-choices';
@@ -51,6 +54,8 @@ export type LibraryBrowseState = {
     inProgress: boolean;
     hdr: boolean;
     duplicate: boolean;
+    /** Movie media filters: codecs, channels, bitrate range, Dolby Vision / HDR10+ / Atmos. */
+    media: Record<string, string>;
 };
 
 const DEFAULT_PLAYBACK: LocalPlaybackPrefs = { volume: 1, muted: false, speed: 1 };
@@ -78,6 +83,7 @@ const DEFAULT_LIBRARY: LibraryBrowseState = {
     inProgress: false,
     hdr: false,
     duplicate: false,
+    media: {},
 };
 
 const readJson = (key: string): unknown => {
@@ -343,6 +349,20 @@ export const writeMediaIndexChoice = (ratingKey: string | null | undefined, medi
     writeJson(window.localStorage, PLAYER_MEDIA_INDEX_KEY, all);
 };
 
+/** Episodes share one version choice per show; movies and the rest keep their own. */
+const versionChoiceOwner = (item: { ratingKey?: string | null; grandparentRatingKey?: string | null; type?: string | null }) => (
+    item.type === 'episode' && item.grandparentRatingKey ? item.grandparentRatingKey : item.ratingKey
+);
+
+/** Remembered version for this movie, or for this episode's show. */
+export const readVersionChoice = (item: { ratingKey?: string | null; grandparentRatingKey?: string | null; type?: string | null }): number | null => (
+    readMediaIndexChoice(versionChoiceOwner(item))
+);
+
+export const writeVersionChoice = (item: { ratingKey?: string | null; grandparentRatingKey?: string | null; type?: string | null }, mediaIndex: number) => {
+    writeMediaIndexChoice(versionChoiceOwner(item), mediaIndex);
+};
+
 export type PersistedTvFocus = {
     byPath: Record<string, { key: string; railScroll?: number }>;
     byRow: Record<string, { key: string; railScroll?: number }>;
@@ -439,11 +459,54 @@ export const writePlayerNavExpanded = (expanded: boolean) => {
     writeJson(window.localStorage, PLAYER_NAV_EXPANDED_KEY, expanded !== false);
 };
 
+type LibraryPrefs = { tab?: string; sort?: string };
+
+const readLibraryPrefs = (): Record<string, LibraryPrefs> => {
+    if (typeof window === 'undefined') return {};
+    try {
+        const parsed = JSON.parse(window.localStorage.getItem(PLAYER_LIBRARY_PREFS_KEY) || '{}');
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+        return {};
+    }
+};
+
+const patchLibraryPrefs = (sectionKey: string, patch: LibraryPrefs) => {
+    if (typeof window === 'undefined' || !sectionKey) return;
+    const all = readLibraryPrefs();
+    const next = { ...(all[sectionKey] || {}), ...patch };
+    if (all[sectionKey]?.tab === next.tab && all[sectionKey]?.sort === next.sort) return;
+    all[sectionKey] = next;
+    writeJson(window.localStorage, PLAYER_LIBRARY_PREFS_KEY, all);
+};
+
+const LIBRARY_TABS = ['home', 'browse', 'collections', 'studios'];
+
+/** The tab this library was last left on (Recommended, Browse, ...), or '' when never changed. */
+export const readLibraryTab = (sectionKey: string): string => {
+    // Settings > Libraries open on: a fixed tab wins over the one each library was left on.
+    const start = readPlayerSettings().libraryStartTab;
+    if (start === 'recommended') return 'home';
+    if (start === 'browse') return 'browse';
+    const tab = String(readLibraryPrefs()[String(sectionKey || '')]?.tab || '');
+    return LIBRARY_TABS.includes(tab) ? tab : '';
+};
+
+export const rememberLibraryTab = (sectionKey: string, tab: string) => {
+    if (LIBRARY_TABS.includes(tab)) patchLibraryPrefs(String(sectionKey || ''), { tab });
+};
+
+const fixedLibrarySort = (): string => {
+    const sort = readPlayerSettings().libraryDefaultSort;
+    return sort && sort !== 'remember' ? sort : '';
+};
+
 export const readLibraryBrowseState = (sectionKey: string): LibraryBrowseState => {
     const all = (readJson(PLAYER_LIBRARY_STATE_KEY) || {}) as Record<string, Partial<LibraryBrowseState>>;
     const saved = all[String(sectionKey || '')] || {};
     return {
-        sort: String(saved.sort || DEFAULT_LIBRARY.sort),
+        // Within a visit the sort stays as set; a fresh visit opens with the default sort from Settings, if one is chosen.
+        sort: String(saved.sort || fixedLibrarySort() || readLibraryPrefs()[String(sectionKey || '')]?.sort || DEFAULT_LIBRARY.sort),
         genre: String(saved.genre || ''),
         decade: String(saved.decade || ''),
         year: String(saved.year || ''),
@@ -464,6 +527,10 @@ export const readLibraryBrowseState = (sectionKey: string): LibraryBrowseState =
         inProgress: saved.inProgress === true,
         hdr: saved.hdr === true,
         duplicate: saved.duplicate === true,
+        media: Object.fromEntries(
+            Object.entries(saved.media && typeof saved.media === 'object' ? saved.media : {})
+                .filter(([, value]) => typeof value === 'string' && value),
+        ) as Record<string, string>,
     };
 };
 
@@ -472,6 +539,7 @@ export const writeLibraryBrowseState = (sectionKey: string, state: LibraryBrowse
     const all = (readJson(PLAYER_LIBRARY_STATE_KEY) || {}) as Record<string, LibraryBrowseState>;
     all[sectionKey] = state;
     writeJson(window.sessionStorage, PLAYER_LIBRARY_STATE_KEY, all);
+    patchLibraryPrefs(sectionKey, { sort: state.sort });
 };
 
 const playerScrollerIsContainer = () => {
@@ -968,10 +1036,16 @@ const withoutFinishedContinue = (data: PlayerHome | null): PlayerHome | null => 
 };
 
 /** Live Continue Watching wins over any row the cache merges carried in. */
-const withLiveContinue = (next: PlayerHome, live: PlayerHome): PlayerHome => {
+const withLiveContinue = (next: PlayerHome, live: PlayerHome, settled = false): PlayerHome => {
     const liveCwHub = (live.hubs || []).find((hub) => isContinueHomeHub(hub));
     const liveCw = homeContinueItems(live);
-    if (!liveCw.length) return next;
+    if (!liveCw.length) {
+        // A complete answer with nothing in progress means the list really is empty now:
+        // do not let the saved copy keep titles that were finished or removed elsewhere.
+        return settled
+            ? { ...next, continueWatching: [], hubs: (next.hubs || []).filter((hub) => !isContinueHomeHub(hub)) }
+            : next;
+    }
     return {
         ...next,
         continueWatching: Array.isArray(live.continueWatching) && live.continueWatching.length
@@ -983,13 +1057,36 @@ const withLiveContinue = (next: PlayerHome, live: PlayerHome): PlayerHome => {
     };
 };
 
+/**
+ * The saved Home with Continue Watching taken from a fresh answer, and nothing else changed.
+ * TV keeps the saved rows on screen (the quick answer drops pinned rows), but Continue Watching
+ * must always be the server's current list. Returns null when the fresh answer has none.
+ */
+export const withFreshContinueWatching = (
+    saved: PlayerHome | null | undefined,
+    fresh: PlayerHome | null | undefined,
+): PlayerHome | null => {
+    if (!saved || !fresh) return null;
+    const settled = !fresh.partial && playerHomeHasRows(fresh);
+    if (!settled && !homeContinueItems(fresh).length) return null;
+    return withoutFinishedContinue(withLiveContinue(saved, fresh, settled));
+};
+
+/** Continue Watching from a complete answer replaces whatever the saved/merged Home carried, even when it is now empty. */
+export const withSettledContinueWatching = (next: PlayerHome, answer: PlayerHome | null | undefined): PlayerHome => (
+    answer && !answer.partial && playerHomeHasContentHubs(answer)
+        ? (withoutFinishedContinue(withLiveContinue(next, answer, true)) || next)
+        : next
+);
+
 export const coalescePlayerHomeWithCache = (
     live: PlayerHome | null | undefined,
     cached: PlayerHome | null | undefined,
 ): PlayerHome | null => {
     const next = coalescePlayerHomeRows(live, cached);
-    if (next && live && next !== live && playerHomeHasRows(live)) {
-        return withoutFinishedContinue(withLiveContinue(next, live));
+    if (next && live && playerHomeHasRows(live)) {
+        const settled = !live.partial && playerHomeHasContentHubs(live);
+        if (next !== live || settled) return withoutFinishedContinue(withLiveContinue(next, live, settled));
     }
     return withoutFinishedContinue(next);
 };
@@ -1152,6 +1249,32 @@ const sanitizeLibraries = (rows: unknown): PlayerSection[] => (
             };
         })
 );
+
+/** Name of the server that owns an item; with one server (items often carry no id) it is that server. */
+export const playerServerNameFor = (serverId?: string | null): string => {
+    try {
+        const rows = readPlayerLibrariesCache().filter((section) => section.serverName);
+        const id = String(serverId || '').trim();
+        if (id) {
+            const row = rows.find((section) => String(section.serverId || '') === id);
+            if (row) return String(row.serverName || '').trim();
+        }
+        const names = new Set(rows.map((section) => String(section.serverName || '').trim()).filter(Boolean));
+        return names.size === 1 ? [...names][0] : '';
+    } catch {
+        return '';
+    }
+};
+
+/** True when the libraries come from more than one server. */
+export const playerHasSeveralServers = (): boolean => {
+    try {
+        const ids = new Set(readPlayerLibrariesCache().map((section) => String(section.serverId || '').trim()).filter(Boolean));
+        return ids.size > 1;
+    } catch {
+        return false;
+    }
+};
 
 export const readPlayerLibrariesCache = (): PlayerSection[] => {
     if (!playerLibrariesCache) {
@@ -1324,13 +1447,60 @@ type LibraryHomePayload = {
 
 const libraryHomeCache = new Map<string, { at: number; data: LibraryHomePayload }>();
 const LIBRARY_HOME_CLIENT_TTL_MS = 90_000;
+/** Saved copy that survives closing the app: a big library takes Plex 10+ s to build its rows. */
+const LIBRARY_HOME_STORE_KEY = 'portal-media-player-library-home-v1';
+const LIBRARY_HOME_STORE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const LIBRARY_HOME_STORE_MAX_CHARS = 1_800_000;
+let libraryHomeStoreLoaded = false;
+let libraryHomeStoreTimer = 0;
+
+const loadLibraryHomeStore = () => {
+    if (libraryHomeStoreLoaded || typeof window === 'undefined') return;
+    libraryHomeStoreLoaded = true;
+    try {
+        const parsed = JSON.parse(window.localStorage.getItem(LIBRARY_HOME_STORE_KEY) || '{}');
+        Object.entries(parsed || {}).forEach(([key, row]) => {
+            const at = Number((row as { at?: number })?.at || 0);
+            const data = (row as { data?: LibraryHomePayload })?.data;
+            if (!at || !data?.hubs?.length || Date.now() - at > LIBRARY_HOME_STORE_MAX_AGE_MS) return;
+            if (!libraryHomeCache.has(key)) libraryHomeCache.set(key, { at, data });
+        });
+    } catch {
+        /* no saved copy */
+    }
+};
+
+const saveLibraryHomeStoreSoon = () => {
+    if (typeof window === 'undefined') return;
+    window.clearTimeout(libraryHomeStoreTimer);
+    libraryHomeStoreTimer = window.setTimeout(() => {
+        try {
+            // Only full answers: a three-row fallback is not worth bringing back next launch.
+            const rows = [...libraryHomeCache.entries()]
+                .filter(([, row]) => (row.data.hubs?.length || 0) > 3)
+                .sort((a, b) => b[1].at - a[1].at)
+                .slice(0, 10);
+            while (rows.length) {
+                const text = JSON.stringify(Object.fromEntries(rows));
+                if (text.length <= LIBRARY_HOME_STORE_MAX_CHARS) {
+                    window.localStorage.setItem(LIBRARY_HOME_STORE_KEY, text);
+                    return;
+                }
+                rows.pop();
+            }
+        } catch {
+            /* storage full or blocked */
+        }
+    }, 2000);
+};
 
 export const readLibraryHomeCache = (sectionKey: string): LibraryHomePayload | null => {
     const key = String(sectionKey || '');
     if (!key) return null;
+    loadLibraryHomeStore();
     const row = libraryHomeCache.get(key);
     if (!row) return null;
-    if (Date.now() - row.at > LIBRARY_HOME_CLIENT_TTL_MS * 5) {
+    if (Date.now() - row.at > LIBRARY_HOME_STORE_MAX_AGE_MS) {
         libraryHomeCache.delete(key);
         return null;
     }
@@ -1340,7 +1510,9 @@ export const readLibraryHomeCache = (sectionKey: string): LibraryHomePayload | n
 export const writeLibraryHomeCache = (sectionKey: string, data: LibraryHomePayload) => {
     const key = String(sectionKey || '');
     if (!key) return;
+    loadLibraryHomeStore();
     libraryHomeCache.set(key, { at: Date.now(), data });
+    saveLibraryHomeStoreSoon();
     if (libraryHomeCache.size <= 24) return;
     const oldest = libraryHomeCache.keys().next().value;
     if (oldest && oldest !== key) libraryHomeCache.delete(oldest);

@@ -1,0 +1,199 @@
+package com.servermanagerportal.mediaplayer.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The Live TV read routes of plexDirect.ts: `/livetv/sources`, `/livetv/guide` and `/livetv/onnow`. Tuning and
+ * stopping a channel belong to playback and are not here. The TMDB / Discover backdrop lookup is not either.
+ */
+class LiveTvService(
+    private val client: PlexClient,
+    private val state: PlexState,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    companion object {
+        private class Hit(val prefix: String, val query: Int)
+        private val guideHits = ConcurrentHashMap<String, Hit>()
+        fun clearCaches() = guideHits.clear()
+    }
+
+    private val activity = ActivityPages(client, state)
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+    private fun pms(path: String, server: PlexServer, timeoutMs: Int): JSONObject? =
+        try { client.pms(path, server, timeoutMs) } catch (_: Exception) { null }
+    private fun img(server: PlexServer, path: Any?, w: Int, h: Int): Any? = PlexImages.imageUrl(server, Js.str(path), w, h)
+
+    // ---- sources ----
+
+    fun loadLiveTvForServer(server: PlexServer): List<JSONObject> {
+        val dvrs = LiveTv.mapLiveTvDvrs(pms("/livetv/dvrs", server, 12000), server)
+        if (dvrs.isEmpty()) return emptyList()
+        val providerPrefixes = LiveTv.epgPrefixesFromProviders(pms("/media/providers", server, 12000))
+        val sources = ArrayList<JSONObject>()
+        for (dvr in dvrs) {
+            val dvrId = dvr.getString("id")
+            val detail = pms("/livetv/dvrs/${enc(dvrId)}", server, 12000)
+            val detailed = LiveTv.mapLiveTvDvrs(detail, server).firstOrNull() ?: dvr
+            val prefixes = LiveTv.epgPrefixCandidates(JSONObject(detailed.toString()).put("id", dvrId), providerPrefixes)
+            val mappings = Js.list(detailed.opt("channelMappings"))
+            val extras = LiveTv.Extras(dvrId = dvrId, serverId = server.id, channelMappings = mappings)
+            var epg = prefixes.firstOrNull() ?: ""
+            var channels: List<JSONObject> = emptyList()
+            for (prefix in prefixes) {
+                channels = LiveTv.mapLiveTvChannels(pms("$prefix/lineups/dvr/channels", server, 12000), extras)
+                if (channels.any { Js.truthy(it.opt("title")) && Js.str(it.opt("title")) != Js.str(it.opt("number")) }) { epg = prefix; break }
+            }
+            if (channels.isEmpty()) channels = LiveTv.mapLiveTvChannels(pms("/livetv/epg/channels", server, 12000), extras)
+            if (channels.isEmpty()) channels = LiveTv.mapLiveTvChannels(JSONObject(), extras)
+            channels = channels.sortedWith { a, b -> LiveTv.numericComparator.compare(Js.str(a.opt("number")), Js.str(b.opt("number"))) }
+            val source = JSONObject(detailed.toString())
+            source.put("epgPrefix", epg)
+            source.put("epgPrefixes", JSONArray((listOf(epg) + prefixes.filter { it != epg }).filter { it.isNotEmpty() }))
+            source.put("channels", JSONArray(channels.map { ch ->
+                val out = JSONObject(ch.toString())
+                out.put("thumb", img(server, ch.opt("thumb"), 120, 120) ?: ch.opt("thumb") ?: JSONObject.NULL)
+                out
+            }))
+            sources.add(source)
+        }
+        return sources
+    }
+
+    fun sources(): JSONObject {
+        val all = state.enabledServers().flatMap { server -> try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() } }
+        return JSONObject().put("sources", JSONArray(all))
+            .put("available", all.any { Js.list(it.opt("channels")).isNotEmpty() })
+    }
+
+    // ---- guide ----
+
+    /** `loadLiveGuide`: the guide for one DVR and window, trying the known grid query forms. */
+    fun loadLiveGuide(server: PlexServer, source: JSONObject, startsAt: Long, endsAt: Long): List<JSONObject> {
+        val extras = LiveTv.Extras(dvrId = Js.str(source.opt("id")), serverId = server.id)
+        val channels = Js.list(source.opt("channels"))
+        val empty = LiveTv.mapLiveTvGuide(null, channels, extras)
+        val listed = (source.opt("epgPrefixes") as? JSONArray)?.let { a -> (0 until a.length()).map { Js.str(a.get(it)) } } ?: emptyList()
+        val prefixes = if (listed.isNotEmpty()) listed else Js.str(source.opt("epgPrefix")).let { if (it.isNotEmpty()) listOf(it) else emptyList() }
+        if (prefixes.isEmpty()) return empty
+        val hitKey = "${server.id}|${Js.str(source.opt("id"))}"
+        val queries = LiveTv.liveTvGridQueries(startsAt, endsAt)
+        val attempts = ArrayList<Pair<String, Int>>()
+        guideHits[hitKey]?.let { if (it.prefix in prefixes) attempts.add(it.prefix to it.query) }
+        for (prefix in prefixes) queries.indices.forEach { q -> if (attempts.none { it.first == prefix && it.second == q }) attempts.add(prefix to q) }
+        for ((prefix, q) in attempts) {
+            val grid = pms("$prefix/grid?${queries[q].replace(">", "%3E").replace("<", "%3C")}", server, 15000) ?: continue
+            val mapped = LiveTv.mapLiveTvGuide(grid, channels, extras)
+            if (LiveTv.guideHasAirings(mapped, startsAt, endsAt)) {
+                guideHits[hitKey] = Hit(prefix, q)
+                return LiveTv.clipGuideWindow(mapped, startsAt, endsAt)
+            }
+        }
+        return empty
+    }
+
+    /** `GET /livetv/guide?hours=&startsAt=&endsAt=&server=`. */
+    fun guide(query: Map<String, String>): JSONObject {
+        val hours = Js.number(Js.first(query["hours"]) ?: 4).let { if (it.isNaN()) 4.0 else it }
+        val window = LiveTv.liveTvGuideWindow(now(), hours)
+        val startsAt = Js.number(Js.first(query["startsAt"]) ?: window.first).toLong()
+        val endsAt = Js.number(Js.first(query["endsAt"]) ?: window.second).toLong()
+        val guides = ArrayList<JSONObject>()
+        for (server in state.enabledServers()) {
+            val wanted = query["server"] ?: ""
+            if (wanted.isNotEmpty() && wanted != server.id) continue
+            val sources = try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() }
+            for (source in sources) {
+                val rows = loadLiveGuide(server, source, startsAt, endsAt)
+                guides.add(JSONObject()
+                    .put("source", JSONObject().put("id", source.opt("id")).put("serverId", server.id).put("serverName", source.opt("serverName")).put("tuners", source.opt("tuners")))
+                    .put("startsAt", startsAt).put("endsAt", endsAt)
+                    .put("rows", JSONArray(rows.map { row ->
+                        val channel = JSONObject(row.getJSONObject("channel").toString())
+                        channel.put("thumb", img(server, channel.opt("thumb"), 120, 120) ?: channel.opt("thumb") ?: JSONObject.NULL)
+                        JSONObject().put("channel", channel).put("airings", JSONArray(Js.list(row.opt("airings")).map { airing ->
+                            val a = JSONObject(airing.toString())
+                            a.put("thumb", img(server, a.opt("thumb"), 300, 450) ?: a.opt("thumb") ?: JSONObject.NULL)
+                            a.put("art", img(server, a.opt("art"), 1280, 720) ?: a.opt("art") ?: JSONObject.NULL)
+                            a
+                        }))
+                    })))
+            }
+        }
+        return JSONObject().put("startsAt", startsAt).put("endsAt", endsAt).put("guides", JSONArray(guides))
+    }
+
+    // ---- on now ----
+
+    private fun libraryArtForLiveTitle(title: String, year: Any?, preferShow: Boolean, server: PlexServer): String? {
+        if (title.trim().isEmpty()) return null
+        val yearKey = if (!Js.isNullish(year) && Js.str(year).trim().isNotEmpty()) Js.str(year) else null
+        for (type in if (preferShow) listOf("show", "movie") else listOf("movie", "show")) {
+            val hit = activity.matchLibraryByGuids(emptyList(), title.trim(), yearKey, type, server)
+            val art = Js.first(hit?.opt("backdropArt"), hit?.opt("art"))
+            if (art != null) return Js.str(art)
+        }
+        return null
+    }
+
+    private fun titleOf(item: JSONObject): Pair<String, String> {
+        val episode = Js.str(item.opt("episodeTitle")).trim()
+        val title = Js.str(if (episode.isNotEmpty()) Js.first(item.opt("showTitle"), item.opt("title")) ?: "" else item.opt("title")).trim()
+        return episode to title
+    }
+
+    /** `enrichLiveAiringsWithLibraryArt`: borrow the library's show or movie backdrop when the guide only has a poster. */
+    fun enrichWithLibraryArt(items: List<JSONObject>, server: PlexServer): List<JSONObject> {
+        if (items.isEmpty()) return items
+        val lookups = LinkedHashMap<String, Triple<String, Any?, Boolean>>()
+        for (item in items) {
+            if (!LiveTv.liveAiringNeedsLibraryArt(item)) continue
+            val (episode, title) = titleOf(item)
+            if (title.isEmpty()) continue
+            val key = title.lowercase()
+            if (key in lookups) continue
+            lookups[key] = Triple(title, item.opt("year"), episode.isNotEmpty())
+        }
+        if (lookups.isEmpty()) return items
+        val art = HashMap<String, String?>()
+        ActivityPages.mapPool(lookups.entries.toList(), 3) { (key, meta) -> key to libraryArtForLiveTitle(meta.first, meta.second, meta.third, server) }
+            .forEach { (k, v) -> art[k] = v }
+        return items.map { item ->
+            if (!LiveTv.liveAiringNeedsLibraryArt(item)) return@map item
+            val (_, title) = titleOf(item)
+            if (title.isEmpty()) return@map item
+            val found = art[title.lowercase()] ?: return@map item
+            JSONObject(item.toString()).put("art", img(server, found, 1280, 720) ?: found)
+        }
+    }
+
+    /** `GET /livetv/onnow`: what is airing on every channel right now. */
+    fun onNow(query: Map<String, String>): JSONObject {
+        val nowSec = Math.floor(now() / 1000.0).toLong()
+        val window = LiveTv.liveTvGuideWindow(now(), 2.0)
+        val items = ArrayList<JSONObject>()
+        for (server in state.enabledServers()) {
+            val wanted = query["server"] ?: ""
+            if (wanted.isNotEmpty() && wanted != server.id) continue
+            val sources = try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() }
+            for (source in sources) {
+                var mapped: List<JSONObject> = emptyList()
+                val epg = Js.str(source.opt("epgPrefix"))
+                if (epg.isNotEmpty()) {
+                    val watch = pms("$epg/watchnow/all", server, 12000)
+                    mapped = LiveTv.mapLiveTvGuide(watch, Js.list(source.opt("channels")), LiveTv.Extras(dvrId = Js.str(source.opt("id")), serverId = server.id))
+                }
+                if (mapped.none { Js.list(it.opt("airings")).isNotEmpty() }) mapped = loadLiveGuide(server, source, window.first, window.second)
+                val airings = LiveTv.onNowFromGuide(mapped, nowSec).map { airing ->
+                    JSONObject(airing.toString())
+                        .put("thumb", img(server, airing.opt("thumb"), 300, 450) ?: airing.opt("thumb") ?: JSONObject.NULL)
+                        .put("art", img(server, airing.opt("art"), 1280, 720) ?: airing.opt("art") ?: JSONObject.NULL)
+                }
+                items.addAll(enrichWithLibraryArt(airings, server))
+            }
+        }
+        return JSONObject().put("items", JSONArray(items))
+    }
+}

@@ -21,10 +21,19 @@ import {
 import { PlayerBackdropImage } from './PlayerBackdropImage';
 import { PlayerPosterCard } from './PlayerPosterCard';
 import { PlayerRail } from './PlayerRail';
+import { NativeDetailRail, type DetailRailItem } from './NativeDetailRail';
+import { nativeAbsoluteUrl, nativeCardImage } from './nativeHomePayload';
+import { readPerfFlags } from './PlayerPerfOverlay';
+import { isNativeHomeSupported, nativePageHide, nativePageSet, nativeHomeReleaseFocus, onNativeHomeEvent } from '../plex-client/nativeHome';
+import { loadKotlinPersonPage, nativeScreenOn } from '../plex-client/nativePlexClient';
+import { isPhoneUi } from '../plex-client/config';
+import { isNativePhoneHomeSupported, phoneHomeTop } from '../plex-client/nativePhoneHome';
+import { usePlayerSettings } from './usePlayerSettings';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import { formatPersonDate, personAgeYears, splitBiography } from '../discovery/personCredits';
 import { safeImageSrc } from '../shared/safeUrl';
 import type { PlayerItem, PlayerPersonCreditRow, PlayerPersonProfile, PlayerPlayOptions } from './types';
+import { TvButton } from '../shared/TvButton';
 
 type Props = {
     actorId: string;
@@ -74,6 +83,9 @@ const daysUntilNextBirthday = (birthday: string) => {
 };
 
 type Glance = { icon: React.ReactNode; label: string; value: string; sub?: string };
+
+/** The box that opened a title off the person page (the page is rebuilt when Back returns to it). */
+let lastOpened: { title: string; key: string } | null = null;
 
 export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBack, onOpenItem, onPlay }) => {
     const { t, locale } = useDiscoverI18n();
@@ -142,7 +154,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             .then((data) => {
                 if (cancelled) return;
                 setTitle(data.person.name || t('navigation.person'));
-                setPhoto(data.person.thumb || null);
+                setPhoto(data.person.thumb || thumb || null);
                 setItems(data.items || []);
                 setProfile(data.profile);
                 setFilmography(data.filmography || []);
@@ -281,6 +293,85 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
         ? (bioExpanded && bioHasMore ? `${bioPreview}${bioRest ? `\n\n${bioRest}` : ''}` : bioPreview)
         : t('person.noBiography', { name: title });
 
+    // Native page (TV, smpNativeScreens=person): Kotlin derives the page, the shared native page container draws it.
+    const nativeTv = isTvShell && isNativeHomeSupported() && nativeScreenOn('person');
+    // Phone (beta setting "Native phone screens"): the same page in the container, scrolled by finger.
+    const [phoneSettings] = usePlayerSettings();
+    const phonePage = !isTvShell && isPhoneUi() && phoneSettings.nativePhoneUi && isNativePhoneHomeSupported();
+    const nativePage = nativeTv || phonePage;
+    const [nativeShown, setNativeShown] = useState(false);
+    // A title opened off this page by the native navigator (Kotlin takes the card press): redraw the page and refocus that card when it closes.
+    const [navTick, setNavTick] = useState(0);
+    useEffect(() => {
+        if (!nativePage || loading || error) { setNativeShown(false); return undefined; }
+        let cancelled = false;
+        // The words come from the Kotlin string source (`PersonStrings`), not from this page.
+        const rootStyle = getComputedStyle(document.documentElement);
+        const extras = {
+            photo: photoUrl ? nativeAbsoluteUrl(photoUrl) : '',
+            initials: String(title || '').trim().split(/\s+/).filter(Boolean).map((part, index, parts) => (index === 0 || index === parts.length - 1 ? part.charAt(0).toUpperCase() : '')).join(''),
+            backdrop: backdropUrl && !backdropFailed ? nativeAbsoluteUrl(backdropUrl) : '',
+            accent: rootStyle.getPropertyValue(phonePage ? '--color-plex' : '--tv-accent').trim() || '247 198 0',
+            ...(phonePage ? { phone: true, vw: window.innerWidth / 2, backLabel: t('mediaPlayerPage.back') } : {}),
+            railTitle: t('mediaPlayerPage.onThisServer'),
+            railCount: items.length ? t('person.creditCount', { count: items.length }) : '',
+            // coming back from a title opened off this page: the same box focused and scrolled into view
+            focusKey: lastOpened && lastOpened.title === title ? lastOpened.key : '',
+            rail: items.map((row) => ({ key: row.ratingKey, title: row.title || '', sub: row.year ? String(row.year) : '', img: nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 })) })),
+        };
+        void loadKotlinPersonPage({ name: title, profile, items, filmography, locale, bioExpanded, menuOpen: false, extras }).then((json) => {
+            if (cancelled || !json) return;
+            nativePageSet(json, phonePage ? { touch: true, top: phoneHomeTop() } : undefined);
+            setNativeShown(true);
+            if (lastOpened && lastOpened.title === title) lastOpened = null;
+        });
+        return () => { cancelled = true; };
+    }, [nativePage, loading, error, title, profile, items, filmography, locale, bioExpanded, t, photoUrl, backdropUrl, backdropFailed, phonePage, navTick]);
+    useEffect(() => {
+        if (!nativePage) return undefined;
+        const offPage = onNativeHomeEvent('navPage', (data) => {
+            if (data.key === '1') document.documentElement.dataset.nativeNavPage = '1';
+            else delete document.documentElement.dataset.nativeNavPage;
+        });
+        const offBack = onNativeHomeEvent('navBack', (data) => {
+            const card = String(data.key || '').replace(/^page~/, '');
+            if (card) lastOpened = { title, key: card };
+            setNavTick((n) => n + 1);
+        });
+        return () => { offPage(); offBack(); };
+    }, [nativePage, title]);
+    useEffect(() => () => { void nativePageHide(); }, []);
+    useEffect(() => {
+        if (!nativePage) return undefined;
+        const mineKey = (data: { key?: string }) => { const k = String(data.key || ''); return k.startsWith('page~') ? k.slice(5) : ''; };
+        const offOpen = onNativeHomeEvent('railOpen', (data) => {
+            const key = mineKey(data);
+            if (key === 'person-back') { onBack(); return; }
+            if (key === 'person-bio-more') { setBioExpanded((open) => !open); return; }
+            if (key.startsWith('rail~') || key.startsWith('credit~')) lastOpened = { title, key };
+            if (key.startsWith('rail~')) {
+                const ratingKey = key.slice(5);
+                const match = items.find((item) => item.ratingKey === ratingKey);
+                if (match) onOpenItem(match);
+                return;
+            }
+            if (key.startsWith('credit~')) {
+                const ratingKey = key.slice(7);
+                const row = filmography.find((r) => r.ratingKey === ratingKey);
+                const match = items.find((item) => item.ratingKey === ratingKey);
+                onOpenItem(match || { ratingKey, title: row?.title || '', type: row?.mediaType === 'tv' ? 'show' : 'movie' } as PlayerItem);
+            }
+        });
+        const offHandoff = onNativeHomeEvent('railHandoff', (data) => {
+            if (!mineKey(data) || String(data.rowId || '') !== 'left') return;
+            void nativeHomeReleaseFocus().then(() => window.setTimeout(() => {
+                const init = { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37, bubbles: true, cancelable: true };
+                (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', init));
+            }, 60));
+        });
+        return () => { offOpen(); offHandoff(); };
+    }, [nativePage, filmography, items, onOpenItem, onBack, title]);
+
     const knownForTitles = items.slice(0, 3).map((row) => row.title).filter(Boolean);
 
     const openCredit = (row: PlayerPersonCreditRow) => {
@@ -316,7 +407,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
     }
 
     return (
-        <div className="player-person-page relative flex w-full max-w-none flex-col" data-tv-person="1" data-tv-page-top="1">
+        <div className="player-person-page relative flex w-full max-w-none flex-col" data-tv-person="1" data-tv-page-top="1" style={nativeShown ? { visibility: 'hidden' } : undefined}>
             {/* Ambient cinematic art — full bleed, dissolves into the page. */}
             <div className="player-person-ambient pointer-events-none absolute inset-x-0 top-0 overflow-hidden" aria-hidden>
                 {backdropUrl && !backdropFailed ? (
@@ -355,8 +446,12 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
                             ) : loading ? (
                                 <div className="h-full w-full animate-pulse bg-white/10" />
                             ) : (
-                                <div className="flex h-full w-full items-center justify-center text-sm font-bold text-white/35">
-                                    {t('person.noPhoto')}
+                                <div
+                                    className="flex h-full w-full items-center justify-center font-black text-white/70"
+                                    style={{ background: 'rgb(38 42 50)', fontSize: '4.5rem' }}
+                                    aria-label={t('person.noPhoto')}
+                                >
+                                    {String(title || '').trim().split(/\s+/).filter(Boolean).map((part, index, parts) => (index === 0 || index === parts.length - 1 ? part.charAt(0).toUpperCase() : '')).join('')}
                                 </div>
                             )}
                         </div>
@@ -439,7 +534,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
                                     {bioShown}
                                 </p>
                                 {bioHasMore ? (
-                                    <button
+                                    <TvButton
                                         type="button"
                                         data-tv-item="1"
                                         data-tv-action="1"
@@ -449,7 +544,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
                                     >
                                         {bioExpanded ? t('common.showLess') : t('person.more')}
                                         <ChevronDown className={`h-4 w-4 transition-transform ${bioExpanded ? 'rotate-180' : ''}`} />
-                                    </button>
+                                    </TvButton>
                                 ) : null}
                             </div>
 
@@ -581,7 +676,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
                                             row.onServer ? 'is-on-server' : 'is-static'
                                         }`;
                                         return (
-                                            <button
+                                            <TvButton
                                                 key={`${row.id}-${index}`}
                                                 type="button"
                                                 onClick={() => { if (interactive) openCredit(row); }}
@@ -608,7 +703,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
                                                         {t('person.onServerBadge')}
                                                     </span>
                                                 ) : null}
-                                            </button>
+                                            </TvButton>
                                         );
                                     })}
                                 </div>

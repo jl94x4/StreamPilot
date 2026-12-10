@@ -1,0 +1,42 @@
+{
+ "note": "setBrowse layout the web page sent for the TV Watchlist (emulator, 1920x1080, innerWidth 960), menu closed / open",
+ "vw": 960,
+ "closed": {
+  "cols": 8,
+  "cardW": 106,
+  "colGap": 5.421875,
+  "rowGap": 5.625,
+  "posterH": 158.5,
+  "radius": 3,
+  "padL": 60.75,
+  "padT": 41.3984375,
+  "capTop": 4.9453125,
+  "capLeft": 2.25,
+  "titleSize": 7.65,
+  "titleLine": 9.5625,
+  "subSize": 6.3,
+  "subLine": 11.25,
+  "subTop": 1.125,
+  "bottomPad": 80,
+  "square": false
+ },
+ "open": {
+  "cols": 7,
+  "cardW": 106.5,
+  "colGap": 5.7265625,
+  "rowGap": 5.625,
+  "posterH": 160,
+  "radius": 3,
+  "padL": 166.5,
+  "padT": 41.3984375,
+  "capTop": 4.9453125,
+  "capLeft": 2.25,
+  "titleSize": 7.65,
+  "titleLine": 9.5625,
+  "subSize": 6.3,
+  "subLine": 11.25,
+  "subTop": 1.125,
+  "bottomPad": 80,
+  "square": false
+ }
+}

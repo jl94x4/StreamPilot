@@ -1,3 +1,6 @@
+import { isPhoneUi } from '../plex-client/config';
+import { isNativePhoneHomeSupported } from '../plex-client/nativePhoneHome';
+import { useNativePhoneBrowseGrid } from './useNativePhoneBrowseGrid';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
@@ -24,14 +27,19 @@ import {
     fetchMediaPlayerLibraryStudios,
     setMediaPlayerWatched,
 } from './api';
+import { useNativeFailPanel } from './useNativeFailPanel';
+import { loadKotlinLibraryPage,
+    setKotlinLibraryState, nativeScreenOn } from '../plex-client/nativePlexClient';
 import { discoveryLogoUrl } from '../discovery/discoveryLogoUtils';
 import { studioBrowsePlateBackground } from './studioBrowsePlate.js';
 import type { PlayerStudioBrowseCard } from './types';
 import { keepCurrentContinueItems, readLibraryBrowseState, readLibraryHomeCache, writeLibraryBrowseState, writeLibraryHomeCache } from './playerMemory';
-import { PLAYER_SCROLL_ID } from './paths';
+import { PLAYER_HOME_LIVE_EVENT, PLAYER_SCROLL_ID } from './paths';
 import { PlayerLibraryFilterSheet, type LibraryFilterGroup, type LibraryFilterToggle } from './PlayerLibraryFilterSheet';
 import { PlayerPosterCard } from './PlayerPosterCard';
+import { PlayerItemMenu, type PlayerItemMenuHandle } from './PlayerItemMenu';
 import { PlayerStudioTiles, PlayerStudioTilesSkeleton } from './PlayerStudioTiles';
+import { studioTileKey } from './nativeStudiosPayload';
 import { PlayerRail } from './PlayerRail';
 import { viewMoreShelfFromHub } from './PlayerViewMoreCard';
 import { PlayerTvHubStage, type PlayerTvHubStageRow } from './PlayerTvHubStage';
@@ -43,6 +51,8 @@ import {
     BROWSE_FOCUS_ABS_EVENT,
     clearPrefetchedPlayerImages,
     heroRowCardItem,
+    newSeasonInfo,
+    premiereLineText,
     hideWatchedPlayerItems,
     isMusicPlayerItem,
     asRecentlyAddedPlayerItem,
@@ -57,7 +67,11 @@ import {
     watchTargetTouches,
     withShowPoster,
 } from './playerUtils';
-import type { PlayerItem, PlayerLibraryHub, PlayerPlayOptions } from './types';
+import type { PlayerItem, PlayerLibraryHome, PlayerLibraryHub, PlayerPlayOptions } from './types';
+import { TvButton } from '../shared/TvButton';
+import { openLibraryOptions } from './LibraryOptionsSheet';
+import { NATIVE_BROWSE_FOCUS_EVENT, setNativeBrowseJumpKey, useNativeBrowseGrid } from './useNativeBrowseGrid';
+import { NativeLibHeaderBridge } from './NativeLibHeaderBridge';
 
 type LibraryTab = 'home' | 'browse' | 'collections' | 'studios';
 
@@ -95,6 +109,8 @@ const browseLetterOf = (title?: string | null) => {
 const estimateBrowseColumns = (size: Parameters<typeof posterGridScaleRem>[0]) => {
     if (size === 'list' || typeof document === 'undefined') return 1;
     const rem = posterGridScaleRem(size);
+    // Phones lay Browse out as a fixed column count (see browseGridStyle), so use the same number.
+    if (isPhoneUi()) return Math.max(2, Math.min(6, Math.round(24.75 / rem)));
     const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const gapRem = rem < 6.25 ? 0.375 : rem < 8.25 ? 0.5 : rem < 11.5 ? 0.625 : 0.75;
     const col = rem * rootPx;
@@ -180,6 +196,67 @@ const SORT_IDS = [
 
 type FilterOption = { key: string; title: string };
 
+const shortDate = (value: number | string | null | undefined) => {
+    if (value == null || value === '') return '';
+    const date = new Date(typeof value === 'number' ? value : String(value));
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+const fileSizeLabel = (bytes: number) => {
+    if (!(bytes > 0)) return '';
+    if (bytes >= 1e12) return `${(bytes / 1e12).toFixed(2)} TB`;
+    if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
+    return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+};
+
+const runtimeLabel = (ms: number) => {
+    const minutes = Math.round(ms / 60000);
+    if (!(minutes > 0)) return '';
+    const hours = Math.floor(minutes / 60);
+    return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+};
+
+/**
+ * Browse caption extra: the value the grid is sorted by, shown after the year ("2001 · 88.9 Mbps").
+ * Title and Year sorts add nothing — the caption already says it.
+ */
+const sortCaptionNote = (
+    sort: string,
+    item: PlayerItem,
+    t: (key: string, vars?: Record<string, string | number>) => string,
+): string => {
+    const media = item.mediaInfo?.[0];
+    switch (String(sort || '').replace(/:(asc|desc)$/, '')) {
+        case 'mediaBitrate': {
+            const kbps = Number(media?.bitrate || item.versions?.[0]?.bitrate || 0);
+            return kbps > 0 ? `${(kbps / 1000).toFixed(1)} Mbps` : '';
+        }
+        case 'mediaSize':
+            return fileSizeLabel((media?.parts || []).reduce((sum, part) => sum + (Number(part.size) || 0), 0));
+        case 'duration':
+            return runtimeLabel(Number(item.durationMs || media?.durationMs || 0));
+        case 'mediaHeight':
+            return String(item.versions?.[0]?.resolution || media?.videoResolution || '').toUpperCase().replace(/(\d)P$/, '$1p');
+        case 'audienceRating':
+            return item.audienceRating != null && item.audienceRating > 0 ? `★ ${item.audienceRating.toFixed(1)}` : '';
+        case 'rating': {
+            const critic = item.ratings?.rottenTomatoes;
+            return critic?.percent != null ? `${Math.round(critic.percent)}%` : '';
+        }
+        case 'addedAt':
+            return shortDate(item.addedAt);
+        case 'lastViewedAt':
+            return shortDate(item.lastViewedAt);
+        case 'originallyAvailableAt':
+            return shortDate(item.originallyAvailableAt);
+        case 'viewCount':
+            return item.viewCount ? t('mediaPlayerPage.playCountCaption', { count: item.viewCount }) : '';
+        default:
+            return '';
+    }
+};
+
 export const MediaPlayerLibrary: React.FC<Props> = ({
     sectionKey,
     tab,
@@ -233,6 +310,17 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
     activeRef.current = active;
     const [gridSize, setGridSize] = useDiscoverGridSize();
     const recommendedPosterDensity = homeRailPosterDensity(gridSize);
+    // Phones: Browse, Collections and Studios use the same poster width as the Home rows.
+    const phoneGrid = isPhoneUi();
+    const gridDensity = phoneGrid ? recommendedPosterDensity : gridSize;
+    // Phones: three posters across by default; the Size slider changes the count (bigger = fewer).
+    const browseGridStyle = phoneGrid
+        ? {
+            ...upgraderPosterGridStyle(gridDensity),
+            gridTemplateColumns: `repeat(${Math.max(2, Math.min(6, Math.round(24.75 / posterGridScaleRem(gridSize))))}, minmax(0, 1fr))`,
+            gap: '0.6rem',
+        }
+        : upgraderPosterGridStyle(gridSize);
     const [title, setTitle] = useState(t('mediaPlayerPage.libraries'));
     const [libraryType, setLibraryType] = useState(() => readLibraryHomeCache(sectionKey)?.type || '');
     const musicLibrary = libraryType === 'artist';
@@ -246,6 +334,10 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
     const [loadingMore, setLoadingMore] = useState(false);
     const [browseHasMore, setBrowseHasMore] = useState(false);
     const [browseAbsStart, setBrowseAbsStart] = useState(0);
+    // smpNativeScreens has 'library' and the native grid pages by itself (Kotlin windows): this page stops fetching more.
+    const [nativePager, setNativePager] = useState(false);
+    const nativePagerRef = useRef(false);
+    nativePagerRef.current = nativePager;
     const browseSentinelRef = useRef<HTMLDivElement>(null);
     const browseLoadingRef = useRef(false);
     const browseHasMoreRef = useRef(false);
@@ -288,6 +380,8 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
     const [inProgress, setInProgress] = useState(false);
     const [hdr, setHdr] = useState(false);
     const [duplicate, setDuplicate] = useState(false);
+    // Movie media filters (codecs, channels, bitrate range, Dolby Vision / HDR10+ / Atmos).
+    const [mediaFilters, setMediaFilters] = useState<Record<string, string>>({});
     const [letter, setLetter] = useState('');
     const [scrollLetter, setScrollLetter] = useState('');
     const [letters, setLetters] = useState<FilterOption[]>([]);
@@ -307,6 +401,9 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
     const [writers, setWriters] = useState<FilterOption[]>([]);
     const [producers, setProducers] = useState<FilterOption[]>([]);
     const [labels, setLabels] = useState<FilterOption[]>([]);
+    const [videoCodecs, setVideoCodecs] = useState<FilterOption[]>([]);
+    const [audioCodecs, setAudioCodecs] = useState<FilterOption[]>([]);
+    const [audioLayouts, setAudioLayouts] = useState<FilterOption[]>([]);
     const homeHubs = useMemo(() => {
         let keptContinue = false;
         return hubs.map((hub) => (
@@ -432,9 +529,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 return false;
             }
         };
-        try {
-            const data = await fetchMediaPlayerLibraryHome(sectionKey);
-            if (!alive()) return;
+        const applyHome = (data: PlayerLibraryHome) => {
             setTitle(data.title || t('mediaPlayerPage.libraries'));
             if (data.type) setLibraryType(data.type);
             const incoming = data.hubs || [];
@@ -442,6 +537,8 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             // still run list fallbacks for Recently Added / Released.
             const hasContentHub = incoming.some((hub) => hub.items?.length && !isContinueWatchingHub(hub));
             setHubs((prev) => {
+                // The server could not get Plex's section rows this time: keep the fuller list we have.
+                if ((data as { incomplete?: boolean }).incomplete && prev.length > incoming.length) return prev;
                 if (hasContentHub && incoming.length > 1) {
                     writeLibraryHomeCache(sectionKey, { ...data, hubs: incoming });
                     return incoming;
@@ -454,7 +551,30 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 return next.length ? next : prev;
             });
             setError(null);
+            return hasContentHub;
+        };
+        // Nothing saved yet: show Recently Added / Released straight away while Plex builds the many
+        // pinned rows (a big library can take 10+ seconds), instead of an empty page.
+        if (!cached?.hubs?.length) void paintLists();
+        try {
+            // First open (nothing saved): a quick answer paints the rows, then the full one fills in
+            // cover art, brand logos and labels. With a saved copy it is already on screen.
+            const data = await fetchMediaPlayerLibraryHome(sectionKey, { fast: !cached?.hubs?.length });
+            if (!alive()) return;
+            const hasContentHub = applyHome(data);
+            if (hasContentHub && data.fast) setLoading(false);
             if (!hasContentHub) await paintLists();
+            if ((data as { incomplete?: boolean }).incomplete) {
+                // Plex was slow on its section rows: ask again shortly for the full Recommended list.
+                window.setTimeout(() => {
+                    if (!alive()) return;
+                    void fetchMediaPlayerLibraryHome(sectionKey).then((again) => { if (alive()) applyHome(again); }).catch(() => undefined);
+                }, 6000);
+            }
+            if (data.fast && alive()) {
+                const full = await fetchMediaPlayerLibraryHome(sectionKey).catch(() => null);
+                if (full && alive()) applyHome(full);
+            }
         } catch (err: any) {
             const painted = await paintLists();
             if (!alive()) return;
@@ -466,6 +586,22 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         }
     }, [sectionKey, t]);
 
+    // Plex pushed an add / delete / stopped-playback change: reload the rows while you are on them
+    // (Home already does this). Debounced, and only on the visible Recommended tab.
+    useEffect(() => {
+        if (!active || tab !== 'home' || !hydrated) return undefined;
+        let timer = 0;
+        const onLive = () => {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => { void loadHome(); }, 1500);
+        };
+        window.addEventListener(PLAYER_HOME_LIVE_EVENT, onLive);
+        return () => {
+            window.clearTimeout(timer);
+            window.removeEventListener(PLAYER_HOME_LIVE_EVENT, onLive);
+        };
+    }, [active, tab, hydrated, loadHome]);
+
     const browsePageSize = () => {
         if (!browseColumnsRef.current) {
             browseColumnsRef.current = estimateBrowseColumns(gridSizeRef.current);
@@ -475,6 +611,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
 
     const loadBrowse = useCallback(async (start: number, append: boolean, prepend = false) => {
         if (append || prepend) {
+            if (nativePagerRef.current) return;
             if (browseLoadingRef.current) return;
             if (append && !browseHasMoreRef.current) return;
             if (prepend && browseAbsStartRef.current <= 0) return;
@@ -497,7 +634,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         }
         const gen = browseGenRef.current;
         const fullPage = browsePageSize();
-        const pageSize = !append && !prepend
+        const pageSize = !append && !prepend && !isPhoneUi()
             ? Math.min(fullPage, Math.max(8, (browseColumnsRef.current || 4) * 2))
             : fullPage;
         const jumpLetter = !append && !prepend && sort === 'titleSort' ? letter : '';
@@ -531,6 +668,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 hdr,
                 duplicate,
                 letter: jumpLetter,
+                media: mediaFilters,
             });
             if (gen !== browseGenRef.current) return;
             const batch = data.items || [];
@@ -582,6 +720,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                     if (focusAt < 0) focusAt = 0;
                     browseFocusAbsRef.current = focusAt;
                     browseRowRef.current = -1;
+                    if (isTvShell() && batch[focusAt]?.ratingKey) setNativeBrowseJumpKey(String(batch[focusAt].ratingKey));
                     window.setTimeout(() => {
                         const btn = document.querySelector<HTMLElement>(
                             `[data-browse-index="${focusAt}"] [data-tv-poster-btn="1"]`,
@@ -615,6 +754,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         inProgress,
         label,
         letter,
+        mediaFilters,
         network,
         producer,
         resolution,
@@ -771,7 +911,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             lastScrollTop = el.scrollTop;
             if (!movingDown) return;
             if (el.scrollHeight <= el.clientHeight + 8) return;
-            const cards = Array.from(grid.querySelectorAll<HTMLElement>('[data-tv-poster-btn="1"]'));
+            const cards = Array.from(grid.querySelectorAll<HTMLElement>('[data-browse-index]'));
             if (!cards.length) return;
             const cols = measureColumns(cards);
             const viewBottom = el.getBoundingClientRect().bottom + 4;
@@ -798,9 +938,18 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             const grid = card?.closest?.('[data-tv-browse-grid="1"]') as HTMLElement | null;
             if (!card || !grid) return;
             const abs = Number(card.closest('[data-browse-index]')?.getAttribute('data-browse-index'));
+            handleFocusedIndex(abs, grid);
+        };
+        // The native Browse grid reports its focused card by index (the page's own copy is not focused).
+        const onNativeFocus = (event: Event) => {
+            const abs = Number((event as CustomEvent<{ index?: number }>).detail?.index);
+            const reported = (event as CustomEvent<{ title?: string }>).detail?.title;
+            if (Number.isFinite(abs)) handleFocusedIndex(abs, document.querySelector<HTMLElement>('[data-tv-browse-grid="1"]'), reported);
+        };
+        function handleFocusedIndex(abs: number, grid: HTMLElement | null, reportedTitle?: string) {
             let cols = browseColumnsRef.current;
-            if (!cols) {
-                const cards = Array.from(grid.querySelectorAll<HTMLElement>('[data-tv-poster-btn="1"]'));
+            if (!cols && grid) {
+                const cards = Array.from(grid.querySelectorAll<HTMLElement>('[data-browse-index]'));
                 cols = measureColumns(cards, true);
             }
             cols = Math.max(1, cols || estimateBrowseColumns(gridSizeRef.current));
@@ -810,20 +959,22 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             browseRowRef.current = rowIndex;
             browseFocusAbsRef.current = absIndex;
             const loaded = itemsLengthRef.current;
-            const nextLetter = browseLetterOf(itemsRef.current[absIndex]?.title);
+            const nextLetter = browseLetterOf(reportedTitle || itemsRef.current[absIndex]?.title);
             if (nextLetter && nextLetter !== scrollLetterRef.current) {
                 scrollLetterRef.current = nextLetter;
                 setScrollLetter(nextLetter);
             }
             maybeLoad(rowIndex, Math.ceil(loaded / cols), loaded, movingDown);
-        };
+        }
         // focusin bubbles: the grid only needs its own listener when the scroller doesn't hold it.
         const found = document.querySelector<HTMLElement>('[data-tv-browse-grid="1"]');
         const grid = found && !scroller?.contains(found) ? found : null;
         scroller?.addEventListener('scroll', onScroll, { passive: true });
         scroller?.addEventListener('focusin', onFocus);
         grid?.addEventListener('focusin', onFocus);
+        window.addEventListener(NATIVE_BROWSE_FOCUS_EVENT, onNativeFocus);
         return () => {
+            window.removeEventListener(NATIVE_BROWSE_FOCUS_EVENT, onNativeFocus);
             if (scrollRaf) window.cancelAnimationFrame(scrollRaf);
             scroller?.removeEventListener('scroll', onScroll);
             scroller?.removeEventListener('focusin', onFocus);
@@ -897,6 +1048,9 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                     setProducers(data.producers || []);
                     setLabels(data.labels || []);
                     setLetters(data.letters || []);
+                    setVideoCodecs(data.videoCodecs || []);
+                    setAudioCodecs(data.audioCodecs || []);
+                    setAudioLayouts(data.audioLayouts || []);
                 })
                 .catch(() => {
                     if (cancelled) return;
@@ -918,6 +1072,9 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                     setProducers([]);
                     setLabels([]);
                     setLetters([]);
+                    setVideoCodecs([]);
+                    setAudioCodecs([]);
+                    setAudioLayouts([]);
                 });
         }, 40);
         return () => {
@@ -971,6 +1128,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         setInProgress(saved.inProgress);
         setHdr(saved.hdr);
         setDuplicate(saved.duplicate);
+        setMediaFilters(saved.media || {});
         setLetter('');
         setLetters([]);
         filtersKey.current = '';
@@ -1012,8 +1170,10 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             inProgress,
             hdr,
             duplicate,
+            media: mediaFilters,
         });
     }, [
+        mediaFilters,
         actor,
         audioLanguage,
         collection,
@@ -1138,6 +1298,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
 
     const sortLabels: Record<string, string> = {
         'addedAt:desc': t('mediaPlayerPage.sortAdded'),
+        'episode.addedAt:desc': t('mediaPlayerPage.sortEpisodeAdded'),
         titleSort: t('mediaPlayerPage.sortTitle'),
         'titleSort:desc': t('mediaPlayerPage.sortTitleDesc'),
         'year:desc': t('mediaPlayerPage.sortYear'),
@@ -1148,8 +1309,33 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         'viewCount:desc': t('mediaPlayerPage.sortPlayCount'),
         'duration:desc': t('mediaPlayerPage.sortDuration'),
         'mediaHeight:desc': t('mediaPlayerPage.sortResolution'),
+        'mediaBitrate:desc': t('mediaPlayerPage.sortBitrate'),
+        'mediaSize:desc': t('mediaPlayerPage.sortFileSize'),
+    };
+    const movieLibrary = libraryType === 'movie';
+    // Bitrate / file size are per file, so only movie libraries sort by them. Title (Z–A) is
+    // Title pressed twice now, so it is not a row of its own.
+    const sortIds: string[] = [...SORT_IDS.slice(0, 3), ...(libraryType === 'show' ? ['episode.addedAt:desc'] : []), ...SORT_IDS.slice(3), ...(movieLibrary ? ['mediaBitrate:desc', 'mediaSize:desc'] : [])]
+        .filter((id) => id !== 'titleSort:desc');
+    const sortOptions = sortIds.map((id) => ({ value: id, label: sortLabels[id] || id }));
+    // Phone keeps its dropdown, with Title (Z–A) as its own entry.
+    const phoneSortOptions = [...SORT_IDS.slice(0, 3), ...(libraryType === 'show' ? ['episode.addedAt:desc'] : []), ...SORT_IDS.slice(3), ...(movieLibrary ? ['mediaBitrate:desc', 'mediaSize:desc'] : [])]
+        .map((id) => ({ value: id, label: sortLabels[id] || id }));
+    const sortBase = (value: string) => String(value || '').replace(/:(asc|desc)$/, '');
+    const sortDescending = /:desc$/.test(sort);
+    const selectedSortOption = sortIds.find((id) => sortBase(id) === sortBase(sort)) || sortIds[0];
+    // Picking the selected sort again flips it; a new one starts in its usual direction.
+    const changeSort = (value: string) => {
+        let next = value;
+        if (sortBase(value) === sortBase(sort)) {
+            const base = sortBase(sort);
+            next = sortDescending ? (base === 'titleSort' ? 'titleSort' : `${base}:asc`) : `${base}:desc`;
+        }
+        setSort(next);
+        if (next !== 'titleSort') setLetter('');
     };
     const tvShell = isTvShell();
+    const phoneNativeSheet = !tvShell && settings.nativePhoneUi && isNativePhoneHomeSupported();
     const filterSelectClass = 'player-library-filter-select min-w-[10rem] max-md:min-w-0 max-md:flex-1 max-md:basis-[calc(50%-0.25rem)]';
     const filterTriggerClass = 'rounded-full';
     const filterToggleClass = (on: boolean) => (
@@ -1203,8 +1389,43 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         };
     }, [active, tab, tvShell]);
 
+    // Phone A-Z: slide a thumb down the strip to scrub through the letters.
+    const alphaScrubRef = useRef<{ down: boolean; key: string | null; swallowClick: boolean }>({ down: false, key: null, swallowClick: false });
+    const alphaPickAt = (x: number, y: number) => {
+        const key = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest?.('[data-alpha-key]')?.getAttribute('data-alpha-key');
+        if (!key || key === alphaScrubRef.current.key) return;
+        alphaScrubRef.current.key = key;
+        setLetter(key === '__all' ? '' : key);
+        try { navigator.vibrate?.(6); } catch { /* ignore */ }
+    };
+    const alphaScrub = tvShell ? {} : {
+        onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+            if (event.pointerType !== 'touch') return;
+            alphaScrubRef.current = { down: true, key: null, swallowClick: true };
+            try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+            alphaPickAt(event.clientX, event.clientY);
+        },
+        onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+            if (!alphaScrubRef.current.down) return;
+            alphaPickAt(event.clientX, event.clientY);
+        },
+        onPointerUp: () => {
+            alphaScrubRef.current.down = false;
+            window.setTimeout(() => { alphaScrubRef.current.swallowClick = false; }, 400);
+        },
+        onPointerCancel: () => { alphaScrubRef.current.down = false; alphaScrubRef.current.swallowClick = false; },
+        // The touch already picked a letter; the tap's own click must not toggle it off again.
+        onClickCapture: (event: React.MouseEvent<HTMLElement>) => {
+            if (!alphaScrubRef.current.swallowClick) return;
+            alphaScrubRef.current.swallowClick = false;
+            event.preventDefault();
+            event.stopPropagation();
+        },
+    };
+
     const libraryChrome = (
         <div className="player-library-header flex flex-col gap-5">
+            {tvShell ? <NativeLibHeaderBridge /> : null}
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <button
@@ -1230,7 +1451,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 {tabs.map((row) => {
                     const selected = tab === row.id;
                     return (
-                        <button
+                        <TvButton
                             key={row.id}
                             type="button"
                             data-tv-item="1"
@@ -1245,21 +1466,55 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                             }`}
                         >
                             {row.label}
-                        </button>
+                        </TvButton>
                     );
                 })}
+                {isAdmin ? (
+                    <TvButton
+                        type="button"
+                        data-tv-item="1"
+                        data-tv-action="1"
+                        data-tv-key="library-options"
+                        aria-label={t('mediaPlayerPage.libraryOptions')}
+                        onClick={(event) => openLibraryOptions({ libraryId: sectionKey, title, opener: event.currentTarget })}
+                        className="player-library-tab-pill rounded-full border border-border bg-white/5 px-4 py-2 text-sm font-bold text-muted hover:text-text"
+                    >
+                        {'⋯'}
+                    </TvButton>
+                ) : null}
             </div>
         </div>
     );
 
     // TV Browse: every filter lives in one Plex-style Filters sheet; active ones show as chips.
     const opts = (rows: Array<{ key: string; title: string }>) => rows.map((row) => ({ value: row.key, label: row.title }));
+    const setMedia = (key: string, value: string) => setMediaFilters((prev) => {
+        const next = { ...prev };
+        if (value) next[key] = value;
+        else delete next[key];
+        return next;
+    });
+    const bitrateOptions = [
+        { value: '-10', label: t('mediaPlayerPage.bitrateUnder', { max: 10 }) },
+        { value: '10-20', label: t('mediaPlayerPage.bitrateBetween', { min: 10, max: 20 }) },
+        { value: '20-40', label: t('mediaPlayerPage.bitrateBetween', { min: 20, max: 40 }) },
+        { value: '40-60', label: t('mediaPlayerPage.bitrateBetween', { min: 40, max: 60 }) },
+        { value: '60-80', label: t('mediaPlayerPage.bitrateBetween', { min: 60, max: 80 }) },
+        { value: '80-', label: t('mediaPlayerPage.bitrateOver', { min: 80 }) },
+    ];
+    const mediaGroups: LibraryFilterGroup[] = movieLibrary ? [
+        { id: 'bitrate', label: t('mediaPlayerPage.filterBy_bitrate'), allLabel: t('mediaPlayerPage.allBitrates'), value: mediaFilters.bitrate || '', options: bitrateOptions, onChange: (value: string) => setMedia('bitrate', value) },
+        { id: 'videoCodec', label: t('mediaPlayerPage.filterBy_videoCodec'), allLabel: t('mediaPlayerPage.allVideoCodecs'), value: mediaFilters.videoCodec || '', options: opts(videoCodecs), onChange: (value: string) => setMedia('videoCodec', value) },
+        { id: 'audioCodec', label: t('mediaPlayerPage.filterBy_audioCodec'), allLabel: t('mediaPlayerPage.allAudioCodecs'), value: mediaFilters.audioCodec || '', options: opts(audioCodecs), onChange: (value: string) => setMedia('audioCodec', value) },
+        { id: 'audioLayout', label: t('mediaPlayerPage.filterBy_audioLayout'), allLabel: t('mediaPlayerPage.allAudioLayouts'), value: mediaFilters.audioLayout || '', options: opts(audioLayouts), onChange: (value: string) => setMedia('audioLayout', value) },
+    ] : [];
     const filterGroups: LibraryFilterGroup[] = [
         { id: 'genre', label: t('mediaPlayerPage.genre'), allLabel: t('mediaPlayerPage.allGenres'), value: genre, options: opts(genres), onChange: setGenre },
+        { id: 'resolution', label: t('mediaPlayerPage.resolution'), allLabel: t('mediaPlayerPage.allResolutions'), value: resolution, options: opts(resolutions), onChange: setResolution },
+        ...mediaGroups,
         { id: 'decade', label: t('mediaPlayerPage.decade'), allLabel: t('mediaPlayerPage.allDecades'), value: decade, options: opts(decades), onChange: (value: string) => { setDecade(value); if (value) setYear(''); } },
         { id: 'year', label: t('mediaPlayerPage.filterBy_year'), allLabel: t('mediaPlayerPage.allYears'), value: year, options: opts(years), onChange: (value: string) => { setYear(value); if (value) setDecade(''); } },
         { id: 'contentRating', label: t('mediaPlayerPage.filterBy_contentRating'), allLabel: t('mediaPlayerPage.allContentRatings'), value: contentRating, options: opts(contentRatings), onChange: setContentRating },
-        { id: 'resolution', label: t('mediaPlayerPage.resolution'), allLabel: t('mediaPlayerPage.allResolutions'), value: resolution, options: opts(resolutions), onChange: setResolution },
         { id: 'network', label: t('mediaPlayerPage.filterBy_network'), allLabel: t('mediaPlayerPage.allNetworks'), value: network, options: opts(networks), onChange: setNetwork },
         { id: 'studio', label: t('mediaPlayerPage.filterBy_studio'), allLabel: t('mediaPlayerPage.allStudios'), value: studio, options: opts(studios), onChange: setStudio },
         { id: 'country', label: t('mediaPlayerPage.filterBy_country'), allLabel: t('mediaPlayerPage.allCountries'), value: country, options: opts(countries), onChange: setCountry },
@@ -1277,6 +1532,11 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         { id: 'inProgress', label: t('mediaPlayerPage.inProgress'), on: inProgress, onToggle: () => { setInProgress((prev) => !prev); setUnwatched(false); } },
         ...(!musicLibrary ? [
             { id: 'hdr', label: t('mediaPlayerPage.hdr'), on: hdr, onToggle: () => setHdr((prev) => !prev) },
+            ...(movieLibrary ? [
+                { id: 'dovi', label: t('mediaPlayerPage.dolbyVision'), on: mediaFilters.dovi === '1', onToggle: () => setMedia('dovi', mediaFilters.dovi === '1' ? '' : '1') },
+                { id: 'hdr10plus', label: t('mediaPlayerPage.hdr10Plus'), on: mediaFilters.hdr10plus === '1', onToggle: () => setMedia('hdr10plus', mediaFilters.hdr10plus === '1' ? '' : '1') },
+                { id: 'atmos', label: t('mediaPlayerPage.dolbyAtmos'), on: mediaFilters.atmos === '1', onToggle: () => setMedia('atmos', mediaFilters.atmos === '1' ? '' : '1') },
+            ] : []),
             { id: 'duplicates', label: t('mediaPlayerPage.duplicates'), on: duplicate, onToggle: () => setDuplicate((prev) => !prev) },
         ] : []),
     ];
@@ -1286,7 +1546,174 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
         setInProgress(false);
         setHdr(false);
         setDuplicate(false);
+        setMediaFilters({});
     };
+
+    // Studios tiles for the native view: two titled sections, tile keys matching the page's own (hidden) tiles.
+    const studioSections = useMemo(() => [
+        { prefix: 'studio-network', title: t('mediaPlayerPage.browseByNetwork'), cards: studioNetworks },
+        { prefix: 'studio-studio', title: t('mediaPlayerPage.browseByStudio'), cards: studioStudios },
+    ], [studioNetworks, studioStudios, t]);
+    const openStudioTile = useCallback((tileKey: string) => {
+        const network = studioNetworks.find((card) => studioTileKey('studio-network', card) === tileKey);
+        if (network) {
+            onOpenStudio?.({
+                key: network.key,
+                name: network.title,
+                sectionKey,
+                mediaType: network.facet === 'studio' ? 'movie' : 'show',
+                alts: network.alts,
+            });
+            return;
+        }
+        const studio = studioStudios.find((card) => studioTileKey('studio-studio', card) === tileKey);
+        if (studio) {
+            onOpenStudio?.({
+                key: studio.key,
+                name: studio.title,
+                sectionKey,
+                mediaType: 'movie',
+                alts: studio.alts,
+            });
+        }
+    }, [onOpenStudio, sectionKey, studioNetworks, studioStudios]);
+
+    // Long press on a native grid cell: the same item menu a web poster opens, hosted once here.
+    const [phoneMenu, setPhoneMenu] = useState<{ item: PlayerItem; seq: number } | null>(null);
+    const phoneMenuRef = useRef<PlayerItemMenuHandle | null>(null);
+    useEffect(() => {
+        if (!phoneMenu) return undefined;
+        const id = window.setTimeout(() => phoneMenuRef.current?.openAt(), 0);
+        return () => window.clearTimeout(id);
+    }, [phoneMenu]);
+
+    // Native paging: the same filters / sort the page loads with, as the plain object Kotlin takes (a letter jump is the page's first window only).
+    const libraryNativeOn = nativeScreenOn('library') && tvShell && tab === 'browse';
+    const kotlinWindow = React.useMemo(() => {
+        if (!libraryNativeOn) return undefined;
+        // The browse state itself: Kotlin builds the Plex query from it (LibraryQueryState), the page no longer does for this grid.
+        const state = {
+            sort, genre, decade, year, contentRating, resolution, studio, network, country, collection, audioLanguage, subtitleLanguage,
+            actor, director, writer, producer, label, unwatched, inProgress, hdr, duplicate, media: mediaFilters,
+        };
+        const strings = {
+            playOne: t('mediaPlayerPage.playCountCaption', { count: 1 }).replace('1', '{count}'),
+            playMany: t('mediaPlayerPage.playCountCaption', { count: 2 }).replace('2', '{count}'),
+        };
+        return {
+            // Plex answers at most BROWSE_MAX_PAGE (80) rows a time: a window the page grew to (several pages) is asked for in chunks.
+            load: async (start: number, size: number, menuOpen: boolean) => {
+                // The native store holds the state the pager and the (later) native toolbar read: put the page's in before each draw.
+                await setKotlinLibraryState(sectionKey, { state });
+                let merged: Awaited<ReturnType<typeof loadKotlinLibraryPage>> = null;
+                for (let at = 0; at < size; at += BROWSE_MAX_PAGE) {
+                    const part = await loadKotlinLibraryPage(sectionKey, { start: String(start + at), size: String(Math.min(BROWSE_MAX_PAGE, size - at)) }, strings, state, at === 0 && !musicLibrary ? { size: gridSize, menuOpen } : undefined);
+                    if (!part) return null;
+                    merged = merged ? { ...merged, layout: merged.layout, vw: merged.vw, count: merged.count + part.count, cards: [...merged.cards, ...part.cards], items: [...(merged.items || []), ...(part.items || [])] } : part;
+                    if (part.count < Math.min(BROWSE_MAX_PAGE, size - at)) break;
+                }
+                return merged;
+            },
+            start: browseAbsStart,
+            pager: { key: sectionKey, query: JSON.stringify(state), size: browsePageSize(), lead: 4, strings: JSON.stringify(strings) },
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [libraryNativeOn, sectionKey, sort, genre, decade, year, contentRating, resolution, studio, network, country, collection, audioLanguage, subtitleLanguage,
+        actor, director, writer, producer, label, unwatched, inProgress, hdr, duplicate, mediaFilters, browseAbsStart, t, gridSize, musicLibrary]);
+    useEffect(() => {
+        if (!libraryNativeOn) setNativePager(false);
+    }, [libraryNativeOn]);
+
+    // With native drawing on, a pick in the Sort / Filters sheet is applied by Kotlin (LibraryFilterLogic) on the native state;
+    // the page then takes that state back, so its toolbar (and the web sheet's own copy) follow it.
+    const applyNativeState = (next: Record<string, unknown>) => {
+        const str = (key: string) => String(next[key] || '');
+        setSort(str('sort') || 'titleSort');
+        setGenre(str('genre')); setDecade(str('decade')); setYear(str('year')); setContentRating(str('contentRating'));
+        setResolution(str('resolution')); setStudio(str('studio')); setNetwork(str('network')); setCountry(str('country'));
+        setCollection(str('collection')); setAudioLanguage(str('audioLanguage')); setSubtitleLanguage(str('subtitleLanguage'));
+        setActor(str('actor')); setDirector(str('director')); setWriter(str('writer')); setProducer(str('producer')); setLabel(str('label'));
+        setUnwatched(next.unwatched === true); setInProgress(next.inProgress === true); setHdr(next.hdr === true); setDuplicate(next.duplicate === true);
+        const media = (next.media && typeof next.media === 'object' ? next.media : {}) as Record<string, unknown>;
+        setMediaFilters(Object.fromEntries(Object.entries(media).filter(([, v]) => typeof v === 'string' && v)) as Record<string, string>);
+        if (str('sort') !== 'titleSort') setLetter('');
+    };
+    const nativeAct = (action: Record<string, unknown>, fallback: () => void) => {
+        if (!libraryNativeOn) { fallback(); return; }
+        void setKotlinLibraryState(sectionKey, {
+            state: {
+                sort, genre, decade, year, contentRating, resolution, studio, network, country, collection, audioLanguage, subtitleLanguage,
+                actor, director, writer, producer, label, unwatched, inProgress, hdr, duplicate, media: mediaFilters,
+            },
+            action,
+        }).then((next) => { if (next) applyNativeState(next); else fallback(); });
+    };
+    const sheetGroups = libraryNativeOn ? filterGroups.map((row) => ({ ...row, onChange: (value: string) => nativeAct({ kind: 'pick', id: row.id, value }, () => row.onChange(value)) })) : filterGroups;
+    const sheetToggles = libraryNativeOn ? filterToggles.map((row) => ({ ...row, onToggle: () => nativeAct({ kind: 'toggle', id: row.id }, row.onToggle) })) : filterToggles;
+    const sheetClearAll = () => nativeAct({ kind: 'clear' }, clearAllFilters);
+    const sheetChangeSort = (value: string) => nativeAct({ kind: 'sort', value }, () => changeSort(value));
+
+    // Browse grid drawn by the native view (Android TV, Native Home on); the page keeps its own copy for actions.
+    useNativeBrowseGrid({
+        kotlinWindow,
+        onPagerDrawn: setNativePager,
+        onLongPressItem: nativePager ? (item) => {
+            if (item.type === 'collection' || item.type === 'artist' || item.type === 'album' || item.type === 'playlist' || item.type === 'person') return;
+            setPhoneMenu((prev) => ({ item, seq: (prev?.seq || 0) + 1 }));
+        } : undefined,
+        active: Boolean(active) && tvShell && (tab === 'browse' || tab === 'collections' || tab === 'studios'),
+        loading,
+        error: Boolean(error),
+        studios: tab === 'studios' ? studioSections : undefined,
+        onOpenTile: openStudioTile,
+        items: tab === 'collections' ? collections : items,
+        captions: {
+            sub: (item) => [item.year ? String(item.year) : '', tab === 'collections' ? '' : (sortCaptionNote(sort, item, t) || '')].filter(Boolean).join(' · '),
+            note: (item) => {
+                if (!settings.showNewSeasonBadge || item.heroCard || musicLibrary) return '';
+                return premiereLineText(newSeasonInfo(item), t) || '';
+            },
+        },
+        tickPosition: settings.watchedTickPosition,
+        resetKey: `${sectionKey}:${tab === 'collections' ? 'c' : tab === 'studios' ? 's' : 'b'}`,
+        onOpenItem: tab === 'collections' ? (item) => onOpenCollection(sectionKey, item) : onOpenItem,
+    });
+
+    // Phone Library browse grid drawn natively (beta setting); the page keeps its own copy for paging and actions.
+    useNativePhoneBrowseGrid({
+        enabled: !tvShell && phoneGrid && settings.nativePhoneUi && isNativePhoneHomeSupported(),
+        active: Boolean(active) && tab === 'browse',
+        loading,
+        error: Boolean(error),
+        items,
+        square: musicLibrary,
+        subtitle: (item) => [item.year ? String(item.year) : '', sortCaptionNote(sort, item, t) || ''].filter(Boolean).join(' · '),
+        resetKey: `${sectionKey}:${sort}`,
+        note: (item) => (settings.showNewSeasonBadge && !item.heroCard && !musicLibrary ? premiereLineText(newSeasonInfo(item), t) || '' : ''),
+        onOpenItem,
+        onLongPress: (item) => {
+            if (item.type === 'collection' || item.type === 'artist' || item.type === 'album' || item.type === 'playlist' || item.type === 'person') return;
+            setPhoneMenu((prev) => ({ item, seq: (prev?.seq || 0) + 1 }));
+        },
+    });
+
+    // TV app: a failed load is a native full-screen panel (Retry / Close) instead of the web status panel under it.
+    const failPanelOn = useNativeFailPanel({
+        active: Boolean(active) && !loading,
+        message: error,
+        title: t('mediaPlayerPage.loadError'),
+        retry: t('common.retry'),
+        close: t('common.back'),
+        onRetry: () => {
+            setError(null);
+            if (tab === 'collections') void loadCollections();
+            else if (tab === 'studios') void loadStudios();
+            else if (tab === 'home') void loadHome();
+            else void loadBrowse(0, false);
+        },
+        onBack,
+    });
+    void failPanelOn;
 
     if (tvShell && tab === 'home') {
         const homeBusy = loading && !tvRecommendedRows.length;
@@ -1295,6 +1722,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 active={active}
                 loading={homeBusy}
                 rows={tvRecommendedRows}
+                allowViewAll
                 density={recommendedPosterDensity}
                 resetKey={sectionKey}
                 ariaLabel={title}
@@ -1315,24 +1743,29 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
 
     return (
         <div className="flex flex-col gap-5 pb-8" data-tv-library="1" data-tv-library-pinned={tvShell ? '1' : undefined}>
+            {phoneMenu ? (
+                <PlayerItemMenu
+                    key={phoneMenu.seq}
+                    ref={phoneMenuRef}
+                    hideTrigger
+                    item={phoneMenu.item}
+                    onOpenItem={onOpenItem}
+                    onPlay={onPlay}
+                    {...menuProps}
+                />
+            ) : null}
             {tvShell ? (
                 <div className="player-library-sticky flex flex-col gap-5" data-tv-sticky-header="1">
                     {libraryChrome}
             {tab === 'browse' ? (
                 <div className="player-library-toolbar flex flex-wrap items-center" data-tv-library-filters="1">
-                    <CustomSelect
-                        compact
-                        value={sort}
-                        onChange={(value) => {
-                            setSort(value);
-                            if (value !== 'titleSort') setLetter('');
-                        }}
-                        dropdownClassName="player-filter-menu"
-                        className="player-library-filter-select"
-                        triggerProps={tvFilterTrigger('library-sort')}
-                        options={SORT_IDS.map((id) => ({ value: id, label: sortLabels[id] || id }))}
+                    <PlayerLibraryFilterSheet
+                        groups={sheetGroups}
+                        toggles={sheetToggles}
+                        onClearAll={sheetClearAll}
+                        sort={{ value: selectedSortOption, descending: sortDescending, options: sortOptions, onChange: sheetChangeSort }}
+                        chips={false}
                     />
-                    <PlayerLibraryFilterSheet groups={filterGroups} toggles={filterToggles} onClearAll={clearAllFilters} />
                     {total > 0 ? (
                         <span className="player-library-count">
                             {t('mediaPlayerPage.itemCount', { count: total.toLocaleString() })}
@@ -1343,296 +1776,29 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 </div>
             ) : libraryChrome}
             {!tvShell && tab === 'browse' ? (
-                <div className="flex flex-wrap items-center gap-2" data-tv-library-filters="1">
-                    <CustomSelect
-                        compact
-                        value={sort}
-                        onChange={(value) => {
-                            setSort(value);
-                            if (value !== 'titleSort') setLetter('');
-                        }}
-                        dropdownClassName="player-filter-menu"
-                        className={`${filterSelectClass} min-w-[11rem]`}
-                        triggerProps={tvFilterTrigger('library-sort')}
-                        options={SORT_IDS.map((id) => ({ value: id, label: sortLabels[id] || id }))}
-                    />
-                    <CustomSelect
-                        compact
-                        value={genre}
-                        onChange={setGenre}
-                        dropdownClassName="player-filter-menu"
-                        className={filterSelectClass}
-                        triggerProps={tvFilterTrigger('library-genre')}
-                        options={[
-                            { value: '', label: t('mediaPlayerPage.allGenres') },
-                            ...genres.map((row) => ({ value: row.key, label: row.title })),
-                        ]}
-                    />
-                    {decades.length ? (
+                // Phone: the sort and one Filters button (with a chip per active filter) rather than
+                // a block of every dropdown; the Filters sheet lists them all, same as on TV.
+                <div className="player-library-toolbar-phone flex flex-wrap items-center gap-2" data-tv-library-filters="1">
+                    {phoneNativeSheet ? null : (
                         <CustomSelect
                             compact
-                            value={decade}
+                            value={sort}
                             onChange={(value) => {
-                                setDecade(value);
-                                if (value) setYear('');
+                                setSort(value);
+                                if (value !== 'titleSort') setLetter('');
                             }}
                             dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-decade')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allDecades') },
-                                ...decades.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
+                            className={`${filterSelectClass} min-w-[11rem]`}
+                            triggerProps={tvFilterTrigger('library-sort')}
+                            options={phoneSortOptions}
                         />
-                    ) : null}
-                    {years.length ? (
-                        <CustomSelect
-                            compact
-                            value={year}
-                            onChange={(value) => {
-                                setYear(value);
-                                if (value) setDecade('');
-                            }}
-                            dropdownClassName="player-filter-menu"
-                            className={`${filterSelectClass} min-w-[9rem]`}
-                            triggerProps={tvFilterTrigger('library-year')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allYears') },
-                                ...years.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {contentRatings.length ? (
-                        <CustomSelect
-                            compact
-                            value={contentRating}
-                            onChange={setContentRating}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-content-rating')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allContentRatings') },
-                                ...contentRatings.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {resolutions.length ? (
-                        <CustomSelect
-                            compact
-                            value={resolution}
-                            onChange={setResolution}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-resolution')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allResolutions') },
-                                ...resolutions.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {networks.length ? (
-                        <CustomSelect
-                            compact
-                            value={network}
-                            onChange={setNetwork}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-network')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allNetworks') },
-                                ...networks.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {studios.length ? (
-                        <CustomSelect
-                            compact
-                            value={studio}
-                            onChange={setStudio}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-studio')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allStudios') },
-                                ...studios.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {countries.length ? (
-                        <CustomSelect
-                            compact
-                            value={country}
-                            onChange={setCountry}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-country')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allCountries') },
-                                ...countries.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {collectionOptions.length ? (
-                        <CustomSelect
-                            compact
-                            value={collection}
-                            onChange={setCollection}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-collection')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allCollections') },
-                                ...collectionOptions.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {audioLanguages.length ? (
-                        <CustomSelect
-                            compact
-                            value={audioLanguage}
-                            onChange={setAudioLanguage}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-audio-language')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allAudioLanguages') },
-                                ...audioLanguages.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {subtitleLanguages.length ? (
-                        <CustomSelect
-                            compact
-                            value={subtitleLanguage}
-                            onChange={setSubtitleLanguage}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-subtitle-language')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allSubtitleLanguages') },
-                                ...subtitleLanguages.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {actors.length ? (
-                        <CustomSelect
-                            compact
-                            value={actor}
-                            onChange={setActor}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-actor')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allActors') },
-                                ...actors.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {directors.length ? (
-                        <CustomSelect
-                            compact
-                            value={director}
-                            onChange={setDirector}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-director')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allDirectors') },
-                                ...directors.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {writers.length ? (
-                        <CustomSelect
-                            compact
-                            value={writer}
-                            onChange={setWriter}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-writer')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allWriters') },
-                                ...writers.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {producers.length ? (
-                        <CustomSelect
-                            compact
-                            value={producer}
-                            onChange={setProducer}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-producer')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allProducers') },
-                                ...producers.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    {labels.length ? (
-                        <CustomSelect
-                            compact
-                            value={label}
-                            onChange={setLabel}
-                            dropdownClassName="player-filter-menu"
-                            className={filterSelectClass}
-                            triggerProps={tvFilterTrigger('library-label')}
-                            options={[
-                                { value: '', label: t('mediaPlayerPage.allLabels') },
-                                ...labels.map((row) => ({ value: row.key, label: row.title })),
-                            ]}
-                        />
-                    ) : null}
-                    <button
-                        type="button"
-                        data-tv-item={tvShell ? '1' : undefined}
-                        data-tv-action={tvShell ? '1' : undefined}
-                        data-tv-key={tvShell ? 'library-unwatched' : undefined}
-                        onClick={() => {
-                            setUnwatched((prev) => !prev);
-                            setInProgress(false);
-                        }}
-                        className={filterToggleClass(unwatched)}
-                    >
-                        {t('mediaPlayerPage.unwatched')}
-                    </button>
-                    <button
-                        type="button"
-                        data-tv-item={tvShell ? '1' : undefined}
-                        data-tv-action={tvShell ? '1' : undefined}
-                        data-tv-key={tvShell ? 'library-in-progress' : undefined}
-                        onClick={() => {
-                            setInProgress((prev) => !prev);
-                            setUnwatched(false);
-                        }}
-                        className={filterToggleClass(inProgress)}
-                    >
-                        {t('mediaPlayerPage.inProgress')}
-                    </button>
-                    {!musicLibrary ? (
-                        <>
-                            <button
-                                type="button"
-                                data-tv-item={tvShell ? '1' : undefined}
-                                data-tv-action={tvShell ? '1' : undefined}
-                                data-tv-key={tvShell ? 'library-hdr' : undefined}
-                                onClick={() => setHdr((prev) => !prev)}
-                                className={filterToggleClass(hdr)}
-                            >
-                                {t('mediaPlayerPage.hdr')}
-                            </button>
-                            <button
-                                type="button"
-                                data-tv-item={tvShell ? '1' : undefined}
-                                data-tv-action={tvShell ? '1' : undefined}
-                                data-tv-key={tvShell ? 'library-duplicates' : undefined}
-                                onClick={() => setDuplicate((prev) => !prev)}
-                                className={filterToggleClass(duplicate)}
-                            >
-                                {t('mediaPlayerPage.duplicates')}
-                            </button>
-                        </>
+                    )}
+                    <PlayerLibraryFilterSheet groups={filterGroups} toggles={filterToggles} onClearAll={clearAllFilters} nativeSheet={phoneNativeSheet}
+                        sort={phoneNativeSheet ? { value: phoneSortOptions.find((o) => o.value === sort)?.value || phoneSortOptions.find((o) => sortBase(o.value) === sortBase(sort))?.value || phoneSortOptions[0].value, descending: sortDescending, options: phoneSortOptions, pickClosesSheet: true, onChange: (value: string) => { setSort(value); if (value !== 'titleSort') setLetter(''); } } : undefined} />
+                    {total > 0 ? (
+                        <span className="player-library-count">
+                            {t('mediaPlayerPage.itemCount', { count: total.toLocaleString() })}
+                        </span>
                     ) : null}
                 </div>
             ) : null}
@@ -1646,8 +1812,8 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 </div>
             ) : loading && tab === 'collections' && !collections.length && !tvShell ? (
                 <PosterGridSkeleton
-                    className={upgraderPosterGridClass(gridSize)}
-                    style={upgraderPosterGridStyle(gridSize)}
+                    className={upgraderPosterGridClass(gridDensity)}
+                    style={browseGridStyle}
                 />
             ) : loading && tab === 'studios' && !studioNetworks.length && !studioStudios.length ? (
                 tvShell ? (
@@ -1731,8 +1897,9 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
             ) : tab === 'collections' ? (
                 collections.length ? (
                     <div
-                        className={upgraderPosterGridClass(gridSize)}
-                        style={upgraderPosterGridStyle(gridSize)}
+                        className={upgraderPosterGridClass(gridDensity)}
+                        style={browseGridStyle}
+                        data-tv-browse-grid={tvShell ? '1' : undefined}
                         data-tv-rail={tvShell ? '1' : undefined}
                         data-tv-poster-rail={tvShell ? '1' : undefined}
                     >
@@ -1740,6 +1907,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                             <PlayerPosterCard
                                 key={item.ratingKey}
                                 item={item}
+                                browseIndex={tvShell ? index : undefined}
                                 aspect={musicLibrary ? 'square' : undefined}
                                 imagePriority={index < 12}
                                 onOpenItem={() => onOpenCollection(sectionKey, item)}
@@ -1796,7 +1964,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                                                 key={`net-${card.key}-${card.title}`}
                                                 className="player-studio-network-card relative z-0 w-[10.5rem] flex-shrink-0 snap-start sm:w-[12rem]"
                                             >
-                                                <button
+                                                <TvButton
                                                     type="button"
                                                     data-tv-item={tvShell ? '1' : undefined}
                                                     data-tv-key={tvShell ? `studio-network-${card.key}` : undefined}
@@ -1841,7 +2009,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                                                             </span>
                                                         )}
                                                     </div>
-                                                </button>
+                                                </TvButton>
                                             </div>
                                         );
                                     })}
@@ -1866,7 +2034,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                                             key={`stu-${card.key}-${card.title}`}
                                             className="player-studio-plate-card relative z-0 w-[17.5rem] flex-shrink-0 snap-start sm:w-[20rem]"
                                         >
-                                            <button
+                                            <TvButton
                                                 type="button"
                                                 data-tv-item={tvShell ? '1' : undefined}
                                                 data-tv-key={tvShell ? `studio-studio-${card.key}` : undefined}
@@ -1894,7 +2062,7 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                                                         {card.title}
                                                     </span>
                                                 )}
-                                            </button>
+                                            </TvButton>
                                         </div>
                                     ))}
                                 </Carousel>
@@ -1910,22 +2078,28 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                 <div data-tv-browse-layout="1">
                     {sort === 'titleSort' ? (
                         <div data-tv-alpha-track="1">
-                            <div data-tv-alpha="1" role="listbox" aria-label={t('mediaPlayerPage.alphaJump')}>
-                                <button
+                            <div
+                                data-tv-alpha="1"
+                                role="listbox"
+                                aria-label={t('mediaPlayerPage.alphaJump')}
+                                {...alphaScrub}
+                            >
+                                <TvButton
                                     type="button"
                                     role="option"
                                     aria-selected={!letter}
                                     data-tv-item={tvShell ? '1' : undefined}
                                     data-tv-alpha-btn={tvShell ? '1' : undefined}
+                                    data-alpha-key="__all"
                                     data-tv-key={tvShell ? 'alpha-all' : undefined}
                                     onClick={() => setLetter('')}
                                 >
                                     {t('mediaPlayerPage.alphaAll')}
-                                </button>
+                                </TvButton>
                                 {alphaLetters.map((row) => {
                                     const current = row.title.toUpperCase() === markedLetter || (!!letter && row.key === letter);
                                     return (
-                                        <button
+                                        <TvButton
                                             key={row.key}
                                             type="button"
                                             role="option"
@@ -1933,11 +2107,12 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                                             aria-current={current ? 'true' : undefined}
                                             data-tv-item={tvShell ? '1' : undefined}
                                             data-tv-alpha-btn={tvShell ? '1' : undefined}
+                                            data-alpha-key={row.key}
                                             data-tv-key={tvShell ? `alpha-${row.key}` : undefined}
                                             onClick={() => setLetter(letter === row.key ? '' : row.key)}
                                         >
                                             {row.title}
-                                        </button>
+                                        </TvButton>
                                     );
                                 })}
                             </div>
@@ -1946,8 +2121,8 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                     <div data-tv-browse-main="1">
                         {loading ? (
                             <PosterGridSkeleton
-                                className={upgraderPosterGridClass(gridSize)}
-                                style={upgraderPosterGridStyle(gridSize)}
+                                className={upgraderPosterGridClass(gridDensity)}
+                                style={browseGridStyle}
                                 aspect={musicLibrary ? 'square' : '2/3'}
                                 {...(tvShell ? { count: browseCols * 3, variant: 'home' as const } : {})}
                             />
@@ -1973,19 +2148,21 @@ export const MediaPlayerLibrary: React.FC<Props> = ({
                         ) : (
                             <>
                                 <div
-                                    className={upgraderPosterGridClass(gridSize)}
-                                    style={upgraderPosterGridStyle(gridSize)}
+                                    className={upgraderPosterGridClass(gridDensity)}
+                                    style={browseGridStyle}
                                     data-tv-browse-grid="1"
                                     data-browse-abs-start={browseAbsStart}
                                     data-tv-rail={tvShell ? '1' : undefined}
                                 >
-                                    {items.map((item, index) => {
+                                    {/* Native paging has the grid: the page keeps only the first rows, enough to measure the layout and to land the remote on a first poster. */}
+                                    {(nativePager ? items.slice(0, musicLibrary ? Math.max(24, browseCols * 3) : Math.max(8, browseCols)) : items).map((item, index) => {
                                         const eagerCount = Math.max(1, browseCols * 2);
                                         return (
                                             <PlayerPosterCard
                                                 key={item.ratingKey}
                                                 item={item}
                                                 browseIndex={index}
+                                                captionNote={sortCaptionNote(sort, item, t) || undefined}
                                                 aspect={musicLibrary ? 'square' : undefined}
                                                 imagePriority={index < eagerCount}
                                                 loading={index < eagerCount ? 'eager' : 'lazy'}

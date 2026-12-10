@@ -102,8 +102,25 @@ export type PlayerItem = {
     cardAspect?: '2/3' | 'square' | '16/9';
     /** Home row uses the title background with a year or season count caption. */
     heroCard?: boolean;
+    /** A Plex Discover trailer card on Home (Trailers row): what to play and what it belongs to. */
+    trailer?: {
+        /** Part path of the HLS stream on Plex Discover. */
+        streamKey: string;
+        /** The film or show the trailer is for, plex://movie/<id> or plex://show/<id>. */
+        guid: string;
+        kind: 'movie' | 'show';
+        /** yyyy-mm-dd, '' when unknown. */
+        releaseDate: string;
+        /** One line under the title (tagline, or the season for a show). */
+        subtitle: string;
+        /** Where to watch it: 'streaming' (service named), 'theatres', or '' when unknown. */
+        where?: 'streaming' | 'theatres' | '';
+        service?: string;
+    } | null;
     /** Plex coverArt, the designed 16:9 hero Replex uses. */
     heroArt?: string | null;
+    /** Plex Square Art for the title, when it has one (phone cover background). */
+    squareArt?: string | null;
     /** Continue Watching poster uses the season art instead of the show art. */
     preferSeasonPoster?: boolean;
     /** Dedupe recently-added TV by show while keeping the episode ratingKey. */
@@ -326,6 +343,8 @@ export type PlayerLibraryHome = {
     title: string;
     type: string;
     hubs: PlayerLibraryHub[];
+    /** Quick first answer (direct mode): rows without the slower enrichment; the full answer follows. */
+    fast?: boolean;
 };
 
 export type PlayerLibraryFilterOption = { key: string; title: string };
@@ -365,7 +384,19 @@ export type PlayerLibraryFilters = {
     producers?: PlayerLibraryFilterOption[];
     labels?: PlayerLibraryFilterOption[];
     letters?: PlayerLibraryFilterOption[];
+    /** Movie libraries: values for the media filters (see LIBRARY_MEDIA_FILTER_KEYS). */
+    videoCodecs?: PlayerLibraryFilterOption[];
+    audioCodecs?: PlayerLibraryFilterOption[];
+    audioLayouts?: PlayerLibraryFilterOption[];
 };
+
+/**
+ * Media filters for movie libraries, sent as-is: videoCodec / audioCodec / audioLayout (Plex
+ * values), bitrate ("min-max" in Mbps, either side may be empty) and the dovi / hdr10plus /
+ * atmos switches ("1").
+ */
+export const LIBRARY_MEDIA_FILTER_KEYS = ['videoCodec', 'audioCodec', 'audioLayout', 'bitrate', 'dovi', 'hdr10plus', 'atmos'] as const;
+export type LibraryMediaFilters = Partial<Record<typeof LIBRARY_MEDIA_FILTER_KEYS[number], string>>;
 
 export type PlayerLibraryPage = {
     title: string;
@@ -435,6 +466,8 @@ export type PlayerPlaybackSource = {
 
 export type PlayerPlaySession = {
     sessionId: string;
+    /** Music: this track was lined up ahead and the player already moved on to it (gapless): no new stream. */
+    gaplessAdopted?: boolean;
     item: PlayerItem;
     src: string;
     offsetMs: number;
@@ -465,6 +498,8 @@ export type PlayerPlayOptions = {
     qualityId?: string;
     mediaIndex?: number;
     skipResume?: boolean;
+    /** Rating keys of a queue the native player should walk (first = the title that starts); set by the page, used by the native launch. */
+    nativeQueue?: string[];
     audioStreamId?: string | null;
     subtitleStreamId?: string | null;
     shuffle?: boolean;
@@ -480,4 +515,6 @@ export type PlayerPlayOptions = {
     watchTogether?: string | null;
     /** Prefer completed in-app offline download (phone). */
     offlineLocal?: boolean;
+    /** Open the version picker even when one is remembered (Play version… in the ⋯ menu). */
+    pickVersion?: boolean;
 };

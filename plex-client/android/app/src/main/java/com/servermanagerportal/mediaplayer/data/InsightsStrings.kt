@@ -1,0 +1,17 @@
+package com.servermanagerportal.mediaplayer.data
+
+/**
+ * The words the native Insights page and its detail sheets take (`mediaPlayerPage.*` keys), built from the native string
+ * source instead of being sent by the web page. Same key lists and the same `{count}` style placeholders left for
+ * [InsightsScreen] / [InsightDetails] to fill, as `MediaPlayerInsights.tsx` builds them.
+ */
+object InsightsStrings {
+    private val FACTS = listOf("days", "oldest", "longest", "binge", "rewatch", "busiestMonth", "topGenre", "avgRuntime", "newest", "peakHour", "topStudio", "longestShow", "avgRating", "inProgress").map { "insightsFact_$it" }
+    val PAGE_KEYS = listOf("navInsights", "insightsBasedOn", "insightsSelectHint", "insightsHours", "insightsEstimate", "insightsTitles", "insightsEpisodes", "insightsMovies", "insightsShowsFinished", "insightsShowsStarted", "insightsRewatches", "insightsGenres", "insightsDecades", "insightsStudios", "insightsCertificates", "insightsCountries", "insightsWhen", "insightsWhenNote", "insightsWeekdays", "insightsTimeOfDay", "insightsMonths", "insightsMorning", "insightsAfternoon", "insightsEvening", "insightsNight", "insightsFacts", "insightsFactDays", "insightsTitlesShort", "insightsHoursShort", "insightsEpisodesShort", "insightsPlaysShort", "insightsTopShows", "insightsMostRewatched", "insightsTopRated", "insightsRecent", "insightsReadingMore", "insightsIncomplete", "historyToday", "historyYesterday", "historyThisWeek", "historyThisMonth", "insightsTryAgain", "insightsEmpty") + FACTS
+    val DETAIL_KEYS = listOf("insightsHours", "insightsTitles", "insightsEpisodes", "insightsMovies", "insightsShowsFinished", "insightsRewatches", "insightsGenres", "insightsDecades", "insightsStudios", "insightsCertificates", "insightsCountries", "insightsWhen", "insightsWhenNote", "insightsMonths", "insightsMorning", "insightsAfternoon", "insightsEvening", "insightsNight", "insightsFactDays", "insightsTitlesShort", "insightsHoursShort", "insightsEpisodesShort", "insightsPlaysShort", "insightsTopRated", "insightsDetHoursLead", "insightsDetFilms", "insightsDetSeries", "insightsDetAveragePerTitle", "insightsDetWhereTime", "insightsDetTitlesLead", "insightsDetInProgress", "insightsDetRecentTitles", "insightsDetEpisodesLead", "insightsDetPerSeries", "insightsDetMostEpisodes", "insightsDetOfTotal", "insightsDetMoviesLead", "insightsDetTotalTime", "insightsDetAverageRuntime", "insightsDetLongest", "insightsDetShortest", "insightsDetFinishedLead", "insightsDetFinishedList", "insightsDetStillGoing", "insightsDetRewatchLead", "insightsDetExtraPlays", "insightsDetMostRewatched", "insightsDetGenresLead", "insightsDetGenreCount", "insightsDetTopGenre", "insightsDetAllGenres", "insightsDetMostIn", "insightsDetDecadesLead", "insightsDetStudiosLead", "insightsDetCertificatesLead", "insightsDetCountriesLead", "insightsDetBusiestDay", "insightsDetBusiestPart", "insightsDetBusiestHour", "insightsDetByHour", "insightsDetByDay", "insightsDetDays", "insightsDetHours", "insightsDetMinutes", "insightsDetOldestList", "insightsDetNewestList", "insightsDetThatMonth") + FACTS
+
+    private val HOLD = listOf("count", "days", "films", "movies", "shows", "average", "finished", "going", "hours", "name").associateWith { "{$it}" }
+
+    fun forPage(strings: Strings): Map<String, String> = PAGE_KEYS.associateWith { strings.t("mediaPlayerPage.$it", HOLD) }
+    fun forDetail(strings: Strings): Map<String, String> = DETAIL_KEYS.associateWith { strings.t("mediaPlayerPage.$it", HOLD) }
+}

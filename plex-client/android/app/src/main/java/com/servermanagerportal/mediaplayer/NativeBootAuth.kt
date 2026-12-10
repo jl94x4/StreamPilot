@@ -1,0 +1,172 @@
+package com.servermanagerportal.mediaplayer
+
+import android.content.Context
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The TV sign-in flow (web AuthScreen) run in Kotlin: "Sign in with Plex" -> plex.tv/link code -> wait -> (Plex Home profile pick) -> done.
+ * It draws through [NativeAuthView] and calls the same `auth` routes; the key changes they report are stored here (so the native side is
+ * signed in at once) and handed to the page with `bootAuthDone` so its own storage follows.
+ */
+object NativeBootAuth {
+    private enum class Stage { CONNECT, PIN, HOME }
+
+    @Volatile private var stage = Stage.CONNECT
+    @Volatile private var active = false
+    @Volatile private var busy = false
+    @Volatile private var generation = 0
+    @Volatile private var error = ""
+    @Volatile private var homeError = ""
+    private var pinCode = ""
+    private var users = JSONArray()
+    private var homeToken = ""
+    private val writes = JSONObject()
+    private var previous: NativeHomePlugin.Interceptor? = null
+
+    private fun call(context: Context, path: String, body: JSONObject): JSONObject {
+        val answer = NativeItemExtras.routes(context).handle(path, "POST", "", body, setOf("all")) ?: throw IllegalStateException("Sign-in is not available")
+        val w = answer.optJSONObject("_writes")
+        if (w != null) {
+            val prefs = CapacitorPrefs(context)
+            for (k in w.keys()) {
+                val v = if (w.isNull(k)) null else w.optString(k)
+                if (v.isNullOrEmpty()) prefs.remove(k) else prefs.put(k, v)
+                writes.put(k, if (v == null) JSONObject.NULL else v)
+            }
+        }
+        answer.remove("_writes")
+        return answer
+    }
+
+    fun start(context: Context) {
+        if (active) { render(); return }
+        active = true
+        previous = NativeHomePlugin.interceptor
+        NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, _, key ->
+            if (event == "authPick") { pick(context.applicationContext, key); true } else false
+        }
+        reset()
+        render()
+    }
+
+    fun stop() {
+        if (!active) return
+        active = false
+        generation++
+        NativeHomePlugin.interceptor = previous
+        NativeHomePlugin.instance?.showAuthJson(null)
+    }
+
+    private fun reset() {
+        generation++
+        stage = Stage.CONNECT; busy = false; error = ""; homeError = ""; pinCode = ""; users = JSONArray(); homeToken = ""
+        for (k in writes.keys().asSequence().toList()) writes.remove(k)
+    }
+
+    private fun button(k: String, l: String, p: Boolean = false) = JSONObject().put("k", k).put("l", l).put("p", p)
+
+    private fun render() {
+        val o = JSONObject()
+        when (stage) {
+            Stage.HOME -> {
+                val list = JSONArray()
+                for (i in 0 until users.length()) {
+                    val u = users.getJSONObject(i)
+                    list.put(JSONObject().put("id", u.optString("id")).put("name", u.optString("title").ifEmpty { u.optString("username").ifEmpty { u.optString("id") } })
+                        .put("thumb", u.optString("thumb").takeIf { it != "null" }.orEmpty()).put("prot", u.optBoolean("protected")))
+                }
+                o.put("stage", "profiles").put("title", "Who’s watching?").put("subtitle", "Choose a Plex Home profile to continue.").put("error", homeError).put("users", list)
+                    .put("buttons", JSONArray().put(button("start-over", "Use a different account")))
+            }
+            Stage.PIN -> o.put("stage", "text").put("title", "Link this device").put("subtitle", "On any phone or computer, open plex.tv/link and enter the code below.")
+                .put("code", pinCode).put("codeHint", "Enter this at plex.tv/link").put("status", "Waiting for Plex").put("error", error)
+                .put("buttons", JSONArray().put(button("start-over", "Start over")))
+            Stage.CONNECT -> o.put("stage", "text").put("eyebrow", "Your media, every screen").put("title", "Your whole library.").put("titleAccent", "One beautiful app.")
+                .put("subtitle", "Films, shows and music from your Plex servers, streamed straight to this device.")
+                .put("features", JSONArray().put("4K, HDR and Dolby audio").put("Direct Play from your server").put("Pick up where you left off"))
+                .put("note", "Uses your Plex account. Nothing else to set up.").put("error", error)
+                .put("buttons", JSONArray().put(button("auth-plex", if (busy) "Connecting…" else "Sign in with Plex", true)))
+        }
+        NativeHomePlugin.instance?.showAuthJson(o.toString())
+    }
+
+    private fun pick(context: Context, key: String) {
+        when {
+            key == "auth-plex" -> if (!busy) login(context)
+            key == "start-over" || key == "back" -> if (stage != Stage.CONNECT) { reset(); render() }
+            key.startsWith("user:") -> {
+                val parts = key.split(":")
+                val id = parts.getOrNull(1).orEmpty()
+                if (!busy) confirm(context, id, parts.getOrNull(2)?.takeIf { it.isNotEmpty() })
+            }
+        }
+    }
+
+    private fun login(context: Context) {
+        error = ""; busy = true; generation++
+        val gen = generation
+        render()
+        Thread {
+            try {
+                val data = call(context, "/api/auth/plex/login", JSONObject().put("linkCode", true))
+                val id = data.opt("id")?.toString().orEmpty()
+                val code = data.optString("code").trim().uppercase()
+                if (id.isEmpty() || code.isEmpty()) throw IllegalStateException("Plex did not return a link code")
+                if (code.length > 6) throw IllegalStateException("Plex returned a code that plex.tv/link will not accept. Try again.")
+                if (gen != generation) return@Thread
+                pinCode = code; stage = Stage.PIN
+                render()
+                poll(context, gen, id, data.optString("oauthState", "direct").ifEmpty { "direct" })
+            } catch (e: Exception) {
+                if (gen != generation) return@Thread
+                error = e.message ?: "Failed to start Plex login"; busy = false; render()
+            }
+        }.start()
+    }
+
+    private fun poll(context: Context, gen: Int, pinId: String, state: String) {
+        while (gen == generation && active) {
+            try {
+                val data = call(context, "/api/auth/plex/callback", JSONObject().put("pinId", pinId).put("oauthState", state))
+                if (gen != generation) return
+                if (data.optBoolean("pending")) { Thread.sleep(2000); continue }
+                if (data.optString("sessionToken").isNotEmpty()) { finish(); return }
+                if (data.optBoolean("needsHomeSelect") && data.optJSONArray("users") != null) {
+                    users = data.getJSONArray("users"); homeToken = data.optString("homeSelectToken"); homeError = ""; error = ""; busy = false; stage = Stage.HOME
+                    render(); return
+                }
+                Thread.sleep(2000)
+            } catch (e: Exception) {
+                val m = e.message.orEmpty()
+                if (Regex("Waiting for Plex|sign-in did not complete|CSRF|not found or expired", RegexOption.IGNORE_CASE).containsMatchIn(m)) { Thread.sleep(2000); continue }
+                if (gen != generation) return
+                error = m.ifEmpty { "Login failed" }; busy = false; stage = Stage.CONNECT; render(); return
+            }
+        }
+    }
+
+    private fun confirm(context: Context, id: String, pin: String?) {
+        if (id.isEmpty()) { homeError = "Select a Plex Home profile"; render(); return }
+        if (homeToken.isEmpty()) { homeError = "Home selection expired. Start sign-in again."; render(); return }
+        busy = true; homeError = ""; error = ""
+        Thread {
+            try {
+                val body = JSONObject().put("userId", id).put("homeSelectToken", homeToken).put("remember", true)
+                if (pin != null) body.put("pin", pin)
+                val data = call(context, "/api/auth/plex/home-switch", body)
+                if (data.optString("sessionToken").isNotEmpty()) finish()
+                else throw IllegalStateException("Could not start this Plex Home profile")
+            } catch (e: Exception) { homeError = e.message ?: "Could not switch Plex Home profile"; busy = false; render() }
+        }.start()
+    }
+
+    private fun finish() {
+        val handed = writes.toString()
+        active = false; generation++
+        NativeHomePlugin.interceptor = previous
+        NativeHomePlugin.instance?.showAuthJson(null)
+        NativeHomePlugin.instance?.emitRaw("bootAuthDone", "", handed)
+    }
+}

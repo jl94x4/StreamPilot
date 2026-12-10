@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isNativeHomeSupported, nativePerfOverlaySet } from '../plex-client/nativeHome';
 
 /**
  * Diagnostics for TV row changes (Settings → Display → Diagnostics): an on-screen frame
@@ -8,13 +9,14 @@ import React, { useEffect, useRef, useState } from 'react';
 const PERF_KEY = 'smp-perf-diagnostics';
 export const PERF_FLAGS_EVENT = 'smp-perf-flags';
 
-export type PerfFlags = { overlay: boolean; noBillboard: boolean; noFocusFx: boolean };
+export type PerfFlags = { overlay: boolean; noBillboard: boolean; noFocusFx: boolean; nativeHome: boolean };
 
-const DEFAULT_FLAGS: PerfFlags = { overlay: false, noBillboard: false, noFocusFx: false };
+const DEFAULT_FLAGS: PerfFlags = { overlay: false, noBillboard: false, noFocusFx: false, nativeHome: true };
 
 export const readPerfFlags = (): PerfFlags => {
     try {
-        return { ...DEFAULT_FLAGS, ...(JSON.parse(localStorage.getItem(PERF_KEY) || '{}') as Partial<PerfFlags>) };
+        // Native TV screens are always on now: older builds saved nativeHome: false with the other switches.
+        return { ...DEFAULT_FLAGS, ...(JSON.parse(localStorage.getItem(PERF_KEY) || '{}') as Partial<PerfFlags>), nativeHome: true };
     } catch {
         return { ...DEFAULT_FLAGS };
     }
@@ -31,7 +33,7 @@ export const applyPerfFlags = (flags: PerfFlags = readPerfFlags()) => {
 };
 
 export const writePerfFlags = (patch: Partial<PerfFlags>) => {
-    const next = { ...readPerfFlags(), ...patch };
+    const next = { ...readPerfFlags(), ...patch, nativeHome: true };
     try {
         localStorage.setItem(PERF_KEY, JSON.stringify(next));
     } catch {
@@ -112,7 +114,16 @@ export const PlayerPerfOverlay: React.FC = () => {
         };
     }, [flags.overlay]);
 
-    if (!flags.overlay) return null;
+    // TV app: the meter is drawn and measured natively (it also times presses on native screens); the page only
+    // passes the switch and the line of active effects.
+    const native = isNativeHomeSupported();
+    const flagsLine = `${flags.noBillboard ? 'Billboard off · ' : ''}${flags.noFocusFx ? 'Focus effect off · ' : ''}${motionLabel()}`;
+    useEffect(() => {
+        if (!native) return undefined;
+        nativePerfOverlaySet(flags.overlay, flagsLine);
+        return () => nativePerfOverlaySet(false, '');
+    }, [native, flags.overlay, flagsLine]);
+    if (native || !flags.overlay) return null;
     const avg = (pick: (row: PressStats) => number) => (
         history.length ? Math.round(history.reduce((sum, row) => sum + pick(row), 0) / history.length) : 0
     );

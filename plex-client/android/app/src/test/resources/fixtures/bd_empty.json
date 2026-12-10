@@ -1,0 +1,27 @@
+{
+ "route": "/api/media-player/livetv/backdrop?title=",
+ "at": 1796319793794,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [],
+ "result": {
+  "url": null
+ },
+ "error": null
+}

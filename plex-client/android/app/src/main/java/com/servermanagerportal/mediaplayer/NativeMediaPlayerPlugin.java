@@ -38,9 +38,7 @@ public class NativeMediaPlayerPlugin extends Plugin {
             WebView webView = getBridge().getWebView();
             resumeWebView(webView);
             webView.post(() -> resumeWebView(webView));
-        } catch (Throwable ignored) {
-            /* plugin not attached */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeMediaPlayerPlugin:41" + " " + ignored.getClass().getSimpleName()); }
     }
 
     private static void resumeWebView(WebView webView) {
@@ -48,9 +46,7 @@ public class NativeMediaPlayerPlugin extends Plugin {
         try {
             webView.onResume();
             webView.resumeTimers();
-        } catch (Throwable ignored) {
-            /* older WebView */
-        }
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeMediaPlayerPlugin:51" + " " + ignored.getClass().getSimpleName()); }
     }
 
     private static int intOr(Integer value, int fallback) {
@@ -174,6 +170,13 @@ public class NativeMediaPlayerPlugin extends Plugin {
             call.resolve(ret);
             return;
         }
+        // A late update built for the previous episode must not overwrite this one's title / key.
+        if (activity.isStaleSessionUpdate(sessionJson)) {
+            JSObject stale = new JSObject();
+            stale.put("ok", false);
+            call.resolve(stale);
+            return;
+        }
         activity.runOnUiThread(() -> activity.applySessionJson(sessionJson));
         JSObject ret = new JSObject();
         ret.put("ok", true);
@@ -213,6 +216,26 @@ public class NativeMediaPlayerPlugin extends Plugin {
         }
         activity.runOnUiThread(() -> activity.applyPlayPause(!shouldPause));
         JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void queueNext(PluginCall call) {
+        String url = call.getString("url", "");
+        String sessionJson = call.getString("sessionJson", "");
+        JSObject headers = call.getObject("headers");
+        final String headersJson = headers != null ? headers.toString() : null;
+        PlayerActivity activity = PlayerBridge.get().activity();
+        JSObject ret = new JSObject();
+        if (activity == null || activity.isFinishing() || url == null || url.trim().isEmpty()) {
+            ret.put("ok", false);
+            call.resolve(ret);
+            return;
+        }
+        final String u = url.trim();
+        final String sj = sessionJson == null ? "" : sessionJson;
+        activity.runOnUiThread(() -> activity.queueGaplessNext(u, headersJson, sj));
         ret.put("ok", true);
         call.resolve(ret);
     }

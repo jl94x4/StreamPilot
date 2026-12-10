@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Check } from 'lucide-react';
 import { fetchMediaPlayerItem, prefetchMediaPlayerItem } from './api';
 import { peekRememberedTvFocusKey, pinTvRailItemToSlot, visibleHomeStage } from '../plex-client/useTvRemote';
-import { homeRailPosterDensity, PlayerTvHomeStageSkeleton } from './host';
+import { homeRailPosterDensity, PlayerTvHomeStageSkeleton, useDiscoverI18n } from './host';
 import { CommonSenseMediaIcon } from './CommonSenseMediaIcon';
 import { PlayerClearLogo } from './PlayerClearLogo';
 import { PlayerServiceBrandMark } from './PlayerServiceBrandMark';
@@ -11,6 +11,8 @@ import type { ViewMoreShelfSource } from './PlayerViewMoreCard';
 import { readPlayerItemCache } from './playerMemory';
 import { itemHasBillboardBrandMeta } from './studioLogo.js';
 import { formatPlayerDate, formatPlayerDuration, isFuturePlayerDate, isPlayerBackdropReady, pickRicherSummary, pinTvNeighborBackdrops, playerItemBackdropUrl, plexLogoUrl, prefetchHomeRowPosters, primeNearbyTvBillboard, warmPlayerBackdrop } from './playerUtils';
+import { useNativeHubStage, HUB_STAGE_ATTR } from './useNativeHubStage';
+import { usePlayerSettings } from './usePlayerSettings';
 import { PlayerTvStatusPanel } from './PlayerTvStatusPanel';
 import type { PlayerItem, PlayerPlayOptions } from './types';
 
@@ -232,8 +234,11 @@ export const PlayerTvSpot: React.FC<{ item: PlayerItem | null }> = ({ item }) =>
         ).trim()
         : '';
     const epLine = [epCode, episodeTitle].filter(Boolean).join(' · ');
-    const date = formatPlayerDate(item.originallyAvailableAt);
+    const { t } = useDiscoverI18n();
+    const dateText = formatPlayerDate(item.originallyAvailableAt);
     const dateIsFuture = isFuturePlayerDate(item.originallyAvailableAt);
+    // Not out yet: "Releasing on November 20, 2026" (and orange).
+    const date = dateText && dateIsFuture ? t('mediaPlayerPage.releasingOn', { date: dateText }) : dateText;
     const duration = formatPlayerDuration(item.durationMs);
     const rating = String(item.contentRating || '').trim();
     const year = item.type === 'episode' ? '' : (item.year ? String(item.year) : '');
@@ -336,6 +341,8 @@ export const PlayerTvHubStage: React.FC<Props> = ({
     const tvRowIndexRef = useRef(0);
     const tvRowsRef = useRef(rows);
     const tvRowFocusRef = useRef<Record<string, string>>({});
+    const tvFocusKeyLiveRef = useRef('');
+    tvFocusKeyLiveRef.current = tvFocusKey;
     tvRowIndexRef.current = tvRowIndex;
     tvRowsRef.current = rows;
 
@@ -354,7 +361,10 @@ export const PlayerTvHubStage: React.FC<Props> = ({
             ...base,
             ...extra,
             thumb: base.thumb || extra.thumb,
-            art: base.art || extra.art,
+            // Keep the billboard on the card's own picture. The focused poster paints art || thumb;
+            // taking the fetched details' art when the card has only a thumb gave the billboard a
+            // different image (episode still vs show art) and it flipped when the details landed.
+            art: base.art || (base.thumb ? undefined : extra.art),
             logo: extra.logo || base.logo,
             type: episodeBase ? 'episode' : (extra.type || base.type),
             title: base.title,
@@ -460,6 +470,15 @@ export const PlayerTvHubStage: React.FC<Props> = ({
         playlistsEnabled,
     ]);
 
+    // Stable between renders: a new array on every focus move defeated the stack's memo, so
+    // every built row of posters re-rendered mid-slide (a slow TV stick stalled right there).
+    const stackRows = useMemo(() => rows.map((row) => ({
+        ...row,
+        onViewAll: allowViewAll ? row.onViewAll : undefined,
+        viewAllLabel: allowViewAll && row.onViewAll ? 'View More' : undefined,
+        viewMoreShelf: allowViewAll ? row.viewMoreShelf : null,
+    })), [rows, allowViewAll]);
+
     useEffect(() => {
         setTvRowIndex(0);
         setTvFocusKey('');
@@ -501,17 +520,25 @@ export const PlayerTvHubStage: React.FC<Props> = ({
                 ? Math.min(list.length - 1, current + 1)
                 : Math.max(0, current - 1);
             const prev = list[current];
-            if (prev && tvFocusKey) tvRowFocusRef.current[prev.id] = tvFocusKey;
+            // tvFocusKey is debounced (it lags the remote by ~90ms+), so a quick Left then Up/Down
+            // saved the poster from BEFORE the move. Read the poster that is focused right now.
+            const liveEl = document.activeElement as HTMLElement | null;
+            const liveKey = String(liveEl?.closest?.('[data-tv-key]')?.getAttribute('data-tv-key') || '').trim();
+            const prevHas = (key: string) => Boolean(key) && Boolean(prev?.items.some((item) => String(item.ratingKey || '') === key));
+            const savedKey = prevHas(liveKey) ? liveKey : (prevHas(tvFocusKeyLiveRef.current) ? tvFocusKeyLiveRef.current : '');
+            if (prev && savedKey) tvRowFocusRef.current[prev.id] = savedKey;
             if (next !== current) {
                 setTvRowIndex(next);
             }
         };
         window.addEventListener(TV_HOME_ROW_EVENT, onRow);
         return () => window.removeEventListener(TV_HOME_ROW_EVENT, onRow);
-    }, [active, tvFocusKey]);
+    }, [active]);
 
     useEffect(() => {
         if (!active || !tvActiveRow?.id || !tvFocusKey) return;
+        // Ignore a stale key from the row we just left: it must never overwrite this row's own memory.
+        if (!tvActiveRow.items.some((item) => String(item.ratingKey || '') === tvFocusKey)) return;
         tvRowFocusRef.current[tvActiveRow.id] = tvFocusKey;
     }, [active, tvActiveRow?.id, tvFocusKey]);
 
@@ -520,8 +547,12 @@ export const PlayerTvHubStage: React.FC<Props> = ({
         const rowId = tvActiveRow.id;
         const rowHas = (key: string) => Boolean(key) && tvActiveRow.items.some((item) => String(item.ratingKey || '') === key);
         const remembered = peekRememberedTvFocusKey();
-        const saved = (rowHas(remembered) ? remembered : '')
-            || (rowHas(tvRowFocusRef.current[rowId] || '') ? tvRowFocusRef.current[rowId] : '')
+        // This row's own last poster wins. The path-wide "last focused" key is the poster from the
+        // row we just left, and library rows overlap (Recently Added / Released / collections), so
+        // preferring it snapped the new row to the same title instead of where you were in it.
+        const ownSaved = tvRowFocusRef.current[rowId] || '';
+        const saved = (rowHas(ownSaved) ? ownSaved : '')
+            || (rowHas(remembered) ? remembered : '')
             || (rowHas(tvFocusKey) ? tvFocusKey : '');
         let cancelled = false;
         const focusSaved = () => {
@@ -592,6 +623,25 @@ export const PlayerTvHubStage: React.FC<Props> = ({
         };
     }, [active, tvSpotItem?.ratingKey, tvSpotItem?.serverId]);
 
+    // Recommended rows and backdrop drawn by the native view (Android TV, when the native Home is on).
+    const [playerSettings] = usePlayerSettings();
+    const { t } = useDiscoverI18n();
+    const nativeRows = useMemo(() => rows.map((row) => ({ ...row, onViewAll: allowViewAll ? row.onViewAll : undefined })), [rows, allowViewAll]);
+    useNativeHubStage({
+        active,
+        loading,
+        rows: nativeRows,
+        tickPosition: playerSettings.watchedTickPosition,
+        viewMoreLabel: t('common.viewMore'),
+        resetKey,
+        onOpenItem,
+        onFocusKey: (index, rowId, key) => {
+            setTvFocusKey(key);
+            tvRowFocusRef.current[rowId] = key;
+            if (index !== tvRowIndexRef.current) setTvRowIndex(index);
+        },
+    });
+
     if (loading && !rows.length) {
         return <PlayerTvHomeStageSkeleton header={header} heroCard={false} />;
     }
@@ -614,6 +664,7 @@ export const PlayerTvHubStage: React.FC<Props> = ({
             ref={stageRef}
             className="tv-poster-rows player-home-page player-home-stage"
             data-tv-library="1"
+            {...{ [HUB_STAGE_ATTR]: '1' }}
             aria-label={ariaLabel}
         >
             {header}
@@ -626,12 +677,7 @@ export const PlayerTvHubStage: React.FC<Props> = ({
                 <PlayerTvSpot item={tvSpotItem} />
                 {tvActiveRow ? (
                     <PlayerTvRowStack
-                        rows={rows.map((row) => ({
-                            ...row,
-                            onViewAll: allowViewAll ? row.onViewAll : undefined,
-                            viewAllLabel: allowViewAll && row.onViewAll ? 'View More' : undefined,
-                            viewMoreShelf: allowViewAll ? row.viewMoreShelf : null,
-                        }))}
+                        rows={stackRows}
                         activeIndex={tvRowSafeIndex}
                         density={density}
                         restoreFocusById={tvRowFocusRef.current}

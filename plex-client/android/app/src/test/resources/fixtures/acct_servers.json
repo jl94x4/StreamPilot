@@ -1,0 +1,38 @@
+{
+ "route": "/api/media-player/servers",
+ "at": 1796308811574,
+ "enabledIds": [
+  "id-1",
+  "id-2"
+ ],
+ "servers": [
+  {
+   "id": "id-1",
+   "name": "SubZero",
+   "uri": "http://server-1.test:32400",
+   "local": false
+  },
+  {
+   "id": "id-2",
+   "name": "BKFTV",
+   "uri": "http://server-2.test:32400",
+   "local": false
+  }
+ ],
+ "requests": [],
+ "result": {
+  "servers": [
+   {
+    "id": "id-1",
+    "name": "SubZero",
+    "enabled": true
+   },
+   {
+    "id": "id-2",
+    "name": "BKFTV",
+    "enabled": true
+   }
+  ]
+ },
+ "error": null
+}

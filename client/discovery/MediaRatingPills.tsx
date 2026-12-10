@@ -39,6 +39,25 @@ const TvdbMark: React.FC = () => (
     </span>
 );
 
+/** The text of each pill MediaRatingPills draws (mark = the small brand label, text = the score), in order. For the native Title page. */
+export const ratingPillTexts = (ratings?: CombinedRatings | null, tmdbScore?: string | null, tvdbScore?: string | null): Array<{ mark: string; text: string; kind: 'rt-fresh' | 'rt-rotten' | 'imdb' | 'tmdb' | 'tvdb'; audience?: boolean }> => {
+    const out: Array<{ mark: string; text: string; kind: 'rt-fresh' | 'rt-rotten' | 'imdb' | 'tmdb' | 'tvdb'; audience?: boolean }> = [];
+    const rtCritics = Number(ratings?.rt?.criticsScore);
+    const rtAudience = Number(ratings?.rt?.audienceScore);
+    const imdbScore = ratings?.imdb?.criticsScore;
+    const imdbLabel = imdbScore == null || String(imdbScore) === ''
+        ? null
+        : typeof imdbScore === 'number'
+            ? (Number.isInteger(imdbScore) ? String(imdbScore) : imdbScore.toFixed(1))
+            : String(imdbScore);
+    if (Number.isFinite(rtCritics)) out.push({ mark: '', text: `${rtCritics}%`, kind: ratings?.rt?.criticsRating !== 'Rotten' ? 'rt-fresh' : 'rt-rotten' });
+    if (Number.isFinite(rtAudience)) out.push({ mark: '', text: `${rtAudience}%`, kind: ratings?.rt?.audienceRating !== 'Spilled' ? 'rt-fresh' : 'rt-rotten', audience: true });
+    if (imdbLabel) out.push({ mark: 'IMDb', text: imdbLabel, kind: 'imdb' });
+    if (tmdbScore) out.push({ mark: 'TMDB', text: tmdbScore, kind: 'tmdb' });
+    if (tvdbScore) out.push({ mark: 'TVDB', text: tvdbScore, kind: 'tvdb' });
+    return out;
+};
+
 type MediaRatingPillsProps = {
     ratings?: CombinedRatings | null;
     tmdbScore?: string | null;

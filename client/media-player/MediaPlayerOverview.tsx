@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, Play } from 'lucide-react';
 import { DiscoveryLogo, useDiscoverI18n } from './host';
 import { DiscoveryFactWidget } from '../discovery/DiscoveryFactWidget';
@@ -14,6 +14,7 @@ import {
 import type { PlayerItem, PlayerPersonCredit } from './types';
 import { useDiscoveryPreferences } from '../discovery/useDiscoveryPreferences';
 import { usePlayerSettings } from './usePlayerSettings';
+import { TvButton } from '../shared/TvButton';
 
 type PersonHandler = (person: { id: string; name: string; thumb?: string | null }) => void;
 type StudioHandler = (studio: { key: string; name: string; sectionKey?: string; mediaType?: 'movie' | 'show' }) => void;
@@ -328,7 +329,9 @@ export const useOverviewServiceLogos = (item: PlayerItem, region: string) => {
         watchRegion,
     ]);
 
-    return splitOverviewServiceLogos({
+    // Rebuilt only when its inputs change: it matches every label against the whole catalogue,
+    // and this hook re-renders on each TMDB answer as well as each focus move.
+    return useMemo(() => splitOverviewServiceLogos({
         plexName,
         plexNames,
         // Treat episodes/seasons as TV so Plex network labels land in Network, not Studio.
@@ -338,21 +341,29 @@ export const useOverviewServiceLogos = (item: PlayerItem, region: string) => {
         tmdbNetworks,
         tmdbCompanies,
         streamingProviders,
-    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [plexName, plexKey, isMovie, tmdbNetworks, tmdbCompanies, streamingProviders]);
 };
 
 export const OverviewSummary: React.FC<{ text: string }> = ({ text }) => {
     const { t } = useDiscoverI18n();
     const [open, setOpen] = useState(false);
-    const long = text.length > 420;
     const tvShell = isTvShell();
+    // Phones: three lines and an ellipsis, like the Plex app. Tap the text to read it all.
+    const phone = !tvShell && typeof document !== 'undefined' && document.documentElement?.dataset?.phone === '1';
+    const long = text.length > (phone ? 150 : 420);
     // TV preplay: always show the full synopsis — no clamp / read-more.
     return (
         <div className="media-overview-summary flex flex-col gap-2">
-            <p className={`text-sm sm:text-base lg:text-[17px] text-text leading-relaxed ${tvShell ? 'media-overview-summary-full' : (long && !open ? 'line-clamp-5' : '')}`}>
+            <p
+                className={`text-sm sm:text-base lg:text-[17px] text-text leading-relaxed ${tvShell ? 'media-overview-summary-full' : (long && !open ? (phone ? 'line-clamp-3' : 'line-clamp-5') : '')}`}
+                // TV: reserve one line per ~74 characters (up to eight) so the native text never runs into the Watch row.
+                style={tvShell ? { minHeight: `${Math.min(8, Math.max(1, Math.ceil(text.length / 74))) * 1.45 * 1.1333}rem` } : undefined}
+                onClick={phone && long ? () => setOpen((prev) => !prev) : undefined}
+            >
                 {text}
             </p>
-            {long && !tvShell ? (
+            {long && !tvShell && !phone ? (
                 <button
                     type="button"
                     onClick={() => setOpen((prev) => !prev)}
@@ -365,6 +376,33 @@ export const OverviewSummary: React.FC<{ text: string }> = ({ text }) => {
     );
 };
 
+/** A colour per genre (hue): well-known genres get a fitting one, anything else a stable hue from its name. */
+const GENRE_HUES: Array<[RegExp, number]> = [
+    [/horror|thriller|suspense/i, 0],
+    [/action|adventure|war/i, 22],
+    [/comedy|family|kids|children/i, 45],
+    [/animation|anime|fantasy/i, 285],
+    [/sci-?fi|science/i, 195],
+    [/drama/i, 215],
+    [/romance|love/i, 335],
+    [/crime|mystery|noir/i, 260],
+    [/documentary|history|biography|news/i, 150],
+    [/western/i, 30],
+    [/music|musical|pop|rock|dance|electronic/i, 300],
+    [/rap|hip.?hop|r&b|soul|funk/i, 40],
+    [/jazz|blues|classical|country|folk/i, 175],
+    [/metal|punk|alternative|indie|grunge/i, 350],
+    [/reality|game show|talk/i, 95],
+    [/sport/i, 120],
+];
+export const genreHue = (genre: string) => {
+    const hit = GENRE_HUES.find(([re]) => re.test(genre));
+    if (hit) return hit[1];
+    let hash = 0;
+    for (let i = 0; i < genre.length; i += 1) hash = (hash * 31 + genre.charCodeAt(i)) >>> 0;
+    return hash % 360;
+};
+
 export const OverviewGenres: React.FC<{ genres: string[] }> = ({ genres }) => {
     if (!genres.length) return null;
     return (
@@ -372,7 +410,8 @@ export const OverviewGenres: React.FC<{ genres: string[] }> = ({ genres }) => {
             {genres.map((genre) => (
                 <span
                     key={genre}
-                    className="px-2.5 py-1 rounded-lg bg-white/5 border border-border text-xs font-semibold text-muted"
+                    className="player-genre-pill px-2.5 py-1 rounded-lg bg-white/5 border border-border text-xs font-semibold text-muted"
+                    style={{ ['--genre-h' as string]: String(genreHue(genre)) } as React.CSSProperties}
                 >
                     {genre}
                 </span>
@@ -767,7 +806,7 @@ const EpisodeNeighborCard: React.FC<{
             className="player-episode-neighbor relative flex min-h-[5.8rem] min-w-0 shrink-0 items-center gap-3.5 rounded-xl border border-border bg-white/5 px-3.5 py-2.5 w-[28.6rem] max-w-full"
             data-tv-episode-neighbor="1"
         >
-            <button
+            <TvButton
                 type="button"
                 data-tv-item="1"
                 data-tv-action="1"
@@ -797,7 +836,7 @@ const EpisodeNeighborCard: React.FC<{
                         <p className="text-[11px] text-muted">{formatPlayerDuration(item.durationMs)}</p>
                     ) : null}
                 </div>
-            </button>
+            </TvButton>
             {item.canPlay ? (
                 <button
                     type="button"

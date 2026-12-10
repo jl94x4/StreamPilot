@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { readDocumentZoom } from '../shared/ui';
+import { readDocumentZoom, readRectZoom } from '../shared/ui';
 import { isAndroidTvUi } from './config';
 import {
     PLAYER_APP_BASE,
@@ -21,6 +21,7 @@ import {
 } from '../media-player/playerMemory';
 import { requestBrowseFocusAbs } from '../media-player/playerUtils';
 import { TV_SCREENSAVER_DISMISS_EVENT } from '../media-player/PlayerTvScreensaver';
+import { PLAYER_EXIT_PROMPT_EVENT } from '../media-player/PlayerExitDialog';
 import { showNativePlayer } from './nativePlayer';
 import { playNavSound } from '../media-player/navSounds';
 import {
@@ -30,6 +31,7 @@ import {
     rankRowsInDirection,
     searchFocusPlan,
 } from './tvSpatial.js';
+import { nativeDetailRailFocus, nativeHomeReleaseFocus, nativeRailFocus } from './nativeHome';
 
 const TV_ITEM = '[data-tv-item="1"]';
 const TV_RAIL = '[data-tv-rail="1"]';
@@ -61,16 +63,20 @@ const isEditableTarget = (target: EventTarget | null) => {
  */
 const hasLayout = (el: HTMLElement) => el.getClientRects().length > 0;
 
-const focusableTvItems = (root: ParentNode = document) => (
-    Array.from(root.querySelectorAll<HTMLElement>(TV_ITEM)).filter((el) => {
+const focusableTvItems = (root: ParentNode = document) => {
+    // The now-playing widget is the LAST stop going Up on any page: it is only reached through nowPlayingStep,
+    // never as an ordinary spatial candidate (it sits top-right, so it kept winning Up from anywhere on the page).
+    const onWidget = Boolean(document.activeElement?.closest?.('[data-np-root="1"]'));
+    return Array.from(root.querySelectorAll<HTMLElement>(TV_ITEM)).filter((el) => {
+        if (!onWidget && el.closest('[data-np-root="1"]')) return false;
         if (el.hasAttribute('disabled')) return false;
         if (el.getAttribute('aria-hidden') === 'true') return false;
         if (el.closest('[inert]')) return false;
         if (el.closest(TV_NAV_ROOT)) return false;
         if (!hasLayout(el)) return false;
         return el.tabIndex !== -1;
-    })
-);
+    });
+};
 
 /** Ordered content rails (excludes side nav and hidden screens). */
 const visibleContentRails = () => {
@@ -82,7 +88,7 @@ const visibleContentRails = () => {
     });
 };
 
-const TV_OVERLAY = '[data-tv-item-menu="1"], [data-tv-select-menu="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-whats-new="1"], [data-tv-home-switch="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [data-tv-playback="1"], [data-tv-playback-overlay="1"]';
+const TV_OVERLAY = '[data-tv-exit-dialog="1"], [data-tv-item-menu="1"], [data-tv-select-menu="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-whats-new="1"], [data-tv-home-switch="1"], [data-tv-library-manager="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [data-tv-playback="1"], [data-tv-playback-overlay="1"]';
 const TV_AUTH = '[data-tv-auth="1"]';
 const TV_WHATS_NEW_SCROLL = '[data-tv-whats-new-scroll="1"]';
 
@@ -156,10 +162,29 @@ const scrollOverlayOnly = (el: HTMLElement) => {
     // Rects are on-screen px but scrollTop is layout px: under the TV zoom (< 1) the raw
     // difference scrolled too little and left the focused row half cut off. Keep a margin
     // for the focus ring and a peek of the next row.
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const margin = Math.min(box.height / 3, row.height * 0.6 + 10);
     if (row.top - margin < box.top) scroller.scrollTop -= (box.top - row.top + margin) / zoom;
     else if (row.bottom + margin > box.bottom) scroller.scrollTop += (row.bottom + margin - box.bottom) / zoom;
+};
+
+/**
+ * Keep a focused sidebar library visible inside its own list. A long list (dozens of libraries) must
+ * follow focus down and up on any remote, including held-down presses, so this sets the position
+ * outright (no smooth scroll to be interrupted) and never moves the page.
+ */
+const keepNavItemVisible = (scroller: HTMLElement, el: HTMLElement) => {
+    const box = scroller.getBoundingClientRect();
+    const row = el.getBoundingClientRect();
+    const zoom = Math.max(0.01, readRectZoom());
+    const margin = Math.min(box.height / 4, row.height * 0.5);
+    let delta = 0;
+    if (row.top - margin < box.top) delta = (row.top - margin - box.top) / zoom;
+    else if (row.bottom + margin > box.bottom) delta = (row.bottom + margin - box.bottom) / zoom;
+    if (!delta) return;
+    const top = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, scroller.scrollTop + delta));
+    scroller.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+    if (Math.abs(scroller.scrollTop - top) > 2) scroller.scrollTop = top;
 };
 
 const PEEK_PX = 72;
@@ -181,7 +206,7 @@ const overflowXRailOf = (el: HTMLElement): HTMLElement | null => {
 
 /** Item position inside a rail in layout px (CSS zoom divides visual rects). */
 const offsetInScroller = (scroller: HTMLElement, node: HTMLElement) => {
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const s = scroller.getBoundingClientRect();
     const n = node.getBoundingClientRect();
     if (n.width > 1 || n.height > 1) {
@@ -565,8 +590,21 @@ const revealSeasonPill = (el: HTMLElement) => {
     if (!rail) return;
     const box = rail.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
-    if (rect.left < box.left - 2) rail.scrollLeft -= (box.left - rect.left);
-    else if (rect.right > box.right + 2) rail.scrollLeft += (rect.right - box.right);
+    // Rects are visual px; scrollLeft is layout px (they differ under the TV zoom).
+    const zoom = Math.max(0.01, readRectZoom());
+    const peek = 24 * zoom;
+    if (rect.left < box.left + peek) rail.scrollLeft -= (box.left + peek - rect.left) / zoom;
+    else if (rect.right > box.right - peek) rail.scrollLeft += (rect.right - box.right + peek) / zoom;
+};
+
+/** Left / Right along the season bar: pills past the visible edge are still next in line. */
+const stepSeasonPill = (from: HTMLElement, dir: 'left' | 'right'): HTMLElement | null => {
+    const rail = from.closest<HTMLElement>('.media-details-season-pills');
+    if (!rail) return null;
+    const items = Array.from(rail.querySelectorAll<HTMLElement>('[data-tv-season-pill="1"]')).filter(hasLayout);
+    const idx = items.indexOf(from);
+    if (idx < 0) return null;
+    return (dir === 'right' ? items[idx + 1] : items[idx - 1]) || null;
 };
 
 const sameDetailsEntryRow = (current: HTMLElement, firstBelow: HTMLElement) => {
@@ -587,7 +625,7 @@ const applyPinTvDetailsTop = (): boolean => {
         return true;
     }
 
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const gap = () => marker.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 
     scroller.scrollTop = 0;
@@ -628,7 +666,90 @@ export const pinTvDetailsTop = () => {
 };
 
 /** CSS zoom on TV makes element.scrollTop a no-op. Native scrollIntoView is what actually moves the page. */
+let glideRaf = 0;
+let glideTo = 0;
+
+/**
+ * Title / actor pages scroll the window. A scrollIntoView there snaps a whole row (up to a screen) in one frame, and the
+ * native layers drawn above it (backdrop, rails) follow a frame later: juddery. Work out where the browser would land,
+ * put the page back, and glide there instead (the native layers get a scroll event every frame).
+ */
+let lastOwnScrollAt = 0;
+let lastGoodY = 0;
+let guardInstalled = false;
+let guardPath = '';
+const syncGuardPath = () => {
+    const p = window.location.pathname;
+    if (p !== guardPath) {
+        guardPath = p;
+        lastGoodY = 0;
+    }
+};
+/**
+ * Handing focus between the native views and the page makes the WebView blur/refocus and, on title pages, the window
+ * can briefly report scrollY 0 with nobody having scrolled. Put the page back so it doesn't flash to the top.
+ */
+const installScrollGuard = () => {
+    if (guardInstalled) return;
+    guardInstalled = true;
+    window.addEventListener(
+        'scroll',
+        () => {
+            syncGuardPath();
+            const y = window.scrollY;
+            const onPage = !!document.querySelector('[data-tv-details="1"], [data-tv-person="1"]');
+            if (!onPage || document.documentElement.dataset.tv !== '1') return;
+            if (y < 1 && lastGoodY > 50 && performance.now() - lastOwnScrollAt > 300) {
+                window.scrollTo(0, lastGoodY);
+                return;
+            }
+            lastGoodY = y;
+        },
+        { passive: true },
+    );
+};
+
+const glideWindowTo = (to: number) => {
+    window.cancelAnimationFrame(glideRaf);
+    glideTo = to;
+    const from = window.scrollY < 1 && lastGoodY > 50 && performance.now() - lastOwnScrollAt > 300 ? lastGoodY : window.scrollY;
+    lastOwnScrollAt = performance.now();
+    const dist = to - from;
+    if (Math.abs(dist) < 2) return;
+    const start = performance.now();
+    const ms = Math.max(200, Math.min(380, 150 + Math.abs(dist) * 0.3));
+    const step = (now: number) => {
+        const t = Math.max(0, Math.min(1, (now - start) / ms)); // rAF timestamps can precede performance.now(): a negative t made the first frame jump backwards
+        const eased = 1 - (1 - t) ** 3;
+        lastOwnScrollAt = performance.now();
+        window.scrollTo(0, from + dist * eased);
+        if (t < 1) glideRaf = window.requestAnimationFrame(step);
+        else glideRaf = 0;
+    };
+    glideRaf = window.requestAnimationFrame(step);
+};
+
 const scrollEl = (node: HTMLElement, block: ScrollLogicalPosition, behavior: ScrollBehavior | 'css' = 'auto') => {
+    if (document.documentElement.dataset.tv === '1' && node.closest('[data-tv-details="1"], [data-tv-person="1"]')) {
+        installScrollGuard();
+        syncGuardPath();
+        try {
+            const glitched = !glideRaf && window.scrollY < 1 && lastGoodY > 50 && performance.now() - lastOwnScrollAt > 300;
+            if (glitched) window.scrollTo(0, lastGoodY);
+            const was = glideRaf ? glideTo : window.scrollY;
+            const from = window.scrollY;
+            node.scrollIntoView({ inline: 'nearest', block, behavior: 'auto' });
+            const to = window.scrollY;
+            window.scrollTo(0, from);
+            lastOwnScrollAt = performance.now();
+            if (Math.abs(to - from) > 1 || Math.abs(was - from) > 1) {
+                glideWindowTo(to);
+                return;
+            }
+        } catch {
+            /* fall through to the plain scroll */
+        }
+    }
     try {
         if (behavior === 'css') {
             // Omit behavior so #media-player-scroll's scroll-behavior: smooth applies.
@@ -711,19 +832,28 @@ const scrollHomeRowWithPeek = (row: HTMLElement, _dir: 'up' | 'down') => {
 const scrollSearchBodyTo = (el: HTMLElement, body: HTMLElement) => {
     const card = (el.closest('[data-tv-poster-card="1"], [data-tv-poster-btn="1"]') as HTMLElement | null) || el;
     const pad = 16;
+    // The poster plus the title / year line under it: a card scrolled to the bottom edge used to hide its caption.
+    const cardRect = () => {
+        const box = card.getBoundingClientRect();
+        const caption = card.nextElementSibling as HTMLElement | null;
+        if (!caption) return box;
+        const cap = caption.getBoundingClientRect();
+        if (cap.height < 2) return box;
+        return { top: box.top, bottom: Math.max(box.bottom, cap.bottom), height: Math.max(box.bottom, cap.bottom) - box.top, width: box.width } as DOMRect;
+    };
     const fits = () => {
         const bodyBox = body.getBoundingClientRect();
-        const cardBox = card.getBoundingClientRect();
+        const cardBox = cardRect();
         if (cardBox.height < 2 && cardBox.width < 2) return true;
         return cardBox.top >= bodyBox.top + 2 && cardBox.bottom <= bodyBox.bottom - 2;
     };
     if (fits()) return;
     const bodyBox = body.getBoundingClientRect();
-    const cardBox = card.getBoundingClientRect();
+    const cardBox = cardRect();
     const delta = cardBox.top < bodyBox.top + pad
         ? cardBox.top - (bodyBox.top + pad)
         : cardBox.bottom - (bodyBox.bottom - pad);
-    const zoom = Math.max(0.01, readDocumentZoom());
+    const zoom = Math.max(0.01, readRectZoom());
     const max = Math.max(0, body.scrollHeight - body.clientHeight);
     const next = Math.max(0, Math.min(max, body.scrollTop + delta / zoom));
     const before = body.scrollTop;
@@ -744,7 +874,7 @@ const scrollSearchBodyTo = (el: HTMLElement, body: HTMLElement) => {
     if (page) page.style.overflowY = prevY;
     if (fits()) return;
     const again = body.getBoundingClientRect();
-    const cardAgain = card.getBoundingClientRect();
+    const cardAgain = cardRect();
     const fix = cardAgain.top < again.top + pad
         ? cardAgain.top - (again.top + pad)
         : cardAgain.bottom - (again.bottom - pad);
@@ -759,6 +889,11 @@ const focusItem = (el: HTMLElement, block: ScrollLogicalPosition = 'nearest', di
         el.focus();
     }
     syncPosterFocusAttr();
+    const navList = el.closest<HTMLElement>('[data-tv-nav-libraries-scroll="1"]');
+    if (navList) {
+        keepNavItemVisible(navList, el);
+        return;
+    }
     const stickyHeader = el.closest<HTMLElement>('[data-tv-sticky-header="1"]');
     if (stickyHeader) {
         scrollEl(stickyHeader, 'start');
@@ -800,6 +935,19 @@ const focusItem = (el: HTMLElement, block: ScrollLogicalPosition = 'nearest', di
         scrollEl(el, 'nearest', 'css');
         return;
     }
+    // Insights boxes: scroll only as far as the box needs (centering threw the page to the middle),
+    // and bring the heading back when the first band is reached.
+    const insightsBand = el.closest<HTMLElement>('[data-tv-insights-band]');
+    if (insightsBand) {
+        if (insightsBand.getAttribute('data-tv-insights-band') === 'first') {
+            // scrollTop is a no-op under the TV zoom; scrolling the page's first element into view works.
+            const top = el.closest<HTMLElement>('[data-tv-insights-root="1"]');
+            if (top) scrollEl(top, 'start', 'css');
+        } else {
+            scrollEl(insightsBand, 'nearest', 'css');
+        }
+        return;
+    }
     if (isHeaderControl(el)) {
         if (el.closest('[data-tv-details="1"]')) {
             pinTvDetailsTop();
@@ -838,6 +986,27 @@ const focusItem = (el: HTMLElement, block: ScrollLogicalPosition = 'nearest', di
     const posterGrid = el.closest<HTMLElement>('[data-tv-poster-grid="1"], .upgrader-poster-grid');
     const posterCard = el.closest<HTMLElement>('[data-tv-poster-card="1"]')
         || (el.getAttribute('data-tv-poster-btn') === '1' ? el.parentElement : null);
+    // Insights poster rows and history groups: centre the whole group (heading and posters) so the
+    // row above and the row below both peek in and you can see where you are on the page. A group
+    // taller than the screen centres the focused line of posters instead.
+    if ((dir === 'up' || dir === 'down') && el.closest('[data-tv-insights-root="1"]')) {
+        const row = focusedRow(el);
+        const group = row.closest<HTMLElement>('section') || row;
+        const port = document.getElementById(PLAYER_SCROLL_ID)?.getBoundingClientRect();
+        const fitsOnScreen = !port || group.getBoundingClientRect().height <= port.height * 0.7;
+        // Same recipe as Home: balanced edge insets so centring leaves a sliver of the rows above
+        // and below, and an instant jump (stacked smooth scrolls left the page part-drawn).
+        const page = document.getElementById(PLAYER_SCROLL_ID);
+        if (page) {
+            const edge = Math.round(48 / Math.max(0.01, readDocumentZoom()));
+            page.style.scrollPaddingTop = `${edge}px`;
+            page.style.scrollPaddingBottom = `${edge}px`;
+        }
+        const target = fitsOnScreen ? group : (posterCard || el);
+        scrollRowWithoutPanningRails(target, 'center', 'auto');
+        window.requestAnimationFrame(() => scrollRowWithoutPanningRails(target, 'center', 'auto'));
+        return;
+    }
     // Wrapping poster grids (actor, library, hub): keep the whole card — art + title —
     // in the safe area. Centering the last row otherwise clips it on the bezel.
     if (posterGrid && posterCard) {
@@ -1034,6 +1203,17 @@ export const forgetHomePosterFocus = (rowIds: string[] = []) => {
     if (changed) persistTvFocusMaps(true);
 };
 
+/**
+ * Opening a page fresh (not coming Back to it): drop what was focused on an earlier visit, so the page lands on
+ * its default (Play / Resume, the right episode). The remembered key is persisted, and a stale one (a season or
+ * cast card from days ago) stopped the page focusing anything at all.
+ */
+export const forgetTvFocusFor = (path: string) => {
+    const id = String(path || '').replace(/\/+$/, '');
+    if (!id || !tvFocusByPath.delete(id)) return;
+    persistTvFocusMaps();
+};
+
 export const rememberTvFocusKey = (key: string, path = currentPath(), railScroll?: number) => {
     const id = String(key || '').trim();
     if (!id || !path) return;
@@ -1061,8 +1241,50 @@ const rememberRowFocus = (item: HTMLElement | null) => {
     persistTvFocusMaps();
 };
 
+/**
+ * Remembering where focus is reads layout and queries the row. Doing it inside every focus move cost
+ * about 13 ms per press on a Fire TV, so it waits until focus rests (and runs at once on Select / Back,
+ * or before a navigation captures the spot).
+ */
+const REMEMBER_FOCUS_DELAY_MS = 140;
+let rememberFocusTimer = 0;
+let rememberFocusTarget: HTMLElement | null = null;
+let rememberFocusPath = '';
+
+export const flushRememberedFocus = () => {
+    if (rememberFocusTimer) {
+        window.clearTimeout(rememberFocusTimer);
+        rememberFocusTimer = 0;
+    }
+    const el = rememberFocusTarget;
+    rememberFocusTarget = null;
+    if (!el || !el.isConnected) return;
+    const key = tvKeyOf(el);
+    if (!key) return;
+    const rail = el.closest<HTMLElement>('[data-tv-poster-rail="1"]');
+    rememberTvFocusKey(key, rememberFocusPath, rail?.scrollLeft);
+    rememberRowFocus(el);
+};
+
+const scheduleRememberFocus = (el: HTMLElement) => {
+    rememberFocusTarget = el;
+    rememberFocusPath = currentPath();
+    if (rememberFocusTimer) window.clearTimeout(rememberFocusTimer);
+    rememberFocusTimer = window.setTimeout(flushRememberedFocus, REMEMBER_FOCUS_DELAY_MS);
+};
+
+// The card the remote is on in the native poster grid (the page has no focused element for it: on Library Browse the
+// page's own focus is a tab), so opening a title does not remember the tab instead of the card.
+let nativeBrowseKey = '';
+export const setNativeBrowseFocusKey = (key: string) => { nativeBrowseKey = key; };
+
 /** Remember the focused poster and horizontal rail scroll before playback or navigation. */
 export const captureTvFocusSnapshot = () => {
+    flushRememberedFocus();
+    if (nativeBrowseKey && document.documentElement.dataset.nativeBrowse === '1') {
+        rememberTvFocusKey(nativeBrowseKey, currentPath());
+        return;
+    }
     const active = document.activeElement as HTMLElement | null;
     const item = active?.closest?.<HTMLElement>(TV_ITEM) || active;
     const key = tvKeyOf(item);
@@ -1085,6 +1307,8 @@ const findTvItemByKey = (key: string) => (
 
 /** Restore the last focused poster on this page. Retries until the kept-alive home rail has layout. */
 export const restoreTvFocus = (): boolean => {
+    // Insights always opens on its first box: a remembered poster far down the page threw the view to the middle.
+    if (document.querySelector('[data-tv-insights-band]')) return false;
     const snapshot = tvFocusByPath.get(currentPath());
     const key = snapshot?.key;
     if (!key) return false;
@@ -1119,6 +1343,8 @@ export const restoreTvFocusWhenReady = () => {
         return;
     }
     if (isPlayerSettingsPath()) {
+        // Settings always opens on its first tab (Home), whatever row was focused the last time.
+        tvFocusByPath.delete(currentPath());
         focusTvSettingsWhenReady();
         return;
     }
@@ -1262,6 +1488,10 @@ const nearestVerticalRow = (from: HTMLElement, dir: 'up' | 'down'): HTMLElement 
 };
 
 let lastBrowsePoster: HTMLElement | null = null;
+/** The native Browse grid leaves for the filters / A–Z bar: Left from the bar comes back to this card. */
+export const setTvBrowseReturnPoster = (poster: HTMLElement | null) => {
+    lastBrowsePoster = poster;
+};
 let browseColCache = { count: 0, cols: 0 };
 
 const browseAbsIndex = (el: HTMLElement) => {
@@ -1405,10 +1635,8 @@ const browseGridStep = (current: HTMLElement, dir: SpatialDir): HTMLElement | nu
         const items = focusableTvItems(alpha);
         const idx = items.findIndex((el) => el === current || el.contains(current));
         if (dir === 'up') {
-            return (idx > 0 ? items[idx - 1] : null)
-                || filterButton()
-                || libraryTabForFocus()
-                || null;
+            // "All" is the top of the bar: nothing above it, so the remote stays on it.
+            return idx > 0 ? items[idx - 1] : current;
         }
         if (dir === 'down') return idx >= 0 && idx < items.length - 1 ? items[idx + 1] : current;
         if (dir === 'right') return current;
@@ -1461,6 +1689,9 @@ const openSideNav = (from?: HTMLElement | null) => {
     setNavOpen(true);
     window.setTimeout(focusNavItem, 50);
 };
+
+/** The native Home hands Left-from-the-first-poster to the web sidebar. */
+export const openTvSideNav = () => openSideNav(null);
 
 const setNavOpen = (open: boolean) => {
     try {
@@ -1551,10 +1782,10 @@ export const focusTvContent = (): boolean => {
             return true;
         }
     }
+    if (isPlayerSettingsPath() && focusTvSettings()) return true;
     if (restoreTvFocus()) return true;
     if (isPlayerItemPath() && focusFirstSeasonEpisode()) return true;
     if (isPlayerItemPath() && focusTvPlayButton()) return true;
-    if (isPlayerSettingsPath() && focusTvSettings()) return true;
     if (isPlayerHomePath() && focusTvHero()) return true;
     const library = document.querySelector<HTMLElement>('[data-tv-library="1"]');
     if (library && hasLayout(library)) {
@@ -1562,6 +1793,15 @@ export const focusTvContent = (): boolean => {
         if (poster) {
             focusItem(poster, 'center');
             requestAnimationFrame(syncPosterFocusAttr);
+            return true;
+        }
+    }
+    // Insights opens on its first box, not on whichever poster rail happens to lie lowest.
+    const insightsFirst = document.querySelector<HTMLElement>('[data-tv-insights-band="first"]');
+    if (insightsFirst && hasLayout(insightsFirst)) {
+        const first = focusableTvItems(insightsFirst)[0];
+        if (first) {
+            focusItem(first, 'nearest');
             return true;
         }
     }
@@ -1631,10 +1871,29 @@ const listStep = (current: HTMLElement, dir: SpatialDir): HTMLElement | null => 
     if (dir !== 'up' && dir !== 'down') return null;
     const list = current.closest<HTMLElement>('[data-tv-list="1"]');
     if (!list) return null;
-    const items = focusableTvItems(list);
+    // Side buttons in a list row (a track's heart) are not list stops: Up / Down walks the rows themselves.
+    if (current.closest('[data-tv-list-skip="1"]')) return null;
+    const items = focusableTvItems(list).filter((el) => !el.closest('[data-tv-list-skip="1"]'));
     const idx = items.findIndex((el) => el === current || el.contains(current));
     if (idx < 0) return null;
     return (dir === 'down' ? items[idx + 1] : items[idx - 1]) || null;
+};
+
+/** Up with nothing above lands on the now-playing widget (music playing in the background), when there is one. */
+let beforeWidget: HTMLElement | null = null;
+const nowPlayingStep = (current: HTMLElement): HTMLElement | null => {
+    const root = document.querySelector<HTMLElement>('[data-np-root="1"]');
+    if (!root || root.contains(current)) return null;
+    const card = root.querySelector<HTMLElement>('[data-np="open"]');
+    if (card) beforeWidget = current;
+    return card;
+};
+
+/** Down from the now-playing widget: back where Up came from, else the page's first item. */
+const leaveWidgetDown = (): HTMLElement | null => {
+    if (beforeWidget?.isConnected && hasLayout(beforeWidget)) return beforeWidget;
+    const page = document.getElementById(PLAYER_SCROLL_ID);
+    return page ? focusableTvItems(page)[0] || null : null;
 };
 
 /** Settings tabs sit in a row. Down enters that section; Down from the last option lands on Save. */
@@ -1646,8 +1905,11 @@ const settingsStep = (current: HTMLElement, dir: SpatialDir): HTMLElement | null
     const panel = root.querySelector<HTMLElement>('[data-tv-settings-panel="1"]');
     const panelItems = panel ? focusableTvItems(panel) : [];
     if (onTab) {
-        if (dir !== 'down') return null;
-        return panelItems[0] || root.querySelector<HTMLElement>('[data-tv-settings-save="1"]');
+        // Up / Down walk the tab list (Right enters the page, handled by the spatial step).
+        const tabs = Array.from(root.querySelectorAll<HTMLElement>('[data-tv-settings-tabs="1"] [data-tv-item="1"]'));
+        const at = tabs.findIndex((el) => el === current || el.contains(current));
+        if (at < 0) return null;
+        return tabs[at + (dir === 'down' ? 1 : -1)] || null;
     }
     if (dir === 'up' && panelItems[0] && (current === panelItems[0] || panelItems[0].contains(current))) {
         const tabs = root.querySelector<HTMLElement>('[data-tv-settings-tabs="1"]');
@@ -1677,7 +1939,9 @@ const settingsStep = (current: HTMLElement, dir: SpatialDir): HTMLElement | null
 
 const focusTvSettings = (): boolean => {
     const root = document.querySelector<HTMLElement>('[data-tv-settings="1"]');
-    const first = root?.querySelector<HTMLElement>('[data-tv-item="1"]');
+    // The Home tab, always (not whichever control happens to come first in the page).
+    const first = root?.querySelector<HTMLElement>('[data-tv-key="settings-tab-home"]')
+        || root?.querySelector<HTMLElement>('[data-tv-item="1"]');
     if (!root || !first || !hasLayout(first)) return false;
     const top = root.querySelector<HTMLElement>('[data-tv-page-top="1"]') || root;
     scrollEl(top, 'start');
@@ -1756,6 +2020,201 @@ const focusFirstSeasonEpisode = (): boolean => {
     const offscreen = Boolean(port && (box.bottom > port.bottom - 8 || box.top < port.top + 8 || low));
     if (row && offscreen) scrollRowWithoutPanningRails(row, 'end');
     return document.activeElement === episode || episode.contains(document.activeElement);
+};
+
+/** The hidden web card behind a native episode rail card. */
+export const nativeEpisodeCardOf = (key: string): HTMLElement | null => {
+    if (!key) return null;
+    return document.querySelector<HTMLElement>(
+        `[data-tv-details="1"] [data-tv-episode-btn="1"][data-tv-key="${CSS.escape(key)}"]`,
+    );
+};
+
+/**
+ * The native episode rail moved to this episode: mirror it on the hidden web card (DOM focus, focus marker,
+ * remembered spot) without the pan / scroll work, which the native rail already did.
+ */
+export const mirrorNativeEpisodeFocus = (key: string): HTMLElement | null => {
+    const el = nativeEpisodeCardOf(key);
+    if (!el) return null;
+    if (document.activeElement !== el) {
+        try {
+            el.focus({ preventScroll: true });
+        } catch {
+            el.focus();
+        }
+    }
+    syncPosterFocusAttr();
+    rememberTvFocusKey(key);
+    rememberRowFocus(el);
+    return el;
+};
+
+/** A native details rail (cast / related) moved to this card: mirror it on the hidden web card. */
+export const mirrorNativeCardFocus = (el: HTMLElement | null): HTMLElement | null => {
+    if (!el) return null;
+    if (document.activeElement !== el) {
+        try {
+            el.focus({ preventScroll: true });
+        } catch {
+            el.focus();
+        }
+    }
+    syncPosterFocusAttr();
+    const key = el.getAttribute('data-tv-key') || '';
+    if (key) rememberTvFocusKey(key);
+    rememberRowFocus(el);
+    return el;
+};
+
+const isEpisodeTwin = (el: HTMLElement) => el.matches('[data-tv-episode-btn="1"]') && document.documentElement.dataset.nativeEps === '1';
+const isSeasonTabTwin = (el: HTMLElement) => el.matches('[data-tv-season-pill="1"][data-tv-key]') && document.documentElement.dataset.nativeTabs === '1';
+const isNativeTwin = (el: HTMLElement) => Boolean(el.closest('[data-native-rail]') || el.matches('[data-tv-action="1"][data-tv-key]') || isEpisodeTwin(el) || isSeasonTabTwin(el));
+
+/**
+ * Title page, native Up / Down between the buttons and the cast / related rails. The page would normally take the remote,
+ * mirror focus, run the key through its navigation and hand the remote back (~200ms, with the focus blinking). When the row
+ * above / below is made only of native twins the step is obvious, so work it out here: the nearest row, and in it the card
+ * closest to where the remote was. Anything else (header controls, season pills, web-only rows) returns null for the old path.
+ */
+let verticalUntil = 0;
+/** A native Up / Down is being answered by the page: its transient focus (the WebView focusing its first element) must not be handed back to native. */
+export const markNativeVertical = (ms = 700) => { verticalUntil = Date.now() + ms; };
+export const nativeVerticalActive = () => Date.now() < verticalUntil;
+/**
+ * Web focus can land on a hidden twin while a native Up / Down is still being answered; that focusin is (rightly) ignored, but
+ * if the focus is still sitting on that twin once the window is over, nothing native has it (an invisible button the next key
+ * has to climb out of). Run the handler again then.
+ */
+export const recheckTwinFocus = (target: HTMLElement | null, until: number, again: (event: FocusEvent) => void) => {
+    if (!target) return;
+    const wait = Math.max(0, Math.max(until, verticalUntil) - Date.now()) + 60;
+    window.setTimeout(() => {
+        if (!target.isConnected || document.activeElement !== target) return;
+        again({ target } as unknown as FocusEvent);
+    }, wait);
+};
+
+export type VerticalStep = { el: HTMLElement | null; native: boolean };
+export const nativeVerticalTarget = (from: HTMLElement, dir: string): VerticalStep | null => {
+    if (dir !== 'up' && dir !== 'down') return null;
+    // Title pages, and the search results (their rows are native rails too: stepping straight to the next row skips the
+    // slow page round trip that made Down feel laggy there).
+    const details = from.closest<HTMLElement>('[data-tv-details="1"]')
+        || from.closest<HTMLElement>('[data-tv-search-body="1"]');
+    if (!details) return null;
+    // Season / episode hubs: the page has explicit rules here (Watch sits under the episode rail by CSS order), so follow them.
+    const kind = details.getAttribute('data-tv-kind') || '';
+    if (kind === 'episode' || kind === 'season') {
+        const onEpisode = from.matches('[data-tv-episode-btn="1"]');
+        const onActions = Boolean(from.closest('[data-tv-action-row="1"]'));
+        if (onEpisode && dir === 'down') {
+            const play = detailsPlayButton(details);
+            return play && hasLayout(play) ? { el: play, native: isNativeTwin(play) } : null;
+        }
+        if (onEpisode && dir === 'up') {
+            // Any episode: Up goes to the season tabs (the season being shown), never a neighbour row or nowhere.
+            const pill = detailsSeasonPill(details);
+            return pill ? { el: pill, native: isNativeTwin(pill) } : null;
+        }
+        if (onActions && dir === 'up') {
+            const episode = detailsSpotlightEpisode(details);
+            return episode ? { el: episode, native: isNativeTwin(episode) } : null;
+        }
+    }
+    const fr = from.getBoundingClientRect();
+    const fx = fr.left + fr.width / 2;
+    const items = focusableTvItems(details).filter((el) => el !== from && !from.contains(el) && !el.contains(from));
+    const rows = items
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && r.height > 0 && (dir === 'down' ? r.top >= fr.bottom - 4 : r.bottom <= fr.top + 4));
+    // Nothing above / below: the key only lets the page settle (Up from the buttons brings it back to the top).
+    if (!rows.length) return { el: null, native: true };
+    const edge = dir === 'down' ? Math.min(...rows.map(({ r }) => r.top)) : Math.max(...rows.map(({ r }) => r.bottom));
+    const near = rows.filter(({ r }) => (dir === 'down' ? r.top - edge < 24 : edge - r.bottom < 24));
+    if (!near.length || near.some(({ el }) => !isNativeTwin(el) && (isHeaderControl(el) || el.hasAttribute('data-tv-season-pill')))) return null;
+    const onScreen = near.filter(({ r }) => r.right > 0 && r.left < window.innerWidth);
+    const pool = onScreen.length ? onScreen : near;
+    pool.sort((a, b) => Math.abs(a.r.left + a.r.width / 2 - fx) - Math.abs(b.r.left + b.r.width / 2 - fx));
+    return { el: pool[0].el, native: isNativeTwin(pool[0].el) };
+};
+
+/** Release the remote to the page, then keep the wanted twin focused while the WebView settles (it focuses its first element). */
+export const focusTwinAfterRelease = (el: HTMLElement, dir: string) => {
+    focusNativeVerticalTarget(el, dir);
+    [40, 100, 180].forEach((ms) => window.setTimeout(() => {
+        if (!el.isConnected || document.activeElement === el) return;
+        try { el.focus({ preventScroll: true }); } catch { /* ignore */ }
+        syncPosterFocusAttr();
+    }, ms));
+};
+
+/** The key native knows a twin by (`<railId>~<key>` for a rail card, `actions~<key>` for a button). */
+export const nativeKeyOfTwin = (el: HTMLElement): string => {
+    const key = el.getAttribute('data-tv-key') || '';
+    if (!key) return '';
+    const rail = el.closest<HTMLElement>('[data-native-rail]');
+    if (rail) return `${rail.getAttribute('data-native-rail') || ''}~${key}`;
+    if (isEpisodeTwin(el)) return `episode~${key}`;
+    if (isSeasonTabTwin(el)) return `tabs~${key}`;
+    return el.matches('[data-tv-action="1"][data-tv-key]') ? `actions~${key}` : '';
+};
+
+/** Hand the remote to the native view that draws this twin. */
+export const giveTwinToNative = (el: HTMLElement) => {
+    const nativeKey = nativeKeyOfTwin(el);
+    if (!nativeKey) return;
+    if (nativeKey.startsWith('episode~')) void nativeRailFocus(nativeKey.slice('episode~'.length));
+    else void nativeDetailRailFocus(nativeKey);
+};
+
+/**
+ * A native view's Up / Down on a title page (the railVertical event). Steps straight to the row the page would reach: another native
+ * row keeps the remote native; a web row gets the remote. False when the page must run the key itself (the caller's old path).
+ */
+export const answerNativeVertical = (from: HTMLElement, dir: string, stay: () => void): boolean => {
+    const step = nativeVerticalTarget(from, dir);
+    if (!step || tvOverlayRoot() || document.documentElement.getAttribute('data-tv-nav-open') === '1') return false;
+    markNativeVertical();
+    if (!step.el) {
+        if (dir === 'up') {
+            // Already at the top with music playing: the now-playing widget is the last stop going Up.
+            const top = pageTopFor(from);
+            const atTop = !top || top.getBoundingClientRect().top >= -4;
+            const widget = atTop ? nowPlayingStep(from) : null;
+            if (widget) {
+                void nativeHomeReleaseFocus().then(() => focusItem(widget, 'nearest', 'up'));
+                return true;
+            }
+            // Nothing that way: stay put (Up from the buttons brings the page back to the top).
+            scrollDetailsToTop(from);
+        }
+        stay();
+        return true;
+    }
+    const target = step.el;
+    if (step.native && nativeKeyOfTwin(target)) {
+        focusNativeVerticalTarget(target, dir);
+        giveTwinToNative(target);
+    } else {
+        // The WebView may focus its first element when it takes the remote: focus the target after that.
+        void nativeHomeReleaseFocus().then(() => focusTwinAfterRelease(target, dir));
+    }
+    return true;
+};
+
+/** Up from the buttons with nothing above: bring the page back to the top, the way the page's own Up does. */
+export const scrollDetailsToTop = (from: HTMLElement) => {
+    const top = pageTopFor(from);
+    if (top) scrollEl(top, 'start');
+};
+
+/** Focus the twin the page would have reached, scrolling the way its own Up / Down does. */
+export const focusNativeVerticalTarget = (el: HTMLElement, dir: string) => {
+    focusItem(el, 'nearest', dir as SpatialDir);
+    rememberRowFocus(el);
+    const key = el.getAttribute('data-tv-key') || '';
+    if (key) rememberTvFocusKey(key);
 };
 
 const itemPathKey = () => {
@@ -1853,7 +2312,7 @@ const TV_BACK_DEBOUNCE_MS = 320;
 
 const refocusAfterOverlay = () => {
     window.setTimeout(() => {
-        if (document.querySelector('[data-tv-select-menu="1"], [data-tv-item-menu="1"], [data-tv-home-switch="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [data-tv-file-info="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-whats-new="1"]')) return;
+        if (document.querySelector('[data-tv-select-menu="1"], [data-tv-item-menu="1"], [data-tv-home-switch="1"], [data-tv-library-manager="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"], [data-tv-file-info="1"], [data-tv-resume-dialog="1"], [data-tv-season-watch-dialog="1"], [data-tv-still-watching-dialog="1"], [data-tv-whats-new="1"], [data-tv-exit-dialog="1"]')) return;
         const active = document.activeElement as HTMLElement | null;
         if (active && active !== document.body && active !== document.documentElement) return;
         // Nothing remembered yet (e.g. What's New on first open): land on the first card.
@@ -1906,7 +2365,7 @@ const handleTvBack = (): boolean => {
         return true;
     }
     const overlayRoot = document.querySelector(
-        '[data-tv-select-menu="1"], [data-tv-item-menu="1"], [data-tv-home-switch="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"]',
+        '[data-tv-select-menu="1"], [data-tv-item-menu="1"], [data-tv-home-switch="1"], [data-tv-library-manager="1"], [data-tv-version-dialog="1"], [data-tv-track-dialog="1"], [data-tv-settings-dialog="1"]',
     );
     const selectFlag = document.documentElement?.dataset?.tvSelectOpen === '1';
     const menuFlag = document.documentElement?.dataset?.tvMenuOpen === '1';
@@ -1926,6 +2385,12 @@ const handleTvBack = (): boolean => {
             refocusAfterOverlay();
             return true;
         }
+    }
+    // "Exit StreamPilot?" is open: Back means Cancel.
+    const exitCancel = document.querySelector<HTMLElement>('[data-tv-exit-dialog="1"] [data-tv-exit-cancel="1"]');
+    if (exitCancel) {
+        exitCancel.click(); // Cancel puts the focus back on the sidebar itself
+        return true;
     }
     const whatsNewContinue = document.querySelector<HTMLElement>('[data-tv-whats-new="1"] [data-tv-whats-new-primary="1"]');
     if (whatsNewContinue) {
@@ -1961,6 +2426,13 @@ const handleTvBack = (): boolean => {
         return true;
     }
     if (isNavOpen()) {
+        // Home, sidebar open: the second Back asks to leave the app (Back used to close the sidebar, the next one
+        // opened it again, and the app could only be left with the Home button). Anywhere else it closes the sidebar.
+        const searchScreen = document.querySelector<HTMLElement>('[data-tv-search="1"]');
+        if (isPlayerHomePath() && !(searchScreen && hasLayout(searchScreen))) {
+            window.dispatchEvent(new Event(PLAYER_EXIT_PROMPT_EVENT));
+            return true;
+        }
         leaveNavToContent();
         return true;
     }
@@ -2115,6 +2587,7 @@ export const handlePhoneBack = (): boolean => {
 };
 
 export const handleAppBack = (): boolean => {
+    flushRememberedFocus();
     try {
         if (isAndroidTvUi()) {
             playNavSound('back');
@@ -2137,6 +2610,7 @@ declare global {
         __SMP_OPEN_SEARCH__?: () => void;
         __SMP_SEARCH_FOR__?: (query: string) => void;
         __SMP_OPEN_ITEM__?: (ratingKey: string, serverId?: string) => void;
+        __SMP_OPEN_ROUTE__?: (path: string) => void;
     }
 }
 
@@ -2275,6 +2749,8 @@ export const useTvRemote = (enabled = true) => {
         );
 
         const onKeyDown = (event: KeyboardEvent) => {
+            // Select or Back right after a move: the spot must be remembered before the screen changes.
+            if (rememberFocusTarget && (isConfirmKey(event) || isBackKey(event))) flushRememberedFocus();
             // A key while the screensaver is up only wakes it (PlayerTvScreensaver closes it).
             if (document.querySelector('[data-tv-screensaver="1"]')) {
                 event.preventDefault();
@@ -2485,6 +2961,16 @@ export const useTvRemote = (enabled = true) => {
             }
 
             let target: HTMLElement | null = null;
+            if (!menuRoot && current.closest('[data-np-root="1"]')) {
+                if (dir === 'up') return; // the widget is the top of every page
+                if (dir === 'down') {
+                    const back = leaveWidgetDown();
+                    if (back) {
+                        focusItem(back, 'nearest', dir);
+                        return;
+                    }
+                }
+            }
             if (!menuRoot && current.closest('[data-tv-home-hero="1"]')) {
                 if (dir === 'left' || dir === 'right') {
                     const heroIdx = Number(current.getAttribute('data-tv-hero-index') || 0);
@@ -2576,6 +3062,15 @@ export const useTvRemote = (enabled = true) => {
                     }
                 }
             }
+            if (!target && !menuRoot && (dir === 'left' || dir === 'right') && current.closest('.media-details-season-pills')) {
+                const pill = stepSeasonPill(current, dir);
+                if (pill) {
+                    focusItem(pill, 'nearest', dir);
+                    return;
+                }
+                // Last pill: stay put. First pill: Left falls through to the side menu.
+                if (dir === 'right') return;
+            }
             if (!target && !menuRoot && (dir === 'left' || dir === 'right') && !inBrowseChrome) {
                 const onEpisodeRail = Boolean(current.closest('[data-tv-episode-btn="1"]'));
                 // Native repeats stack on top of the hold timer and re-trigger smooth pans.
@@ -2603,6 +3098,9 @@ export const useTvRemote = (enabled = true) => {
                 }
                 if (dir !== 'left') return;
             }
+            // Nothing sits above the tabs: Up stays on them (the spatial search would otherwise hop to the
+            // hidden web poster under the native rows and bounce focus back down).
+            if (!target && !menuRoot && dir === 'up' && current.closest('.player-library-stage-chrome [data-tv-library-tabs="1"]')) return;
             // Library Recommended puts tabs inside the stage chrome. Down from
             // those tabs must land on posters — not fire row-swap (which leaves
             // focus stuck on Recommended with no ring on the cards).
@@ -2610,6 +3108,32 @@ export const useTvRemote = (enabled = true) => {
                 const poster = visibleStagePoster();
                 if (poster) {
                     focusItem(poster, 'nearest', dir);
+                    return;
+                }
+            }
+            // Down from any library tab lands on Sort when Browse shows its toolbar. Spatially the
+            // tabs on the right sit over the grid, so Down skipped the toolbar entirely.
+            if (!target && !menuRoot && dir === 'down' && current.closest('[data-tv-library-tabs="1"]')) {
+                const toolbar = document.querySelector<HTMLElement>('[data-tv-library-filters="1"]');
+                const first = toolbar ? focusableTvItems(toolbar)[0] : null;
+                if (first) {
+                    focusItem(first, 'start');
+                    return;
+                }
+            }
+            // The toolbar is one short row: Left / Right stay in it (never off to the letter bar,
+            // which then dropped focus into the grid), Down goes to the posters.
+            if (!target && !menuRoot && (dir === 'left' || dir === 'right') && current.closest('[data-tv-library-filters="1"]')) {
+                const toolbar = current.closest<HTMLElement>('[data-tv-library-filters="1"]');
+                const items = toolbar ? focusableTvItems(toolbar) : [];
+                const idx = items.findIndex((el) => el === current || el.contains(current));
+                if (idx >= 0) {
+                    const next = items[idx + (dir === 'right' ? 1 : -1)];
+                    if (next) focusItem(next, 'nearest', dir);
+                    else if (dir === 'left') {
+                        setNavOpen(true);
+                        window.setTimeout(focusNavItem, 50);
+                    }
                     return;
                 }
             }
@@ -2650,7 +3174,7 @@ export const useTvRemote = (enabled = true) => {
             }
             if (!target && !menuRoot && !inBrowseChrome && (dir === 'up' || dir === 'down')) {
                 const grid = current.closest<HTMLElement>(
-                    '[data-tv-poster-grid="1"], .upgrader-poster-grid, [data-tv-person-credits="1"]',
+                    '[data-tv-poster-grid="1"], .upgrader-poster-grid, [data-tv-person-credits="1"], [data-tv-wrap-grid="1"]',
                 );
                 if (grid) target = findSpatialTarget(current, dir, grid);
             }
@@ -2668,10 +3192,19 @@ export const useTvRemote = (enabled = true) => {
             if (!target && !menuRoot && dir === 'up') {
                 const top = pageTopFor(current);
                 if (top) {
+                    // Already at the top of the page: the now-playing widget is the last stop going Up.
+                    const atTop = top.getBoundingClientRect().top >= -4;
+                    const widget = atTop ? nowPlayingStep(current) : null;
+                    if (widget) {
+                        focusItem(widget, 'nearest', dir);
+                        return;
+                    }
                     scrollEl(top, 'start');
                     return;
                 }
             }
+            // Nothing else above (rows pages, library): the widget is the last stop.
+            if (!target && !menuRoot && dir === 'up') target = nowPlayingStep(current);
             if (target) {
                 if (dir === 'up' || dir === 'down') rewindUnfocusedPosterRail(current, target);
                 focusItem(target, 'nearest', dir);
@@ -2706,11 +3239,10 @@ export const useTvRemote = (enabled = true) => {
                 suppressMenuConfirm = true;
             }
             const itemEl = target.closest<HTMLElement>(TV_ITEM) || target;
-            const key = tvKeyOf(itemEl);
-            if (key && !target.closest(TV_NAV_ROOT)) {
-                const rail = itemEl.closest<HTMLElement>('[data-tv-poster-rail="1"]');
-                rememberTvFocusKey(key, currentPath(), rail?.scrollLeft);
-                rememberRowFocus(itemEl);
+            if (!target.closest(TV_NAV_ROOT)) {
+                // Remembering the spot reads layout (scrollLeft) and queries the row: on a Fire TV that was
+                // ~13 ms inside every press. Do it once focus rests; Select / Back flush it first.
+                scheduleRememberFocus(itemEl);
             }
         };
 
@@ -2722,7 +3254,9 @@ export const useTvRemote = (enabled = true) => {
             if (!isPlayerHomePath() || isAuthScreen() || isNavOpen()) return;
             if (document.querySelector(TV_OVERLAY) || document.querySelector('[data-tv-screensaver="1"]')) return;
             const active = document.activeElement as HTMLElement | null;
-            if (active && active !== document.body && active !== document.documentElement && hasLayout(active)) return;
+            // A closed nav icon holding focus is not "something selected": land on the first card instead.
+            const onClosedNav = !!active?.closest?.(TV_NAV_ROOT);
+            if (!onClosedNav && active && active !== document.body && active !== document.documentElement && hasLayout(active)) return;
             if (!restoreTvFocus()) focusTvHeroWhenReady();
         };
 

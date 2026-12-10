@@ -296,13 +296,13 @@ def save_config(new_data, merge=True):
             config['number_of_collections_to_pin'] = {
                 k: v for k, v in pins.items() if k in managed
             }
-            
+
         ensure_dir_exists(CONFIG_FILE)
-        
+
         # Atomic write using a temporary file
         import tempfile
         import shutil
-        
+
         fd, temp_path = tempfile.mkstemp(dir=os.path.dirname(CONFIG_FILE) or ".", prefix="config_tmp_")
         try:
             with os.fdopen(fd, 'w') as f:
@@ -313,7 +313,7 @@ def save_config(new_data, merge=True):
             if os.path.exists(temp_path):
                 os.remove(temp_path)
             raise e
-            
+
         return True
     except Exception as e:
         logging.error(f"Failed to save config: {e}")
@@ -827,7 +827,7 @@ def fetch_source_items(source_type, source_id, config):
     tmdb_key = config.get('tmdb_api_key')
     trakt_id = config.get('trakt_client_id')
     headers = {'Content-Type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': trakt_id}
-    
+
     items = []
     try:
         if source_type == 'trending_preset':
@@ -1036,7 +1036,7 @@ def fetch_source_items(source_type, source_id, config):
                     logging.warning(f"TMDB collection {collection_id} returned HTTP {resp.status_code}")
     except Exception as e:
         logging.error(f"Error fetching source items for {source_type}: {e}")
-            
+
     return items
 
 
@@ -1886,7 +1886,7 @@ def _managed_job_id(library_name, title):
     return f"{lib}::{name}".lower()
 
 
-def _register_managed_job(library_name, title, source_type, source_id, sort_order='custom', auto_sync=True, rating_key=None):
+def _register_managed_job(library_name, title, source_type, source_id, sort_order='custom', auto_sync=True, rating_key=None, extra=None):
     managed = load_managed_collections()
     job_id = _managed_job_id(library_name, title)
     existing = managed.get(job_id) if isinstance(managed.get(job_id), dict) else {}
@@ -1917,6 +1917,11 @@ def _register_managed_job(library_name, title, source_type, source_id, sort_orde
         "last_run": existing.get('last_run') or "Never",
         "next_run": existing.get('next_run') or (datetime.now() + timedelta(hours=6)).strftime("%Y-%m-%d %H:%M:%S"),
     }
+    for field in ('interval_hours', 'min_items'):
+        if existing.get(field):
+            payload[field] = existing.get(field)
+    if isinstance(extra, dict):
+        payload.update({k: v for k, v in extra.items() if v})
     keep_key = str(rating_key or existing.get('rating_key') or existing.get('ratingKey') or '').strip()
     if keep_key:
         payload['rating_key'] = keep_key
@@ -1952,6 +1957,102 @@ _collection_create_locks_guard = threading.Lock()
 
 def _normalize_collection_title(title):
     return str(title or '').strip()
+
+
+def _creation_options(raw):
+    """Per-collection choices from the Creator review dialog (all optional)."""
+    raw = raw if isinstance(raw, dict) else {}
+
+    def num(key, lo, hi):
+        try:
+            return max(lo, min(hi, int(raw.get(key) or 0)))
+        except (TypeError, ValueError):
+            return 0
+
+    poster = str(raw.get('poster') or 'auto').strip().lower()
+    if poster not in ('auto', 'plex', 'item'):
+        poster = 'auto'
+    return {
+        'min_items': num('min_items', 0, 5000),
+        'interval_hours': num('interval_hours', 0, 720) or None,
+        'exclude_from_pinning': bool(raw.get('exclude_from_pinning')),
+        'poster': poster,
+        'poster_item_key': str(raw.get('poster_item_key') or '').strip(),
+        'allow_overwrite': bool(raw.get('allow_overwrite')),
+    }
+
+
+def _find_creation_conflicts(library, library_name, title, source_type='', source_id=''):
+    """Existing collection with this name, or another job already syncing from the same source."""
+    conflicts = []
+    try:
+        existing = _resolve_collection(library, title=title)
+    except Exception:
+        existing = None
+    if existing is not None:
+        conflicts.append({
+            'kind': 'same_name',
+            'title': str(getattr(existing, 'title', '') or title),
+            'ratingKey': str(getattr(existing, 'ratingKey', '') or ''),
+            'itemCount': _collection_item_count_light(existing),
+        })
+    if source_type:
+        want_type = normalize_source_type(source_type, source_id)
+        want_id = str(source_id or '')
+        for job in (load_managed_collections() or {}).values():
+            if not isinstance(job, dict) or job.get('library') != library_name:
+                continue
+            if str(job.get('name') or '').strip() == title:
+                continue
+            if (
+                normalize_source_type(job.get('source_type'), job.get('source_id')) == want_type
+                and str(job.get('source_id') or '') == want_id
+            ):
+                conflicts.append({'kind': 'same_source', 'title': str(job.get('name') or ''), 'ratingKey': str(job.get('rating_key') or ''), 'itemCount': None})
+    return conflicts
+
+
+def _duplicate_error(conflicts):
+    first = conflicts[0]
+    if first['kind'] == 'same_name':
+        return f"A collection called '{first['title']}' already exists. Confirm to overwrite it."
+    return f"'{first['title']}' already syncs from this same source. Confirm to create another."
+
+
+def _exclude_title_from_pinning(title):
+    """Keep a collection out of the automatic home-screen pinning rotation."""
+    try:
+        raw = _read_raw_config()
+        current = raw.get('exclusion_list') if isinstance(raw.get('exclusion_list'), list) else []
+        if title not in [str(x).strip() for x in current]:
+            save_config({'exclusion_list': list(current) + [title]}, merge=True)
+    except Exception as e:
+        logging.warning("Could not exclude '%s' from pinning: %s", title, e)
+
+
+def _apply_poster_choice(coll, options, **art_kwargs):
+    """Poster mode from the review dialog: auto (default), keep Plex's own, or one title's poster."""
+    mode = (options or {}).get('poster', 'auto')
+    if mode == 'plex':
+        return False
+    if mode == 'item':
+        key = (options or {}).get('poster_item_key')
+        if key:
+            try:
+                server = getattr(coll, '_server', None) or get_plex_instance()
+                item = server.fetchItem(int(key))
+                url = getattr(item, 'posterUrl', None)
+                if url:
+                    coll.uploadPoster(url=url)
+                    try:
+                        coll.lockPoster()
+                    except Exception:
+                        pass
+                    log_action(f"Set poster for collection '{getattr(coll, 'title', '?')}' from '{getattr(item, 'title', '?')}'.")
+                    return True
+            except Exception as e:
+                logging.warning("Chosen poster could not be used, falling back to automatic art: %s", e)
+    return _ensure_collection_art(coll, **art_kwargs)
 
 
 @contextmanager
@@ -2066,6 +2167,18 @@ def _delete_duplicate_collections(library, title, keep_rating_key=None):
     return removed
 
 
+def _delta_titles(items, limit=12):
+    out = []
+    for item in items or []:
+        title = str(getattr(item, 'title', '') or '').strip()
+        if title:
+            year = getattr(item, 'year', None)
+            out.append(f"{title} ({year})" if year else title)
+        if len(out) >= limit:
+            break
+    return out
+
+
 def _update_collection_items_in_place(coll, matched_items, label):
     """Sync collection membership. Returns {changed, added, removed, memberKeys}."""
     current_by_key = {}
@@ -2097,6 +2210,8 @@ def _update_collection_items_in_place(coll, matched_items, label):
         'changed': bool(to_add or to_remove),
         'added': len(to_add),
         'removed': len(to_remove),
+        'added_titles': _delta_titles(to_add),
+        'removed_titles': _delta_titles(to_remove),
         'memberKeys': sorted(target_by_key.keys()),
     }
 
@@ -2569,6 +2684,8 @@ def _ensure_random_smart_collection(library, title, matched_items, label='Collex
             'changed': bool(to_add or to_remove) or created,
             'added': len(to_add),
             'removed': len(to_remove),
+            'added_titles': _delta_titles(to_add),
+            'removed_titles': _delta_titles(to_remove),
             'memberKeys': sorted(target_by_key.keys()),
         }
 
@@ -3179,13 +3296,14 @@ def _ensure_collection_art(coll, source_type='', source_id='', external_items=No
     return False
 
 
-def create_collection_from_source(library_name, title, source_type, source_id='', sort_order='custom', auto_sync=True, external_items=None):
+def create_collection_from_source(library_name, title, source_type, source_id='', sort_order='custom', auto_sync=True, external_items=None, options=None):
     """
     Fetch source (or use provided items), match to Plex, create collection, optionally register Job.
     Returns dict: success, matched, total, job_id, title, error?
     """
     title = _normalize_collection_title(title)
     library_name = str(library_name or '').strip()
+    options = _creation_options(options)
     config = load_config()
     label = config.get('collexions_label', 'Collexions')
     plex = get_plex_instance()
@@ -3222,10 +3340,21 @@ def create_collection_from_source(library_name, title, source_type, source_id=''
             mismatch = library_media_mismatch_error(library, source_type, source_id, items)
             if mismatch:
                 return {"success": False, "error": mismatch, "matched": 0, "total": len(items)}
+            if not options['allow_overwrite']:
+                conflicts = _find_creation_conflicts(library, library_name, title, source_type, source_id)
+                if conflicts:
+                    return {"success": False, "code": "duplicate", "error": _duplicate_error(conflicts), "conflicts": conflicts}
             logging.info(f"Matching {len(items)} source items against library '{library_name}'...")
             matched_items = _match_external_to_plex(library, items)
             if not matched_items:
                 return {"success": False, "error": "No items matched your local library", "matched": 0, "total": len(items)}
+            if options['min_items'] and len(matched_items) < options['min_items']:
+                return {
+                    "success": False,
+                    "error": f"Only {len(matched_items)} titles matched your library; the minimum is {options['min_items']}.",
+                    "matched": len(matched_items),
+                    "total": len(items),
+                }
 
             vis = _capture_collection_visibility(_resolve_collection(library, title=title))
             coll, created_fresh, membership_delta = _upsert_plex_collection(
@@ -3237,8 +3366,9 @@ def create_collection_from_source(library_name, title, source_type, source_id=''
             )
             _notify_portal_collection_updated(coll, library_name, title, membership_delta)
 
-            art_set = _ensure_collection_art(
+            art_set = _apply_poster_choice(
                 coll,
+                options,
                 source_type=source_type,
                 source_id=source_id,
                 external_items=items,
@@ -3259,8 +3389,14 @@ def create_collection_from_source(library_name, title, source_type, source_id=''
                     sort_order,
                     auto_sync=True,
                     rating_key=getattr(coll, 'ratingKey', None),
+                    extra={
+                        **({'interval_hours': options['interval_hours']} if options['interval_hours'] else {}),
+                        **({'min_items': options['min_items']} if options['min_items'] else {}),
+                    },
                 )
 
+            if options['exclude_from_pinning']:
+                _exclude_title_from_pinning(title)
             GALLERY_CACHE['data'] = None
             log_action(f"Created/updated collection '{title}' with {len(matched_items)}/{len(items)} items matched.")
             return {
@@ -3269,6 +3405,9 @@ def create_collection_from_source(library_name, title, source_type, source_id=''
                 "total": len(items),
                 "job_id": job_id,
                 "title": title,
+                "library": library_name,
+                "rating_key": str(getattr(coll, 'ratingKey', '') or ''),
+                "created_fresh": bool(created_fresh),
                 "art_set": bool(art_set),
                 "web_fixes": web_fixes,
             }
@@ -3281,7 +3420,11 @@ def create_collection_from_source(library_name, title, source_type, source_id=''
 
 def _stamp_job_run(job, status, error=''):
     job['last_run'] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    job['next_run'] = (datetime.now() + timedelta(hours=6)).strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        hours = max(1, min(720, int(job.get('interval_hours') or 6)))
+    except (TypeError, ValueError):
+        hours = 6
+    job['next_run'] = (datetime.now() + timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
     job['last_status'] = status
     job['last_error'] = str(error or '').strip()[:500]
 
@@ -3351,11 +3494,11 @@ def run_sync_job(job_id=None):
     managed = load_managed_collections()
     if not managed:
         return
-        
+
     config = load_config()
     plex_url = config.get('plex_url')
     plex_token = config.get('plex_token')
-    
+
     if not plex_url or not plex_token:
         log_action("Sync failed: Plex URL or Token missing.")
         if job_id and job_id in managed:
@@ -3375,12 +3518,12 @@ def run_sync_job(job_id=None):
         return
 
     jobs_to_run = [job_id] if job_id else list(managed.keys())
-    
+
     for mid in jobs_to_run:
         job = managed.get(mid)
         if not job or (not job_id and not job.get('auto_sync', True)):
             continue
-            
+
         coll_name = job.get('name')
         lib_name = job.get('library')
         source_id = job.get('source_id')
@@ -3390,7 +3533,7 @@ def run_sync_job(job_id=None):
         sort_order = _normalize_sort_order(job.get('sort_order', 'custom'))
         if sort_order != job.get('sort_order'):
             job['sort_order'] = sort_order
-        
+
         # Respect schedule if not run manually
         if not job_id:
             next_run_str = job.get('next_run')
@@ -3401,7 +3544,7 @@ def run_sync_job(job_id=None):
                         continue # Skip, not time yet
                 except Exception:
                     pass # Invalid or missing format, proceed to run
-            
+
         log_action(f"Auto-Sync: Syncing items for '{coll_name}'...")
 
         # 1. Fetch latest items
@@ -3410,7 +3553,7 @@ def run_sync_job(job_id=None):
             log_action(f"Auto-Sync: No items found for '{coll_name}'. Skipping.")
             _stamp_job_run(job, 'failed', 'No items found from source')
             continue
-            
+
         # 2. Update Plex Collection (recreate if missing)
         try:
             library = plex.library.section(lib_name)
@@ -3439,6 +3582,14 @@ def run_sync_job(job_id=None):
             if not plex_items:
                 log_action(f"Auto-Sync: No matching Plex items found for '{coll_name}'.")
                 _stamp_job_run(job, 'failed', 'No matching Plex items found')
+                continue
+            try:
+                job_min_items = int(job.get('min_items') or 0)
+            except (TypeError, ValueError):
+                job_min_items = 0
+            if job_min_items and len(plex_items) < job_min_items:
+                log_action(f"Auto-Sync: Skipping '{coll_name}' - only {len(plex_items)} titles matched (minimum {job_min_items}).")
+                _stamp_job_run(job, 'warning', f'Only {len(plex_items)} titles matched (minimum {job_min_items}); collection left unchanged.')
                 continue
 
             try:
@@ -3488,6 +3639,19 @@ def run_sync_job(job_id=None):
                         log_action(f"Auto-Sync: Created '{coll_name}' with {len(plex_items)} items.")
                     else:
                         log_action(f"Auto-Sync: Updated '{coll_name}' in place (key {coll_key or keep_key or '?'}).")
+                    try:
+                        job['last_change'] = {
+                            'at': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                            'added': int(membership_delta.get('added') or 0),
+                            'removed': int(membership_delta.get('removed') or 0),
+                            'total': len(plex_items),
+                            'source_total': len(items),
+                            'created': bool(created_fresh),
+                            'added_titles': list(membership_delta.get('added_titles') or (_delta_titles(plex_items) if created_fresh else []))[:12],
+                            'removed_titles': list(membership_delta.get('removed_titles') or [])[:12],
+                        }
+                    except Exception:
+                        pass
                     if membership_delta.get('skipped_smart'):
                         _stamp_job_run(
                             job,
@@ -3510,9 +3674,101 @@ def run_sync_job(job_id=None):
     save_managed_collections(managed)
     GALLERY_CACHE['data'] = None
 
+# --- Daily backups of config + sync jobs (restorable from Config) ---
+CONFIG_BACKUP_DIR = os.path.join(_DATA_ROOT, "config", "backups")
+CONFIG_BACKUP_KEEP_DAILY = 14
+CONFIG_BACKUP_KEEP_SAFETY = 5
+_BACKUP_DAILY_RE = re.compile(r'^collexions-(\d{4}-\d{2}-\d{2})\.json$')
+_BACKUP_SAFETY_RE = re.compile(r'^collexions-before-restore-(\d{8}T\d{6})\.json$')
+_BACKUP_LOCK = threading.Lock()
+
+
+def _write_config_backup(name):
+    """Snapshot raw config (pin rules, exclusions, keys) and managed sync jobs into one file."""
+    raw = _read_raw_config()
+    jobs = load_managed_collections()
+    if not raw and not jobs:
+        return None
+    os.makedirs(CONFIG_BACKUP_DIR, exist_ok=True)
+    path = os.path.join(CONFIG_BACKUP_DIR, name)
+    payload = {
+        "version": 1,
+        "savedAt": datetime.now().isoformat(),
+        "config": raw,
+        "jobs": jobs,
+    }
+    tmp = path + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(payload, f)
+    os.replace(tmp, path)
+    return {"name": name, "jobs": len(jobs) if isinstance(jobs, dict) else 0}
+
+
+def _prune_config_backups():
+    try:
+        names = os.listdir(CONFIG_BACKUP_DIR)
+    except OSError:
+        return
+    daily = sorted((n for n in names if _BACKUP_DAILY_RE.match(n)), reverse=True)
+    safety = sorted((n for n in names if _BACKUP_SAFETY_RE.match(n)), reverse=True)
+    for name in daily[CONFIG_BACKUP_KEEP_DAILY:] + safety[CONFIG_BACKUP_KEEP_SAFETY:]:
+        try:
+            os.remove(os.path.join(CONFIG_BACKUP_DIR, name))
+        except OSError:
+            pass
+
+
+def backup_config_if_due():
+    """Once per day. Never overwrites today's file, and never writes an empty snapshot."""
+    name = f"collexions-{datetime.now().strftime('%Y-%m-%d')}.json"
+    with _BACKUP_LOCK:
+        if os.path.exists(os.path.join(CONFIG_BACKUP_DIR, name)):
+            return False
+        try:
+            made = _write_config_backup(name)
+            if made:
+                _prune_config_backups()
+                logging.info("Config backup written: %s", name)
+            return bool(made)
+        except Exception as e:
+            logging.warning("Config backup failed: %s", e)
+            return False
+
+
+def _list_config_backups():
+    out = []
+    try:
+        names = os.listdir(CONFIG_BACKUP_DIR)
+    except OSError:
+        return out
+    for name in names:
+        daily = _BACKUP_DAILY_RE.match(name)
+        safety = _BACKUP_SAFETY_RE.match(name)
+        if not daily and not safety:
+            continue
+        path = os.path.join(CONFIG_BACKUP_DIR, name)
+        try:
+            with open(path, 'r') as f:
+                data = json.load(f)
+            cfg = data.get('config') if isinstance(data.get('config'), dict) else {}
+            jobs = data.get('jobs') if isinstance(data.get('jobs'), dict) else {}
+            out.append({
+                "name": name,
+                "kind": "daily" if daily else "before-restore",
+                "date": daily.group(1) if daily else None,
+                "savedAt": datetime.fromtimestamp(os.path.getmtime(path)).isoformat(),
+                "libraries": len(cfg.get('library_names') or []),
+                "jobs": len(jobs),
+            })
+        except Exception:
+            continue
+    return sorted(out, key=lambda row: row["savedAt"], reverse=True)
+
+
 def background_sync_loop():
     """Background thread that checks for due jobs every 10 minutes."""
     while True:
+        backup_config_if_due()
         try:
             run_sync_job()
         except Exception as e:
@@ -4322,11 +4578,11 @@ def get_logs():
             with open(LOG_FILE, 'rb') as f:
                 f.seek(0, os.SEEK_END)
                 file_size = f.tell()
-                
+
                 # Seek backwards from the end
                 offset = min(file_size, max_bytes)
                 f.seek(file_size - offset)
-                
+
                 content = f.read().decode('utf-8', errors='replace')
                 # Optional: Split lines to ensure we don't start mid-line
                 lines = content.splitlines()
@@ -4510,65 +4766,148 @@ def validate_config_endpoint():
     })
 
 
+_HISTORY_LOCK = threading.RLock()
+_HISTORY_SYNC_STATE = {'last': 0.0, 'running': False}
+# History is normally filled from the log whenever the Stats page asks for it. Also refresh it
+# in the background so rotation counts (Smart Summary, Stats) never depend on someone opening
+# a page before the log is cleared or trimmed.
+HISTORY_BACKGROUND_SYNC_SECONDS = 300
+
+
+def _write_history_atomic(data):
+    """Write history via temp file + rename so a crash/timeout can never leave half a file."""
+    ensure_dir_exists(HISTORY_FILE)
+    tmp_path = f"{HISTORY_FILE}.tmp"
+    with open(tmp_path, 'w') as f:
+        json.dump(data, f, separators=(',', ':'))
+    os.replace(tmp_path, HISTORY_FILE)
+
+
+def _load_history_list():
+    """Return the stored history list; quarantine and reset it when the file is unreadable."""
+    if not os.path.exists(HISTORY_FILE):
+        return []
+    try:
+        with open(HISTORY_FILE, 'r') as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception as e:
+        stamp = time.strftime('%Y%m%d-%H%M%S')
+        broken = f"{HISTORY_FILE}.corrupt-{stamp}"
+        try:
+            os.replace(HISTORY_FILE, broken)
+            logging.error(f"history.json was unreadable ({e}); moved to {broken} and rebuilding from the log.")
+        except Exception as move_err:
+            logging.error(f"history.json unreadable ({e}) and could not be quarantined: {move_err}")
+        return []
+
+
+def _background_history_sync_if_due(min_interval=None):
+    now = time.time()
+    state = _HISTORY_SYNC_STATE
+    gap = HISTORY_BACKGROUND_SYNC_SECONDS if min_interval is None else min_interval
+    if state['running'] or (now - state['last']) < gap:
+        return
+    state['running'] = True
+    state['last'] = now
+
+    def _run():
+        try:
+            sync_logs_to_history()
+        except Exception as e:
+            logging.error(f"Background history sync failed: {e}")
+        finally:
+            state['running'] = False
+
+    threading.Thread(target=_run, name='history-sync', daemon=True).start()
+
+
+@app.before_request
+def _kick_history_sync():
+    if request.path.startswith('/api/'):
+        _background_history_sync_if_due()
+
+
 def sync_logs_to_history():
     """Parses LOG_FILE and appends new pin events to HISTORY_FILE."""
+    with _HISTORY_LOCK:
+        _sync_logs_to_history_locked()
+
+
+# Where the last sync stopped in the log, so each sync only reads what was appended since.
+# (Re-parsing a multi-megabyte log on every Stats request made the endpoint time out.)
+_LOG_SYNC_POS = {'offset': 0, 'library': 'Unknown Library'}
+
+
+def _sync_logs_to_history_locked():
     if not os.path.exists(LOG_FILE):
         return
-        
+
     logging.debug("Starting auto-sync of logs to history...")
-    
+    _HISTORY_SYNC_STATE['last'] = time.time()
+
+    try:
+        log_size = os.path.getsize(LOG_FILE)
+    except OSError:
+        return
+    if log_size < _LOG_SYNC_POS['offset']:
+        # Log was trimmed or rotated: read it from the start again.
+        _LOG_SYNC_POS['offset'] = 0
+        _LOG_SYNC_POS['library'] = 'Unknown Library'
+    if log_size == _LOG_SYNC_POS['offset']:
+        return
+    start_offset = _LOG_SYNC_POS['offset']
+
     # 1. Load existing history
-    history = []
-    if os.path.exists(HISTORY_FILE):
-        try:
-            with open(HISTORY_FILE, 'r') as f:
-                history = json.load(f)
-                if not isinstance(history, list):
-                    history = []
-        except:
-            history = []
-            
+    history = _load_history_list()
+
     # Create lookup for deduplication
     existing_keys = set()
     for e in history:
         # Use ISO format for consistency in key
         key = f"{e.get('timestamp')}|{e.get('library')}|{e.get('collectionName')}"
         existing_keys.add(key)
-        
+
     # 2. Parse Logs
     new_events = []
-    current_library = "Unknown Library"
-    
+    current_library = _LOG_SYNC_POS['library']
+
     # Regex patterns (matching frontend logic)
     lib_regex = re.compile(r'Processing Library:.*?[\'"](.+?)[\'"]')
     # Updated pin regex to be more robust
     pin_regex = re.compile(r'(\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{1,2}(?:\.\d+)?).*?(?:Pinning:|Pinned|Processing for pin:)\s+[\'"](.+?)[\'"]')
-    
+
+    end_offset = start_offset
     try:
-        with open(LOG_FILE, 'r', encoding='utf-8', errors='ignore') as f:
-            for line in f:
+        with open(LOG_FILE, 'rb') as f:
+            f.seek(start_offset)
+            for raw_line in f:
+                if not raw_line.endswith(b'\n'):
+                    break  # half-written last line: pick it up next time
+                end_offset += len(raw_line)
+                line = raw_line.decode('utf-8', errors='ignore')
                 # Library match
                 lib_match = lib_regex.search(line)
                 if lib_match:
                     current_library = lib_match.group(1)
                     continue
-                    
+
                 # Pin match
                 pin_match = pin_regex.search(line)
                 if pin_match:
                     raw_ts = pin_match.group(1).strip().replace(' ', 'T').replace(',', '.')
                     coll_name = pin_match.group(2)
-                    
+
                     # Normalize timestamp for ISO
                     try:
                         # Ensure T separator
                         if 'T' not in raw_ts:
                             raw_ts = raw_ts.replace(' ', 'T')
-                        
+
                         # Basic validation, convert to ISO if possible
                         # We just store the string for now, but ensure consistency
                         ts_key = f"{raw_ts}|{current_library}|{coll_name}"
-                        
+
                         if ts_key not in existing_keys:
                             new_events.append({
                                 "timestamp": raw_ts,
@@ -4583,17 +4922,20 @@ def sync_logs_to_history():
         return
 
     # 3. Save if new events found
+    saved = True
     if new_events:
         logging.info(f"Auto-sync found {len(new_events)} new events. Archiving to history.json")
         history.extend(new_events)
         # Sort by timestamp decending? history is usually stored ascending or just appended
         # Stats page sorts them, so append is fine.
         try:
-            ensure_dir_exists(HISTORY_FILE)
-            with open(HISTORY_FILE, 'w') as f:
-                json.dump(history, f, indent=4)
+            _write_history_atomic(history)
         except Exception as e:
+            saved = False
             logging.error(f"Error saving history during sync: {e}")
+    if saved:
+        _LOG_SYNC_POS['offset'] = end_offset
+        _LOG_SYNC_POS['library'] = current_library
 
 # --- History Endpoint (New) ---
 @app.route('/api/history', methods=['GET', 'POST'])
@@ -4602,30 +4944,37 @@ def history_endpoint():
     if request.method == 'POST':
         try:
             data = request.json
-            ensure_dir_exists(HISTORY_FILE)
-            with open(HISTORY_FILE, 'w') as f:
-                json.dump(data, f, indent=4)
+            with _HISTORY_LOCK:
+                _write_history_atomic(data)
             return jsonify({"success": True})
         except Exception as e:
             return jsonify({"error": _client_error("Failed to save history", e)}), 500
-    
-    # Auto-sync from logs before returning GET
-    sync_logs_to_history()
-    
+
+    if request.args.get('sync') == '1':
+        # The portal's Smart Summary asks for a current count: read the new log lines now (incremental, so it is cheap)
+        # instead of serving a file that can be minutes behind.
+        try:
+            sync_logs_to_history()
+        except Exception as e:
+            logging.error(f"History sync on request failed: {e}")
+    else:
+        # Never parse the log inside the request: serve what is stored and refresh in the background.
+        _background_history_sync_if_due(min_interval=15)
+
     if os.path.exists(HISTORY_FILE):
         try:
             with open(HISTORY_FILE, 'r') as f:
                 data = json.load(f)
-            
+
             if not isinstance(data, list):
                 return jsonify({"events": [], "total_count": 0, "unique_count": 0})
 
             total_count = len(data)
             unique_count = len(set(e.get('collectionName') for e in data if 'collectionName' in e))
-                
+
             limit = request.args.get('limit', type=int)
             returned_events = data[-limit:] if limit else data
-                
+
             return jsonify({
                 "events": returned_events,
                 "total_count": total_count,
@@ -4638,15 +4987,15 @@ def history_endpoint():
 def start_background_process(wait_until_due=False):
     """Helper to start the background process."""
     global process
-    
+
     # Don't start if already running via managed process
     if process and process.poll() is None:
         return False, "Script is already running"
-    
+
     # Don't start if an external instance is already running (e.g. started before server)
     if is_script_already_running():
         return False, "Script is already running (external process detected)"
-    
+
     # Check if script exists
     script_path = os.path.join(BASE_DIR, SCRIPT_NAME)
     if not os.path.exists(script_path):
@@ -4679,7 +5028,7 @@ def start_background_process(wait_until_due=False):
             popen_kwargs['start_new_session'] = True
         process = subprocess.Popen(cmd, **popen_kwargs)
         logging.info(f"Background process started with PID: {process.pid} (cwd={_DATA_ROOT})")
-            
+
         return True, process.pid
     except Exception as e:
         return False, _client_error("Failed to start background process", e)
@@ -4712,7 +5061,7 @@ def get_plex_instance():
     global _plex_cache
     if _plex_cache:
         return _plex_cache
-        
+
     config = load_config()
     url = config.get('plex_url')
     token = config.get('plex_token')
@@ -5062,6 +5411,57 @@ def bulk_pin_collections():
     return jsonify({"success": True, "ok_count": ok_count, "results": results})
 
 
+@app.route('/api/config-backups', methods=['GET', 'POST'])
+@require_auth
+def config_backups_endpoint():
+    if request.method == 'POST':
+        name = f"collexions-{datetime.now().strftime('%Y-%m-%d')}.json"
+        with _BACKUP_LOCK:
+            try:
+                made = _write_config_backup(name)
+            except Exception as e:
+                return jsonify({"error": _client_error("Backup failed", e)}), 500
+            if not made:
+                return jsonify({"error": "There is nothing to back up yet."}), 400
+            _prune_config_backups()
+    return jsonify({"success": True, "backups": _list_config_backups()})
+
+
+@app.route('/api/config-backups/restore', methods=['POST'])
+@require_auth
+def config_backups_restore():
+    global _plex_cache, GALLERY_CACHE, SUMMARY_CACHE
+    name = os.path.basename(str((request.json or {}).get('name') or ''))
+    if not (_BACKUP_DAILY_RE.match(name) or _BACKUP_SAFETY_RE.match(name)):
+        return jsonify({"error": "Unknown backup"}), 400
+    path = os.path.join(CONFIG_BACKUP_DIR, name)
+    try:
+        with open(path, 'r') as f:
+            data = json.load(f)
+    except Exception:
+        return jsonify({"error": "Backup not found or unreadable"}), 404
+    cfg = data.get('config')
+    jobs = data.get('jobs')
+    if not isinstance(cfg, dict) or not isinstance(jobs, dict) or not (cfg or jobs):
+        return jsonify({"error": "That backup is empty"}), 400
+    with _BACKUP_LOCK:
+        stamp = datetime.now().strftime('%Y%m%dT%H%M%S')
+        try:
+            _write_config_backup(f"collexions-before-restore-{stamp}.json")
+        except Exception as e:
+            logging.warning("Pre-restore snapshot failed: %s", e)
+        if cfg and not save_config(cfg, merge=False):
+            return jsonify({"error": "Failed to restore configuration"}), 500
+        save_managed_collections(jobs)
+        _prune_config_backups()
+    _plex_cache = None
+    GALLERY_CACHE['data'] = None
+    GALLERY_CACHE['timestamp'] = 0
+    SUMMARY_CACHE['data'] = None
+    SUMMARY_CACHE['timestamp'] = 0
+    return jsonify({"success": True, "jobs": len(jobs), "backups": _list_config_backups()})
+
+
 @app.route('/api/cache/clear', methods=['POST'])
 @require_auth
 def clear_cache():
@@ -5083,7 +5483,7 @@ def plex_libraries():
     plex = get_plex_instance()
     if not plex:
         return jsonify({"error": "Plex connection failed"}), 500
-        
+
     try:
         sections = plex.library.sections()
         libraries = []
@@ -5389,26 +5789,26 @@ def pin_collection():
     data = request.json
     title = data.get('title')
     library_name = data.get('library')
-    
+
     plex = get_plex_instance()
     config = load_config()
     label = config.get('collexions_label', 'Collexions')
-    
+
     if not plex or not title or not library_name:
         return jsonify({"success": False, "error": "Invalid request"}), 400
-        
+
     try:
         library = plex.library.section(library_name)
         collection = library.collection(title)
-        
+
         # Add label
         collection.addLabel(label)
-        
+
         # Pin
         hub = collection.visibility()
         hub.promoteHome()
         hub.promoteShared()
-        
+
         # Log to collexions.log in the same format as the main script
         log_action(f"Pinned '{title}' successfully.")
         GALLERY_CACHE['data'] = None
@@ -5692,7 +6092,7 @@ def delete_job():
     job_id = data.get('id')
     if not job_id:
         return jsonify({"success": False, "error": "Missing job ID"}), 400
-        
+
     managed = load_managed_collections()
     if job_id in managed:
         del managed[job_id]
@@ -5838,26 +6238,26 @@ def unpin_collection():
     data = request.json
     title = data.get('title')
     library_name = data.get('library')
-    
+
     plex = get_plex_instance()
     config = load_config()
     label = config.get('collexions_label', 'Collexions')
-    
+
     if not plex or not title or not library_name:
         return jsonify({"success": False, "error": "Invalid request"}), 400
-        
+
     try:
         library = plex.library.section(library_name)
         collection = library.collection(title)
-        
+
         # Remove label
         collection.removeLabel(label)
-        
+
         # Unpin
         hub = collection.visibility()
         hub.demoteHome()
         hub.demoteShared()
-        
+
         # Log to collexions.log in the same format as the main script
         log_action(f"Unpinned '{title}' successfully.")
         GALLERY_CACHE['data'] = None
@@ -6654,6 +7054,97 @@ def stop_script():
     log_action("Pinning service stopped." if stopped else "Pinning service already stopped.")
     return jsonify({"success": True, "stopped": stopped})
 
+@app.route('/api/collections/preview-source', methods=['POST'])
+@require_auth
+def preview_creation():
+    """Dry run for the Creator: what would match your library, what is missing, and what it would clash with."""
+    data = request.json or {}
+    library_name = str(data.get('library') or '').strip()
+    title = _normalize_collection_title(data.get('title'))
+    source_type = str(data.get('source_type') or '').strip()
+    source_id = str(data.get('source_id') or '').strip()
+    template_id = str(data.get('template_id') or '').strip()
+    item_keys = [str(k) for k in (data.get('item_keys') or []) if str(k).strip()]
+    items = [it for it in (data.get('items') or []) if isinstance(it, dict)]
+    if not library_name:
+        return jsonify({"success": False, "error": "Select a target library first."}), 400
+
+    config = load_config()
+    if template_id:
+        tpl = get_template_by_id(template_id)
+        if not tpl:
+            return jsonify({"success": False, "error": "Unknown template."}), 404
+        title = title or tpl['name']
+        source_type = tpl['source_type']
+        source_id = tpl.get('source_id') or ''
+        if tpl.get('category') == 'franchise' or source_type == 'tmdb_collection':
+            title = franchise_collection_title(title)
+    elif source_type == 'tmdb_collection' and title:
+        title = franchise_collection_title(title)
+    if not title:
+        return jsonify({"success": False, "error": "Give the collection a name first."}), 400
+
+    plex = get_plex_instance()
+    if not plex:
+        return jsonify({"success": False, "error": "Plex connection failed"}), 500
+    try:
+        library = plex.library.section(library_name)
+    except Exception as e:
+        return jsonify({"success": False, "error": _client_error("Library not found", e)}), 400
+
+    matched_rows = []
+    unmatched_rows = []
+    total = 0
+    try:
+        if item_keys:
+            total = len(item_keys)
+            for key in item_keys[:300]:
+                try:
+                    item = library.fetchItem(int(key))
+                    matched_rows.append(_serialize_member(item, status='matched'))
+                except Exception:
+                    unmatched_rows.append({'title': f'Item {key}', 'year': None})
+            matched_count = len(matched_rows)
+        else:
+            if source_type and not items:
+                items = fetch_source_items(source_type, source_id, config) or []
+            elif source_type and items:
+                try:
+                    full = fetch_source_items(source_type, source_id, config) or []
+                    if full:
+                        items = full
+                except Exception:
+                    pass
+            if not items:
+                return jsonify({"success": False, "error": "No titles were found for this source."}), 404
+            total = len(items)
+            mismatch = library_media_mismatch_error(library, source_type, source_id, items)
+            if mismatch:
+                return jsonify({"success": False, "error": mismatch}), 400
+            matched, rows = _match_external_to_plex(library, items, report=True)
+            matched_count = len(matched)
+            matched_rows = [r for r in rows if r.get('status') == 'matched']
+            unmatched_rows = [r for r in rows if r.get('status') == 'unmatched']
+    except Exception as e:
+        logging.error("preview_creation failed: %s", e, exc_info=True)
+        return jsonify({"success": False, "error": _client_error("Could not preview this source", e)}), 500
+
+    conflicts = _find_creation_conflicts(library, library_name, title, source_type, source_id)
+    return jsonify({
+        "success": True,
+        "title": title,
+        "total": total,
+        "matched_count": matched_count,
+        "matched": [
+            {"title": r.get('plex_title') or r.get('title'), "year": r.get('plex_year') or r.get('year'), "rating_key": r.get('rating_key')}
+            for r in matched_rows[:150]
+        ],
+        "unmatched": [{"title": r.get('title'), "year": r.get('year')} for r in unmatched_rows[:80]],
+        "unmatched_count": len(unmatched_rows),
+        "conflicts": conflicts,
+    })
+
+
 @app.route('/api/collections/create', methods=['POST'])
 @require_auth
 def create_custom_collection():
@@ -6662,20 +7153,25 @@ def create_custom_collection():
     title = _normalize_collection_title(data.get('title'))
     item_keys = data.get('items', []) # List of ratingKeys
     sort_order = data.get('sort_order', 'custom') # 'custom', 'random', 'release'
-    
+    options = _creation_options(data.get('options'))
+
     if not library_name or not title or not item_keys:
         return jsonify({"success": False, "error": "Missing required fields"}), 400
-        
+
     plex = get_plex_instance()
     config = load_config()
     label = config.get('collexions_label', 'Collexions')
-    
+
     if not plex:
         return jsonify({"success": False, "error": "Plex connection failed"}), 500
-        
+
     try:
         with _collection_create_lock(library_name, title):
             library = plex.library.section(library_name)
+            if not options['allow_overwrite']:
+                conflicts = _find_creation_conflicts(library, library_name, title)
+                if conflicts:
+                    return jsonify({"success": False, "code": "duplicate", "error": _duplicate_error(conflicts), "conflicts": conflicts}), 409
             # Fetch actual items by ratingKey
             items = []
             for key in item_keys:
@@ -6684,7 +7180,7 @@ def create_custom_collection():
                     items.append(item)
                 except:
                     logging.warning(f"Could not find item with key {key} in library {library_name}")
-                    
+
             if not items:
                 return jsonify({"success": False, "error": "No matching items found in library"}), 404
 
@@ -6698,21 +7194,34 @@ def create_custom_collection():
             )
             _notify_portal_collection_updated(collection, library_name, title, membership_delta)
 
-            art_set = _ensure_collection_art(
+            art_set = _apply_poster_choice(
                 collection,
+                options,
                 matched_items=items,
                 config=config,
                 force=created_fresh,
             )
             web_fixes = _finalize_collection_for_plex_web(collection, library, config)
             _restore_collection_visibility(collection, vis)
-            
+
+            if options['exclude_from_pinning']:
+                _exclude_title_from_pinning(title)
             log_action(f"Created/updated collection '{title}' with {len(items)} items in {library_name} (Sort: {sort_order}).")
-            
+
             # Clear cache since library changed
             GALLERY_CACHE['data'] = None
-            
-            return jsonify({"success": True, "art_set": bool(art_set), "web_fixes": web_fixes})
+
+            return jsonify({
+                "success": True,
+                "art_set": bool(art_set),
+                "web_fixes": web_fixes,
+                "title": title,
+                "library": library_name,
+                "rating_key": str(getattr(collection, 'ratingKey', '') or ''),
+                "created_fresh": bool(created_fresh),
+                "matched": len(items),
+                "total": len(item_keys),
+            })
     except RuntimeError as e:
         return jsonify({"success": False, "error": _client_error("Collection create conflict", e)}), 409
     except Exception as e:
@@ -6725,25 +7234,25 @@ def search_local():
     query = request.args.get('query', '')
     genre = request.args.get('genre')
     year = request.args.get('year')
-    
+
     if not library_name:
         return jsonify([])
-        
+
     plex = get_plex_instance()
     if not plex:
         return jsonify([])
-        
+
     try:
         library = plex.library.section(library_name)
-        
+
         # Build search params if filters are present
         search_params = {}
         if query: search_params['title'] = query
         if genre: search_params['genre'] = genre
         if year: search_params['year'] = year
-        
+
         results = library.search(**search_params)
-        
+
         items = []
         for item in results[:50]: # Increased limit for better selection
             items.append({
@@ -6753,7 +7262,7 @@ def search_local():
                 'thumb': item.thumb,
                 'type': item.type
             })
-            
+
         return jsonify(items)
     except Exception as e:
         logging.error(f"Local search error: {e}")
@@ -6766,10 +7275,10 @@ def search_external():
     tmdb_key = config.get('tmdb_api_key')
     query = request.args.get('query')
     media_type = request.args.get('type', 'movie') # 'movie' or 'tv'
-    
+
     if not tmdb_key or not query:
         return jsonify([])
-        
+
     try:
         url = f"https://api.themoviedb.org/3/search/{media_type}?api_key={tmdb_key}&query={query}"
         resp = requests.get(url, timeout=5)
@@ -6784,7 +7293,7 @@ def search_external():
             } for r in results[:15]])
     except Exception as e:
         logging.error(f"External search error: {e}")
-        
+
     return jsonify([])
 
 @app.route('/api/tmdb/genres')
@@ -6793,10 +7302,10 @@ def get_tmdb_genres():
     config = load_config()
     tmdb_key = config.get('tmdb_api_key')
     media_type = request.args.get('type', 'movie')
-    
+
     if not tmdb_key:
         return jsonify([])
-        
+
     try:
         url = f"https://api.themoviedb.org/3/genre/{media_type}/list?api_key={tmdb_key}&language=en-US"
         resp = requests.get(url, timeout=5)
@@ -6804,7 +7313,7 @@ def get_tmdb_genres():
             return jsonify(resp.json().get('genres', []))
     except Exception as e:
         logging.error(f"TMDB genres error: {e}")
-        
+
     return jsonify([])
 
 def _resolve_tmdb_keyword_ids(tmdb_key, keywords_text, joiner='|'):
@@ -6947,10 +7456,10 @@ def build_tmdb_discover_params(media_type, raw, tmdb_key):
 def search_discover():
     config = load_config()
     tmdb_key = config.get('tmdb_api_key')
-    
+
     if not tmdb_key:
         return jsonify([])
-        
+
     media_type, discover_params = build_tmdb_discover_params(
         request.args.get('type', 'movie'),
         request.args.to_dict(flat=True),
@@ -6961,7 +7470,7 @@ def search_discover():
         'api_key': tmdb_key,
         'page': request.args.get('page', 1),
     }
-            
+
     try:
         url = f"https://api.themoviedb.org/3/discover/{media_type}"
         all_items = []
@@ -6981,11 +7490,11 @@ def search_discover():
                     })
                 if page >= data.get('total_pages', 1): break
             else: break
-            
+
         return jsonify(all_items)
     except Exception as e:
         logging.error(f"Discover error: {e}")
-        
+
     return jsonify([])
 
 @app.route('/api/collections/create-from-external', methods=['POST'])
@@ -7011,12 +7520,15 @@ def create_from_external():
         sort_order=sort_order,
         auto_sync=bool(auto_sync),
         external_items=external_items,
+        options=data.get('options'),
     )
     status = 200 if result.get('success') else (404 if 'matched' in result else 500)
     if result.get('error') == 'Plex connection failed':
         status = 500
     elif result.get('error') == 'No items matched your local library':
         status = 404
+    elif result.get('code') == 'duplicate':
+        status = 409
     elif not result.get('success'):
         status = 400
     return jsonify(result), status
@@ -7174,10 +7686,13 @@ def create_from_template():
         source_id=source_id,
         sort_order=sort_order,
         auto_sync=bool(auto_sync),
+        options=data.get('options'),
     )
     if result.get('success'):
         return jsonify(result)
     status = 404 if 'matched' in (result.get('error') or '').lower() or result.get('matched') == 0 else 400
+    if result.get('code') == 'duplicate':
+        status = 409
     if result.get('error') == 'Plex connection failed':
         status = 500
     return jsonify(result), status
@@ -7344,20 +7859,20 @@ def get_mdblist():
     config = load_config()
     api_key = config.get('mdblist_api_key')
     url = request.args.get('url')
-    
+
     if not api_key:
         return jsonify({"error": "Missing MDBList API Key in Settings"}), 400
     if not url:
         return jsonify({"error": "Missing MDBList URL"}), 400
-        
+
     try:
         # Example URL: https://mdblist.com/lists/mojoard_pk/super-cool-movies
         parts = [p for p in url.strip().split('/') if p]
-        
+
         # Make sure it's a valid mdblist.com URL (host check, not substring)
         if not _is_mdblist_url(url):
             return jsonify({"error": "Not a valid MDBList URL. Must be from mdblist.com"}), 400
-            
+
         # Expecting at least 4 parts: ['https:', 'mdblist.com', 'lists', 'username']
         # The API endpoint is: api.mdblist.com/lists/[user]/[list]/items
         try:
@@ -7366,19 +7881,19 @@ def get_mdblist():
             list_slug = parts[lists_idx + 2] if len(parts) > lists_idx + 2 else ""
         except ValueError:
             return jsonify({"error": "Could not parse username/list from URL."}), 400
-            
+
         if not list_slug:
             return jsonify({"error": "URL seems to point to a user, not a specific list."}), 400
-            
+
         api_url = f"https://api.mdblist.com/lists/{username}/{list_slug}/items/?apikey={api_key}"
         resp = requests.get(api_url, timeout=10)
-        
+
         if resp.status_code == 200:
             items = parse_mdblist_items_payload(resp.json())
             return jsonify(items)
         else:
             return jsonify({"error": f"MDBList API error: {resp.status_code} - {resp.text}"}), 400
-            
+
     except Exception as e:
         return jsonify({"error": _client_error("Failed to fetch MDBList", e)}), 500
 
@@ -7427,14 +7942,14 @@ def auth_status():
     # Portal SSO mode: never require Collexions password setup.
     is_setup = True if (PORTAL_MODE or _service_key_ok()) else bool(config.get('admin_password_hash'))
     logging.debug(f"Auth status check: is_setup={is_setup}, has_hash={bool(config.get('admin_password_hash'))}, portal_mode={PORTAL_MODE}")
-    
+
     # Check if Plex config is missing
     plex_url = config.get('plex_url')
     plex_token = config.get('plex_token')
     needs_onboarding = not (plex_url and plex_token)
-    
+
     logging.debug(f"Needs onboarding: {needs_onboarding} (URL: {bool(plex_url)}, Token: {bool(plex_token)})")
-    
+
     return jsonify({
         'is_setup': is_setup,
         'needs_onboarding': needs_onboarding,
@@ -7450,11 +7965,11 @@ def auth_setup():
     config = load_config()
     if config.get('admin_password_hash'):
         return jsonify({'error': 'System already setup'}), 400
-        
+
     password = request.json.get('password')
     if not password or len(password) < 8:
         return jsonify({'error': 'Password must be at least 8 characters'}), 400
-        
+
     if save_config({'admin_password_hash': generate_password_hash(password)}, merge=True):
         logging.info("Admin password hash set successfully.")
         return jsonify({'success': True})
@@ -7467,24 +7982,24 @@ def auth_login():
         return jsonify({'error': 'Password login is disabled in portal mode'}), 403
     config = load_config()
     password = request.json.get('password')
-    
+
     hash_val = config.get('admin_password_hash')
     if not hash_val:
         return jsonify({'error': 'System not setup'}), 400
-        
+
     if check_password_hash(hash_val, password):
         token = jwt.encode({
             'user': 'admin',
             'exp': datetime.utcnow() + timedelta(days=7)
         }, SECRET_KEY, algorithm='HS256')
-        
+
         return jsonify({
             'token': token,
             'user': {
                 'username': 'Admin'
             }
         })
-        
+
     return jsonify({'error': 'Invalid password'}), 401
 
 @app.route('/api/auth/change-password', methods=['POST'])
@@ -7494,17 +8009,17 @@ def change_password():
     config = load_config()
     current_password = request.json.get('currentPassword')
     new_password = request.json.get('newPassword')
-    
+
     if not current_password or not new_password:
         return jsonify({'error': 'Missing password fields'}), 400
-        
+
     if len(new_password) < 8:
         return jsonify({'error': 'New password must be at least 8 characters'}), 400
-        
+
     hash_val = config.get('admin_password_hash')
     if not check_password_hash(hash_val, current_password):
         return jsonify({'error': 'Current password incorrect'}), 401
-        
+
     if save_config({'admin_password_hash': generate_password_hash(new_password)}, merge=True):
         logging.info("Admin password updated successfully.")
         return jsonify({'success': True})
@@ -7515,7 +8030,7 @@ def verify_token():
     auth_header = request.headers.get('Authorization')
     if not auth_header or not auth_header.startswith('Bearer '):
         return jsonify({'authenticated': False}), 401
-    
+
     try:
         token = auth_header.split(' ')[1]
         jwt.decode(token, SECRET_KEY, algorithms=['HS256'])
@@ -7550,7 +8065,7 @@ if __name__ == "__main__":
     print(f"Target Script: {SCRIPT_NAME}")
     print(f"Log File: {LOG_FILE}")
     print("Web UI API available at http://localhost:5000")
-    
+
     # Create empty log file if it doesn't exist
     if not os.path.exists(LOG_FILE):
         ensure_dir_exists(LOG_FILE)
