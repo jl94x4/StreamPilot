@@ -218,13 +218,17 @@ object NativeNavigator {
         }
     }
 
-    /** Watch Together from a title page: the lobby is a page route, so the navigator steps aside and asks the page to open it (event navRoute). */
+    /** Puts the Home card hook back (a screen that borrowed the page container, like the Watch Together lobby, is done). */
+    fun restoreInterceptor() { NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null }
+
+    /** Watch Together from a title page: the Kotlin lobby ([NativeWatchTogether]) takes the screen; if it cannot, the page's lobby route opens (event navRoute). */
     private fun watchTogether(context: Context, key: String) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         val plugin = NativeHomePlugin.instance ?: return
         val server = top.serverId.orEmpty()
         val path = "/media-player/watch-together/create?ratingKey=" + java.net.URLEncoder.encode(key, "UTF-8") + (if (server.isNotEmpty()) "&server=" + java.net.URLEncoder.encode(server, "UTF-8") else "")
         synchronized(stack) { stack.clear() }
+        if (NativeWatchTogether.open(context, key, top.serverId)) return
         NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null
         plugin.hidePageNative()
         plugin.restoreHome()
