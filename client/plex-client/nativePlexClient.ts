@@ -83,9 +83,13 @@ export const shadowCompareHome = async (
     }
 };
 
-/** localStorage `smpNativeHomeSource` = 'kotlin': Home comes from the Kotlin client (experimental; no hero art or because-you-watched rows yet). */
+/**
+ * Home comes from the Kotlin client unless localStorage `smpNativeHomeSource` = 'js' (the way back to the JS client).
+ * Checked against the JS Home on two servers (scripts/parity/homecmp.sh): same hub ids, order, libraries and
+ * continue-watching; only random-order rows and the sampled because-you-watched seeds differ, in both clients.
+ */
 export const nativeHomeSourceKotlin = () => {
-    try { return localStorage.getItem('smpNativeHomeSource') === 'kotlin'; } catch { return false; }
+    try { return localStorage.getItem('smpNativeHomeSource') !== 'js'; } catch { return true; }
 };
 
 /** The Kotlin Home payload, or null when the plugin is missing or fails (the caller then uses the JS client). */
@@ -95,7 +99,8 @@ export const loadKotlinHome = async (options: { full: boolean; sort: string; pic
         if (!Capacitor.isNativePlatform()) return null;
         const answer = await registerPlugin<CapPlexClient>('PlexClient').home(options);
         const payload = JSON.parse(answer.json) as HomePayload & Record<string, unknown>;
-        return Array.isArray(payload.hubs) ? payload : null;
+        // `nativeHome` tells the Home page that the rows (thin Recently Added refill included) were built in Kotlin.
+        return Array.isArray(payload.hubs) ? { ...payload, nativeHome: true } : null;
     } catch {
         return null;
     }
