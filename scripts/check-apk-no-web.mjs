@@ -75,12 +75,14 @@ const DEX_NEEDLES = [
 // Libraries we ship that name WebView in their dex but only create one on request:
 //   androidx.media3.ui.WebViewSubtitleOutput: only for SubtitleView.VIEW_TYPE_WEB (the app uses the canvas view);
 //   androidx.core.text.util.LinkifyCompat: WebView.findAddress, never called by the app.
-// Allowed only while that library class is in the same dex. Anything else under android/webkit is a finding.
-const LIBRARY_WEBKIT = new Map([
-    ['Landroid/webkit/WebView;', ['Landroidx/media3/ui/WebViewSubtitleOutput', 'Landroidx/core/text/util/LinkifyCompat;']],
-    ['Landroid/webkit/WebSettings;', ['Landroidx/media3/ui/WebViewSubtitleOutput']],
-    // Pure utility (file extension <-> MIME type), loads no WebView.
-    ['Landroid/webkit/MimeTypeMap;', ['']],
+// R8 renames those classes in a release build, so the two descriptors are allowed by name, not by owner. That is safe
+// because the source guard below fails on any WebView use in the app's own code, and scripts/check-tv-no-webview.mjs
+// proves on a device that no WebView process or Chromium library is ever loaded. Anything else under android/webkit
+// is a finding (MimeTypeMap is a plain utility).
+const LIBRARY_WEBKIT = new Set([
+    'Landroid/webkit/WebView;',
+    'Landroid/webkit/WebSettings;',
+    'Landroid/webkit/MimeTypeMap;',
 ]);
 const XML_NEEDLES = ['WebView', 'capacitor', 'getcapacitor'];
 
@@ -103,8 +105,7 @@ for (const e of list) {
         const data = read(e);
         const text = data.toString('latin1');
         for (const m of new Set(text.match(/Landroid\/webkit\/[A-Za-z0-9_$]+;/g) || [])) {
-            const owners = LIBRARY_WEBKIT.get(m);
-            if (owners && owners.some((o) => text.includes(o))) continue;
+            if (LIBRARY_WEBKIT.has(m)) continue;
             add(e.name, m);
         }
         for (const needle of DEX_NEEDLES) {
