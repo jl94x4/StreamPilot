@@ -2,7 +2,6 @@ package com.servermanagerportal.mediaplayer;
 
 import android.net.Uri;
 import android.util.Log;
-import android.webkit.CookieManager;
 
 import androidx.annotation.Nullable;
 
@@ -279,7 +278,7 @@ final class PlexTimelineReporter {
             conn.setRequestProperty("X-Plex-Device-Name", deviceName);
             conn.setRequestProperty("X-Plex-Provides", "player,controller");
             try {
-                String cookie = CookieManager.getInstance().getCookie(url);
+                String cookie = null /* no WebView cookie jar */;
                 if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlexTimelineReporter:286" + " " + ignored.getClass().getSimpleName()); }
             if (body != null) {

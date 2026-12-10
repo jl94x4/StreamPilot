@@ -51,7 +51,6 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.webkit.CookieManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -102,7 +101,7 @@ import androidx.media3.ui.CaptionStyleCompat;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.SubtitleView;
 
-import com.getcapacitor.JSObject;
+import com.servermanagerportal.mediaplayer.compat.JSObject;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -6778,7 +6777,7 @@ public class PlayerActivity extends AppCompatActivity {
             headers.put("Accept-Encoding", "identity");
         }
         try {
-            String cookie = CookieManager.getInstance().getCookie(url);
+            String cookie = null /* no WebView cookie jar */;
             if (cookie != null && !cookie.isEmpty()) {
                 headers.put("Cookie", cookie);
             }

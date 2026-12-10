@@ -27,11 +27,11 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.getcapacitor.JSObject;
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
+import com.servermanagerportal.mediaplayer.compat.JSObject;
+import com.servermanagerportal.mediaplayer.compat.Plugin;
+import com.servermanagerportal.mediaplayer.compat.PluginCall;
+import com.servermanagerportal.mediaplayer.compat.PluginMethod;
+import com.servermanagerportal.mediaplayer.compat.CapacitorPlugin;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -211,7 +211,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
         if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
         view = new DetailsView(activity);
         view.setVisibility(View.GONE);
-        android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+        android.view.View web = getBridge() == null ? null : getBridge().getWebView();
         ViewGroup parent = web != null && web.getParent() instanceof ViewGroup
             ? (ViewGroup) web.getParent()
             : activity.findViewById(android.R.id.content);

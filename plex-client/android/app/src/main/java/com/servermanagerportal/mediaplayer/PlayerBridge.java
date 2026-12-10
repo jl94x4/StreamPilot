@@ -2,7 +2,7 @@ package com.servermanagerportal.mediaplayer;
 
 import androidx.annotation.Nullable;
 
-import com.getcapacitor.JSObject;
+import com.servermanagerportal.mediaplayer.compat.JSObject;
 
 import java.lang.ref.WeakReference;
 

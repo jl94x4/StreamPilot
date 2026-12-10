@@ -6,16 +6,15 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.view.View;
 import android.view.ViewGroup;
-import android.webkit.WebView;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 
-import com.getcapacitor.JSObject;
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
+import com.servermanagerportal.mediaplayer.compat.JSObject;
+import com.servermanagerportal.mediaplayer.compat.Plugin;
+import com.servermanagerportal.mediaplayer.compat.PluginCall;
+import com.servermanagerportal.mediaplayer.compat.PluginMethod;
+import com.servermanagerportal.mediaplayer.compat.CapacitorPlugin;
 
 import java.util.List;
 
@@ -119,7 +118,7 @@ public class NativeHomePlugin extends Plugin {
             }
             setWebTransparent(false);
             if (had) {
-                WebView web = web();
+                View web = web();
                 if (web != null) focusWebView(web);
             }
         });
@@ -417,7 +416,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = rail.hasFocusInside();
                 rail.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -503,7 +502,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = target.hasFocusInside();
                 target.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -689,7 +688,7 @@ public class NativeHomePlugin extends Plugin {
     public void injectKey(PluginCall call) {
         final String dir = call.getString("dir", "");
         final Activity activity = getActivity();
-        final WebView web = web();
+        final View web = web();
         if (activity == null || web == null) {
             call.resolve();
             return;
@@ -996,7 +995,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = seasonTabs.hasFocusInside();
                 seasonTabs.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1062,7 +1061,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = detailActions.hasFocusInside();
                 detailActions.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1113,7 +1112,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = libHeader.hasFocusInside();
                 libHeader.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1161,7 +1160,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = libManager.hasFocusInside();
                 libManager.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1248,7 +1247,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = chromeView.hasFocusInside();
                 chromeView.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1335,7 +1334,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = searchView.hasFocusInside();
                 searchView.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1412,7 +1411,7 @@ public class NativeHomePlugin extends Plugin {
                 if (had && liveTv != null && liveTv.getVisibility() == View.VISIBLE) {
                     liveTv.requestFocusInside();
                 } else if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1466,7 +1465,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = screensaverView.isShowing();
                 screensaverView.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1568,7 +1567,7 @@ public class NativeHomePlugin extends Plugin {
                 authView.clear();
                 if (authBack != null) authBack.setEnabled(false);
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1701,7 +1700,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = settingsView.hasFocusInside();
                 settingsView.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1867,7 +1866,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = liveTv.hasFocusInside();
                 liveTv.hideLiveTv();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -1945,7 +1944,7 @@ public class NativeHomePlugin extends Plugin {
                 boolean had = pageView.hasFocusInside();
                 pageView.clear();
                 if (had) {
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -2023,7 +2022,7 @@ public class NativeHomePlugin extends Plugin {
     /** Hands the remote to the page, unless the native menu is up (it keeps the keys until it closes). */
     private void focusWeb() {
         if (menu != null && menu.getVisibility() == View.VISIBLE) return;
-        WebView web = web();
+        View web = web();
         if (web != null) focusWebView(web);
     }
 
@@ -2222,7 +2221,7 @@ public class NativeHomePlugin extends Plugin {
             // The rows may already have taken the remote back while the menu was closing: do not pull it away again.
             boolean rowsHaveIt = view != null && view.getVisibility() == View.VISIBLE && view.hasFocusInside();
             if (menu != null) menu.hideMenu();
-            WebView web = web();
+            View web = web();
             if (focusWeb && web != null && !rowsHaveIt) focusWebView(web);
             call.resolve();
         });
@@ -2246,7 +2245,7 @@ public class NativeHomePlugin extends Plugin {
                 view.setBlocked(blocked);
                 if (blocked) {
                     if (backCallback != null) backCallback.setEnabled(false);
-                    WebView web = web();
+                    View web = web();
                     if (web != null) focusWebView(web);
                 }
                 call.resolve();
@@ -2271,7 +2270,7 @@ public class NativeHomePlugin extends Plugin {
         final Activity activity = getActivity();
         if (activity != null) {
             activity.runOnUiThread(() -> {
-                WebView web = web();
+                View web = web();
                 boolean pageHasIt = web != null && web.isFocused();
                 if (view != null && pendingHide == null && view.getVisibility() == View.VISIBLE && (pageHasIt || !view.hasFocusInside())) {
                     backCallback.setEnabled(true);
@@ -2304,7 +2303,7 @@ public class NativeHomePlugin extends Plugin {
 
     private void place(String id, float x, float y, float w, float h, float vw, float sy, RectSetter setter) {
         Runnable apply = () -> {
-            WebView web = web();
+            View web = web();
             float k = web != null && vw > 0 ? web.getWidth() / vw : 0f;
             float dy = 0f;
             if (sy >= 0f && scrollSeen && k > 0f) dy = web.getScrollY() / k - sy;
@@ -2312,7 +2311,7 @@ public class NativeHomePlugin extends Plugin {
         };
         anchored.put(id, apply);
         apply.run();
-        WebView web = web();
+        View web = web();
         if (!scrollHooked && web != null && sy > 0f) {
             scrollHooked = true;
             web.setOnScrollChangeListener((v, sx, sY, ox, oY) -> {
@@ -2327,12 +2326,12 @@ public class NativeHomePlugin extends Plugin {
      * directional focus with its initial-focus walk over the whole page (100ms+ on a title page, every Up / Down that
      * hands the remote to the page) and lands on the page's first button, which then has to be put right.
      */
-    static void focusWebView(WebView web) {
+    static void focusWebView(View web) {
         if (web == null) return;
         if (!web.requestFocus(0, null)) web.requestFocus();
     }
 
-    private WebView web() {
+    private View web() {
         try {
             return getBridge() == null ? null : getBridge().getWebView();
         } catch (Throwable t) {
@@ -2349,12 +2348,12 @@ public class NativeHomePlugin extends Plugin {
         }
         if (backCallback != null) backCallback.setEnabled(false);
         setWebTransparent(false);
-        WebView web = web();
+        View web = web();
         if (web != null) focusWebView(web);
     }
 
     private void setWebTransparent(boolean transparent) {
-        WebView web = web();
+        View web = web();
         if (web == null) return;
         web.setBackgroundColor(transparent ? Color.TRANSPARENT : WEB_BG);
     }
@@ -2452,7 +2451,7 @@ public class NativeHomePlugin extends Plugin {
             }
         };
         view.setVisibility(View.GONE);
-        WebView web = web();
+        View web = web();
         ViewGroup parent = web != null && web.getParent() instanceof ViewGroup
             ? (ViewGroup) web.getParent()
             : activity.findViewById(android.R.id.content);

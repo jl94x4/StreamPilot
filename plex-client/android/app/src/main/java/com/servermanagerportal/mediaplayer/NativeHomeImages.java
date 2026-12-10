@@ -8,7 +8,6 @@ import android.graphics.ColorMatrixColorFilter;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
-import android.webkit.CookieManager;
 import android.widget.ImageView;
 
 import java.io.ByteArrayOutputStream;
@@ -436,7 +435,7 @@ final class NativeHomeImages {
             conn.setReadTimeout(TIMEOUT_MS);
             String cookie = null;
             try {
-                cookie = CookieManager.getInstance().getCookie(url);
+                cookie = null /* no WebView cookie jar */;
             } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomeImages:403" + " " + ignored.getClass().getSimpleName()); }
             if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
             if (conn.getResponseCode() != 200) return false;

@@ -263,7 +263,7 @@ final class NativeSearchView extends FrameLayout {
             body.postDelayed(() -> {
                 if (handedOff || getVisibility() != VISIBLE || body.isFocused()) return;
                 View root = getRootView();
-                if (root != null && root.findFocus() != null && !(root.findFocus() instanceof android.webkit.WebView)) return;
+                if (root != null && root.findFocus() != null && root.findFocus().getClass() != android.view.View.class) return;
                 allowFocus(true);
                 body.requestFocus();
                 body.invalidate();
