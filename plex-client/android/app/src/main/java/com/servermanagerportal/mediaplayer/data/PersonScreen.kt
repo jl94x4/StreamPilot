@@ -269,10 +269,10 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
                     text(fill(strings["filmographyCount"].orEmpty(), "count" to list.size).uppercase(), 5.8, 700, "#59FFFFFF", 7.5, top = 3.0, spacing = 0.14, align = "end"),
                     JSONObject().put("type", "box").put("fill", rgba(accent, 0.6)).put("radius", 1.0).put("top", 4.0).put("children", arr(JSONObject().put("type", "spacer").put("h", 1.0)))))
                 val grid = JSONArray()
-                list.chunked(if (phone) 1 else 2).forEach { pair ->
+                list.chunked(1).forEach { pair ->
                     val kids = JSONArray()
                     pair.forEach { c -> kids.put(creditBox(c, strings, accent)) }
-                    grid.put(JSONObject().put("type", "row").put("cols", if (phone) 1 else 2).put("fixed", true).put("gap", 5.0).put("top", 5.0).put("children", kids))
+                    grid.put(JSONObject().put("type", "row").put("cols", 1).put("fixed", true).put("gap", 5.0).put("top", 5.0).put("children", kids))
                 }
                 val gridStack = JSONObject().put("type", "stack").put("gap", 0).put("children", grid)
                 if (phone) {
