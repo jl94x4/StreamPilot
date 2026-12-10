@@ -77,6 +77,18 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.886': [
+        {
+            title: 'TV',
+            items: [
+                'The app is now fully native: the built-in web page is gone, so it starts and moves faster and is smaller. Your sign-in, profile, settings and watch history carry over when you update',
+                'Opening a title from Home is quicker, especially the first one after launch, and title pages now fade in instead of snapping on',
+                'Log out is back: open Switch User and choose Log out (it also works on an account with a single profile)',
+                'A system search or a Watch Next card opened while the app is starting no longer has Home painted over it',
+                'Text on the Home billboard (such as Directed by) shows properly again',
+            ],
+        },
+    ],
     '1.0.885': [
         {
             title: 'TV',
