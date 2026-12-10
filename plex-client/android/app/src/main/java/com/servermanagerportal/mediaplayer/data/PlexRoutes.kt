@@ -82,6 +82,23 @@ class PlexRoutes(
         return LibraryHome(client, server, many, settings, HeroShared.cache, enrichment).load(section, fast)
     }
 
+    /** `GET /hero-art?keys=a,b&server=`: title-art covers for a Heroes row's View more page (the lookup Home's hero rows use). */
+    private fun heroArt(q: Map<String, String>): JSONObject {
+        val keys = q["keys"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(80)
+        val server = items.resolveServer(q["server"], keys.firstOrNull().orEmpty())
+        val art = JSONObject()
+        if (server == null || keys.isEmpty()) return JSONObject().put("art", art)
+        val seasonPoster = nativeSettings?.heroConfig()?.optBoolean("continueWatchingSeasonPoster", false) == true
+        val enrichment = HeroEnrichment(client, server, state.enabledServers().size > 1, HeroShared.cache, HeroShared.covers, transport, state::clientId,
+            { listOf(tokens.owner(), tokens.session(), server.accessToken).filter { it.isNotEmpty() } }, seasonPoster)
+        val hub = JSONObject().put("heroRow", true).put("items", org.json.JSONArray(keys.map { JSONObject().put("ratingKey", it).put("heroArt", JSONObject.NULL) }))
+        for (row in Js.list(enrichment.heroArt(listOf(hub)).firstOrNull()?.opt("items"))) {
+            val still = Js.str(row.opt("heroArt"))
+            if (still.isNotEmpty()) art.put(Js.str(row.opt("ratingKey")), still)
+        }
+        return JSONObject().put("art", art)
+    }
+
     /** `session` / `home-profiles` read only (nothing recorded, no server search); the write routes answer with the key changes in `_writes`. */
     private fun auth(path: String, method: String, body: JSONObject, groups: Set<String>): JSONObject? {
         val base = authStore ?: return null
@@ -207,6 +224,7 @@ class PlexRoutes(
             return PlayService(client, state, items, transport, sender, settings, context.optBoolean("mobileData", false)).play(key(1), q)
         }
         // The Home billboard config (read only here; the page and the settings save own the writes).
+        if (on("pages") && get && rest == "/hero-art") return heroArt(q)
         if (on("settings") && get && rest == "/home-hero-config") return nativeSettings?.heroConfig()
         if (on("settings") && (m == "PUT" || m == "POST") && rest == "/home-hero-config") return nativeSettings?.writeHeroConfig(body)
         if (on("account") && get) when (rest) {
@@ -240,6 +258,7 @@ class PlexRoutes(
                 m == "POST" && seg.getOrNull(1) == "stop" -> return LiveTvTune(client, state, transport, poster).stop(body, server)
             }
         }
+        if (on("livetv") && m == "POST" && rest == "/stop") return LiveTvTune(client, state, transport, poster).stopSession(body)
         if (on("writes")) {
             when {
                 m == "POST" && rest == "/timeline" -> return writes.timeline(body)

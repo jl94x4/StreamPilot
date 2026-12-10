@@ -58,4 +58,18 @@ class LiveTvTuneTest {
         assertEquals("/livetv/sessions/s1/0/index.m3u8", LiveTvTune.livePlaybackPath(tune))
         assertEquals("", LiveTvTune.livePlaybackPath(LiveTvTune.parseLiveTvTune(null)))
     }
+
+    @Test fun stopSessionAsksForTheTranscodeStopOnlyForAWellFormedSessionAndLiveStopsMore() {
+        val seen = mutableListOf<String>()
+        val svc = LiveTvTune(PlexClient(state) { _, _, _ -> "{}" }, state, { url, _, _ -> seen.add(url); "{}" }, { url, _, _ -> seen.add("POST " + url); null })
+        assertEquals(true, svc.stopSession(JSONObject().put("sessionId", "bad id").put("serverId", server.id)).getBoolean("ok"))
+        assertEquals(0, seen.size)
+        svc.stopSession(JSONObject().put("sessionId", "abc-123_x").put("serverId", server.id).put("ratingKey", "5"))
+        assertEquals(1, seen.size)
+        assertTrue(seen[0], seen[0].contains("/video/:/transcode/universal/stop?session=abc-123_x&X-Plex-Session-Identifier=abc-123_x"))
+        seen.clear()
+        svc.stopSession(JSONObject().put("sessionId", "abc-123_x").put("serverId", server.id).put("ratingKey", "live:7"))
+        assertEquals(3, seen.size)
+        assertTrue(seen[2].startsWith("POST ") && seen[2].contains("/livetv/sessions/abc-123_x/stop"))
+    }
 }

@@ -233,6 +233,25 @@ class LiveTvTune(
             .put("client", "android").put("qualities", JSONArray()).put("liveDebug", "path=$folder (universal)")
     }
 
+    /**
+     * `POST /stop`: stop one playback session's transcode (and the tuned session for a live one). A session id that is not
+     * 6-80 word characters, dots or dashes, or an unknown server, stops nothing; every failure is ignored.
+     */
+    fun stopSession(body: JSONObject): JSONObject {
+        val sessionId = s(body.opt("sessionId")).trim()
+        val safe = if (Regex("^[\\w.-]{6,80}\$").matches(sessionId)) sessionId else ""
+        val ratingKey = s(body.opt("ratingKey"))
+        val server = resolver.resolveServer(s(body.opt("serverId")), ratingKey)
+        if (safe.isNotEmpty() && server != null) {
+            try { get(server, "/video/:/transcode/universal/stop?session=${enc(safe)}&X-Plex-Session-Identifier=${enc(safe)}", 5000, mapOf("X-Plex-Session-Identifier" to safe)) } catch (_: Exception) { }
+            if (Js.truthy(body.opt("live")) || ratingKey.startsWith("live:")) {
+                try { get(server, "/livetv/sessions/${enc(safe)}/stop", 5000) } catch (_: Exception) { }
+                try { poster.post(tokenUrl(server, "/livetv/sessions/${enc(safe)}/stop"), PlexHeaders.build(state.clientId(), server.accessToken) + ("Accept" to "application/json"), 5000) } catch (_: Exception) { }
+            }
+        }
+        return JSONObject().put("ok", true)
+    }
+
     /** `POST /livetv/stop`: stop the transcode and the tuned session, ignoring every failure. */
     fun stop(body: JSONObject, serverQuery: String?): JSONObject {
         val server = resolver.resolveServer(s(Js.first(body.opt("serverId")) ?: serverQuery ?: ""), "")
