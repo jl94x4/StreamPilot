@@ -59,6 +59,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativePhoneSettingsPlugin.class);
         registerPlugin(NativePhoneMenuPlugin.class);
         registerPlugin(NativePhoneDialogPlugin.class);
+        // Debug switch (A4): `am start ... --ez noPage true` boots with no web page, `--ez noPage false` goes back.
+        try {
+            Intent launch = getIntent();
+            if (launch != null) NativeBoot.INSTANCE.setForcePicker(launch.getBooleanExtra("forcePicker", false));
+            if (launch != null && launch.hasExtra("noPage")) NativeBoot.INSTANCE.setNoPage(this, launch.getBooleanExtra("noPage", false));
+        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:noPageSwitch " + ignored.getClass().getSimpleName()); }
         super.onCreate(savedInstanceState);
         // Exported user data becomes the native copy only in a build without the WebView (off until then).
         try {
@@ -75,6 +81,27 @@ public class MainActivity extends BridgeActivity {
         registerSpaBackHandler();
         // A recreated activity still holds the launch intent. Do not replay it.
         if (savedInstanceState == null) handleExternalIntent(getIntent());
+        if (NativeBoot.INSTANCE.noPage(this)) NativeBoot.INSTANCE.start(this);
+    }
+
+    /** With the A4 switch on the WebView loads a blank page from the app's files instead of the app. */
+    @Override
+    protected void load() {
+        if (NativeBoot.INSTANCE.noPage(this)) {
+            try {
+                java.io.File dir = new java.io.File(getFilesDir(), "nopage");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                java.io.File index = new java.io.File(dir, "index.html");
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(index)) {
+                    out.write("<!doctype html><html><head><meta charset=\"utf-8\"><style>html,body{background:transparent;margin:0}</style></head><body></body></html>".getBytes("UTF-8"));
+                }
+                bridgeBuilder.setServerPath(new com.getcapacitor.ServerPath(com.getcapacitor.ServerPath.PathType.BASE_PATH, dir.getAbsolutePath()));
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "MainActivity:noPageLoad " + t.getClass().getSimpleName());
+            }
+        }
+        super.load();
     }
 
     private String appVersionName() {

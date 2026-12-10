@@ -70,6 +70,27 @@ public class NativePhoneHomePlugin extends Plugin {
         });
     }
 
+    /** `show` without a PluginCall: Kotlin boot (no web page) puts the phone Home rows up from [top] px. */
+    void showRowsJson(final String json, final int top) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                ensureView(activity);
+                view.bind(parse(json));
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+                int px = Math.max(0, top);
+                if (lp.topMargin != px) {
+                    lp.topMargin = px;
+                    view.setLayoutParams(lp);
+                }
+                view.setVisibility(View.VISIBLE);
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativePhoneHomePlugin:showRowsJson " + t.getClass().getSimpleName());
+            }
+        });
+    }
+
     @PluginMethod
     public void hide(PluginCall call) {
         final Activity activity = getActivity();

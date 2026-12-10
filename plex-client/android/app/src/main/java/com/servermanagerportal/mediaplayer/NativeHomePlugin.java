@@ -179,6 +179,40 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    /** `show` without a PluginCall: Kotlin boot (no web page) puts the Home rows up. */
+    void showRowsJson(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null || json == null || json.isEmpty()) return;
+        lastRows = json;
+        activity.runOnUiThread(() -> {
+            try {
+                if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
+                ensureView(activity);
+                List<NativeHomeView.Row> rows = view.parse(json);
+                view.bind(rows);
+                boolean wasHidden = view.getVisibility() != View.VISIBLE || view.isDetailsMode();
+                view.leaveDetails();
+                view.leaveBrowse();
+                view.animate().cancel();
+                if (wasHidden) view.setAlpha(0f);
+                if (wasHidden) view.beginRestore();
+                view.setVisibility(View.VISIBLE);
+                view.animate().alpha(1f).setDuration(wasHidden ? 220 : 0).start();
+                setWebTransparent(true);
+                backCallback.setEnabled(true);
+                view.restoreFocus();
+                view.postDelayed(() -> {
+                    if (view == null || view.getVisibility() != View.VISIBLE || view.isDetailsMode() || view.isBrowseMode()) return;
+                    if (activity.getCurrentFocus() != null && activity.getCurrentFocus() != web()) return;
+                    backCallback.setEnabled(true);
+                    view.restoreFocus();
+                }, 600);
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:showRowsJson " + t.getClass().getSimpleName());
+            }
+        });
+    }
+
     @PluginMethod
     public void show(PluginCall call) {
         final String json = call.getString("rows", "");

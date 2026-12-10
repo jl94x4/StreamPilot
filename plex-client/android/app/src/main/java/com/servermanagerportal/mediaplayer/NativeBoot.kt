@@ -1,0 +1,192 @@
+package com.servermanagerportal.mediaplayer
+
+import android.app.Activity
+import android.content.Context
+import android.content.pm.PackageManager
+import com.servermanagerportal.mediaplayer.data.BrowseCards
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.HomeHubs
+import com.servermanagerportal.mediaplayer.data.HeroShared
+import com.servermanagerportal.mediaplayer.data.ItemImages
+import com.servermanagerportal.mediaplayer.data.Js
+import com.servermanagerportal.mediaplayer.data.MirroredPlexState
+import com.servermanagerportal.mediaplayer.data.NativeSettings
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Plan item A4: a cold start with no web page. With the switch on (`smp_boot` / `noPage`, set by launching with
+ * `--ez noPage true`; debuggable builds only) [MainActivity] points the WebView at a blank page and this object runs the
+ * boot the page's `main.tsx` ran: stored session -> (sign-in | returning-launch profile picker) -> Home rows.
+ *
+ * What it does NOT replace (the web page still owns these, so with the switch on they are unreachable): the side menu and
+ * every route behind it (Browse, Search, Live TV, Watchlist, Settings), the Home billboard / hero text, the first-run
+ * setup after a fresh sign-in, "What's New", Watch Together. The Home rows built here are the plain hub rows
+ * (`GET /home`), not the page's `tvHomeRows` (no per-library split, no Trailers / Watchlist / On Now rows).
+ */
+object NativeBoot {
+    private const val PREFS = "smp_boot"
+    private const val KEY = "noPage"
+
+    /** Debug (`--ez forcePicker true`): show the "Who's watching?" picker even when auto sign-in remembers a profile. */
+    @Volatile var forcePicker = false
+
+    @Volatile var running = false
+        private set
+
+    fun noPage(context: Context): Boolean = try {
+        val debuggable = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        debuggable && context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+    } catch (_: Throwable) { false }
+
+    fun setNoPage(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).commit()
+    }
+
+    private fun isTv(context: Context): Boolean {
+        val pm = context.packageManager
+        return pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pm.hasSystemFeature("android.software.leanback")
+    }
+
+    private fun dismissSplash(activity: Activity) = activity.runOnUiThread { NativeBootSplash.dismiss() }
+
+    fun start(activity: Activity) {
+        if (running) return
+        running = true
+        val context = activity.applicationContext
+        Thread {
+            try {
+                val routes = NativeItemExtras.routes(context)
+                val all = setOf("all")
+                val session = try { routes.handle("/api/auth/session", "GET", "", JSONObject(), all) } catch (_: Exception) { null }
+                val token = MirroredPlexState(CapacitorPrefs(context)).sessionToken()
+                val authed = session?.optBoolean("authenticated") == true || (session == null && token.isNotEmpty())
+                android.util.Log.i("NativeBoot", "session authed=$authed tv=${isTv(context)}")
+                if (!authed) {
+                    dismissSplash(activity)
+                    NativeBootAuth.start(context) { afterAuth(activity, true) }
+                } else afterAuth(activity, false)
+            } catch (e: Exception) {
+                android.util.Log.w("NativeBoot", "boot failed: ${e.message}")
+                dismissSplash(activity)
+                NativeNavigator.failPanel { start2(activity) }
+            }
+        }.start()
+    }
+
+    private fun start2(activity: Activity) { running = false; start(activity) }
+
+    private fun afterAuth(activity: Activity, fresh: Boolean) {
+        val context = activity.applicationContext
+        Thread {
+            try {
+                if (!fresh && isTv(context)) {
+                    val profiles = try { NativeItemExtras.routes(context).handle("/api/auth/plex/home-profiles", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
+                    val users = profiles?.optJSONArray("users") ?: JSONArray()
+                    val list = (0 until users.length()).mapNotNull { users.optJSONObject(it) }.filter { it.optString("id").isNotEmpty() }
+                    val remembered = profiles?.optString("rememberUserId").orEmpty()
+                    val rememberedHere = remembered.isNotEmpty() && list.any { it.optString("id") == remembered || it.optString("uuid") == remembered }
+                    if (profiles?.optBoolean("available") == true && list.size > 1 && (!rememberedHere || forcePicker)) {
+                        dismissSplash(activity)
+                        NativeBootAuth.startPicker(context, JSONArray(list)) { showHome(activity) }
+                        return@Thread
+                    }
+                }
+                showHome(activity)
+            } catch (e: Exception) {
+                android.util.Log.w("NativeBoot", "after auth failed: ${e.message}")
+                showHome(activity)
+            }
+        }.start()
+    }
+
+    /** Loads `GET /home` and puts the rows up; a failure shows the same Retry panel a title that would not load shows. */
+    fun showHome(activity: Activity) {
+        val context = activity.applicationContext
+        Thread {
+            try {
+                val home = loadHome(context)
+                val json = homeRows(context, home)
+                if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
+                android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
+                if (isTv(context)) NativeHomePlugin.instance?.showRowsJson(json)
+                else {
+                    val res = context.resources
+                    val bar = res.getIdentifier("status_bar_height", "dimen", "android").let { if (it > 0) res.getDimensionPixelSize(it) else 0 }
+                    NativePhoneHomePlugin.instance?.showRowsJson(json, bar)
+                }
+                dismissSplash(activity)
+                NativeNavigator.hideFailPanel()
+            } catch (e: Exception) {
+                android.util.Log.w("NativeBoot", "home failed: ${e.message}")
+                dismissSplash(activity)
+                NativeNavigator.failPanel { showHome(activity) }
+            }
+        }.start()
+    }
+
+    /** `GET /home` the way `PlexClientPlugin.home` answers it (the route table has no `/home`; the page asked the plugin). */
+    private fun loadHome(context: Context): JSONObject {
+        val state = MirroredPlexState(CapacitorPrefs(context))
+        val transport = com.servermanagerportal.mediaplayer.data.HttpUrlTransport()
+        val client = com.servermanagerportal.mediaplayer.data.PlexClient(state, transport)
+        val player = NativeSettings(CapacitorPrefs(context)).player()
+        val hero = NativeSettings(CapacitorPrefs(context)).heroConfig()
+        val seasonPoster = hero.optBoolean("continueWatchingSeasonPoster", false)
+        val nav = player.optJSONArray("libraryNavOrder")
+        val settings = com.servermanagerportal.mediaplayer.data.HomeSettings(
+            continueWatchingSort = player.optString("continueWatchingSort", "plex"),
+            homeLibraryPicks = com.servermanagerportal.mediaplayer.data.HomeLibraries.normalizePicks(player.optJSONObject("homeLibraryPicks")),
+            continueWatchingSeasonPoster = seasonPoster,
+            phone = !isTv(context),
+            libraryNavOrder = (0 until (nav?.length() ?: 0)).map { nav!!.optString(it) },
+        )
+        val servers = state.enabledServers()
+        if (servers.isEmpty()) throw IllegalStateException("No Plex server")
+        val enrichmentFor = { server: com.servermanagerportal.mediaplayer.data.PlexServer ->
+            com.servermanagerportal.mediaplayer.data.HeroEnrichment(client, server, servers.size > 1, HeroShared.cache, HeroShared.covers, transport, state::clientId,
+                { listOf(state.ownerToken(), state.sessionToken(), server.accessToken) }, seasonPoster)
+        }
+        HeroShared.restoreOnce(context)
+        val payload = com.servermanagerportal.mediaplayer.data.HomeService(client, servers, settings, HeroShared.cache, enrichmentFor).load(false)
+        HeroShared.saveIfLearned(context)
+        return payload
+    }
+
+    /** The plain hub rows as the native Home draws them (`buildNativeHomePayload` of nativeHomePayload.ts, with the card choices of `BrowseCards`). */
+    internal fun homeRows(context: Context, home: JSONObject): String {
+        val settings = NativeSettings(CapacitorPrefs(context))
+        val player = settings.player()
+        val device = NativeItemExtras.device(context, false)
+        val spoilerShows = player.optJSONArray("spoilerShows")
+        val tv = isTv(context)
+        val captions = BrowseCards.Captions(sub = { if (tv) "" else (if (Js.truthy(it.opt("year"))) Js.str(it.opt("year")) else "") }, note = { "" })
+        fun items(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }.filter { Js.str(it.opt("ratingKey")).isNotEmpty() }
+        fun row(id: String, title: String, list: List<JSONObject>, landscape: Boolean): JSONObject? {
+            if (list.isEmpty()) return null
+            val music = list.all { BrowseCards.isMusic(it) }
+            val cards = BrowseCards.cards(list.take(40), music, captions, "bottom-left", landscape, spoilerShows)
+            for (i in 0 until cards.length()) {
+                val item = list[i]
+                if (!tv && cards.getJSONObject(i).optString("title").isEmpty()) cards.getJSONObject(i).put("title", Js.str(item.opt("title")))
+                val art = Js.str(item.opt("art")).ifEmpty { Js.str(item.opt("thumb")) }
+                cards.getJSONObject(i).put("backdrop", BrowseCards.absoluteUrl(ItemImages.backdrop(art, device).orEmpty()))
+            }
+            return JSONObject().put("id", id).put("title", title).put("aspect", if (landscape) "16/9" else if (music) "square" else "2/3")
+                .put("captions", !tv).put("round", false).put("items", cards)
+        }
+        val rows = JSONArray()
+        val hubs = (0 until (home.optJSONArray("hubs")?.length() ?: 0)).mapNotNull { home.optJSONArray("hubs")?.optJSONObject(it) }
+        val cwHub = hubs.firstOrNull { HomeHubs.continueHub(it) }
+        val cw = items(cwHub?.optJSONArray("items")).ifEmpty { items(home.optJSONArray("continueWatching")) }.filter { !BrowseCards.isMusic(it) }
+        row(cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" }, cwHub?.optString("title").orEmpty().ifEmpty { "Continue Watching" }, cw, false)?.let { rows.put(it) }
+        for (hub in hubs) {
+            if (HomeHubs.continueHub(hub)) continue
+            val list = items(hub.optJSONArray("items"))
+            val hero = Js.truthy(hub.opt("heroRow"))
+            row(hub.optString("identifier").ifEmpty { "hub:" + hub.optString("title") }, hub.optString("title"), list, hero)?.let { rows.put(it) }
+        }
+        return JSONObject().put("fresh", false).put("surface", "7 8 12").put("accent", "247 198 0")
+            .put("tint", player.optBoolean("detailsArtworkTint", true)).put("rows", rows).toString()
+    }
+}

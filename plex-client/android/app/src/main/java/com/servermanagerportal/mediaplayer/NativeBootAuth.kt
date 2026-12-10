@@ -24,6 +24,10 @@ object NativeBootAuth {
     private var homeToken = ""
     private val writes = JSONObject()
     private var previous: NativeHomePlugin.Interceptor? = null
+    /** Boot with no web page: called when the flow ends (signed in / profile chosen) instead of telling the page. */
+    @Volatile private var onDone: (() -> Unit)? = null
+    /** The returning-launch "Who's watching?" picker: a pick signs in as that profile (`home-profiles/switch`), no plex.tv step. */
+    @Volatile private var pickerOnly = false
 
     private fun call(context: Context, path: String, body: JSONObject): JSONObject {
         val answer = NativeItemExtras.routes(context).handle(path, "POST", "", body, setOf("all")) ?: throw IllegalStateException("Sign-in is not available")
@@ -40,14 +44,29 @@ object NativeBootAuth {
         return answer
     }
 
-    fun start(context: Context) {
+    @JvmOverloads fun start(context: Context, done: (() -> Unit)? = null) {
         if (active) { render(); return }
+        onDone = done; pickerOnly = false
         active = true
         previous = NativeHomePlugin.interceptor
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, _, key ->
             if (event == "authPick") { pick(context.applicationContext, key); true } else false
         }
         reset()
+        render()
+    }
+
+    /** The picker for a returning launch ([users] as `GET /auth/plex/home-profiles` answers them); [done] runs once a profile is chosen or the picker is dismissed. */
+    fun startPicker(context: Context, profiles: JSONArray, done: () -> Unit) {
+        if (active) return
+        onDone = done; pickerOnly = true
+        active = true
+        previous = NativeHomePlugin.interceptor
+        NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, _, key ->
+            if (event == "authPick") { pick(context.applicationContext, key); true } else false
+        }
+        reset()
+        users = profiles; stage = Stage.HOME
         render()
     }
 
@@ -78,7 +97,7 @@ object NativeBootAuth {
                         .put("thumb", u.optString("thumb").takeIf { it != "null" }.orEmpty()).put("prot", u.optBoolean("protected")))
                 }
                 o.put("stage", "profiles").put("title", "Who’s watching?").put("subtitle", "Choose a Plex Home profile to continue.").put("error", homeError).put("users", list)
-                    .put("buttons", JSONArray().put(button("start-over", "Use a different account")))
+                    .put("buttons", if (pickerOnly) JSONArray() else JSONArray().put(button("start-over", "Use a different account")))
             }
             Stage.PIN -> o.put("stage", "text").put("title", "Link this device").put("subtitle", "On any phone or computer, open plex.tv/link and enter the code below.")
                 .put("code", pinCode).put("codeHint", "Enter this at plex.tv/link").put("status", "Waiting for Plex").put("error", error)
@@ -95,6 +114,7 @@ object NativeBootAuth {
     private fun pick(context: Context, key: String) {
         when {
             key == "auth-plex" -> if (!busy) login(context)
+            pickerOnly && key == "back" -> finish()
             key == "start-over" || key == "back" -> if (stage != Stage.CONNECT) { reset(); render() }
             key.startsWith("user:") -> {
                 val parts = key.split(":")
@@ -149,14 +169,15 @@ object NativeBootAuth {
 
     private fun confirm(context: Context, id: String, pin: String?) {
         if (id.isEmpty()) { homeError = "Select a Plex Home profile"; render(); return }
-        if (homeToken.isEmpty()) { homeError = "Home selection expired. Start sign-in again."; render(); return }
+        if (homeToken.isEmpty() && !pickerOnly) { homeError = "Home selection expired. Start sign-in again."; render(); return }
         busy = true; homeError = ""; error = ""
         Thread {
             try {
-                val body = JSONObject().put("userId", id).put("homeSelectToken", homeToken).put("remember", true)
+                val body = JSONObject().put("userId", id).put("remember", true)
+                if (!pickerOnly) body.put("homeSelectToken", homeToken)
                 if (pin != null) body.put("pin", pin)
-                val data = call(context, "/api/auth/plex/home-switch", body)
-                if (data.optString("sessionToken").isNotEmpty()) finish()
+                val data = call(context, if (pickerOnly) "/api/auth/plex/home-profiles/switch" else "/api/auth/plex/home-switch", body)
+                if (pickerOnly || data.optString("sessionToken").isNotEmpty()) finish()
                 else throw IllegalStateException("Could not start this Plex Home profile")
             } catch (e: Exception) { homeError = e.message ?: "Could not switch Plex Home profile"; busy = false; render() }
         }.start()
@@ -167,6 +188,7 @@ object NativeBootAuth {
         active = false; generation++
         NativeHomePlugin.interceptor = previous
         NativeHomePlugin.instance?.showAuthJson(null)
-        NativeHomePlugin.instance?.emitRaw("bootAuthDone", "", handed)
+        val done = onDone; onDone = null
+        if (done != null) done() else NativeHomePlugin.instance?.emitRaw("bootAuthDone", "", handed)
     }
 }
