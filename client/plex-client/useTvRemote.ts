@@ -2610,6 +2610,7 @@ declare global {
         __SMP_OPEN_SEARCH__?: () => void;
         __SMP_SEARCH_FOR__?: (query: string) => void;
         __SMP_OPEN_ITEM__?: (ratingKey: string, serverId?: string) => void;
+        __SMP_OPEN_ROUTE__?: (path: string) => void;
     }
 }
 

@@ -848,6 +848,15 @@ export const MediaPlayerDashboard: React.FC = () => {
         return () => { offPage(); offBack(); };
     }, []);
 
+    // The native title page asks for a page route (Watch Together's lobby): open it on the page, the navigator has stepped aside.
+    useEffect(() => {
+        if (!isNativeHomeSupported()) return undefined;
+        return onNativeHomeEvent('navRoute', (data) => {
+            const path = String(data.key || '');
+            if (path.startsWith(`${PLAYER_APP_BASE}/watch-together/`)) navigate(path);
+        });
+    }, [navigate]);
+
     const openLibrary = useCallback((section: PlayerSection, tab?: LibraryTab) => {
         if (!section?.key) return;
         // A library opens on the tab it was last left on (Browse stays Browse), Recommended the first time.
@@ -968,9 +977,11 @@ export const MediaPlayerDashboard: React.FC = () => {
         };
         window.__SMP_SEARCH_FOR__ = searchFor;
         window.__SMP_OPEN_ITEM__ = openItem;
+        window.__SMP_OPEN_ROUTE__ = (path: string) => { if (String(path).startsWith(`${PLAYER_APP_BASE}/watch-together/`)) navigate(path); };
         return () => {
             if (window.__SMP_SEARCH_FOR__ === searchFor) delete window.__SMP_SEARCH_FOR__;
             if (window.__SMP_OPEN_ITEM__ === openItem) delete window.__SMP_OPEN_ITEM__;
+            delete window.__SMP_OPEN_ROUTE__;
         };
     }, [navigate, openSearch]);
 

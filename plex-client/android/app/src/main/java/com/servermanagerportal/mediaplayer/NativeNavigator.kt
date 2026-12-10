@@ -210,6 +210,19 @@ object NativeNavigator {
         }
     }
 
+    /** Watch Together from a title page: the lobby is a page route, so the navigator steps aside and asks the page to open it (event navRoute). */
+    private fun watchTogether(context: Context, key: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val plugin = NativeHomePlugin.instance ?: return
+        val server = top.serverId.orEmpty()
+        val path = "/media-player/watch-together/create?ratingKey=" + java.net.URLEncoder.encode(key, "UTF-8") + (if (server.isNotEmpty()) "&server=" + java.net.URLEncoder.encode(server, "UTF-8") else "")
+        synchronized(stack) { stack.clear() }
+        NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null
+        plugin.hidePageNative()
+        plugin.restoreHome()
+        plugin.emitRaw("navRoute", "", path)
+    }
+
     /** Watch: the same direct launch `playTitle` makes (resume offset and tracks from what Kotlin remembers); shows and seasons are not wired yet. */
     private fun play(context: Context, key: String, offsetMs: Long? = null, pick: PlayerLauncher.Picks? = null) {
         val activity = NativeHomePlugin.instance?.activity ?: return
@@ -934,6 +947,7 @@ object NativeNavigator {
                     if (trailer != null) play(context, trailer) else android.util.Log.i("NativeNav", "no trailer on this page")
                     return true
                 }
+                if (k.startsWith("act~watch-together:")) { watchTogether(context, k.substringAfter("act~watch-together:")); return true }
                 if (k.startsWith("act~watched:")) { write(context, "watched"); return true }
                 if (k.startsWith("act~watchlist:")) { write(context, "watchlist"); return true }
                 val target = k.substringAfter("rel~", "")

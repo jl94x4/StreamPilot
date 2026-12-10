@@ -68,6 +68,7 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             if (canPlay && resume) row(strings.t("mediaPlayerPage.startOver"), "start-over", "rotate-ccw")
             if (canPlay) {
                 row(strings.t("mediaPlayerPage.playNext"), "play-next", "list-video")
+                if (input.optBoolean("watchTogether")) row(strings.t("mediaPlayerPage.watchTogether"), "watch-together", "users")
                 row(strings.t("mediaPlayerPage.playVersion"), "play-version", "layers")
             }
             if (type == "episode" || type == "season") {
