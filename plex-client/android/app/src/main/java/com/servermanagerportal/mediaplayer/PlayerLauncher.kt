@@ -325,6 +325,7 @@ object PlayerLauncher {
             putExtra(PlayerActivity.EXTRA_SESSION_JSON, session.toString())
             putExtra(PlayerActivity.EXTRA_SPEED, 1f)
             putExtra(PlayerActivity.EXTRA_AUTOPLAY_NEXT, settings.optBoolean("autoplayNext", true))
+            putExtra("stillWatchingAfter", settings.optInt("stillWatchingAfter", 3))
             putExtra(PlayerActivity.EXTRA_AUTO_SKIP_INTRO, settings.optString("skipIntroMode") == "auto")
             putExtra(PlayerActivity.EXTRA_AUTO_SKIP_CREDITS, settings.optString("skipCreditsMode") == "auto")
             putExtra(PlayerActivity.EXTRA_ACCENT, settings.optString("accent", "gold"))

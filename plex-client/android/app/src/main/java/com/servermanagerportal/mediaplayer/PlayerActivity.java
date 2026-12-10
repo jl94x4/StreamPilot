@@ -1094,6 +1094,9 @@ public class PlayerActivity extends AppCompatActivity {
             headersJson = intent.getStringExtra(EXTRA_HEADERS_JSON);
             playbackSpeed = intent.getFloatExtra(EXTRA_SPEED, 1f);
             autoplayNext = intent.getBooleanExtra(EXTRA_AUTOPLAY_NEXT, true);
+            stillWatchingAfter = intent.getIntExtra("stillWatchingAfter", 3);
+            // an episode that follows an autoplay within half a minute carries the streak on; any other start (the user's own) begins a new one
+            if (android.os.SystemClock.elapsedRealtime() - autoplayAt > 30000L) autoplayStreak = 0;
             autoSkipIntro = intent.getBooleanExtra(EXTRA_AUTO_SKIP_INTRO, false);
             autoSkipCredits = intent.getBooleanExtra(EXTRA_AUTO_SKIP_CREDITS, false);
             skipIntroMode = autoSkipIntro ? "auto" : "manual";
@@ -7673,9 +7676,30 @@ public class PlayerActivity extends AppCompatActivity {
         finishForPlayNext(true);
     }
 
+    // Settings > Playback > Still watching prompt: after this many autoplay episodes in a row, ask before the next one
+    private int stillWatchingAfter = 3;
+    private static int autoplayStreak = 0;
+    private static long autoplayAt = 0L;
+    private boolean stillAsked = false;
+
     private void finishForPlayNext(boolean ended) {
         if (finishing) return;
         if (nextRatingKey == null || nextRatingKey.isEmpty()) return;
+        if (!ended) autoplayStreak = 0;
+        if (ended && stillWatchingAfter > 0 && autoplayStreak >= stillWatchingAfter) {
+            if (stillAsked) return;
+            stillAsked = true;
+            try { if (player != null) player.pause(); } catch (Exception ignored) { }
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Are you still watching?")
+                .setMessage("Continue playing the next episode?")
+                .setCancelable(false)
+                .setPositiveButton("Continue", (d, w) -> { autoplayStreak = 0; stillAsked = false; autoplayAt = android.os.SystemClock.elapsedRealtime(); finishForPlayNext(true); })
+                .setNegativeButton("Stop", (d, w) -> { autoplayStreak = 0; stillAsked = false; finishWithResult(true, false); })
+                .show();
+            return;
+        }
+        if (ended) { autoplayStreak++; autoplayAt = android.os.SystemClock.elapsedRealtime(); }
         if (shouldStopForSleepEpisodes()) {
             clearSleepPrefs();
             finishWithResult(ended, false);

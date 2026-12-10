@@ -164,6 +164,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onPause() {
+        NativeThemeTune.stop();
+        super.onPause();
+    }
+
+    @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         NativePerfOverlay.onKey(event);
         int code = event.getKeyCode();

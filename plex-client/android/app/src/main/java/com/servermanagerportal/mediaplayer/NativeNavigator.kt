@@ -154,6 +154,7 @@ object NativeNavigator {
     /** A side-menu pick from a title page: the title stack is dropped and the picked screen takes over. */
     private fun closeAll() {
         synchronized(stack) { stack.clear() }
+        NativeThemeTune.stop()
         NativeHomePlugin.instance?.hidePageNative()
         restoreInterceptor()
     }
@@ -206,12 +207,19 @@ object NativeNavigator {
         NativeChrome.cover(false)
         if (NativeBrowse.open) NativeBrowse.cover()
         plugin.showPageJson(json, false, 0, extras.optString("backdrop"))
+        syncTheme(context)
         return true
+    }
+
+    private fun syncTheme(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() }
+        NativeThemeTune.sync(top?.extras?.optJSONObject("itemJson"), top != null && NativeSettings(CapacitorPrefs(context)).player().optBoolean("playThemeTunes", true))
     }
 
     /** The activity came back (the player closed): draw the page on top again, with its backdrop; the page keeps its focus. */
     fun redraw() {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        appContext?.let { syncTheme(it) }
         NativeHomePlugin.instance?.showPageJson(top.json, false, 0, if (top.person) "" else top.backdrop)
     }
 
@@ -238,6 +246,7 @@ object NativeNavigator {
             top = stack.lastOrNull()
         }
         val plugin = NativeHomePlugin.instance ?: return
+        appContext?.let { syncTheme(it) }
         if (top != null) plugin.showPageJson(top.json, false, 0, top.backdrop)
         else {
             NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null

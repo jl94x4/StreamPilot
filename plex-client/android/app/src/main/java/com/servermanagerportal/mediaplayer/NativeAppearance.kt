@@ -29,6 +29,7 @@ object NativeAppearance {
         NativeHomeView.plexNav = p.optBoolean("plexNavigation", false)
         NativePhoneTheme.setAccent(entry)
         NativePhoneTheme.tickPosition = p.optString("watchedTickPosition", "bottom-left").ifEmpty { "bottom-left" }
+        NativeMotion.cinematic = p.optBoolean("cinematicIntro", false)
         NativeMotion.flatRatings = p.optBoolean("flatRatings", false)
         NativeMotion.reduce = p.optBoolean("reduceMotion", false)
         NativeNavSound.style = p.optString("navigationSound", "off")

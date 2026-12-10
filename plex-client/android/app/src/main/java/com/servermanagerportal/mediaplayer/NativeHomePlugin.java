@@ -53,6 +53,8 @@ public class NativeHomePlugin extends Plugin {
     }
 
     /** With [backdrop], the picture is drawn behind the page by the native details surface (as the web page asks for with enterDetails). */
+    private String lastCinematic = "";
+
     void showPageJson(final String json, final boolean touch, final int top, final String backdrop) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -79,7 +81,10 @@ public class NativeHomePlugin extends Plugin {
                     view.setAlpha(1f);
                     view.setVisibility(View.VISIBLE);
                     view.blankIfNewPicture(backdrop); // the page opens at once; the old title's picture is not left on screen while the new one loads
-                    view.enterDetails(backdrop, "", true, false);
+                    // Settings > Title pages > Cinematic intro: the picture drifts in once per opening (not again on each rebuild of the same page)
+                    boolean cine = NativeMotion.cinematic && !NativeMotion.reduce && !backdrop.equals(lastCinematic);
+                    lastCinematic = backdrop;
+                    view.enterDetails(backdrop, "", true, cine);
                     setWebTransparent(true);
                     final NativeHomeView layer = view;
                     layer.setDetailsScroll(0f);
@@ -107,6 +112,7 @@ public class NativeHomePlugin extends Plugin {
 
     /** `hidePage` without a PluginCall; the remote goes back to the web page. */
     void hidePageNative() {
+        lastCinematic = "";
         final Activity activity = getActivity();
         if (activity == null || pageView == null) return;
         activity.runOnUiThread(() -> {
