@@ -198,7 +198,7 @@ class LibraryPages(
         out.put("ratingKey", showKey)
         out.put("title", Js.str(Js.first(item.opt("showTitle"), item.opt("title")) ?: ""))
         out.put("showTitle", JSONObject.NULL).put("seasonTitle", JSONObject.NULL).put("type", "show")
-        out.put("thumb", PlexImages.imageUrl(server, "/library/metadata/$showKey/thumb", 300, 450) ?: item.opt("thumb") ?: JSONObject.NULL)
+        out.put("thumb", PlexImages.imageUrl(server, "/library/metadata/$showKey/thumb", 450, 675) ?: item.opt("thumb") ?: JSONObject.NULL)
         out.put("index", JSONObject.NULL).put("parentIndex", JSONObject.NULL).put("parentRatingKey", JSONObject.NULL)
             .put("grandparentRatingKey", JSONObject.NULL).put("viewOffsetMs", 0).put("canPlay", false)
         return out

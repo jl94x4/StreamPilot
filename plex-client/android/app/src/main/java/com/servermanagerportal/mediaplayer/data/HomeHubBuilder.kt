@@ -156,7 +156,7 @@ class HomeHubBuilder(
         out.put("episodeTitle", episodeTitle.ifEmpty { null } ?: Js.orNull(item.opt("episodeTitle")))
         out.put("title", showName.ifEmpty { null } ?: item.opt("title") ?: nul)
         out.put("showTitle", showName.ifEmpty { null } ?: Js.orNull(item.opt("showTitle")))
-        val shown = if (showThumbPath.isNotEmpty()) img(showThumbPath, 300, 450) else null
+        val shown = if (showThumbPath.isNotEmpty()) img(showThumbPath, 450, 675) else null
         out.put("thumb", shown ?: item.opt("thumb") ?: nul)
         out.put("cardAspect", "2/3")
         out.put("dedupeKey", Js.first(item.opt("ratingKey"), showKey) ?: showKey)
@@ -213,10 +213,10 @@ class HomeHubBuilder(
         val out = copy(item)
         if (preferSeasonPoster) out.put("preferSeasonPoster", true) else out.remove("preferSeasonPoster")
         out.put("episodeTitle", episodeTitle.ifEmpty { null } ?: Js.orNull(item.opt("episodeTitle")))
-        out.put("episodeThumb", img(episodeThumbPath, 426, 240) ?: episodeThumbPath.ifEmpty { null } ?: Js.orNull(item.opt("episodeThumb")))
+        out.put("episodeThumb", img(episodeThumbPath, 640, 360) ?: episodeThumbPath.ifEmpty { null } ?: Js.orNull(item.opt("episodeThumb")))
         out.put("title", showTitle.ifEmpty { null } ?: item.opt("title") ?: nul)
         out.put("showTitle", showTitle.ifEmpty { null } ?: Js.orNull(item.opt("showTitle")))
-        out.put("thumb", img(stampedPoster, 300, 450) ?: stampedPoster.ifEmpty { null } ?: item.opt("thumb") ?: nul)
+        out.put("thumb", img(stampedPoster, 450, 675) ?: stampedPoster.ifEmpty { null } ?: item.opt("thumb") ?: nul)
         out.put("thumbUpdatedAt", if (stamp != null) Js.json(stamp.toDouble()) else nul)
         out.put("cardAspect", "2/3")
         out.put("parentThumbPath", seasonPath.ifEmpty { null } ?: Js.orNull(item.opt("parentThumbPath")))

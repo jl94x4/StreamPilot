@@ -100,7 +100,7 @@ class LibraryFacets(private val client: PlexClient, private val state: PlexState
             val item = mapper.mapItem(JSONObject(meta.toString()).put("ratingKey", ratingKey).put("type", "collection"))
             item.put("type", "collection"); item.put("canPlay", false)
             if (!Js.truthy(item.opt("thumb"))) {
-                item.put("thumb", PlexImages.imageUrl(server, Js.str(Js.first(meta.opt("composite"), "/library/collections/$ratingKey/thumb")), 300, 450) ?: JSONObject.NULL)
+                item.put("thumb", PlexImages.imageUrl(server, Js.str(Js.first(meta.opt("composite"), "/library/collections/$ratingKey/thumb")), 450, 675) ?: JSONObject.NULL)
             }
             sortTitles[ratingKey] = Js.str(Js.first(meta.opt("titleSort"), meta.opt("title"), item.opt("title")))
             items.add(item)

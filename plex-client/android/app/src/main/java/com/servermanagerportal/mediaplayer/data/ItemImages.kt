@@ -44,10 +44,7 @@ object ItemImages {
         val (w, h, q) = when {
             d.phone -> if (d.drawnWidth > 1400) Triple(1920, 1080, 95) else Triple(1280, 720, 95)
             d.lite -> Triple(1280, 720, 75)
-            d.tv && (d.weakTv || (d.drawnWidth in 0.1..1599.9) || (d.memoryGb > 0 && d.memoryGb <= 2)) -> {
-                val tight = (d.drawnWidth in 0.1..1599.9) || (d.memoryGb > 0 && d.memoryGb <= 1)
-                if (tight) Triple(1280, 720, 95) else Triple(1920, 1080, 95)
-            }
+            // every TV gets full HD backdrops now, weak sticks included (the bitmap is still decoded at the drawn size, so memory stays the same)
             else -> Triple(1920, 1080, 95)
         }
         return resize(path, w, h, q)
@@ -72,8 +69,8 @@ object ItemImages {
         if (item.optBoolean("heroCard")) return null
         // the title page forces the 2/3 poster aspect; only real music items stay square
         val square = item.optString("type").lowercase() in MUSIC_TYPES
-        val w = 300
-        val h = if (square) 300 else 450
+        val w = 450
+        val h = if (square) 450 else 675
         val source = Js.str(item.opt("thumb"))
         if (source.isEmpty()) return ""
         return resize(source, w, h, 90)
