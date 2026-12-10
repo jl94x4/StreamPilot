@@ -6,6 +6,9 @@
  *                    npm run build:apk:release   (signed with plex-client/android/keystore.properties)
  *                    npm run build:aab:release   (signed Play App Bundle)
  *                    node scripts/build-plex-client-apk.mjs --release --aab --no-bump
+ *                    node scripts/build-plex-client-apk.mjs --no-web       (Phase 8: skip the web build and `cap sync`)
+ *                    node scripts/build-plex-client-apk.mjs --check-no-web (build as usual, then fail if the APK still has web)
+ * `--no-web` also turns the check on. Both happen on their own once NativeUserData.NATIVE_ONLY is true.
  * Env: JAVA_HOME should point at a JDK 17+ install on Windows.
  */
 import { spawnSync } from 'child_process';
@@ -39,6 +42,15 @@ const run = (command, args = [], opts = {}) => {
 const release = process.argv.includes('--release');
 const aab = process.argv.includes('--aab');
 const noBump = process.argv.includes('--no-bump');
+// Phase 8: the native-only build has no web layer. NATIVE_ONLY flips with the last removal step, so the
+// build follows it without anyone remembering a flag.
+const nativeUserDataSrc = fs.readFileSync(
+    path.join(root, 'plex-client', 'android', 'app', 'src', 'main', 'java', 'com', 'servermanagerportal', 'mediaplayer', 'data', 'NativeUserData.kt'),
+    'utf8',
+);
+const nativeOnly = /const\s+val\s+NATIVE_ONLY\s*=\s*true\b/.test(nativeUserDataSrc);
+const noWeb = nativeOnly || process.argv.includes('--no-web');
+const checkNoWeb = noWeb || process.argv.includes('--check-no-web');
 const androidDir = path.join(root, 'plex-client', 'android');
 const keystorePropsPath = path.join(androidDir, 'keystore.properties');
 if (aab && !release) {
@@ -100,17 +112,25 @@ if (!newestNotesVersion || !whatsNewSrc.includes('items:')) {
     );
 }
 
-run('npm', ['run', 'build:css'], { shellCommand: isWin ? 'npm run build:css' : undefined });
-run('npm', ['run', 'build:plex-client'], { shellCommand: isWin ? 'npm run build:plex-client' : undefined });
-
-// tar@7 (security override) breaks Capacitor's tar.default.extract during sync.
-run(node, [path.join('scripts', 'patch-capacitor-tar.mjs')]);
-
 const plexClient = path.join(root, 'plex-client');
-run('npx', ['cap', 'sync', 'android'], {
-    cwd: plexClient,
-    shellCommand: isWin ? 'npx cap sync android' : undefined,
-});
+if (noWeb) {
+    console.log('No web layer: skipping build:css, build:plex-client and `cap sync` (the APK carries no web bundle).');
+    // A bundle left over from an earlier sync would be packaged; the APK check below would catch it, so remove it.
+    for (const stale of ['public', 'capacitor.config.json', 'capacitor.plugins.json', 'native-bridge.js']) {
+        fs.rmSync(path.join(androidDir, 'app', 'src', 'main', 'assets', stale), { recursive: true, force: true });
+    }
+} else {
+    run('npm', ['run', 'build:css'], { shellCommand: isWin ? 'npm run build:css' : undefined });
+    run('npm', ['run', 'build:plex-client'], { shellCommand: isWin ? 'npm run build:plex-client' : undefined });
+
+    // tar@7 (security override) breaks Capacitor's tar.default.extract during sync.
+    run(node, [path.join('scripts', 'patch-capacitor-tar.mjs')]);
+
+    run('npx', ['cap', 'sync', 'android'], {
+        cwd: plexClient,
+        shellCommand: isWin ? 'npx cap sync android' : undefined,
+    });
+}
 
 // `.\` — with NoDefaultCurrentDirectoryInExePath set, cmd does not search cwd.
 const gradleTask = aab ? 'bundleRelease' : (release ? 'assembleRelease' : 'assembleDebug');
@@ -125,6 +145,10 @@ const artifactSrc = aab
     ? path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab')
     : path.join(androidDir, 'app', 'build', 'outputs', 'apk', variant, `app-${variant}.apk`);
 const artifactDest = path.join(desktop, 'Desktop', aab ? 'SMP-Media-Player-release.aab' : `SMP-Media-Player-${variant}.apk`);
+// Phase 8 gate: before the file reaches the Desktop, so a build that still has web never looks shippable.
+if (checkNoWeb) {
+    run(node, [path.join('scripts', 'check-apk-no-web.mjs'), artifactSrc]);
+}
 fs.copyFileSync(artifactSrc, artifactDest);
 
 const gradle = fs.readFileSync(path.join(plexClient, 'android', 'app', 'build.gradle'), 'utf8');

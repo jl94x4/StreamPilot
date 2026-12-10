@@ -1,0 +1,122 @@
+/**
+ * Phase 8 gate: fails when an APK / AAB still carries the WebView, Capacitor or the web bundle.
+ *
+ * Usage: node scripts/check-apk-no-web.mjs <file.apk|file.aab> [--report]
+ *   --report  print what was found and exit 0 (use on today's WebView build to see the work left).
+ *
+ * What counts as "still web":
+ *   - files:  assets/public/**, assets/capacitor.config.json, assets/capacitor.plugins.json,
+ *             assets/native-bridge.js, cordova*.js
+ *   - dex:    any reference to android.webkit.WebView / WebViewClient / WebChromeClient / WebSettings,
+ *             or any class under com.getcapacitor, com.capacitorjs, org.apache.cordova
+ *   - binary XML (manifest, layouts): a <WebView> element or a "capacitor" string
+ * Pure Node (zlib only), no unzip needed. Dex strings are plain MUTF-8 so a byte search is enough.
+ */
+import fs from 'fs';
+import zlib from 'zlib';
+
+const file = process.argv.slice(2).find((a) => !a.startsWith('--'));
+const reportOnly = process.argv.includes('--report');
+if (!file || !fs.existsSync(file)) {
+    console.error('usage: node scripts/check-apk-no-web.mjs <file.apk|file.aab> [--report]');
+    process.exit(2);
+}
+
+const buf = fs.readFileSync(file);
+
+// --- minimal zip reader (central directory) ---
+function entries(b) {
+    let eocd = -1;
+    for (let i = b.length - 22; i >= Math.max(0, b.length - 66000); i--) {
+        if (b.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('not a zip file');
+    const count = b.readUInt16LE(eocd + 10);
+    let p = b.readUInt32LE(eocd + 16);
+    const out = [];
+    for (let n = 0; n < count; n++) {
+        if (b.readUInt32LE(p) !== 0x02014b50) throw new Error('bad central directory');
+        const method = b.readUInt16LE(p + 10);
+        const csize = b.readUInt32LE(p + 20);
+        const nameLen = b.readUInt16LE(p + 28);
+        const extraLen = b.readUInt16LE(p + 30);
+        const commentLen = b.readUInt16LE(p + 32);
+        const local = b.readUInt32LE(p + 42);
+        const name = b.toString('utf8', p + 46, p + 46 + nameLen);
+        out.push({ name, method, csize, local });
+        p += 46 + nameLen + extraLen + commentLen;
+    }
+    return out;
+}
+function read(e) {
+    const nameLen = buf.readUInt16LE(e.local + 26);
+    const extraLen = buf.readUInt16LE(e.local + 28);
+    const start = e.local + 30 + nameLen + extraLen;
+    const raw = buf.subarray(start, start + e.csize);
+    return e.method === 0 ? raw : zlib.inflateRawSync(raw);
+}
+
+const found = [];
+const add = (where, what) => found.push(`${where}: ${what}`);
+
+const FILE_RULES = [
+    [/(^|\/)assets\/public\//, 'web bundle (assets/public)'],
+    [/(^|\/)assets\/capacitor\.(config|plugins)\.json$/, 'Capacitor config'],
+    [/(^|\/)assets\/native-bridge\.js$/, 'Capacitor native bridge'],
+    [/(^|\/)assets\/(cordova|cordova_plugins)\.js$/, 'Cordova script'],
+];
+// Dex type descriptors / class names. `Landroid/webkit/WebView` also matches WebViewClient etc.
+const DEX_NEEDLES = [
+    'Landroid/webkit/WebView',
+    'Landroid/webkit/WebChromeClient',
+    'Landroid/webkit/WebSettings',
+    'Lcom/getcapacitor/',
+    'Lcom/capacitorjs/',
+    'Lorg/apache/cordova/',
+];
+const XML_NEEDLES = ['WebView', 'capacitor', 'getcapacitor'];
+
+const list = entries(buf);
+const grouped = new Map();
+for (const e of list) {
+    for (const [re, why] of FILE_RULES) {
+        if (!re.test(e.name)) continue;
+        const g = grouped.get(why) || { n: 0, sample: e.name };
+        g.n++;
+        grouped.set(why, g);
+        break;
+    }
+}
+for (const [why, g] of grouped) add(g.sample, `${why}${g.n > 1 ? ` (${g.n} files)` : ''}`);
+for (const e of list) {
+    const base = e.name.split('/').pop();
+    // AAB keeps dex under <module>/dex/, APK at the root.
+    if (/^classes\d*\.dex$/.test(base)) {
+        const data = read(e);
+        for (const needle of DEX_NEEDLES) {
+            const at = data.indexOf(needle);
+            if (at >= 0) {
+                const end = data.indexOf(0, at);
+                add(e.name, `${data.toString('latin1', at, Math.min(end > 0 ? end : at + 80, at + 120))}`);
+            }
+        }
+    } else if (/(^|\/)(AndroidManifest\.xml|res\/.*\.xml)$/.test(e.name)) {
+        const data = read(e);
+        const utf16 = data.toString('utf16le');
+        const utf8 = data.toString('latin1');
+        for (const needle of XML_NEEDLES) {
+            if (utf16.includes(needle) || utf8.includes(needle)) add(e.name, `binary XML mentions "${needle}"`);
+        }
+    }
+}
+
+if (found.length) {
+    const shown = found.slice(0, 60);
+    console.log(`${file}: ${found.length} web reference(s)`);
+    for (const line of shown) console.log('  ' + line);
+    if (found.length > shown.length) console.log(`  ... ${found.length - shown.length} more`);
+    if (reportOnly) process.exit(0);
+    console.error('\nFAIL: the APK still contains the WebView, Capacitor or the web bundle.');
+    process.exit(1);
+}
+console.log(`${file}: OK, no WebView, Capacitor or web bundle references.`);
