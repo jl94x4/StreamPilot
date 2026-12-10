@@ -1276,3 +1276,7 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - `NativeLiveTv` loads the guide and On Now with `LiveTvService` and builds the `NativeLiveTvView` payload the way `PlayerLiveTv.tsx` did (`tvAirs`). Walked on TV emulator: Guide tab drew the hero, time ruler, now line and channel rows (5 channels from SubZero); the Guide / On Now tabs push again.
 - Not wired: opening an airing (the sheet) and Watch (tune + play); both show a toast. Back returns to Home. On Now tab and the phone were not walked.
 - Still "not available": Search, Insights, More.
+
+### A4 Insights from the menu with no page (10 Dec)
+- `NativeInsights` loads history with `ActivityPages.insights` (quick pass, then full), builds the page with `InsightsScreen` and shows it in the page container. Walked on TV: 799 titles, stat boxes, genres, decades, studios, ratings and countries drew from SubZero.
+- Not wired: the detail sheets behind each box. Still "not available": Search, More.
