@@ -49,6 +49,7 @@ object NativeHero {
     fun focus(key: String) {
         if (key == lastKey) return
         val item = items[key] ?: return
+        if (!NativeChrome.onHome || NativeNavigator.active) return
         lastKey = key; current = key
         val plugin = NativeHomePlugin.instance ?: return
         try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${e.message}") }
@@ -77,7 +78,7 @@ object NativeHero {
                 item.put("ratings", ratings)
                 if (str(item.opt("summary")).isEmpty() && full.optString("summary").isNotEmpty()) item.put("summary", full.optString("summary"))
                 if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia"))
-                if (key == current) NativeHomePlugin.instance?.showBillboardJson(payload(item).toString())
+                if (key == current && NativeChrome.onHome && !NativeNavigator.active) NativeHomePlugin.instance?.showBillboardJson(payload(item).toString())
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${e.message}") }
         }.start()
     }

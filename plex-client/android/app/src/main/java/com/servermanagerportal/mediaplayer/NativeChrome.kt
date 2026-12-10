@@ -65,6 +65,9 @@ object NativeChrome {
 
     fun refresh() { if (on) push() }
 
+    /** True while the side menu's Home is the screen: Home's billboard may be drawn only then (a late ratings answer must not paint over Search, a grid or a title page). */
+    val onHome: Boolean get() = active == "Home"
+
     fun setActive(title: String) { active = title; if (on) push() }
 
     private fun clone(o: JSONObject) = JSONObject(o.toString())
