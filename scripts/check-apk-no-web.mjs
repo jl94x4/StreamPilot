@@ -148,6 +148,15 @@ for (const e of list) {
     }
 }
 
+// Required native assets: the string catalogs are generated (gitignored) by scripts/export-i18n.mjs. Without them every
+// native label shows its key ("mediaPlayerPage.directedByNames"), so a build that lacks them must not look shippable.
+{
+    const names = entries(buf).map((e) => e.name);
+    for (const need of ['assets/i18n/en.json', 'assets/native/chrome-template.json']) {
+        if (!names.some((n) => n === need || n === 'base/' + need)) add(need, 'required asset missing from the package');
+    }
+}
+
 if (found.length) {
     const shown = found.slice(0, 60);
     console.log(`${file}: ${found.length} web reference(s)`);
