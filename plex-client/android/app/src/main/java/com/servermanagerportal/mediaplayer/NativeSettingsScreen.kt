@@ -105,7 +105,7 @@ object NativeSettingsScreen {
         val ids = state.enabledIds()
         val servers = state.allServers().map { SettingsSchema.Server(it.id, it.name, ids.isEmpty() || it.id in ids) }
         val d = draft!!
-        return SettingsSchema.AccountInfo(true, prefs.get(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) == "1", servers, true, d.portalUrl, d.savedPortalUrl.isNotEmpty(), "", false)
+        return SettingsSchema.AccountInfo(true, prefs.get(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) == "1", servers, true, d.portalUrl, d.savedPortalUrl.isNotEmpty(), "", true)
     }
 
     private fun accountApply(key: String, value: String) {
@@ -119,6 +119,7 @@ object NativeSettingsScreen {
         e.autoSignIn?.let { if (it) prefs.put(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN, "1") else prefs.remove(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) }
         e.serverIds?.let { ids -> com.servermanagerportal.mediaplayer.data.ServerSelection(prefs).save(JSONObject().put("enabledIds", JSONArray(ids))) }
         if (e.clearPortal) d.portalUrl = ""
+        if (e.navigate != null) { close(); NativeWatchTogether.openJoin(c); return }
         push()
     }
 

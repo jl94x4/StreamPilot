@@ -17,7 +17,7 @@ import org.json.JSONObject
 /**
  * The Watch Together lobby with no web page (TV): hosts the room on the Kotlin Open Watch Party session ([WatchTogetherSession]) and draws it
  * with [WatchTogetherScreen] on the shared native page container, taking the screen's keys (`wt-back`, `wt-copy`, `wt-start`, `wt-retry`,
- * `wt-offer-yes` / `wt-offer-no`). It does what `WatchTogetherLobby.tsx` did for the native room, create mode only; the join form stays the page's.
+ * `wt-offer-yes` / `wt-offer-no`). It does what `WatchTogetherLobby.tsx` did for the native room, and, from Settings > Account > Join, the guest side ([openJoin]).
  */
 object NativeWatchTogether {
     @Volatile var active = false
@@ -35,6 +35,8 @@ object NativeWatchTogether {
     private var lastKey = ""
     private var starting = false
     private var startError = ""
+    private var joinMode = false
+    private var joinCode = ""
 
     /** Opens the lobby for [key] as host: loads the title, shows the setting-up card and creates the room. Returns false when no page can be shown. */
     fun open(ctx: Context, key: String, server: String?): Boolean {
@@ -45,6 +47,7 @@ object NativeWatchTogether {
         lastKey = ""
         starting = false
         startError = ""
+        joinMode = false; joinCode = ""
         active = true
         val prefs = CapacitorPrefs(ctx)
         strings = Strings.forLocale(ctx, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
@@ -67,6 +70,50 @@ object NativeWatchTogether {
         return true
     }
 
+    /** Settings > Account > Join: the lobby as a guest. The code field opens Android's text box; Join room contacts the relay and the room replaces the form. */
+    fun openJoin(ctx: Context): Boolean {
+        val plugin = NativeHomePlugin.instance ?: return false
+        context = ctx.applicationContext
+        ratingKey = ""; serverId = ""; title = ""; backdrop = ""; positionMs = 0L
+        lastKey = ""; starting = false; startError = ""; joinMode = true; joinCode = ""
+        active = true
+        val prefs = CapacitorPrefs(ctx)
+        strings = Strings.forLocale(ctx, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        WatchTogetherSession.leaveRoom()
+        NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(event, rowId, k) }
+        render()
+        Thread({
+            try {
+                val me = NativeItemExtras.routes(ctx).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))
+                userName = me?.optString("username").orEmpty().trim().ifEmpty { "Guest" }
+                userThumb = me?.optString("thumb").orEmpty().takeIf { it.startsWith("http") }.orEmpty()
+            } catch (_: Exception) { }
+        }, "wt-join-me").apply { isDaemon = true }.start()
+        return true
+    }
+
+    private fun askCode() {
+        val a = NativeHomePlugin.instance?.activity ?: return
+        a.runOnUiThread {
+            val edit = android.widget.EditText(a).apply {
+                setText(joinCode); setSingleLine(true); hint = "ABC123"; setSelection(text.length)
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+            val dlg = android.app.AlertDialog.Builder(a).setTitle(t("watchTogetherInviteCode")).setView(edit)
+                .setPositiveButton(android.R.string.ok) { _, _ -> joinCode = edit.text.toString().trim().uppercase(); lastKey = "wt-join"; render() }
+                .setNegativeButton(android.R.string.cancel, null).create()
+            dlg.setOnShowListener { edit.requestFocus(); dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE) }
+            dlg.show()
+        }
+    }
+
+    private fun join() {
+        val ctx = context ?: return
+        if (joinCode.isEmpty()) { askCode(); return }
+        startError = ""
+        WatchTogetherSession.joinRoom(ctx, userName, joinCode) { render() }
+    }
+
     private fun create() {
         val ctx = context ?: return
         WatchTogetherSession.createRoom(ctx, userName, ratingKey, serverId, positionMs) { render() }
@@ -76,7 +123,7 @@ object NativeWatchTogether {
 
     private fun labels(): Map<String, String> = mapOf(
         "title" to title.ifEmpty { t("watchTogether") },
-        "subtitle" to t("watchTogetherShareHint"),
+        "subtitle" to t(if (joinMode) "watchTogetherJoinHint" else "watchTogetherShareHint"),
         "busyTitle" to t("watchTogetherSettingUp"),
         "connecting" to t("watchTogetherConnecting"),
     )
@@ -96,6 +143,7 @@ object NativeWatchTogether {
         }
         if (startError.isNotEmpty() && !data.has("error")) data.put("error", startError).put("canRetry", false)
         if (starting) data.put("busy", true)
+        data.optJSONObject("join")?.put("code", joinCode)
         data.optJSONObject("room")?.optJSONArray("roster")?.let { roster ->
             for (i in 0 until roster.length()) roster.optJSONObject(i)?.let { p -> if (p.optString("name") == userName && p.optString("thumb").isEmpty() && userThumb.isNotEmpty()) p.put("thumb", userThumb) }
         }
@@ -119,7 +167,9 @@ object NativeWatchTogether {
                     "wt-back" -> leave()
                     "wt-copy" -> copy()
                     "wt-start" -> start()
-                    "wt-retry" -> { WatchTogetherSession.leaveRoom(); startError = ""; create() }
+                    "wt-code" -> askCode()
+                    "wt-join" -> join()
+                    "wt-retry" -> { WatchTogetherSession.leaveRoom(); startError = ""; if (joinMode) render() else create() }
                     "wt-offer-yes" -> WatchTogetherSession.answerOffer(true)
                     "wt-offer-no" -> WatchTogetherSession.answerOffer(false)
                 }
@@ -178,6 +228,7 @@ object NativeWatchTogether {
         val plugin = NativeHomePlugin.instance ?: return
         NativeNavigator.restoreInterceptor()
         plugin.hidePageNative()
+        NativeChrome.setActive("Home")
         plugin.restoreHome()
     }
 }
