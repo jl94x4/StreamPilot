@@ -439,6 +439,7 @@ final class NativeBillboardView extends FrameLayout {
         PageShade.clear(t);
         t.setText(label);
         t.setGravity(Gravity.CENTER);
+        if (NativeMotion.flatRatings) { t.setTextColor(0xFFFFFFFF); t.setPadding(0, 0, 0, 0); return t; }
         t.setPadding(dp(8), 0, dp(8), 0);
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
         d.setColor(bg);

@@ -116,8 +116,10 @@ object NativeBrowse {
                 val browse = LibraryBrowse(PlexClient(state, HttpUrlTransport()), state)
                 val settings = NativeSettings(CapacitorPrefs(context))
                 val screen = LibraryScreen(browse::browse, settings::player)
-                val st = LibraryStates.get(key) ?: JSONObject().put("sort", "titleSort").put("media", JSONObject())
-                if (!st.has("sort") || st.optString("sort").isEmpty()) st.put("sort", "titleSort")
+                // Settings > Library default sort: a fresh visit opens with it (unless "remember", which keeps the last one used)
+                val fixedSort = settings.player().optString("libraryDefaultSort", "remember").let { if (it.isEmpty() || it == "remember") "" else it }
+                val st = LibraryStates.get(key) ?: JSONObject().put("sort", fixedSort.ifEmpty { "titleSort" }).put("media", JSONObject())
+                if (!st.has("sort") || st.optString("sort").isEmpty()) st.put("sort", fixedSort.ifEmpty { "titleSort" })
                 curSort = st.optString("sort")
                 val query = HashMap(LibraryQueryState.query(st)); query["start"] = "0"; query["size"] = WINDOW.toString()
                 val page = screen.page(key, query, JSONObject().put("menuOpen", false))

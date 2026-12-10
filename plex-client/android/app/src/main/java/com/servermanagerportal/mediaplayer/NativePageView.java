@@ -1610,14 +1610,17 @@ final class NativePageView extends FrameLayout {
                     int bg = "imdb".equals(kind) ? 0xFFF5C518 : "tmdb".equals(kind) ? 0xFF01B4E4 : 0xFF6CD3A0;
                     int fg = "imdb".equals(kind) ? 0xFF111111 : "tmdb".equals(kind) ? 0xFFFFFFFF : 0xFF000000;
                     TextPaint bt = heroText(5.6f, 900, fg);
-                    float bw = bt.measureText(label) / k + 6.5f;
+                    if (NativeMotion.flatRatings) { fg = Color.WHITE; bt.setColor(fg); }
+                    float bw = bt.measureText(label) / k + (NativeMotion.flatRatings ? 0f : 6.5f);
+                    if (!NativeMotion.flatRatings) {
                     fillP.setStyle(Paint.Style.FILL);
                     fillP.setColor(bg);
                     rect.set(x * k, (cy - 5f) * k, (x + bw) * k, (cy + 5f) * k);
                     canvas.drawRoundRect(rect, 2.5f * k, 2.5f * k, fillP);
+                    }
                     Paint.FontMetrics bf = bt.getFontMetrics();
-                    canvas.drawText(label, (x + 3.25f) * k, cy * k - (bf.ascent + bf.descent) / 2f, bt);
-                    x += bw + 3.5f;
+                    canvas.drawText(label, (x + (NativeMotion.flatRatings ? 0f : 3.25f)) * k, cy * k - (bf.ascent + bf.descent) / 2f, bt);
+                    x += bw + (NativeMotion.flatRatings ? 2.5f : 3.5f);
                 }
                 TextPaint tp = heroText(7.8f, 500, Color.WHITE);
                 tp.setShadowLayer(3.5f * k, 0f, 0.5f * k, PageShade.shadowColor());

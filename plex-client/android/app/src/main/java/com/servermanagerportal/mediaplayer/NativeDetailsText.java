@@ -408,6 +408,7 @@ final class NativeDetailsText extends FrameLayout {
         PageShade.clear(t);
         t.setText(label);
         t.setGravity(Gravity.CENTER);
+        if (NativeMotion.flatRatings) { t.setTextColor(0xFFFFFFFF); t.setPadding(0, 0, px(1f), 0); return t; }
         t.setPadding(px(6.5f), 0, px(6.5f), 0);
         GradientDrawable d = new GradientDrawable();
         d.setColor(bg);
