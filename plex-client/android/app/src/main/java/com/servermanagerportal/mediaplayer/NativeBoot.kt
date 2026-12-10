@@ -127,6 +127,7 @@ object NativeBoot {
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
                 android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
                 NativeItemExtras.warmWatchlist(context)
+                heroCovers(context, home)
                 NativeAppLog.add("home", "Home loaded: " + JSONObject(json).optJSONArray("rows")?.length() + " rows")
                 if (isTv(context)) {
                     NativeHomePlugin.instance?.showRowsJson(json)
@@ -218,6 +219,43 @@ object NativeBoot {
         val payload = com.servermanagerportal.mediaplayer.data.HomeService(client, servers, settings, HeroShared.cache, enrichmentFor).load(false)
         HeroShared.saveIfLearned(context)
         return payload
+    }
+
+    /**
+     * Plex's own widescreen cover art for the "Heroes" rows. The first Home pass skips the provider lookup (it would hold the rows back),
+     * so it runs here, after Home is up, and the rows are drawn again with the covers (the view only redraws the pictures that changed).
+     */
+    private fun heroCovers(context: Context, home: JSONObject) {
+        if (!isTv(context)) return
+        Thread {
+            try {
+                val hubs = (0 until (home.optJSONArray("hubs")?.length() ?: 0)).mapNotNull { home.optJSONArray("hubs")?.optJSONObject(it) }
+                if (hubs.none { Js.truthy(it.opt("heroRow")) }) return@Thread
+                val state = MirroredPlexState(CapacitorPrefs(context))
+                val transport = com.servermanagerportal.mediaplayer.data.HttpUrlTransport()
+                val client = com.servermanagerportal.mediaplayer.data.PlexClient(state, transport)
+                val servers = state.enabledServers()
+                val seasonPoster = NativeSettings(CapacitorPrefs(context)).player().optBoolean("continueWatchingSeasonPoster", false)
+                val done = HashMap<JSONObject, JSONObject>()
+                for (server in servers) {
+                    val mine = hubs.filter { Js.truthy(it.opt("heroRow")) && (it.optString("serverId").isEmpty() || it.optString("serverId") == server.id) }
+                    if (mine.isEmpty()) continue
+                    val enrich = com.servermanagerportal.mediaplayer.data.HeroEnrichment(client, server, servers.size > 1, HeroShared.cache, HeroShared.covers, transport, state::clientId,
+                        { listOf(state.ownerToken(), state.sessionToken(), server.accessToken) }, seasonPoster)
+                    val out = enrich.heroArt(mine)
+                    mine.indices.forEach { done[mine[it]] = out[it] }
+                }
+                android.util.Log.i("NativeBoot", "hero covers: hubs=" + done.size + " withArt=" + done.values.sumOf { v -> (0 until (v.optJSONArray("items")?.length() ?: 0)).count { Js.str(v.optJSONArray("items")?.optJSONObject(it)?.opt("heroArt")).isNotEmpty() } })
+                if (done.isEmpty() || done.all { (k, v) -> k.toString() == v.toString() }) return@Thread
+                val next = JSONObject(home.toString())
+                val arr = JSONArray()
+                for (h in hubs) arr.put(done[h] ?: h)
+                next.put("hubs", arr)
+                val json = homeRows(context, next)
+                android.util.Log.i("NativeBoot", "hero covers applied")
+                NativeHomePlugin.instance?.showRowsJson(json)
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero covers failed: ${e.message}") }
+        }.start()
     }
 
     /** The plain hub rows as the native Home draws them (`buildNativeHomePayload` of nativeHomePayload.ts, with the card choices of `BrowseCards`). */
