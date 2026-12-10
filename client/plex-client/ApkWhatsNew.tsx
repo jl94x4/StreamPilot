@@ -77,6 +77,20 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.887': [
+        {
+            title: 'TV',
+            items: [
+                'Posters, episode pictures and backdrops are sharper (full HD backdrops on every TV)',
+                'Opening a show or movie from Home is much quicker once you have rested on it, and Home\'s picture now melts into the title page instead of flashing',
+                'The side menu stays on title pages: press Left at the start of a row to slide it in, Right to slide it away',
+                'Season tabs have a new Glassy look that takes the colour of the page (Appearance, Glassy season tabs, on by default)',
+                '"Heroes" rows show Plex\'s widescreen cover art',
+                'A cast member without a photo, and an episode without a picture, now show a placeholder icon',
+                'Watch Together: join a friend\'s room with a code from Settings',
+            ],
+        },
+    ],
     '1.0.886': [
         {
             title: 'TV',
