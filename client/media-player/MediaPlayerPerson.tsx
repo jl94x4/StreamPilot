@@ -305,13 +305,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
     useEffect(() => {
         if (!nativePage || loading || error) { setNativeShown(false); return undefined; }
         let cancelled = false;
-        const keys = ['more', 'showLess', 'noBiography', 'fullFilmography', 'filmographyCount', 'knownForOnServer', 'careerLabel', 'careerSpan', 'careerYears',
-            'busiestDecade', 'decadeLabel', 'creditsLabel', 'creditsSplit', 'nextBirthday', 'inDays', 'today', 'yearsOld', 'bornLabel', 'diedLabel', 'aged',
-            'birthplaceLabel', 'deathplaceLabel', 'movieType', 'showType', 'onServerBadge', 'living', 'deceased'];
-        const strings: Record<string, string> = {};
-        keys.forEach((k) => { strings[k] = t(`person.${k}`, { count: '{count}', from: '{from}', to: '{to}', decade: '{decade}', movies: '{movies}', shows: '{shows}', name: '{name}' }); });
-        strings.showLess = t('common.showLess');
-        strings.emptyPerson = t('mediaPlayerPage.emptyPerson', { name: title });
+        // The words come from the Kotlin string source (`PersonStrings`), not from this page.
         const rootStyle = getComputedStyle(document.documentElement);
         const extras = {
             photo: photoUrl ? nativeAbsoluteUrl(photoUrl) : '',
@@ -325,7 +319,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             focusKey: lastOpened && lastOpened.title === title ? lastOpened.key : '',
             rail: items.map((row) => ({ key: row.ratingKey, title: row.title || '', sub: row.year ? String(row.year) : '', img: nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 })) })),
         };
-        void loadKotlinPersonPage({ name: title, profile, items, filmography, strings, locale, bioExpanded, menuOpen: false, extras }).then((json) => {
+        void loadKotlinPersonPage({ name: title, profile, items, filmography, locale, bioExpanded, menuOpen: false, extras }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json, phonePage ? { touch: true, top: phoneHomeTop() } : undefined);
             setNativeShown(true);

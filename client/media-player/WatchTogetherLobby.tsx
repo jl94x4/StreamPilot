@@ -367,15 +367,11 @@ export const WatchTogetherLobby: React.FC<Props> = ({
     useEffect(() => {
         if (!phonePage) return undefined;
         let cancelled = false;
-        const strings: Record<string, string> = {
-            watchTogether: t('mediaPlayerPage.watchTogether'), inviteCode: t('mediaPlayerPage.watchTogetherInviteCode'), copyCode: t('mediaPlayerPage.watchTogetherCopyCode'),
-            roster: t('mediaPlayerPage.watchTogetherRoster'), host: t('mediaPlayerPage.watchTogetherHost'), start: t('mediaPlayerPage.watchTogetherStart'), join: t('mediaPlayerPage.watchTogetherJoin'), codeHint: 'ABC123', tryAgain: t('mediaPlayerPage.watchTogetherTryAgain'),
-            offerYes: t('mediaPlayerPage.watchTogetherOfferYes'), offerNo: t('mediaPlayerPage.watchTogetherOfferNo'), declined: t('mediaPlayerPage.watchTogetherOfferDeclined'),
-        };
+        // The words come from the Kotlin string source (`ScreenStrings`), not from this page.
         const extras = tvNative
             ? { tv: true, focus: lastNativeKey.current, accent: getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim() || '247 198 0', backdrop: backdrop ? nativeAbsoluteUrl(backdrop) : '' }
             : { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
-        void loadKotlinWatchTogetherPage({ data: JSON.parse(phoneState), strings, extras }).then((json) => {
+        void loadKotlinWatchTogetherPage({ data: JSON.parse(phoneState), extras }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json, tvNative ? undefined : { touch: true, top: Math.max(phoneHomeTop(), safeTopPx()) });
             setNativeShown(true);

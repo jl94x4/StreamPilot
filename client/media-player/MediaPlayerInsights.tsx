@@ -413,25 +413,7 @@ const InsightsPage: React.FC<Props> = (props) => {
         if (!nativeAny) return undefined;
         let cancelled = false;
         const img =(row: PlayerItem) => nativeAbsoluteUrl(plexImageUrl(row.thumb, 220, 330, { quality: 72 }));
-        const detailNames = ['insightsHours', 'insightsTitles', 'insightsEpisodes', 'insightsMovies', 'insightsShowsFinished', 'insightsRewatches', 'insightsGenres', 'insightsDecades',
-            'insightsStudios', 'insightsCertificates', 'insightsCountries', 'insightsWhen', 'insightsWhenNote', 'insightsMonths', 'insightsMorning', 'insightsAfternoon', 'insightsEvening',
-            'insightsNight', 'insightsFactDays', 'insightsTitlesShort', 'insightsHoursShort', 'insightsEpisodesShort', 'insightsPlaysShort', 'insightsTopRated',
-            'insightsDetHoursLead', 'insightsDetFilms', 'insightsDetSeries', 'insightsDetAveragePerTitle', 'insightsDetWhereTime', 'insightsDetTitlesLead', 'insightsDetInProgress',
-            'insightsDetRecentTitles', 'insightsDetEpisodesLead', 'insightsDetPerSeries', 'insightsDetMostEpisodes', 'insightsDetOfTotal', 'insightsDetMoviesLead', 'insightsDetTotalTime',
-            'insightsDetAverageRuntime', 'insightsDetLongest', 'insightsDetShortest', 'insightsDetFinishedLead', 'insightsDetFinishedList', 'insightsDetStillGoing', 'insightsDetRewatchLead',
-            'insightsDetExtraPlays', 'insightsDetMostRewatched', 'insightsDetGenresLead', 'insightsDetGenreCount', 'insightsDetTopGenre', 'insightsDetAllGenres', 'insightsDetMostIn',
-            'insightsDetDecadesLead', 'insightsDetStudiosLead', 'insightsDetCertificatesLead', 'insightsDetCountriesLead', 'insightsDetBusiestDay', 'insightsDetBusiestPart',
-            'insightsDetBusiestHour', 'insightsDetByHour', 'insightsDetByDay', 'insightsDetDays', 'insightsDetHours', 'insightsDetMinutes', 'insightsDetOldestList', 'insightsDetNewestList',
-            'insightsDetThatMonth', ...['days', 'oldest', 'longest', 'binge', 'rewatch', 'busiestMonth', 'topGenre', 'avgRuntime', 'newest', 'peakHour', 'topStudio', 'longestShow', 'avgRating', 'inProgress'].map((id) => `insightsFact_${id}`)];
-        const placeholders = { count: '{count}', days: '{days}', films: '{films}', movies: '{movies}', shows: '{shows}', average: '{average}', finished: '{finished}', going: '{going}', hours: '{hours}', name: '{name}' };
-        const names = ['navInsights', 'insightsBasedOn', 'insightsSelectHint', 'insightsHours', 'insightsEstimate', 'insightsTitles', 'insightsEpisodes', 'insightsMovies',
-            'insightsShowsFinished', 'insightsShowsStarted', 'insightsRewatches', 'insightsGenres', 'insightsDecades', 'insightsStudios', 'insightsCertificates',
-            'insightsCountries', 'insightsWhen', 'insightsWhenNote', 'insightsWeekdays', 'insightsTimeOfDay', 'insightsMonths', 'insightsMorning', 'insightsAfternoon',
-            'insightsEvening', 'insightsNight', 'insightsFacts', 'insightsFactDays', 'insightsTitlesShort', 'insightsHoursShort', 'insightsEpisodesShort', 'insightsPlaysShort',
-            'insightsTopShows', 'insightsMostRewatched', 'insightsTopRated', 'insightsRecent', 'insightsReadingMore', 'insightsIncomplete', 'historyToday', 'historyYesterday', 'historyThisWeek', 'historyThisMonth', 'insightsTryAgain', 'insightsEmpty',
-            ...['days', 'oldest', 'longest', 'binge', 'rewatch', 'busiestMonth', 'topGenre', 'avgRuntime', 'newest', 'peakHour', 'topStudio', 'longestShow', 'avgRating', 'inProgress'].map((id) => `insightsFact_${id}`)];
-        const strings: Record<string, string> = {};
-        (detailKind && !loading && !error ? detailNames : names).forEach((k) => { strings[k] = t(`mediaPlayerPage.${k}`, placeholders); });
+        // The words come from the Kotlin string source (`InsightsStrings`), not from this page.
         const trimmed = items.map((row) => ({
             ratingKey: row.ratingKey, serverId: row.serverId, type: row.type, title: row.title, year: row.year, studio: row.studio, contentRating: row.contentRating,
             genres: row.genres, countries: row.countries, durationMs: row.durationMs, viewCount: (row as { viewCount?: number }).viewCount, viewedLeafCount: row.viewedLeafCount,
@@ -444,8 +426,8 @@ const InsightsPage: React.FC<Props> = (props) => {
             ...(error && !loading ? { state: 'failed', message: error, retry: t('common.retry') } : loading ? { state: 'loading' } : {}),
         };
         const load = detailKind && !loading && !error
-            ? loadKotlinInsightDetail({ items: trimmed, strings, locale, kind: detailKind, accent: String(extras.accent), extras: phonePage ? { phone: true, vw: window.innerWidth / 2, backLabel: t('mediaPlayerPage.back') } : undefined })
-            : loadKotlinInsightsPage({ items: trimmed, strings, locale, extras });
+            ? loadKotlinInsightDetail({ items: trimmed, locale, kind: detailKind, accent: String(extras.accent), extras: phonePage ? { phone: true, vw: window.innerWidth / 2, backLabel: t('mediaPlayerPage.back') } : undefined })
+            : loadKotlinInsightsPage({ items: trimmed, locale, extras });
         void load.then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json, phonePage ? { touch: true, top: phoneHomeTop() } : undefined);

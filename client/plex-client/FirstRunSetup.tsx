@@ -145,15 +145,9 @@ export const PlexClientFirstRunSetup: React.FC<{ onDone: () => void }> = ({ onDo
     useEffect(() => {
         if (!phonePage) return undefined;
         let cancelled = false;
-        const strings: Record<string, string> = {
-            eyebrow: 'Almost there', headline1: 'Make Home', headline2: 'yours.',
-            lede: 'Heart the libraries you want on Home. Empty a heart to keep that library’s pinned rows out of sight.',
-            of: 'of', onHome: 'on Home', continue: 'Continue to Home', heartAll: 'Heart all', clearAll: 'Clear all',
-            note: 'You can change all of this later in Settings → Home.', servers: t('mediaPlayerPage.plexServers'), libraries: t('mediaPlayerPage.homeLibraries'),
-            empty: t('mediaPlayerPage.homeLibrariesEmpty'), loading: t('mediaPlayerPage.loading'),
-        };
+        // The words come from the Kotlin string source (`ScreenStrings`), not from this page.
         const extras = { phone: true, vw: window.innerWidth / 2, accent: getComputedStyle(document.documentElement).getPropertyValue('--color-plex').trim() || '247 198 0' };
-        void loadKotlinFirstRunPage({ data: JSON.parse(phoneState), strings, extras }).then((json) => {
+        void loadKotlinFirstRunPage({ data: JSON.parse(phoneState), extras }).then((json) => {
             if (cancelled || !json) return;
             nativePageSet(json, { touch: true, top: 0 });
             setNativeShown(true);

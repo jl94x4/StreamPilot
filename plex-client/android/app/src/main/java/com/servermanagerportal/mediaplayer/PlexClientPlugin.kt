@@ -80,7 +80,8 @@ class PlexClientPlugin : Plugin() {
         try {
             val items = org.json.JSONArray(call.getString("items") ?: "[]").let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
             val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            val map = if (strings.length() > 0) strings.keys().asSequence().associateWith { strings.optString(it) }
+                else com.servermanagerportal.mediaplayer.data.InsightsStrings.forPage(com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, call.getString("locale")))
             val page = com.servermanagerportal.mediaplayer.data.InsightsScreen().page(items, map, call.getString("locale") ?: "en", org.json.JSONObject(call.getString("extras") ?: "{}"))
             call.resolve(JSObject().put("json", page.toString()))
         } catch (e: Exception) {
@@ -88,12 +89,19 @@ class PlexClientPlugin : Plugin() {
         }
     }
 
+    /** The page's own `strings` when it sends them, else the words from the native string source in the saved language. */
+    private fun pageStrings(call: PluginCall, build: (com.servermanagerportal.mediaplayer.data.Strings) -> Map<String, String>): Map<String, String> {
+        val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
+        if (strings.length() > 0) return strings.keys().asSequence().associateWith { strings.optString(it) }
+        val locale = call.getString("locale") ?: CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale")
+        return build(com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, locale))
+    }
+
     /** {data, strings, extras} (JSON strings) -> {json}: the phone first-run setup page for the shared page container. */
     @PluginMethod
     fun firstRunPage(call: PluginCall) {
         try {
-            val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            val map = pageStrings(call) { com.servermanagerportal.mediaplayer.data.ScreenStrings.firstRun(it) }
             call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.FirstRunScreen().page(org.json.JSONObject(call.getString("data") ?: "{}"), map, org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "firstRunPage failed")
@@ -104,8 +112,7 @@ class PlexClientPlugin : Plugin() {
     @PluginMethod
     fun watchTogetherPage(call: PluginCall) {
         try {
-            val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            val map = pageStrings(call) { com.servermanagerportal.mediaplayer.data.ScreenStrings.watchTogether(it) }
             call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.WatchTogetherScreen().page(org.json.JSONObject(call.getString("data") ?: "{}"), map, org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "watchTogetherPage failed")
@@ -198,8 +205,7 @@ class PlexClientPlugin : Plugin() {
     @PluginMethod
     fun liveTvPage(call: PluginCall) {
         try {
-            val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            val map = pageStrings(call) { com.servermanagerportal.mediaplayer.data.ScreenStrings.liveTv(it) }
             call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.LiveTvScreen().page(org.json.JSONObject(call.getString("data") ?: "{}"), map, org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "liveTvPage failed")
@@ -211,8 +217,7 @@ class PlexClientPlugin : Plugin() {
     fun downloadsPage(call: PluginCall) {
         try {
             val rows = org.json.JSONArray(call.getString("rows") ?: "[]").let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
-            val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            val map = pageStrings(call) { com.servermanagerportal.mediaplayer.data.ScreenStrings.downloads(it) }
             call.resolve(JSObject().put("json", com.servermanagerportal.mediaplayer.data.DownloadsScreen().page(rows, map, org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
         } catch (e: Exception) {
             call.reject(e.message ?: "downloadsPage failed")
@@ -480,8 +485,9 @@ class PlexClientPlugin : Plugin() {
         try {
             val items = org.json.JSONArray(call.getString("items") ?: "[]").let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
             val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
             val locale = call.getString("locale") ?: "en"
+            val map = if (strings.length() > 0) strings.keys().asSequence().associateWith { strings.optString(it) }
+                else com.servermanagerportal.mediaplayer.data.InsightsStrings.forDetail(com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, locale))
             val ins = com.servermanagerportal.mediaplayer.data.WatchInsights.build(items, locale = locale)
             val d = com.servermanagerportal.mediaplayer.data.InsightDetails(map, locale)
             call.resolve(JSObject().put("json", d.page(d.build(call.getString("kind") ?: "", ins), call.getString("accent") ?: "247 198 0", org.json.JSONObject(call.getString("extras") ?: "{}")).toString()))
@@ -503,7 +509,9 @@ class PlexClientPlugin : Plugin() {
                 return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
             }
             val strings = org.json.JSONObject(call.getString("strings") ?: "{}")
-            val map = strings.keys().asSequence().associateWith { strings.optString(it) }
+            // No `strings` from the page: the words come from the native string source (the page's own build of them is optional).
+            val map = if (strings.length() > 0) strings.keys().asSequence().associateWith { strings.optString(it) }
+                else com.servermanagerportal.mediaplayer.data.PersonStrings.forPage(com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, call.getString("locale")), call.getString("name") ?: "")
             val profile = call.getString("profile")?.takeIf { it.isNotBlank() && it != "null" }?.let { org.json.JSONObject(it) }
             val page = com.servermanagerportal.mediaplayer.data.PersonScreen().page(call.getString("name") ?: "", profile, list("items"), list("filmography"),
                 map, call.getString("locale") ?: "en", call.getBoolean("bioExpanded", false) == true, call.getBoolean("menuOpen", false) == true,
