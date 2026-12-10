@@ -34,7 +34,8 @@ object NativeSettingsScreen {
     private var pickerRow = ""
     private var pickerAt = 0L
     private val tabs = listOf("home" to "settingsTabHome", "layout" to "settingsTabMenuLibraries", "playback" to "settingsTabPlayback",
-        "audio" to "settingsTabAudioSubtitles", "titles" to "settingsTabTitlePages", "display" to "settingsTabAppearance", "screensaver" to "settingsTabScreensaver")
+        "audio" to "settingsTabAudioSubtitles", "titles" to "settingsTabTitlePages", "display" to "settingsTabAppearance", "screensaver" to "settingsTabScreensaver",
+        "account" to "settingsTabAccount")
 
     fun open(activity: Activity, libraries: List<NativeChrome.Lib>, startTab: String = "home") {
         val c = activity.applicationContext
@@ -71,7 +72,30 @@ object NativeSettingsScreen {
     private fun t(key: String) = strings!!.t("mediaPlayerPage.$key")
 
     private fun schema() = SettingsSchema(draft!!.draft, strings!!)
-    private fun rows(): JSONArray = schema().rows(tab, libs, draft!!.cwSeasonPoster) ?: JSONArray()
+    private fun rows(): JSONArray = if (tab == "account") schema().account(accountInfo()) else schema().rows(tab, libs, draft!!.cwSeasonPoster) ?: JSONArray()
+
+    /** The Account tab: auto sign-in and the server list write at once (device stores); the portal address is a draft until Save. */
+    private fun accountInfo(): SettingsSchema.AccountInfo {
+        val c = context!!; val prefs = CapacitorPrefs(c); val state = com.servermanagerportal.mediaplayer.data.MirroredPlexState(prefs)
+        val ids = state.enabledIds()
+        val servers = state.allServers().map { SettingsSchema.Server(it.id, it.name, ids.isEmpty() || it.id in ids) }
+        val d = draft!!
+        return SettingsSchema.AccountInfo(true, prefs.get(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) == "1", servers, true, d.portalUrl, d.savedPortalUrl.isNotEmpty(), "", false)
+    }
+
+    private fun accountApply(key: String, value: String) {
+        val d = draft ?: return; val c = context ?: return
+        val info = accountInfo()
+        val rows = rows()
+        val row = (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { o -> o.optJSONArray("keys")?.let { ks -> (0 until ks.length()).any { ks.optString(it) == key } } == true }
+        if (row?.optString("k") == "input") { d.portalUrl = value; push(); return }
+        val e = SettingsSchema(d.draft, strings!!).accountPress(info, key) ?: return
+        val prefs = CapacitorPrefs(c)
+        e.autoSignIn?.let { if (it) prefs.put(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN, "1") else prefs.remove(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) }
+        e.serverIds?.let { ids -> com.servermanagerportal.mediaplayer.data.ServerSelection(prefs).save(JSONObject().put("enabledIds", JSONArray(ids))) }
+        if (e.clearPortal) d.portalUrl = ""
+        push()
+    }
 
     private fun payload(): JSONObject {
         val d = draft!!
@@ -181,6 +205,7 @@ object NativeSettingsScreen {
     }
 
     private fun apply(key: String, value: String) {
+        if (tab == "account") { accountApply(key, value); return }
         val d = draft ?: return
         val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return
         d.apply(patch)
