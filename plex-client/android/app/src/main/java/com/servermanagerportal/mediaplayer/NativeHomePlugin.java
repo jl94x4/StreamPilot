@@ -164,6 +164,7 @@ public class NativeHomePlugin extends Plugin {
         activity.runOnUiThread(() -> {
             try {
                 ensureView(activity);
+                view.setRowsTopDp(-1f);
                 view.bind(view.parse(json));
                 view.leaveDetails();
                 view.leaveBrowse();
@@ -181,15 +182,19 @@ public class NativeHomePlugin extends Plugin {
     }
 
     /** `show` without a PluginCall: Kotlin boot (no web page) puts the Home rows up. */
-    void showRowsJson(final String json) {
+    void showRowsJson(final String json) { showRowsJson(json, true); }
+
+    /** keep = false: the rows are a library's Recommended page, so Back-to-Home still restores the real Home rows. */
+    void showRowsJson(final String json, final boolean keep) {
         final Activity activity = getActivity();
         if (activity == null || json == null || json.isEmpty()) return;
-        lastRows = json;
+        if (keep) lastRows = json;
         activity.runOnUiThread(() -> {
             try {
                 if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
                 ensureView(activity);
                 List<NativeHomeView.Row> rows = view.parse(json);
+                view.setRowsTopDp(keep ? -1f : 125f);
                 view.bind(rows);
                 boolean wasHidden = view.getVisibility() != View.VISIBLE || view.isDetailsMode();
                 view.leaveDetails();

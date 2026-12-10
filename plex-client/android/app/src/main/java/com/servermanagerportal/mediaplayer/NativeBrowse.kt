@@ -76,6 +76,7 @@ object NativeBrowse {
         if (event == "browseHandoff" && rowId == "up") { NativeHomePlugin.instance?.focusHeaderNative(if (tabMode == "browse") "lh~library-sort" else "lh~library-tab-$tabMode"); return true }
         if (event == "railHandoff" && rowId == "down" && key.startsWith("lh~")) { NativeHomePlugin.instance?.focusBrowseKey(lastCard); return true }
         val a = host ?: return false
+        if (event == "edgeUp" && tabMode == "home") { NativeHomePlugin.instance?.focusHeaderNative("lh~library-tab-home"); return true }
         if (event == "back" && pickerIds.isEmpty() && subName.isNotEmpty()) { upFromSub(a); return true }
         if (event == "back" && pickerIds.isEmpty() && tabMode != "browse") { openTab(a, "browse"); return true }
         if (event == "railOpen" && key.startsWith("lh~library-tab-")) { openTab(a, key.removePrefix("lh~library-tab-")); return true }
@@ -193,6 +194,7 @@ object NativeBrowse {
     /** The header's Browse / Collections / Studios tabs (Recommended is not wired yet). */
     fun openTab(a: Activity, which: String) {
         if (which == "browse") { open(a, curKey, curTitle, curType); return }
+        if (which == "home") { openRecommended(a); return }
         if (which != "collections" && which != "studios") return
         tabMode = which; subName = ""
         Thread {
@@ -214,6 +216,27 @@ object NativeBrowse {
                 tabData = lastData
                 android.util.Log.i("NativeBoot", "browse tab $which count=${items.size}")
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse tab $which failed: ${e.message}") }
+        }.start()
+    }
+
+    /** The Recommended tab is the library's hub rows (`/libraries/<key>/home`) drawn by the Home rows view, with no hero text. */
+    val recommended: Boolean get() = open && tabMode == "home"
+
+    private fun openRecommended(a: Activity) {
+        tabMode = "home"; subName = ""
+        Thread {
+            try {
+                val home = routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/home", "GET", "", JSONObject(), setOf("all")) ?: throw Exception("no answer")
+                val json = NativeBoot.homeRows(a.applicationContext, home)
+                val plugin = NativeHomePlugin.instance ?: return@Thread
+                lastHeader = header(a.applicationContext, curTitle, 0, "", "home").toString()
+                a.runOnUiThread {
+                    plugin.clearBillboardNative()
+                    plugin.showLibHeaderJson(lastHeader)
+                    plugin.showRowsJson(json, false)
+                }
+                android.util.Log.i("NativeBoot", "browse tab home rows=" + JSONObject(json).optJSONArray("rows")?.length())
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse tab home failed: ${e.message}") }
         }.start()
     }
 

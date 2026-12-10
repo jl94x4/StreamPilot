@@ -143,7 +143,7 @@ object NativeChrome {
 
     /** True when the event was the menu's. */
     fun handle(event: String, rowId: String, key: String): Boolean {
-        if (event == "focus") NativeHero.focus(key)
+        if (event == "focus" && !NativeBrowse.recommended) NativeHero.focus(key)
         if (NativeSettingsScreen.open && NativeSettingsScreen.handle(event, rowId, key)) return true
         if (NativeBrowse.open && NativeBrowse.handle(event, key, rowId)) return true
         if (NativeSearch.open && NativeSearch.handle(event, rowId, key)) return true
