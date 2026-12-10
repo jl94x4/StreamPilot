@@ -1217,7 +1217,7 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 | `/discovery/proxy/movie|tv/N` | yes (TMDB leg unit-tested only) | JS fallback only if Kotlin returns null | none |
 | `GET /home` | **no** (`smpNativeHomeSource=kotlin` opt-in) | owner decision: shadow runs differ under load (`because:` rows, hero details, continue-watching size) | M, other session |
 | `home-hero`, `screensaver` | **no** | need `heroItemsFromServers`, `librarySpotlight`, `sectionFeed`, trending candidates; overlaps the Home sessions | M |
-| `home-trailers`, `home-trailers/stream` | **no** | not ported; trailer sources and stream resolution | M |
+| `home-trailers`, `home-trailers/stream` | **no** | read in full on 10 Dec, not ported: about 250 lines of JS (Discover trailer hubs with a 60-title pool, title-to-extra resolution, a fresh random shuffle per call, the owned-on-server scan, per-card enrichment from Plex availabilities and the optional TMDB images, `homeTrailersArt` setting). The shuffle means a JS-vs-Kotlin diff can only compare sets, and the result is the Home Trailers row, so it belongs with the Home session's row building. `stream` alone is 6 lines and can go with it | M to L, Home session |
 | `GET/PUT /settings` | **no** | deliberately kept with the NATIVE_ONLY flip: Kotlin would read a copy that trails the page's save | S, tied to A4 |
 | `/discovery/fact` | yes | `DiscoveryFacts.kt`; diffs in the E note above (JS stays as the fallback) | none |
 | i18n string source | partly | page words already Kotlin (`ScreenStrings`, `PersonStrings`, `InsightsStrings`); the Library pager still takes `strings` from the page | S |
