@@ -52,6 +52,8 @@ final class NativeEpisodeRail extends FrameLayout {
         }
         void onActivity();
         void onHoldEnd();
+        /** Left on a page's first card (title pages): the side menu opens. */
+        default void onPageEdgeLeft() {}
     }
 
     static final class Ep {

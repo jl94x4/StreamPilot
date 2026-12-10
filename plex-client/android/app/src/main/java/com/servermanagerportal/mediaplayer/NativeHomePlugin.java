@@ -1846,6 +1846,12 @@ public class NativeHomePlugin extends Plugin {
     }
 
     /** Gives the remote to the native page (a TV screen drawn by the page container) once the web has stopped taking it back. */
+    /** Hands the remote back to the title page (the side menu closed over it). */
+    void focusPageNative() {
+        final Activity activity = getActivity();
+        if (activity != null && pageView != null) activity.runOnUiThread(() -> { if (pageView.getVisibility() == View.VISIBLE) pageView.requestFocusInside(); });
+    }
+
     @PluginMethod
     public void focusPage(PluginCall call) {
         final Activity activity = getActivity();
@@ -2412,6 +2418,11 @@ public class NativeHomePlugin extends Plugin {
             }
         });
         railListener = new NativeEpisodeRail.Listener() {
+            @Override
+            public void onPageEdgeLeft() {
+                emit("edgeLeft", "", "");
+            }
+
             @Override
             public void onOpen(String key) {
                 emit("railOpen", "", key);

@@ -63,6 +63,8 @@ object NativeChrome {
 
     fun openMenu() { expand() }
 
+    val menuOpen: Boolean get() = expanded
+
     fun refresh() { if (on) push() }
 
     /** True while the side menu's Home is the screen: Home's billboard may be drawn only then (a late ratings answer must not paint over Search, a grid or a title page). */
@@ -141,7 +143,8 @@ object NativeChrome {
         NativeHomePlugin.instance?.setRowsShiftNative(0f, false)
         if (focusRows) {
             val pl = NativeHomePlugin.instance
-            if (NativeSettingsScreen.open) pl?.focusSettingsKey("tab:" + NativeSettingsScreen.currentTab())
+            if (NativeNavigator.active) pl?.focusPageNative()
+            else if (NativeSettingsScreen.open) pl?.focusSettingsKey("tab:" + NativeSettingsScreen.currentTab())
             else if (NativeBrowse.open) pl?.focusBrowseKey(NativeBrowse.lastCard)
             else pl?.focusRowsNative()
         }
@@ -169,7 +172,7 @@ object NativeChrome {
         when (event) {
             "dialogPick" -> { if (!exitShown) return false; hideExit(); if (key == "exit~ok") NativeHomePlugin.instance?.activity?.finish(); return true }
             "browseOpen" -> { NativeBrowse.lastCard = key; return false }
-            "edgeLeft" -> { if (NativeNavigator.active) return false; expand(); return true }
+            "edgeLeft" -> { expand(); return true }
             "railFocus" -> {
                 if (!key.startsWith("nav~")) return false
                 val idx = key.removePrefix("nav~").substringBefore('|').toIntOrNull() ?: return true

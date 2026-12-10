@@ -1143,6 +1143,7 @@ final class NativePageView extends FrameLayout {
                 for (Node c : focusables) if (c.owner == null && c.y == first.y && c.x < to.x) to = c;
             }
         }
+        if (to == null && left) { listener.onPageEdgeLeft(); return true; }
         if (to != null) {
             if (to.notify && to.owner != null) lastEpisodeKey = to.key;
             focused = to;

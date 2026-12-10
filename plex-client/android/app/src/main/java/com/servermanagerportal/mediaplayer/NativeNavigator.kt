@@ -140,6 +140,13 @@ object NativeNavigator {
         }
     }
 
+    /** A side-menu pick from a title page: the title stack is dropped and the picked screen takes over. */
+    private fun closeAll() {
+        synchronized(stack) { stack.clear() }
+        NativeHomePlugin.instance?.hidePageNative()
+        restoreInterceptor()
+    }
+
     val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
 
     /**
@@ -182,7 +189,7 @@ object NativeNavigator {
         epoch += 1
         synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(Entry(key, serverId, json, extras.optString("backdrop"), input, extras)) }
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
-        NativeChrome.cover(true)
+        NativeChrome.cover(false)
         if (NativeBrowse.open) NativeBrowse.cover()
         plugin.showPageJson(json, false, 0, extras.optString("backdrop"))
         return true
@@ -1047,6 +1054,12 @@ object NativeNavigator {
 
     private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
         if (!active) return false
+        // The side menu stays on a title page: Left off the first card opens it, and while it is open it takes the keys
+        if (event == "edgeLeft") { NativeChrome.openMenu(); return true }
+        if (NativeChrome.menuOpen || key.startsWith("nav~")) {
+            if (event == "railOpen" && key.startsWith("nav~")) { closeAll(); return NativeChrome.handle(event, rowId, key) }
+            if (NativeChrome.handle(event, rowId, key)) return true
+        }
         when (event) {
             "activity" -> return false
             "menuPick" -> { menuPick(context, rowId.toIntOrNull() ?: -1, key); return true }
