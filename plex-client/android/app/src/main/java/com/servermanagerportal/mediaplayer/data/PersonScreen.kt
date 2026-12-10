@@ -260,6 +260,8 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
             blocks.put(JSONObject().put("type", "hscroll").put("colW", if (phone) 59.0 else 95.0).put("gap", if (phone) 6.0 else 10.5).put("top", 10.0).put("children", cards))
         }
 
+        if (rows.isEmpty() && items.isEmpty() && strings["emptyPerson"].orEmpty().isNotEmpty()) blocks.put(text(strings["emptyPerson"].orEmpty(), 9.0, 600, "#B3FFFFFF", 13.0, top = 16.0, align = "center"))
+
         // filmography by decade
         if (rows.isNotEmpty()) {
             blocks.put(text(strings["fullFilmography"].orEmpty() + "   " + fill(strings["filmographyCount"].orEmpty(), "count" to rows.size), 12.5, 800, "#FFFFFFFF", 16.0, top = 20.0))

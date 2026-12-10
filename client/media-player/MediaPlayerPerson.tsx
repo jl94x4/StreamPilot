@@ -154,7 +154,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
             .then((data) => {
                 if (cancelled) return;
                 setTitle(data.person.name || t('navigation.person'));
-                setPhoto(data.person.thumb || null);
+                setPhoto(data.person.thumb || thumb || null);
                 setItems(data.items || []);
                 setProfile(data.profile);
                 setFilmography(data.filmography || []);
@@ -311,6 +311,7 @@ export const MediaPlayerPerson: React.FC<Props> = ({ actorId, name, thumb, onBac
         const strings: Record<string, string> = {};
         keys.forEach((k) => { strings[k] = t(`person.${k}`, { count: '{count}', from: '{from}', to: '{to}', decade: '{decade}', movies: '{movies}', shows: '{shows}', name: '{name}' }); });
         strings.showLess = t('common.showLess');
+        strings.emptyPerson = t('mediaPlayerPage.emptyPerson', { name: title });
         const rootStyle = getComputedStyle(document.documentElement);
         const extras = {
             photo: photoUrl ? nativeAbsoluteUrl(photoUrl) : '',
