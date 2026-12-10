@@ -26,6 +26,7 @@ object NativeHero {
     private var sources: JSONObject? = null
 
     @Volatile var firstKey = ""
+    fun item(key: String): JSONObject? = items[key]
     fun put(item: JSONObject) { val k = Js.str(item.opt("ratingKey")); if (k.isNotEmpty()) { items[k] = item; if (firstKey.isEmpty()) firstKey = k } }
     private var current = ""
     fun restore() { lastKey = ""; focus(current.ifEmpty { firstKey }) }

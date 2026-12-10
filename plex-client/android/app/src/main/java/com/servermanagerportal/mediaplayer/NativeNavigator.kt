@@ -107,6 +107,15 @@ object NativeNavigator {
         if ((event != "open" && !browse) || key.isEmpty()) return@Interceptor false
         // A Library grid's Retry / studio tiles are not titles: only plain rating keys go to the navigator.
         if (event == "browseOpen" && !key.all { it.isDigit() }) return@Interceptor false
+        // Settings > Home > Tap Continue Watching to resume: a press on a Continue Watching card plays it from where it stopped
+        if (event == "open" && !active && personCard == null && (rowId.contains("home.continue", true) || com.servermanagerportal.mediaplayer.data.HomeHubs.continueHub(JSONObject().put("identifier", rowId).put("title", "")))
+            && NativeSettings(CapacitorPrefs(context)).player().optBoolean("continueWatchingTapResumes", false)) {
+            val it = NativeHero.item(key)
+            if (it != null && (it.optString("type") == "movie" || it.optString("type") == "episode")) {
+                playFromHome(context, key, it.optString("serverId").ifEmpty { null })
+                return@Interceptor true
+            }
+        }
         val ratingKey = personCard ?: key
         if (!active) { fromBrowse = browse; fromCardKey = if (personCard != null) key else "" }
         Thread {
@@ -174,9 +183,9 @@ object NativeNavigator {
         val input = extras.optJSONObject("actionsInput")
         if (input != null) {
             val parsed = ItemActions.fromJson(input)
-            extras.put("actions", ItemActions.rows(parsed, key, strings)).put("actionGap", 4.5)
+            extras.put("actions", ItemActions.rows(parsed, key, strings, settings.optBoolean("actionButtonNames", false))).put("actionGap", 4.5)
         }
-        extras.put("glassTabs", settings.optBoolean("glassTabs", true))
+        extras.put("glassTabs", settings.optBoolean("glassTabs", true)).put("buttonNames", settings.optBoolean("actionButtonNames", false))
         extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" })
         extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: "act~play:$key")
         if (spotlight.isNotEmpty() || (replace && focus != null) || refresh) extras.put("keep", true)
@@ -252,6 +261,25 @@ object NativeNavigator {
         plugin.hidePageNative()
         plugin.restoreHome()
         plugin.emitRaw("navRoute", "", path)
+    }
+
+    /** A Continue Watching card with "Tap to resume" on: straight into the player, no title page and no resume question. */
+    private fun playFromHome(context: Context, key: String, serverId: String?) {
+        val activity = NativeHomePlugin.instance?.activity ?: return
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                val intent = PlayerLauncher.intent(context, key, serverId, null, PlayPrompts.chooser(context), true, false, takeQueue(key), null)
+                if (intent == null) { android.util.Log.i("NativeNav", "cannot play $key natively"); return@Thread }
+                activity.runOnUiThread {
+                    PlayerBridge.get().setPlayerForeground(true)
+                    activity.startActivity(intent)
+                    PlayerLauncher.prefetchRelated(context, intent)
+                    activity.overridePendingTransition(0, 0)
+                }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "play $key failed: ${e.message}") } finally { busy = false }
+        }.start()
     }
 
     /** Watch: the same direct launch `playTitle` makes (resume offset and tracks from what Kotlin remembers); shows and seasons are not wired yet. */
@@ -382,7 +410,7 @@ object NativeNavigator {
             item?.put("watched", state.watched)?.put("viewedLeafCount", state.viewedLeafCount)?.put("viewOffsetMs", state.viewOffsetMs)?.put("userRating", state.userRating)
             val rows = e2.optJSONArray("episodes")
             for (i in 0 until (rows?.length() ?: 0)) { val row = rows!!.optJSONObject(i) ?: continue; state.episodes.firstOrNull { it.key == row.optString("key") }?.let { row.put("watched", it.watched) } }
-            e2.put("actions", ItemActions.rows(ItemActions.fromJson(in2), top.key, strings)).put("actionGap", 4.5).put("actionsInput", in2).put("focusKey", focusKey).put("keep", true)
+            e2.put("actions", ItemActions.rows(ItemActions.fromJson(in2), top.key, strings, NativeSettings(CapacitorPrefs(context)).player().optBoolean("actionButtonNames", false))).put("actionGap", 4.5).put("actionsInput", in2).put("focusKey", focusKey).put("keep", true)
             val json = ItemPage().page(e2).toString()
             synchronized(stack) {
                 val at = stack.indexOfLast { it === top }

@@ -111,14 +111,14 @@ object ItemActions {
     }
 
     /** The rows the native page needs for the buttons (what the page used to measure off its hidden row, minus the rects): key, primary, icon, label. */
-    fun rows(i: ActionInput, ratingKey: String, strings: Strings): org.json.JSONArray {
+    fun rows(i: ActionInput, ratingKey: String, strings: Strings, names: Boolean = false): org.json.JSONArray {
         val out = org.json.JSONArray()
         for (spec in actionsFor(i)) {
             val o = org.json.JSONObject().put("key", "${spec.id}:$ratingKey").put("primary", spec.kind == ActionKind.PRIMARY_PILL)
                 .put("h", 28.34).put("icon", org.json.JSONObject().put("v", spec.icon).put("frac", spec.fraction))
             if (spec.kind != ActionKind.PRIMARY_PILL) o.put("w", 28.34)
             val text = labelText(spec, i, strings)
-            if (spec.kind == ActionKind.PRIMARY_PILL && text.isNotEmpty()) o.put("label", org.json.JSONObject().put("t", text))
+            if ((spec.kind == ActionKind.PRIMARY_PILL || (names && spec.kind == ActionKind.GLASS_ICON)) && text.isNotEmpty()) o.put("label", org.json.JSONObject().put("t", text))
             out.put(o)
         }
         out.put(org.json.JSONObject().put("key", "more:$ratingKey").put("primary", false).put("h", 28.34).put("w", 28.34).put("icon", org.json.JSONObject().put("v", "ellipsis-vertical").put("frac", 0.0)))
