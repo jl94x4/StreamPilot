@@ -62,6 +62,7 @@ public class NativeHomePlugin extends Plugin {
                 NativePageView v = ensurePage(activity);
                 ensureView(activity);
                 // the page covers the screen: Home's native layers (rows, billboard copy) go
+                if (settingsView != null) settingsView.clear(); // a page opened by deep link while Settings is up must not draw over it
                 if (rail != null) rail.clear();
                 for (NativeDetailRail r : detailRails.values()) r.clear();
                 if (detailsText != null) detailsText.clear();
