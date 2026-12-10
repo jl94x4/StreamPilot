@@ -58,4 +58,30 @@ class PortalClient(
             ?.takeIf { Js.str(it.opt("reason")) != "missing-tmdb-key" }?.let { return it }
         return fetch("/api/discovery/proxy/$mediaType/${enc(tmdbId)}", signedIn = true, bearerOptional = true)
     }
+
+    /**
+     * The last leg of the movie / tv detail route, with the person's own TMDB key: networks, production companies and
+     * watch providers as the page reads them. Empty lists when there is no key, TMDB does not answer, or the answer is not JSON.
+     */
+    fun tmdbServiceLogos(mediaType: String, tmdbId: String, apiKey: String): JSONObject {
+        val empty = JSONObject().put("networks", org.json.JSONArray()).put("productionCompanies", org.json.JSONArray()).put("watchProviders", org.json.JSONArray())
+        if (apiKey.isBlank()) return empty
+        val json = try {
+            transport.get("https://api.themoviedb.org/3/$mediaType/${enc(tmdbId)}?api_key=${enc(apiKey)}&append_to_response=${enc("watch/providers")}", emptyMap(), timeoutMs)?.let { JSONObject(it) }
+        } catch (_: Exception) { null } ?: return empty
+        fun named(rows: List<JSONObject>, tv: Boolean = true) = org.json.JSONArray(rows.filter { Js.truthy(it.opt("name")) }.map {
+            JSONObject().put("id", it.opt("id") ?: JSONObject.NULL).put("name", it.opt("name")).put("logoPath", if (Js.truthy(it.opt("logo_path"))) it.opt("logo_path") else "")
+        })
+        fun providers(v: Any?) = org.json.JSONArray(Js.list(v).map {
+            JSONObject().put("id", it.opt("provider_id") ?: JSONObject.NULL).put("name", it.opt("provider_name") ?: JSONObject.NULL).put("logoPath", it.opt("logo_path") ?: JSONObject.NULL)
+        })
+        val results = json.optJSONObject("watch/providers")?.optJSONObject("results") ?: JSONObject()
+        val watch = org.json.JSONArray(results.keys().asSequence().toList().map { iso ->
+            val p = results.optJSONObject(iso) ?: JSONObject()
+            JSONObject().put("iso_3166_1", iso).put("link", p.opt("link") ?: JSONObject.NULL).put("buy", providers(p.opt("buy")))
+                .put("flatrate", providers(p.opt("flatrate"))).put("ads", providers(p.opt("ads")))
+        })
+        return JSONObject().put("networks", if (mediaType == "tv") named(Js.list(json.opt("networks"))) else org.json.JSONArray())
+            .put("productionCompanies", named(Js.list(json.opt("production_companies")))).put("watchProviders", watch)
+    }
 }

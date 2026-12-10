@@ -9,7 +9,7 @@ import java.net.URLDecoder
  * back to the JS client): routes outside the enabled groups, and the ones with no Kotlin port yet (server changes, settings).
  *
  * Groups: browse, item, search, pages (studio / collection), activity (history, insights, watchlist read), playlists,
- * livetv, writes, manage, play, account (me, saved servers, server status), settings (the Home billboard config, read only), auth (session status and Home profile list, read only; no saved server = not handled, the JS finds one) and authwrites (PIN login, profile switch, logout, server selection; answers carry the key changes in `_writes` for the JS to store), discovery (Portal find / service logos). `all` turns every group on.
+ * livetv, writes, manage, play, account (me, saved servers, server status), settings (the Home billboard config; a write answers with the key change in `_writes` for the JS to store), auth (session status and Home profile list, read only; no saved server = not handled, the JS finds one) and authwrites (PIN login, profile switch, logout, server selection; answers carry the key changes in `_writes` for the JS to store), discovery (Portal find / service logos). `all` turns every group on.
  */
 class PlexRoutes(
     private val client: PlexClient,
@@ -39,6 +39,7 @@ class PlexRoutes(
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
     private val people by lazy { PersonProfiles(transport, state::clientId, tokens.session) }
     private val portalClient by lazy { PortalClient(tokens.portal, tokens.session, transport) }
+    private val discoveryFacts by lazy { DiscoveryFacts(transport, portalClient, { nativeSettings?.tmdbApiKey().orEmpty() }, people::wikiText) }
     private val backdrops by lazy { LiveBackdrop(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }, portalClient) }
     /** Sign-in answers over the mirrored keys: reads see what the JS mirrored plus this call's own writes; the writes are only recorded and handed back (`_writes`) for the JS to store. */
     private class Recording(private val base: KeyValueStore) : KeyValueWriter {
@@ -68,6 +69,35 @@ class PlexRoutes(
         val out = JSONObject()
         rec.writes.forEach { (k, v) -> out.put(k, v ?: JSONObject.NULL) }
         return result.put("_writes", out)
+    }
+
+    /** `GET /libraries/{key}/home`: the library's Recommended rows (see [LibraryHome]). */
+    private fun libraryHome(libraryKey: String, fast: Boolean): JSONObject {
+        val (server, section) = LibraryBrowse(client, state).splitKey(libraryKey)
+        server ?: throw PlexHttpException(0, "No Plex server")
+        val many = state.enabledServers().size > 1
+        val seasonPoster = nativeSettings?.heroConfig()?.optBoolean("continueWatchingSeasonPoster", false) == true
+        val settings = HomeSettings(continueWatchingSeasonPoster = seasonPoster)
+        val enrichment = HeroEnrichment(client, server, many, HeroShared.cache, HeroShared.covers, transport, state::clientId,
+            { listOf(tokens.owner(), tokens.session(), server.accessToken).filter { it.isNotEmpty() } }, seasonPoster)
+        return LibraryHome(client, server, many, settings, HeroShared.cache, enrichment).load(section, fast)
+    }
+
+    /** `GET /hero-art?keys=a,b&server=`: title-art covers for a Heroes row's View more page (the lookup Home's hero rows use). */
+    private fun heroArt(q: Map<String, String>): JSONObject {
+        val keys = q["keys"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(80)
+        val server = items.resolveServer(q["server"], keys.firstOrNull().orEmpty())
+        val art = JSONObject()
+        if (server == null || keys.isEmpty()) return JSONObject().put("art", art)
+        val seasonPoster = nativeSettings?.heroConfig()?.optBoolean("continueWatchingSeasonPoster", false) == true
+        val enrichment = HeroEnrichment(client, server, state.enabledServers().size > 1, HeroShared.cache, HeroShared.covers, transport, state::clientId,
+            { listOf(tokens.owner(), tokens.session(), server.accessToken).filter { it.isNotEmpty() } }, seasonPoster)
+        val hub = JSONObject().put("heroRow", true).put("items", org.json.JSONArray(keys.map { JSONObject().put("ratingKey", it).put("heroArt", JSONObject.NULL) }))
+        for (row in Js.list(enrichment.heroArt(listOf(hub)).firstOrNull()?.opt("items"))) {
+            val still = Js.str(row.opt("heroArt"))
+            if (still.isNotEmpty()) art.put(Js.str(row.opt("ratingKey")), still)
+        }
+        return JSONObject().put("art", art)
     }
 
     /** `session` / `home-profiles` read only (nothing recorded, no server search); the write routes answer with the key changes in `_writes`. */
@@ -112,7 +142,10 @@ class PlexRoutes(
             if (id.isEmpty()) return JSONObject().put("movie_results", org.json.JSONArray()).put("tv_results", org.json.JSONArray()).put("person_results", org.json.JSONArray())
             return portalClient.find(id, parseQuery(rawQuery).first["external_source"].orEmpty().trim())
         }
-        Regex("^(movie|tv)/([0-9]+)$").matchEntire(route)?.let { m -> return portalClient.serviceLogos(m.groupValues[1], m.groupValues[2]) }
+        Regex("^(movie|tv)/([0-9]+)$").matchEntire(route)?.let { m ->
+            return portalClient.serviceLogos(m.groupValues[1], m.groupValues[2])
+                ?: portalClient.tmdbServiceLogos(m.groupValues[1], m.groupValues[2], nativeSettings?.tmdbApiKey().orEmpty())
+        }
         return null
     }
 
@@ -144,6 +177,7 @@ class PlexRoutes(
     private fun handleUncached(path: String, method: String, rawQuery: String, body: JSONObject, groups: Set<String>, context: JSONObject): JSONObject? {
         val on = { g: String -> "all" in groups || g in groups }
         if (on("discovery") && method.equals("GET", true) && path.startsWith("/api/discovery/proxy/")) return discovery(path, rawQuery)
+        if (on("discovery") && method.equals("GET", true) && path == "/api/discovery/fact") return discoveryFacts.load(parseQuery(rawQuery).first)
         if (path.startsWith("/api/auth/")) return auth(path, method, body, groups)
         if (path == "/api/media-player/servers" && method.equals("POST", true) && ("all" in groups || "authwrites" in groups)) return serverSelection(body)
         val prefix = "/api/media-player"
@@ -160,6 +194,10 @@ class PlexRoutes(
         if (on("browse") && get && seg[0] == "libraries") {
             if (seg.size == 1) return client.libraries()
             if (seg.size == 2) return LibraryBrowse(client, state).browse(key(1), q)
+            if (seg.size == 3 && seg[2] == "filters") return LibraryFacets(client, state, sub).filters(key(1))
+            if (seg.size == 3 && seg[2] == "collections") return LibraryFacets(client, state, sub).collections(key(1))
+            if (seg.size == 3 && seg[2] == "studios") return LibraryStudios(client, state, sub).load(key(1))
+            if (seg.size == 3 && seg[2] == "home") return libraryHome(key(1), q["fast"] == "1")
         }
         if (on("item") && get && seg.size == 2 && seg[0] == "neighbors") return sub.neighbors(key(1), server)
         if (on("item") && get && seg.size == 3 && seg[0] == "queue" && seg[1] == "row") return sub.queueRow(key(2), server) ?: JSONObject()
@@ -191,8 +229,14 @@ class PlexRoutes(
             val settings = PlaySettings.from(context.optJSONObject("settings") ?: nativeSettings?.forPlay())
             return PlayService(client, state, items, transport, sender, settings, context.optBoolean("mobileData", false)).play(key(1), q)
         }
+        if (on("play") && get && seg[0] == "download-source" && seg.size == 2) {
+            val settings = PlaySettings.from(context.optJSONObject("settings") ?: nativeSettings?.forPlay())
+            return PlayService(client, state, items, transport, sender, settings, context.optBoolean("mobileData", false)).downloadSource(key(1), q)
+        }
         // The Home billboard config (read only here; the page and the settings save own the writes).
+        if (on("pages") && get && rest == "/hero-art") return heroArt(q)
         if (on("settings") && get && rest == "/home-hero-config") return nativeSettings?.heroConfig()
+        if (on("settings") && (m == "PUT" || m == "POST") && rest == "/home-hero-config") return nativeSettings?.writeHeroConfig(body)
         if (on("account") && get) when (rest) {
             "/me" -> return account.me()
             "/servers" -> return account.servers()
@@ -224,6 +268,7 @@ class PlexRoutes(
                 m == "POST" && seg.getOrNull(1) == "stop" -> return LiveTvTune(client, state, transport, poster).stop(body, server)
             }
         }
+        if (on("livetv") && m == "POST" && rest == "/stop") return LiveTvTune(client, state, transport, poster).stopSession(body)
         if (on("writes")) {
             when {
                 m == "POST" && rest == "/timeline" -> return writes.timeline(body)

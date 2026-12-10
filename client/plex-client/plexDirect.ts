@@ -6734,6 +6734,8 @@ const handlePlayer = async (path: string, method: string, query: URLSearchParams
             const { _writes: writes, ...answer } = kotlin.value as { _writes?: Record<string, string | null> } & Record<string, unknown>;
             if (writes) {
                 applyNativeAuthWrites(writes, { resetDiscovery: false });
+                // The Kotlin hero-config read comes from the exported copy, so copy this change across now.
+                if (HERO_CONFIG_KEY in writes) void import('./userDataExport').then((m) => m.exportUserData()).catch(() => undefined);
                 return answer;
             }
             rememberKotlinOwners(kotlin.value, 0);
@@ -9952,6 +9954,8 @@ export const handlePlexDirectRequest = async (url: string, options: RequestInit 
         return result;
     }
     if (path === '/api/discovery/fact' && method === 'GET') {
+        const native = await loadKotlinRoute(path, 'GET', parsed.searchParams, null, []).catch(() => ({ handled: false as const }));
+        if (native.handled) return native.value;
         return loadDirectFacts(parsed.searchParams).catch(() => ({ facts: [], fact: null, sources: { wikipedia: 0, tmdb: 0 } }));
     }
     // IMDB → TMDB id (libraries that only store imdb:// Guids).

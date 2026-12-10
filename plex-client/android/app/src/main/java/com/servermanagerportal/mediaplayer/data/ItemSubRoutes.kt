@@ -279,8 +279,8 @@ class ItemSubRoutes(
         val seen = HashSet<String>()
         val unique = rows.filter { seen.add(it.first) }
         if (unique.size <= cap) return unique
-        val collator = Collator.getInstance(Locale.ROOT).apply { strength = Collator.PRIMARY }
-        return unique.sortedWith { a, b -> collator.compare(a.second, b.second) }.take(cap)
+        val compare = JsCollator.comparator(base = true)
+        return unique.sortedWith { a, b -> compare.compare(a.second, b.second) }.take(cap)
     }
 
     private fun genreHubs(core: JSONObject, kind: String, exclude: String, existing: List<JSONObject>, many: Boolean, server: PlexServer): List<JSONObject> {

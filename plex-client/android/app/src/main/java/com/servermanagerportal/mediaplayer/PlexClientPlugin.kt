@@ -9,6 +9,7 @@ import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
 import com.servermanagerportal.mediaplayer.data.HeroCoverStore
 import com.servermanagerportal.mediaplayer.data.HeroEnrichment
 import com.servermanagerportal.mediaplayer.data.HeroRowCache
+import com.servermanagerportal.mediaplayer.data.HeroShared
 import com.servermanagerportal.mediaplayer.data.HomeLibraries
 import com.servermanagerportal.mediaplayer.data.HomeService
 import com.servermanagerportal.mediaplayer.data.HomeSettings
@@ -30,10 +31,8 @@ import org.json.JSONObject
 class PlexClientPlugin : Plugin() {
     private companion object {
         /** What earlier Home loads learned, kept for the life of the process (the JS kept it in localStorage). */
-        val heroCache = HeroRowCache()
-        val heroCovers = HeroCoverStore()
-        @Volatile var heroRestored = false
-        @Volatile var heroSaved = -1
+        val heroCache get() = HeroShared.cache
+        val heroCovers get() = HeroShared.covers
     }
 
     /** {full?: bool, sort?: string, picks?: object, seasonPoster?: bool, phone?: bool} -> {json: "<the /home payload>"}. */
@@ -58,11 +57,9 @@ class PlexClientPlugin : Plugin() {
                         { listOf(state.ownerToken(), state.sessionToken(), server.accessToken) }, seasonPoster)
                 }
                 // What earlier runs learned about the collections (hero label, order, library) is read back, as the JS read its localStorage copy.
-                val heroPrefs = context.getSharedPreferences("smp_hero_rows", android.content.Context.MODE_PRIVATE)
-                synchronized(heroCache) { if (!heroRestored) { heroCache.restore(heroPrefs.getString("rows", null)); heroRestored = true } }
+                HeroShared.restoreOnce(context)
                 val payload = HomeService(client, servers, settings, heroCache, enrichmentFor).load(call.getBoolean("full", false) == true)
-                val learned = heroCache.hero.size
-                if (learned != heroSaved) { heroSaved = learned; heroPrefs.edit().putString("rows", heroCache.toJson()).apply() }
+                HeroShared.saveIfLearned(context)
                 call.resolve(JSObject().put("json", payload.toString()))
             } catch (e: Exception) {
                 call.reject(e.message ?: "home failed")
@@ -883,11 +880,13 @@ class PlexClientPlugin : Plugin() {
                 val transport = HttpUrlTransport()
                 val groups = call.getArray("groups")?.toList<Any?>()?.map { it.toString() }?.toSet() ?: emptySet()
                 val excluded = call.getArray("searchExcluded")?.toList<Any?>()?.map { it.toString() }?.toSet() ?: emptySet()
+                HeroShared.restoreOnce(context)
                 val routes = PlexRoutes(PlexClient(state, transport), state, transport, HttpUrlSender(), HttpUrlBodySender(), HttpUrlPoster(),
                     PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken, state::homeUserId, state::portalUrl), { excluded }, NativeSettings(CapacitorPrefs(context)), CapacitorPrefs(context))
                 val body = call.getObject("body")?.let { JSONObject(it.toString()) } ?: JSONObject()
                 val result = routes.handle(call.getString("path", "") ?: "", call.getString("method", "GET") ?: "GET", call.getString("query", "") ?: "", body, groups,
                     call.getObject("context")?.let { JSONObject(it.toString()) } ?: JSONObject())
+                HeroShared.saveIfLearned(context)
                 call.resolve(if (result == null) JSObject().put("handled", false) else JSObject().put("handled", true).put("json", result.toString()))
             } catch (e: Exception) {
                 call.reject(e.message ?: "route failed")

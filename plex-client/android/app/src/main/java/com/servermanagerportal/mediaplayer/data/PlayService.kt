@@ -51,6 +51,8 @@ class PlayService(
     private val newSession: () -> String = { defaultSession() },
     /** Runs the best-effort stream-selection save that Direct Play does not wait for. */
     private val background: (() -> Unit) -> Unit = { Thread(it).apply { isDaemon = true }.start() },
+    /** Asks for a URL and reports only the status line and the first words of an error body, never the stream itself (smaller download copies). */
+    private val probe: (url: String, headers: Map<String, String>, timeoutMs: Int) -> Pair<Int, String> = { url, headers, timeoutMs -> HttpProbe.status(url, headers, timeoutMs) },
 ) {
     companion object {
         private class Quality(val id: String, val label: String, val videoResolution: String, val maxVideoBitrate: Int, val videoQuality: Int)
@@ -457,5 +459,95 @@ class PlayService(
             .put("mediaIndex", mediaIndex).put("versions", item.opt("versions")).put("markers", item.opt("markers")).put("playbackMode", chosen.mode)
             .put("previewThumbTemplate", if (partId.isEmpty()) JSONObject.NULL else nul(PlexImages.imageUrl(server, "/library/parts/$partId/indexes/sd/__OFFSET__", 480, 270, original = true)))
             .put("client", "android")
+    }
+
+    /**
+     * `GET /download-source/{key}`: where a download copy comes from. Original quality is the file's own direct-play address;
+     * a smaller one is a progressive transcode PMS has agreed to start (a few parameter mixes are tried, the first that answers
+     * 2xx wins). Returns the address, the request headers, the file name and the size the downloader shows.
+     */
+    fun downloadSource(key: String, query: Map<String, String>): JSONObject {
+        val server = items.resolveServer(query["server"], key)
+        val mapper = PlexItemMapper(server)
+        val meta = metadata(key, server ?: fail("This title cannot be downloaded.")) ?: fail("This title cannot be downloaded.")
+        val seed = mapper.mapItem(meta)
+        if (s(seed.opt("type")) == "show" || s(seed.opt("type")) == "season") fail("Download an episode, not the whole series.")
+        val mediaIndex = Js.number(query["mediaIndex"] ?: 0).let { if (it.isNaN()) 0 else Math.max(0.0, Math.floor(it)).toInt() }
+        val medias = PlexClient.asList(meta.opt("Media"))
+        val media = medias.getOrNull(mediaIndex) ?: medias.firstOrNull() ?: JSONObject()
+        val part = PlexClient.asList(media.opt("Part")).firstOrNull()
+        if (part == null || !Js.truthy(part.opt("key"))) fail("No downloadable media file for this title.")
+        val smaller = QUALITIES.firstOrNull { it.id == query["quality"].orEmpty() && it.id != "original" }
+        val chosen = if (smaller != null) null else playSrc(server, meta, mediaIndex, "original", "", "", 0, false, "")
+        if (smaller == null && (chosen!!.mode != "directPlay" || chosen.src.isEmpty())) fail("No downloadable media file for this title.")
+        val rawFile = s(Js.first(part.opt("file"), seed.opt("title")) ?: "").ifEmpty { "plex-$key" }
+        val baseName = rawFile.split(Regex("[/\\\\]")).lastOrNull().orEmpty().ifEmpty { "plex-$key" }
+        val container = s(Js.first(part.opt("container"), media.opt("container")) ?: "").replace(Regex("[^\\w]+"), "").ifEmpty { "bin" }
+        var fileName = if (Regex("\\.[a-z0-9]{2,5}$", RegexOption.IGNORE_CASE).containsMatchIn(baseName)) baseName else "$baseName.$container"
+        var downloadUrl = chosen?.src ?: ""
+        var bytes = Js.number(Js.first(part.opt("size"), media.opt("size")) ?: 0).let { if (it.isNaN()) 0.0 else it }
+        if (smaller != null) {
+            val session = "smp-dl-${java.lang.Long.toString(System.currentTimeMillis(), 36)}-${java.lang.Long.toString((Math.random() * 2176782336L).toLong(), 36).padStart(6, '0').take(6)}"
+            val metaKey = s(meta.opt("key"))
+            val metaPath = if (metaKey.startsWith("/")) metaKey.substringBefore('?') else "/library/metadata/${enc(key)}"
+            val params = linkedMapOf(
+                "hasMDE" to "1", "path" to metaPath, "mediaIndex" to mediaIndex.toString(), "partIndex" to "0", "protocol" to "http",
+                "directPlay" to "0", "directStream" to "0", "directStreamAudio" to "0", "videoCodec" to "h264", "audioCodec" to "aac",
+                "maxAudioChannels" to "2", "subtitles" to "none", "subtitleSize" to "0", "advancedSubtitles" to "none",
+                "videoQuality" to smaller.videoQuality.toString(), "videoResolution" to smaller.videoResolution,
+                "maxVideoBitrate" to smaller.maxVideoBitrate.toString(), "session" to session,
+                "X-Plex-Platform" to "Chrome", "X-Plex-Client-Identifier" to state.clientId(), "X-Plex-Product" to "StreamPilot",
+                "X-Plex-Device" to "Android", "X-Plex-Session-Identifier" to session,
+                "X-Plex-Token" to server.accessToken, "access_token" to server.accessToken,
+            )
+            fun loose(p: Map<String, String>) = p.filterKeys { it !in listOf("hasMDE", "videoCodec", "directStreamAudio", "advancedSubtitles") } + mapOf("directStream" to "1", "fastSeek" to "1")
+            val base = server.uri.trimEnd('/')
+            val variants = listOf<Pair<String, (Map<String, String>) -> Map<String, String>>>(
+                "mkv" to { it }, "mp4" to { it }, "mp4" to ::loose, "mkv" to ::loose,
+            )
+            var accepted = ""
+            var lastReason = ""
+            for ((ext, tweak) in variants) {
+                val query1 = PlexQuery()
+                tweak(params).forEach { (k, v) -> query1.set(k, v) }
+                val candidate = "$base/video/:/transcode/universal/start.$ext?$query1"
+                try {
+                    val decision = PlexQuery()
+                    PlexQuery.parse(candidate.substringAfter('?')).let { q -> tweak(params).forEach { (k, v) -> if (k != "X-Plex-Token" && k != "access_token") decision.set(k, v) } }
+                    pms("/video/:/transcode/universal/decision?$decision", server, 8000)
+                } catch (_: Exception) { }
+                val (status, text) = try { probe(candidate, mapOf("Accept" to "*/*", "X-Plex-Token" to server.accessToken), 20000) } catch (e: Exception) { 0 to (e.message ?: "No answer from Plex") }
+                if (status in 200..299) { accepted = candidate; break }
+                lastReason = if (status == 0) lastReason.ifEmpty { text.ifEmpty { "No answer from Plex" } } else "Plex answered $status" + if (text.isNotEmpty()) ": ${text.replace(Regex("<[^>]*>"), " ").trim().take(120)}" else ""
+            }
+            if (accepted.isEmpty()) fail("Your Plex server would not make a smaller copy (${lastReason.ifEmpty { "no reason given" }}). Try Original quality.")
+            downloadUrl = accepted
+            fileName = "${baseName.replace(Regex("\\.[a-z0-9]{2,5}$", RegexOption.IGNORE_CASE), "")} (${smaller.id.split("-")[0]}p).mkv"
+            val seconds = Js.number(Js.first(media.opt("duration"), meta.opt("duration")) ?: 0).let { if (it.isNaN()) 0.0 else it } / 1000.0
+            val estimate = if (seconds > 0) Math.round(seconds * ((smaller.maxVideoBitrate + 128) * 1000.0) / 8).toDouble() else 0.0
+            bytes = if (estimate > 0 && bytes > 0) Math.min(estimate, bytes) else estimate
+        }
+        val headers = JSONObject().put("Accept", "*/*").put("Accept-Encoding", "identity").put("X-Plex-Token", server.accessToken)
+            .put("X-Plex-Client-Identifier", state.clientId()).put("X-Plex-Product", "StreamPilot").put("X-Plex-Platform", "Android").put("X-Plex-Device", "Android")
+        return JSONObject().put("url", downloadUrl).put("headers", headers).put("fileName", fileName).put("bytes", Js.json(bytes))
+            .put("ratingKey", s(Js.first(seed.opt("ratingKey")) ?: key)).put("title", s(Js.first(seed.opt("title")) ?: "").ifEmpty { "Download" })
+            .put("type", s(Js.first(seed.opt("type")) ?: "").ifEmpty { "movie" }).put("thumb", nul(Js.first(seed.opt("thumb"))))
+            .put("serverId", server.id).put("plexGuid", nul(Js.first(seed.opt("plexGuid"))))
+    }
+}
+
+/** A GET that reads only the status (and the start of an error body) and then drops the connection, so a transcode that starts is not downloaded. */
+object HttpProbe {
+    fun status(url: String, headers: Map<String, String>, timeoutMs: Int): Pair<Int, String> {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.requestMethod = "GET"; c.connectTimeout = timeoutMs; c.readTimeout = timeoutMs; c.useCaches = false
+            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            val code = c.responseCode
+            val text = if (code in 200..299) "" else (c.errorStream?.let { String(it.readNBytes(200)) } ?: "")
+            return code to text
+        } finally {
+            c.disconnect()
+        }
     }
 }

@@ -62,8 +62,22 @@ class PortalClientTest {
         val g = setOf("discovery")
         assertEquals(9, routes.handle("/api/discovery/proxy/find/tt1", "GET", "external_source=imdb_id", JSONObject(), g)!!.getJSONArray("movie_results").getJSONObject(0).getInt("id"))
         assertNull(routes.handle("/api/discovery/proxy/find/tt2", "GET", "", JSONObject(), g))
-        assertNull(routes.handle("/api/discovery/proxy/movie/5", "GET", "", JSONObject(), g))
+        assertEquals(0, routes.handle("/api/discovery/proxy/movie/5", "GET", "", JSONObject(), g)!!.getJSONArray("watchProviders").length()) // no Portal answer and no TMDB key: the page's empty shape
         assertNull(routes.handle("/api/discovery/proxy/find/tt1", "GET", "", JSONObject(), setOf("browse")))
         assertTrue(routes.handle("/api/discovery/proxy/find/%20", "GET", "", JSONObject(), g)!!.has("person_results"))
+    }
+
+    @Test fun tmdbKeyLegShapesNetworksCompaniesAndProviders() {
+        val seen = mutableListOf<Seen>()
+        val reply = """{"networks":[{"id":1,"name":"BBC","logo_path":"/b.png"},{"id":2,"name":""}],"production_companies":[{"id":3,"name":"Studio"}],
+            "watch/providers":{"results":{"GB":{"link":"L","flatrate":[{"provider_id":8,"provider_name":"Netflix","logo_path":"/n.png"}]}}}}"""
+        val r = client(portal = "", seen = seen) { reply }.tmdbServiceLogos("tv", "99", "K 1")
+        assertEquals("https://api.themoviedb.org/3/tv/99?api_key=K%201&append_to_response=watch%2Fproviders", seen[0].url)
+        assertEquals(1, r.getJSONArray("networks").length()); assertEquals("/b.png", r.getJSONArray("networks").getJSONObject(0).getString("logoPath"))
+        assertEquals("", r.getJSONArray("productionCompanies").getJSONObject(0).getString("logoPath"))
+        val gb = r.getJSONArray("watchProviders").getJSONObject(0)
+        assertEquals("GB", gb.getString("iso_3166_1")); assertEquals("Netflix", gb.getJSONArray("flatrate").getJSONObject(0).getString("name")); assertEquals(0, gb.getJSONArray("buy").length())
+        assertEquals(0, client(portal = "") { reply }.tmdbServiceLogos("movie", "1", "").getJSONArray("watchProviders").length())
+        assertEquals(0, client(portal = "", seen = mutableListOf()) { reply }.tmdbServiceLogos("movie", "1", "K").getJSONArray("networks").length())
     }
 }

@@ -54,6 +54,24 @@ class NativeSettings(private val store: KeyValueStore, private val prefix: Strin
             .put("continueWatchingSeasonPoster", parsed?.opt("continueWatchingSeasonPoster") == true)
     }
 
+    /**
+     * `writeHeroConfig(body)` of plexDirect.ts: the mode is kept when the body names an unknown one, the two switches are
+     * true only when the body says `true`. Returns the answer (`saved: true`) and, under `_writes`, the one key the web
+     * layer stores (the exported copy this class reads follows its next export).
+     */
+    fun writeHeroConfig(body: JSONObject): JSONObject {
+        val current = heroConfig()
+        val asked = Js.str(body.opt("mode"))
+        val next = JSONObject().put("mode", if (asked in PlayerMemory.HERO_MODES) asked else current.getString("mode"))
+            .put("seasonalInWindowOnly", body.opt("seasonalInWindowOnly") == true)
+            .put("continueWatchingSeasonPoster", body.opt("continueWatchingSeasonPoster") == true)
+        return JSONObject(next.toString()).put("saved", true)
+            .put("_writes", JSONObject().put(PlayerMemory.HERO_CONFIG, next.toString()))
+    }
+
+    /** `readTmdbApiKey` (the stored part): the person's own TMDB key; empty when unset or only the masked placeholder. */
+    fun tmdbApiKey(): String = (store.get(prefix + PlayerMemory.TMDB_API_KEY) ?: "").trim().let { if (it == "********") "" else it }
+
     /** `readSettings()` of plexDirect.ts: the defaults overlaid with the direct-playback store. */
     fun direct(): JSONObject = PlayerSettingsModel.defaults().also { d -> blob(DIRECT_KEY)?.let { o -> o.keys().forEach { k -> d.put(k, o.get(k)) } } }
 

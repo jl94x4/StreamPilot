@@ -24,4 +24,20 @@ class HeroConfigRouteTest {
             assertEquals("trending_week", c.getString("mode")); assertEquals(false, c.getBoolean("seasonalInWindowOnly")); assertEquals(false, c.getBoolean("continueWatchingSeasonPoster"))
         }
     }
+
+    private fun put(stored: String?, body: String) = NativeSettings(Mem(*listOfNotNull(stored?.let { "p.plexClient.homeHeroConfig" to it }).toTypedArray()), "p.")
+        .writeHeroConfig(org.json.JSONObject(body))
+
+    @Test fun putKeepsTheStoredModeForAnUnknownOneAndSetsTheSwitchesOnlyOnTrue() {
+        val r = put("""{"mode":"seasonal_nye","seasonalInWindowOnly":true}""", """{"mode":"nope","seasonalInWindowOnly":"true","continueWatchingSeasonPoster":true}""")
+        assertEquals("seasonal_nye", r.getString("mode")); assertEquals(false, r.getBoolean("seasonalInWindowOnly")); assertTrue(r.getBoolean("continueWatchingSeasonPoster"))
+        assertTrue(r.getBoolean("saved"))
+    }
+
+    @Test fun putHandsTheStoredKeyBackInWrites() {
+        val r = put(null, """{"mode":"continue_watching"}""")
+        assertEquals("continue_watching", r.getString("mode"))
+        val stored = org.json.JSONObject(r.getJSONObject("_writes").getString("plexClient.homeHeroConfig"))
+        assertEquals("continue_watching", stored.getString("mode")); assertEquals(3, stored.length())
+    }
 }
