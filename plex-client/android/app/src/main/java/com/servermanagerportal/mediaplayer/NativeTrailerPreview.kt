@@ -36,6 +36,7 @@ object NativeTrailerPreview {
     private var session: Pair<String, JSONObject>? = null   // transcode session to stop: (sessionId, body)
     private var start: Runnable? = null
     private var scrimView: View? = null
+    private var hint: View? = null
     private var visible = false      // the first frame is on screen
     private var expanded = false     // full screen: the page's UI is hidden, same player carries on
 
@@ -105,12 +106,31 @@ object NativeTrailerPreview {
             val scrim = View(activity)
             scrim.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.argb(235, 6, 11, 20), Color.argb(150, 6, 11, 20), Color.argb(40, 6, 11, 20)))
             root.addView(scrim, FrameLayout.LayoutParams(-1, -1))
+            // the slow pulsing arrow at the top middle: Up watches the trailer full screen
+            val k = activity.resources.displayMetrics.widthPixels / 1920f
+            val d = (48 * k).toInt()
+            val arrow = object : View(activity) {
+                private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE; color = Color.WHITE; strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND; strokeWidth = 3.2f * k
+                }
+                override fun onDraw(c: android.graphics.Canvas) {
+                    val bg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 0, 0, 0) }
+                    c.drawCircle(width / 2f, height / 2f, width / 2f, bg)
+                    val u = width / 24f
+                    val path = android.graphics.Path()
+                    path.moveTo(6f * u, 14.5f * u); path.lineTo(12f * u, 8.5f * u); path.lineTo(18f * u, 14.5f * u)
+                    c.drawPath(path, paint)
+                }
+            }
+            arrow.alpha = 0f
+            root.addView(arrow, FrameLayout.LayoutParams(d, d, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = (22 * k).toInt() })
+            hint = arrow
             root.alpha = 0f
             exo.setVideoTextureView(tv)
             exo.volume = VOLUME
             exo.addListener(object : Player.Listener {
                 override fun onVideoSizeChanged(size: VideoSize) { if (size.height > 0) frame.setAspectRatio(size.width * size.pixelWidthHeightRatio / size.height) }
-                override fun onRenderedFirstFrame() { if (player === exo) { visible = true; root.animate().alpha(1f).setDuration(600).start() } }
+                override fun onRenderedFirstFrame() { if (player === exo) { visible = true; root.animate().alpha(1f).setDuration(600).start(); pulse() } }
                 override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED && player === exo) finish() }
                 override fun onPlayerError(error: PlaybackException) { android.util.Log.w("NativeTrailer", "playback failed: ${error.errorCodeName}"); if (player === exo) finish() }
             })
@@ -135,6 +155,8 @@ object NativeTrailerPreview {
     private fun teardown(fade: Boolean) {
         if (expanded) setExpanded(false)
         visible = false
+        hint?.animate()?.cancel()
+        hint = null
         scrimView = null
         val exo = player
         val root = layer
@@ -153,6 +175,7 @@ object NativeTrailerPreview {
     private fun setExpanded(on: Boolean) {
         expanded = on
         scrimView?.animate()?.alpha(if (on) 0f else 1f)?.setDuration(300)?.start()
+        if (on) { hint?.animate()?.cancel(); hint?.alpha = 0f } else pulse()
         NativeHomePlugin.instance?.setTitleUiHidden(on)
     }
 
@@ -180,5 +203,15 @@ object NativeTrailerPreview {
             if (event.action == android.view.KeyEvent.ACTION_UP && NativeHomePlugin.instance?.pageFocusedKey()?.startsWith("act~") == true) return true
         }
         return false
+    }
+
+    /** The arrow's slow rise and fall (2.4 s, as the web's pulse); not while full screen or after the preview is gone. */
+    private fun pulse() {
+        val h = hint ?: return
+        if (expanded || !visible) return
+        h.translationY = 4f
+        h.animate().alpha(0.9f).translationY(-3f).setDuration(1200).withEndAction {
+            if (hint === h && !expanded && visible) h.animate().alpha(0.25f).translationY(4f).setDuration(1200).withEndAction { if (hint === h) pulse() }.start()
+        }.start()
     }
 }
