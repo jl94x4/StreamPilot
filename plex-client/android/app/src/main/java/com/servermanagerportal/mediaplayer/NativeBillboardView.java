@@ -345,7 +345,7 @@ final class NativeBillboardView extends FrameLayout {
                     if (p == null) continue;
                     if (needSep) appendColored(sb, "  ·  ", sep);
                     String kind = p.optString("k");
-                    int color = "future".equals(kind) ? accent : "orange".equals(kind) ? 0xFFFF9A2E : "title".equals(kind) ? 0xFFFFFFFF : Color.argb(209, 255, 255, 255);
+                    int color = "future".equals(kind) ? accent : "orange".equals(kind) ? 0xFFE5A00D : "title".equals(kind) ? 0xFFFFFFFF : Color.argb(209, 255, 255, 255);
                     appendColored(sb, p.optString("t"), color);
                     needSep = true;
                 }

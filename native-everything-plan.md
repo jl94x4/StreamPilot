@@ -1415,4 +1415,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 
 - Trailers row billboard now carries the title's description and clear logo (Discover title lookup when the clip has none); screensaver fetches a missing clear logo and draws it larger.
 
-- Trailer billboard: release date and where-to-watch text drawn in orange.
+- Trailer billboard: release date and where-to-watch text drawn in Plex gold (#E5A00D).
