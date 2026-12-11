@@ -271,11 +271,11 @@ object NativeSearch {
                     val srv = servers[sid]
                     val info = if (srv != null) ServerCopies.infoFor(client, srv, rk, type) else emptyList()
                     val tmp = ArrayList<String>()
-                    ServerCopies.menuRows(items, tmp, names[sid] ?: sid, ServerCopies.avatar(c, sid), false, info, "x")
+                    ServerCopies.menuRows(items, tmp, names[sid] ?: sid, ServerCopies.avatarNow(c, sid), false, info, "x")
                     for (k in tmp.indices) acts.add(if (k == 0) (sid to rk) else ("" to ""))
                 }
                 pickActs = acts; pickOpen = true
-                NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", personTitle(key)).put("server", t("availableOn").ifEmpty { "Available on" }).put("logoUrl", "").put("logoData", "").put("items", items).toString())
+                NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", personTitle(key)).put("server", t("availableOn").ifEmpty { "Available on" }).put("logoUrl", list.firstNotNullOfOrNull { ServerCopies.logos[it.second] }.orEmpty()).put("logoData", "").put("items", items).toString())
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "search server menu failed: ${e.message}") }
         }.start()
         return true

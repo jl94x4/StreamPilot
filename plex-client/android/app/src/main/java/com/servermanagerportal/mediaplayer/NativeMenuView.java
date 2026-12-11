@@ -325,7 +325,7 @@ final class NativeMenuView extends FrameLayout {
     private void buildInfo(Cell cell, JSONObject it) {
         LinearLayout box = new LinearLayout(getContext());
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(px(70), px(0), px(18), px(0));
+        box.setPadding(px(84), px(6), px(14), px(0));
         JSONArray rows = it.optJSONArray("rows");
         for (int i = 0; rows != null && i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
@@ -334,7 +334,7 @@ final class NativeMenuView extends FrameLayout {
             line.setOrientation(LinearLayout.HORIZONTAL);
             TextView l = text(r.optString("l").toUpperCase(), 15, 0x80FFFFFF, true);
             l.setLetterSpacing(0.08f);
-            line.addView(l, new LinearLayout.LayoutParams(px(108), ViewGroup.LayoutParams.WRAP_CONTENT));
+            line.addView(l, new LinearLayout.LayoutParams(px(94), ViewGroup.LayoutParams.WRAP_CONTENT));
             TextView v = text(r.optString("v"), 20, 0xE6FFFFFF, false);
             v.setLineSpacing(0f, 1.1f);
             line.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -372,13 +372,14 @@ final class NativeMenuView extends FrameLayout {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(px(it.optBoolean("sub", false) ? 62 : 22), 0, px(18), 0);
+        boolean big = it.optBoolean("rawIcon", false); // a server's picture: twice the size of a glyph
+        row.setPadding(px(it.optBoolean("sub", false) ? 62 : (big ? 14 : 22)), 0, px(18), 0);
         Bitmap ic = icon(it);
         if (ic != null) {
             ImageView iv = new ImageView(getContext());
             iv.setImageBitmap(ic);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(26), px(26));
-            ilp.rightMargin = px(22);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(big ? 52 : 26), px(big ? 52 : 26));
+            ilp.rightMargin = px(big ? 18 : 22);
             row.addView(iv, ilp);
             cell.iconView = iv;
             cell.rawIcon = it.optBoolean("rawIcon", false);
@@ -412,7 +413,7 @@ final class NativeMenuView extends FrameLayout {
             row.addView(chev);
             cell.chev = chev;
         }
-        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(60)));
+        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(big ? 72 : 60)));
         cell.view = row;
     }
 

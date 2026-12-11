@@ -17,6 +17,7 @@ import com.servermanagerportal.mediaplayer.data.MirroredPlexState
 import com.servermanagerportal.mediaplayer.data.PlexClient
 import com.servermanagerportal.mediaplayer.data.PlexHeaders
 import com.servermanagerportal.mediaplayer.data.PlexServer
+import com.servermanagerportal.mediaplayer.data.PlexItemMapper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -43,6 +44,16 @@ object ServerCopies {
     fun cached(key: String, serverId: String): List<Copy>? = memo["$serverId|$key"]
 
     /** The round picture (base64 PNG) for a server, or the first letter of its name on a colour until the real one is in. */
+    /** The real picture, fetched now when it is not in yet (call off the main thread); the letter circle only if plex.tv has none. */
+    fun avatarNow(context: Context, serverId: String): String {
+        avatars[serverId]?.let { return it }
+        val server = servers(context).firstOrNull { it.id == serverId } ?: return avatar(context, serverId)
+        return avatarFor(server, avatarUrls(context)[serverId])
+    }
+
+    /** rating key -> the title's clear logo address, filled by [infoFor]. */
+    val logos = ConcurrentHashMap<String, String>()
+
     fun avatar(context: Context, serverId: String): String {
         avatars[serverId]?.let { return it }
         val name = servers(context).firstOrNull { it.id == serverId }?.name.orEmpty()
@@ -94,6 +105,7 @@ object ServerCopies {
     fun infoFor(client: PlexClient, server: PlexServer, rk: String, type: String): List<Pair<String, String>> {
         val meta = try { Js.list(PlexClient.containerOf(client.pms("/library/metadata/" + enc(rk), server, 6000)).opt("Metadata")).firstOrNull() } catch (_: Exception) { null } ?: return emptyList()
         val out = ArrayList<Pair<String, String>>()
+        try { Js.str(PlexItemMapper(server).mapItem(meta).opt("logo")).takeIf { it.startsWith("http") }?.let { logos[rk] = it } } catch (_: Exception) { }
         if (type == "show" || type == "season") {
             val eps = meta.optInt("leafCount"); val seasons = meta.optInt("childCount")
             if (seasons > 0 && type == "show") out.add("Seasons" to seasons.toString())
@@ -119,11 +131,11 @@ object ServerCopies {
                 val a0 = audio.firstOrNull { Js.str(it.opt("selected")) == "true" || Js.str(it.opt("default")) == "1" || Js.str(it.opt("default")) == "true" } ?: audio.firstOrNull()
                 if (a0 != null) {
                     val t = Js.str(a0.opt("displayTitle")).ifEmpty { listOf(Js.str(a0.opt("language")), Js.str(a0.opt("codec")).uppercase()).filter { it.isNotEmpty() }.joinToString(" ") }
-                    out.add("Audio" to (t + if (audio.size > 1) "  +" + (audio.size - 1) + " more" else ""))
+                    out.add("Audio" to (t + if (audio.size > 1) "  +" + (audio.size - 1) else ""))
                 }
                 val subs = streams.filter { Js.number(it.opt("streamType")) == 3.0 }
                 val langs = subs.map { Js.str(it.opt("language")) }.filter { it.isNotEmpty() && it != "null" }.distinct()
-                out.add("Subtitles" to if (subs.isEmpty()) "None" else (langs.take(3).joinToString(", ").ifEmpty { subs.size.toString() + " tracks" } + if (langs.size > 3) "  +" + (langs.size - 3) + " more" else ""))
+                out.add("Subtitles" to if (subs.isEmpty()) "None" else (langs.take(3).joinToString(", ").ifEmpty { subs.size.toString() + " tracks" } + if (langs.size > 3) "  +" + (langs.size - 3) else ""))
                 val part = Js.list(best.opt("Part")).firstOrNull()
                 val bytes = Js.number(part?.opt("size")) ?: 0.0
                 val br = Js.number(best.opt("bitrate")) ?: 0.0
