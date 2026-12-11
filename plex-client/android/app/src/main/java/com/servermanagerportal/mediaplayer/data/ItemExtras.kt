@@ -51,6 +51,19 @@ object ItemExtras {
             if (device != null) ItemImages.person(Js.str(actor.opt("thumb")))?.let { c.put("img", it) }
             cast.put(c)
         }
+        // Cast & Crew, as Plex shows it: the actors, then the director(s), writer(s) and producer(s) with their job under the name
+        val seen = HashSet<String>()
+        for (i in 0 until cast.length()) seen.add(cast.getJSONObject(i).optString("title").lowercase())
+        var crew = 0
+        for ((field, job) in listOf("directorPeople" to "Director", "writerPeople" to "Writer", "producerPeople" to "Producer")) {
+            for (p in Js.list(item.opt(field))) {
+                val name = Js.str(p.opt("name"))
+                if (name.isEmpty() || crew >= 12 || !seen.add(name.lowercase())) continue
+                val c = JSONObject().put("key", Js.str(if (Js.truthy(p.opt("id"))) p.opt("id") else name)).put("title", name).put("sub", job)
+                if (device != null) ItemImages.person(Js.str(p.opt("thumb")))?.let { c.put("img", it) }
+                cast.put(c); crew++
+            }
+        }
         if (cast.length() > 0) rails.put(JSONObject().put("title", castTitle).put("kind", "cast").put("cards", cast))
         hubs.filter { it.optString("identifier") != "seasons" }.forEach { addHub(it) }
         out.put("rails", rails)

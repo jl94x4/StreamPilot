@@ -288,6 +288,7 @@ class PlexItemMapper(private val server: PlexServer?) {
         o.put("writers", tags(s("Writer")))
         o.put("directorPeople", people(s("Director")).also { arr -> for (i in 0 until arr.length()) arr.getJSONObject(i).put("role", "") })
         o.put("writerPeople", people(s("Writer")).also { arr -> for (i in 0 until arr.length()) arr.getJSONObject(i).put("role", "") })
+        o.put("producerPeople", people(s("Producer")).also { arr -> for (i in 0 until arr.length()) arr.getJSONObject(i).put("role", "") })
         o.put("cast", people(s("Role"), 24))
         o.put("mediaInfo", mediaInfo(medias))
         o.put("versions", versions(medias))

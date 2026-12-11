@@ -143,7 +143,7 @@ object NativeItemExtras {
         }
         for (i in 0 until relatedRows.length()) related.put(relatedRows.get(i))
         val directedBy = strings.t("mediaPlayerPage.directedByNames", mapOf("names" to "{names}"))
-        val extras = ItemExtras.derive(item, related, strings.t("media.topCast"), directedBy, device = dev)
+        val extras = ItemExtras.derive(item, related, strings.t("mediaPlayerPage.castAndCrew"), "", device = dev)
         val env = ItemChips.Env({ k, v -> strings.t(k, v) }, code, settings.optString("dateFormat", "long"))
         val onDeck = more?.optJSONObject("onDeck")
         val hdr = (if ((onDeck?.optJSONArray("mediaInfo")?.length() ?: 0) > 0) onDeck else item)?.optJSONArray("mediaInfo")
