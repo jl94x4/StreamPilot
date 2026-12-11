@@ -222,6 +222,7 @@ object NativeBoot {
                 dismissSplash(activity)
                 NativeNavigator.hideFailPanel()
                 homeReady = true
+                if (isTv(context)) ServerCopies.warmAvatars(context)
                 // A server that was slow to answer (its libraries are missing from the side menu): ask again a few times, it is kept once it has answered
                 if (isTv(context) && needsMore(context, home)) scheduleHomeRetry(activity)
                 pendingLink?.let { pendingLink = null; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ it() }, 900) }

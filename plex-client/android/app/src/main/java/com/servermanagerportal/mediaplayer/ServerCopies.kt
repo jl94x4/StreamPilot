@@ -48,14 +48,20 @@ object ServerCopies {
     fun avatarNow(context: Context, serverId: String): String {
         avatars[serverId]?.let { return it }
         val server = servers(context).firstOrNull { it.id == serverId } ?: return avatar(context, serverId)
-        return avatarFor(server, avatarUrls(context)[serverId])
+        return avatarFor(server, avatarUrls(context)[serverId]).also { b -> if (avatars[serverId] == b) CapacitorPrefs(context).put("smp-server-avatar-img-" + serverId, b) }
     }
 
     /** rating key -> the title's clear logo address, filled by [infoFor]. */
     val logos = ConcurrentHashMap<String, String>()
 
+    /** Fetches every enabled server's picture in the background so the title page never shows the letter first. Saved, so the next launch has them at once. */
+    fun warmAvatars(context: Context) {
+        Thread { try { servers(context).forEach { avatarNow(context, it.id) } } catch (_: Exception) { } }.start()
+    }
+
     fun avatar(context: Context, serverId: String): String {
         avatars[serverId]?.let { return it }
+        CapacitorPrefs(context).get("smp-server-avatar-img-" + serverId)?.takeIf { it.length > 100 }?.let { avatars[serverId] = it; return it }
         val name = servers(context).firstOrNull { it.id == serverId }?.name.orEmpty()
         return letterCircle(name)
     }
@@ -128,13 +134,14 @@ object ServerCopies {
                 val vcodec = Js.str(best.opt("videoCodec")).uppercase()
                 out.add("Video" to listOf(resLabel, vcodec, depth, hdr).filter { it.isNotEmpty() }.joinToString(" · "))
                 val audio = streams.filter { Js.number(it.opt("streamType")) == 2.0 }
-                val a0 = audio.firstOrNull { Js.str(it.opt("selected")) == "true" || Js.str(it.opt("default")) == "1" || Js.str(it.opt("default")) == "true" } ?: audio.firstOrNull()
+                fun english(st: JSONObject) = Js.str(st.opt("languageCode")).lowercase().let { it == "eng" || it == "en" } || Js.str(st.opt("language")).equals("English", true) || Js.str(st.opt("languageTag")).lowercase().startsWith("en")
+                val a0 = audio.firstOrNull { english(it) && (Js.str(it.opt("selected")) == "true" || Js.str(it.opt("default")) == "1") } ?: audio.firstOrNull { english(it) } ?: audio.firstOrNull { Js.str(it.opt("selected")) == "true" || Js.str(it.opt("default")) == "1" || Js.str(it.opt("default")) == "true" } ?: audio.firstOrNull()
                 if (a0 != null) {
                     val t = Js.str(a0.opt("displayTitle")).ifEmpty { listOf(Js.str(a0.opt("language")), Js.str(a0.opt("codec")).uppercase()).filter { it.isNotEmpty() }.joinToString(" ") }
                     out.add("Audio" to (t + if (audio.size > 1) "  +" + (audio.size - 1) else ""))
                 }
                 val subs = streams.filter { Js.number(it.opt("streamType")) == 3.0 }
-                val langs = subs.map { Js.str(it.opt("language")) }.filter { it.isNotEmpty() && it != "null" }.distinct()
+                val langs = subs.map { Js.str(it.opt("language")) }.filter { it.isNotEmpty() && it != "null" }.distinct().sortedBy { if (it.equals("English", true)) 0 else 1 }
                 out.add("Subtitles" to if (subs.isEmpty()) "None" else (langs.take(3).joinToString(", ").ifEmpty { subs.size.toString() + " tracks" } + if (langs.size > 3) "  +" + (langs.size - 3) else ""))
                 val part = Js.list(best.opt("Part")).firstOrNull()
                 val bytes = Js.number(part?.opt("size")) ?: 0.0
