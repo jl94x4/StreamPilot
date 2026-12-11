@@ -442,6 +442,11 @@ object NativeNavigator {
             is WriteOp.Rating -> routes.handle("/api/media-player/item/" + enc(top.key) + "/rate", "POST", server, JSONObject().put("rating", op.value), setOf("all"))
         }
         android.util.Log.i("NativeNav", "write $op for ${top.key}: ${done != null}")
+        if (done != null && op is WriteOp.Watchlist) {
+            NativeItemExtras.setWatchlisted(top.key, op.next)
+            if (!op.next) NativeBrowse.watchlistRemoved(context, top.key)
+            NativeBoot.watchlistChanged(context, top.key, op.next)
+        }
         return done != null
     }
 

@@ -25,6 +25,7 @@ object NativeBrowse {
         private set
     private const val WINDOW = 63
     @Volatile var lastCard = ""
+    private var listKind = ""                 // "watchlist" while the Watchlist grid is the screen (kept for Back from a title)
     private var lastData = ""
     private var lastHeader = ""
 
@@ -39,7 +40,7 @@ object NativeBrowse {
     }
 
     /** Search's result grid, kept so Back from a title shows it again (no header). */
-    fun holdGrid(data: String) { lastData = data; lastHeader = JSONObject().put("vw", 960).put("hidden", true).toString(); open = true }
+    fun holdGrid(data: String) { listKind = ""; lastData = data; lastHeader = JSONObject().put("vw", 960).put("hidden", true).toString(); open = true }
     fun focusFirst() { NativeHomePlugin.instance?.focusBrowseKey("") }
 
     fun cover() { NativeSearch.cover(); NativeHomePlugin.instance?.showLibHeaderJson(JSONObject().put("vw", 960).put("hidden", true).toString()) }
@@ -108,7 +109,7 @@ object NativeBrowse {
     }
 
     fun open(activity: Activity, key: String, title: String, type: String) {
-        host = activity; curKey = key; curTitle = title; curType = type; tabMode = "browse"; subName = ""
+        host = activity; curKey = key; curTitle = title; curType = type; tabMode = "browse"; subName = ""; listKind = ""
         Thread {
             try {
                 val context = activity.applicationContext
@@ -142,6 +143,28 @@ object NativeBrowse {
         }.start()
     }
 
+    /** A title left the Watchlist while its grid is kept behind a title page: Back shows the grid without it (an emptied one shows its empty panel). */
+    fun watchlistRemoved(context: Context, key: String) {
+        if (!open || listKind != "watchlist" || lastData.isEmpty()) return
+        try {
+            val data = JSONObject(lastData)
+            val items = data.optJSONArray("items") ?: return
+            val kept = JSONArray()
+            for (i in 0 until items.length()) { val c = items.optJSONObject(i) ?: continue; if (c.optString("key") != key) kept.put(c) }
+            if (kept.length() == items.length()) return
+            data.put("items", kept)
+            if (kept.length() == 0) {
+                val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val out = com.servermanagerportal.mediaplayer.data.WatchlistScreen({ JSONObject() }, { JSONObject() })
+                    .empty(false, strings.t("mediaPlayerPage.navWatchlist"), strings.t("mediaPlayerPage.watchlistEmpty"))
+                data.put("layout", out.getJSONObject("layout"))
+                out.optJSONObject("title")?.let { data.put("title", it) }
+                out.optJSONObject("status")?.let { data.put("status", it) }
+            }
+            lastData = data.toString()
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist grid update failed: ${e.message}") }
+    }
+
     /** Watchlist (kind "watchlist") or Playlists ("playlists"): the grid, heading and empty / failed panel from [com.servermanagerportal.mediaplayer.data.WatchlistScreen]. */
     fun openList(activity: Activity, kind: String) {
         Thread {
@@ -166,7 +189,7 @@ object NativeBrowse {
                 }
                 val title = strings.t(if (kind == "playlists") "mediaPlayerPage.playlists" else if (kind == "history") "mediaPlayerPage.navHistory" else "mediaPlayerPage.navWatchlist")
                 val plugin = NativeHomePlugin.instance ?: return@Thread
-                open = true; lastCard = ""
+                open = true; lastCard = ""; listKind = kind
                 lastHeader = JSONObject().put("vw", 960).put("hidden", true).toString()
                 plugin.showLibHeaderJson(lastHeader)
                 val out = try {

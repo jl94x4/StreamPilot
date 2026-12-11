@@ -58,6 +58,9 @@ object NativeItemExtras {
     /** Rating keys on the Watchlist as of the last full build or [warmWatchlist]; the quick first draw reads this and never waits for plex.tv. */
     @Volatile private var watchlistKeys: Set<String>? = null
 
+    /** A Watchlist write just landed: the quick first draw of a title page must not read the old keys. */
+    fun setWatchlisted(key: String, on: Boolean) { watchlistKeys = watchlistKeys?.let { if (on) it + key else it - key } }
+
     /** Loads the Watchlist keys in the background (Home is up) so the first title opened already knows. */
     fun warmWatchlist(context: Context) {
         if (watchlistKeys != null) return

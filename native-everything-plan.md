@@ -1434,3 +1434,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Settings screen background is a dark grey (#1B1D22) instead of the app near-black; rail and clock stay on top.
 
 - Trailer art: TMDB falls back from textless full-HD to any full-HD to the widest backdrop; Plex pictures take the widest size listed.
+- Watchlist changes show at once (11 Dec): a Watchlist add/remove on a title page updates the kept Watchlist grid behind it (card dropped, empty panel if last), the Home Watchlist row (removal local, add refetches; an emptied list now clears the row) and the title-page watchlist keys. Not seen on a device (emulator offline).

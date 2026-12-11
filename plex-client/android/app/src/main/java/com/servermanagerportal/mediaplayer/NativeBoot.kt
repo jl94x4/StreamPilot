@@ -137,6 +137,7 @@ object NativeBoot {
                     val again = try { loadHome(context, true) } catch (e: Exception) { null }
                     if (again != null && hasPinnedRows(again)) home = again
                 }
+                lastHome = home
                 val json = homeRows(context, home)
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
                 android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
@@ -330,7 +331,7 @@ object NativeBoot {
             try {
                 val wl = NativeItemExtras.routes(context).handle("/api/media-player/watchlist", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("items")
                 val list = (0 until (wl?.length() ?: 0)).mapNotNull { wl!!.optJSONObject(it) }.filter { Js.str(it.opt("ratingKey")).isNotEmpty() }
-                if (list.isEmpty()) return@Thread
+                if (list.isEmpty() && watchlistItems == null) return@Thread
                 watchlistItems = list
                 android.util.Log.i("NativeBoot", "watchlist row " + list.size)
                 drawRows(context, homeRows(context, home))
@@ -374,6 +375,16 @@ object NativeBoot {
     /** The plain hub rows as the native Home draws them (`buildNativeHomePayload` of nativeHomePayload.ts, with the card choices of `BrowseCards`). */
     /** The Watchlist's titles, fetched after Home is up (the account's Watchlist is a request to Plex's cloud). */
     @Volatile private var watchlistItems: List<JSONObject>? = null
+    @Volatile private var lastHome: JSONObject? = null
+
+    /** A title was added to or removed from the Watchlist: the Home row follows at once (a removal needs no request; an add fetches the new list). */
+    fun watchlistChanged(context: Context, key: String, on: Boolean) {
+        val home = lastHome ?: return
+        if (on) { watchlistRow(context, home); return }
+        val cur = watchlistItems ?: return
+        watchlistItems = cur.filter { Js.str(it.opt("ratingKey")) != key }
+        try { drawRows(context, homeRows(context, home)) } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist redraw failed: ${e.message}") }
+    }
     @Volatile private var trailerItems: List<JSONObject>? = null
 
     /** Settings > Home > Trailers: Plex's trailer hubs as a 16:9 row under Continue Watching, fetched after Home is up. */
