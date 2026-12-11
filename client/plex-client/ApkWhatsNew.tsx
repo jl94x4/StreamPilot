@@ -77,6 +77,17 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.898': [
+        {
+            title: 'TV',
+            items: [
+                'Home loads much faster: your last Home is shown the moment the app opens while the fresh rows load, and if the pinned rows are slow to arrive the app asks again instead of leaving only Recently added',
+                'The Trailers row on Home works again, with 16:9 art (TMDB\'s best picture when you have a key), the release date and where to watch (streaming service or In cinemas), and Enter plays the trailer',
+                'Settings rows show their description at all times, "Trailer on Up" has its proper name, and "Episode file info" is now "Resolution and codec on episodes"',
+                'Show pages are lifted so the whole season poster fits on screen, the season name is bigger and centred, and the Show tab opens faster',
+            ],
+        },
+    ],
     '1.0.897': [
         {
             title: 'TV',
