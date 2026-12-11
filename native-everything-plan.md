@@ -1426,3 +1426,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Clock pill is more see-through (alpha 62% -> 28%); the clock text is unchanged.
 
 - New app font option: Figtree (SIL OFL, static 400-800 instances in assets/native-fonts); not the default.
+
+- Episode page: the technical pills (1080P, codec, audio, subtitles) sit at the right edge above the last card of the episode row, as on Plex.

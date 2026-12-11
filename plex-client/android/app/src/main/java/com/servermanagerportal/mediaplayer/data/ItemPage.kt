@@ -121,7 +121,7 @@ class ItemPage {
         val techSpec = extras.optJSONObject("techSpec")?.takeIf { (it.optJSONArray("pills")?.length() ?: 0) > 0 }
         fun techNode(top: Double) = JSONObject().put("type", "mtech").put("top", top).put("pills", techSpec!!.optJSONArray("pills")).put("audio", techSpec.optString("audio")).put("subs", techSpec.optString("subs")).put("tracks", techSpec.optBoolean("tracks"))
         val tech0 = extras.optJSONArray("tech")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
-        if (techSpec != null && episodes.isNotEmpty()) blocks.put(techNode(21.0).put("anchorEnd", true))
+        if (techSpec != null && episodes.isNotEmpty()) blocks.put(techNode(21.0).put("anchorEnd", true).put("align", "end"))
         else if (tech0.isNotEmpty() && episodes.isNotEmpty()) blocks.put(text(tech0.joinToString("   "), 7.5, 800, soft, 10.0, top = 8.0, maxLines = 1, spacing = 0.04))
         if (episodes.isNotEmpty()) {
             val kids = JSONArray()

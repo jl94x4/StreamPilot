@@ -255,6 +255,7 @@ final class NativePageView extends FrameLayout {
         JSONObject out = new JSONObject().put("type", "mirror").put("h", h).put("w", Math.max(0f, x - gap)).put("children", kids);
         if (o.has("top")) out.put("top", o.optDouble("top"));
         if (o.has("anchorEnd")) out.put("anchorEnd", o.optBoolean("anchorEnd"));
+        if (o.has("align")) out.put("align", o.optString("align")).put("maxW", Math.max(0f, x - gap));
         return out;
     }
 
@@ -771,6 +772,8 @@ final class NativePageView extends FrameLayout {
             case "spacer":
             case "mirror":
                 n.height = n.h;
+                // a mirror asked to sit at the right edge (the episode page's technical pills, as on Plex) ends where the card row ends
+                if ("mirror".equals(n.type) && n.align == 2 && n.maxW > 0f) n.x = x + w - n.maxW;
                 break;
             case "image":
             case "icon": {
