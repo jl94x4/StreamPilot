@@ -319,10 +319,10 @@ final class NativeSearchView extends FrameLayout {
             return true;
         }
         // Nothing further that way inside the keyboard: Left / Right go to the sidebar / the results.
-        if ((left || right) && event.getRepeatCount() == 0) {
+        if ((left || right || down) && event.getRepeatCount() == 0) {
             handedOff = true;
             handoffAt = android.os.SystemClock.uptimeMillis();
-            listener.onHandoff(left ? "left" : "right", PREFIX + keys.get(focusIdx).key);
+            listener.onHandoff(left ? "left" : right ? "right" : "down", PREFIX + keys.get(focusIdx).key);
             allowFocus(false);
             handler.removeCallbacks(notifyFocus);
         }

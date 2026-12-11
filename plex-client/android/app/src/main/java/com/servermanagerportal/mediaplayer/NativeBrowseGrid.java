@@ -209,6 +209,10 @@ final class NativeBrowseGrid extends FrameLayout {
         String tick = "bottom-left";
         /** A person (search): the picture is a circle, as on the cast rows. */
         boolean circle;
+        /** Picture height over width for this card (0 = the grid's poster shape): 1 square, 0.5625 for a 16:9 still. */
+        float ar;
+        /** Header only: how many cards this section shows per row (0 = the grid's columns). */
+        int cols;
         /** "poster" (default), "tile" (Studios: tinted backdrop + logo) or "header" (a section title). */
         String type = "poster";
         int tint = Color.rgb(44, 79, 134);
@@ -290,7 +294,7 @@ final class NativeBrowseGrid extends FrameLayout {
         lm.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
             @Override
             public int getSpanSize(int position) {
-                return isHeader(position) ? Math.max(1, layout.cols) : 1;
+                return isHeader(position) ? spanTotal() : layout.tile ? spanTotal() / colsAt(position) : 1;
             }
         });
         rv.setLayoutManager(lm);
@@ -719,6 +723,23 @@ final class NativeBrowseGrid extends FrameLayout {
         }
     }
 
+    /** Spans across the grid: Studios / search sections can show a different number of cards per row, so every cell is a share of cols x 4. */
+    private int spanTotal() { return Math.max(1, layout.cols) * (layout.tile ? 4 : 1); }
+
+    /** Cards per row in the section holding position i. */
+    private int colsAt(int i) {
+        if (!layout.tile || i < 0 || i >= items.size() || secStart.length != items.size()) return Math.max(1, layout.cols);
+        int c = items.get(secStart[i]).cols;
+        int t = spanTotal();
+        return c > 0 && t % c == 0 ? c : Math.max(1, layout.cols);
+    }
+
+    /** Card width (layout px) in a section of c cards per row: the same total as the grid's own columns. */
+    private float cardWAt(int i) {
+        int c = colsAt(i);
+        return c == layout.cols ? layout.cardW : layout.cols * (layout.cardW + layout.colGap) / c - layout.colGap;
+    }
+
     private int sectionCount(int header) {
         int n = 0;
         for (int i = header + 1; i < items.size() && !isHeader(i); i++) n++;
@@ -787,6 +808,8 @@ final class NativeBrowseGrid extends FrameLayout {
             it.spoiler = o.optBoolean("spoiler", false);
             it.tick = o.optString("tick", "bottom-left");
             it.circle = o.optBoolean("circle", false);
+            it.ar = (float) o.optDouble("ar", 0);
+            it.cols = o.optInt("cols", 0);
             it.type = o.optString("type", "poster");
             String tint = o.optString("tint", "");
             if (!tint.isEmpty()) {
@@ -805,7 +828,7 @@ final class NativeBrowseGrid extends FrameLayout {
     private static boolean sameItem(Item a, Item b) {
         return a.key.equals(b.key) && a.img.equals(b.img) && a.title.equals(b.title) && a.sub.equals(b.sub)
             && a.note.equals(b.note) && a.progress == b.progress && a.watched == b.watched && a.spoiler == b.spoiler && a.tick.equals(b.tick)
-            && a.type.equals(b.type) && a.tint == b.tint && a.logo.equals(b.logo) && a.wantLogo == b.wantLogo && a.top == b.top;
+            && a.type.equals(b.type) && a.tint == b.tint && a.logo.equals(b.logo) && a.wantLogo == b.wantLogo && a.top == b.top && a.ar == b.ar && a.circle == b.circle && a.cols == b.cols;
     }
 
     /** {@code vw}: the page's layout width (to scale its px to the screen). */
@@ -850,7 +873,7 @@ final class NativeBrowseGrid extends FrameLayout {
             boolean layoutChanged = layoutDiffers(layout, next);
             layout = next;
             if (layoutChanged) {
-                lm.setSpanCount(layout.cols);
+                lm.setSpanCount(spanTotal());
                 // Equal-width cells: size them to card + gap like the page's grid, not spread over the screen.
                 int fill = parent != null ? parent.getWidth() : 0;
                 int padR = fill > 0
@@ -1059,7 +1082,7 @@ final class NativeBrowseGrid extends FrameLayout {
         if (layout.tile && pos >= 0 && pos < items.size()) {
             // Studios: the first row of a section scrolls its title into view with it; the very first one goes back to the start.
             int start = secStart[pos];
-            if (pos - start - 1 < layout.cols) {
+            if (pos - start - 1 < colsAt(pos)) {
                 View head = lm.findViewByPosition(start);
                 if (head != null) {
                     if (start == 0) dy = Math.round(head.getTop() - lastPadT);
@@ -1189,8 +1212,8 @@ final class NativeBrowseGrid extends FrameLayout {
 
     /** Studios: Left / Right / Up / Down across tiles and section headers (headers are skipped). */
     private boolean navTiles(int at, boolean left, boolean right, boolean up, boolean repeat) {
-        int cols = layout.cols;
         int start = secStart[at];
+        int cols = colsAt(at);
         int pos = at - start - 1;
         int count = sectionCount(start);
         int col = pos % cols;
@@ -1228,8 +1251,9 @@ final class NativeBrowseGrid extends FrameLayout {
                 return true;
             }
             int pc = sectionCount(prev);
-            int lastRow = ((pc - 1) / cols) * cols;
-            focusIndex(prev + 1 + Math.min(pc - 1, lastRow + col), repeat);
+            int pcols = colsAt(prev + 1);
+            int lastRow = ((pc - 1) / pcols) * pcols;
+            focusIndex(prev + 1 + Math.min(pc - 1, lastRow + Math.min(col, pcols - 1)), repeat);
             return true;
         }
         if (pos + cols < count) {
@@ -1244,7 +1268,7 @@ final class NativeBrowseGrid extends FrameLayout {
         int next = start + 1 + count;
         if (next >= items.size()) return true;
         int nc = sectionCount(next);
-        focusIndex(next + 1 + Math.min(nc - 1, col), repeat);
+        focusIndex(next + 1 + Math.min(Math.min(nc - 1, col), colsAt(next + 1) - 1), repeat);
         return true;
     }
 
@@ -1476,15 +1500,16 @@ final class NativeBrowseGrid extends FrameLayout {
         void bind(int position, Item item) {
             data = item;
             Layout l = layout;
-            RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(px(l.cardW), ViewGroup.LayoutParams.WRAP_CONTENT);
+            int cw = px(cardWAt(position));
+            RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(cw, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.rightMargin = px(l.colGap);
             lp.bottomMargin = px(l.rowGap);
             setLayoutParams(lp);
             LinearLayout.LayoutParams plp = (LinearLayout.LayoutParams) poster.getLayoutParams();
-            int ph = item.circle ? px(l.cardW) : px(l.posterH);
+            int ph = item.circle ? cw : item.ar > 0f ? Math.round(cw * item.ar) : px(l.posterH);
             plp.height = ph;
             poster.setLayoutParams(plp);
-            poster.bind(item, px(l.cardW), ph);
+            poster.bind(item, cw, ph);
             if ("tile".equals(item.type)) {
                 title.setVisibility(GONE);
                 sub.setVisibility(GONE);
@@ -1492,6 +1517,8 @@ final class NativeBrowseGrid extends FrameLayout {
                 return;
             }
             title.setVisibility(VISIBLE);
+            int cap = item.circle ? Gravity.CENTER_HORIZONTAL : Gravity.START;
+            title.setGravity(cap); sub.setGravity(cap); note.setGravity(cap);
             title.setText(item.title);
             style(title, l.titleSize, l.titleLine, l.capTop, l.capLeft);
             boolean hasSub = !item.sub.isEmpty();

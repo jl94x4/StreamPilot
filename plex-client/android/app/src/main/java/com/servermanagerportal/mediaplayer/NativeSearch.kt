@@ -39,6 +39,7 @@ object NativeSearch {
         strings = Strings.forLocale(c, CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         NativeHomePlugin.instance?.showBrowseJsonKeepFocus(JSONObject().put("items", JSONArray()).put("layout", layout().toJson()).toString(), 960.0, "6 10 16")
         push()
+        showHistory()
         ui.postDelayed({ NativeHomePlugin.instance?.focusSearchNative("a") }, 300)
     }
 
@@ -49,13 +50,13 @@ object NativeSearch {
 
     fun close() {
         if (!open) return
-        open = false; ui.removeCallbacksAndMessages(null)
+        open = false; ui.removeCallbacksAndMessages(null); hideHistory()
         NativeHomePlugin.instance?.hideSearchNative()
         NativeHomePlugin.instance?.showBrowseJson(JSONObject().put("items", JSONArray()).put("layout", layout().toJson()).put("hidden", true).toString(), 960.0, "6 10 16")
     }
 
-    fun cover() { if (open) NativeHomePlugin.instance?.hideSearchNative() }
-    fun resume(keepCard: Boolean = false) { if (open) { push(); if (!keepCard) ui.postDelayed({ NativeHomePlugin.instance?.focusSearchNative("a") }, 200) } }
+    fun cover() { if (open) { NativeHomePlugin.instance?.hideSearchNative(); hideHistory() } }
+    fun resume(keepCard: Boolean = false) { if (open) { push(); showHistory(); if (!keepCard) ui.postDelayed({ NativeHomePlugin.instance?.focusSearchNative("a") }, 200) } }
 
     private fun t(key: String) = strings?.t("mediaPlayerPage.$key").orEmpty()
     private fun layout() = BrowseLayout.tvWatchlist(false).copy(cols = 5, padL = 315.0, padT = 21.15)
@@ -78,6 +79,82 @@ object NativeSearch {
             .put("eyeX", 0).put("eyeY", 0).put("eyeH", 11).put("eyeSize", 7.38).put("qX", 0).put("qY", 21.35).put("qW", PW).put("qH", 31.5).put("qSize", 18.9)
             .put("keySize", 10.8).put("actionSize", 8.28).put("radius", 6.75).put("keys", keys)
         NativeHomePlugin.instance?.showSearchJson(data.toString(), PX.toFloat(), 21.15f, PW.toFloat(), 330f, 960f)
+    }
+
+    // ----- recent searches (shown under the keyboard's results panel while nothing is typed) -----
+    private var historyView: android.view.View? = null
+    private var focusAfter = false
+
+    private fun memory(a: Activity) = com.servermanagerportal.mediaplayer.data.PlayerMemory(CapacitorPrefs(a.applicationContext), NativeUserData.dataPrefix())
+
+    private fun hideHistory() {
+        val v = historyView ?: return
+        historyView = null
+        (v.parent as? android.view.ViewGroup)?.removeView(v)
+    }
+
+    /** True when the list is on screen with something to focus. */
+    fun historyFocus(): Boolean {
+        val v = historyView as? android.view.ViewGroup ?: return false
+        val first = (v.getChildAt(0) as? android.view.ViewGroup)?.let { col -> (0 until col.childCount).map { col.getChildAt(it) }.firstOrNull { it.isFocusable } } ?: return false
+        return first.requestFocus()
+    }
+
+    private fun showHistory() {
+        val a = activity ?: return
+        hideHistory()
+        val recent = try { memory(a).readRecentSearches() } catch (e: Exception) { emptyList() }
+        val k = a.resources.displayMetrics.widthPixels / 960f
+        val ctx: android.content.Context = a
+        val col = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        fun label(text: String, size: Float, color: Int, weight: Int) = android.widget.TextView(ctx).apply {
+            this.text = text; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * k); setTextColor(color)
+            typeface = NativeFonts.face(ctx, weight); includeFontPadding = false
+        }
+        fun row(text: String, icon: Boolean, onPick: () -> Unit) = android.widget.TextView(ctx).apply {
+            this.text = text; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 9.2f * k); setTextColor(0xE6FFFFFF.toInt())
+            typeface = NativeFonts.face(ctx, 600); includeFontPadding = false
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding((8 * k).toInt(), (6 * k).toInt(), (8 * k).toInt(), (6 * k).toInt())
+            if (icon) { compoundDrawablePadding = (6 * k).toInt(); setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_recent_history, 0, 0, 0); compoundDrawables[0]?.setTint(0xB3FFFFFF.toInt()) }
+            isFocusable = true; isClickable = true
+            val bg = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 6 * k; setColor(0x00000000) }
+            background = bg
+            setOnFocusChangeListener { _, f -> bg.setColor(if (f) 0x33FFFFFF else 0x00000000) }
+            setOnClickListener { onPick() }
+            setOnKeyListener { _, code, ev ->
+                if (ev.action != android.view.KeyEvent.ACTION_DOWN) false
+                else if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) { NativeHomePlugin.instance?.focusSearchNative("a"); true }
+                else if (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) { NativeBrowse.focusFirst(); true }
+                else if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && col.indexOfChild(this) <= 1) { NativeHomePlugin.instance?.focusSearchNative("space"); true }
+                else false
+            }
+        }
+        if (recent.isEmpty()) {
+            return
+        } else {
+            col.addView(label((t("searchRecent").ifEmpty { "Recent searches" }).uppercase(), 7.4f, 0xFFF7C600.toInt(), 800).apply { letterSpacing = 0.12f; setPadding((8 * k).toInt(), 0, 0, (6 * k).toInt()) })
+            recent.take(7).forEach { q -> col.addView(row(q, true) { pick(q) }, android.widget.LinearLayout.LayoutParams(-1, -2)) }
+            col.addView(row(t("searchClearHistory").ifEmpty { "Clear search history" }, false) {
+                try { memory(a).clearRecentSearches() } catch (e: Exception) {}
+                showHistory(); NativeHomePlugin.instance?.focusSearchNative("a")
+            }, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * k).toInt() })
+        }
+        val frame = android.widget.FrameLayout(ctx)
+        frame.addView(col, android.widget.FrameLayout.LayoutParams((PW * k).toInt(), -2))
+        val parent = a.findViewById<android.view.ViewGroup>(android.R.id.content)
+        parent.addView(frame, android.widget.FrameLayout.LayoutParams(-1, -1).apply { leftMargin = (PX * k).toInt(); topMargin = (318 * k).toInt() })
+        historyView = frame
+    }
+
+    private fun pick(q: String) {
+        query = q.take(60); focusAfter = true
+        push(); run(++seq)
+    }
+
+    private fun remember(q: String, mine: Int) {
+        val a = activity ?: return
+        ui.postDelayed({ if (open && mine == seq) { try { memory(a).rememberRecentSearch(q) } catch (e: Exception) {}; if (historyView?.findFocus() == null) showHistory() } }, 900)
     }
 
     private fun press(key: String) {
@@ -105,8 +182,19 @@ object NativeSearch {
                 }
                 if (mine != seq || !open) return@Thread
                 val settings = NativeSettings(CapacitorPrefs(a.applicationContext)).player()
-                val cards = BrowseCards.cards(results, square = false, captions = BrowseCards.watchlistCaptions(false, System.currentTimeMillis()),
-                    tickPosition = Js.str(settings.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
+                // each kind keeps its own shape: posters 2:3, music square, episodes 16:9
+                val cards = JSONArray()
+                fun shape(o: JSONObject) = when (o.optString("type")) { "artist", "album", "track" -> "sq"; "episode" -> "ls"; "person" -> "sq"; else -> "po" }
+                var from = 0
+                while (from < results.size) {
+                    var to = from + 1
+                    while (to < results.size && shape(results[to]) == shape(results[from])) to++
+                    val sh = shape(results[from])
+                    val part = BrowseCards.cards(results.subList(from, to), square = sh == "sq", captions = BrowseCards.watchlistCaptions(false, System.currentTimeMillis()),
+                        tickPosition = Js.str(settings.opt("watchedTickPosition")).ifEmpty { "bottom-left" }, landscape = sh == "ls")
+                    for (i in 0 until part.length()) cards.put(part.getJSONObject(i).put("ar", when (sh) { "sq" -> 1.0; "ls" -> 0.5625; else -> 0.0 }))
+                    from = to
+                }
                 for (i in 0 until cards.length()) if (results.getOrNull(i)?.optString("type") == "person") {
                     val c = cards.getJSONObject(i)
                     val id = c.optString("key")
@@ -119,14 +207,15 @@ object NativeSearch {
                 for (i in 0 until cards.length()) {
                     val ty = results.getOrNull(i)?.optString("type").orEmpty()
                     val grp = when (ty) { "movie" -> "Movies"; "show" -> "TV"; "person" -> "Actors"; "artist", "album", "track" -> "Music"; "episode" -> "Episodes"; else -> "More" }
-                    if (grp != last) { withHeads.put(JSONObject().put("key", "head~$grp").put("type", "header").put("title", grp).put("top", if (last.isEmpty()) 0 else 8)); last = grp }
+                    if (grp != last) { withHeads.put(JSONObject().put("key", "head~$grp").put("type", "header").put("cols", if (grp == "Episodes") 4 else 5).put("title", grp).put("top", if (last.isEmpty()) 0 else 8)); last = grp }
                     withHeads.put(cards.getJSONObject(i))
                 }
-                val data = JSONObject().put("items", withHeads).put("layout", layout().toJson().put("headH", 32.0).put("headRowH", 32.0).put("headSize", 18.0))
+                val data = JSONObject().put("items", withHeads).put("layout", layout().toJson().put("tile", true).put("headH", 32.0).put("headRowH", 32.0).put("headSize", 18.0))
                 if (cards.length() == 0 && q.length >= 2) data.put("status", JSONObject().put("title", t("searchNoResults").replace("{query}", q).ifEmpty { "No results" }).put("x", 315.0).put("w", 631.5).put("panelY", 21.15).put("panelH", 108).put("maxW", 300).put("titleSize", 11.5).put("titleLine", 15.75))
                 NativeBrowse.holdGrid(data.toString())
                 NativeHomePlugin.instance?.showBrowseJsonKeepFocus(data.toString(), 960.0, "6 10 16")
                 android.util.Log.i("NativeBoot", "search '$q' results=${cards.length()}")
+                if (cards.length() > 0) { remember(q, mine); if (focusAfter) { focusAfter = false; ui.postDelayed({ NativeBrowse.focusFirst() }, 250) } }
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "search failed: ${e.message}") }
         }.start()
     }
@@ -154,12 +243,12 @@ object NativeSearch {
             "railFocus", "railActivity", "railHoldEnd", "railVertical" -> return key.startsWith("search~") || event == "railActivity"
             "railHandoff" -> {
                 if (!key.startsWith("search~")) return false
-                if (rowId == "left") NativeChrome.openMenu() else NativeBrowse.focusFirst()
+                when (rowId) { "left" -> NativeChrome.openMenu(); "down" -> if (!historyFocus()) NativeHomePlugin.instance?.focusSearchNative(key.removePrefix("search~")); else -> NativeBrowse.focusFirst() }
                 return true
             }
             // The end of a result row / the top row: the remote must stay on a card or go back to the keyboard, never fall off the screen
             "browseHandoff" -> {
-                if (rowId == "up") NativeHomePlugin.instance?.focusSearchNative("a")
+                if (rowId == "up") { /* the top of the results stays put; Left goes back to the keyboard */ }
                 else NativeHomePlugin.instance?.focusBrowseKey(key)
                 return true
             }
