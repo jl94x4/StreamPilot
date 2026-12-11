@@ -39,7 +39,15 @@ object NativeScreensaver {
     @JvmStatic fun onKey(a: Activity, e: KeyEvent): Boolean {
         activity = a
         if (showing) {
-            if (e.action == KeyEvent.ACTION_DOWN) { stop(); swallowUp = e.keyCode }
+            if (e.action == KeyEvent.ACTION_DOWN) {
+                val shown = deck.getOrNull(index % maxOf(1, deck.size))
+                val key = shown?.let { Js.str(it.opt("ratingKey")) }.orEmpty()
+                val opens = shown != null && key.isNotEmpty() && !isClockLook() &&
+                    (e.keyCode == KeyEvent.KEYCODE_DPAD_UP || (key.startsWith("trailer:") && e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN))
+                stop(); swallowUp = e.keyCode
+                // Up opens the title on screen (Down plays a trailer), like the web screensaver.
+                if (opens && shown != null) ui.post { NativeNavigator.openFromScreen(a.applicationContext, key, Js.str(shown.opt("serverId")).ifEmpty { null }, key) }
+            }
             return true
         }
         if (e.action == KeyEvent.ACTION_UP && swallowUp == e.keyCode) { swallowUp = 0; return true }
@@ -52,6 +60,8 @@ object NativeScreensaver {
         if (activity == null) return
         ui.postDelayed(idle, Math.max(30_000L, delayMs()))
     }
+
+    private fun isClockLook() = settings().optString("screensaverStyle", "slideshow") == "clock"
 
     private fun homeVisible(): Boolean =
         !PlayerBridge.get().isPlayerForeground() && !NativeNavigator.active && !NativeBrowse.open && !NativeSettingsScreen.open
@@ -109,8 +119,13 @@ object NativeScreensaver {
         val title = Js.str(item.opt("grandparentTitle")).ifEmpty { Js.str(item.opt("showTitle")) }.ifEmpty { Js.str(item.opt("title")) }
         val look = s.optString("screensaverStyle", "slideshow")
         val info = s.optString("screensaverInfo", "title")
-        val pos = s.optString("screensaverClockPos", "bottomLeft")
+        val rawPos = s.optString("screensaverClockPos", "bottomLeft")
         val isClock = look == "clock"
+        // Same corner rules as the web screensaver: the clock look keeps to four corners; gallery / spotlight move a bottom-left clock to the top right.
+        val pos = if (isClock) (if (rawPos == "topLeft" || rawPos == "topRight" || rawPos == "bottomRight") rawPos else "bottomLeft")
+            else if ((look == "gallery" || look == "spotlight") && rawPos == "bottomLeft") "topRight" else rawPos
+        val key = Js.str(item.opt("ratingKey"))
+        val weather = try { NativeScreensaverWeather.payload(a.applicationContext, s, pos, isClock) { ui.post { if (showing) show(settings()) } } } catch (_: Exception) { null }
         val o = JSONObject()
             .put("look", look).put("dim", s.optString("screensaverDim", "medium")).put("size", s.optString("screensaverClockSize", "medium"))
             .put("transition", if (NativeMotion.reduce) "instant" else s.optString("screensaverTransition", "fade"))
@@ -120,7 +135,7 @@ object NativeScreensaver {
             .put("details", info == "details" || look == "spotlight").put("showTitle", !isClock && look != "posters" && info != "clock")
             .put("posters", JSONArray(if (look == "posters") deck.map { BrowseCards.cardImage(it, false) }.filter { it.isNotEmpty() } else emptyList<String>())).put("rows", 3)
             .put("clockPos", pos).put("showClock", isClock || pos != "off").put("watermark", "")
-            .put("nudge", JSONObject.NULL).put("fact", "").put("canOpen", false).put("trailer", false).put("weather", JSONObject.NULL)
+            .put("nudge", JSONObject.NULL).put("fact", "").put("canOpen", key.isNotEmpty()).put("trailer", key.startsWith("trailer:")).put("weather", weather ?: JSONObject.NULL)
         NativeHomePlugin.instance?.showScreensaverNative(a, o.toString())
         ui.removeCallbacks(next)
         ui.postDelayed(next, s.optInt("screensaverSlideSec", 14) * 1000L)

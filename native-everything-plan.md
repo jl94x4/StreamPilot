@@ -1420,3 +1420,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Billboard ratings: IMDb and TMDB drawn as logo tiles (yellow IMDb, green-blue TMDB) instead of plain text.
 
 - Title page rating row: IMDb and TMDB drawn as logo tiles too (also when flat ratings is on).
+
+- Native screensaver: weather widget ported (Open-Meteo + connection-based place, all six styles, cached 30 min), and Up on a slide opens its title page (Down plays a trailer slide) with the bobbing arrow shown.
