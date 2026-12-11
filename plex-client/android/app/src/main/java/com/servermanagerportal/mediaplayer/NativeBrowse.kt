@@ -34,7 +34,7 @@ object NativeBrowse {
         plugin.showBrowseJson(lastData, 960.0, "6 10 16")
         plugin.showLibHeaderJson(lastHeader)
         NativeChrome.cover(false)
-        NativeSearch.resume()
+        NativeSearch.resume(cardKey.isNotEmpty())
         if (cardKey.isNotEmpty()) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ plugin.focusBrowseKey(cardKey) }, 150)
     }
 

@@ -106,6 +106,14 @@ object NativeNavigator {
         val browse = event == "browseOpen" || personCard != null
         // Settings > Home > On Now: a press on an airing opens Live TV (an airing is not a library title)
         if (event == "open" && rowId.endsWith("home.onnow")) { NativeHomePlugin.instance?.activity?.let { NativeLiveTv.open(it) }; return@Interceptor true }
+        // A person in the search results: the person page, back to the results
+        if (event == "browseOpen" && key.startsWith("person~") && NativeSearch.open) {
+            val id = key.removePrefix("person~")
+            if (!active) { fromBrowse = true; fromCardKey = key }
+            NativeSearch.personImg[id]?.let { personFallback[id] = it }
+            Thread { try { if (openPerson(context, id, NativeSearch.personName[id].orEmpty(), false, false)) NativeHomePlugin.instance?.emitRaw("navPage", "", "1") } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${e.message}") } }.start()
+            return@Interceptor true
+        }
         if ((event != "open" && !browse) || key.isEmpty()) return@Interceptor false
         // A Library grid's Retry / studio tiles are not titles: only plain rating keys go to the navigator.
         if (event == "browseOpen" && !key.all { it.isDigit() }) return@Interceptor false

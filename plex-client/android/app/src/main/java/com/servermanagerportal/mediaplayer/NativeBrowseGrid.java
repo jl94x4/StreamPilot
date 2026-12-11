@@ -207,6 +207,8 @@ final class NativeBrowseGrid extends FrameLayout {
         /** An unwatched episode still of a show with spoiler hiding on: drawn blurred and dimmed. */
         boolean spoiler;
         String tick = "bottom-left";
+        /** A person (search): the picture is a circle, as on the cast rows. */
+        boolean circle;
         /** "poster" (default), "tile" (Studios: tinted backdrop + logo) or "header" (a section title). */
         String type = "poster";
         int tint = Color.rgb(44, 79, 134);
@@ -784,6 +786,7 @@ final class NativeBrowseGrid extends FrameLayout {
             it.watched = o.optBoolean("watched", false);
             it.spoiler = o.optBoolean("spoiler", false);
             it.tick = o.optString("tick", "bottom-left");
+            it.circle = o.optBoolean("circle", false);
             it.type = o.optString("type", "poster");
             String tint = o.optString("tint", "");
             if (!tint.isEmpty()) {
@@ -1487,6 +1490,7 @@ final class NativeBrowseGrid extends FrameLayout {
         private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean focusedLook;
         private float radius;
+        private boolean circle;
         private final FrameLayout frame;
         private final View wash;
         private final ImageView logoView;
@@ -1503,7 +1507,8 @@ final class NativeBrowseGrid extends FrameLayout {
             frame.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+                    if (circle) outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                    else outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
                 }
             });
             frame.setClipToOutline(true);
@@ -1539,6 +1544,13 @@ final class NativeBrowseGrid extends FrameLayout {
 
         void bind(Item item, int w, int h) {
             radius = px(layout.radius);
+            circle = item.circle;
+            FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) frame.getLayoutParams();
+            flp.width = circle ? w : ViewGroup.LayoutParams.MATCH_PARENT;
+            flp.height = circle ? w : ViewGroup.LayoutParams.MATCH_PARENT;
+            flp.gravity = circle ? Gravity.CENTER : Gravity.NO_GRAVITY;
+            frame.setLayoutParams(flp);
+            frame.invalidateOutline();
             ((View) image.getParent()).invalidateOutline();
             tileLook = "tile".equals(item.type);
             bindTile(item, w, h);
@@ -1643,7 +1655,8 @@ final class NativeBrowseGrid extends FrameLayout {
                 // between cards (less what the focus zoom already takes) is all the room outside.
                 // The ring sits just inside the poster edge so it never meets the next poster's picture.
                 float inset = -stroke / 2f;
-                canvas.drawRoundRect(-inset, -inset, getWidth() + inset, getHeight() + inset,
+                if (circle) canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), frame.getWidth()) / 2f + inset, ring);
+                else canvas.drawRoundRect(-inset, -inset, getWidth() + inset, getHeight() + inset,
                     radius + inset, radius + inset, ring);
             }
         }

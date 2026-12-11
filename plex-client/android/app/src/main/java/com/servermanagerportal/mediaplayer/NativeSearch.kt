@@ -55,7 +55,7 @@ object NativeSearch {
     }
 
     fun cover() { if (open) NativeHomePlugin.instance?.hideSearchNative() }
-    fun resume() { if (open) { push(); ui.postDelayed({ NativeHomePlugin.instance?.focusSearchNative("a") }, 200) } }
+    fun resume(keepCard: Boolean = false) { if (open) { push(); if (!keepCard) ui.postDelayed({ NativeHomePlugin.instance?.focusSearchNative("a") }, 200) } }
 
     private fun t(key: String) = strings?.t("mediaPlayerPage.$key").orEmpty()
     private fun layout() = BrowseLayout.tvWatchlist(false).copy(cols = 5, padL = 315.0, padT = 21.15)
@@ -101,19 +101,50 @@ object NativeSearch {
                     val c = a.applicationContext
                     val prefs = CapacitorPrefs(c)
                     val state = MirroredPlexState(prefs)
-                    Js.list(SearchService(PlexClient(state, HttpUrlTransport()), state).search(q).opt("results")).filter { it.optString("type") != "person" }
+                    byType(Js.list(SearchService(PlexClient(state, HttpUrlTransport()), state).search(q).opt("results")))
                 }
                 if (mine != seq || !open) return@Thread
                 val settings = NativeSettings(CapacitorPrefs(a.applicationContext)).player()
                 val cards = BrowseCards.cards(results, square = false, captions = BrowseCards.watchlistCaptions(false, System.currentTimeMillis()),
                     tickPosition = Js.str(settings.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
-                val data = JSONObject().put("items", cards).put("layout", layout().toJson())
+                for (i in 0 until cards.length()) if (results.getOrNull(i)?.optString("type") == "person") {
+                    val c = cards.getJSONObject(i)
+                    val id = c.optString("key")
+                    personName[id] = c.optString("title"); personImg[id] = c.optString("img")
+                    c.put("key", "person~$id").put("circle", true)
+                }
+                // a heading before each kind of result, its cards on their own rows beneath it
+                val withHeads = JSONArray()
+                var last = ""
+                for (i in 0 until cards.length()) {
+                    val ty = results.getOrNull(i)?.optString("type").orEmpty()
+                    val grp = when (ty) { "movie" -> "Movies"; "show" -> "TV"; "person" -> "Actors"; "artist", "album", "track" -> "Music"; "episode" -> "Episodes"; else -> "More" }
+                    if (grp != last) { withHeads.put(JSONObject().put("key", "head~$grp").put("type", "header").put("title", grp).put("top", if (last.isEmpty()) 0 else 18)); last = grp }
+                    withHeads.put(cards.getJSONObject(i))
+                }
+                val data = JSONObject().put("items", withHeads).put("layout", layout().toJson().put("headH", 40.0).put("headSize", 18.0))
                 if (cards.length() == 0 && q.length >= 2) data.put("status", JSONObject().put("title", t("searchNoResults").replace("{query}", q).ifEmpty { "No results" }).put("x", 315.0).put("w", 631.5).put("panelY", 21.15).put("panelH", 108).put("maxW", 300).put("titleSize", 11.5).put("titleLine", 15.75))
                 NativeBrowse.holdGrid(data.toString())
                 NativeHomePlugin.instance?.showBrowseJsonKeepFocus(data.toString(), 960.0, "6 10 16")
                 android.util.Log.i("NativeBoot", "search '$q' results=${cards.length()}")
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "search failed: ${e.message}") }
         }.start()
+    }
+
+    val personName = java.util.concurrent.ConcurrentHashMap<String, String>()
+    val personImg = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** The web's order: movies, shows, people, music (artists, albums, songs), episodes (by show, season, number), anything else. */
+    private fun byType(rows: List<JSONObject>): List<JSONObject> {
+        val order = listOf("movie", "show", "person", "artist", "album", "track", "episode")
+        fun rank(o: JSONObject) = order.indexOf(o.optString("type")).let { if (it < 0) order.size else it }
+        fun n(o: JSONObject, f: String) = o.optDouble(f, Double.NaN).let { if (it.isNaN() || it <= 0) 9999.0 else it }
+        return rows.withIndex().sortedWith(compareBy<IndexedValue<JSONObject>>({ rank(it.value) }).thenComparator { a, b ->
+            if (a.value.optString("type") != "episode" || b.value.optString("type") != "episode") 0 else {
+                val sa = a.value.optString("showTitle").lowercase(); val sb = b.value.optString("showTitle").lowercase()
+                if (sa != sb) sa.compareTo(sb) else n(a.value, "parentIndex").compareTo(n(b.value, "parentIndex")).takeIf { it != 0 } ?: n(a.value, "index").compareTo(n(b.value, "index"))
+            }
+        }.thenBy { it.index }).map { it.value }
     }
 
     fun handle(event: String, rowId: String, key: String): Boolean {
