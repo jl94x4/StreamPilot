@@ -131,7 +131,7 @@ object NativeNavigator {
         if (!active) { fromBrowse = browse; fromCardKey = if (personCard != null) key else "" }
         Thread {
             var threw = false
-            val ok = try { openProgressive(context, ratingKey, rowServer) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $ratingKey failed: ${e.message}"); threw = true; false }
+            val ok = try { openProgressive(context, ratingKey, rowServer) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $ratingKey failed: ${e.message}", e); threw = true; false }
             val raw = if (personCard != null) "railOpen" else if (browse) "browseOpen" else "open"
             if (ok && browse) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
             if (threw) retryOpen(context, ratingKey, rowServer, browse)

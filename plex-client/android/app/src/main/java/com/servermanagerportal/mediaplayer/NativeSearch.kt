@@ -178,7 +178,7 @@ object NativeSearch {
                     val c = a.applicationContext
                     val prefs = CapacitorPrefs(c)
                     val state = MirroredPlexState(prefs)
-                    byType(Js.list(SearchService(PlexClient(state, HttpUrlTransport()), state).search(q).opt("results")))
+                    mergeServers(byType(Js.list(SearchService(PlexClient(state, HttpUrlTransport()), state).search(q).opt("results"))))
                 }
                 if (mine != seq || !open) return@Thread
                 val settings = NativeSettings(CapacitorPrefs(a.applicationContext)).player()
@@ -194,6 +194,11 @@ object NativeSearch {
                         tickPosition = Js.str(settings.opt("watchedTickPosition")).ifEmpty { "bottom-left" }, landscape = sh == "ls")
                     for (i in 0 until part.length()) cards.put(part.getJSONObject(i).put("ar", when (sh) { "sq" -> 1.0; "ls" -> 0.5625; else -> 0.0 }))
                     from = to
+                }
+                titles.clear(); for (r in results) titles[r.optString("ratingKey")] = r.optString("title")
+                for (i in 0 until cards.length()) {
+                    val n = copies[results.getOrNull(i)?.optString("ratingKey").orEmpty()]?.size ?: 0
+                    if (n > 1) { val cc = cards.getJSONObject(i); cc.put("sub", listOf(cc.optString("sub"), if (n == 2) "2 servers" else "$n servers").filter { it.isNotEmpty() }.joinToString(" · ")) }
                 }
                 for (i in 0 until cards.length()) if (results.getOrNull(i)?.optString("type") == "person") {
                     val c = cards.getJSONObject(i)
@@ -220,6 +225,49 @@ object NativeSearch {
         }.start()
     }
 
+    /** ratingKey of the shown card -> every server's copy of that title (same Plex guid), when more than one server has it. */
+    private val copies = java.util.concurrent.ConcurrentHashMap<String, List<Pair<String, String>>>()
+    @Volatile private var pickActs: List<Pair<String, String>> = emptyList()
+    @Volatile private var pickOpen = false
+    @Volatile private var bypass = ""
+
+    /** One card per title: the same movie / show / episode found on several servers keeps the first hit and remembers the others. */
+    private fun mergeServers(rows: List<JSONObject>): List<JSONObject> {
+        copies.clear()
+        val first = HashMap<String, JSONObject>()
+        val out = ArrayList<JSONObject>()
+        for (r in rows) {
+            val type = r.optString("type"); val guid = r.optString("plexGuid").takeIf { it != "null" }.orEmpty(); val sid = r.optString("serverId").takeIf { it != "null" }.orEmpty()
+            if (guid.isEmpty() || sid.isEmpty() || type !in listOf("movie", "show", "episode")) { out.add(r); continue }
+            val k = "$type|$guid"
+            val head = first[k]
+            if (head == null) { first[k] = r; out.add(r); copies[r.optString("ratingKey")] = listOf(sid to r.optString("ratingKey")); continue }
+            val hk = head.optString("ratingKey")
+            val cur = copies[hk].orEmpty()
+            if (cur.none { it.first == sid }) copies[hk] = cur + (sid to r.optString("ratingKey"))
+        }
+        copies.entries.removeIf { it.value.size < 2 }
+        return out
+    }
+
+    private fun pickMenu(key: String): Boolean {
+        val list = copies[key] ?: return false
+        val a = activity ?: return false
+        val c = a.applicationContext
+        Thread {
+            try {
+                val names = MirroredPlexState(CapacitorPrefs(c)).enabledServers().associate { it.id to it.name }
+                val items = JSONArray()
+                for ((sid, _) in list) items.put(JSONObject().put("k", "row").put("label", names[sid] ?: sid).put("icon", ServerCopies.avatar(c, sid)).put("chev", false).put("dis", false).put("sub", false).put("cur", false).put("tick", false).put("rawIcon", true))
+                pickActs = list; pickOpen = true
+                NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", personTitle(key)).put("server", t("availableOn").ifEmpty { "Available on" }).put("logoUrl", "").put("logoData", "").put("items", items).toString())
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "search server menu failed: ${e.message}") }
+        }.start()
+        return true
+    }
+    private fun personTitle(key: String) = titles[key].orEmpty()
+    private val titles = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     val personName = java.util.concurrent.ConcurrentHashMap<String, String>()
     val personImg = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -239,6 +287,21 @@ object NativeSearch {
     fun handle(event: String, rowId: String, key: String): Boolean {
         if (!open) return false
         when (event) {
+            "browseOpen" -> {
+                if (key == bypass) { bypass = ""; return false }
+                if (copies.containsKey(key)) return pickMenu(key)
+                return false
+            }
+            "menuPick" -> {
+                if (!pickOpen) return false
+                val p = pickActs.getOrNull(rowId.toIntOrNull() ?: -1) ?: return true
+                pickOpen = false; NativeHomePlugin.instance?.showMenuJson(null)
+                com.servermanagerportal.mediaplayer.data.ItemService.remember(p.second, p.first)
+                bypass = p.second
+                NativeHomePlugin.interceptor?.handle("browseOpen", "", p.second)
+                return true
+            }
+            "menuBack" -> { if (!pickOpen) return false; pickOpen = false; NativeHomePlugin.instance?.showMenuJson(null); return true }
             "railOpen" -> { if (!key.startsWith("search~")) return false; press(key.removePrefix("search~")); return true }
             "railFocus", "railActivity", "railHoldEnd", "railVertical" -> return key.startsWith("search~") || event == "railActivity"
             "railHandoff" -> {
