@@ -38,7 +38,8 @@ object NativeHomeTrailers {
     private fun list(v: Any?): List<JSONObject> = Js.list(v)
 
     private fun discoverImage(meta: JSONObject, type: String): String {
-        val url = Js.str(list(meta.opt("Image")).firstOrNull { Js.str(it.opt("type")) == type }?.opt("url")).trim()
+        // the widest picture of that type (Plex lists several sizes; the first is not always the sharpest)
+        val url = Js.str(list(meta.opt("Image")).filter { Js.str(it.opt("type")) == type }.maxByOrNull { it.optInt("width") }?.opt("url")).trim()
         return if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(url)) url else ""
     }
 
@@ -193,8 +194,13 @@ object NativeHomeTrailers {
         if (tmdbId == null) return ""
         val path = if (c.optString("kind") == "movie") "movie" else "tv"
         val body = HttpUrlTransport().get("https://api.themoviedb.org/3/$path/$tmdbId/images?api_key=${URLEncoder.encode(key, "UTF-8")}&include_image_language=en,null", emptyMap(), 8000) ?: return ""
-        val backs = list(JSONObject(body).opt("backdrops")).filter { Js.str(it.opt("iso_639_1")).let { l -> l.isEmpty() || l == "null" } && it.optInt("width") >= 1920 && it.optDouble("width") / maxOf(1.0, it.optDouble("height")) >= 1.7 }
-        val best = backs.maxWithOrNull(compareBy({ it.optInt("width") >= 3000 }, { it.optDouble("vote_average") }, { it.optInt("width") }))
+        val all = list(JSONObject(body).opt("backdrops")).filter { it.optDouble("width") / maxOf(1.0, it.optDouble("height")) >= 1.7 }
+        fun textless(o: JSONObject) = Js.str(o.opt("iso_639_1")).let { l -> l.isEmpty() || l == "null" }
+        val rank = compareBy<JSONObject>({ it.optInt("width") >= 3000 }, { it.optDouble("vote_average") }, { it.optInt("width") })
+        // Best first: a textless full-HD picture; else any full-HD one (English title art is still sharp); else the widest there is.
+        val best = all.filter { textless(it) && it.optInt("width") >= 1920 }.maxWithOrNull(rank)
+            ?: all.filter { it.optInt("width") >= 1920 }.maxWithOrNull(rank)
+            ?: all.maxByOrNull { it.optInt("width") }
         val url = best?.optString("file_path")?.takeIf { it.isNotEmpty() }?.let { "https://image.tmdb.org/t/p/w1920$it" } ?: ""
         tmdbMemo[guid] = url
         return url

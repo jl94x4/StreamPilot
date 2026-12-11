@@ -1432,3 +1432,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Settings choice pop-ups now use the Home title context menu (NativeMenuView): scrolls long lists, opens on the current value with a tick.
 
 - Settings screen background is a dark grey (#1B1D22) instead of the app near-black; rail and clock stay on top.
+
+- Trailer art: TMDB falls back from textless full-HD to any full-HD to the widest backdrop; Plex pictures take the widest size listed.
