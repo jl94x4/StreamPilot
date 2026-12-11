@@ -125,14 +125,30 @@ object ServerCopies {
                 val res = Js.str(best.opt("videoResolution")).lowercase()
                 val resLabel = when { res == "4k" || res == "2160" -> "4K"; res == "sd" -> "SD"; res.isNotEmpty() && res.all { it.isDigit() } -> res + "p"; else -> res.uppercase() }
                 val hdr = when {
-                    Js.str(video?.opt("DOVIPresent")).let { it == "true" || it == "1" } -> "Dolby Vision"
+                    Js.str(video?.opt("DOVIPresent")).let { it == "true" || it == "1" } -> "DV"
                     Js.str(video?.opt("colorTrc")) == "smpte2084" -> "HDR10"
                     Js.str(video?.opt("colorTrc")) == "arib-std-b67" -> "HLG"
                     else -> ""
                 }
                 val depth = (Js.number(video?.opt("bitDepth")) ?: 0.0).let { if (it > 8) it.toInt().toString() + "-bit" else "" }
                 val vcodec = Js.str(best.opt("videoCodec")).uppercase()
-                out.add("Video" to listOf(resLabel, vcodec, depth, hdr).filter { it.isNotEmpty() }.joinToString(" · "))
+                // every version of the file gets its own line: resolution, codec, HDR and its own bitrate
+                val versions = media.sortedByDescending { Js.number(it.opt("height")) ?: 0.0 }
+                versions.forEachIndexed { i, m ->
+                    val r = Js.str(m.opt("videoResolution")).lowercase()
+                    val rl = when { r == "4k" || r == "2160" -> "4K"; r == "sd" -> "SD"; r.isNotEmpty() && r.all { it.isDigit() } -> r + "p"; else -> r.uppercase() }
+                    val vs = Js.list(Js.list(m.opt("Part")).firstOrNull()?.opt("Stream")).firstOrNull { Js.number(it.opt("streamType")) == 1.0 }
+                    val h = when {
+                        Js.str(vs?.opt("DOVIPresent")).let { it == "true" || it == "1" } -> "DV"
+                        Js.str(vs?.opt("colorTrc")) == "smpte2084" -> "HDR10"
+                        Js.str(vs?.opt("colorTrc")) == "arib-std-b67" -> "HLG"
+                        else -> ""
+                    }
+                    val d = (Js.number(vs?.opt("bitDepth")) ?: 0.0).let { if (it > 8) it.toInt().toString() + "-bit" else "" }
+                    val b = Js.number(m.opt("bitrate")) ?: 0.0
+                    val mb = if (b > 0) String.format(java.util.Locale.US, "%.1f Mbps", b / 1000.0) else ""
+                    out.add((if (i == 0) "Video" else "") to listOf(rl, Js.str(m.opt("videoCodec")).uppercase(), d, h, mb).filter { it.isNotEmpty() }.joinToString(" · "))
+                }
                 val audio = streams.filter { Js.number(it.opt("streamType")) == 2.0 }
                 fun english(st: JSONObject) = Js.str(st.opt("languageCode")).lowercase().let { it == "eng" || it == "en" } || Js.str(st.opt("language")).equals("English", true) || Js.str(st.opt("languageTag")).lowercase().startsWith("en")
                 val a0 = audio.firstOrNull { english(it) && (Js.str(it.opt("selected")) == "true" || Js.str(it.opt("default")) == "1") } ?: audio.firstOrNull { english(it) } ?: audio.firstOrNull { Js.str(it.opt("selected")) == "true" || Js.str(it.opt("default")) == "1" || Js.str(it.opt("default")) == "true" } ?: audio.firstOrNull()
@@ -146,9 +162,9 @@ object ServerCopies {
                 val part = Js.list(best.opt("Part")).firstOrNull()
                 val bytes = Js.number(part?.opt("size")) ?: 0.0
                 val br = Js.number(best.opt("bitrate")) ?: 0.0
-                val file = listOf(Js.str(best.opt("container")).uppercase(), if (bytes > 0) String.format(java.util.Locale.US, "%.1f GB", bytes / 1073741824.0) else "", if (br > 0) String.format(java.util.Locale.US, "%.1f Mbps", br / 1000.0) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+                val file = listOf(Js.str(best.opt("container")).uppercase(), if (bytes > 0) String.format(java.util.Locale.US, "%.1f GB", bytes / 1073741824.0) else "").filter { it.isNotEmpty() }.joinToString(" · ")
                 if (file.isNotEmpty()) out.add("File" to file)
-                if (media.size > 1) out.add("Versions" to media.size.toString())
+                
             }
         }
         val added = Js.number(meta.opt("addedAt")) ?: 0.0
