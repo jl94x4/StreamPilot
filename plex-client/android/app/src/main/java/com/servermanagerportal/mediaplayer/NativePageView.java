@@ -766,7 +766,7 @@ final class NativePageView extends FrameLayout {
                 n.height = n.h > 0f ? n.h : 10f;
                 break;
             case "dpills":
-                n.height = 18.5f;
+                n.height = 15f;
                 break;
             case "spacer":
             case "mirror":

@@ -119,10 +119,10 @@ object NativeSearch {
                 for (i in 0 until cards.length()) {
                     val ty = results.getOrNull(i)?.optString("type").orEmpty()
                     val grp = when (ty) { "movie" -> "Movies"; "show" -> "TV"; "person" -> "Actors"; "artist", "album", "track" -> "Music"; "episode" -> "Episodes"; else -> "More" }
-                    if (grp != last) { withHeads.put(JSONObject().put("key", "head~$grp").put("type", "header").put("title", grp).put("top", if (last.isEmpty()) 0 else 18)); last = grp }
+                    if (grp != last) { withHeads.put(JSONObject().put("key", "head~$grp").put("type", "header").put("title", grp).put("top", if (last.isEmpty()) 0 else 8)); last = grp }
                     withHeads.put(cards.getJSONObject(i))
                 }
-                val data = JSONObject().put("items", withHeads).put("layout", layout().toJson().put("headH", 40.0).put("headSize", 18.0))
+                val data = JSONObject().put("items", withHeads).put("layout", layout().toJson().put("headH", 32.0).put("headRowH", 32.0).put("headSize", 18.0))
                 if (cards.length() == 0 && q.length >= 2) data.put("status", JSONObject().put("title", t("searchNoResults").replace("{query}", q).ifEmpty { "No results" }).put("x", 315.0).put("w", 631.5).put("panelY", 21.15).put("panelH", 108).put("maxW", 300).put("titleSize", 11.5).put("titleLine", 15.75))
                 NativeBrowse.holdGrid(data.toString())
                 NativeHomePlugin.instance?.showBrowseJsonKeepFocus(data.toString(), 960.0, "6 10 16")

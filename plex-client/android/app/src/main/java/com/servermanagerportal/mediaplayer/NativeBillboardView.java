@@ -179,15 +179,15 @@ final class NativeBillboardView extends FrameLayout {
         csmText.setMaxLines(1);
         metaRow.addView(csmText, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
         // A little more room above and below the date / length / rating line.
-        LinearLayout.LayoutParams metaLp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP + 6f);
-        metaLp.topMargin = dp(6f);
+        LinearLayout.LayoutParams metaLp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP - 1f);
+        metaLp.topMargin = dp(4f);
         content.addView(metaRow, metaLp);
 
         pillsRow = new LinearLayout(context);
         pillsRow.setOrientation(LinearLayout.HORIZONTAL);
         pillsRow.setGravity(Gravity.CENTER_VERTICAL);
         pillsRow.setVisibility(GONE);
-        content.addView(pillsRow, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP + 4f));
+        content.addView(pillsRow, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP - 3f));
 
         summary = text(context, 20.4f, 400, 1.45f, Color.argb(199, 255, 255, 255));
         summary.setMaxLines(3);
@@ -398,7 +398,7 @@ final class NativeBillboardView extends FrameLayout {
             s.setSingleLine(true);
             s.setText(p.optString("s"));
             pill.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28));
             if (shown > 0) plp.leftMargin = dp(20);
             pillsRow.addView(pill, plp);
             shown++;

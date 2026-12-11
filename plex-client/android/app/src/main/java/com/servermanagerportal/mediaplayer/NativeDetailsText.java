@@ -297,11 +297,11 @@ final class NativeDetailsText extends FrameLayout {
                 t.setSingleLine(true);
                 t.setText(c.optString("l"));
                 chip.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(32f));
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(28f));
                 if (i > 0) clp.leftMargin = px(30f);
                 row.addView(chip, clp);
             }
-            col.addView(row, rowLp(10f));
+            col.addView(row, rowLp(4f));
         }
         JSONArray pills = o.optJSONArray("pills");
         if (pills != null && pills.length() > 0) {
@@ -327,7 +327,7 @@ final class NativeDetailsText extends FrameLayout {
                 s.setSingleLine(true);
                 s.setText(p.optString("s"));
                 pill.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(37f));
+                LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(30f));
                 if (i > 0) plp.leftMargin = px(18f);
                 row.addView(pill, plp);
             }

@@ -104,14 +104,14 @@ class ItemPage {
         extras.optString("premiere").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 10.0, 700, accent, 12.5, top = 0.0, maxLines = 1, shadow = true)) }
         extras.optString("tagline").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 10.0, 400, "#D9FFFFFF", 12.5, top = 4.0, maxLines = 2, italic = true, shadow = true)) }
         val chipRows = list(extras.optJSONArray("chips")).filter { it.optString("l").isNotEmpty() }
-        if (chipRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dchips").put("top", if (tabs.isNotEmpty()) 4.0 else if (extras.optString("tagline").isNotEmpty()) 1.25 else 4.0).put("children", JSONArray().also { a ->
+        if (chipRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dchips").put("top", if (tabs.isNotEmpty()) 2.0 else if (extras.optString("tagline").isNotEmpty()) 1.25 else 2.0).put("children", JSONArray().also { a ->
             chipRows.forEach { c -> a.put(JSONObject().put("type", "x").put("text", c.optString("l")).put("url", c.optString("i")).apply { if (c.optBoolean("a", false)) put("badge", "a") }) }
         }))
         val pillRows = list(extras.optJSONArray("pills"))
-        if (pillRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dpills").put("top", if (tabs.isNotEmpty()) 5.0 else 4.5).put("children", JSONArray().also { a ->
+        if (pillRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dpills").put("top", 2.0).put("children", JSONArray().also { a ->
             pillRows.forEach { p -> a.put(JSONObject().put("type", "x").put("text", p.optString("s")).put("url", p.optString("k")).put("circle", p.optBoolean("f", true))) }
         }))
-        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 13.0 else 12.5, top = if (tabs.isNotEmpty()) 0.0 else if (extras.optString("tagline").isNotEmpty()) 15.25 else 12.5, maxLines = if (isShow || tabs.isEmpty()) 8 else 3, shadow = true, maxW = if ((tabs.isNotEmpty() && !isSeason) || isShow) 355.0 else (if (tabs.isEmpty()) WEB_SYN_W else 499.0)).apply { if (isSeason) put("fitLines", 3) }.apply { if (isSeason) put("minH", 69.0) else if (tabs.isEmpty()) put("webLines", true) }) }
+        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 10.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 13.0 else 12.5, top = if (tabs.isNotEmpty()) 0.0 else if (extras.optString("tagline").isNotEmpty()) 9.0 else 6.5, maxLines = if (isShow || tabs.isEmpty()) 8 else 3, shadow = true, maxW = if ((tabs.isNotEmpty() && !isSeason) || isShow) 355.0 else (if (tabs.isEmpty()) WEB_SYN_W else 499.0)).apply { if (isSeason) put("fitLines", 3) }.apply { if (isSeason) put("minH", 69.0) else if (tabs.isEmpty()) put("webLines", true) }) }
 
         val episodes = list(extras.optJSONArray("episodes"))
         // the technical pills and the audio / subtitle chips are built here from the item's labels (NativePageView lays them out)

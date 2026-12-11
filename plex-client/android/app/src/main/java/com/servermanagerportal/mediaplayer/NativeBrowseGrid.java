@@ -1325,6 +1325,35 @@ final class NativeBrowseGrid extends FrameLayout {
             play.close();
         }
 
+        private void shape(String marker) {
+            play.reset();
+            play.setFillType(Path.FillType.WINDING);
+            switch (marker) {
+                case "dot": play.addCircle(12, 12, 7, Path.Direction.CW); break;
+                case "ring":
+                    play.setFillType(Path.FillType.EVEN_ODD);
+                    play.addCircle(12, 12, 9, Path.Direction.CW);
+                    play.addCircle(12, 12, 4.5f, Path.Direction.CW);
+                    break;
+                case "diamond": play.moveTo(12, 2); play.lineTo(22, 12); play.lineTo(12, 22); play.lineTo(2, 12); play.close(); break;
+                case "square": play.addRoundRect(4, 4, 20, 20, 3, 3, Path.Direction.CW); break;
+                case "star":
+                    play.moveTo(12, 2); play.lineTo(14.9f, 8.6f); play.lineTo(22, 9.3f); play.lineTo(16.6f, 14);
+                    play.lineTo(18.2f, 21); play.lineTo(12, 17.3f); play.lineTo(5.8f, 21); play.lineTo(7.4f, 14);
+                    play.lineTo(2, 9.3f); play.lineTo(9.1f, 8.6f); play.close();
+                    break;
+                case "chevron":
+                    play.moveTo(6.5f, 3); play.lineTo(17.5f, 12); play.lineTo(6.5f, 21); play.lineTo(4, 18);
+                    play.lineTo(11.3f, 12); play.lineTo(4, 6); play.close();
+                    break;
+                case "bolt":
+                    play.moveTo(14, 2); play.lineTo(4, 14); play.lineTo(11, 14); play.lineTo(9.5f, 22);
+                    play.lineTo(20, 9.5f); play.lineTo(13, 9.5f); play.close();
+                    break;
+                default: play.moveTo(4, 2); play.lineTo(22, 12); play.lineTo(4, 22); play.close();
+            }
+        }
+
         void bind(Item item) {
             title = item.title;
             RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(layout.headH));
@@ -1335,7 +1364,7 @@ final class NativeBrowseGrid extends FrameLayout {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            int accent = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : AMBER;
+            int accent = NativeHomeView.rowAccent != 0 ? NativeHomeView.rowAccent : AMBER;
             float size = px(layout.headSize);
             float side = size * 0.777f;
             float rowH = px(layout.headRowH);
@@ -1348,17 +1377,34 @@ final class NativeBrowseGrid extends FrameLayout {
             glow.setStyle(Paint.Style.FILL_AND_STROKE);
             glow.setStrokeWidth(4f);
             glow.setMaskFilter(new android.graphics.BlurMaskFilter(4f, android.graphics.BlurMaskFilter.Blur.NORMAL));
-            canvas.save();
-            canvas.translate(0f, (rowH - side) / 2f);
-            float sc = side / 24f;
-            canvas.scale(sc, sc);
-            canvas.drawPath(play, glow);
-            mark.setStrokeWidth(2f);
-            canvas.drawPath(play, mark);
-            canvas.restore();
+            String marker = NativeHomeView.rowMarker;
+            float titleX = side + size * 0.42f;
+            if ("none".equals(marker)) {
+                titleX = 0f;
+            } else if ("bar".equals(marker)) {
+                float h = side * 0.95f;
+                float top = (rowH - h) / 2f;
+                glow.setMaskFilter(null);
+                glow.setStyle(Paint.Style.FILL);
+                glow.setAlpha(255);
+                glow.setShader(new android.graphics.LinearGradient(0, top, 0, top + h, accent, Color.argb(115, Color.red(accent), Color.green(accent), Color.blue(accent)), android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(new android.graphics.RectF(0, top, size * 0.24f, top + h), size * 0.12f, size * 0.12f, glow);
+                glow.setShader(null);
+                titleX = size * 0.24f + size * 0.42f;
+            } else {
+                shape(marker);
+                canvas.save();
+                canvas.translate(0f, (rowH - side) / 2f);
+                float sc = side / 24f;
+                canvas.scale(sc, sc);
+                canvas.drawPath(play, glow);
+                mark.setStrokeWidth(2f);
+                canvas.drawPath(play, mark);
+                canvas.restore();
+            }
             Paint.FontMetrics fm = text.getFontMetrics();
             float baseline = rowH / 2f - (fm.ascent + fm.descent) / 2f;
-            canvas.drawText(title, side + size * 0.42f, baseline, text);
+            canvas.drawText(title, titleX, baseline, text);
         }
     }
 
@@ -1435,9 +1481,10 @@ final class NativeBrowseGrid extends FrameLayout {
             lp.bottomMargin = px(l.rowGap);
             setLayoutParams(lp);
             LinearLayout.LayoutParams plp = (LinearLayout.LayoutParams) poster.getLayoutParams();
-            plp.height = px(l.posterH);
+            int ph = item.circle ? px(l.cardW) : px(l.posterH);
+            plp.height = ph;
             poster.setLayoutParams(plp);
-            poster.bind(item, px(l.cardW), px(l.posterH));
+            poster.bind(item, px(l.cardW), ph);
             if ("tile".equals(item.type)) {
                 title.setVisibility(GONE);
                 sub.setVisibility(GONE);
