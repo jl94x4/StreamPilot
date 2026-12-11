@@ -263,12 +263,7 @@ object NativeNavigator {
                 if (copies == null) return@Thread
                 srvCopies = copies
                 val items = org.json.JSONArray(); val acts = ArrayList<String>()
-                copies.forEachIndexed { i, c ->
-                    val here = c.server.id == srv
-                    items.put(JSONObject().put("k", "row").put("label", c.server.name).put("icon", c.avatar).put("chev", false).put("dis", false).put("sub", false)
-                        .put("cur", here).put("tick", here).put("val", c.quality).put("valDim", true).put("rawIcon", true))
-                    acts.add("srv:$i")
-                }
+                copies.forEachIndexed { i, c -> ServerCopies.menuRows(items, acts, c.server.name, c.avatar, c.server.id == srv, c.info, "srv:$i") }
                 menuActs = acts
                 menuOpen = true
                 NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", strings.t("mediaPlayerPage.availableOn")).put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())

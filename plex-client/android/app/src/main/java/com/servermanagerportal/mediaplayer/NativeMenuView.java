@@ -263,6 +263,7 @@ final class NativeMenuView extends FrameLayout {
             if ("stars".equals(kind)) buildStars(cell, it);
             else if ("pill".equals(kind)) buildPill(cell, it);
             else if ("text".equals(kind)) buildText(cell, it);
+            else if ("info".equals(kind)) buildInfo(cell, it);
             else buildRow(cell, it);
             cells.add(cell);
         }
@@ -318,6 +319,33 @@ final class NativeMenuView extends FrameLayout {
         lp.bottomMargin = px(12);
         column.addView(row, lp);
         cell.view = row;
+    }
+
+    /** File facts under a server row: dim caps label, value beside it. Never takes the remote. */
+    private void buildInfo(Cell cell, JSONObject it) {
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(70), px(0), px(18), px(0));
+        JSONArray rows = it.optJSONArray("rows");
+        for (int i = 0; rows != null && i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            LinearLayout line = new LinearLayout(getContext());
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            TextView l = text(r.optString("l").toUpperCase(), 15, 0x80FFFFFF, true);
+            l.setLetterSpacing(0.08f);
+            line.addView(l, new LinearLayout.LayoutParams(px(108), ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView v = text(r.optString("v"), 20, 0xE6FFFFFF, false);
+            v.setLineSpacing(0f, 1.1f);
+            line.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = px(9);
+            box.addView(line, lp);
+        }
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.bottomMargin = px(22);
+        column.addView(box, blp);
+        cell.view = box;
     }
 
     /** A read-only block: a small dim caption over wrapped text. It takes the remote (so a long block scrolls into view) but never lights up or picks. */
@@ -461,7 +489,7 @@ final class NativeMenuView extends FrameLayout {
             }
             return;
         }
-        if ("text".equals(cell.kind)) return;
+        if ("text".equals(cell.kind) || "info".equals(cell.kind)) return;
         boolean pill = "pill".equals(cell.kind);
         if (focused) cell.view.setBackground(fillShape(Color.WHITE, px(pill ? 40 : 30)));
         else cell.view.setBackground(pill ? fillShape(0x29FFFFFF, px(40)) : null);

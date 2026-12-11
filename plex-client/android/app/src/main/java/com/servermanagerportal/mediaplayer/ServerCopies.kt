@@ -27,7 +27,7 @@ import java.util.concurrent.ConcurrentHashMap
  * opened from, and the list of servers that have the same title (matched on its plex:// id), each with its quality, to switch to.
  */
 object ServerCopies {
-    class Copy(val server: PlexServer, val ratingKey: String, val quality: String, val avatar: String)
+    class Copy(val server: PlexServer, val ratingKey: String, val quality: String, val avatar: String, val info: List<Pair<String, String>> = emptyList())
 
     private val memo = ConcurrentHashMap<String, List<Copy>>()
     private val loading = ConcurrentHashMap.newKeySet<String>()
@@ -85,9 +85,66 @@ object ServerCopies {
                 } catch (_: Exception) { }
             }
             if (rk.isEmpty()) continue
-            out.add(Copy(server, rk, quality, avatarFor(server, urls[server.id])))
+            out.add(Copy(server, rk, quality, avatarFor(server, urls[server.id]), infoFor(client, server, rk, type)))
         }
         return out
+    }
+
+    /** What the "Available on" menus list under a server: the file's video, audio, subtitles, container and when it was added. Empty when the server does not answer. */
+    fun infoFor(client: PlexClient, server: PlexServer, rk: String, type: String): List<Pair<String, String>> {
+        val meta = try { Js.list(PlexClient.containerOf(client.pms("/library/metadata/" + enc(rk), server, 6000)).opt("Metadata")).firstOrNull() } catch (_: Exception) { null } ?: return emptyList()
+        val out = ArrayList<Pair<String, String>>()
+        if (type == "show" || type == "season") {
+            val eps = meta.optInt("leafCount"); val seasons = meta.optInt("childCount")
+            if (seasons > 0 && type == "show") out.add("Seasons" to seasons.toString())
+            if (eps > 0) out.add("Episodes" to eps.toString())
+        } else {
+            val media = Js.list(meta.opt("Media"))
+            val best = media.maxByOrNull { Js.number(it.opt("height")) ?: 0.0 }
+            if (best != null) {
+                val streams = Js.list(Js.list(best.opt("Part")).firstOrNull()?.opt("Stream"))
+                val video = streams.firstOrNull { Js.number(it.opt("streamType")) == 1.0 }
+                val res = Js.str(best.opt("videoResolution")).lowercase()
+                val resLabel = when { res == "4k" || res == "2160" -> "4K"; res == "sd" -> "SD"; res.isNotEmpty() && res.all { it.isDigit() } -> res + "p"; else -> res.uppercase() }
+                val hdr = when {
+                    Js.str(video?.opt("DOVIPresent")).let { it == "true" || it == "1" } -> "Dolby Vision"
+                    Js.str(video?.opt("colorTrc")) == "smpte2084" -> "HDR10"
+                    Js.str(video?.opt("colorTrc")) == "arib-std-b67" -> "HLG"
+                    else -> ""
+                }
+                val depth = (Js.number(video?.opt("bitDepth")) ?: 0.0).let { if (it > 8) it.toInt().toString() + "-bit" else "" }
+                val vcodec = Js.str(best.opt("videoCodec")).uppercase()
+                out.add("Video" to listOf(resLabel, vcodec, depth, hdr).filter { it.isNotEmpty() }.joinToString(" · "))
+                val audio = streams.filter { Js.number(it.opt("streamType")) == 2.0 }
+                val a0 = audio.firstOrNull { Js.str(it.opt("selected")) == "true" || Js.str(it.opt("default")) == "1" || Js.str(it.opt("default")) == "true" } ?: audio.firstOrNull()
+                if (a0 != null) {
+                    val t = Js.str(a0.opt("displayTitle")).ifEmpty { listOf(Js.str(a0.opt("language")), Js.str(a0.opt("codec")).uppercase()).filter { it.isNotEmpty() }.joinToString(" ") }
+                    out.add("Audio" to (t + if (audio.size > 1) "  +" + (audio.size - 1) + " more" else ""))
+                }
+                val subs = streams.filter { Js.number(it.opt("streamType")) == 3.0 }
+                val langs = subs.map { Js.str(it.opt("language")) }.filter { it.isNotEmpty() && it != "null" }.distinct()
+                out.add("Subtitles" to if (subs.isEmpty()) "None" else (langs.take(3).joinToString(", ").ifEmpty { subs.size.toString() + " tracks" } + if (langs.size > 3) "  +" + (langs.size - 3) + " more" else ""))
+                val part = Js.list(best.opt("Part")).firstOrNull()
+                val bytes = Js.number(part?.opt("size")) ?: 0.0
+                val br = Js.number(best.opt("bitrate")) ?: 0.0
+                val file = listOf(Js.str(best.opt("container")).uppercase(), if (bytes > 0) String.format(java.util.Locale.US, "%.1f GB", bytes / 1073741824.0) else "", if (br > 0) String.format(java.util.Locale.US, "%.1f Mbps", br / 1000.0) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+                if (file.isNotEmpty()) out.add("File" to file)
+                if (media.size > 1) out.add("Versions" to media.size.toString())
+            }
+        }
+        val added = Js.number(meta.opt("addedAt")) ?: 0.0
+        if (added > 0) out.add("Added" to java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date((added * 1000).toLong())))
+        return out
+    }
+
+    /** The menu rows of one server: its pick row, then the file facts under it (not selectable). */
+    fun menuRows(items: JSONArray, acts: MutableList<String>, name: String, avatar: String, here: Boolean, info: List<Pair<String, String>>, act: String) {
+        items.put(JSONObject().put("k", "row").put("label", name).put("icon", avatar).put("chev", false).put("dis", false).put("sub", false).put("cur", here).put("tick", here).put("rawIcon", true))
+        acts.add(act)
+        if (info.isNotEmpty()) {
+            val rows = JSONArray(); info.forEach { rows.put(JSONObject().put("l", it.first).put("v", it.second)) }
+            items.put(JSONObject().put("k", "info").put("dis", true).put("rows", rows)); acts.add("noop")
+        }
     }
 
     /** "4K · HEVC · 8.2 GB" for a movie / episode, "12 episodes" for a show. */

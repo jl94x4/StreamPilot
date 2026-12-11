@@ -91,7 +91,9 @@ object NativeSearch {
     private fun hideHistory() {
         val v = historyView ?: return
         historyView = null
-        (v.parent as? android.view.ViewGroup)?.removeView(v)
+        // opened from a worker thread (a title opening over the results): the view is removed on the main thread
+        if (Looper.myLooper() == Looper.getMainLooper()) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        else ui.post { (v.parent as? android.view.ViewGroup)?.removeView(v) }
     }
 
     /** True when the list is on screen with something to focus. */
@@ -175,13 +177,15 @@ object NativeSearch {
         val q = query.trim(); val a = activity ?: return
         Thread {
             try {
+                val found = HashMap<String, List<Pair<String, String>>>()
                 val results: List<JSONObject> = if (q.length < 2) emptyList() else {
                     val c = a.applicationContext
                     val prefs = CapacitorPrefs(c)
                     val state = MirroredPlexState(prefs)
-                    mergeServers(byType(Js.list(SearchService(PlexClient(state, HttpUrlTransport()), state).search(q).opt("results"))))
+                    mergeServers(byType(Js.list(SearchService(PlexClient(state, HttpUrlTransport()), state).search(q).opt("results"))), found)
                 }
                 if (mine != seq || !open) return@Thread
+                copies.clear(); copies.putAll(found)
                 val settings = NativeSettings(CapacitorPrefs(a.applicationContext)).player()
                 // each kind keeps its own shape: posters 2:3, music square, episodes 16:9
                 val cards = JSONArray()
@@ -196,7 +200,7 @@ object NativeSearch {
                     for (i in 0 until part.length()) cards.put(part.getJSONObject(i).put("ar", when (sh) { "sq" -> 1.0; "ls" -> 0.5625; else -> 0.0 }))
                     from = to
                 }
-                titles.clear(); for (r in results) titles[r.optString("ratingKey")] = r.optString("title")
+                titles.clear(); typeOf.clear(); for (r in results) { titles[r.optString("ratingKey")] = r.optString("title"); typeOf[r.optString("ratingKey")] = r.optString("type") }
                 for (i in 0 until cards.length()) {
                     val n = copies[results.getOrNull(i)?.optString("ratingKey").orEmpty()]?.size ?: 0
                     if (n > 1) { val cc = cards.getJSONObject(i); cc.put("sub", listOf(cc.optString("sub"), if (n == 2) "2 servers" else "$n servers").filter { it.isNotEmpty() }.joinToString(" · ")) }
@@ -233,8 +237,7 @@ object NativeSearch {
     @Volatile private var bypass = ""
 
     /** One card per title: the same movie / show / episode found on several servers keeps the first hit and remembers the others. */
-    private fun mergeServers(rows: List<JSONObject>): List<JSONObject> {
-        copies.clear()
+    private fun mergeServers(rows: List<JSONObject>, local: MutableMap<String, List<Pair<String, String>>>): List<JSONObject> {
         val first = HashMap<String, JSONObject>()
         val out = ArrayList<JSONObject>()
         for (r in rows) {
@@ -242,12 +245,12 @@ object NativeSearch {
             if (guid.isEmpty() || sid.isEmpty() || type !in listOf("movie", "show", "episode")) { out.add(r); continue }
             val k = "$type|$guid"
             val head = first[k]
-            if (head == null) { first[k] = r; out.add(r); copies[r.optString("ratingKey")] = listOf(sid to r.optString("ratingKey")); continue }
+            if (head == null) { first[k] = r; out.add(r); local[r.optString("ratingKey")] = listOf(sid to r.optString("ratingKey")); continue }
             val hk = head.optString("ratingKey")
-            val cur = copies[hk].orEmpty()
-            if (cur.none { it.first == sid }) copies[hk] = cur + (sid to r.optString("ratingKey"))
+            val cur = local[hk].orEmpty()
+            if (cur.none { it.first == sid }) local[hk] = cur + (sid to r.optString("ratingKey"))
         }
-        copies.entries.removeIf { it.value.size < 2 }
+        local.entries.removeIf { it.value.size < 2 }
         return out
     }
 
@@ -259,8 +262,19 @@ object NativeSearch {
             try {
                 val names = MirroredPlexState(CapacitorPrefs(c)).enabledServers().associate { it.id to it.name }
                 val items = JSONArray()
-                for ((sid, _) in list) items.put(JSONObject().put("k", "row").put("label", names[sid] ?: sid).put("icon", ServerCopies.avatar(c, sid)).put("chev", false).put("dis", false).put("sub", false).put("cur", false).put("tick", false).put("rawIcon", true))
-                pickActs = list; pickOpen = true
+                val acts = ArrayList<Pair<String, String>>()
+                val state = MirroredPlexState(CapacitorPrefs(c))
+                val client = PlexClient(state, HttpUrlTransport())
+                val servers = state.enabledServers().associateBy { it.id }
+                val type = typeOf[key].orEmpty()
+                for ((sid, rk) in list) {
+                    val srv = servers[sid]
+                    val info = if (srv != null) ServerCopies.infoFor(client, srv, rk, type) else emptyList()
+                    val tmp = ArrayList<String>()
+                    ServerCopies.menuRows(items, tmp, names[sid] ?: sid, ServerCopies.avatar(c, sid), false, info, "x")
+                    for (k in tmp.indices) acts.add(if (k == 0) (sid to rk) else ("" to ""))
+                }
+                pickActs = acts; pickOpen = true
                 NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", personTitle(key)).put("server", t("availableOn").ifEmpty { "Available on" }).put("logoUrl", "").put("logoData", "").put("items", items).toString())
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "search server menu failed: ${e.message}") }
         }.start()
@@ -268,6 +282,7 @@ object NativeSearch {
     }
     private fun personTitle(key: String) = titles[key].orEmpty()
     private val titles = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val typeOf = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     val personName = java.util.concurrent.ConcurrentHashMap<String, String>()
     val personImg = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -298,6 +313,7 @@ object NativeSearch {
             "menuPick" -> {
                 if (!pickOpen) return false
                 val p = pickActs.getOrNull(rowId.toIntOrNull() ?: -1) ?: return true
+                if (p.first.isEmpty()) return true
                 pickOpen = false; NativeHomePlugin.instance?.showMenuJson(null)
                 com.servermanagerportal.mediaplayer.data.ItemService.remember(p.second, p.first)
                 bypass = p.second
