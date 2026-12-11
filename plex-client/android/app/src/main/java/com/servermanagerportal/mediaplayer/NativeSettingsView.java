@@ -437,8 +437,9 @@ final class NativeSettingsView extends FrameLayout {
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1f).setIncludePad(false)
                 .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build();
         }
-        // Compact rows: the description only shows while the row is focused.
+        // The description shows under the title on every row, so a row with one is taller.
         r.h = 88 * u;
+        if (r.descL != null) r.h = Math.max(r.h, r.titleL.getHeight() + 6 * u + r.descL.getHeight() + 2 * 22 * u);
     }
 
     private void layoutTabs(Row r, float W) {
@@ -894,7 +895,7 @@ final class NativeSettingsView extends FrameLayout {
                 box.set(u / 2f, r.y + u / 2f, W - u / 2f, r.y + r.h - u / 2f);
                 c.drawRoundRect(box, 20 * u, 20 * u, paint);
             }
-            boolean showDesc = focus && r.descL != null;
+            boolean showDesc = r.descL != null;
             float inner = r.titleL.getHeight() + (showDesc ? 6 * u + r.descL.getHeight() : 0);
             float ty = r.y + (r.h - inner) / 2f;
             drawLayout(c, r.titleL, PAD_X * u, ty, ink);

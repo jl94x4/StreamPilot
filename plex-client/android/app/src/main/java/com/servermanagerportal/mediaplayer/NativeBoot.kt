@@ -127,6 +127,8 @@ object NativeBoot {
         Thread {
             try {
                 NativeAppearance.apply(context)
+                // The last Home this profile saw goes up at once while the fresh one loads (the rows are replaced when it lands).
+                if (isTv(context) && !homeReady) paintCachedHome(activity, context)
                 val home = loadHome(context)
                 val json = homeRows(context, home)
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
@@ -137,14 +139,17 @@ object NativeBoot {
                 onNowRow(context, home)
                 NativeAppLog.add("home", "Home loaded: " + JSONObject(json).optJSONArray("rows")?.length() + " rows")
                 if (isTv(context)) {
+                    saveHomeCache(context, home, json)
                     NativeHomePlugin.instance?.showRowsJson(json)
                     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 700)
                     val libs = (0 until (home.optJSONArray("libraries")?.length() ?: 0)).mapNotNull { home.optJSONArray("libraries")?.optJSONObject(it) }
                         .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
                     NativeChrome.open = { title -> menuOpen(activity, title) }
+                    if (chromeFromCache) { chromeFromCache = false } else {
                     val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
                     NativeHero.init(context)
                     NativeChrome.start(context, libs, me?.optString("thumb")?.takeIf { it != "null" }.orEmpty(), me?.optString("username").orEmpty())
+                    }
                 }
                 else {
                     val res = context.resources
@@ -202,6 +207,38 @@ object NativeBoot {
     }
 
     /** `GET /home` the way `PlexClientPlugin.home` answers it (the route table has no `/home`; the page asked the plugin). */
+    @Volatile private var chromeFromCache = false
+    private fun homeCacheKey() = "smp.native.homeCache.v1:" + com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix()
+
+    private fun saveHomeCache(context: Context, home: JSONObject, json: String) {
+        try {
+            // A slow pinned-rows answer gives a thinner Home (only Recently Added): it must not replace a fuller saved one.
+            val old = try { JSONObject(CapacitorPrefs(context).get(homeCacheKey()) ?: "") } catch (_: Exception) { null }
+            val oldRows = old?.optString("rows")?.let { try { JSONObject(it).optJSONArray("rows")?.length() ?: 0 } catch (_: Exception) { 0 } } ?: 0
+            val newRows = JSONObject(json).optJSONArray("rows")?.length() ?: 0
+            val fresh = System.currentTimeMillis() - (old?.optLong("at", 0L) ?: 0L) < 24L * 3600_000L
+            if (old != null && fresh && newRows < oldRows - 1) return
+            val libs = home.optJSONArray("libraries") ?: JSONArray()
+            val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
+            CapacitorPrefs(context).put(homeCacheKey(), JSONObject().put("at", System.currentTimeMillis()).put("rows", json).put("libs", libs).put("thumb", me?.optString("thumb")?.takeIf { it != "null" }.orEmpty()).put("name", me?.optString("username").orEmpty()).toString())
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache save: ${e.message}") }
+    }
+
+    private fun paintCachedHome(activity: Activity, context: Context) {
+        try {
+            val saved = JSONObject(CapacitorPrefs(context).get(homeCacheKey()) ?: return)
+            val plugin = NativeHomePlugin.instance ?: return
+            val libs = (0 until saved.optJSONArray("libs")!!.length()).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
+                .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
+            plugin.showRowsJson(saved.getString("rows"))
+            NativeChrome.open = { title -> menuOpen(activity, title) }
+            NativeChrome.start(context, libs, saved.optString("thumb"), saved.optString("name"))
+            chromeFromCache = true
+            dismissSplash(activity)
+            android.util.Log.i("NativeBoot", "home painted from cache")
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache paint: ${e.message}") }
+    }
+
     private fun loadHome(context: Context): JSONObject {
         val state = MirroredPlexState(CapacitorPrefs(context))
         val transport = com.servermanagerportal.mediaplayer.data.HttpUrlTransport()
