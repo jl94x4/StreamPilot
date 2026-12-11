@@ -2505,8 +2505,8 @@ public class NativeHomePlugin extends Plugin {
 
             @Override
             public void onEdgeUp() {
-                if (backCallback != null) backCallback.setEnabled(false);
-                focusWeb();
+                // Nothing is above the first row (the web page that used to be is gone): the press stays here, the remote stays on the card.
+                // Only the library Recommended page has a header above it, and it hears the event.
                 emit("edgeUp", "", "");
             }
 
