@@ -84,6 +84,41 @@ object NativeChrome {
         return try { NativeSettings(CapacitorPrefs(c)).player().optBoolean("showHistory", true) } catch (_: Exception) { true }
     }
 
+    private fun playerSettings(): JSONObject {
+        val c = appContext ?: return JSONObject()
+        return try { NativeSettings(CapacitorPrefs(c)).player() } catch (_: Exception) { JSONObject() }
+    }
+
+    /** Settings > Side menu: the top entries in order, with the ones switched off left out (Home always stays; History sits last). */
+    private fun topTitles(): List<String> {
+        val st = playerSettings()
+        val hidden = st.optJSONArray("hiddenNavItems")
+        val off = { id: String -> (0 until (hidden?.length() ?: 0)).any { hidden!!.optString(it) == id } }
+        val out = ArrayList<String>()
+        out.add("Home")
+        if (!off("watchlist")) out.add("Watchlist")
+        if (!off("history")) out.add("Insights")
+        if (!off("livetv")) out.add("Live TV")
+        if (!off("search")) out.add("Search")
+        if (st.optBoolean("showHistory", true)) out.add("History")
+        return out
+    }
+    private fun playlistsOn(): Boolean = playerSettings().optBoolean("showPlaylists", true)
+
+    /** The libraries in the saved sidebar order (Settings > Menu & libraries > Library order); the ones it leaves out follow. */
+    private fun orderedLibs(): List<Lib> {
+        val order = playerSettings().optJSONArray("libraryNavOrder") ?: return libs
+        fun bare(k: String) = k.substringAfterLast("::").filter { it.isDigit() }
+        val left = libs.toMutableList(); val out = ArrayList<Lib>()
+        for (i in 0 until order.length()) {
+            val k = order.optString(i)
+            val hit = left.firstOrNull { it.key == k } ?: left.firstOrNull { bare(k).isNotEmpty() && bare(it.key) == bare(k) } ?: continue
+            out.add(hit); left.remove(hit)
+        }
+        out.addAll(left)
+        return out
+    }
+
     private fun historyItem(src: JSONObject, y: Double): JSONObject {
         val o = clone(src)
         o.put("l", if (src.optString("l").isEmpty()) "" else "History").put("y", y).put("a", active == "History").put("lw", if (src.optString("l").isEmpty()) 0.0 else 32.0)
@@ -146,43 +181,52 @@ object NativeChrome {
                 it.put("a", title == active)
                 if (title == "Switch User") { it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial) }
             }
-            if (historyOn()) {
+            run {
                 val src = nav.getJSONArray("items").let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }
+                val titles = topTitles()
+                val y0 = src[0].getDouble("y"); val step = src[1].getDouble("y") - src[0].getDouble("y")
                 val out = JSONArray()
-                src.forEachIndexed { i, it ->
-                    if (i == 5) out.put(historyItem(src[2], src[4].getDouble("y") + 25.0))
-                    if (i >= 5) shiftY(it, 25.0)
-                    out.put(it)
+                titles.forEachIndexed { n, t ->
+                    val y = y0 + n * step
+                    val o = if (t == "History") historyItem(src[2], y) else src.first { it.getString("k").substringAfter('|') == t }.also { shiftY(it, y - it.getDouble("y")) }
+                    out.put(o)
                 }
+                val delta = (titles.size - 5) * step
+                for (i in 5 until src.size) { shiftY(src[i], delta); out.put(src[i]) }
                 for (i in 0 until out.length()) out.getJSONObject(i).let { o -> o.put("k", "$i|${o.getString("k").substringAfter('|')}") }
-                nav.put("items", out).put("h", nav.optDouble("h") + 25.0)
+                nav.put("items", out).put("h", nav.optDouble("h") + delta)
                 val rules = nav.optJSONArray("rules")
-                if (rules != null) for (i in 0 until rules.length()) rules.getJSONObject(i).let { it.put("y", it.optDouble("y") + 25.0) }
+                if (rules != null) for (i in 0 until rules.length()) rules.getJSONObject(i).let { it.put("y", it.optDouble("y") + delta) }
             }
         } else {
             nav = clone(tpl.getJSONObject("expanded"))
             val items = JSONArray()
             var index = 0
             val top = tpl.getJSONArray("top")
-            for (i in 0 until top.length()) { val t = top.getJSONObject(i); items.put(item(t, index++, t.getString("l"), t.getDouble("y")).also { it.put("k", "${index - 1}|${t.getString("l")}") }) }
-            val hist = historyOn()
-            if (hist) { items.put(historyItem(top.getJSONObject(2), 160.0).also { it.put("k", "${index++}|History") }) }
-            val hOff = if (hist) 27.5 else 0.0
+            val titles = topTitles()
+            val ty0 = top.getJSONObject(0).getDouble("y"); val tstep = top.getJSONObject(1).getDouble("y") - ty0
+            titles.forEachIndexed { n, title ->
+                val y = ty0 + n * tstep
+                if (title == "History") items.put(historyItem(top.getJSONObject(2), y).also { it.put("k", "${index++}|History") })
+                else { val t = (0 until top.length()).map { top.getJSONObject(it) }.first { it.getString("l") == title }; items.put(item(t, index, title, y)); index++ }
+            }
+            val hist = titles.size > 5
+            val hOff = (titles.size - 5) * tstep
             val libT = tpl.getJSONObject("libs")
             var y = 184.0 + hOff - scrollY
-            for (lib in libs) {
+            for (lib in orderedLibs()) {
                 val t = libT.optJSONObject(lib.type) ?: libT.getJSONObject("movie")
                 items.put(item(t, index, lib.title, y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) }); index++
                 y += 27.5
             }
             val more = tpl.getJSONObject("more"); val pl = tpl.getJSONObject("playlists")
             items.put(item(more, index++, "More", y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) }); y += 27.5
-            items.put(item(pl, index++, "Playlists", y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) })
+            if (playlistsOn()) items.put(item(pl, index++, "Playlists", y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) })
             val settings = tpl.getJSONObject("settings"); val sw = tpl.getJSONObject("switch")
             items.put(item(settings, index++, "Settings", settings.getDouble("y")))
             items.put(item(sw, index++, "Switch User", sw.getDouble("y")).also { it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial) })
             nav.put("items", items).put("labels", JSONArray(tpl.getJSONArray("labels").toString())).put("rules", JSONArray(tpl.getJSONArray("rules").toString()))
-            if (hist) {
+            if (hOff != 0.0) {
                 val lab = nav.getJSONArray("labels"); for (i in 0 until lab.length()) lab.getJSONObject(i).let { it.put("y", it.optDouble("y") + hOff) }
                 val rl = nav.getJSONArray("rules"); for (i in 0 until rl.length()) rl.getJSONObject(i).let { it.put("y", it.optDouble("y") + hOff) }
             }
@@ -261,8 +305,8 @@ object NativeChrome {
             "railFocus" -> {
                 if (!key.startsWith("nav~")) return false
                 val idx = key.removePrefix("nav~").substringBefore('|').toIntOrNull() ?: return true
-                val first = if (historyOn()) 6 else 5; val last = first + libs.size + 1 // libraries, More, Playlists
-                val hOff = if (historyOn()) 27.5 else 0.0
+                val first = topTitles().size; val last = first + libs.size + (if (playlistsOn()) 1 else 0) // libraries, More, Playlists
+                val hOff = (first - 5) * 27.5
                 if (expanded && idx in first..last) {
                     val base = 184.0 + hOff + (idx - first) * 27.5
                     val top = base - scrollY; val bottom = top + 25.0
@@ -277,6 +321,7 @@ object NativeChrome {
                 if (!key.startsWith("nav~")) return false
                 val title = key.removePrefix("nav~").substringAfter('|')
                 collapse(false)
+                val settingsChanged = NativeSettingsScreen.takeChanged()
                 NativeBrowse.close()
                 NativeSettingsScreen.close()
                 NativeLiveTv.close()
@@ -284,6 +329,7 @@ object NativeChrome {
                 NativeSearch.close()
                 active = title
                 open(title)
+                if (settingsChanged && title == "Home") NativeHomePlugin.instance?.activity?.let { NativeBoot.showHome(it) }
                 return true
             }
             "back" -> {

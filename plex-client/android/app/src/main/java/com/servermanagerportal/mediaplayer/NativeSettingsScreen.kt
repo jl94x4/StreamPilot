@@ -26,6 +26,8 @@ object NativeSettingsScreen {
     private var act: Activity? = null
     private var strings: Strings? = null
     private var draft: SettingsDraft? = null
+    /** A save (or an immediate toggle) happened: Home is built again when Settings closes, so its rows follow the new settings without a restart. */
+    private var changed = false
     private var libs: List<SettingsSchema.Library> = emptyList()
     private var tab = "home"
     private var status = ""
@@ -62,6 +64,9 @@ object NativeSettingsScreen {
     fun menu(openNow: Boolean) { if (menuOpen != openNow) { menuOpen = openNow; push() } }
 
     fun currentTab() = tab
+
+    /** True once if settings changed since the last call (the caller then builds Home again). */
+    fun takeChanged(): Boolean { val c = changed; changed = false; return c }
 
     fun close() {
         if (!open) return
@@ -166,7 +171,11 @@ object NativeSettingsScreen {
             "dialogPick" -> { pick(key); return true }
             "back" -> {
                 if (pickerKeys.isNotEmpty()) { closePicker(); return true }
-                close(); NativeHomePlugin.instance?.restoreHome(); NativeChrome.setActive("Home"); NativeChrome.cover(false); return true
+                val rebuild = changed; changed = false
+                val a = act
+                close(); NativeHomePlugin.instance?.restoreHome(); NativeChrome.setActive("Home"); NativeChrome.cover(false)
+                if (rebuild && a != null) NativeBoot.showHome(a)
+                return true
             }
             "railHandoff" -> if (key.startsWith("settings~") && rowId == "left") { NativeChrome.openMenu(); return true }
             "railFocus", "railOpen" -> {
@@ -190,7 +199,7 @@ object NativeSettingsScreen {
             Thread {
                 try {
                     val res = SettingsSave(CapacitorPrefs(c), NativeUserData.dataPrefix()).save(d)
-                    if (res.ok) NativeAppearance.apply(c)
+                    if (res.ok) { changed = true; NativeAppearance.apply(c) }
                     status = if (res.ok) t("settingsSaved") else res.error.ifEmpty { t("settingsSaveError") }
                     statusErr = !res.ok
                 } catch (e: Exception) { status = t("settingsSaveError"); statusErr = true }
@@ -239,7 +248,7 @@ object NativeSettingsScreen {
         val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return
         d.apply(patch)
         if (key == "navigationSound" && value.isNotEmpty()) NativeNavSound.preview(value)
-        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); NativeAppearance.apply(context!!) } catch (_: Exception) { }
+        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); changed = true; NativeAppearance.apply(context!!) } catch (_: Exception) { }
         push()
     }
 

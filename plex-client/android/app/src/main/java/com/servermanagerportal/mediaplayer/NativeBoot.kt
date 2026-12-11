@@ -118,8 +118,12 @@ object NativeBoot {
     }
 
     /** Loads `GET /home` and puts the rows up; a failure shows the same Retry panel a title that would not load shows. */
+    private val homeLoading = java.util.concurrent.atomic.AtomicBoolean(false)
+
     fun showHome(activity: Activity) {
         val context = activity.applicationContext
+        // Two callers at start-up used to load Home twice at once (rows drawn, then drawn again): one load at a time
+        if (!homeLoading.compareAndSet(false, true)) { android.util.Log.i("NativeBoot", "home load already running"); return }
         Thread {
             try {
                 NativeAppearance.apply(context)
@@ -156,7 +160,7 @@ object NativeBoot {
                 NativeAppLog.add("home", "Home failed: " + e.message)
                 dismissSplash(activity)
                 NativeNavigator.failPanel { showHome(activity) }
-            }
+            } finally { homeLoading.set(false) }
         }.start()
     }
 
