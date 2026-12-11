@@ -35,6 +35,9 @@ object NativeTrailerPreview {
     private var layer: View? = null
     private var session: Pair<String, JSONObject>? = null   // transcode session to stop: (sessionId, body)
     private var start: Runnable? = null
+    private var scrimView: View? = null
+    private var visible = false      // the first frame is on screen
+    private var expanded = false     // full screen: the page's UI is hidden, same player carries on
 
     /** The open page's item and its trailer's ratingKey (null when the page has none / it is not a movie or show). */
     @JvmStatic fun sync(context: android.content.Context, item: JSONObject?, trailerKey: String?, serverId: String?, enabled: Boolean) {
@@ -107,12 +110,13 @@ object NativeTrailerPreview {
             exo.volume = VOLUME
             exo.addListener(object : Player.Listener {
                 override fun onVideoSizeChanged(size: VideoSize) { if (size.height > 0) frame.setAspectRatio(size.width * size.pixelWidthHeightRatio / size.height) }
-                override fun onRenderedFirstFrame() { if (player === exo) root.animate().alpha(1f).setDuration(600).start() }
+                override fun onRenderedFirstFrame() { if (player === exo) { visible = true; root.animate().alpha(1f).setDuration(600).start() } }
                 override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED && player === exo) finish() }
                 override fun onPlayerError(error: PlaybackException) { android.util.Log.w("NativeTrailer", "playback failed: ${error.errorCodeName}"); if (player === exo) finish() }
             })
             player = exo
             layer = root
+            scrimView = scrim
             session = if (stopBody != null) Pair(sid, stopBody) else null
             NativeHomePlugin.instance?.addUnderPage(root)
             exo.setMediaItem(MediaItem.fromUri(src))
@@ -129,6 +133,9 @@ object NativeTrailerPreview {
     }
 
     private fun teardown(fade: Boolean) {
+        if (expanded) setExpanded(false)
+        visible = false
+        scrimView = null
         val exo = player
         val root = layer
         val s = session
@@ -141,5 +148,37 @@ object NativeTrailerPreview {
             if (root != null) NativeHomePlugin.instance?.removeLayer(root)
         }
         if (fade && root != null) root.animate().alpha(0f).setDuration(500).withEndAction { release() }.start() else release()
+    }
+
+    private fun setExpanded(on: Boolean) {
+        expanded = on
+        scrimView?.animate()?.alpha(if (on) 0f else 1f)?.setDuration(300)?.start()
+        NativeHomePlugin.instance?.setTitleUiHidden(on)
+    }
+
+    /**
+     * The remote while a trailer plays behind a title page: Up from the Watch row opens it full screen (the same player, nothing restarts);
+     * full screen, OK pauses / resumes, Down or Back shrinks it back. Returns true when the key was used.
+     */
+    @JvmStatic fun onKey(event: android.view.KeyEvent): Boolean {
+        val exo = player ?: return false
+        val code = event.keyCode
+        if (expanded) {
+            if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || code == android.view.KeyEvent.KEYCODE_VOLUME_MUTE) return false
+            val down = event.action == android.view.KeyEvent.ACTION_DOWN
+            if (code == android.view.KeyEvent.KEYCODE_BACK) { if (!down) setExpanded(false); return true }
+            if (!down || event.repeatCount > 0) return true
+            when (code) {
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> setExpanded(false)
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                    exo.playWhenReady = !exo.playWhenReady
+            }
+            return true
+        }
+        if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && visible) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && NativeHomePlugin.instance?.pageFocusedKey()?.startsWith("act~") == true) { setExpanded(true); return true }
+            if (event.action == android.view.KeyEvent.ACTION_UP && NativeHomePlugin.instance?.pageFocusedKey()?.startsWith("act~") == true) return true
+        }
+        return false
     }
 }

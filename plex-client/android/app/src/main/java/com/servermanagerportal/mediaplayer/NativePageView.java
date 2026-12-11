@@ -603,6 +603,10 @@ final class NativePageView extends FrameLayout {
         setVisibility(GONE);
     }
 
+    String focusedKeyOrEmpty() {
+        return focused == null || focused.key == null ? "" : focused.key;
+    }
+
     boolean hasFocusInside() {
         return getVisibility() == VISIBLE && body.isFocused();
     }

@@ -173,6 +173,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         NativePerfOverlay.onKey(event);
+        if (NativeTrailerPreview.onKey(event)) return true;
         int code = event.getKeyCode();
         if (!PlayerBridge.get().isPlayerForeground() && NativeScreensaver.onKey(this, event)) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && !PlayerBridge.get().isPlayerForeground()) NativeNavSound.INSTANCE.key(code);

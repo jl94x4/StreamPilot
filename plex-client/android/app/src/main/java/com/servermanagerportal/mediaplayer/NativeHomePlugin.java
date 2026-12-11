@@ -1783,6 +1783,25 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    String pageFocusedKey() {
+        return pageView == null || pageView.getVisibility() != View.VISIBLE || !pageView.hasFocusInside() ? "" : pageView.focusedKeyOrEmpty();
+    }
+
+    /** The trailer preview goes full screen (or back): the title page, its native rails / buttons and the side rail get out of its way. */
+    void setTitleUiHidden(final boolean on) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        detailSuppressed = on;
+        activity.runOnUiThread(() -> {
+            if (pageView != null) pageView.setSuppressed(on);
+            for (NativeDetailRail r : detailRails.values()) r.setSuppressed(on);
+            if (detailsText != null) detailsText.setSuppressed(on);
+            if (detailActions != null) detailActions.setSuppressed(on);
+            if (seasonTabs != null) seasonTabs.setSuppressed(on);
+            if (chromeView != null) chromeView.animate().alpha(on ? 0f : 1f).setDuration(200).start();
+        });
+    }
+
     void removeLayer(final View v) {
         final Activity activity = getActivity();
         if (activity == null) return;
