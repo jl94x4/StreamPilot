@@ -122,6 +122,20 @@ object NativeBoot {
 
     @Volatile private var partialRetries = 0
     @Volatile private var bestHubs = 0
+    /** ratingKey -> the 16:9 cover a hero row card got, kept so a later Home load (before its own covers come back) does not draw the plain backdrop over it. */
+    private val heroArtMemo = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    private fun rememberHeroArt(hubs: Collection<JSONObject>) {
+        for (h in hubs) { val a = h.optJSONArray("items") ?: continue; for (i in 0 until a.length()) { val it = a.optJSONObject(i) ?: continue; val k = Js.str(it.opt("ratingKey")); val art = it.opt("heroArt"); if (k.isNotEmpty() && art != null && art != JSONObject.NULL && Js.str(art).isNotEmpty()) heroArtMemo[k] = art } }
+    }
+
+    private fun applyHeroMemo(home: JSONObject) {
+        if (heroArtMemo.isEmpty()) return
+        val hubs = home.optJSONArray("hubs") ?: return
+        for (h in 0 until hubs.length()) { val hub = hubs.optJSONObject(h) ?: continue; if (!Js.truthy(hub.opt("heroRow"))) continue
+            val a = hub.optJSONArray("items") ?: continue
+            for (i in 0 until a.length()) { val it = a.optJSONObject(i) ?: continue; if (Js.str(it.opt("heroArt")).isNotEmpty()) continue; heroArtMemo[Js.str(it.opt("ratingKey"))]?.let { art -> it.put("heroArt", art) } } }
+    }
     @Volatile private var noPinServers: Set<String> = emptySet()
 
     private fun scheduleHomeRetry(activity: Activity) {
@@ -173,6 +187,7 @@ object NativeBoot {
                 }
                 lastHome = home
                 // A later load must never show less than an earlier one did (a server that answered thin this time): ask again instead of drawing it
+                applyHeroMemo(home)
                 val nHubs = home.optJSONArray("hubs")?.length() ?: 0
                 if (wasRetry && nHubs < bestHubs && partialRetries < 4) { android.util.Log.i("NativeBoot", "home came back thinner ($nHubs < $bestHubs): asking again"); scheduleHomeRetry(activity); return@Thread }
                 val gained = nHubs > bestHubs
@@ -402,6 +417,7 @@ object NativeBoot {
                     mine.indices.forEach { done[mine[it]] = out[it] }
                 }
                 android.util.Log.i("NativeBoot", "hero covers: hubs=" + done.size + " withArt=" + done.values.sumOf { v -> (0 until (v.optJSONArray("items")?.length() ?: 0)).count { Js.str(v.optJSONArray("items")?.optJSONObject(it)?.opt("heroArt")).isNotEmpty() } })
+                rememberHeroArt(done.values)
                 if (done.isEmpty() || done.all { (k, v) -> k.toString() == v.toString() }) return@Thread
                 val next = JSONObject(home.toString())
                 val arr = JSONArray()

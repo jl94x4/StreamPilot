@@ -266,7 +266,7 @@ object NativeNavigator {
                 copies.forEachIndexed { i, c ->
                     val here = c.server.id == srv
                     items.put(JSONObject().put("k", "row").put("label", c.server.name).put("icon", c.avatar).put("chev", false).put("dis", false).put("sub", false)
-                        .put("cur", here).put("tick", here).put("val", c.quality).put("valDim", true))
+                        .put("cur", here).put("tick", here).put("val", c.quality).put("valDim", true).put("rawIcon", true))
                     acts.add("srv:$i")
                 }
                 menuActs = acts

@@ -69,6 +69,7 @@ final class NativeMenuView extends FrameLayout {
         boolean primary;
         TextView label;
         ImageView iconView;
+        boolean rawIcon; // a picture (a server's avatar), drawn as it is rather than tinted
         TextView chev;
         TextView value;
         boolean valueDim;
@@ -352,6 +353,7 @@ final class NativeMenuView extends FrameLayout {
             ilp.rightMargin = px(22);
             row.addView(iv, ilp);
             cell.iconView = iv;
+            cell.rawIcon = it.optBoolean("rawIcon", false);
         }
         TextView label = text(it.optString("label"), 24, cell.disabled ? 0x80FFFFFF : 0xF2FFFFFF, false);
         label.setSingleLine(true);
@@ -467,7 +469,7 @@ final class NativeMenuView extends FrameLayout {
         if (cell.label != null) cell.label.setTextColor(ink);
         if (cell.value != null) cell.value.setTextColor(focused ? INK : (cell.valueDim ? 0x73FFFFFF : 0xF2FFFFFF));
         if (cell.chev != null) cell.chev.setTextColor(focused ? INK : 0x99FFFFFF);
-        if (cell.iconView != null) cell.iconView.setColorFilter(focused ? INK : (pill ? Color.WHITE : 0xE6FFFFFF), PorterDuff.Mode.SRC_IN);
+        if (cell.iconView != null && !cell.rawIcon) cell.iconView.setColorFilter(focused ? INK : (pill ? Color.WHITE : 0xE6FFFFFF), PorterDuff.Mode.SRC_IN);
     }
 
     private void select(int at, boolean smooth) {
