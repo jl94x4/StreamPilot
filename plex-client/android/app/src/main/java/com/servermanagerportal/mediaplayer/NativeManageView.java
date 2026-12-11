@@ -298,7 +298,7 @@ final class NativeManageView extends FrameLayout {
         box.setOnFocusChangeListener((v, f) -> {
             box.setForeground(f ? ringOn : ringIdle);
             box.animate().scaleX(f ? 1.03f : 1f).scaleY(f ? 1.03f : 1f).setDuration(120).start();
-            if (f) box.bringToFront();
+            box.setTranslationZ(f ? px(6) : 0f); // above its neighbours (reordering the row's children shuffled the grid)
         });
         return box;
     }
@@ -757,6 +757,12 @@ final class NativeManageView extends FrameLayout {
             if (e.getAction() == KeyEvent.ACTION_UP) fire("close");
             return true;
         }
+        boolean dpad = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN;
+        if (dpad && e.getAction() == KeyEvent.ACTION_DOWN && !(findFocus() instanceof EditText)) {
+            // Posters / backgrounds / logos and the tabs: move by where things are on screen (the stock focus search lost them)
+            View n = geoNext(findFocus(), code);
+            if (n != null) { n.requestFocus(); return true; }
+        }
         if ((code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP) && e.getAction() == KeyEvent.ACTION_DOWN) {
             View f = findFocus();
             boolean down = code == KeyEvent.KEYCODE_DPAD_DOWN;
@@ -774,6 +780,41 @@ final class NativeManageView extends FrameLayout {
             }
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    /** The focusable view nearest to {@code from} in the pressed direction, by screen position; null when there is none. */
+    private View geoNext(View from, int code) {
+        if (from == null) return null;
+        int[] a = new int[2];
+        from.getLocationOnScreen(a);
+        float fw = from.getWidth(), fh = from.getHeight();
+        float fx = a[0] + fw / 2f, fy = a[1] + fh / 2f;
+        boolean horiz = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
+        int sign = (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_UP) ? -1 : 1;
+        java.util.List<View> all = new java.util.ArrayList<>(focusables);
+        if (closeBtn != null && !all.contains(closeBtn)) all.add(closeBtn);
+        View best = null;
+        float bestScore = Float.MAX_VALUE;
+        int[] b = new int[2];
+        for (View v : all) {
+            if (v == from || v.getWidth() == 0 || !v.isFocusable() || !v.isShown() || !isInside(v)) continue;
+            v.getLocationOnScreen(b);
+            float vx = b[0] + v.getWidth() / 2f, vy = b[1] + v.getHeight() / 2f;
+            float score;
+            if (horiz) {
+                float d = (vx - fx) * sign;
+                if (d <= 2f) continue;
+                float overlap = Math.min(a[1] + fh, b[1] + v.getHeight()) - Math.max(a[1], b[1]);
+                if (overlap <= Math.min(fh, v.getHeight()) * 0.3f) continue;
+                score = d + Math.abs(vy - fy) * 2f;
+            } else {
+                float d = (vy - fy) * sign;
+                if (d <= 2f) continue;
+                score = d + Math.abs(vx - fx) * 2f;
+            }
+            if (score < bestScore) { bestScore = score; best = v; }
+        }
+        return best;
     }
 
     private boolean isInside(View v) {

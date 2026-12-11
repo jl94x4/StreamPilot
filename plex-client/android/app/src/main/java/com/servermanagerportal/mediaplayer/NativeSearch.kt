@@ -126,6 +126,12 @@ object NativeSearch {
                 if (rowId == "left") NativeChrome.openMenu() else NativeBrowse.focusFirst()
                 return true
             }
+            // The end of a result row / the top row: the remote must stay on a card or go back to the keyboard, never fall off the screen
+            "browseHandoff" -> {
+                if (rowId == "up") NativeHomePlugin.instance?.focusSearchNative("a")
+                else NativeHomePlugin.instance?.focusBrowseKey(key)
+                return true
+            }
             "edgeLeft" -> { NativeHomePlugin.instance?.focusSearchNative("a"); return true }
             "back" -> { close(); NativeHomePlugin.instance?.restoreHome(); NativeChrome.setActive("Home"); return true }
         }
