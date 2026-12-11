@@ -424,13 +424,47 @@ final class NativeBillboardView extends FrameLayout {
                     .circle(10f, 5.5f, 1.6f, 0xFFFDE047).circle(14f, 5.5f, 1.6f, 0xFFFFD633);
             }
             case "imdb":
-                return badge(context, "IMDb", 0xFFF5C518, 0xFF111111);
+                return new LogoMark(context, "IMDb", 0xFFF5C518, 0xFFF5C518, 0xFF000000, 1.0f);
             case "tmdb":
-                return badge(context, "TMDB", 0xFF01B4E4, 0xFFFFFFFF);
+                return new LogoMark(context, "TMDB", 0xFF90CEA1, 0xFF01B4E4, 0xFF0D253F, 0.92f);
             case "tvdb":
                 return badge(context, "TVDB", 0xFF6CD3A0, 0xFF000000);
             default:
                 return null;
+        }
+    }
+
+    /** The IMDb / TMDB wordmark as a small logo tile (drawn flat, so it stays cheap on the TV). */
+    private static final class LogoMark extends View {
+        private final String label;
+        private final int c1, c2, fg;
+        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint txt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF box = new android.graphics.RectF();
+
+        LogoMark(Context context, String label, int c1, int c2, int fg, float widthScale) {
+            super(context);
+            this.label = label; this.c1 = c1; this.c2 = c2; this.fg = fg;
+            txt.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
+            txt.setColor(fg);
+            txt.setTextAlign(android.graphics.Paint.Align.CENTER);
+            txt.setTextScaleX(widthScale);
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            float hh = MeasureSpec.getSize(h) > 0 ? MeasureSpec.getSize(h) : 22 * getResources().getDisplayMetrics().density;
+            txt.setTextSize(hh * 0.64f);
+            int width = (int) (txt.measureText(label) + hh * 0.5f);
+            setMeasuredDimension(width, (int) hh);
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), h = getHeight();
+            fill.setShader(c1 == c2 ? null : new android.graphics.LinearGradient(0, 0, w, 0, c1, c2, android.graphics.Shader.TileMode.CLAMP));
+            fill.setColor(c1);
+            box.set(0, 0, w, h);
+            c.drawRoundRect(box, h * 0.22f, h * 0.22f, fill);
+            c.drawText(label, w / 2f, h / 2f - (txt.ascent() + txt.descent()) / 2f, txt);
         }
     }
 
