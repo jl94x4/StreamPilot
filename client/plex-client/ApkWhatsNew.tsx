@@ -77,6 +77,17 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.897': [
+        {
+            title: 'TV',
+            items: [
+                'Search results are grouped under Movies, TV, Actors, Music and Episodes, each with its own card shape; actors open their page, and your recent searches are kept under the keyboard',
+                'Trailer preview behind movie and show pages is back, with an Up arrow to watch it full screen (or turn on "Trailer on Up" to show only the arrow)',
+                'Change artwork can be moved through poster by poster, and searching no longer loses the highlight at the end of the results',
+                'Tighter spacing between the details, ratings and description on Home and title pages',
+            ],
+        },
+    ],
     '1.0.887': [
         {
             title: 'TV',
