@@ -39,19 +39,31 @@ object NativeTrailerPreview {
     private var hint: View? = null
     private var visible = false      // the first frame is on screen
     private var expanded = false     // full screen: the page's UI is hidden, same player carries on
+    private var manual = false       // "Trailer on Up": only the arrow is shown; nothing plays until Up is pressed
+    private var loading = false
+    private var armedCtx: android.content.Context? = null
+    private var armedTrailer = ""
+    private var armedServer: String? = null
 
     /** The open page's item and its trailer's ratingKey (null when the page has none / it is not a movie or show). */
-    @JvmStatic fun sync(context: android.content.Context, item: JSONObject?, trailerKey: String?, serverId: String?, enabled: Boolean) {
-        main.post { syncNow(context, item, trailerKey, serverId, enabled) }
+    @JvmStatic fun sync(context: android.content.Context, item: JSONObject?, trailerKey: String?, serverId: String?, mode: Int) {
+        main.post { syncNow(context, item, trailerKey, serverId, mode) }
     }
 
-    private fun syncNow(context: android.content.Context, item: JSONObject?, trailerKey: String?, serverId: String?, enabled: Boolean) {
+    private fun syncNow(context: android.content.Context, item: JSONObject?, trailerKey: String?, serverId: String?, mode: Int) {
         val type = item?.optString("type").orEmpty()
-        val want = if (!enabled || item == null || trailerKey.isNullOrEmpty() || (type != "movie" && type != "show")) "" else item.optString("ratingKey") + ":" + trailerKey
+        val want = if (mode == 0 || item == null || trailerKey.isNullOrEmpty() || (type != "movie" && type != "show")) "" else item.optString("ratingKey") + ":" + trailerKey
         if (want == target) return
         stopNow()
         if (want.isEmpty() || done.contains(want)) return
         target = want
+        if (mode == 2) {
+            manual = true
+            armedCtx = context.applicationContext; armedTrailer = trailerKey!!; armedServer = serverId
+            arm()
+            return
+        }
+        manual = false
         val mine = want
         val run = Runnable { begin(context.applicationContext, mine, trailerKey!!, serverId) }
         start = run
@@ -64,8 +76,10 @@ object NativeTrailerPreview {
     private fun stopNow() {
         main.removeCallbacks(start ?: Runnable { })
         start = null
-        if (target.isNotEmpty()) done.add(target)
+        if (target.isNotEmpty() && !manual) done.add(target)
         target = ""
+        manual = false
+        loading = false
         teardown(fade = false)
     }
 
@@ -73,15 +87,15 @@ object NativeTrailerPreview {
         Thread {
             try {
                 val routes = NativeItemExtras.routes(context)
-                val play = routes.handle("/api/media-player/play/$trailerKey", "GET", PlayerLauncher.playQuery(serverId, 0L, null), JSONObject(), setOf("all")) ?: return@Thread
+                val play = routes.handle("/api/media-player/play/$trailerKey", "GET", PlayerLauncher.playQuery(serverId, 0L, null), JSONObject(), setOf("all")) ?: run { main.post { loading = false }; return@Thread }
                 val src = play.optString("src", "")
-                if (src.isEmpty() || src.contains("/api/media-player/")) return@Thread
+                if (src.isEmpty() || src.contains("/api/media-player/")) { main.post { loading = false }; return@Thread }
                 val clientId = CapacitorPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
                 val headers = PlayerLauncher.headers(src, clientId)
                 val sid = play.optString("sessionId", "")
                 val stopBody = if (sid.isNotEmpty() && src.contains("transcode")) JSONObject().put("sessionId", sid).put("serverId", serverId ?: "").put("ratingKey", trailerKey) else null
                 main.post { if (target == mine) show(context, mine, src, headers, sid, stopBody) else stopRemote(context, sid, stopBody) }
-            } catch (e: Exception) { android.util.Log.w("NativeTrailer", "no preview: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeTrailer", "no preview: ${e.message}"); main.post { loading = false } }
         }.start()
     }
 
@@ -93,6 +107,7 @@ object NativeTrailerPreview {
     private fun show(context: android.content.Context, mine: String, src: String, headers: JSONObject, sid: String, stopBody: JSONObject?) {
         val activity: Activity = NativeHomePlugin.instance?.activity ?: return
         try {
+            layer?.let { old -> hint?.animate()?.cancel(); NativeHomePlugin.instance?.removeLayer(old) }
             val props = HashMap<String, String>()
             headers.keys().forEach { props[it] = headers.optString(it) }
             val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(props).setAllowCrossProtocolRedirects(true)
@@ -106,7 +121,31 @@ object NativeTrailerPreview {
             val scrim = View(activity)
             scrim.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.argb(235, 6, 11, 20), Color.argb(150, 6, 11, 20), Color.argb(40, 6, 11, 20)))
             root.addView(scrim, FrameLayout.LayoutParams(-1, -1))
-            // the slow pulsing arrow at the top middle: Up watches the trailer full screen
+            val arrow = makeArrow(activity, root)
+            hint = arrow
+            root.alpha = 0f
+            exo.setVideoTextureView(tv)
+            exo.volume = VOLUME
+            exo.addListener(object : Player.Listener {
+                override fun onVideoSizeChanged(size: VideoSize) { if (size.height > 0) frame.setAspectRatio(size.width * size.pixelWidthHeightRatio / size.height) }
+                override fun onRenderedFirstFrame() { if (player === exo) { visible = true; loading = false; root.animate().alpha(1f).setDuration(if (manual) 200 else 600).start(); if (manual) setExpanded(true) else pulse() } }
+                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED && player === exo) finish() }
+                override fun onPlayerError(error: PlaybackException) { android.util.Log.w("NativeTrailer", "playback failed: ${error.errorCodeName}"); if (player === exo) finish() }
+            })
+            player = exo
+            layer = root
+            scrimView = scrim
+            session = if (stopBody != null) Pair(sid, stopBody) else null
+            NativeHomePlugin.instance?.addUnderPage(root)
+            exo.setMediaItem(MediaItem.fromUri(src))
+            exo.prepare()
+            exo.playWhenReady = true
+        } catch (e: Exception) { android.util.Log.w("NativeTrailer", "show failed: ${e.message}"); teardown(false) }
+    }
+
+    /** The slow pulsing arrow at the top middle: Up watches the trailer full screen. */
+    private fun makeArrow(activity: Activity, root: FrameLayout): View {
+        run {
             val k = activity.resources.displayMetrics.widthPixels / 1920f
             val d = (48 * k).toInt()
             val arrow = object : View(activity) {
@@ -124,29 +163,27 @@ object NativeTrailerPreview {
             }
             arrow.alpha = 0f
             root.addView(arrow, FrameLayout.LayoutParams(d, d, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = (22 * k).toInt() })
+            return arrow
+        }
+    }
+
+    /** "Trailer on Up": a layer holding only the arrow; the trailer is fetched and played when Up is pressed. */
+    private fun arm() {
+        val activity = NativeHomePlugin.instance?.activity ?: return
+        try {
+            val root = FrameLayout(activity)
+            val arrow = makeArrow(activity, root)
             hint = arrow
-            root.alpha = 0f
-            exo.setVideoTextureView(tv)
-            exo.volume = VOLUME
-            exo.addListener(object : Player.Listener {
-                override fun onVideoSizeChanged(size: VideoSize) { if (size.height > 0) frame.setAspectRatio(size.width * size.pixelWidthHeightRatio / size.height) }
-                override fun onRenderedFirstFrame() { if (player === exo) { visible = true; root.animate().alpha(1f).setDuration(600).start(); pulse() } }
-                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED && player === exo) finish() }
-                override fun onPlayerError(error: PlaybackException) { android.util.Log.w("NativeTrailer", "playback failed: ${error.errorCodeName}"); if (player === exo) finish() }
-            })
-            player = exo
             layer = root
-            scrimView = scrim
-            session = if (stopBody != null) Pair(sid, stopBody) else null
+            visible = true
             NativeHomePlugin.instance?.addUnderPage(root)
-            exo.setMediaItem(MediaItem.fromUri(src))
-            exo.prepare()
-            exo.playWhenReady = true
-        } catch (e: Exception) { android.util.Log.w("NativeTrailer", "show failed: ${e.message}"); teardown(false) }
+            pulse()
+        } catch (e: Exception) { android.util.Log.w("NativeTrailer", "arm failed: ${e.message}") }
     }
 
     /** The trailer ended (or broke): fade out, release, and do not start it again on this title. */
     private fun finish() {
+        if (manual) { teardown(fade = false); arm(); return }
         if (target.isNotEmpty()) done.add(target)
         target = ""
         teardown(fade = true)
@@ -172,37 +209,43 @@ object NativeTrailerPreview {
         if (fade && root != null) root.animate().alpha(0f).setDuration(500).withEndAction { release() }.start() else release()
     }
 
-    private fun setExpanded(on: Boolean) {
-        expanded = on
-        scrimView?.animate()?.alpha(if (on) 0f else 1f)?.setDuration(300)?.start()
-        if (on) { hint?.animate()?.cancel(); hint?.alpha = 0f } else pulse()
-        NativeHomePlugin.instance?.setTitleUiHidden(on)
-    }
-
     /**
      * The remote while a trailer plays behind a title page: Up from the Watch row opens it full screen (the same player, nothing restarts);
      * full screen, OK pauses / resumes, Down or Back shrinks it back. Returns true when the key was used.
      */
     @JvmStatic fun onKey(event: android.view.KeyEvent): Boolean {
-        val exo = player ?: return false
         val code = event.keyCode
+        val down = event.action == android.view.KeyEvent.ACTION_DOWN
         if (expanded) {
             if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || code == android.view.KeyEvent.KEYCODE_VOLUME_MUTE) return false
-            val down = event.action == android.view.KeyEvent.ACTION_DOWN
-            if (code == android.view.KeyEvent.KEYCODE_BACK) { if (!down) setExpanded(false); return true }
+            val exo = player ?: return true
+            if (code == android.view.KeyEvent.KEYCODE_BACK) { if (!down) leaveFull(); return true }
             if (!down || event.repeatCount > 0) return true
             when (code) {
-                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> setExpanded(false)
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> leaveFull()
                 android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ->
                     exo.playWhenReady = !exo.playWhenReady
             }
             return true
         }
-        if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && visible) {
-            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && NativeHomePlugin.instance?.pageFocusedKey()?.startsWith("act~") == true) { setExpanded(true); return true }
-            if (event.action == android.view.KeyEvent.ACTION_UP && NativeHomePlugin.instance?.pageFocusedKey()?.startsWith("act~") == true) return true
+        if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && visible && NativeHomePlugin.instance?.pageFocusedKey()?.startsWith("act~") == true) {
+            if (!down) return true
+            if (event.repeatCount > 0) return true
+            if (player != null) { setExpanded(true); return true }
+            if (manual && !loading) {
+                loading = true
+                val ctx = armedCtx
+                if (ctx != null) begin(ctx, target, armedTrailer, armedServer)
+                return true
+            }
+            return true
         }
         return false
+    }
+
+    /** Down / Back from full screen: back to the page; "Trailer on Up" stops the trailer and keeps the arrow. */
+    private fun leaveFull() {
+        if (manual) { teardown(fade = false); arm() } else setExpanded(false)
     }
 
     /** The arrow's slow rise and fall (2.4 s, as the web's pulse); not while full screen or after the preview is gone. */
@@ -213,5 +256,12 @@ object NativeTrailerPreview {
         h.animate().alpha(0.9f).translationY(-3f).setDuration(1200).withEndAction {
             if (hint === h && !expanded && visible) h.animate().alpha(0.25f).translationY(4f).setDuration(1200).withEndAction { if (hint === h) pulse() }.start()
         }.start()
+    }
+
+    private fun setExpanded(on: Boolean) {
+        expanded = on
+        scrimView?.animate()?.alpha(if (on) 0f else 1f)?.setDuration(300)?.start()
+        if (on) { hint?.animate()?.cancel(); hint?.alpha = 0f } else pulse()
+        NativeHomePlugin.instance?.setTitleUiHidden(on)
     }
 }

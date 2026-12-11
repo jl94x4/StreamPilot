@@ -208,6 +208,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.heading(t("settingsSectionTitlePage"))
         r.tg("playThemeTunes")
         r.tg("trailerPreview")
+        r.tg("trailerOnUp")
         r.tg("skipSingleSeason")
         r.tg("showEpisodeFilePills")
         r.tg("cinematicIntro")

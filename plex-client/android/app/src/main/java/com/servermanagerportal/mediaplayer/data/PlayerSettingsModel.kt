@@ -87,7 +87,7 @@ object PlayerSettingsModel {
         put("allowMenuDelete", true); put("playerInfoChips", true); put("libraryStartTab", "remember"); put("libraryDefaultSort", "remember")
         put("searchExcludedLibraries", JSONArray()); put("matchFrameRate", true); put("showChapters", true)
         put("audioPassthrough", false); put("boostDialog", false); put("skipResumePrompt", false); put("normalizeLoudness", false)
-        put("autoQuality", false); put("trailerPreview", false); put("spoilerShows", JSONArray()); put("homeLibraries", JSONObject())
+        put("autoQuality", false); put("trailerPreview", false); put("trailerOnUp", false); put("spoilerShows", JSONArray()); put("homeLibraries", JSONObject())
         put("cinemaTrailers", false); put("cinemaTrailerCount", 0); put("subtitleSize", 100); put("subtitleColor", "#ffffff")
         put("subtitleBackground", "none"); put("subtitlePosition", "bottom")
     }
@@ -281,6 +281,7 @@ object PlayerSettingsModel {
         out.put("normalizeLoudness", isTrue(g("normalizeLoudness")))
         out.put("autoQuality", isTrue(g("autoQuality")))
         out.put("trailerPreview", isTrue(g("trailerPreview")))
+        out.put("trailerOnUp", isTrue(g("trailerOnUp")))
         out.put("spoilerShows", jsonArray((array(g("spoilerShows")) ?: emptyList()).map { trimmed(it) }.filter { it.isNotEmpty() }.distinct().take(500)))
         out.put("homeLibraries", homeLibraries(g("homeLibraries")))
         val trailerCount = Js.number(g("cinemaTrailerCount"))
