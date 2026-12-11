@@ -151,7 +151,11 @@ class ItemPage {
                     val glass = isGlass(act) && !named(act, buttonNames)
                     val box = JSONObject().put("type", "box").put("btn", true).put("strong", act.optString("key").startsWith("trailer-label")).put("key", "act~" + act.optString("key")).put("minH", if (glass) ACTION_H else act.optDouble("h", rowH))
                         .put("primary", primary).put("bw", if (glass) 0.5 else act.optDouble("bw", 0.5))
-                    if (icon != null && glass) {
+                    if (icon != null && glass && icon.optString("n").isNotEmpty()) {
+                        // the server button: the owner's round picture fills the circle
+                        val s = 22.0
+                        box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", "").put("ix", (ACTION_H - s) / 2.0).put("iy", (ACTION_H - s) / 2.0).put("icw", s).put("ich", s)
+                    } else if (icon != null && glass) {
                         val s = if (vec == "rotate-ccw" || vec == "film") 11.25 else 9.0
                         box.put("vec", vec).put("ix", (ACTION_H - s) / 2.0).put("iy", (ACTION_H - s) / 2.0).put("icw", s).put("ich", s)
                     } else if (icon != null && (isPlay(act) || named(act, buttonNames))) {

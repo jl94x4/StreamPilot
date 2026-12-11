@@ -213,6 +213,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("showEpisodeFilePills")
         r.tg("cinematicIntro")
         r.tg("actionButtonNames")
+        r.tg("showServerIcon")
         r.heading(t("settingsSectionRatings"))
         val sources = settings.optJSONObject("ratingSources")
         listOf("imdb", "rtCritics", "rtAudience", "tmdb", "tvdb").forEach { key ->

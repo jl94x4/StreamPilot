@@ -199,6 +199,7 @@ object NativeNavigator {
             val parsed = ItemActions.fromJson(input)
             extras.put("actions", ItemActions.rows(parsed, key, strings, settings.optBoolean("actionButtonNames", false))).put("actionGap", 4.5)
         }
+        withServerIcon(context, extras, key, serverId, settings, warm = true)
         extras.put("glassTabs", settings.optBoolean("glassTabs", true)).put("buttonNames", settings.optBoolean("actionButtonNames", false))
         extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" })
         extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: "act~play:$key")
@@ -220,6 +221,69 @@ object NativeNavigator {
         plugin.showPageJson(json, false, 0, extras.optString("backdrop"))
         syncTheme(context)
         return true
+    }
+
+    /** With two or more servers: the owner's round picture of the server this title is on, just before the three dots (the lookup of the other servers runs once in the background, then the page is drawn again). */
+    private fun withServerIcon(context: Context, extras: JSONObject, key: String, serverId: String?, settings: JSONObject, warm: Boolean = false) {
+        val item = extras.optJSONObject("itemJson") ?: return
+        val srv = serverId ?: item.optString("serverId").takeIf { it != "null" }.orEmpty()
+        if (srv.isEmpty() || !settings.optBoolean("showServerIcon", true) || !ServerCopies.multi(context)) return
+        val acts = extras.optJSONArray("actions")
+        if (acts != null && acts.length() > 0) {
+            val av = ServerCopies.avatar(context, srv)
+            val row = JSONObject().put("key", "servers:$key").put("primary", false).put("h", 28.34).put("w", 28.34)
+                .put("icon", JSONObject().put("v", "server").put("n", av).put("f", av).put("frac", 0.0))
+            val out = org.json.JSONArray()
+            for (i in 0 until acts.length() - 1) out.put(acts.get(i))
+            out.put(row); out.put(acts.get(acts.length() - 1))
+            extras.put("actions", out)
+        }
+        if (warm) ServerCopies.warm(context, item, key, srv) {
+            val still = synchronized(stack) { stack.lastOrNull() }
+            if (still != null && still.key == key) try { open(context, key, serverId, replace = true, refresh = true) } catch (e: Exception) { android.util.Log.w("NativeNav", "server icon redraw failed: ${e.message}") }
+        }
+    }
+
+    @Volatile private var srvCopies: List<ServerCopies.Copy> = emptyList()
+
+    /** The server button: every enabled server that has this title (round picture, name, quality); a pick opens that server's copy. */
+    private fun serversMenu(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val item = top.extras?.optJSONObject("itemJson") ?: return
+        val srv = top.serverId ?: item.optString("serverId").takeIf { it != "null" }.orEmpty()
+        Thread {
+            try {
+                val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                var copies = ServerCopies.cached(top.key, srv)
+                if (copies == null) {
+                    ServerCopies.warm(context, item, top.key, srv) { }
+                    val t0 = System.currentTimeMillis()
+                    while (copies == null && System.currentTimeMillis() - t0 < 12000) { Thread.sleep(150); copies = ServerCopies.cached(top.key, srv) }
+                }
+                if (copies == null) return@Thread
+                srvCopies = copies
+                val items = org.json.JSONArray(); val acts = ArrayList<String>()
+                copies.forEachIndexed { i, c ->
+                    val here = c.server.id == srv
+                    items.put(JSONObject().put("k", "row").put("label", c.server.name).put("icon", c.avatar).put("chev", false).put("dis", false).put("sub", false)
+                        .put("cur", here).put("tick", here).put("val", c.quality).put("valDim", true))
+                    acts.add("srv:$i")
+                }
+                menuActs = acts
+                menuOpen = true
+                NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", strings.t("mediaPlayerPage.availableOn")).put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "servers menu failed: ${e.message}") }
+        }.start()
+    }
+
+    private fun openOtherServer(context: Context, index: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val c = srvCopies.getOrNull(index.toIntOrNull() ?: return) ?: return
+        if (c.server.id == (top.serverId ?: top.extras?.optJSONObject("itemJson")?.optString("serverId"))) return
+        Thread {
+            try { open(context, c.ratingKey, c.server.id, replace = true, focus = "act~servers:${c.ratingKey}") }
+            catch (e: Exception) { android.util.Log.w("NativeNav", "open on ${c.server.name} failed: ${e.message}") }
+        }.start()
     }
 
     private fun trailerOf(node: Any?): String? {
@@ -467,6 +531,7 @@ object NativeNavigator {
             val rows = e2.optJSONArray("episodes")
             for (i in 0 until (rows?.length() ?: 0)) { val row = rows!!.optJSONObject(i) ?: continue; state.episodes.firstOrNull { it.key == row.optString("key") }?.let { row.put("watched", it.watched) } }
             e2.put("actions", ItemActions.rows(ItemActions.fromJson(in2), top.key, strings, NativeSettings(CapacitorPrefs(context)).player().optBoolean("actionButtonNames", false))).put("actionGap", 4.5).put("actionsInput", in2).put("focusKey", focusKey).put("keep", true)
+            withServerIcon(context, e2, top.key, top.serverId, NativeSettings(CapacitorPrefs(context)).player())
             val json = ItemPage().page(e2).toString()
             synchronized(stack) {
                 val at = stack.indexOfLast { it === top }
@@ -651,6 +716,7 @@ object NativeNavigator {
             act.startsWith("spoiler:") -> spoiler(context, act.removePrefix("spoiler:"))
             act == "play-next" -> synchronized(playNextQueue) { playNextQueue.remove(top.key); playNextQueue.add(0, top.key); android.util.Log.i("NativeNav", "queued ${top.key} to play next") }
             act == "refresh" -> refresh(context)
+            act.startsWith("srv:") -> openOtherServer(context, act.removePrefix("srv:"))
             act.startsWith("coll:") -> addToCollection(context, act.removePrefix("coll:"))
             act == "collnew" -> createCollection(context)
             act == "play-version" -> picker(context, "version")
@@ -1172,6 +1238,7 @@ object NativeNavigator {
                 if (k == "person-bio-more") { bio(context); return true }
                 if (k.startsWith("act~shuffle:")) { shuffle(context, k.substringAfter("act~shuffle:")); return true }
                 if (k.startsWith("ext~")) { play(context, k.removePrefix("ext~")); return true }
+                if (k.startsWith("act~servers:")) { if (System.currentTimeMillis() - menuClosedAt > 700) serversMenu(context); return true }
                 if (k.startsWith("act~more:")) { if (System.currentTimeMillis() - menuClosedAt > 700) menu(context); return true }
                 if (k.startsWith("ep~")) { play(context, k.removePrefix("ep~")); return true }
                 if (k.startsWith("tab~")) { tab(context, k.removePrefix("tab~")); return true }

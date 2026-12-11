@@ -1,0 +1,188 @@
+package com.servermanagerportal.mediaplayer
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Shader
+import android.util.Base64
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
+import com.servermanagerportal.mediaplayer.data.ItemService
+import com.servermanagerportal.mediaplayer.data.Js
+import com.servermanagerportal.mediaplayer.data.MirroredPlexState
+import com.servermanagerportal.mediaplayer.data.PlexClient
+import com.servermanagerportal.mediaplayer.data.PlexHeaders
+import com.servermanagerportal.mediaplayer.data.PlexServer
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The title page's server icon (only with two or more servers enabled): the round picture of whoever owns the server this title is
+ * opened from, and the list of servers that have the same title (matched on its plex:// id), each with its quality, to switch to.
+ */
+object ServerCopies {
+    class Copy(val server: PlexServer, val ratingKey: String, val quality: String, val avatar: String)
+
+    private val memo = ConcurrentHashMap<String, List<Copy>>()
+    private val loading = ConcurrentHashMap.newKeySet<String>()
+    private val avatars = ConcurrentHashMap<String, String>()
+    @Volatile private var avatarUrls: Map<String, String>? = null
+    @Volatile private var avatarsAt = 0L
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+    private fun servers(context: Context) = MirroredPlexState(CapacitorPrefs(context)).enabledServers()
+
+    fun multi(context: Context): Boolean = try { servers(context).size > 1 } catch (_: Exception) { false }
+
+    fun cached(key: String, serverId: String): List<Copy>? = memo["$serverId|$key"]
+
+    /** The round picture (base64 PNG) for a server, or the first letter of its name on a colour until the real one is in. */
+    fun avatar(context: Context, serverId: String): String {
+        avatars[serverId]?.let { return it }
+        val name = servers(context).firstOrNull { it.id == serverId }?.name.orEmpty()
+        return letterCircle(name)
+    }
+
+    /** Starts the lookup in the background (once per title); [done] runs when the copies are known and are new. */
+    fun warm(context: Context, item: JSONObject, key: String, serverId: String, done: () -> Unit) {
+        val id = "$serverId|$key"
+        if (memo.containsKey(id) || !loading.add(id)) return
+        Thread {
+            try {
+                val copies = find(context, item, key, serverId)
+                memo[id] = copies
+                done()
+            } catch (e: Exception) {
+                android.util.Log.w("NativeNav", "other servers failed: ${e.message}")
+            } finally { loading.remove(id) }
+        }.start()
+    }
+
+    private fun typeNumber(type: String) = when (type) { "movie" -> 1; "show" -> 2; "season" -> 3; "episode" -> 4; else -> 0 }
+
+    private fun find(context: Context, item: JSONObject, key: String, serverId: String): List<Copy> {
+        val prefs = CapacitorPrefs(context)
+        val state = MirroredPlexState(prefs)
+        val client = PlexClient(state, HttpUrlTransport())
+        val urls = avatarUrls(context)
+        val guid = Js.str(item.opt("plexGuid")).trim()
+        val type = Js.str(item.opt("type"))
+        val out = ArrayList<Copy>()
+        for (server in state.enabledServers()) {
+            var rk = ""; var quality = ""
+            if (server.id == serverId) { rk = key; quality = qualityOf(item, type) }
+            else if (guid.isNotEmpty()) {
+                try {
+                    val q = "/library/all?guid=${enc(guid)}" + (typeNumber(type).takeIf { it > 0 }?.let { "&type=$it" } ?: "")
+                    val meta = Js.list(PlexClient.containerOf(client.pms(q, server, 6000)).opt("Metadata")).firstOrNull()
+                    if (meta != null) { rk = Js.str(meta.opt("ratingKey")); quality = qualityOf(meta, type) }
+                } catch (_: Exception) { }
+            }
+            if (rk.isEmpty()) continue
+            out.add(Copy(server, rk, quality, avatarFor(server, urls[server.id])))
+        }
+        return out
+    }
+
+    /** "4K · HEVC · 8.2 GB" for a movie / episode, "12 episodes" for a show. */
+    private fun qualityOf(meta: JSONObject, type: String): String {
+        if (type == "show") { val n = meta.optInt("leafCount"); return if (n > 0) "$n episodes" else "" }
+        val media = Js.list(meta.opt("Media")).ifEmpty { Js.list(meta.opt("versions")) }
+        val best = media.maxByOrNull { Js.number(it.opt("height")) ?: 0.0 } ?: return ""
+        val res = Js.str(best.opt("videoResolution")).lowercase().ifEmpty { Js.str(best.opt("resolution")).lowercase() }
+        val label = when { res == "4k" || res == "2160" -> "4K"; res == "sd" -> "SD"; res.isNotEmpty() && res.all { it.isDigit() } -> res + "p"; else -> res.uppercase() }
+        val codec = Js.str(best.opt("videoCodec")).uppercase()
+        val bytes = Js.list(best.opt("Part")).firstOrNull()?.let { Js.number(it.opt("size")) } ?: 0.0
+        val size = if (bytes > 0) String.format(java.util.Locale.US, "%.1f GB", bytes / 1073741824.0) else ""
+        return listOf(label, codec, size).filter { it.isNotEmpty() }.joinToString(" · ")
+    }
+
+    // ---- the round pictures ----
+
+    private fun avatarFor(server: PlexServer, url: String?): String {
+        avatars[server.id]?.let { return it }
+        if (!url.isNullOrEmpty()) {
+            try {
+                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 5000; c.readTimeout = 5000
+                val bmp = c.inputStream.use { BitmapFactory.decodeStream(it) }
+                if (bmp != null) { val b64 = circle(bmp); avatars[server.id] = b64; return b64 }
+            } catch (_: Exception) { }
+        }
+        return letterCircle(server.name)
+    }
+
+    private fun circle(src: Bitmap): String {
+        val s = 72
+        val sq = Bitmap.createScaledBitmap(src, s, s, true)
+        val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG); p.shader = BitmapShader(sq, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        Canvas(out).drawCircle(s / 2f, s / 2f, s / 2f, p)
+        return png(out)
+    }
+
+    private fun letterCircle(name: String): String {
+        val s = 72
+        val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val hue = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG); p.color = Color.HSVToColor(floatArrayOf(hue, 0.55f, 0.75f))
+        c.drawCircle(s / 2f, s / 2f, s / 2f, p)
+        p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; p.textSize = s * 0.5f; p.isFakeBoldText = true
+        c.drawText(name.trim().take(1).uppercase().ifEmpty { "?" }, s / 2f, s / 2f - (p.descent() + p.ascent()) / 2f, p)
+        return png(out)
+    }
+
+    private fun png(b: Bitmap): String {
+        val o = java.io.ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.PNG, 100, o)
+        return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP)
+    }
+
+    /** server id -> the owner's Plex picture, from plex.tv (the account's own picture for its own servers, the friend's for shared ones); kept a day. */
+    private fun avatarUrls(context: Context): Map<String, String> {
+        avatarUrls?.let { if (System.currentTimeMillis() - avatarsAt < 86_400_000L) return it }
+        val prefs = CapacitorPrefs(context)
+        try {
+            val saved = JSONObject(prefs.get("smp-server-avatars-native-v1") ?: "")
+            if (System.currentTimeMillis() - saved.optLong("t") < 86_400_000L) {
+                val m = saved.getJSONObject("m"); val map = HashMap<String, String>()
+                for (k in m.keys()) map[k] = m.getString(k)
+                avatarUrls = map; avatarsAt = saved.optLong("t"); return map
+            }
+        } catch (_: Exception) { }
+        val state = MirroredPlexState(prefs)
+        val token = state.ownerToken().ifEmpty { state.sessionToken() }
+        val map = HashMap<String, String>()
+        if (token.isNotEmpty()) try {
+            val transport = HttpUrlTransport()
+            val hdrs = PlexHeaders.build(state.clientId(), token)
+            fun get(url: String): Any? = try {
+                transport.get(ItemService.withPlexQuery(url, token, state.clientId()), hdrs, 8000)?.trim()?.let { t -> if (t.startsWith("[")) JSONArray(t) else if (t.startsWith("{")) JSONObject(t) else null }
+            } catch (_: Exception) { null }
+            val me = get("https://plex.tv/api/v2/user") as? JSONObject
+            val friends = (get("https://plex.tv/api/v2/friends") as? JSONArray)?.let { Js.list(it) }.orEmpty()
+            val res = (get("https://plex.tv/api/v2/resources?includeHttps=0&includeRelay=0") as? JSONArray)?.let { Js.list(it) }.orEmpty()
+            for (r in res) {
+                if (!Js.str(r.opt("provides")).contains("server")) continue
+                val id = Js.str(Js.first(r.opt("clientIdentifier"), r.opt("machineIdentifier"), r.opt("name"))).trim()
+                val owned = r.opt("owned") == true || Js.str(r.opt("owned")) == "1"
+                val thumb = if (owned) Js.str(me?.opt("thumb")) else {
+                    val ownerId = Js.str(r.opt("ownerId")); val title = Js.str(r.opt("sourceTitle"))
+                    val f = friends.firstOrNull { ownerId.isNotEmpty() && Js.str(it.opt("id")) == ownerId }
+                        ?: friends.firstOrNull { title.isNotEmpty() && (Js.str(it.opt("title")).equals(title, true) || Js.str(it.opt("username")).equals(title, true)) }
+                    Js.str(f?.opt("thumb"))
+                }
+                if (id.isNotEmpty() && thumb.isNotEmpty()) map[id] = thumb
+            }
+            prefs.put("smp-server-avatars-native-v1", JSONObject().put("t", System.currentTimeMillis()).put("m", JSONObject(map as Map<*, *>)).toString())
+        } catch (e: Exception) { android.util.Log.w("NativeNav", "server avatars failed: ${e.message}") }
+        if (map.isNotEmpty()) { avatarUrls = map; avatarsAt = System.currentTimeMillis() }
+        return map
+    }
+}

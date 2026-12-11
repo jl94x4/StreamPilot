@@ -364,7 +364,7 @@ final class NativeMenuView extends FrameLayout {
             TextView v = text(val, 22, cell.valueDim ? 0x73FFFFFF : 0xF2FFFFFF, false);
             v.setSingleLine(true);
             v.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            v.setMaxWidth(px(170));
+            v.setMaxWidth(px(260));
             LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             vlp.leftMargin = px(12); vlp.rightMargin = px(8);
             row.addView(v, vlp);
