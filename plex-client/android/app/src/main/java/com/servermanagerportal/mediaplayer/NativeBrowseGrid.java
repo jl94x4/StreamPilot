@@ -1629,6 +1629,7 @@ final class NativeBrowseGrid extends FrameLayout {
             tileLook = "tile".equals(item.type);
             bindTile(item, w, h);
             if (item.spoiler) images.loadStill(item.img, image, w, h, true);
+            else if (item.circle) images.load(item.img, image, w, h, () -> image.setImageBitmap(personPlaceholder(w)));
             else images.load(item.img, image, w, h);
             int barH = px(8f);
             ((LayoutParams) barTrack.getLayoutParams()).height = barH;
@@ -1662,6 +1663,37 @@ final class NativeBrowseGrid extends FrameLayout {
                 tick.setVisibility(GONE);
             }
             setFocusedLook(getParent() != null && ((View) getParent()).isFocused());
+        }
+
+        /** A person with no photo: the web page's head-and-shoulders on the card's dark fill. */
+        private Bitmap personPlaceholder(int w) {
+            int size = Math.max(8, w);
+            Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(bmp);
+            cv.drawColor(Color.rgb(22, 27, 34));
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(Color.argb(160, 148, 163, 184));
+            float sz = size * 0.30f, s = sz / 24f, ox = (size - sz) / 2f, oy = (size - sz) / 2f;
+            p.setStrokeWidth(2f * s);
+            cv.drawCircle(ox + 9 * s, oy + 7 * s, 4 * s, p);
+            Path path = new Path();
+            path.moveTo(ox + 2 * s, oy + 21 * s); path.lineTo(ox + 2 * s, oy + 19 * s);
+            path.cubicTo(ox + 2 * s, oy + 16.8f * s, ox + 4 * s, oy + 15 * s, ox + 6 * s, oy + 15 * s);
+            path.lineTo(ox + 12 * s, oy + 15 * s);
+            path.cubicTo(ox + 14 * s, oy + 15 * s, ox + 16 * s, oy + 16.8f * s, ox + 16 * s, oy + 19 * s);
+            path.lineTo(ox + 16 * s, oy + 21 * s);
+            cv.drawPath(path, p);
+            path.reset();
+            path.moveTo(ox + 16 * s, oy + 3.1f * s);
+            path.cubicTo(ox + 18.3f * s, oy + 3.7f * s, ox + 19.5f * s, oy + 5.2f * s, ox + 19.5f * s, oy + 7 * s);
+            path.cubicTo(ox + 19.5f * s, oy + 8.8f * s, ox + 18.3f * s, oy + 10.3f * s, ox + 16 * s, oy + 10.9f * s);
+            cv.drawPath(path, p);
+            path.reset();
+            path.moveTo(ox + 22 * s, oy + 21 * s); path.lineTo(ox + 22 * s, oy + 19 * s);
+            path.cubicTo(ox + 22 * s, oy + 17.2f * s, ox + 20.8f * s, oy + 15.6f * s, ox + 19 * s, oy + 15.1f * s);
+            cv.drawPath(path, p);
+            return bmp;
         }
 
         /** Studios tile: tinted backdrop, colour wash and the whitened logo (or the name when there is none). */
