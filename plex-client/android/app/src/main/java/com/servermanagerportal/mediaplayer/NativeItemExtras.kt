@@ -233,7 +233,7 @@ object NativeItemExtras {
             val dur = if (com.servermanagerportal.mediaplayer.data.Js.truthy(x.opt("durationMs"))) com.servermanagerportal.mediaplayer.data.ItemChips.duration(x.opt("durationMs")).let { if (it.isEmpty()) "" else " · $it" } else ""
             cards.put(JSONObject().put("key", com.servermanagerportal.mediaplayer.data.Js.str(x.opt("ratingKey")))
                 .put("img", ItemImages.person(com.servermanagerportal.mediaplayer.data.Js.str(x.opt("thumb"))) ?: "")
-                .put("title", com.servermanagerportal.mediaplayer.data.Js.str(x.opt("title"))).put("sub", label + dur))
+                .put("title", com.servermanagerportal.mediaplayer.data.Js.str(x.opt("title"))).put("sub", label + dur).put("trailer", kind))
         }
         return if (cards.length() == 0) null else JSONObject().put("title", "Extras").put("kind", "extra").put("cards", cards)
     }

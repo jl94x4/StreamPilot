@@ -1,0 +1,145 @@
+package com.servermanagerportal.mediaplayer
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.view.TextureView
+import android.view.View
+import android.widget.FrameLayout
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import org.json.JSONObject
+
+/**
+ * Settings > Title pages > Trailer preview: four seconds after a movie / show page opens, its trailer (a Plex extra) plays quietly behind the page,
+ * fades in over the backdrop, and fades out when it ends. It ends for good on that title once the page is left or Play is pressed; a transcoded
+ * trailer's server session is stopped with it. The web page's TrailerPreview, native.
+ */
+object NativeTrailerPreview {
+    private const val DELAY_MS = 4000L
+    private const val VOLUME = 0.6f
+    private val main = Handler(Looper.getMainLooper())
+
+    private var target = ""          // "<pageKey>:<trailerKey>" being shown / waited for
+    private val done = HashSet<String>()
+    private var player: ExoPlayer? = null
+    private var layer: View? = null
+    private var session: Pair<String, JSONObject>? = null   // transcode session to stop: (sessionId, body)
+    private var start: Runnable? = null
+
+    /** The open page's item and its trailer's ratingKey (null when the page has none / it is not a movie or show). */
+    @JvmStatic fun sync(context: android.content.Context, item: JSONObject?, trailerKey: String?, serverId: String?, enabled: Boolean) {
+        main.post { syncNow(context, item, trailerKey, serverId, enabled) }
+    }
+
+    private fun syncNow(context: android.content.Context, item: JSONObject?, trailerKey: String?, serverId: String?, enabled: Boolean) {
+        val type = item?.optString("type").orEmpty()
+        val want = if (!enabled || item == null || trailerKey.isNullOrEmpty() || (type != "movie" && type != "show")) "" else item.optString("ratingKey") + ":" + trailerKey
+        if (want == target) return
+        stopNow()
+        if (want.isEmpty() || done.contains(want)) return
+        target = want
+        val mine = want
+        val run = Runnable { begin(context.applicationContext, mine, trailerKey!!, serverId) }
+        start = run
+        main.postDelayed(run, DELAY_MS)
+    }
+
+    /** The page was left, Play was pressed, or the app paused: the preview ends for good on this title. */
+    @JvmStatic fun stop() { main.post { stopNow() } }
+
+    private fun stopNow() {
+        main.removeCallbacks(start ?: Runnable { })
+        start = null
+        if (target.isNotEmpty()) done.add(target)
+        target = ""
+        teardown(fade = false)
+    }
+
+    private fun begin(context: android.content.Context, mine: String, trailerKey: String, serverId: String?) {
+        Thread {
+            try {
+                val routes = NativeItemExtras.routes(context)
+                val play = routes.handle("/api/media-player/play/$trailerKey", "GET", PlayerLauncher.playQuery(serverId, 0L, null), JSONObject(), setOf("all")) ?: return@Thread
+                val src = play.optString("src", "")
+                if (src.isEmpty() || src.contains("/api/media-player/")) return@Thread
+                val clientId = CapacitorPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
+                val headers = PlayerLauncher.headers(src, clientId)
+                val sid = play.optString("sessionId", "")
+                val stopBody = if (sid.isNotEmpty() && src.contains("transcode")) JSONObject().put("sessionId", sid).put("serverId", serverId ?: "").put("ratingKey", trailerKey) else null
+                main.post { if (target == mine) show(context, mine, src, headers, sid, stopBody) else stopRemote(context, sid, stopBody) }
+            } catch (e: Exception) { android.util.Log.w("NativeTrailer", "no preview: ${e.message}") }
+        }.start()
+    }
+
+    private fun stopRemote(context: android.content.Context, sid: String, body: JSONObject?) {
+        if (body == null || sid.isEmpty()) return
+        Thread { try { NativeItemExtras.routes(context).handle("/api/media-player/stop", "POST", "", body, setOf("all")) } catch (_: Exception) { } }.start()
+    }
+
+    private fun show(context: android.content.Context, mine: String, src: String, headers: JSONObject, sid: String, stopBody: JSONObject?) {
+        val activity: Activity = NativeHomePlugin.instance?.activity ?: return
+        try {
+            val props = HashMap<String, String>()
+            headers.keys().forEach { props[it] = headers.optString(it) }
+            val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(props).setAllowCrossProtocolRedirects(true)
+            val exo = ExoPlayer.Builder(activity).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build()
+            val frame = AspectRatioFrameLayout(activity).apply { setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM) }
+            val tv = TextureView(activity)
+            frame.addView(tv, FrameLayout.LayoutParams(-1, -1))
+            val root = FrameLayout(activity)
+            root.addView(frame, FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER))
+            // dark from the left and the bottom, so the page's text stays readable over moving pictures
+            val scrim = View(activity)
+            scrim.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.argb(235, 6, 11, 20), Color.argb(150, 6, 11, 20), Color.argb(40, 6, 11, 20)))
+            root.addView(scrim, FrameLayout.LayoutParams(-1, -1))
+            root.alpha = 0f
+            exo.setVideoTextureView(tv)
+            exo.volume = VOLUME
+            exo.addListener(object : Player.Listener {
+                override fun onVideoSizeChanged(size: VideoSize) { if (size.height > 0) frame.setAspectRatio(size.width * size.pixelWidthHeightRatio / size.height) }
+                override fun onRenderedFirstFrame() { if (player === exo) root.animate().alpha(1f).setDuration(600).start() }
+                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED && player === exo) finish() }
+                override fun onPlayerError(error: PlaybackException) { android.util.Log.w("NativeTrailer", "playback failed: ${error.errorCodeName}"); if (player === exo) finish() }
+            })
+            player = exo
+            layer = root
+            session = if (stopBody != null) Pair(sid, stopBody) else null
+            NativeHomePlugin.instance?.addUnderPage(root)
+            exo.setMediaItem(MediaItem.fromUri(src))
+            exo.prepare()
+            exo.playWhenReady = true
+        } catch (e: Exception) { android.util.Log.w("NativeTrailer", "show failed: ${e.message}"); teardown(false) }
+    }
+
+    /** The trailer ended (or broke): fade out, release, and do not start it again on this title. */
+    private fun finish() {
+        if (target.isNotEmpty()) done.add(target)
+        target = ""
+        teardown(fade = true)
+    }
+
+    private fun teardown(fade: Boolean) {
+        val exo = player
+        val root = layer
+        val s = session
+        player = null
+        layer = null
+        session = null
+        if (s != null) NativeHomePlugin.instance?.activity?.applicationContext?.let { stopRemote(it, s.first, s.second) }
+        val release = {
+            try { exo?.release() } catch (_: Exception) { }
+            if (root != null) NativeHomePlugin.instance?.removeLayer(root)
+        }
+        if (fade && root != null) root.animate().alpha(0f).setDuration(500).withEndAction { release() }.start() else release()
+    }
+}

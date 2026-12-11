@@ -155,6 +155,7 @@ object NativeNavigator {
     private fun closeAll() {
         synchronized(stack) { stack.clear() }
         NativeThemeTune.stop()
+        NativeTrailerPreview.stop()
         NativeHomePlugin.instance?.hidePageNative()
         restoreInterceptor()
     }
@@ -211,8 +212,23 @@ object NativeNavigator {
         return true
     }
 
+    private fun trailerOf(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                val k = node.optString("key")
+                if (k.startsWith("ext~") && node.optBoolean("trailer")) return k.removePrefix("ext~")
+                val it = node.keys()
+                while (it.hasNext()) trailerOf(node.opt(it.next()))?.let { r -> return r }
+            }
+            is org.json.JSONArray -> for (i in 0 until node.length()) trailerOf(node.opt(i))?.let { r -> return r }
+        }
+        return null
+    }
+
     private fun syncTheme(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() }
+        val on = top != null && !top.person && NativeSettings(CapacitorPrefs(context)).player().optBoolean("trailerPreview", false)
+        NativeTrailerPreview.sync(context, top?.extras?.optJSONObject("itemJson"), if (on) try { trailerOf(JSONObject(top!!.json)) } catch (_: Exception) { null } else null, top?.serverId, on)
         NativeThemeTune.sync(top?.extras?.optJSONObject("itemJson"), top != null && NativeSettings(CapacitorPrefs(context)).player().optBoolean("playThemeTunes", true))
     }
 
@@ -295,6 +311,7 @@ object NativeNavigator {
 
     /** Watch: the same direct launch `playTitle` makes (resume offset and tracks from what Kotlin remembers); shows and seasons are not wired yet. */
     private fun play(context: Context, key: String, offsetMs: Long? = null, pick: PlayerLauncher.Picks? = null, ask: Boolean = false) {
+        NativeTrailerPreview.stop()
         val activity = NativeHomePlugin.instance?.activity ?: return
         if (busy) return
         busy = true

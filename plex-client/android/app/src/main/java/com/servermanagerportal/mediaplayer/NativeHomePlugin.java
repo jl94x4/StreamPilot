@@ -1772,6 +1772,23 @@ public class NativeHomePlugin extends Plugin {
 
     private NativePageView pageView;
 
+    /** A full-screen layer (the trailer preview) just under the title page: above the backdrop, below the page's text and rows. */
+    void addUnderPage(final View v) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            ViewGroup parent = activity.findViewById(android.R.id.content);
+            int at = pageView != null ? parent.indexOfChild(pageView) : -1;
+            parent.addView(v, at >= 0 ? at : parent.getChildCount(), new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        });
+    }
+
+    void removeLayer(final View v) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> { if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v); });
+    }
+
     private NativePageView ensurePage(Activity activity) {
         if (pageView != null) return pageView;
         ensureView(activity);
