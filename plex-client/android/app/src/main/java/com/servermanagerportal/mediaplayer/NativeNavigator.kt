@@ -126,6 +126,7 @@ object NativeNavigator {
                 return@Interceptor true
             }
         }
+        if (event == "open" && personCard == null && key.startsWith("trailer:")) { playHomeTrailer(context, key); return@Interceptor true }
         val ratingKey = personCard ?: key
         if (!active) { fromBrowse = browse; fromCardKey = if (personCard != null) key else "" }
         Thread {
@@ -175,6 +176,7 @@ object NativeNavigator {
      * native rail card it was opened from) comes back with navBack so the screen can refocus it. False when the page cannot be built.
      */
     fun openFromScreen(context: Context, key: String, serverId: String?, cardKey: String): Boolean {
+        if (key.startsWith("trailer:")) { playHomeTrailer(context, key); return true }
         if (!active) { fromBrowse = true; fromCardKey = cardKey }
         val ok = openProgressive(context, key, serverId)
         if (ok) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
@@ -319,6 +321,18 @@ object NativeNavigator {
     }
 
     /** Watch: the same direct launch `playTitle` makes (resume offset and tracks from what Kotlin remembers); shows and seasons are not wired yet. */
+    /** Enter on a Home Trailers card: the clip's own stream plays full screen in the player. */
+    private fun playHomeTrailer(context: Context, key: String) {
+        val activity = NativeHomePlugin.instance?.activity ?: return
+        Thread {
+            try {
+                val (url, title) = NativeHomeTrailers.stream(context, key) ?: return@Thread
+                val intent = PlayerLauncher.streamIntent(context, url, title)
+                activity.runOnUiThread { PlayerBridge.get().setPlayerForeground(true); activity.startActivity(intent); activity.overridePendingTransition(0, 0) }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "trailer failed: ${e.message}") }
+        }.start()
+    }
+
     private fun play(context: Context, key: String, offsetMs: Long? = null, pick: PlayerLauncher.Picks? = null, ask: Boolean = false) {
         NativeTrailerPreview.stop()
         val activity = NativeHomePlugin.instance?.activity ?: return

@@ -143,6 +143,7 @@ object NativeBoot {
                 NativeItemExtras.warmWatchlist(context)
                 heroCovers(context, home)
                 watchlistRow(context, home)
+                trailersRow(context, home)
                 onNowRow(context, home)
                 NativeAppLog.add("home", "Home loaded: " + JSONObject(json).optJSONArray("rows")?.length() + " rows")
                 if (isTv(context)) {
@@ -373,6 +374,31 @@ object NativeBoot {
     /** The plain hub rows as the native Home draws them (`buildNativeHomePayload` of nativeHomePayload.ts, with the card choices of `BrowseCards`). */
     /** The Watchlist's titles, fetched after Home is up (the account's Watchlist is a request to Plex's cloud). */
     @Volatile private var watchlistItems: List<JSONObject>? = null
+    @Volatile private var trailerItems: List<JSONObject>? = null
+
+    /** Settings > Home > Trailers: Plex's trailer hubs as a 16:9 row under Continue Watching, fetched after Home is up. */
+    private fun trailersRow(context: Context, home: JSONObject) {
+        if (!isTv(context)) return
+        Thread {
+            try {
+                val list = NativeHomeTrailers.items(context)
+                trailerItems = list
+                android.util.Log.i("NativeBoot", "trailers row " + list.size)
+                if (list.isNotEmpty()) drawRows(context, homeRows(context, home))
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "trailers row failed: ${e.message}") }
+        }.start()
+    }
+
+    /** An item's backdrop path as a full address: a bare /library path (Continue Watching items) borrows the server and token of the item's poster address. */
+    private fun absoluteArt(item: JSONObject): String {
+        val art = Js.str(item.opt("art")).trim()
+        val thumb = Js.str(item.opt("thumb")).trim()
+        if (art.isEmpty()) return Js.str(item.opt("heroArt")).ifEmpty { thumb }
+        if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(art) || !art.startsWith("/") ) return art
+        if (thumb.contains("/photo/:/transcode") && thumb.contains("url=")) return thumb.replace(Regex("url=[^&]*"), "url=" + java.net.URLEncoder.encode(art, "UTF-8"))
+        val hero = Js.str(item.opt("heroArt"))
+        return if (hero.startsWith("http")) hero else art
+    }
 
     internal fun homeRows(context: Context, home: JSONObject): String {
         val settings = NativeSettings(CapacitorPrefs(context))
@@ -390,7 +416,7 @@ object NativeBoot {
             for (i in 0 until cards.length()) {
                 val item = list[i]
                 if (!tv && cards.getJSONObject(i).optString("title").isEmpty()) cards.getJSONObject(i).put("title", Js.str(item.opt("title")))
-                val art = Js.str(item.opt("art")).ifEmpty { Js.str(item.opt("thumb")) }
+                val art = absoluteArt(item)
                 cards.getJSONObject(i).put("backdrop", BrowseCards.absoluteUrl(ItemImages.backdrop(art, device).orEmpty()))
             }
             return JSONObject().put("id", id).put("title", title).put("aspect", if (landscape) "16/9" else if (music) "square" else "2/3")
@@ -401,6 +427,10 @@ object NativeBoot {
         val cwHub = hubs.firstOrNull { HomeHubs.continueHub(it) }
         val cw = items(cwHub?.optJSONArray("items")).ifEmpty { items(home.optJSONArray("continueWatching")) }.filter { !BrowseCards.isMusic(it) }
         if (player.optBoolean("showContinueWatching", true)) row(cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" }, cwHub?.optString("title").orEmpty().ifEmpty { "Continue Watching" }, cw, false)?.let { rows.put(it) }
+        if (player.optString("homeTrailers", "off") != "off") trailerItems?.takeIf { it.isNotEmpty() }?.let { tr ->
+            val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+            row("home.trailers", s.t("mediaPlayerPage.homeTrailersTitle").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Trailers", tr, true)?.let { rows.put(it) }
+        }
         if (player.optBoolean("showWatchlist", true)) watchlistItems?.takeIf { it.isNotEmpty() }?.let { wl ->
             val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             row("home.watchlist", s.t("mediaPlayerPage.navWatchlist").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Watchlist", wl.filter { !BrowseCards.isMusic(it) }, false)?.let { rows.put(it) }

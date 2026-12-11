@@ -315,6 +315,14 @@ object PlayerLauncher {
         return makeIntent(context, play.optString("src"), row.optString("title", ""), play.optLong("offsetMs", 0L), "{}", session, settings)
     }
 
+    /** A bare stream address (a Home trailer clip) as a full-screen play. */
+    fun streamIntent(context: Context, url: String, title: String): Intent {
+        val settings = com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(context)).player()
+        val play = JSONObject().put("src", url).put("offsetMs", 0).put("item", JSONObject().put("title", title).put("type", "movie").put("ratingKey", ""))
+        val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(autoplayNext = false))
+        return makeIntent(context, url, title, 0L, "{}", session, settings)
+    }
+
     private fun makeIntent(context: Context, src: String, title: String, offsetMs: Long, headersJson: String, session: JSONObject, settings: JSONObject): Intent =
         Intent(context, PlayerActivity::class.java).apply {
             putExtra(PlayerActivity.EXTRA_URL, src)
