@@ -1135,7 +1135,15 @@ final class NativePageView extends FrameLayout {
         }
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
         if (focused == null) {
-            if (up || down) scrollTo(scrollY + (down ? 1 : -1) * getHeight() * 0.6f, true);
+            // The page has no focus (it was rebuilt under the remote): any arrow lands on the first thing that can take it, never a dead page
+            Node first = null;
+            for (Node c : focusables) if (first == null || c.y < first.y || (c.y == first.y && c.x < first.x)) first = c;
+            if (first != null) {
+                focused = first;
+                reveal(first);
+                body.invalidate();
+                if (first.notify) listener.onFocus(PREFIX + first.key);
+            } else if (up || down) scrollTo(scrollY + (down ? 1 : -1) * getHeight() * 0.6f, true);
             return true;
         }
         Node to = neighbour(focused, left ? -1 : right ? 1 : 0, up ? -1 : down ? 1 : 0);
@@ -1151,10 +1159,7 @@ final class NativePageView extends FrameLayout {
                 for (Node c : focusables) if (c.owner == null && c.y == first.y && c.x < to.x) to = c;
             }
         }
-        if (to == null && left) { boolean episodic = false;
-            for (Node c : focusables) if (c.menuEdge || c.key.startsWith("ep~") || c.key.startsWith("tab~")) { episodic = true; break; }
-            // a movie page has no episodes, tabs or seasons: its first button opens the menu
-            if (focused.key.startsWith("ep~") || focused.key.startsWith("tab~") || focused.menuEdge || (!episodic && focused.key.startsWith("act~"))) listener.onPageEdgeLeft(); return true; } // the menu opens from the first episode or the first season tab only
+        if (to == null && left) { listener.onPageEdgeLeft(); return true; } // nothing further left: the menu opens from anywhere on the page's left edge
         if (to != null) {
             if (to.notify && to.owner != null) lastEpisodeKey = to.key;
             focused = to;

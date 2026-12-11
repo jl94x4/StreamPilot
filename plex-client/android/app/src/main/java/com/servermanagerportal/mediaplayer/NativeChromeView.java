@@ -140,6 +140,18 @@ final class NativeChromeView extends FrameLayout {
     private float k = 1f;
     private boolean navOn;
     private boolean expanded;
+    /** The open menu slides in from the left edge (0 = off screen, 1 = in place). */
+    private float slide = 1f;
+    private android.animation.ValueAnimator slideAnim;
+    private void startSlide() {
+        if (slideAnim != null) slideAnim.cancel();
+        slide = 0f;
+        slideAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        slideAnim.setDuration(NativeMotion.dur(200));
+        slideAnim.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        slideAnim.addUpdateListener(a -> { slide = (float) a.getAnimatedValue(); body.invalidate(); });
+        slideAnim.start();
+    }
     private int panelColor;
     private float rootX;
     private float rootY;
@@ -221,7 +233,9 @@ final class NativeChromeView extends FrameLayout {
         JSONObject nav = root.optJSONObject("nav");
         navOn = nav != null;
         if (nav != null) {
+            boolean wasExpanded = expanded;
             expanded = nav.optBoolean("expanded", false);
+            if (expanded && !wasExpanded) startSlide(); else if (!expanded) { if (slideAnim != null) slideAnim.cancel(); slide = 1f; }
             panelColor = nav.optInt("panel", 0);
             rootX = (float) nav.optDouble("x", 0);
             rootY = (float) nav.optDouble("y", 0);
@@ -669,6 +683,8 @@ final class NativeChromeView extends FrameLayout {
             if (npOn) drawNp(c);
             if (!navOn) return;
             boolean held = isFocused();
+            boolean sliding = expanded && slide < 1f;
+            if (sliding) { c.save(); c.translate(-(1f - slide) * (rootX + rootW + 24f) * k, 0f); }
             // Panel.
             if (panelColor != 0) {
                 paint.setStyle(Paint.Style.FILL);
@@ -700,6 +716,7 @@ final class NativeChromeView extends FrameLayout {
                 }
             }
             c.restore();
+            if (sliding) c.restore();
         }
 
         private void drawItem(Canvas c, Item it, boolean focus) {
