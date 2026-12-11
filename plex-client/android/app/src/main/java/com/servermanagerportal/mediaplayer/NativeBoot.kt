@@ -120,10 +120,15 @@ object NativeBoot {
     /** Loads `GET /home` and puts the rows up; a failure shows the same Retry panel a title that would not load shows. */
     private val homeLoading = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    @Volatile private var partialRetries = 0
+    @Volatile private var retrying = false
+
     fun showHome(activity: Activity) {
         val context = activity.applicationContext
         // Two callers at start-up used to load Home twice at once (rows drawn, then drawn again): one load at a time
         if (!homeLoading.compareAndSet(false, true)) { android.util.Log.i("NativeBoot", "home load already running"); return }
+        if (!retrying) partialRetries = 0
+        retrying = false
         Thread {
             try {
                 NativeAppearance.apply(context)
@@ -168,6 +173,11 @@ object NativeBoot {
                 dismissSplash(activity)
                 NativeNavigator.hideFailPanel()
                 homeReady = true
+                // A server that was slow to answer (its libraries are missing from the side menu): ask again a few times, it is kept once it has answered
+                if (isTv(context) && home.optBoolean("partial") && partialRetries < 3) {
+                    partialRetries++
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ retrying = true; showHome(activity) }, 6000)
+                }
                 pendingLink?.let { pendingLink = null; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ it() }, 900) }
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "home failed: ${e.message}")
