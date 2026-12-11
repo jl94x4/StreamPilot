@@ -83,6 +83,10 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         for (Plugin host : hosts) host.destroy();
         super.onDestroy();
+        // Leaving the app (Back / Exit) must end the process: the native boot and navigator keep their state in
+        // process-wide objects (NativeBoot.running etc.), so a relaunch into the surviving process would sit on the
+        // loading screen and then show an empty page. A rotation / density recreate is not finishing, so it is spared.
+        if (isFinishing() && isTelevisionDevice(this)) android.os.Process.killProcess(android.os.Process.myPid());
     }
 
     private String appVersionName() {
@@ -125,6 +129,8 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void handleOnBackPressed() {
                 if (PhoneNavigator.INSTANCE.handleBack()) return;
+                NativeHomePlugin home = NativeHomePlugin.instance;
+                if (isTelevisionDevice(MainActivity.this) && home != null && home.tryBack()) return;
                 setEnabled(false);
                 try {
                     getOnBackPressedDispatcher().onBackPressed();

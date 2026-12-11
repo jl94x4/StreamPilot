@@ -2677,6 +2677,12 @@ public class NativeHomePlugin extends Plugin {
         return rail;
     }
 
+    /** Back when no native view has focus (the plugin's own Back callback is off): the same screens still own it, so it must not fall through and close the app. */
+    boolean tryBack() {
+        Interceptor hook = interceptor;
+        return hook != null && hook.handle("back", "", "");
+    }
+
     private void emit(String event, String rowId, String key) {
         if (PlayPrompts.offerTv(event, key)) return;
         Interceptor hook = interceptor;
