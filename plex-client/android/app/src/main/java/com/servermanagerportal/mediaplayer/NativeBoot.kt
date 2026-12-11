@@ -470,6 +470,7 @@ object NativeBoot {
     }
 
     internal fun homeRows(context: Context, home: JSONObject): String {
+        applyHeroMemo(home) // every redraw (watchlist, trailers, retries) keeps the covers the hero rows already got
         val settings = NativeSettings(CapacitorPrefs(context))
         val player = settings.player()
         val device = NativeItemExtras.device(context, false)
