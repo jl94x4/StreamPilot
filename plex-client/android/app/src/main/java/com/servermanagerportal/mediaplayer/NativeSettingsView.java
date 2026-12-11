@@ -72,6 +72,9 @@ final class NativeSettingsView extends FrameLayout {
     private float k = 1f;
     private float u = 1f;
     private int rectW;
+    /** The full-screen dark grey the Settings screen sits on (the plugin adds it just under this view). */
+    View bgView;
+    Runnable onShown;
     private boolean rectKnown;
     private boolean suppressed;
     private long lastActivityAt;
@@ -224,6 +227,10 @@ final class NativeSettingsView extends FrameLayout {
     private void updateVisibility() {
         int want = rectKnown && !rows.isEmpty() ? VISIBLE : GONE;
         if (getVisibility() != want) setVisibility(want);
+        if (bgView != null && bgView.getVisibility() != want) {
+            bgView.setVisibility(want);
+            if (want == VISIBLE && onShown != null) post(onShown); // the rail and clock go back on top of the grey
+        }
     }
 
     void setSuppressed(boolean on) {

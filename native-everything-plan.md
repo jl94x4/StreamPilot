@@ -1430,3 +1430,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Episode page: the technical pills (1080P, codec, audio, subtitles) sit at the right edge above the last card of the episode row, as on Plex.
 
 - Settings choice pop-ups now use the Home title context menu (NativeMenuView): scrolls long lists, opens on the current value with a tick.
+
+- Settings screen background is a dark grey (#1B1D22) instead of the app near-black; rail and clock stay on top.

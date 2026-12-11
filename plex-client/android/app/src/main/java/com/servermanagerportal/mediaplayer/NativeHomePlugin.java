@@ -812,6 +812,7 @@ public class NativeHomePlugin extends Plugin {
         }
         if (settingsView != null) {
             settingsView.clear();
+            if (settingsView.bgView != null && settingsView.bgView.getParent() instanceof ViewGroup) ((ViewGroup) settingsView.bgView.getParent()).removeView(settingsView.bgView);
             if (settingsView.getParent() instanceof ViewGroup) ((ViewGroup) settingsView.getParent()).removeView(settingsView);
             settingsView = null;
         }
@@ -1644,6 +1645,12 @@ public class NativeHomePlugin extends Plugin {
         ensureView(activity);
         settingsView = new NativeSettingsView(activity, railListener);
         ViewGroup parent = activity.findViewById(android.R.id.content);
+        View settingsBg = new View(activity);
+        settingsBg.setBackgroundColor(0xFF1B1D22); // dark grey, not the app's near-black
+        settingsBg.setVisibility(View.GONE);
+        parent.addView(settingsBg, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        settingsView.bgView = settingsBg;
+        settingsView.onShown = () -> { if (chromeView != null) chromeView.bringToFront(); };
         parent.addView(settingsView, new android.widget.FrameLayout.LayoutParams(1, 1));
         settingsView.setSuppressed(detailSuppressed);
         return settingsView;
