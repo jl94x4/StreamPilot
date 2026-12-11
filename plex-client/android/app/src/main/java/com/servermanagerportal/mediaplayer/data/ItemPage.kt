@@ -153,7 +153,7 @@ class ItemPage {
                         .put("primary", primary).put("bw", if (glass) 0.5 else act.optDouble("bw", 0.5))
                     if (icon != null && glass && icon.optString("n").isNotEmpty()) {
                         // the server button: the owner's round picture fills the circle
-                        val s = 22.0
+                        val s = 26.4
                         box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", "").put("ix", (ACTION_H - s) / 2.0).put("iy", (ACTION_H - s) / 2.0).put("icw", s).put("ich", s)
                     } else if (icon != null && glass) {
                         val s = if (vec == "rotate-ccw" || vec == "film") 11.25 else 9.0

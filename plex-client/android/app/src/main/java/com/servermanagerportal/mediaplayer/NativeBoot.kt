@@ -121,13 +121,42 @@ object NativeBoot {
     private val homeLoading = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @Volatile private var partialRetries = 0
+    @Volatile private var bestHubs = 0
+    @Volatile private var noPinServers: Set<String> = emptySet()
+
+    private fun scheduleHomeRetry(activity: Activity) {
+        if (partialRetries >= 4) return
+        partialRetries++
+        // backing off (5, 10, 15, 20 s): a slow server is given room, not hammered
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ retrying = true; showHome(activity) }, 5000L * partialRetries)
+    }
+
+    /** Home is incomplete: a server answered late (partial), or one of several enabled servers has no pinned rows in it yet. */
+    private fun needsMore(context: Context, home: JSONObject): Boolean {
+        val prefs = CapacitorPrefs(context)
+        val servers = MirroredPlexState(prefs).enabledServers().map { it.id }.toSet()
+        if (servers.size < 2) return home.optBoolean("partial")
+        // a server whose libraries are not in yet answered late; ("partial" stays set for good once a late server is remembered, so it is not asked)
+        val libs = home.optJSONArray("libraries")
+        val haveLibs = (0 until (libs?.length() ?: 0)).mapNotNull { libs?.optJSONObject(it)?.optString("serverId") }.toSet()
+        if (servers.any { it !in haveLibs }) return true
+        val hubs = home.optJSONArray("hubs") ?: return true
+        val withPins = (0 until hubs.length()).mapNotNull { hubs.optJSONObject(it) }.filter { com.servermanagerportal.mediaplayer.data.HomeHubs.realPinnedHub(it) }.map { it.optString("serverId") }.toSet()
+        // a server that never gets pinned rows (it has none) is asked for a few times, then left alone until the next launch
+        val none = noPinServers
+        val lacking = servers.filter { it !in withPins && it !in none }
+        if (lacking.isEmpty()) return false
+        if (partialRetries >= 4) { noPinServers = none + lacking; return false } // for this run only: a flaky server is tried again next launch
+        return true
+    }
     @Volatile private var retrying = false
 
     fun showHome(activity: Activity) {
         val context = activity.applicationContext
         // Two callers at start-up used to load Home twice at once (rows drawn, then drawn again): one load at a time
         if (!homeLoading.compareAndSet(false, true)) { android.util.Log.i("NativeBoot", "home load already running"); return }
-        if (!retrying) partialRetries = 0
+        val wasRetry = retrying
+        if (!wasRetry) { partialRetries = 0; bestHubs = 0 }
         retrying = false
         Thread {
             try {
@@ -143,6 +172,11 @@ object NativeBoot {
                     if (again != null && hasPinnedRows(again)) home = again
                 }
                 lastHome = home
+                // A later load must never show less than an earlier one did (a server that answered thin this time): ask again instead of drawing it
+                val nHubs = home.optJSONArray("hubs")?.length() ?: 0
+                if (wasRetry && nHubs < bestHubs && partialRetries < 4) { android.util.Log.i("NativeBoot", "home came back thinner ($nHubs < $bestHubs): asking again"); scheduleHomeRetry(activity); return@Thread }
+                val gained = nHubs > bestHubs
+                if (gained) bestHubs = nHubs
                 val json = homeRows(context, home)
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
                 android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
@@ -174,10 +208,7 @@ object NativeBoot {
                 NativeNavigator.hideFailPanel()
                 homeReady = true
                 // A server that was slow to answer (its libraries are missing from the side menu): ask again a few times, it is kept once it has answered
-                if (isTv(context) && home.optBoolean("partial") && partialRetries < 3) {
-                    partialRetries++
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ retrying = true; showHome(activity) }, 6000)
-                }
+                if (isTv(context) && needsMore(context, home)) scheduleHomeRetry(activity)
                 pendingLink?.let { pendingLink = null; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ it() }, 900) }
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "home failed: ${e.message}")
@@ -354,6 +385,7 @@ object NativeBoot {
         Thread {
             try {
                 val hubs = (0 until (home.optJSONArray("hubs")?.length() ?: 0)).mapNotNull { home.optJSONArray("hubs")?.optJSONObject(it) }
+                android.util.Log.i("NativeBoot", "hero hubs: " + hubs.filter { Js.truthy(it.opt("heroRow")) }.joinToString { it.optString("title") + "@" + it.optString("serverId") + "#" + (it.optJSONArray("items")?.length() ?: 0) } + " of " + hubs.size)
                 if (hubs.none { Js.truthy(it.opt("heroRow")) }) return@Thread
                 val state = MirroredPlexState(CapacitorPrefs(context))
                 val transport = com.servermanagerportal.mediaplayer.data.HttpUrlTransport()
