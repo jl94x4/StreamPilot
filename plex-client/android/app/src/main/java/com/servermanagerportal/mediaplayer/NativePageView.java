@@ -1618,20 +1618,24 @@ final class NativePageView extends FrameLayout {
                     x += 12f + 3.5f;
                 } else {
                     String label = "imdb".equals(kind) ? "IMDb" : "tmdb".equals(kind) ? "TMDB" : "TVDB";
+                    boolean logo = "imdb".equals(kind) || "tmdb".equals(kind);
+                    boolean flat = NativeMotion.flatRatings && !logo;
                     int bg = "imdb".equals(kind) ? 0xFFF5C518 : "tmdb".equals(kind) ? 0xFF01B4E4 : 0xFF6CD3A0;
-                    int fg = "imdb".equals(kind) ? 0xFF111111 : "tmdb".equals(kind) ? 0xFFFFFFFF : 0xFF000000;
-                    TextPaint bt = heroText(5.6f, 900, fg);
-                    if (NativeMotion.flatRatings) { fg = Color.WHITE; bt.setColor(fg); }
-                    float bw = bt.measureText(label) / k + (NativeMotion.flatRatings ? 0f : 6.5f);
-                    if (!NativeMotion.flatRatings) {
-                    fillP.setStyle(Paint.Style.FILL);
-                    fillP.setColor(bg);
-                    rect.set(x * k, (cy - 5f) * k, (x + bw) * k, (cy + 5f) * k);
-                    canvas.drawRoundRect(rect, 2.5f * k, 2.5f * k, fillP);
+                    int fg = "imdb".equals(kind) ? 0xFF000000 : "tmdb".equals(kind) ? 0xFF0D253F : 0xFF000000;
+                    TextPaint bt = heroText(logo ? 6.2f : 5.6f, 900, fg);
+                    if (flat) { fg = Color.WHITE; bt.setColor(fg); }
+                    float bw = bt.measureText(label) / k + (flat ? 0f : 6.5f);
+                    if (!flat) {
+                        fillP.setStyle(Paint.Style.FILL);
+                        fillP.setColor(bg);
+                        fillP.setShader("tmdb".equals(kind) ? new android.graphics.LinearGradient(x * k, 0, (x + bw) * k, 0, 0xFF90CEA1, 0xFF01B4E4, android.graphics.Shader.TileMode.CLAMP) : null);
+                        rect.set(x * k, (cy - 5f) * k, (x + bw) * k, (cy + 5f) * k);
+                        canvas.drawRoundRect(rect, 2.5f * k, 2.5f * k, fillP);
+                        fillP.setShader(null);
                     }
                     Paint.FontMetrics bf = bt.getFontMetrics();
-                    canvas.drawText(label, (x + (NativeMotion.flatRatings ? 0f : 3.25f)) * k, cy * k - (bf.ascent + bf.descent) / 2f, bt);
-                    x += bw + (NativeMotion.flatRatings ? 2.5f : 3.5f);
+                    canvas.drawText(label, (x + (flat ? 0f : 3.25f)) * k, cy * k - (bf.ascent + bf.descent) / 2f, bt);
+                    x += bw + (flat ? 2.5f : 3.5f);
                 }
                 TextPaint tp = heroText(7.8f, 500, Color.WHITE);
                 tp.setShadowLayer(3.5f * k, 0f, 0.5f * k, PageShade.shadowColor());

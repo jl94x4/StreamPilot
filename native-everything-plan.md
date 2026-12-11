@@ -1418,3 +1418,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Trailer billboard: release date and where-to-watch text drawn in Plex gold (#E5A00D).
 
 - Billboard ratings: IMDb and TMDB drawn as logo tiles (yellow IMDb, green-blue TMDB) instead of plain text.
+
+- Title page rating row: IMDb and TMDB drawn as logo tiles too (also when flat ratings is on).
