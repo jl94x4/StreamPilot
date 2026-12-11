@@ -169,6 +169,8 @@ object NativeSettingsScreen {
         if (!open) return false
         when (event) {
             "dialogPick" -> { pick(key); return true }
+            "menuPick" -> { if (pickerKeys.isEmpty()) return false; pick("pk~" + rowId); return true }
+            "menuBack" -> { if (pickerKeys.isEmpty()) return false; closePicker(); return true }
             "back" -> {
                 if (pickerKeys.isNotEmpty()) { closePicker(); return true }
                 val rebuild = changed; changed = false
@@ -231,10 +233,13 @@ object NativeSettingsScreen {
                 val labels = s.choiceLabels(tab, key, libs, d.cwSeasonPoster)
                 if (values.isEmpty()) return
                 pickerKeys = values; pickerRow = key; pickerAt = System.currentTimeMillis()
-                val buttons = JSONArray()
-                labels.forEachIndexed { i, l -> buttons.put(JSONObject().put("l", l).put("k", "pk~$i")) }
-                val title = rows().let { r -> (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull { it.optJSONArray("keys")?.optString(0) == key }?.optString("t").orEmpty() }
-                NativeHomePlugin.instance?.showDialogJson(JSONObject().put("title", title).put("buttons", buttons).put("accent", accent()).toString())
+                // The same scrolling context menu the titles use on Home (it scrolls long lists and opens on the value that is on now).
+                val row = rows().let { r -> (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull { it.optJSONArray("keys")?.optString(0) == key } }
+                val title = row?.optString("t").orEmpty()
+                val now = row?.optString("v").orEmpty()
+                val items = JSONArray()
+                labels.forEachIndexed { i, l -> val cur = l == now || values.getOrNull(i) == now; items.put(JSONObject().put("k", "row").put("label", l).put("icon", "").put("chev", false).put("dis", false).put("sub", false).put("cur", cur).put("tick", cur)) }
+                NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", title).put("server", "").put("logoUrl", "").put("logoData", "").put("items", items).toString())
                 return
             }
         }
@@ -252,7 +257,7 @@ object NativeSettingsScreen {
         push()
     }
 
-    private fun closePicker() { pickerKeys = emptyList(); NativeHomePlugin.instance?.showDialogJson(null) }
+    private fun closePicker() { pickerKeys = emptyList(); NativeHomePlugin.instance?.showMenuJson(null); NativeHomePlugin.instance?.showDialogJson(null) }
 
     private fun pick(key: String) {
         if (pickerKeys.isEmpty()) return
