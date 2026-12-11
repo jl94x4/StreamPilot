@@ -390,7 +390,7 @@ object NativeBoot {
     }
 
     /** An item's backdrop path as a full address: a bare /library path (Continue Watching items) borrows the server and token of the item's poster address. */
-    private fun absoluteArt(item: JSONObject): String {
+    internal fun absoluteArt(item: JSONObject): String {
         val art = Js.str(item.opt("art")).trim()
         val thumb = Js.str(item.opt("thumb")).trim()
         if (art.isEmpty()) return Js.str(item.opt("heroArt")).ifEmpty { thumb }

@@ -1411,3 +1411,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Home Trailers row built natively (NativeHomeTrailers.kt): Plex Discover trailer hubs, 16:9 cards, TMDB best textless backdrop when a TMDB key is set (setting Trailer pictures), Enter plays the clip stream. Continue Watching backdrops with bare /library art paths now borrow the poster's server address (were failing to localhost).
 - Show pages lifted 45 units (copy, buttons and seasons shelf) so the whole season poster and caption are on screen; Show/Season tab presses use the quick page build first (page up in ~0.35 s, full build behind it).
 - Trailer billboard shows the release date and where to watch (streaming service from Plex availabilities, else In cinemas); season captions on show pages are bigger and centred under the poster.
+- Screensaver and Continue Watching art: bare /library art paths resolved through NativeBoot.absoluteArt (screensaver was blank, 1.0.899).

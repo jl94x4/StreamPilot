@@ -81,7 +81,7 @@ object NativeScreensaver {
     }
 
     private fun art(item: JSONObject): String =
-        Js.str(item.opt("art")).ifEmpty { Js.str(item.opt("heroArt")) }.ifEmpty { Js.str(item.opt("thumb")) }.let { if (it == "null") "" else it }
+        NativeBoot.absoluteArt(item).ifEmpty { Js.str(item.opt("heroArt")) }.ifEmpty { Js.str(item.opt("thumb")) }.let { if (it == "null") "" else it }
 
     private fun url(item: JSONObject): String {
         val a = activity ?: return ""
