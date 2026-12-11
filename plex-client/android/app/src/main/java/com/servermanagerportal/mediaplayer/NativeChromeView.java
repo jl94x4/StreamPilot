@@ -285,7 +285,7 @@ final class NativeChromeView extends FrameLayout {
             clkW = (float) clk.optDouble("w");
             clkH = (float) clk.optDouble("h");
             clkSize = (float) clk.optDouble("s", 17);
-            clkBg = clk.optInt("bg", 0);
+            clkBg = clk.optInt("bg", 0); if (clkBg != 0) clkBg = (clkBg & 0x00FFFFFF) | (((int) ((clkBg >>> 24) * 0.45f)) << 24); // a see-through pill; the text stays as it was
             clkColor = clk.optInt("c", Color.WHITE);
         }
         parseNp(root.optJSONObject("np"));
