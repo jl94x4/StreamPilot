@@ -51,6 +51,7 @@ object NativeSearch {
     fun close() {
         if (!open) return
         open = false; ui.removeCallbacksAndMessages(null); hideHistory()
+        if (pickOpen) { pickOpen = false; NativeHomePlugin.instance?.showMenuJson(null) }
         NativeHomePlugin.instance?.hideSearchNative()
         NativeHomePlugin.instance?.showBrowseJson(JSONObject().put("items", JSONArray()).put("layout", layout().toJson()).put("hidden", true).toString(), 960.0, "6 10 16")
     }
@@ -286,6 +287,8 @@ object NativeSearch {
 
     fun handle(event: String, rowId: String, key: String): Boolean {
         if (!open) return false
+        // Back (or any menu back) while the server menu is up closes only the menu
+        if (pickOpen && (event == "back" || event == "menuBack")) { pickOpen = false; NativeHomePlugin.instance?.showMenuJson(null); return true }
         when (event) {
             "browseOpen" -> {
                 if (key == bypass) { bypass = ""; return false }
