@@ -1414,3 +1414,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Screensaver and Continue Watching art: bare /library art paths resolved through NativeBoot.absoluteArt (screensaver was blank, 1.0.899).
 
 - Trailers row billboard now carries the title's description and clear logo (Discover title lookup when the clip has none); screensaver fetches a missing clear logo and draws it larger.
+
+- Trailer billboard: release date and where-to-watch text drawn in orange.
