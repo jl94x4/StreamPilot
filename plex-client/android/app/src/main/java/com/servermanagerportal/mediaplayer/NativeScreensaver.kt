@@ -46,7 +46,8 @@ object NativeScreensaver {
                     (e.keyCode == KeyEvent.KEYCODE_DPAD_UP || (key.startsWith("trailer:") && e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN))
                 stop(); swallowUp = e.keyCode
                 // Up opens the title on screen (Down plays a trailer), like the web screensaver.
-                if (opens && shown != null) ui.post { NativeNavigator.openFromScreen(a.applicationContext, key, Js.str(shown.opt("serverId")).ifEmpty { null }, key) }
+                // off the main thread: the title is loaded from the server (a network call on the UI thread kills the app)
+                if (opens && shown != null) Thread { try { NativeNavigator.openFromScreen(a.applicationContext, key, Js.str(shown.opt("serverId")).ifEmpty { null }, key) } catch (t: Throwable) { android.util.Log.w("NativeNav", "open from screensaver failed: ${t.message}") } }.start()
             }
             return true
         }

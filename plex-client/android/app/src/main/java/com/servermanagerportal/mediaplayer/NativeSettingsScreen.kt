@@ -122,7 +122,7 @@ object NativeSettingsScreen {
         val e = SettingsSchema(d.draft, strings!!).accountPress(info, key) ?: return
         val prefs = CapacitorPrefs(c)
         e.autoSignIn?.let { if (it) prefs.put(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN, "1") else prefs.remove(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) }
-        e.serverIds?.let { ids -> com.servermanagerportal.mediaplayer.data.ServerSelection(prefs).save(JSONObject().put("enabledIds", JSONArray(ids))) }
+        e.serverIds?.let { ids -> com.servermanagerportal.mediaplayer.data.ServerSelection(prefs).save(JSONObject().put("enabledIds", JSONArray(ids))); changed = true }
         if (e.clearPortal) d.portalUrl = ""
         if (e.navigate != null) { close(); NativeWatchTogether.openJoin(c); return }
         push()

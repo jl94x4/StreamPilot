@@ -249,6 +249,7 @@ final class NativeSettingsView extends FrameLayout {
         scrollY = 0;
         rectW = 0;
         setVisibility(GONE);
+        if (bgView != null) bgView.setVisibility(GONE); // the grey behind the settings goes with them (it covered Home)
     }
 
     boolean hasKey(String key) {
