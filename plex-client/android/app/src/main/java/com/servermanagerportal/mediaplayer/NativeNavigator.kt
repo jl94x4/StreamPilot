@@ -512,7 +512,14 @@ object NativeNavigator {
         val replace = tab.startsWith("season:")
         busy = true
         Thread {
-            try { open(context, target, stack.lastOrNull()?.serverId, replace = replace, focus = "tab~$tab") } catch (e: Exception) { android.util.Log.w("NativeNav", "tab $tab failed: ${e.message}"); failed() } finally { busy = false }
+            try {
+                val server = stack.lastOrNull()?.serverId
+                // The page is up at once from the quick build; the full one (related rows, extras) replaces it behind it, as for a card open.
+                val ok = open(context, target, server, replace = replace, focus = "tab~$tab", quick = true)
+                if (ok && lastWasItem) Thread {
+                    try { if (synchronized(stack) { stack.lastOrNull()?.key } == target) open(context, target, server, replace = true, refresh = true) } catch (e: Exception) { android.util.Log.w("NativeNav", "full build of $target failed: ${e.message}") }
+                }.start()
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "tab $tab failed: ${e.message}"); failed() } finally { busy = false }
         }.start()
     }
 

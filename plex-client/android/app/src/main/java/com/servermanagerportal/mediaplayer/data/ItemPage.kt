@@ -48,6 +48,7 @@ class ItemPage {
     private val WEB_SYN_W = 342.0
     private val MOVIE_ROW_TOP = 319.29
     private val MOVIE_SYN_BOTTOM = 305.8
+    private val SHOW_LIFT = 45.0
     private val ACTION_H = 28.34
     /** the accent Play / Resume pill: icon and text with the web's 11.34 padding, so its width follows the label */
     private fun isPlay(a: JSONObject) = a.optBoolean("primary", false) && a.optJSONObject("icon")?.optString("v").orEmpty().isNotEmpty() && a.optJSONObject("label")?.optString("t").orEmpty().isNotEmpty()
@@ -70,7 +71,9 @@ class ItemPage {
         val isSeason = extras.optBoolean("season", false)
         val isShow = list(extras.optJSONArray("rails")).any { it.optBoolean("seasons") }
         // a movie / show page is laid out up from the web's button row: its top, and where the synopsis ends and how wide it runs
-        val lay = if (tabs.isEmpty()) JSONObject().put("rowTop", MOVIE_ROW_TOP).put("synBottom", MOVIE_SYN_BOTTOM) else null
+        // a show page lifts everything a little so its whole season poster (and caption) is on screen under the buttons
+        val lift = if (isShow) SHOW_LIFT else 0.0
+        val lay = if (tabs.isEmpty()) JSONObject().put("rowTop", MOVIE_ROW_TOP - lift).put("synBottom", MOVIE_SYN_BOTTOM - lift) else null
         if (tabs.isNotEmpty()) {
             // the web's season pills: a dark rounded track holding the tabs, the open one a lighter chip. Each tab hugs its label, and
             // the track is at most the web bar's max-width (52rem = 560 units) and scrolls: a show with 72 seasons keeps the same bar.
@@ -186,7 +189,7 @@ class ItemPage {
                     blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_HEAD_TOP).put("adj", true))
                     blocks.put(rule(0.0))
                 }
-                blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_HEAD_TOP).put("adj", true))
+                blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_HEAD_TOP - (if (seasons && isShow) SHOW_LIFT else 0.0)).put("adj", true))
             } else if (!cast && !episodePage) blocks.put(rule(if (firstShelf) 12.0 else 7.5))
             firstShelf = false
             val colW = if (cast) 98.0 else if (extra) 162.0 else 110.0
@@ -206,7 +209,7 @@ class ItemPage {
                 if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), if (cast) 9.0 else if (extra) 7.75 else 6.3, 500, muted, if (cast) 11.0 else if (extra) 10.0 else 7.5, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
                 kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", stack))
             }
-            if (geo != null || seasons) blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_CARD_TOP).put("adj", true))
+            if (geo != null || seasons) blocks.put(JSONObject().put("type", "spacer").put("h", 0.0).put("top", 0.0).put("absY", HUB_CARD_TOP - (if (seasons && isShow) SHOW_LIFT else 0.0)).put("adj", true))
             blocks.put(JSONObject().put("type", "hscroll").apply { if (geo != null || seasons) put("dx", HUB_CARD_LEFT - 61.0) }.put("colW", colW).put("gap", 11.0).put("top", if (geo != null || seasons) 0.0 else if (cast) (if (episodePage) 8.5 else 14.5) else if (extra) 20.0 else 16.0).put("children", kids))
         }
         val out = JSONObject().put("vw", BrowseLayout.TV_VW).put("padL", 61.0).put("padT", 0.0).put("padR", 27.0).put("bottomPad", 60.0).put("gap", 0)
