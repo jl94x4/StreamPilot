@@ -27,7 +27,10 @@ object NativeHero {
 
     @Volatile var firstKey = ""
     fun item(key: String): JSONObject? = items[key]
-    fun put(item: JSONObject) { val k = Js.str(item.opt("ratingKey")); if (k.isNotEmpty()) { items[k] = item; if (firstKey.isEmpty()) firstKey = k } }
+    private val order = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+    fun put(item: JSONObject) { val k = Js.str(item.opt("ratingKey")); if (k.isNotEmpty()) { items[k] = item; order.add(k); if (firstKey.isEmpty()) firstKey = k } }
+    /** The first n items put (the top rows), saved so the billboard can be drawn before Home has reloaded. */
+    fun snapshot(n: Int): JSONArray { val out = JSONArray(); synchronized(order) { order.take(n).forEach { k -> items[k]?.let { out.put(it) } } }; return out }
     private var current = ""
     fun restore() { lastKey = ""; focus(current.ifEmpty { firstKey }) }
     fun showFirst() { lastKey = ""; if (firstKey.isNotEmpty()) focus(firstKey) }

@@ -129,7 +129,14 @@ object NativeBoot {
                 NativeAppearance.apply(context)
                 // The last Home this profile saw goes up at once while the fresh one loads (the rows are replaced when it lands).
                 if (isTv(context) && !homeReady) paintCachedHome(activity, context)
-                val home = loadHome(context)
+                var home = loadHome(context)
+                // The pinned rows come from a slower server answer than Recently Added: when it timed out the first pass has none of them.
+                // Ask again, patiently, rather than draw (or keep) a Home that is only Recently Added.
+                if (!hasPinnedRows(home)) {
+                    android.util.Log.i("NativeBoot", "home came back without pinned rows: asking again")
+                    val again = try { loadHome(context, true) } catch (e: Exception) { null }
+                    if (again != null && hasPinnedRows(again)) home = again
+                }
                 val json = homeRows(context, home)
                 if (JSONObject(json).optJSONArray("rows")?.length() == 0) throw IllegalStateException("Home has no rows")
                 android.util.Log.i("NativeBoot", "home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " plugin=" + (NativeHomePlugin.instance != null))
@@ -140,7 +147,7 @@ object NativeBoot {
                 NativeAppLog.add("home", "Home loaded: " + JSONObject(json).optJSONArray("rows")?.length() + " rows")
                 if (isTv(context)) {
                     saveHomeCache(context, home, json)
-                    NativeHomePlugin.instance?.showRowsJson(json)
+                    drawRows(context, json)
                     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 700)
                     val libs = (0 until (home.optJSONArray("libraries")?.length() ?: 0)).mapNotNull { home.optJSONArray("libraries")?.optJSONObject(it) }
                         .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
@@ -208,6 +215,26 @@ object NativeBoot {
 
     /** `GET /home` the way `PlexClientPlugin.home` answers it (the route table has no `/home`; the page asked the plugin). */
     @Volatile private var chromeFromCache = false
+    @Volatile private var lastDrawn = ""
+
+    /** Redraw Home's rows only when they differ from what is on screen: a redraw that changes nothing used to rebind everything mid-scroll. */
+    private fun drawRows(context: Context, json: String) {
+        if (json == lastDrawn) return
+        lastDrawn = json
+        NativeHomePlugin.instance?.showRowsJson(json)
+        updateCachedRows(context, json)
+    }
+
+    private fun updateCachedRows(context: Context, json: String) {
+        try {
+            val prefs = CapacitorPrefs(context)
+            val old = JSONObject(prefs.get(homeCacheKey()) ?: return)
+            val oldRows = try { JSONObject(old.optString("rows")).optJSONArray("rows")?.length() ?: 0 } catch (_: Exception) { 0 }
+            val newRows = JSONObject(json).optJSONArray("rows")?.length() ?: 0
+            if (newRows < oldRows - 1) return
+            prefs.put(homeCacheKey(), old.put("at", System.currentTimeMillis()).put("rows", json).toString())
+        } catch (_: Exception) { }
+    }
     private fun homeCacheKey() = "smp.native.homeCache.v1:" + com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix()
 
     private fun saveHomeCache(context: Context, home: JSONObject, json: String) {
@@ -217,10 +244,10 @@ object NativeBoot {
             val oldRows = old?.optString("rows")?.let { try { JSONObject(it).optJSONArray("rows")?.length() ?: 0 } catch (_: Exception) { 0 } } ?: 0
             val newRows = JSONObject(json).optJSONArray("rows")?.length() ?: 0
             val fresh = System.currentTimeMillis() - (old?.optLong("at", 0L) ?: 0L) < 24L * 3600_000L
-            if (old != null && fresh && newRows < oldRows - 1) return
+            if (old != null && fresh && newRows < oldRows - 1) { if (old.optJSONArray("hero") == null) CapacitorPrefs(context).put(homeCacheKey(), old.put("hero", NativeHero.snapshot(30)).toString()); return }
             val libs = home.optJSONArray("libraries") ?: JSONArray()
             val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
-            CapacitorPrefs(context).put(homeCacheKey(), JSONObject().put("at", System.currentTimeMillis()).put("rows", json).put("libs", libs).put("thumb", me?.optString("thumb")?.takeIf { it != "null" }.orEmpty()).put("name", me?.optString("username").orEmpty()).toString())
+            CapacitorPrefs(context).put(homeCacheKey(), JSONObject().put("at", System.currentTimeMillis()).put("rows", json).put("hero", NativeHero.snapshot(30)).put("libs", libs).put("thumb", me?.optString("thumb")?.takeIf { it != "null" }.orEmpty()).put("name", me?.optString("username").orEmpty()).toString())
         } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache save: ${e.message}") }
     }
 
@@ -230,7 +257,11 @@ object NativeBoot {
             val plugin = NativeHomePlugin.instance ?: return
             val libs = (0 until saved.optJSONArray("libs")!!.length()).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
                 .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
-            plugin.showRowsJson(saved.getString("rows"))
+            lastDrawn = saved.getString("rows")
+            saved.optJSONArray("hero")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { NativeHero.put(it) } }
+            NativeHero.init(context)
+            plugin.showRowsJson(lastDrawn)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 500)
             NativeChrome.open = { title -> menuOpen(activity, title) }
             NativeChrome.start(context, libs, saved.optString("thumb"), saved.optString("name"))
             chromeFromCache = true
@@ -239,7 +270,12 @@ object NativeBoot {
         } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache paint: ${e.message}") }
     }
 
-    private fun loadHome(context: Context): JSONObject {
+    private fun hasPinnedRows(home: JSONObject): Boolean {
+        val hubs = home.optJSONArray("hubs") ?: return false
+        return (0 until hubs.length()).any { hubs.optJSONObject(it)?.let { h -> com.servermanagerportal.mediaplayer.data.HomeHubs.realPinnedHub(h) } == true }
+    }
+
+    private fun loadHome(context: Context, full: Boolean = false): JSONObject {
         val state = MirroredPlexState(CapacitorPrefs(context))
         val transport = com.servermanagerportal.mediaplayer.data.HttpUrlTransport()
         val client = com.servermanagerportal.mediaplayer.data.PlexClient(state, transport)
@@ -261,7 +297,7 @@ object NativeBoot {
                 { listOf(state.ownerToken(), state.sessionToken(), server.accessToken) }, seasonPoster)
         }
         HeroShared.restoreOnce(context)
-        val payload = com.servermanagerportal.mediaplayer.data.HomeService(client, servers, settings, HeroShared.cache, enrichmentFor).load(false)
+        val payload = com.servermanagerportal.mediaplayer.data.HomeService(client, servers, settings, HeroShared.cache, enrichmentFor).load(full)
         HeroShared.saveIfLearned(context)
         return payload
     }
@@ -282,7 +318,7 @@ object NativeBoot {
                 val list = (0 until (res?.length() ?: 0)).mapNotNull { res!!.optJSONObject(it) }.filter { Js.str(it.opt("ratingKey")).isNotEmpty() }
                 onNowItems = list
                 android.util.Log.i("NativeBoot", "on now row " + list.size)
-                if (list.isNotEmpty()) NativeHomePlugin.instance?.showRowsJson(homeRows(context, home))
+                if (list.isNotEmpty()) drawRows(context, homeRows(context, home))
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "on now row failed: ${e.message}") }
         }.start()
     }
@@ -296,7 +332,7 @@ object NativeBoot {
                 if (list.isEmpty()) return@Thread
                 watchlistItems = list
                 android.util.Log.i("NativeBoot", "watchlist row " + list.size)
-                NativeHomePlugin.instance?.showRowsJson(homeRows(context, home))
+                drawRows(context, homeRows(context, home))
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist row failed: ${e.message}") }
         }.start()
     }
@@ -329,7 +365,7 @@ object NativeBoot {
                 next.put("hubs", arr)
                 val json = homeRows(context, next)
                 android.util.Log.i("NativeBoot", "hero covers applied")
-                NativeHomePlugin.instance?.showRowsJson(json)
+                drawRows(context, json)
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero covers failed: ${e.message}") }
         }.start()
     }
