@@ -30,7 +30,7 @@ object PlayerSettingsModel {
         "default", "switzer", "circular", "inter", "roboto", "nunito", "montserrat", "lexend", "lora",
         "playfair", "slab", "mono", "oswald", "comfortaa", "orbitron", "caveat",
         "cinzel", "merriweather", "script", "fredoka", "typewriter", "marker", "comic",
-        "creato", "liberation", "altone", "codec", "justsans", "romance",
+        "creato", "liberation", "altone", "codec", "justsans", "romance", "figtree",
     )
     private val viewMore = listOf("backdrop", "mosaic", "deck", "minimal")
     private val dateFormats = listOf("long", "longDayFirst", "ordinal", "weekday", "short", "shortDayFirst", "numericDMY", "numericMDY", "iso")

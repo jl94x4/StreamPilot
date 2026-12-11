@@ -187,12 +187,12 @@ export const isPlayerNavStyle = (value: unknown): value is PlayerNavStyle => val
 export type PlayerAppFont = 'default' | 'inter' | 'roboto' | 'nunito' | 'montserrat' | 'lexend' | 'lora'
     | 'playfair' | 'slab' | 'mono' | 'oswald' | 'comfortaa' | 'orbitron' | 'caveat'
     | 'cinzel' | 'merriweather' | 'script' | 'fredoka' | 'typewriter' | 'marker' | 'comic'
-    | 'creato' | 'liberation' | 'altone' | 'codec' | 'justsans' | 'romance' | 'switzer' | 'circular';
+    | 'creato' | 'liberation' | 'altone' | 'codec' | 'justsans' | 'romance' | 'figtree' | 'switzer' | 'circular';
 export const PLAYER_APP_FONTS: PlayerAppFont[] = [
     'default', 'switzer', 'circular', 'inter', 'roboto', 'nunito', 'montserrat', 'lexend', 'lora',
     'playfair', 'slab', 'mono', 'oswald', 'comfortaa', 'orbitron', 'caveat',
     'cinzel', 'merriweather', 'script', 'fredoka', 'typewriter', 'marker', 'comic',
-    'creato', 'liberation', 'altone', 'codec', 'justsans', 'romance',
+    'creato', 'liberation', 'altone', 'codec', 'justsans', 'romance', 'figtree',
 ];
 export const isPlayerAppFont = (value: unknown): value is PlayerAppFont =>
     PLAYER_APP_FONTS.includes(value as PlayerAppFont);
@@ -227,6 +227,7 @@ export const PLAYER_APP_FONT_FAMILY: Record<PlayerAppFont, string> = {
     altone: '"SMP Altone", "Switzer", sans-serif',
     codec: '"SMP Codec", "Switzer", sans-serif',
     justsans: '"SMP Just Sans", "Switzer", sans-serif',
+    figtree: '"Figtree", "Switzer", sans-serif',
     romance: '"SMP Times New Romance", Georgia, serif',
 };
 

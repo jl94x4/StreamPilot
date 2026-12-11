@@ -312,6 +312,7 @@ export const en = {
         appFont_altone: 'Altone',
         appFont_codec: 'Codec',
         appFont_justsans: 'Just Sans',
+        appFont_figtree: 'Figtree',
         appFont_romance: 'Times New Romance',
         clockOn: 'On',
         clockOnPlain: 'On, no background',
