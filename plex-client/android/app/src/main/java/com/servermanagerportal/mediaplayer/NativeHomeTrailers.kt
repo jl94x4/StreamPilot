@@ -124,6 +124,7 @@ object NativeHomeTrailers {
         val tmdbKey = if (player.optString("homeTrailersArt", "tmdb") == "plex") "" else com.servermanagerportal.mediaplayer.data.NativeSettings(prefs).tmdbApiKey()
         val row = cards.take(24)
         val tmdb = if (tmdbKey.isEmpty()) row.map { "" } else com.servermanagerportal.mediaplayer.data.ActivityPages.mapPool(row, 4) { c -> try { tmdbBackdrop(state, c, token, tmdbKey) } catch (_: Exception) { "" } }
+        val where = com.servermanagerportal.mediaplayer.data.ActivityPages.mapPool(row, 4) { c -> try { whereToWatch(state, c, token) } catch (_: Exception) { "" } }
         return row.mapIndexed { i, c ->
             val key = "trailer:" + c.optString("clipKey")
             shown[key] = c
@@ -131,8 +132,28 @@ object NativeHomeTrailers {
             val cover = if (big.isNotEmpty()) big.replace("/t/p/w1920/", "/t/p/w780/") else c.optString("cover")
             JSONObject().put("ratingKey", key).put("title", c.optString("title")).put("type", c.optString("kind")).put("year", c.opt("year")).put("summary", c.optString("summary"))
                 .put("tagline", c.optString("subtitle")).put("thumb", cover.ifEmpty { c.optString("art") }).put("art", big.ifEmpty { c.optString("art") })
-                .put("heroArt", cover.ifEmpty { c.optString("art") }).put("logo", c.optString("logo")).put("trailerRow", true)
+                .put("heroArt", cover.ifEmpty { c.optString("art") }).put("logo", c.optString("logo")).put("trailerRow", true).put("originallyAvailableAt", c.optString("releaseDate")).put("trailerWhere", where[i])
         }
+    }
+
+    private val whereMemo = ConcurrentHashMap<String, String>()
+
+    /** Where the title can be watched: the streaming service Plex lists for it (ad tiers folded in), else "In cinemas" for a film out in the last ~100 days or still to come. */
+    private fun whereToWatch(state: MirroredPlexState, c: JSONObject, token: String): String {
+        val guid = c.optString("guid")
+        whereMemo[guid]?.let { return it }
+        val id = guid.substringAfterLast('/')
+        var service = ""
+        if (Regex("^\\w+$").matches(id)) {
+            val offers = list(get(state, "$BASE/library/metadata/$id/availabilities", token)?.optJSONObject("MediaContainer")?.opt("Availability"))
+                .filter { Js.str(it.opt("offerType")).lowercase() in listOf("subscription", "free", "ads") }
+            val best = offers.firstOrNull { !Regex("with ads", RegexOption.IGNORE_CASE).containsMatchIn(Js.str(it.opt("title"))) } ?: offers.firstOrNull()
+            service = Js.str(best?.opt("title")).replace(Regex("\\s+(basic\\s+)?with\\s+ads$", RegexOption.IGNORE_CASE), "").trim()
+        }
+        val since = java.time.LocalDate.now().minusDays(100).toString()
+        val out = if (service.isNotEmpty()) service else if (c.optString("kind") == "movie" && c.optString("releaseDate").isNotEmpty() && c.optString("releaseDate") > since) "In cinemas" else ""
+        whereMemo[guid] = out
+        return out
     }
 
     private val tmdbMemo = ConcurrentHashMap<String, String>()

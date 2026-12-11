@@ -107,7 +107,7 @@ object NativeHero {
         val year = if (episode) "" else str(item.opt("year"))
         val parts = JSONArray()
         fun part(text: String, k: String = "") { if (text.isNotEmpty()) parts.put(JSONObject().put("t", text).put("k", k)) }
-        part(epCode); part(epTitle, "title"); part(dateText.ifEmpty { year })
+        part(epCode); part(epTitle, "title"); part(dateText.ifEmpty { year }); part(str(item.opt("trailerWhere")))
         part(ItemChips.duration(item.opt("durationMs"))); part(str(item.opt("contentRating")).trim())
         val directors = item.optJSONArray("directors")?.let { a -> (0 until a.length()).map { str(a.opt(it)) }.filter { it.isNotEmpty() } } ?: emptyList()
         val cast = item.optJSONArray("cast")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> str(o.opt("name")) } }.filter { it.isNotEmpty() } } ?: emptyList()
