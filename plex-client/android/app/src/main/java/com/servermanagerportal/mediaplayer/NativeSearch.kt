@@ -60,7 +60,7 @@ object NativeSearch {
     fun resume(keepCard: Boolean = false) { if (open) { push(); showHistory(); if (!keepCard) ui.postDelayed({ NativeHomePlugin.instance?.focusSearchNative("a") }, 200) } }
 
     private fun t(key: String) = strings?.t("mediaPlayerPage.$key").orEmpty()
-    private fun layout() = BrowseLayout.tvWatchlist(false).copy(cols = 5, padL = 315.0, padT = 21.15)
+    private fun layout() = BrowseLayout.tvWatchlist(false).copy(cols = 5, padL = 315.0, padT = 21.15, titleSize = 9.0, titleLine = 11.25, subSize = 7.4, subLine = 11.25)
 
     private fun push() {
         val keys = JSONArray()

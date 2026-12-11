@@ -149,7 +149,7 @@ object ServerCopies {
         avatarUrls?.let { if (System.currentTimeMillis() - avatarsAt < 86_400_000L) return it }
         val prefs = CapacitorPrefs(context)
         try {
-            val saved = JSONObject(prefs.get("smp-server-avatars-native-v1") ?: "")
+            val saved = JSONObject(prefs.get("smp-server-avatars-native-v2") ?: "")
             if (System.currentTimeMillis() - saved.optLong("t") < 86_400_000L) {
                 val m = saved.getJSONObject("m"); val map = HashMap<String, String>()
                 for (k in m.keys()) map[k] = m.getString(k)
@@ -166,7 +166,15 @@ object ServerCopies {
                 transport.get(ItemService.withPlexQuery(url, token, state.clientId()), hdrs, 8000)?.trim()?.let { t -> if (t.startsWith("[")) JSONArray(t) else if (t.startsWith("{")) JSONObject(t) else null }
             } catch (_: Exception) { null }
             val me = get("https://plex.tv/api/v2/user") as? JSONObject
-            val friends = (get("https://plex.tv/api/v2/friends") as? JSONArray)?.let { Js.list(it) }.orEmpty()
+            // plex.tv's friends endpoint is gone (410); the XML user list still carries each friend's picture
+            val friends: List<JSONObject> = try {
+                val xml = transport.get(ItemService.withPlexQuery("https://plex.tv/api/users", token, state.clientId()), hdrs, 8000).orEmpty()
+                Regex("<User [^>]*>").findAll(xml).map { m ->
+                    val o = JSONObject()
+                    Regex("(\\w+)=\"([^\"]*)\"").findAll(m.value).forEach { a -> o.put(a.groupValues[1], a.groupValues[2].replace("&amp;", "&")) }
+                    o
+                }.toList()
+            } catch (_: Exception) { emptyList() }
             val res = (get("https://plex.tv/api/v2/resources?includeHttps=0&includeRelay=0") as? JSONArray)?.let { Js.list(it) }.orEmpty()
             for (r in res) {
                 if (!Js.str(r.opt("provides")).contains("server")) continue
@@ -180,7 +188,7 @@ object ServerCopies {
                 }
                 if (id.isNotEmpty() && thumb.isNotEmpty()) map[id] = thumb
             }
-            prefs.put("smp-server-avatars-native-v1", JSONObject().put("t", System.currentTimeMillis()).put("m", JSONObject(map as Map<*, *>)).toString())
+            prefs.put("smp-server-avatars-native-v2", JSONObject().put("t", System.currentTimeMillis()).put("m", JSONObject(map as Map<*, *>)).toString())
         } catch (e: Exception) { android.util.Log.w("NativeNav", "server avatars failed: ${e.message}") }
         if (map.isNotEmpty()) { avatarUrls = map; avatarsAt = System.currentTimeMillis() }
         return map

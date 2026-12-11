@@ -1444,3 +1444,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Search (11 Dec): a person with no photo draws the head-and-shoulders placeholder on the dark circle. Hero covers survive every Home redraw (watchlist, trailers), not only retries.
 - Search with several servers (11 Dec): the same title on more than one server is one card with "· 2 servers" under it; pressing it opens an "Available on" menu to pick the server, then that server's title page.
 - Search server menu (11 Dec): Back closes just the menu (it used to leave it up over Home).
+- Server pictures + search captions (11 Dec): plex.tv removed its friends endpoint, so a shared server owner's picture is read from the XML user list (BKFTV now has its logo); search titles under posters are larger (9 / 7.4).
