@@ -125,7 +125,11 @@ object NativeHomeTrailers {
         val row = cards.take(24)
         val tmdb = if (tmdbKey.isEmpty()) row.map { "" } else com.servermanagerportal.mediaplayer.data.ActivityPages.mapPool(row, 4) { c -> try { tmdbBackdrop(state, c, token, tmdbKey) } catch (_: Exception) { "" } }
         val where = com.servermanagerportal.mediaplayer.data.ActivityPages.mapPool(row, 4) { c -> try { whereToWatch(state, c, token) } catch (_: Exception) { "" } }
+        // A clip rarely carries the film's description or clear logo; the Discover title does.
+        val info = com.servermanagerportal.mediaplayer.data.ActivityPages.mapPool(row, 4) { c -> try { titleInfo(state, c, token) } catch (_: Exception) { JSONObject() } }
         return row.mapIndexed { i, c ->
+            if (c.optString("summary").isEmpty()) c.put("summary", info[i].optString("summary"))
+            if (c.optString("logo").isEmpty()) c.put("logo", info[i].optString("logo"))
             val key = "trailer:" + c.optString("clipKey")
             shown[key] = c
             val big = tmdb[i]
@@ -134,6 +138,21 @@ object NativeHomeTrailers {
                 .put("tagline", c.optString("subtitle")).put("thumb", cover.ifEmpty { c.optString("art") }).put("art", big.ifEmpty { c.optString("art") })
                 .put("heroArt", cover.ifEmpty { c.optString("art") }).put("logo", c.optString("logo")).put("trailerRow", true).put("originallyAvailableAt", c.optString("releaseDate")).put("trailerWhere", where[i])
         }
+    }
+
+    private val infoMemo = ConcurrentHashMap<String, JSONObject>()
+
+    private fun titleInfo(state: MirroredPlexState, c: JSONObject, token: String): JSONObject {
+        if (c.optString("summary").isNotEmpty() && c.optString("logo").isNotEmpty()) return JSONObject()
+        val guid = c.optString("guid")
+        infoMemo[guid]?.let { return it }
+        val id = guid.substringAfterLast('/')
+        if (!Regex("^\\w+$").matches(id)) return JSONObject()
+        val meta = list(get(state, "$BASE/library/metadata/$id", token)?.optJSONObject("MediaContainer")?.opt("Metadata")).firstOrNull() ?: return JSONObject()
+        val out = JSONObject().put("summary", Js.str(meta.opt("summary")).replace(Regex("\\s+"), " ").trim())
+            .put("logo", Js.str(PlexMapping.clearLogo(meta)).trim().let { if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(it)) it else "" })
+        infoMemo[guid] = out
+        return out
     }
 
     private val whereMemo = ConcurrentHashMap<String, String>()

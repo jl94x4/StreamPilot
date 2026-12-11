@@ -527,9 +527,9 @@ final class NativeScreensaverView extends FrameLayout {
                 li.setAdjustViewBounds(true);
                 li.setScaleType(spotlight ? ImageView.ScaleType.FIT_START : ImageView.ScaleType.FIT_CENTER);
                 li.setVisibility(GONE);
-                footer.addView(li, lp(-2, dp(spotlight ? 99 : 70), 10));
+                footer.addView(li, lp(-2, dp(spotlight ? 150 : 130), 10));
                 t.setVisibility(GONE);
-                images.load(logo, li, dp(480), dp(160), () -> t.setVisibility(VISIBLE));
+                images.load(logo, li, dp(720), dp(260),() -> t.setVisibility(VISIBLE));
                 li.setVisibility(VISIBLE);
             }
             footer.addView(t, lp(-1, -2, 10));

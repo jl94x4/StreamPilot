@@ -1412,3 +1412,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Show pages lifted 45 units (copy, buttons and seasons shelf) so the whole season poster and caption are on screen; Show/Season tab presses use the quick page build first (page up in ~0.35 s, full build behind it).
 - Trailer billboard shows the release date and where to watch (streaming service from Plex availabilities, else In cinemas); season captions on show pages are bigger and centred under the poster.
 - Screensaver and Continue Watching art: bare /library art paths resolved through NativeBoot.absoluteArt (screensaver was blank, 1.0.899).
+
+- Trailers row billboard now carries the title's description and clear logo (Discover title lookup when the clip has none); screensaver fetches a missing clear logo and draws it larger.

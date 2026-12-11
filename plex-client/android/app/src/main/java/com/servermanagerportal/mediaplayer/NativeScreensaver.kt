@@ -127,7 +127,31 @@ object NativeScreensaver {
     }
 
     @Suppress("FunctionName")
-    private fun ItemImagesLogo(item: JSONObject): String = com.servermanagerportal.mediaplayer.data.ItemImages.logo(Js.str(item.opt("logo"))) ?: ""
+    private fun ItemImagesLogo(item: JSONObject): String {
+        val have = com.servermanagerportal.mediaplayer.data.ItemImages.logo(Js.str(item.opt("logo"))) ?: ""
+        if (have.isEmpty()) fetchLogo(item)
+        return have
+    }
+
+    private val logoTried = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Home cards often carry no clear logo; ask the server for the title's own (the billboard does the same), then redraw if this slide is still up. */
+    private fun fetchLogo(item: JSONObject) {
+        val c = activity?.applicationContext ?: return
+        val key = Js.str(item.opt("grandparentRatingKey")).ifEmpty { Js.str(item.opt("ratingKey")) }
+        if (key.isEmpty() || !logoTried.add(key)) return
+        val g = gen
+        Thread {
+            try {
+                val q = Js.str(item.opt("serverId")).let { if (it.isNotEmpty()) "serverId=$it" else "" }
+                val full = NativeItemExtras.routes(c).handle("/api/media-player/item/$key", "GET", q, JSONObject(), setOf("all"))?.optJSONObject("item") ?: return@Thread
+                val logo = com.servermanagerportal.mediaplayer.data.ItemImages.logo(Js.str(full.opt("logo"))) ?: ""
+                if (logo.isEmpty()) return@Thread
+                item.put("logo", logo)
+                ui.post { if (showing && g == gen && deck[index % deck.size] === item) show(settings()) }
+            } catch (_: Exception) {}
+        }.start()
+    }
 
     private fun advance() {
         if (!showing) return
