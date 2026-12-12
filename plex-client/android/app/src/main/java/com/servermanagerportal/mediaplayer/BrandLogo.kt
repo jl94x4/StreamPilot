@@ -259,6 +259,9 @@ object BrandLogo {
                 Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { svg.renderToCanvas(Canvas(it)) }
             } else BitmapFactory.decodeStream(s)
         }
+        // an unknown company's raw TMDB logo that is a small near-square badge (a production outfit's icon) looks worse than no mark
+        val flat = bmp?.let { trimmed(unboxed(it)) }
+        if (!bundled && flat != null && flat.width < flat.height * 1.5f) ""
         if (bmp == null) "" else ByteArrayOutputStream().also { trimmed(unboxed(bmp)).let { if (coloured(context)) brandInk(it, file) else readable(it) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
     } catch (e: Throwable) { android.util.Log.w("BrandLogo", "$logoPath: ${SpLog.msg(e)}"); "" }
 }
