@@ -513,6 +513,7 @@ object NativeBoot {
         val showBecause = player.optBoolean("showBecauseYouWatched", true)
         val showPlaylists = player.optBoolean("showPlaylists", true)
         val hideWatched = player.optBoolean("hideWatchedFromRecents", false)
+        val seasonRecent = player.optBoolean("recentlyAddedSeasonPoster", false)
         for (hub in hubs) {
             if (HomeHubs.continueHub(hub)) continue
             val kind = com.servermanagerportal.mediaplayer.data.LibraryNavOrder.classify(hub)
@@ -520,9 +521,12 @@ object NativeBoot {
             if (!showPlaylists && kind == "playlist") continue
             var list = items(hub.optJSONArray("items"))
             if (hideWatched && Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(hub.optString("identifier") + " " + hub.optString("title"))) list = list.filter { !it.optBoolean("watched") }
+            // Settings > Home > Recently Added poster: an episode shows its season's poster instead of the series poster
+            if (seasonRecent && Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(hub.optString("identifier") + " " + hub.optString("title"))) list = list.map { seasonPosterOf(it) }
             val hero = Js.truthy(hub.opt("heroRow"))
             row(hub.optString("identifier").ifEmpty { "hub:" + hub.optString("title") }, hub.optString("title"), list, hero)?.let { rows.put(it) }
         }
+        val orderedRows = orderedHomeRows(player.optJSONArray("homeRowOrder"), rows, cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" })
         run {
             val pools = HashMap<String, List<JSONObject>>()
             pools["continue"] = cw
@@ -532,6 +536,34 @@ object NativeBoot {
             NativeScreensaver.setPools(pools)
         }
         return JSONObject().put("fresh", false).put("surface", "7 8 12").put("accent", "247 198 0")
-            .put("tint", player.optBoolean("detailsArtworkTint", true)).put("rows", rows).toString()
+            .put("tint", player.optBoolean("detailsArtworkTint", true)).put("rows", orderedRows).toString()
+    }
+
+    /** The episode with its poster swapped from the series' to its season's (the image address names the metadata key). */
+    private fun seasonPosterOf(item: JSONObject): JSONObject {
+        if (Js.str(item.opt("type")) != "episode") return item
+        val show = Js.str(item.opt("grandparentRatingKey")).filter { it.isDigit() }
+        val season = Js.str(item.opt("parentRatingKey")).filter { it.isDigit() }
+        val thumb = Js.str(item.opt("thumb"))
+        if (show.isEmpty() || season.isEmpty() || thumb.isEmpty() || thumb == "null") return item
+        val swapped = thumb.replace("metadata/$show/thumb", "metadata/$season/thumb").replace("metadata%2F$show%2Fthumb", "metadata%2F$season%2Fthumb")
+        return if (swapped == thumb) item else JSONObject(item.toString()).put("thumb", swapped)
+    }
+
+    /** Settings > Home > Home row order: Continue Watching (with the trailers and Watchlist rows tucked under it), On Now and the Recently Added hubs, in the saved order. */
+    private fun orderedHomeRows(saved: JSONArray?, rows: JSONArray, cwId: String): JSONArray {
+        val order = ArrayList<String>()
+        for (i in 0 until (saved?.length() ?: 0)) saved!!.optString(i).let { if (it in setOf("continueWatching", "onNow", "recents") && it !in order) order.add(it) }
+        listOf("continueWatching", "onNow", "recents").forEach { if (it !in order) order.add(it) }
+        val groups = hashMapOf("continueWatching" to ArrayList<JSONObject>(), "onNow" to ArrayList<JSONObject>(), "recents" to ArrayList<JSONObject>())
+        for (i in 0 until rows.length()) {
+            val r = rows.getJSONObject(i)
+            val id = r.optString("id")
+            val key = when (id) { cwId, "home.continueWatching", "home.trailers", "home.watchlist" -> "continueWatching"; "home.onnow" -> "onNow"; else -> "recents" }
+            groups.getValue(key).add(r)
+        }
+        val out = JSONArray()
+        for (k in order) groups.getValue(k).forEach { out.put(it) }
+        return out
     }
 }

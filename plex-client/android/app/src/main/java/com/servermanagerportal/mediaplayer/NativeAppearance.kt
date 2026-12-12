@@ -22,7 +22,8 @@ object NativeAppearance {
         val scale = when (p.optString("focusRingWidth", "normal")) { "thin" -> 1.5f; "thick" -> 3.5f; else -> 2f } / 2f
         NativeHomeView.ringColor = if (accent == "white") 0 else entry.split(" ").let { android.graphics.Color.rgb(it[0].toInt(), it[1].toInt(), it[2].toInt()) }
         NativeHomeView.ringScale = scale
-        NativeHomeView.radiusDp = when (p.optString("posterCorners", "slight")) { "square" -> 0f; "slight" -> 3f; else -> 6f }
+        NativeHomeView.radiusDp = com.servermanagerportal.mediaplayer.data.BrowseLayout.cornerUnits(p.optString("posterCorners", "slight")).toFloat()
+        com.servermanagerportal.mediaplayer.data.BrowseLayout.radiusUnits = NativeHomeView.radiusDp.toDouble()
         NativeHomeView.rowMarker = p.optString("rowMarker", "play").ifEmpty { "play" }
         NativeHomeView.textScale = when (p.optString("textSize", "medium")) { "small" -> 0.9f; "large" -> 1.15f; else -> 1f }
         NativeHomeView.viewMoreStyle = p.optString("viewMoreStyle", "backdrop").ifEmpty { "backdrop" }

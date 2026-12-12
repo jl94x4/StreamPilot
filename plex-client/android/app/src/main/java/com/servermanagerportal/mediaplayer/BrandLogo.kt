@@ -26,6 +26,7 @@ object BrandLogo {
 
     /** Setting "Coloured studio / network / streaming logos": the marks keep their own colours instead of being turned white. */
     private fun coloured(context: Context): Boolean = try { com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(context)).player().optBoolean("colourBrandLogos", false) } catch (_: Throwable) { false }
+    private fun enabled(context: Context): Boolean = try { com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(context)).player().optBoolean("showServiceBrandLogos", true) } catch (_: Exception) { true }
     private val facts = ConcurrentHashMap<String, Facts>()
     private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
     private val catalog get() = StudioCatalog.DISCOVER_NETWORKS + StudioCatalog.DISCOVER_NETWORKS_EXTRA + StudioCatalog.DISCOVER_STUDIOS + StudioCatalog.DISCOVER_STUDIOS_EXTRA
@@ -166,6 +167,8 @@ object BrandLogo {
      * answers only from what is known, starts the lookup and runs [later] when there is something to draw.
      */
     fun data(context: Context, item: JSONObject, wait: Boolean = true, later: (() -> Unit)? = null): String {
+        // Settings > Title pages > Studio / network logos
+        if (!enabled(context)) return ""
         val key = tmdbKey(item) ?: searched(context, item, wait, later)
         var f = key?.let { facts["${it.first}/${it.second}"] ?: saved(context, "${it.first}/${it.second}")?.also { s -> facts["${it.first}/${it.second}"] = s } }
         if (f == null && key != null) {

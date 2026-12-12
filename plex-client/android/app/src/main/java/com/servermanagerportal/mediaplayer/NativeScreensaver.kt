@@ -191,7 +191,7 @@ object NativeScreensaver {
             .put("details", info == "details" || look == "spotlight").put("showTitle", !isClock && look != "posters" && info != "clock")
             .put("posters", JSONArray(if (look == "posters") deck.map { BrowseCards.cardImage(it, false) }.filter { it.isNotEmpty() } else emptyList<String>())).put("rows", 3)
             .put("clockPos", pos).put("showClock", isClock || pos != "off").put("watermark", sourceLabel(a, s))
-            .put("nudge", JSONObject.NULL).put("fact", factFor(a, item, nextItem, s)).put("canOpen", key.isNotEmpty()).put("trailer", key.startsWith("trailer:")).put("weather", weather ?: JSONObject.NULL)
+            .put("nudge", if (s.optBoolean("screensaverShiftClock", false)) JSONObject().put("x", (-18..18).random()).put("y", (-12..12).random()) else JSONObject.NULL).put("fact", factFor(a, item, nextItem, s)).put("canOpen", key.isNotEmpty()).put("trailer", key.startsWith("trailer:")).put("weather", weather ?: JSONObject.NULL)
         NativeHomePlugin.instance?.showScreensaverNative(a, o.toString())
         ui.removeCallbacks(next)
         ui.postDelayed(next, s.optInt("screensaverSlideSec", 14) * 1000L)

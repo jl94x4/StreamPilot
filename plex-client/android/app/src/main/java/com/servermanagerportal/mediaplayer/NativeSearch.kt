@@ -182,7 +182,7 @@ object NativeSearch {
                     val c = a.applicationContext
                     val prefs = CapacitorPrefs(c)
                     val state = MirroredPlexState(prefs)
-                    mergeServers(byType(Js.list(SearchService(PlexClient(state, HttpUrlTransport()), state).search(q).opt("results"))), found)
+                    mergeServers(byType(Js.list(SearchService(PlexClient(state, HttpUrlTransport()), state, { com.servermanagerportal.mediaplayer.data.NativeSettings(prefs).player().optJSONArray("searchExcludedLibraries")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.toSet() } ?: emptySet() }).search(q).opt("results"))), found)
                 }
                 if (mine != seq || !open) return@Thread
                 copies.clear(); copies.putAll(found)

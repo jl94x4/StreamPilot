@@ -64,6 +64,12 @@ data class BrowseLayout(
         fun tvCollection(menuOpen: Boolean, landscape: Boolean = false): BrowseLayout =
             tvWatchlist(menuOpen).copy(padT = 48.9).let { if (landscape) it.copy(posterH = if (menuOpen) 59.8 else 59.5) else it }
 
+        /** Poster corner radius in layout units (2 px each on a 1080p TV): Settings > Appearance > Poster corners. */
+        fun cornerUnits(corners: String): Double = when (corners) { "square" -> 0.0; "rounded" -> 8.0; else -> 4.0 }
+
+        /** The saved corner radius, set when the look is applied; the Watchlist / Collection / Search grids read it. */
+        @Volatile var radiusUnits: Double = 4.0
+
         /** Layout units across the screen on a TV (the web page is 960 CSS px wide at the TV's density). */
         const val TV_VW = 960.0
 
@@ -72,9 +78,9 @@ data class BrowseLayout(
          * and the grid starts further right). Measured from the web page on a 1920x1080 screen.
          */
         fun tvWatchlist(menuOpen: Boolean): BrowseLayout = if (menuOpen)
-            BrowseLayout(7, 106.5, 5.7265625, 5.625, 160.0, 3.0, 166.5, 41.3984375, 4.9453125, 2.25, 7.65, 9.5625, 6.3, 11.25, 1.125, 80.0, false)
+            BrowseLayout(7, 106.5, 5.7265625, 5.625, 160.0, radiusUnits, 166.5, 41.3984375, 4.9453125, 2.25, 7.65, 9.5625, 6.3, 11.25, 1.125, 80.0, false)
         else
-            BrowseLayout(8, 106.0, 5.421875, 5.625, 158.5, 3.0, 60.75, 41.3984375, 4.9453125, 2.25, 7.65, 9.5625, 6.3, 11.25, 1.125, 80.0, false)
+            BrowseLayout(8, 106.0, 5.421875, 5.625, 158.5, radiusUnits, 60.75, 41.3984375, 4.9453125, 2.25, 7.65, 9.5625, 6.3, 11.25, 1.125, 80.0, false)
 
         /**
          * The empty / failed panel of a screen with the two-line heading (Collection, Studio): it starts under the heading at 48.9
@@ -116,7 +122,7 @@ data class BrowseLayout(
             val width = TV_VW - 46 * s - padL
             val cols = Math.max(1, Math.floor((width + gap) / (size * 10 + gap)).toInt())
             val cardW = (width - (cols - 1) * gap) / cols
-            val radius = when (corners) { "square" -> 0.0; "rounded" -> 6.0; else -> 3.0 }
+            val radius = cornerUnits(corners)
             return BrowseLayout(cols, cardW, gap, gap, cardW * 1.5, radius, padL, libraryPadT(s), 5.5 * s, 2.5 * s,
                 8.5 * s, 10.625 * s, 7.0 * s, 12.5 * s, 1.25 * s, 80.0, false)
         }

@@ -128,9 +128,9 @@ class ItemPage {
         if (episodes.isNotEmpty()) {
             val kids = JSONArray()
             for (e in episodes) {
-                val image = JSONObject().put("type", "image").put("url", e.optString("img")).put("iw", 229.0).put("ih", 129.0).put("radius", 4.0).put("tag", e.optString("label")).put("chips", e.optString("chips")).put("progress", e.optDouble("progress", 0.0))
+                val image = JSONObject().put("type", "image").put("url", e.optString("img")).put("iw", 229.0).put("ih", 129.0).put("radius", 4.0).put("homeRadius", true).put("tag", e.optString("label")).put("chips", e.optString("chips")).put("progress", e.optDouble("progress", 0.0))
                     .apply { if (e.optBoolean("watched", false)) put("badge", "etick"); if (e.optBoolean("spoiler", false)) put("spoiler", true) }
-                val box = JSONObject().put("type", "box").put("key", "ep~" + e.optString("key")).put("notify", true).put("radius", 4.0).put("pad", 0.0).put("children", arr(image))
+                val box = JSONObject().put("type", "box").put("key", "ep~" + e.optString("key")).put("notify", true).put("radius", 4.0).put("homeRadius", true).put("pad", 0.0).put("children", arr(image))
                 kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", arr(box)))
             }
             blocks.put(JSONObject().put("type", "hscroll").put("colW", 229.0).put("gap", 11.0).put("endPad", 5.5).put("top", 14.0).put("children", kids))
