@@ -253,7 +253,12 @@ object NativeSettingsScreen {
         val d = draft ?: return
         val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return
         d.apply(patch)
-        if (!patch.immediate) try { NativeAppearance.apply(context!!, d.draft) } catch (_: Exception) { } // live preview of the look
+        if (!patch.immediate) {
+            try { NativeAppearance.apply(context!!, d.draft) } catch (_: Exception) { } // live preview of the look
+            // redrawing Home and the menu behind Settings takes the remote away: put it back on the row just pressed
+            val h = android.os.Handler(android.os.Looper.getMainLooper())
+            for (ms in longArrayOf(120, 400)) h.postDelayed({ if (open) NativeHomePlugin.instance?.refocusSettingsIfLost() }, ms)
+        }
         if (key == "navigationSound" && value.isNotEmpty()) NativeNavSound.preview(value)
         if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); changed = true; NativeAppearance.apply(context!!) } catch (_: Exception) { }
         push()

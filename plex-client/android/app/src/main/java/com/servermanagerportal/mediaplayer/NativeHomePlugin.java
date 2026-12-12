@@ -1709,6 +1709,12 @@ public class NativeHomePlugin extends Plugin {
         activity.runOnUiThread(() -> { if (settingsView != null) settingsView.clear(); });
     }
 
+    void refocusSettingsIfLost() {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> { if (settingsView != null) settingsView.refocusIfLost(); });
+    }
+
     void focusSettingsKey(final String key) {
         final Activity activity = getActivity();
         if (activity == null) return;

@@ -481,6 +481,15 @@ final class NativeSettingsView extends FrameLayout {
         setDescendantFocusability(on ? FOCUS_AFTER_DESCENDANTS : FOCUS_BLOCK_DESCENDANTS);
     }
 
+    /** The remote stays on the row it is on; only if Android took the focus away (a redraw behind Settings) is it given back. */
+    void refocusIfLost() {
+        if (rows.isEmpty() || body.isFocused() || focusRow < 0 || focusRow >= rows.size()) return;
+        if (android.os.SystemClock.uptimeMillis() - handoffAt < 300 || handedOff) return;
+        allowFocus(true);
+        body.requestFocus();
+        body.invalidate();
+    }
+
     void focusKey(String key) {
         if (rows.isEmpty()) return;
         if (android.os.SystemClock.uptimeMillis() - handoffAt < 300) return;
