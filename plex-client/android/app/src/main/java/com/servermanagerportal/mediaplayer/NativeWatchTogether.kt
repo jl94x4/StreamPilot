@@ -87,7 +87,7 @@ object NativeWatchTogether {
                 val me = NativeItemExtras.routes(ctx).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))
                 userName = me?.optString("username").orEmpty().trim().ifEmpty { "Guest" }
                 userThumb = me?.optString("thumb").orEmpty().takeIf { it.startsWith("http") }.orEmpty()
-            } catch (_: Exception) { }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
         }, "wt-join-me").apply { isDaemon = true }.start()
         return true
     }
@@ -186,7 +186,7 @@ object NativeWatchTogether {
         if (code.isEmpty()) return
         try {
             (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Invite code", code))
-        } catch (_: Exception) { }
+        } catch (ex: Exception) { SpLog.swallowed(ex) }
         NativeHomePlugin.instance?.activity?.let { a -> a.runOnUiThread { AppToast.show(a, t("watchTogetherCodeCopied"), false) } }
     }
 

@@ -169,7 +169,7 @@ final class OffsettingSubtitleDecoderFactory implements SubtitleDecoderFactory {
             try {
                 Subtitle shifted = new OffsettingSubtitle(snapshot(out), offset);
                 out.setContent(out.timeUs, shifted, /* subsampleOffsetUs= */ 0);
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "OffsettingSubtitleDecoderFactory:172" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             return out;
         }
 

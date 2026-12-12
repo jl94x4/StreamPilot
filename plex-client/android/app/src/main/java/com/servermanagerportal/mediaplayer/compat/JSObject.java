@@ -78,14 +78,6 @@ public class JSObject extends JSONObject {
         return defaultValue;
     }
 
-    /**
-     * Fetch boolean from jsonObject
-     */
-    @Nullable
-    public Boolean getBool(String key) {
-        return getBoolean(key, null);
-    }
-
     @Nullable
     public JSObject getJSObject(String name) {
         try {
@@ -158,7 +150,4 @@ public class JSObject extends JSONObject {
         return this;
     }
 
-    public JSObject putSafe(String key, Object value) throws JSONException {
-        return (JSObject) super.put(key, value);
-    }
 }

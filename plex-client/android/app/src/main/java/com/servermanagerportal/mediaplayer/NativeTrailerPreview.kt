@@ -95,13 +95,13 @@ object NativeTrailerPreview {
                 val sid = play.optString("sessionId", "")
                 val stopBody = if (sid.isNotEmpty() && src.contains("transcode")) JSONObject().put("sessionId", sid).put("serverId", serverId ?: "").put("ratingKey", trailerKey) else null
                 main.post { if (target == mine) show(context, mine, src, headers, sid, stopBody) else stopRemote(context, sid, stopBody) }
-            } catch (e: Exception) { android.util.Log.w("NativeTrailer", "no preview: ${e.message}"); main.post { loading = false } }
+            } catch (e: Exception) { android.util.Log.w("NativeTrailer", "no preview: ${SpLog.msg(e)}"); main.post { loading = false } }
         }.start()
     }
 
     private fun stopRemote(context: android.content.Context, sid: String, body: JSONObject?) {
         if (body == null || sid.isEmpty()) return
-        Thread { try { NativeItemExtras.routes(context).handle("/api/media-player/stop", "POST", "", body, setOf("all")) } catch (_: Exception) { } }.start()
+        Thread { try { NativeItemExtras.routes(context).handle("/api/media-player/stop", "POST", "", body, setOf("all")) } catch (ex: Exception) { SpLog.swallowed(ex) } }.start()
     }
 
     private fun show(context: android.content.Context, mine: String, src: String, headers: JSONObject, sid: String, stopBody: JSONObject?) {
@@ -140,7 +140,7 @@ object NativeTrailerPreview {
             exo.setMediaItem(MediaItem.fromUri(src))
             exo.prepare()
             exo.playWhenReady = true
-        } catch (e: Exception) { android.util.Log.w("NativeTrailer", "show failed: ${e.message}"); teardown(false) }
+        } catch (e: Exception) { android.util.Log.w("NativeTrailer", "show failed: ${SpLog.msg(e)}"); teardown(false) }
     }
 
     /** The slow pulsing arrow at the top middle: Up watches the trailer full screen. */
@@ -178,7 +178,7 @@ object NativeTrailerPreview {
             visible = true
             NativeHomePlugin.instance?.addUnderPage(root)
             pulse()
-        } catch (e: Exception) { android.util.Log.w("NativeTrailer", "arm failed: ${e.message}") }
+        } catch (e: Exception) { android.util.Log.w("NativeTrailer", "arm failed: ${SpLog.msg(e)}") }
     }
 
     /** The trailer ended (or broke): fade out, release, and do not start it again on this title. */
@@ -203,7 +203,7 @@ object NativeTrailerPreview {
         session = null
         if (s != null) NativeHomePlugin.instance?.activity?.applicationContext?.let { stopRemote(it, s.first, s.second) }
         val release = {
-            try { exo?.release() } catch (_: Exception) { }
+            try { exo?.release() } catch (ex: Exception) { SpLog.swallowed(ex) }
             if (root != null) NativeHomePlugin.instance?.removeLayer(root)
         }
         if (fade && root != null) root.animate().alpha(0f).setDuration(500).withEndAction { release() }.start() else release()

@@ -359,7 +359,7 @@ class PlayService(
             val query = partStreamSelectionQuery(audio, subtitle)
             query.set("X-Plex-Token", server.accessToken)
             sender.send("PUT", "${server.uri.trimEnd('/')}/library/parts/$partId?$query", PlexHeaders.build(state.clientId(), server.accessToken), 4000)
-        } catch (_: Exception) { }
+        } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
     }
 
     private fun metadata(key: String, server: PlexServer): JSONObject? = try { items.metadata(key, server) } catch (_: Exception) { null }
@@ -515,7 +515,7 @@ class PlayService(
                     val decision = PlexQuery()
                     PlexQuery.parse(candidate.substringAfter('?')).let { q -> tweak(params).forEach { (k, v) -> if (k != "X-Plex-Token" && k != "access_token") decision.set(k, v) } }
                     pms("/video/:/transcode/universal/decision?$decision", server, 8000)
-                } catch (_: Exception) { }
+                } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
                 val (status, text) = try { probe(candidate, mapOf("Accept" to "*/*", "X-Plex-Token" to server.accessToken), 20000) } catch (e: Exception) { 0 to (e.message ?: "No answer from Plex") }
                 if (status in 200..299) { accepted = candidate; break }
                 lastReason = if (status == 0) lastReason.ifEmpty { text.ifEmpty { "No answer from Plex" } } else "Plex answered $status" + if (text.isNotEmpty()) ": ${text.replace(Regex("<[^>]*>"), " ").trim().take(120)}" else ""

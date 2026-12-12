@@ -296,9 +296,6 @@ class OwpParty(
         }
     }
 
-    /** Tells the party the player's state changed, so it reports and follows without waiting for the next tick. */
-    fun playerChanged() { synchronized(lock) { usable(); changed(); step() } }
-
     // -----------------------------------------------------------------------------------------------------------------
     // Matching (the resolver-free parts)
 
@@ -372,23 +369,6 @@ class OwpParty(
         return result
     }
 
-    /** Runs the resolver again for the current media: matching starts over without a choice; with one only `candidates` changes. */
-    fun resolveAgain() {
-        synchronized(lock) {
-            usable()
-            val m = media
-            if (m == null || isOwnMedia) return
-            cancelMatching()
-            if (choice == null) {
-                mismatch = null
-                candidates = NO_CANDIDATES
-                match = OwpMatch("searching", null)
-                startMatching(m, true)
-            } else startMatching(m, false)
-            changed()
-        }
-    }
-
     // -----------------------------------------------------------------------------------------------------------------
     // Commands (SDK.md 12)
 
@@ -442,17 +422,6 @@ class OwpParty(
             }
             link!!.send(JSONObject().put("type", "rate").put("rate", rate))
             holdFor("rate")
-        }
-    }
-
-    /** Sets this participant's offset (the local position is the room position plus the offset), within ±7 days. */
-    fun setOffset(offsetMs: Long) {
-        synchronized(lock) {
-            usable()
-            if (Math.abs(offsetMs) > OwpMessages.MAX_OFFSET_MS) throw PartyException("invalid_message", "offsetMs must be an integer from −${OwpMessages.MAX_OFFSET_MS} to ${OwpMessages.MAX_OFFSET_MS}")
-            this.offsetMs = offsetMs
-            changed()
-            step()
         }
     }
 

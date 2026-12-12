@@ -62,7 +62,7 @@ final class NativeDetailsText extends FrameLayout {
         try {
             String[] p = triple.trim().split("[ ,]+");
             if (p.length >= 3) return Color.rgb(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeDetailsText:64" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         return fallback;
     }
 
@@ -177,7 +177,7 @@ final class NativeDetailsText extends FrameLayout {
                         svc.setImageBitmap(NativeHomeImages.fittedInside(bmp, px(240f), px(40f)));
                         done = true;
                     }
-                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeDetailsText:150" + " " + ignored.getClass().getSimpleName()); }
+                } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             }
             if (!done && !svcUrl.isEmpty()) {
                 images.get(svcUrl, px(240f), px(40f), bmp -> {
@@ -500,7 +500,7 @@ final class NativeDetailsText extends FrameLayout {
             lastJson = "";
             try {
                 if (!json.isEmpty()) setData(new JSONObject(json));
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeDetailsText:457" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         // Wide enough for the synopsis's wider measure (it would be clipped to this box otherwise).
         int pw = Math.max(Math.max(1, Math.round(w * k)), Math.round(parent.getWidth() * 0.72f));

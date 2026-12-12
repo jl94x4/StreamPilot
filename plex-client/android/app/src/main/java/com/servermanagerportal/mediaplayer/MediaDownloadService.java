@@ -30,13 +30,13 @@ public class MediaDownloadService extends Service {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent);
             else context.startService(intent);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MediaDownloadService:33" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     public static void hide(Context context) {
         try {
             context.stopService(new Intent(context, MediaDownloadService.class));
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MediaDownloadService:41" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     @Override
@@ -61,7 +61,7 @@ public class MediaDownloadService extends Service {
                     wakeLock.setReferenceCounted(false);
                     wakeLock.acquire(6 * 60 * 60 * 1000L);
                 }
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MediaDownloadService:66" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         return START_NOT_STICKY;
     }
@@ -94,7 +94,7 @@ public class MediaDownloadService extends Service {
     public void onDestroy() {
         try {
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MediaDownloadService:99" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         wakeLock = null;
         super.onDestroy();
     }

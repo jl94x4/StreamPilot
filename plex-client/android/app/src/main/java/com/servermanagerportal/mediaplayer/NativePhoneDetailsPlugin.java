@@ -101,7 +101,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 ViewGroup parent = (ViewGroup) view.getParent();
                 parent.addView(s, new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 s.open();
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         });
     }
 
@@ -166,14 +166,6 @@ public class NativePhoneDetailsPlugin extends Plugin {
 
     private NativePhoneSheet sheet;
 
-    /** Closes the sheet without reporting a result (the page that opened it is already gone). */
-    @PluginMethod
-    public void dismissSheet(PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity != null) activity.runOnUiThread(this::closeSheet);
-        call.resolve();
-    }
-
     private void closeSheet() {
         if (sheet != null && sheet.getParent() instanceof ViewGroup) ((ViewGroup) sheet.getParent()).removeView(sheet);
         sheet = null;
@@ -211,9 +203,9 @@ public class NativePhoneDetailsPlugin extends Plugin {
         if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
         view = new DetailsView(activity);
         view.setVisibility(View.GONE);
-        android.view.View web = getBridge() == null ? null : getBridge().getWebView();
-        ViewGroup parent = web != null && web.getParent() instanceof ViewGroup
-            ? (ViewGroup) web.getParent()
+        android.view.View anchorView = getBridge() == null ? null : getBridge().getAnchor();
+        ViewGroup parent = anchorView != null && anchorView.getParent() instanceof ViewGroup
+            ? (ViewGroup) anchorView.getParent()
             : activity.findViewById(android.R.id.content);
         parent.addView(view, new ViewGroup.MarginLayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -344,8 +336,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 if (rgb == reported) return;
                 reported = rgb;
                 onSurface.accept(rgb);
-            } catch (Throwable ignored) {
-            }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
     }
 
@@ -465,7 +456,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 try {
                     if (!lastJson.isEmpty() && getVisibility() == View.VISIBLE) bind(new JSONObject(lastJson));
                 } catch (Exception ignored) {
-                    android.util.Log.w("SPSwallowed", "NativePhoneDetails:theme");
+                    SpLog.swallowed(ignored);
                 }
             });
         }

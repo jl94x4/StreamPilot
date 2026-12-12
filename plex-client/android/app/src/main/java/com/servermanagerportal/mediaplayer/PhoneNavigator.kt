@@ -25,12 +25,6 @@ object PhoneNavigator {
 
     val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
 
-    fun enable(context: Context, on: Boolean) {
-        appContext = context.applicationContext
-        enabled = on
-        init(context)
-    }
-
     /** Installed when the phone Home plugin loads: the "Native phone screens" beta setting (or the debug switch) decides at tap time. */
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -44,7 +38,7 @@ object PhoneNavigator {
         val context = appContext ?: return false
         if (!(enabled || settingOn(context)) || key.isEmpty() || !key.all { it.isDigit() }) return false
         Thread {
-            val ok = try { open(context, key, null) } catch (e: Exception) { android.util.Log.w("PhoneNav", "open $key failed: ${e.message}"); false }
+            val ok = try { open(context, key, null) } catch (e: Exception) { android.util.Log.w("PhoneNav", "open $key failed: ${SpLog.msg(e)}"); false }
             if (!ok) NativePhoneHomePlugin.instance?.emitRaw(event, rowId, key)
         }.start()
         return true
@@ -150,7 +144,7 @@ object PhoneNavigator {
 
     private fun railKind(top: Entry, index: Int): String = top.kinds.getOrNull(index).orEmpty()
 
-    private fun async(block: () -> Unit) = Thread { try { block() } catch (e: Exception) { android.util.Log.w("PhoneNav", "failed: ${e.message}"); failToast() } }.start()
+    private fun async(block: () -> Unit) = Thread { try { block() } catch (e: Exception) { android.util.Log.w("PhoneNav", "failed: ${SpLog.msg(e)}"); failToast() } }.start()
 
     /** A tap that could not finish (offline, server down): the web's "Something went wrong" toast, so the page never just sits there. */
     private fun failToast() {
@@ -204,7 +198,7 @@ object PhoneNavigator {
                     PlayerLauncher.prefetchRelated(context, intent)
                     activity.overridePendingTransition(0, 0)
                 }
-            } catch (e: Exception) { android.util.Log.w("PhoneNav", "play $key failed: ${e.message}") } finally { busy = false }
+            } catch (e: Exception) { android.util.Log.w("PhoneNav", "play $key failed: ${SpLog.msg(e)}") } finally { busy = false }
         }.start()
     }
 
@@ -576,7 +570,7 @@ object PhoneNavigator {
             AppToast.show(NativePhoneDetailsPlugin.instance?.activity, t.t("mediaPlayerPage.deletedTitle", mapOf("title" to title)), false)
             NativePhoneDetailsPlugin.instance?.activity?.runOnUiThread { back() }
         } catch (e: Exception) {
-            android.util.Log.w("PhoneNav", "delete failed: ${e.message}")
+            android.util.Log.w("PhoneNav", "delete failed: ${SpLog.msg(e)}")
             AppToast.show(NativePhoneDetailsPlugin.instance?.activity, t.t("mediaPlayerPage.actionError", emptyMap()), true)
         }
     }

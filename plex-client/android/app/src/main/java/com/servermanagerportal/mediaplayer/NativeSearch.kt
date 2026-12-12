@@ -139,7 +139,7 @@ object NativeSearch {
             col.addView(label((t("searchRecent").ifEmpty { "Recent searches" }).uppercase(), 7.4f, 0xFFF7C600.toInt(), 800).apply { letterSpacing = 0.12f; setPadding((8 * k).toInt(), 0, 0, (6 * k).toInt()) })
             recent.take(7).forEach { q -> col.addView(row(q, true) { pick(q) }, android.widget.LinearLayout.LayoutParams(-1, -2)) }
             col.addView(row(t("searchClearHistory").ifEmpty { "Clear search history" }, false) {
-                try { memory(a).clearRecentSearches() } catch (e: Exception) {}
+                try { memory(a).clearRecentSearches() } catch (ex: Exception) { SpLog.swallowed(ex) }
                 showHistory(); NativeHomePlugin.instance?.focusSearchNative("a")
             }, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * k).toInt() })
         }
@@ -157,7 +157,7 @@ object NativeSearch {
 
     private fun remember(q: String, mine: Int) {
         val a = activity ?: return
-        ui.postDelayed({ if (open && mine == seq) { try { memory(a).rememberRecentSearch(q) } catch (e: Exception) {}; if (historyView?.findFocus() == null) showHistory() } }, 900)
+        ui.postDelayed({ if (open && mine == seq) { try { memory(a).rememberRecentSearch(q) } catch (ex: Exception) { SpLog.swallowed(ex) }; if (historyView?.findFocus() == null) showHistory() } }, 900)
     }
 
     private fun press(key: String) {
@@ -226,7 +226,7 @@ object NativeSearch {
                 NativeHomePlugin.instance?.showBrowseJsonKeepFocus(data.toString(), 960.0, "6 10 16")
                 android.util.Log.i("NativeBoot", "search '$q' results=${cards.length()}")
                 if (cards.length() > 0) { remember(q, mine); if (focusAfter) { focusAfter = false; ui.postDelayed({ NativeBrowse.focusFirst() }, 250) } }
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "search failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "search failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -276,7 +276,7 @@ object NativeSearch {
                 }
                 pickActs = acts; pickOpen = true
                 NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", personTitle(key)).put("server", t("availableOn").ifEmpty { "Available on" }).put("logoUrl", list.firstNotNullOfOrNull { ServerCopies.logos[it.second] }.orEmpty()).put("logoData", "").put("items", items).toString())
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "search server menu failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "search server menu failed: ${SpLog.msg(e)}") }
         }.start()
         return true
     }

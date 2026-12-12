@@ -49,7 +49,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             Intent launch = getIntent();
             if (launch != null) NativeBoot.INSTANCE.setForcePicker(launch.getBooleanExtra("forcePicker", false));
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:forcePicker " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         FrameLayout root = new FrameLayout(this);
         anchor = new View(this);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(isTelevisionDevice(this) ? 0xFF07080C : 0xFF242830));
@@ -69,7 +69,7 @@ public class MainActivity extends AppCompatActivity {
         // Exported user data becomes the native copy only in the native-only build (see NativeUserData).
         try {
             com.servermanagerportal.mediaplayer.data.NativeUserData.INSTANCE.onLaunch(new com.servermanagerportal.mediaplayer.data.CapacitorPrefs(this), com.servermanagerportal.mediaplayer.data.NativeUserData.NATIVE_ONLY);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:importUserData " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         // A cold start shows the app's own loading screen at once.
         if (savedInstanceState == null) NativeBootSplash.show(this, appVersionName());
         PlaybackCover.setHost(this);
@@ -216,7 +216,7 @@ public class MainActivity extends AppCompatActivity {
             intent.putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.player_voice_search));
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             startActivityForResult(intent, VOICE_SEARCH_REQUEST);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "MainActivity:voice " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     @Override

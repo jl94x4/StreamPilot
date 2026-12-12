@@ -102,7 +102,7 @@ class ServerDiscovery(
                 if (server != null && (!ownsAny || isOwned(resources[i]))) firstGood.countDown()
             }
         }
-        val all = pool.submit(Callable { jobs.forEach { try { it.get() } catch (_: Exception) { } } })
+        val all = pool.submit(Callable { jobs.forEach { try { it.get() } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) } } })
         var settledAll = false
         while (true) {
             if (all.isDone) { settledAll = true; break }
@@ -116,7 +116,7 @@ class ServerDiscovery(
         val ids = resources.map { resourceId(it) }
         if (!settledAll && found.isNotEmpty()) {
             pool.submit {
-                try { all.get() } catch (_: Exception) { }
+                try { all.get() } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
                 val lateList = reachable()
                 if (lateList.size <= found.size) return@submit
                 // The choice as it is now, not as it was: a server the person never saw joins as enabled, one they unticked stays off.

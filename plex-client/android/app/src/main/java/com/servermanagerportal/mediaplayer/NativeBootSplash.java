@@ -63,7 +63,7 @@ public final class NativeBootSplash extends FrameLayout {
             view.handler.postDelayed(NativeBootSplash::dismiss, SAFETY_MS);
         } catch (Throwable ignored) {
             current = null;
-            android.util.Log.w("SPSwallowed", "NativeBootSplash:show " + ignored.getClass().getSimpleName());
+            SpLog.swallowed(ignored);
         }
     }
 

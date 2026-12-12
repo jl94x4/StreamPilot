@@ -112,7 +112,7 @@ final class NativePerfOverlay extends LinearLayout {
                 cur.setTranslationZ(1000f);
                 cur.bringToFront();
             } catch (Throwable t) {
-                android.util.Log.w("SPSwallowed", "NativePerfOverlay " + t.getClass().getSimpleName());
+                SpLog.swallowed(t);
             }
         });
     }

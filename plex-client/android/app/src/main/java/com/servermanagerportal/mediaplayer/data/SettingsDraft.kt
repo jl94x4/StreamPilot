@@ -32,8 +32,6 @@ class SettingsDraft(
     var wtRelayUrl = savedWtRelayUrl
 
     fun setHeroMode(mode: String) { heroMode = mode }
-    fun setHeroSeasonalOnly(on: Boolean) { heroSeasonalOnly = on }
-
     /** Only the player settings differ from the saved ones (the page's `playerDirty`). */
     val dirtyPlayer: Boolean get() = canon(saved) != canon(draft)
 

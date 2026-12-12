@@ -217,69 +217,16 @@ class PlayerMemory(
     // ---- titles just finished ----
     private fun cacheKey(ratingKey: String, serverId: String?) = ratingKey.trim().let { r -> Js.str(serverId).trim().let { s -> if (s.isNotEmpty()) "$s|$r" else r } }
 
-    private fun finishedMap(): LinkedHashMap<String, Double> {
-        val map = LinkedHashMap<String, Double>()
-        val raw = readObject(FINISHED) ?: return map
-        val t = now()
-        for (k in raw.keys()) { val at = raw.opt(k); if (at is Number && t - at.toDouble() < FINISHED_KEEP_MS) map[k] = at.toDouble() }
-        return map
-    }
-
-    /** A title was just watched to the end (or marked watched): a Home answer fetched before that must not bring it back. */
-    fun noteFinishedPlayback(ratingKey: String?, serverId: String?) {
-        val k = cacheKey(Js.str(ratingKey), serverId)
-        if (k.isEmpty()) return
-        val map = finishedMap()
-        val t = now()
-        map[k] = t.toDouble()
-        map.entries.removeAll { t - it.value >= FINISHED_KEEP_MS }
-        put(FINISHED, JSONObject().also { o -> map.forEach { (key, at) -> o.put(key, Js.json(at)) } })
-    }
-
-    /** Continue Watching cards minus titles just finished or removed. */
-    fun keepCurrentContinueItems(list: List<JSONObject>): List<JSONObject> {
-        val map = finishedMap()
-        if (map.isEmpty()) return list
-        return list.filter { row ->
-            val key = Js.str(row.opt("ratingKey"))
-            val at = map[cacheKey(key, Js.str(row.opt("serverId")).ifEmpty { null })]?.takeIf { it != 0.0 } ?: map[key]?.takeIf { it != 0.0 }
-            if (at == null) true
-            else {
-                val viewed = Js.numOr0(row.opt("lastViewedAt"))
-                (if (viewed > 1e12) viewed else viewed * 1000) > at + 60_000
-            }
-        }
-    }
-
     // ---- library tab ----
     private fun libraryPrefs(): JSONObject = readObject(LIBRARY_PREFS) ?: JSONObject()
-
-    fun readLibraryTab(sectionKey: String): String {
-        when (settings().optString("libraryStartTab")) { "recommended" -> return "home"; "browse" -> return "browse" }
-        val tab = Js.str(libraryPrefs().optJSONObject(sectionKey)?.opt("tab"))
-        return if (tab in libraryTabs) tab else ""
-    }
-
-    fun rememberLibraryTab(sectionKey: String, tab: String) {
-        if (tab !in libraryTabs || sectionKey.isEmpty()) return
-        val all = libraryPrefs()
-        val row = all.optJSONObject(sectionKey) ?: JSONObject()
-        if (row.opt("tab") == tab) return
-        all.put(sectionKey, JSONObject(row.toString()).put("tab", tab))
-        put(LIBRARY_PREFS, all)
-    }
 
     // ---- seen flags ----
     fun longPressHintSeen() = store.get(key(LONG_PRESS_HINT)) == "1"
     fun markLongPressHintSeen() = store.put(key(LONG_PRESS_HINT), "1")
     fun apkWhatsNewSeen(): String = store.get(key(APK_WHATS_NEW)).orEmpty()
-    fun markApkWhatsNewSeen(version: String) { if (version.isNotEmpty()) store.put(key(APK_WHATS_NEW), version) }
-
     // ---- small app flags ----
     /** First run setup still to show (`firstRunSetupPending`). */
     fun firstRunSetupPending() = store.get(key(FIRST_RUN_SETUP)) == "pending"
-    fun setFirstRunSetupPending(pending: Boolean) { if (pending) store.put(key(FIRST_RUN_SETUP), "pending") else store.remove(key(FIRST_RUN_SETUP)) }
-
     /** `readHeroConfig`: the Home billboard's source and two switches (unreadable or unknown values read as the defaults). */
     fun heroConfig(): JSONObject {
         val parsed = try { JSONObject(store.get(key(HERO_CONFIG)).orEmpty()) } catch (_: Exception) { null }

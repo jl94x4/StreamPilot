@@ -74,7 +74,7 @@ object NativeNavSound {
                     override fun onPeriodicNotification(t: AudioTrack) {}
                 })
                 track.play()
-            } catch (_: Exception) { }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
         }.start()
     }
 

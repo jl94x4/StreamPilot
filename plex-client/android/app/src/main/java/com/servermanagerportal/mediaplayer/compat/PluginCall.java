@@ -219,7 +219,4 @@ public class PluginCall {
         return defaultValue;
     }
 
-    public boolean hasOption(String name) {
-        return this.data.has(name);
-    }
 }

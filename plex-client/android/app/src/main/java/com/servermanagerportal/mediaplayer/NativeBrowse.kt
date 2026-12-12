@@ -140,7 +140,7 @@ object NativeBrowse {
                 // Settings > Menu & libraries > Library opens on: Recommended
                 if (startTab && settings.player().optString("libraryStartTab") == "recommended") openRecommended(activity)
             } catch (e: Exception) {
-                android.util.Log.w("NativeBoot", "browse failed: ${e.message}")
+                android.util.Log.w("NativeBoot", "browse failed: ${SpLog.msg(e)}")
             }
         }.start()
     }
@@ -164,7 +164,7 @@ object NativeBrowse {
                 out.optJSONObject("status")?.let { data.put("status", it) }
             }
             lastData = data.toString()
-        } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist grid update failed: ${e.message}") }
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist grid update failed: ${SpLog.msg(e)}") }
     }
 
     /** Watchlist (kind "watchlist") or Playlists ("playlists"): the grid, heading and empty / failed panel from [com.servermanagerportal.mediaplayer.data.WatchlistScreen]. */
@@ -205,7 +205,7 @@ object NativeBrowse {
                 plugin.showBrowseJson(lastData, 960.0, "6 10 16")
                 android.util.Log.i("NativeBoot", "$kind cards=${out.optInt("count")}")
             } catch (e: Exception) {
-                android.util.Log.w("NativeBoot", "$kind failed: ${e.message}")
+                android.util.Log.w("NativeBoot", "$kind failed: ${SpLog.msg(e)}")
             }
         }.start()
     }
@@ -221,7 +221,7 @@ object NativeBrowse {
                 val msg = try {
                     routes(a).handle("/api/media-player/library/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/scan", "POST", "", JSONObject().put("refresh", doRefresh), setOf("all"))
                     s.t(if (doRefresh) "mediaPlayerPage.libraryRefreshStarted" else "mediaPlayerPage.libraryScanStarted", mapOf("name" to curTitle))
-                } catch (e: Exception) { android.util.Log.w("NativeBoot", "library scan failed: ${e.message}"); s.t("mediaPlayerPage.libraryScanFailed") }
+                } catch (e: Exception) { android.util.Log.w("NativeBoot", "library scan failed: ${SpLog.msg(e)}"); s.t("mediaPlayerPage.libraryScanFailed") }
                 a.runOnUiThread { android.widget.Toast.makeText(a, msg, android.widget.Toast.LENGTH_LONG).show() }
             }.start()
         }.show()
@@ -247,7 +247,7 @@ object NativeBrowse {
                     ?: throw Exception("no answer")
                 filterData = data; filterDataKey = curKey
                 a.runOnUiThread { showFilterMain(a, data) }
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "filters failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "filters failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -335,7 +335,7 @@ object NativeBrowse {
                 show(a, cardsOf(a, items), which)
                 tabData = lastData
                 android.util.Log.i("NativeBoot", "browse tab $which count=${items.size}")
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse tab $which failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse tab $which failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -356,7 +356,7 @@ object NativeBrowse {
                     plugin.showRowsJson(json, false)
                 }
                 android.util.Log.i("NativeBoot", "browse tab home rows=" + JSONObject(json).optJSONArray("rows")?.length())
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse tab home failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse tab home failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -379,7 +379,7 @@ object NativeBrowse {
                 subName = key
                 show(a, cardsOf(a, items), tabMode)
                 android.util.Log.i("NativeBoot", "browse sub $key count=${items.size}")
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse sub failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse sub failed: ${SpLog.msg(e)}") }
         }.start()
     }
 

@@ -104,7 +104,7 @@ object PlayerLauncher {
                 val activity = PlayerBridge.get().activity() ?: return@Thread
                 if (activity.isStaleSessionUpdate(update)) return@Thread
                 activity.runOnUiThread { activity.applySessionJson(update) }
-            } catch (_: Exception) { }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
         }.start()
     }
 
@@ -386,7 +386,7 @@ object PlayerLauncher {
         if (session.isEmpty()) return
         try {
             playerRoutes(context).handle("/api/media-player/livetv/stop", "POST", "", JSONObject().put("sessionId", session).put("serverId", item.optString("serverId", "")).put("ratingKey", item.optString("ratingKey", "")).put("live", true), setOf("all"))
-        } catch (_: Exception) { }
+        } catch (ex: Exception) { SpLog.swallowed(ex) }
     }
 
     /** Tunes [item] (stopping [previous] first) and builds what the player needs; blocking, null when it could not tune. */
@@ -421,16 +421,6 @@ object PlayerLauncher {
         return liveStart(context, next ?: current, current)
     }
 
-    /** The launch intent for a live channel or programme card. */
-    @JvmStatic
-    fun liveIntent(context: Context, item: JSONObject): Intent? {
-        val live = liveStart(context, item, null) ?: return null
-        val settings = NativeSettings(CapacitorPrefs(context)).player()
-        return makeIntent(context, live.src, live.item.optString("title", ""), 0L, live.headers, live.session, settings).apply {
-            putExtra(PlayerActivity.EXTRA_LIVE_ITEM, live.item.toString())
-        }
-    }
-
     /** Starts the next or previous title when a native launch closes into one. Builds on a worker; a title that cannot be started leaves the app showing. */
     @JvmStatic
     fun chain(context: Context, ratingKey: String, queueJson: String? = null) {
@@ -443,7 +433,7 @@ object PlayerLauncher {
                 context.startActivity(intent)
                 prefetchRelated(context, intent)
             } else {
-                try { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+                try { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (ex: Exception) { SpLog.swallowed(ex) }
             }
         }.start()
     }

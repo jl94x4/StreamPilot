@@ -88,7 +88,7 @@ object BrandLogo {
                 val hit = if (movie) Js.list(o.opt("movie_results")).firstOrNull()?.opt("id")
                 else (Js.list(o.opt("tv_results")).firstOrNull()?.opt("id") ?: Js.list(o.opt("tv_episode_results")).firstOrNull()?.opt("show_id") ?: Js.list(o.opt("tv_season_results")).firstOrNull()?.opt("show_id"))
                 hit?.toString()?.takeIf { it.isNotEmpty() && it.all { c -> c.isDigit() } }?.let { return it }
-            } catch (_: Throwable) { }
+            } catch (ex: Throwable) { SpLog.swallowed(ex) }
         }
         return null
     }
@@ -124,7 +124,7 @@ object BrandLogo {
                 facts["$kind/$id"] = it
                 if (it.streaming.isNotEmpty() || it.studios.isNotEmpty() || it.networks.isNotEmpty()) context.getSharedPreferences("smp_brand_facts", Context.MODE_PRIVATE).edit().putString("$kind/$id", pack(it).toString()).apply()
             }
-        } catch (e: Throwable) { android.util.Log.w("BrandLogo", "tmdb $kind/$id: ${e.message}"); null }
+        } catch (e: Throwable) { android.util.Log.w("BrandLogo", "tmdb $kind/$id: ${SpLog.msg(e)}"); null }
     }
 
     /** First candidate with a mark: the bundled / catalogue one, else TMDB's own logo for it. */
@@ -260,5 +260,5 @@ object BrandLogo {
             } else BitmapFactory.decodeStream(s)
         }
         if (bmp == null) "" else ByteArrayOutputStream().also { trimmed(unboxed(bmp)).let { if (coloured(context)) brandInk(it, file) else readable(it) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
-    } catch (e: Throwable) { android.util.Log.w("BrandLogo", "$logoPath: ${e.message}"); "" }
+    } catch (e: Throwable) { android.util.Log.w("BrandLogo", "$logoPath: ${SpLog.msg(e)}"); "" }
 }

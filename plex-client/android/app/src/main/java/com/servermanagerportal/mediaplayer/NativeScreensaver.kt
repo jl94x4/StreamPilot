@@ -48,7 +48,7 @@ object NativeScreensaver {
                 stop(); swallowUp = e.keyCode
                 // Up opens the title on screen (Down plays a trailer), like the web screensaver.
                 // off the main thread: the title is loaded from the server (a network call on the UI thread kills the app)
-                if (opens && shown != null) Thread { try { NativeNavigator.openFromScreen(a.applicationContext, key, Js.str(shown.opt("serverId")).ifEmpty { null }, key) } catch (t: Throwable) { android.util.Log.w("NativeNav", "open from screensaver failed: ${t.message}") } }.start()
+                if (opens && shown != null) Thread { try { NativeNavigator.openFromScreen(a.applicationContext, key, Js.str(shown.opt("serverId")).ifEmpty { null }, key) } catch (t: Throwable) { android.util.Log.w("NativeNav", "open from screensaver failed: ${SpLog.msg(t)}") } }.start()
             }
             return true
         }
@@ -221,7 +221,7 @@ object NativeScreensaver {
                 if (logo.isEmpty()) return@Thread
                 item.put("logo", logo)
                 ui.post { if (showing && g == gen && deck[index % deck.size] === item) show(settings()) }
-            } catch (_: Exception) {}
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
         }.start()
     }
 

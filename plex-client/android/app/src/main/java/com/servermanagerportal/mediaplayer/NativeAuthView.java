@@ -906,10 +906,6 @@ final class NativeAuthView extends FrameLayout {
         return d;
     }
 
-    private int lighten(int c) {
-        return Color.rgb(Math.min(255, Color.red(c) + 24), Math.min(255, Color.green(c) + 24), Math.min(255, Color.blue(c) + 24));
-    }
-
     private GradientDrawable roundRect(int fill, float radiusDp, float strokeDp, int stroke) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);

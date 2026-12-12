@@ -51,12 +51,6 @@ public final class PlayerBridge {
         pendingWebViewWake = true;
     }
 
-    public boolean consumePendingWebViewWake() {
-        boolean pending = pendingWebViewWake;
-        pendingWebViewWake = false;
-        return pending;
-    }
-
     public void emit(String event, JSObject data) {
         // No page listens any more.
     }

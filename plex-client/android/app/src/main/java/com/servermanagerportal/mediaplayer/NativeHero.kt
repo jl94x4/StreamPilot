@@ -62,7 +62,7 @@ object NativeHero {
             ui.postAtTime({ NativeItemExtras.prefetch(ctx, key, item.optString("serverId").ifEmpty { null }) }, "prefetch", android.os.SystemClock.uptimeMillis() + 400)
         }
         val plugin = NativeHomePlugin.instance ?: return
-        try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${e.message}") }
+        try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${SpLog.msg(e)}") }
         if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 || !item.has("studioLabels")) && !fetched.contains(key)) {
             ui.removeCallbacksAndMessages("hero")
             ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 700)
@@ -85,7 +85,7 @@ object NativeHero {
                         Thread.sleep(250)
                     }
                     BrandLogo.data(c, item)
-                } catch (_: Throwable) { }
+                } catch (ex: Throwable) { SpLog.swallowed(ex) }
             }
         }.start()
     }
@@ -113,7 +113,7 @@ object NativeHero {
                 if (str(item.opt("summary")).isEmpty() && full.optString("summary").isNotEmpty()) item.put("summary", full.optString("summary"))
                 if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia"))
                 if (key == current && NativeChrome.onHome && !NativeNavigator.active) NativeHomePlugin.instance?.showBillboardJson(payload(item).toString())
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${SpLog.msg(e)}") }
         }.start()
     }
 

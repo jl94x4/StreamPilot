@@ -56,7 +56,7 @@ object ServerCopies {
 
     /** Fetches every enabled server's picture in the background so the title page never shows the letter first. Saved, so the next launch has them at once. */
     fun warmAvatars(context: Context) {
-        Thread { try { servers(context).forEach { avatarNow(context, it.id) } } catch (_: Exception) { } }.start()
+        Thread { try { servers(context).forEach { avatarNow(context, it.id) } } catch (ex: Exception) { SpLog.swallowed(ex) } }.start()
     }
 
     fun avatar(context: Context, serverId: String): String {
@@ -76,7 +76,7 @@ object ServerCopies {
                 memo[id] = copies
                 done()
             } catch (e: Exception) {
-                android.util.Log.w("NativeNav", "other servers failed: ${e.message}")
+                android.util.Log.w("NativeNav", "other servers failed: ${SpLog.msg(e)}")
             } finally { loading.remove(id) }
         }.start()
     }
@@ -99,7 +99,7 @@ object ServerCopies {
                     val q = "/library/all?guid=${enc(guid)}" + (typeNumber(type).takeIf { it > 0 }?.let { "&type=$it" } ?: "")
                     val meta = Js.list(PlexClient.containerOf(client.pms(q, server, 6000)).opt("Metadata")).firstOrNull()
                     if (meta != null) { rk = Js.str(meta.opt("ratingKey")); quality = qualityOf(meta, type) }
-                } catch (_: Exception) { }
+                } catch (ex: Exception) { SpLog.swallowed(ex) }
             }
             if (rk.isEmpty()) continue
             out.add(Copy(server, rk, quality, avatarFor(server, urls[server.id]), infoFor(client, server, rk, type)))
@@ -111,7 +111,7 @@ object ServerCopies {
     fun infoFor(client: PlexClient, server: PlexServer, rk: String, type: String): List<Pair<String, String>> {
         val meta = try { Js.list(PlexClient.containerOf(client.pms("/library/metadata/" + enc(rk), server, 6000)).opt("Metadata")).firstOrNull() } catch (_: Exception) { null } ?: return emptyList()
         val out = ArrayList<Pair<String, String>>()
-        try { Js.str(PlexItemMapper(server).mapItem(meta).opt("logo")).takeIf { it.startsWith("http") }?.let { logos[rk] = it } } catch (_: Exception) { }
+        try { Js.str(PlexItemMapper(server).mapItem(meta).opt("logo")).takeIf { it.startsWith("http") }?.let { logos[rk] = it } } catch (ex: Exception) { SpLog.swallowed(ex) }
         if (type == "show" || type == "season") {
             val eps = meta.optInt("leafCount"); val seasons = meta.optInt("childCount")
             if (seasons > 0 && type == "show") out.add("Seasons" to seasons.toString())
@@ -205,7 +205,7 @@ object ServerCopies {
                 c.connectTimeout = 5000; c.readTimeout = 5000
                 val bmp = c.inputStream.use { BitmapFactory.decodeStream(it) }
                 if (bmp != null) { val b64 = circle(bmp); avatars[server.id] = b64; return b64 }
-            } catch (_: Exception) { }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
         }
         return letterCircle(server.name)
     }
@@ -247,7 +247,7 @@ object ServerCopies {
                 for (k in m.keys()) map[k] = m.getString(k)
                 avatarUrls = map; avatarsAt = saved.optLong("t"); return map
             }
-        } catch (_: Exception) { }
+        } catch (ex: Exception) { SpLog.swallowed(ex) }
         val state = MirroredPlexState(prefs)
         val token = state.ownerToken().ifEmpty { state.sessionToken() }
         val map = HashMap<String, String>()
@@ -281,7 +281,7 @@ object ServerCopies {
                 if (id.isNotEmpty() && thumb.isNotEmpty()) map[id] = thumb
             }
             prefs.put("smp-server-avatars-native-v2", JSONObject().put("t", System.currentTimeMillis()).put("m", JSONObject(map as Map<*, *>)).toString())
-        } catch (e: Exception) { android.util.Log.w("NativeNav", "server avatars failed: ${e.message}") }
+        } catch (e: Exception) { android.util.Log.w("NativeNav", "server avatars failed: ${SpLog.msg(e)}") }
         if (map.isNotEmpty()) { avatarUrls = map; avatarsAt = System.currentTimeMillis() }
         return map
     }

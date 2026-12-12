@@ -121,7 +121,7 @@ object NativeBootAuth {
                 // The WebView app's "Log out": forget the servers and tokens, then the same sign-in screen a first launch shows.
                 busy = true; render()
                 Thread {
-                    try { call(context, "/api/auth/logout", JSONObject()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "logout failed: ${e.message}") }
+                    try { call(context, "/api/auth/logout", JSONObject()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "logout failed: ${SpLog.msg(e)}") }
                     NativeAppLog.add("auth", "Logged out")
                     pickerOnly = false; reset(); render()
                 }.start()

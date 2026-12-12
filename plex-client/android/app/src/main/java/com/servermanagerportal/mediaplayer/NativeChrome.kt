@@ -47,7 +47,7 @@ object NativeChrome {
         appContext = context.applicationContext
         if (template == null) template = try {
             JSONObject(context.assets.open("native/chrome-template.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
-        } catch (e: Exception) { android.util.Log.w("NativeChrome", "template: ${e.message}"); null }
+        } catch (e: Exception) { android.util.Log.w("NativeChrome", "template: ${SpLog.msg(e)}"); null }
         libs = libraries; userThumb = thumb; userInitial = name.trim().take(1).uppercase()
         on = template != null; expanded = false; active = "Home"
         push()
@@ -77,12 +77,6 @@ object NativeChrome {
     fun setActive(title: String) { active = title; if (on) push() }
 
     private fun clone(o: JSONObject) = JSONObject(o.toString())
-
-    /** Settings > Side menu > History: the Watch history entry sits after Search. */
-    private fun historyOn(): Boolean {
-        val c = appContext ?: return false
-        return try { NativeSettings(CapacitorPrefs(c)).player().optBoolean("showHistory", true) } catch (_: Exception) { true }
-    }
 
     private fun playerSettings(): JSONObject {
         val c = appContext ?: return JSONObject()

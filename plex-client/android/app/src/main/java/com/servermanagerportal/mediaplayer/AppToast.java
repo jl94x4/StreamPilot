@@ -55,7 +55,7 @@ final class AppToast {
                         if (pill.getParent() == root) root.removeView(pill);
                     }).start(), SHOW_MS);
             } catch (Throwable ignored) {
-                android.util.Log.w("SPSwallowed", "AppToast " + ignored.getClass().getSimpleName());
+                SpLog.swallowed(ignored);
             }
         });
     }

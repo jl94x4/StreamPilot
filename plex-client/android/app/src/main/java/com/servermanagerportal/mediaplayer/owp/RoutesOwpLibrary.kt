@@ -23,7 +23,7 @@ class RoutesOwpLibrary(private val routes: PlexRoutes) : OwpLibrary {
                 val full = page(item.optString("ratingKey"), item.optString("serverId").ifEmpty { null }, true).let { it.optJSONObject("item") ?: it }
                 val d = full.optLong("durationMs", 0L)
                 if (d > 0L) item.put("durationMs", d)
-            } catch (_: Exception) { }
+            } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
         }
         return item
     }

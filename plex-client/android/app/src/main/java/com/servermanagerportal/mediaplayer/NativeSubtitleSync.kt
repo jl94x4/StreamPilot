@@ -20,7 +20,7 @@ object NativeSubtitleSync {
                     c.connectTimeout = 8000; c.readTimeout = 8000
                     if (c.responseCode in 200..299) cues = SubtitleAutoSync.parseSrtCueStartsMs(c.inputStream.bufferedReader().readText())
                     c.disconnect()
-                } catch (_: Exception) { }
+                } catch (ex: Exception) { SpLog.swallowed(ex) }
             }
             val voice = NativeItemExtras.routes(context).handle("/api/media-player/item/" + URLEncoder.encode(ratingKey, "UTF-8") + "/voice-activity", "GET", "", JSONObject(), setOf("all"))
                 ?: return null
@@ -29,7 +29,7 @@ object NativeSubtitleSync {
             for (i in 0 until (arr?.length() ?: 0)) speech.add(arr!!.optLong(i))
             intArrayOf(if (voice.optBoolean("available")) 1 else 0, SubtitleAutoSync.computeOffsetMs(cues, speech))
         } catch (e: Exception) {
-            android.util.Log.w("SubtitleSync", "auto-sync failed: ${e.message}")
+            android.util.Log.w("SubtitleSync", "auto-sync failed: ${SpLog.msg(e)}")
             null
         }
     }

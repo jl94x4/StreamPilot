@@ -125,28 +125,6 @@ object ItemActions {
         return out
     }
 
-    /** One line per field that differs between [rows] and the page's measured buttons (key, primary, icon name, ring fraction, label); empty when equal. */
-    fun rowsDiff(synth: org.json.JSONArray, measured: org.json.JSONArray): List<String> {
-        val out = ArrayList<String>()
-        val m = (0 until measured.length()).mapNotNull { measured.optJSONObject(it) }
-        if (synth.length() != m.size) { out.add("count kotlin=${synth.length()} page=${m.size}"); return out }
-        for (idx in 0 until synth.length()) {
-            val a = synth.getJSONObject(idx)
-            val b = m[idx]
-            val key = a.optString("key")
-            if (key != b.optString("key")) out.add("$idx key kotlin=$key page=${b.optString("key")}")
-            if (a.optBoolean("primary") != b.optBoolean("primary")) out.add("$key primary")
-            val ia = a.optJSONObject("icon")
-            val ib = b.optJSONObject("icon")
-            if (ia?.optString("v") != ib?.optString("v")) out.add("$key icon kotlin=${ia?.optString("v")} page=${ib?.optString("v")}")
-            if (Math.abs((ia?.optDouble("frac", 0.0) ?: 0.0) - (ib?.optDouble("frac", 0.0) ?: 0.0)) > 0.02) out.add("$key frac kotlin=${ia?.optDouble("frac")} page=${ib?.optDouble("frac")}")
-            val la = a.optJSONObject("label")?.optString("t")
-            val lb = b.optJSONObject("label")?.optString("t")?.replace(Regex("""\s+"""), " ")
-            if (la != lb && !(la == null && lb.isNullOrEmpty())) out.add("$key label kotlin=$la page=$lb")
-        }
-        return out
-    }
-
     fun fromJson(o: org.json.JSONObject) = ActionInput(
         type = o.optString("type"), canPlay = o.optBoolean("canPlay"), onDeck = o.optBoolean("onDeck"),
         watched = o.optBoolean("watched"), watchlisted = o.optBoolean("watchlisted"),

@@ -178,7 +178,7 @@ final class NativeEpisodeRail extends FrameLayout {
                 e.spoiler = o.optBoolean("spoiler", false);
                 out.add(e);
             }
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeEpisodeRail:178" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         return out;
     }
 

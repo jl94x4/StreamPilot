@@ -243,11 +243,11 @@ class HomeLoader(
         }
         val hydratedContinue = hubs.firstOrNull { HomeHubs.continueHub(it) }?.let { items(it) } ?: continueItems
         if (full) {
-            try { hubs = enrichment.enrichThinRecentHubs(hubs, sections) } catch (_: Exception) { }
+            try { hubs = enrichment.enrichThinRecentHubs(hubs, sections) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
             try {
                 enrichment.fillHeroCaches(hubs)
                 hubs = enrichment.heroArt(applyHeroRowFlags(hubs))
-            } catch (_: Exception) { }
+            } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
             if (hubs.any { HomeHubs.realPinnedHub(it) }) pinCache[server.id] = now() to hubs
             enrichment.backgroundRows(hubs, continueItems) { next -> pinCache[server.id] = now() to next }
         }

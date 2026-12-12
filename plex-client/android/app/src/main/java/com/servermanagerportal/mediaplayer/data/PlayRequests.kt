@@ -69,14 +69,6 @@ object PlayRequests {
         mediaIndex = o.optInt("mediaIndex"), audioStreamId = o.optString("audioStreamId"), subtitleStreamId = o.optString("subtitleStreamId"),
     )
 
-    fun decisionFromJson(o: JSONObject): PlayDecision {
-        if (o.optString("kind") == "pick") return PlayDecision.Pick
-        val opts = linkedMapOf<String, String>()
-        val raw = o.optJSONObject("opts")
-        if (raw != null) for (k in raw.keys()) if (!raw.isNull(k)) opts[k] = raw.get(k).toString()
-        return PlayDecision.Play(o.optString("target"), opts)
-    }
-
     /** Null when the two agree, else a short description of the first difference. */
     fun diff(kotlin: PlayDecision, web: PlayDecision): String? {
         if (kotlin is PlayDecision.Pick || web is PlayDecision.Pick) return if (kotlin == web) null else "kotlin=$kotlin web=$web"

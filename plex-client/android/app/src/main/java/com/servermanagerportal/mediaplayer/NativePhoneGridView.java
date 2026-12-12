@@ -94,12 +94,6 @@ final class NativePhoneGridView extends FrameLayout {
         return Math.round(v * d);
     }
 
-    void setCollapse(int px) {
-        collapse = Math.max(0, px);
-        list.setPadding(dp(10), dp(4), dp(10), dp(24) + collapse);
-        applyCollapse();
-    }
-
     private void applyCollapse() {
         int offset = collapse <= 0 ? 0 : Math.min(collapse, Math.max(0, list.computeVerticalScrollOffset()));
         setTranslationY(-offset);

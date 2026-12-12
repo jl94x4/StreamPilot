@@ -111,7 +111,7 @@ object NativeNavigator {
             val id = key.removePrefix("person~")
             if (!active) { fromBrowse = true; fromCardKey = key }
             NativeSearch.personImg[id]?.let { personFallback[id] = it }
-            Thread { try { if (openPerson(context, id, NativeSearch.personName[id].orEmpty(), false, false)) NativeHomePlugin.instance?.emitRaw("navPage", "", "1") } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${e.message}") } }.start()
+            Thread { try { if (openPerson(context, id, NativeSearch.personName[id].orEmpty(), false, false)) NativeHomePlugin.instance?.emitRaw("navPage", "", "1") } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${SpLog.msg(e)}") } }.start()
             return@Interceptor true
         }
         if ((event != "open" && !browse) || key.isEmpty()) return@Interceptor false
@@ -131,7 +131,7 @@ object NativeNavigator {
         if (!active) { fromBrowse = browse; fromCardKey = if (personCard != null) key else "" }
         Thread {
             var threw = false
-            val ok = try { openProgressive(context, ratingKey, rowServer) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $ratingKey failed: ${e.message}", e); threw = true; false }
+            val ok = try { openProgressive(context, ratingKey, rowServer) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $ratingKey failed: ${SpLog.msg(e)}", e); threw = true; false }
             val raw = if (personCard != null) "railOpen" else if (browse) "browseOpen" else "open"
             if (ok && browse) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
             if (threw) retryOpen(context, ratingKey, rowServer, browse)
@@ -151,7 +151,7 @@ object NativeNavigator {
                         hideFailPanel()
                     }
                 } catch (e: Exception) {
-                    android.util.Log.w("NativeNav", "retry $key failed: ${e.message}")
+                    android.util.Log.w("NativeNav", "retry $key failed: ${SpLog.msg(e)}")
                     // An offline failure comes back at once: let the closing panel finish handing the remote back first.
                     try { Thread.sleep(700) } catch (_: InterruptedException) { }
                     if (epoch == epoch0) retryOpen(context, key, serverId, browse)
@@ -240,7 +240,7 @@ object NativeNavigator {
         }
         if (warm) ServerCopies.warm(context, item, key, srv) {
             val still = synchronized(stack) { stack.lastOrNull() }
-            if (still != null && still.key == key) try { open(context, key, serverId, replace = true, refresh = true) } catch (e: Exception) { android.util.Log.w("NativeNav", "server icon redraw failed: ${e.message}") }
+            if (still != null && still.key == key) try { open(context, key, serverId, replace = true, refresh = true) } catch (e: Exception) { android.util.Log.w("NativeNav", "server icon redraw failed: ${SpLog.msg(e)}") }
         }
     }
 
@@ -267,7 +267,7 @@ object NativeNavigator {
                 menuActs = acts
                 menuOpen = true
                 NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", strings.t("mediaPlayerPage.availableOn")).put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "servers menu failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "servers menu failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -277,7 +277,7 @@ object NativeNavigator {
         if (c.server.id == (top.serverId ?: top.extras?.optJSONObject("itemJson")?.optString("serverId"))) return
         Thread {
             try { open(context, c.ratingKey, c.server.id, replace = true, focus = "act~servers:${c.ratingKey}") }
-            catch (e: Exception) { android.util.Log.w("NativeNav", "open on ${c.server.name} failed: ${e.message}") }
+            catch (e: Exception) { android.util.Log.w("NativeNav", "open on ${c.server.name} failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -313,14 +313,14 @@ object NativeNavigator {
     @Volatile private var lastWasItem = false
 
     fun openProgressive(context: Context, key: String, serverId: String?): Boolean {
-        if (isAdminCache == null) Thread { try { isAdminCache = NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) } catch (_: Exception) { } }.start()
+        if (isAdminCache == null) Thread { try { isAdminCache = NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) } catch (ex: Exception) { SpLog.swallowed(ex) } }.start()
         val ok = open(context, key, serverId, quick = true)
         if (!ok || !lastWasItem) return ok
         Thread {
             try {
                 val top = synchronized(stack) { stack.lastOrNull() }
                 if (top != null && top.key == key) open(context, key, serverId, replace = true, refresh = true)
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "full build of $key failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "full build of $key failed: ${SpLog.msg(e)}") }
         }.start()
         return true
     }
@@ -375,7 +375,7 @@ object NativeNavigator {
                     PlayerLauncher.prefetchRelated(context, intent)
                     activity.overridePendingTransition(0, 0)
                 }
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "play $key failed: ${e.message}") } finally { busy = false }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "play $key failed: ${SpLog.msg(e)}") } finally { busy = false }
         }.start()
     }
 
@@ -388,7 +388,7 @@ object NativeNavigator {
                 val (url, title) = NativeHomeTrailers.stream(context, key) ?: return@Thread
                 val intent = PlayerLauncher.streamIntent(context, url, title)
                 activity.runOnUiThread { PlayerBridge.get().setPlayerForeground(true); activity.startActivity(intent); activity.overridePendingTransition(0, 0) }
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "trailer failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "trailer failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -408,7 +408,7 @@ object NativeNavigator {
                     activity.overridePendingTransition(0, 0)
                 }
             } catch (e: Exception) {
-                android.util.Log.w("NativeNav", "play $key failed: ${e.message}"); failed()
+                android.util.Log.w("NativeNav", "play $key failed: ${SpLog.msg(e)}"); failed()
             } finally { busy = false }
         }.start()
     }
@@ -462,7 +462,7 @@ object NativeNavigator {
                 writeBusy = true
                 Thread {
                     var ok = false
-                    try { ok = performWrite(context, top, e.op) } catch (ex: Exception) { android.util.Log.w("NativeNav", "write ${e.op} failed: ${ex.message}") }
+                    try { ok = performWrite(context, top, e.op) } catch (ex: Exception) { android.util.Log.w("NativeNav", "write ${e.op} failed: ${SpLog.msg(ex)}") }
                     try {
                         val cur = writesCur ?: writesState(top)
                         val r = ItemWrites.reduce(cur, if (ok) WriteEvent.Succeeded(e.op) else WriteEvent.Failed(e.op))
@@ -472,7 +472,7 @@ object NativeNavigator {
                         val spot = top.extras?.optString("spotlight").orEmpty()
                         val still = synchronized(stack) { stack.lastOrNull() }
                         if (still != null && still.key == top.key) open(context, top.key, top.serverId, replace = true, focus = focusKey, spotlight = spot)
-                    } catch (ex: Exception) { android.util.Log.w("NativeNav", "after write failed: ${ex.message}") } finally { writeBusy = false }
+                    } catch (ex: Exception) { android.util.Log.w("NativeNav", "after write failed: ${SpLog.msg(ex)}") } finally { writeBusy = false }
                 }.start()
             }
             else -> Unit
@@ -534,7 +534,7 @@ object NativeNavigator {
                 stack[at] = Entry(top.key, top.serverId, json, top.backdrop, in2, e2)
             }
             NativeHomePlugin.instance?.showPageJson(json, false, 0, top.backdrop)
-        } catch (ex: Exception) { android.util.Log.w("NativeNav", "repaint failed: ${ex.message}") }
+        } catch (ex: Exception) { android.util.Log.w("NativeNav", "repaint failed: ${SpLog.msg(ex)}") }
     }
 
     @Volatile private var seasonArmed = false
@@ -582,9 +582,9 @@ object NativeNavigator {
                 // The page is up at once from the quick build; the full one (related rows, extras) replaces it behind it, as for a card open.
                 val ok = open(context, target, server, replace = replace, focus = "tab~$tab", quick = true)
                 if (ok && lastWasItem) Thread {
-                    try { if (synchronized(stack) { stack.lastOrNull()?.key } == target) open(context, target, server, replace = true, refresh = true) } catch (e: Exception) { android.util.Log.w("NativeNav", "full build of $target failed: ${e.message}") }
+                    try { if (synchronized(stack) { stack.lastOrNull()?.key } == target) open(context, target, server, replace = true, refresh = true) } catch (e: Exception) { android.util.Log.w("NativeNav", "full build of $target failed: ${SpLog.msg(e)}") }
                 }.start()
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "tab $tab failed: ${e.message}"); failed() } finally { busy = false }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "tab $tab failed: ${SpLog.msg(e)}"); failed() } finally { busy = false }
         }.start()
     }
 
@@ -606,7 +606,7 @@ object NativeNavigator {
                     drawnSpot = episode
                     open(context, top.key, top.serverId, replace = true, focus = "ep~$episode", spotlight = episode, keepFocus = true)
                 } finally { busy = false }
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "spotlight $episode failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "spotlight $episode failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -643,7 +643,7 @@ object NativeNavigator {
                     PlayerLauncher.prefetchRelated(context, intent)
                     activity.overridePendingTransition(0, 0)
                 }
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "shuffle $key failed: ${e.message}") } finally { busy = false }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "shuffle $key failed: ${SpLog.msg(e)}") } finally { busy = false }
         }.start()
     }
 
@@ -685,7 +685,7 @@ object NativeNavigator {
                 menuActs = built.acts
                 menuOpen = true
                 plugin.showMenuJson(built.json.toString())
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "menu failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "menu failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -743,7 +743,7 @@ object NativeNavigator {
                 try {
                     Thread.sleep(if (view == "match") 2500 else 300)
                     open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
-                } catch (e: Exception) { android.util.Log.w("NativeNav", "reload after manage failed: ${e.message}") }
+                } catch (e: Exception) { android.util.Log.w("NativeNav", "reload after manage failed: ${SpLog.msg(e)}") }
             }.start()
         }
         manage = m
@@ -785,7 +785,7 @@ object NativeNavigator {
                 menuActs = acts
                 menuOpen = true
                 NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", strings.t(if (kind == "audio") "mediaPlayerPage.selectAudio" else if (kind == "subtitles") "mediaPlayerPage.selectSubtitles" else "mediaPlayerPage.playVersion").trimEnd('…')).put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "picker $kind failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "picker $kind failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -820,7 +820,7 @@ object NativeNavigator {
                     memory.writeAvChoiceFromTracks(show, top.key, audio, sub, aT, sT)
                     android.util.Log.i("NativeNav", "tracks for ${top.key}: audio=$audio sub=$sub")
                     open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
-                } catch (e: Exception) { android.util.Log.w("NativeNav", "track pick failed: ${e.message}") }
+                } catch (e: Exception) { android.util.Log.w("NativeNav", "track pick failed: ${SpLog.msg(e)}") }
             }.start()
         }
     }
@@ -973,7 +973,7 @@ object NativeNavigator {
                 menuActs = acts
                 menuOpen = true
                 plugin.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "collections failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "collections failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -1002,7 +1002,7 @@ object NativeNavigator {
                         try {
                             NativeItemExtras.routes(context).handle("/api/media-player/collections", "POST", "", JSONObject().put("title", name).put("ratingKey", top.key).put("serverId", top.serverId ?: ""), setOf("all"))
                             android.util.Log.i("NativeNav", "created collection $name with ${top.key}")
-                        } catch (e: Exception) { android.util.Log.w("NativeNav", "create collection failed: ${e.message}"); failed(true) }
+                        } catch (e: Exception) { android.util.Log.w("NativeNav", "create collection failed: ${SpLog.msg(e)}"); failed(true) }
                     }.start()
                 }
                 .setNegativeButton(strings.t("common.cancel"), null)
@@ -1020,7 +1020,7 @@ object NativeNavigator {
             try {
                 NativeItemExtras.routes(context).handle("/api/media-player/collections/$collection/items", "POST", "", JSONObject().put("ratingKey", top.key).put("serverId", top.serverId ?: ""), setOf("all"))
                 android.util.Log.i("NativeNav", "added ${top.key} to collection $collection")
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "add to collection failed: ${e.message}"); failed(true) }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "add to collection failed: ${SpLog.msg(e)}"); failed(true) }
         }.start()
     }
 
@@ -1057,7 +1057,7 @@ object NativeNavigator {
                 android.util.Log.i("NativeNav", "deleted ${top.key}")
                 AppToast.show(NativeHomePlugin.instance?.activity, strings.t("mediaPlayerPage.deletedTitle", mapOf("title" to title)), false)
                 NativeHomePlugin.instance?.activity?.runOnUiThread { back() }
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "delete failed: ${e.message}"); AppToast.show(NativeHomePlugin.instance?.activity, strings.t("mediaPlayerPage.actionError"), true) }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "delete failed: ${SpLog.msg(e)}"); AppToast.show(NativeHomePlugin.instance?.activity, strings.t("mediaPlayerPage.actionError"), true) }
         }.start()
     }
 
@@ -1067,7 +1067,7 @@ object NativeNavigator {
             try {
                 NativeItemExtras.routes(context).handle("/api/media-player/item/" + top.key + "/manage/analyze", "POST", "", JSONObject().put("serverId", top.serverId ?: ""), setOf("all"))
                 android.util.Log.i("NativeNav", "analyze started for ${top.key}")
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "analyze failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "analyze failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -1092,7 +1092,7 @@ object NativeNavigator {
                 store.update(JSONObject().put("spoilerShows", org.json.JSONArray(list)))
                 android.util.Log.i("NativeNav", "spoilers for $show ${if (list.contains(show)) "hidden" else "shown"}")
                 open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "spoiler failed: ${e.message}"); failed(true) } finally { busy = false }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "spoiler failed: ${SpLog.msg(e)}"); failed(true) } finally { busy = false }
         }.start()
     }
 
@@ -1108,7 +1108,7 @@ object NativeNavigator {
                 android.util.Log.i("NativeNav", "refreshed $key")
                 Thread.sleep(2500)
                 open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "refresh failed: ${e.message}"); failed(true) } finally { busy = false }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "refresh failed: ${SpLog.msg(e)}"); failed(true) } finally { busy = false }
         }.start()
     }
 
@@ -1129,7 +1129,7 @@ object NativeNavigator {
                 }
                 android.util.Log.i("NativeNav", "season $season watched (${kids.length()} episodes)")
                 open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "season watched failed: ${e.message}"); failed(true) } finally { busy = false }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "season watched failed: ${SpLog.msg(e)}"); failed(true) } finally { busy = false }
         }.start()
     }
 
@@ -1142,7 +1142,7 @@ object NativeNavigator {
     private fun openTitle(context: Context, target: String) {
         if (busy) return
         busy = true
-        Thread { try { openProgressive(context, target, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "open $target failed: ${e.message}"); failPanel { openTitle(context, target) } } finally { busy = false } }.start()
+        Thread { try { openProgressive(context, target, null) } catch (e: Exception) { android.util.Log.w("NativeNav", "open $target failed: ${SpLog.msg(e)}"); failPanel { openTitle(context, target) } } finally { busy = false } }.start()
     }
 
     /** A cast card: the person's page, from the name on the card. */
@@ -1155,7 +1155,7 @@ object NativeNavigator {
         }
         if (name.isEmpty() || busy) return
         busy = true
-        Thread { try { openPerson(context, id, name, false, false) } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${e.message}"); failPanel { castOpen(context, id) } } finally { busy = false } }.start()
+        Thread { try { openPerson(context, id, name, false, false) } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${SpLog.msg(e)}"); failPanel { castOpen(context, id) } } finally { busy = false } }.start()
     }
 
     private var bioOpen = false
@@ -1257,7 +1257,7 @@ object NativeNavigator {
                     try {
                         if (!openProgressive(context, target, stack.lastOrNull()?.serverId)) android.util.Log.i("NativeNav", "cannot open $target natively yet (not a movie / show)")
                     } catch (e: Exception) {
-                        android.util.Log.w("NativeNav", "open $target failed: ${e.message}"); failPanel { openTitle(context, target) }
+                        android.util.Log.w("NativeNav", "open $target failed: ${SpLog.msg(e)}"); failPanel { openTitle(context, target) }
                     } finally { busy = false }
                 }.start()
             }

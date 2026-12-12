@@ -103,7 +103,7 @@ final class NativeBrowseGrid extends FrameLayout {
             String answer = null;
             try {
                 answer = pagerSource.fetch(lib, query, strings, 0, size, letterKey);
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:jump " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             final String json = answer;
             handler.post(() -> {
                 pagerBusy = false;
@@ -132,7 +132,7 @@ final class NativeBrowseGrid extends FrameLayout {
                     if (raw != null) listener.onWindow(raw.toString());
                     if (alpha != null) alpha.mark(alpha.titleOf(letterKey.isEmpty() ? "" : letterKey));
                     handler.post(() -> focusIndex(idx, true));
-                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:jumpApply " + ignored.getClass().getSimpleName()); }
+                } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             });
         }, "native-grid-letter").start();
     }
@@ -160,7 +160,7 @@ final class NativeBrowseGrid extends FrameLayout {
             String answer = null;
             try {
                 answer = pagerSource.fetch(key, query, strings, start, size, "");
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:pager " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             final String json = answer;
             handler.post(() -> {
                 pagerBusy = false;
@@ -191,7 +191,7 @@ final class NativeBrowseGrid extends FrameLayout {
                     apply(next, false);
                     JSONArray raw = root.optJSONArray("items");
                     if (raw != null) listener.onWindow(raw.toString());
-                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:pagerApply " + ignored.getClass().getSimpleName()); }
+                } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             });
         }, "native-grid-pager").start();
     }
@@ -588,7 +588,7 @@ final class NativeBrowseGrid extends FrameLayout {
                     fill.setStrokeWidth(bw0);
                     fill.setColor(Color.parseColor(box.optString("borderColor", "#30363D")));
                     canvas.drawRoundRect(left + bw0 / 2f, top0 + bw0 / 2f, right - bw0 / 2f, bottom - bw0 / 2f, rad, rad, fill);
-                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:statusBox " + ignored.getClass().getSimpleName()); }
+                } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 fill.setStyle(Paint.Style.FILL);
             }
             text.setColor(box != null ? Color.parseColor(box.optString("textColor", "#CCFFFFFF")) : Color.WHITE);
@@ -815,7 +815,7 @@ final class NativeBrowseGrid extends FrameLayout {
             if (!tint.isEmpty()) {
                 try {
                     it.tint = Color.parseColor(tint);
-                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:269" + " " + ignored.getClass().getSimpleName()); }
+                } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             }
             it.logo = o.optString("logo", "");
             it.wantLogo = o.optBoolean("wantLogo", false);
@@ -890,7 +890,7 @@ final class NativeBrowseGrid extends FrameLayout {
                 lm.scrollToPositionWithOffset(0, 0);
             }
             apply(list, layoutChanged);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBrowseGrid:315" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     private static boolean layoutDiffers(Layout a, Layout b) {

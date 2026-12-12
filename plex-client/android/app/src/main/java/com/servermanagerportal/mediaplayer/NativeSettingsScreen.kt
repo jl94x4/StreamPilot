@@ -55,7 +55,7 @@ object NativeSettingsScreen {
                     hero.optBoolean("seasonalInWindowOnly", false), prefs.get(SettingsSave.KEY_PORTAL.let { prefix + it }).orEmpty(), prefs.get(prefix + SettingsSave.KEY_RELAY).orEmpty())
                 tab = startTab; status = ""; statusErr = false; menuOpen = false; open = true
                 push(true)
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "settings failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "settings failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -71,7 +71,7 @@ object NativeSettingsScreen {
     fun close() {
         if (!open) return
         open = false
-        context?.let { try { NativeAppearance.apply(it) } catch (_: Exception) { } } // unsaved previews are dropped
+        context?.let { try { NativeAppearance.apply(it) } catch (ex: Exception) { SpLog.swallowed(ex) } } // unsaved previews are dropped
         NativeHomePlugin.instance?.hideSettingsNative()
     }
 
@@ -210,7 +210,7 @@ object NativeSettingsScreen {
             }.start()
             return
         }
-        if (key == "discard") { d.discard(); try { NativeAppearance.apply(context!!) } catch (_: Exception) { }; status = ""; push(); return }
+        if (key == "discard") { d.discard(); try { NativeAppearance.apply(context!!) } catch (ex: Exception) { SpLog.swallowed(ex) }; status = ""; push(); return }
         when (rowKind(key)) {
             "input" -> {
                 val a = act ?: return
@@ -254,13 +254,13 @@ object NativeSettingsScreen {
         val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return
         d.apply(patch)
         if (!patch.immediate) {
-            try { NativeAppearance.apply(context!!, d.draft) } catch (_: Exception) { } // live preview of the look
+            try { NativeAppearance.apply(context!!, d.draft) } catch (ex: Exception) { SpLog.swallowed(ex) } // live preview of the look
             // redrawing Home and the menu behind Settings takes the remote away: put it back on the row just pressed
             val h = android.os.Handler(android.os.Looper.getMainLooper())
             for (ms in longArrayOf(120, 400)) h.postDelayed({ if (open) NativeHomePlugin.instance?.refocusSettingsIfLost() }, ms)
         }
         if (key == "navigationSound" && value.isNotEmpty()) NativeNavSound.preview(value)
-        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); changed = true; NativeAppearance.apply(context!!); NativeChrome.refresh() } catch (_: Exception) { }
+        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); changed = true; NativeAppearance.apply(context!!); NativeChrome.refresh() } catch (ex: Exception) { SpLog.swallowed(ex) }
         push()
     }
 

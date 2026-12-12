@@ -39,7 +39,7 @@ final class NativePhoneTheme {
             try {
                 r.run();
             } catch (Throwable ignored) {
-                android.util.Log.w("SPSwallowed", "NativePhoneTheme:changed " + ignored.getClass().getSimpleName());
+                SpLog.swallowed(ignored);
             }
         }
     }
@@ -51,7 +51,7 @@ final class NativePhoneTheme {
             String[] p = rgb.trim().split("\\s+");
             if (p.length >= 3) accent = Color.rgb(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
         } catch (Exception ignored) {
-            android.util.Log.w("SPSwallowed", "NativePhoneTheme:accent " + ignored.getClass().getSimpleName());
+            SpLog.swallowed(ignored);
         }
     }
 

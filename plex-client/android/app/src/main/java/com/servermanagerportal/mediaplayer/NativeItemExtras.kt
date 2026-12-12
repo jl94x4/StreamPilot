@@ -68,7 +68,7 @@ object NativeItemExtras {
             try {
                 val wl = routes(context).handle("/api/media-player/watchlist", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("items")
                 watchlistKeys = (0 until (wl?.length() ?: 0)).mapNotNull { Js.str(wl!!.optJSONObject(it)?.opt("ratingKey")).takeIf { k -> k.isNotEmpty() } }.toSet()
-            } catch (_: Exception) { }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
         }.start()
     }
 
@@ -103,7 +103,7 @@ object NativeItemExtras {
                     if (show.isNotEmpty() && cachedAnswer(show) == null) fetchItem(context, show, serverId, false)
                     if (season.isNotEmpty() && cachedAnswer(season) == null) fetchItem(context, season, serverId, false)
                 }
-            } catch (_: Exception) { }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
         }.start()
     }
 
@@ -310,26 +310,4 @@ object NativeItemExtras {
         return out
     }
 
-    /** Put Kotlin's own fields into the page's extras (the page keeps the trailer shelf and the measured parts). */
-    fun adopt(extras: JSONObject, own: JSONObject) {
-        for (f in listOf("backdrop", "logo", "title", "tagline", "summary", "castSub", "chips", "pills", "premiere")) if (own.has(f)) extras.put(f, own.get(f))
-        own.optJSONObject("techSpec")?.let { spec ->
-            extras.put("techSpec", spec)
-            val pills = spec.optJSONArray("pills") ?: JSONArray()
-            extras.put("tech", JSONArray((0 until pills.length()).map { pills.getJSONObject(it).optString("l") }))
-        }
-        val pageRails = extras.optJSONArray("rails") ?: JSONArray()
-        val rails = own.optJSONArray("rails") ?: return
-        val ownHasExtra = (0 until rails.length()).any { rails.getJSONObject(it).optString("kind") == "extra" }
-        val extra = if (ownHasExtra) null else (0 until pageRails.length()).mapNotNull { pageRails.optJSONObject(it) }.firstOrNull { it.optString("kind") == "extra" }
-        val merged = JSONArray()
-        val castAt = (0 until rails.length()).firstOrNull { rails.getJSONObject(it).optString("kind") == "cast" }
-        val extraAt = if (castAt != null) castAt + 1 else (0 until rails.length()).count { rails.getJSONObject(it).optBoolean("seasons") }
-        for (i in 0 until rails.length()) {
-            if (extra != null && i == extraAt) merged.put(extra)
-            merged.put(rails.get(i))
-        }
-        if (extra != null && extraAt >= rails.length()) merged.put(extra)
-        extras.put("rails", merged)
-    }
 }

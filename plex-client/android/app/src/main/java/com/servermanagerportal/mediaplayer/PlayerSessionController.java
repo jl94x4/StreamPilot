@@ -89,7 +89,7 @@ final class PlayerSessionController {
         if (mediaSession == null) return;
         try {
             mediaSession.release();
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerSessionController:92" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         mediaSession = null;
     }
 

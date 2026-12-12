@@ -130,12 +130,6 @@ public class FaceLabelsView extends View {
     }
 
     @Nullable
-    WhoIsOnScreen.Person selectedPerson() {
-        WhoIsOnScreen.FoundFace face = selectedFace();
-        return face == null ? null : face.person;
-    }
-
-    @Nullable
     WhoIsOnScreen.FoundFace selectedFace() {
         return selected >= 0 && selected < named.size() ? named.get(selected) : null;
     }

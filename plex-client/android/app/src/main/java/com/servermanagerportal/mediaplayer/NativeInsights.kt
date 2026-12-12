@@ -45,7 +45,7 @@ object NativeInsights {
                 android.util.Log.i("NativeBoot", "insights items=${f.size}")
                 show(f, JSONObject().put("incomplete", full.optBoolean("incomplete")))
             } catch (e: Exception) {
-                android.util.Log.w("NativeBoot", "insights failed: ${e.message}")
+                android.util.Log.w("NativeBoot", "insights failed: ${SpLog.msg(e)}")
             }
         }.start()
     }

@@ -110,7 +110,7 @@ final class PlexTimelineReporter {
                 if (parsed.getPort() != -1) origin += ":" + parsed.getPort();
                 this.origin = origin;
             }
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlexTimelineReporter:114" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     boolean hasPmsCredentials() {
@@ -281,7 +281,7 @@ final class PlexTimelineReporter {
             try {
                 String cookie = null /* no WebView cookie jar */;
                 if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlexTimelineReporter:286" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             if (body != null) {
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 conn.setDoOutput(true);

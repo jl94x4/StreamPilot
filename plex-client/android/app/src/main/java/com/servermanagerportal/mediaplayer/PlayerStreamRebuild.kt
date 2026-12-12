@@ -65,7 +65,7 @@ object PlayerStreamRebuild {
             // Stop the old transcode first, so PMS does not keep the previous decision on the reused id.
             if (previous.isNotEmpty()) {
                 val body = JSONObject().put("sessionId", previous).put("ratingKey", ratingKey).apply { if (!serverId.isNullOrBlank()) put("serverId", serverId) }
-                try { routes.handle("/api/media-player/livetv/stop", "POST", "", body, setOf("all")) } catch (_: Exception) { }
+                try { routes.handle("/api/media-player/livetv/stop", "POST", "", body, setOf("all")) } catch (ex: Exception) { SpLog.swallowed(ex) }
             }
             var found: String? = null
             for (a in plan) {

@@ -41,7 +41,7 @@ final class AppBanner {
                 pill.setTranslationZ(900f);
                 pill.bringToFront();
             } catch (Throwable ignored) {
-                android.util.Log.w("SPSwallowed", "AppBanner " + ignored.getClass().getSimpleName());
+                SpLog.swallowed(ignored);
             }
         });
     }

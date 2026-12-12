@@ -346,7 +346,7 @@ final class NativeManageView extends FrameLayout {
     private JSONObject inputsJson() {
         JSONObject o = new JSONObject();
         for (int i = 0; i < inputs.size(); i++) {
-            try { o.put(inputKeys.get(i), inputs.get(i).getText().toString()); } catch (Exception ignored) { }
+            try { o.put(inputKeys.get(i), inputs.get(i).getText().toString()); } catch (Exception ignored) { SpLog.swallowed(ignored); }
         }
         return o;
     }

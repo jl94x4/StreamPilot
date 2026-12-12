@@ -327,7 +327,7 @@ final class NativePageView extends FrameLayout {
                 }
             }
         } catch (org.json.JSONException ignored) {
-            android.util.Log.w("SPSwallowed", "NativePageView:expand");
+            SpLog.swallowed(ignored);
         }
         return o;
     }

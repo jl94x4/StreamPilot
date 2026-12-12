@@ -158,7 +158,7 @@ class LiveTvTune(
 
     private fun ensureTranscodeDecision(server: PlexServer, src: String) {
         val (path, query) = startParts(src) ?: return
-        try { get(server, withQuery(path.replace(Regex("start\\.m3u8$", RegexOption.IGNORE_CASE), "decision"), query), 8000) } catch (_: Exception) { }
+        try { get(server, withQuery(path.replace(Regex("start\\.m3u8$", RegexOption.IGNORE_CASE), "decision"), query), 8000) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
     }
 
     /** Decision, then start (retrying once on a 400), so the player's own first request is not the first start. */
@@ -170,8 +170,8 @@ class LiveTvTune(
         try { load() } catch (e: PlexHttpException) {
             if (e.status != 400) return
             ensureTranscodeDecision(server, src)
-            try { load() } catch (_: Exception) { }
-        } catch (_: Exception) { }
+            try { load() } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
+        } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
     }
 
     private fun num(v: Any?) = Js.number(v).let { if (it.isNaN()) 0.0 else it }
@@ -243,10 +243,10 @@ class LiveTvTune(
         val ratingKey = s(body.opt("ratingKey"))
         val server = resolver.resolveServer(s(body.opt("serverId")), ratingKey)
         if (safe.isNotEmpty() && server != null) {
-            try { get(server, "/video/:/transcode/universal/stop?session=${enc(safe)}&X-Plex-Session-Identifier=${enc(safe)}", 5000, mapOf("X-Plex-Session-Identifier" to safe)) } catch (_: Exception) { }
+            try { get(server, "/video/:/transcode/universal/stop?session=${enc(safe)}&X-Plex-Session-Identifier=${enc(safe)}", 5000, mapOf("X-Plex-Session-Identifier" to safe)) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
             if (Js.truthy(body.opt("live")) || ratingKey.startsWith("live:")) {
-                try { get(server, "/livetv/sessions/${enc(safe)}/stop", 5000) } catch (_: Exception) { }
-                try { poster.post(tokenUrl(server, "/livetv/sessions/${enc(safe)}/stop"), PlexHeaders.build(state.clientId(), server.accessToken) + ("Accept" to "application/json"), 5000) } catch (_: Exception) { }
+                try { get(server, "/livetv/sessions/${enc(safe)}/stop", 5000) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
+                try { poster.post(tokenUrl(server, "/livetv/sessions/${enc(safe)}/stop"), PlexHeaders.build(state.clientId(), server.accessToken) + ("Accept" to "application/json"), 5000) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
             }
         }
         return JSONObject().put("ok", true)
@@ -257,9 +257,9 @@ class LiveTvTune(
         val server = resolver.resolveServer(s(Js.first(body.opt("serverId")) ?: serverQuery ?: ""), "")
         val sessionId = s(body.opt("sessionId")).trim()
         if (server != null && sessionId.isNotEmpty()) {
-            try { get(server, "/video/:/transcode/universal/stop?session=${enc(sessionId)}", 5000) } catch (_: Exception) { }
-            try { get(server, "/livetv/sessions/${enc(sessionId)}/stop", 5000) } catch (_: Exception) { }
-            try { poster.post(tokenUrl(server, "/livetv/sessions/${enc(sessionId)}/stop"), PlexHeaders.build(state.clientId(), server.accessToken) + ("Accept" to "application/json"), 5000) } catch (_: Exception) { }
+            try { get(server, "/video/:/transcode/universal/stop?session=${enc(sessionId)}", 5000) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
+            try { get(server, "/livetv/sessions/${enc(sessionId)}/stop", 5000) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
+            try { poster.post(tokenUrl(server, "/livetv/sessions/${enc(sessionId)}/stop"), PlexHeaders.build(state.clientId(), server.accessToken) + ("Accept" to "application/json"), 5000) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
         }
         return JSONObject().put("ok", true)
     }

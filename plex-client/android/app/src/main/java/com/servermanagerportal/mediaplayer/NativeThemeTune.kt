@@ -34,7 +34,7 @@ object NativeThemeTune {
 
     @JvmStatic fun stop() {
         playing = ""
-        try { player?.release() } catch (_: Exception) { }
+        try { player?.release() } catch (ex: Exception) { SpLog.swallowed(ex) }
         player = null
     }
 }

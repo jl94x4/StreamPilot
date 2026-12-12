@@ -90,8 +90,7 @@ object NativeScreensaverWeather {
                         .put("days", days).put("at", System.currentTimeMillis()).put("q", city.trim())
                     prefs.put(WEATHER_KEY, out.toString())
                     done()
-                } catch (_: Exception) {
-                } finally { busy = false }
+                } catch (ex: Exception) { SpLog.swallowed(ex) } finally { busy = false }
             }.start()
         }
         return have

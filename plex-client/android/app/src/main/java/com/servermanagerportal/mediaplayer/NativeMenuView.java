@@ -190,7 +190,7 @@ final class NativeMenuView extends FrameLayout {
                 }
             }
             select(keep >= 0 && keep < cells.size() ? keep : firstEnabled(), false);
-        } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "NativeMenuView:192" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Exception ignored) { SpLog.swallowed(ignored); }
     }
 
     void hideMenu() {

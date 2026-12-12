@@ -94,7 +94,7 @@ final class MiniWsServer {
         running = false;
         try {
             if (serverSocket != null) serverSocket.close();
-        } catch (IOException ignored) { android.util.Log.w("SPSwallowed", "MiniWsServer:97" + " " + ignored.getClass().getSimpleName()); }
+        } catch (IOException ignored) { SpLog.swallowed(ignored); }
         serverSocket = null;
         for (Conn conn : conns.values()) conn.close();
         conns.clear();
@@ -127,7 +127,7 @@ final class MiniWsServer {
                 if (conns.size() >= MAX_CONNECTIONS) {
                     try {
                         client.close();
-                    } catch (IOException ignored) { android.util.Log.w("SPSwallowed", "MiniWsServer:132" + " " + ignored.getClass().getSimpleName()); }
+                    } catch (IOException ignored) { SpLog.swallowed(ignored); }
                     continue;
                 }
                 ExecutorService executor = pool;
@@ -155,13 +155,13 @@ final class MiniWsServer {
             socket.setSoTimeout(IDLE_TIMEOUT_MS);
             conns.put(conn.id, conn);
             frameLoop(conn);
-        } catch (IOException ignored) { android.util.Log.w("SPSwallowed", "MiniWsServer:162" + " " + ignored.getClass().getSimpleName()); } finally {
+        } catch (IOException ignored) { SpLog.swallowed(ignored); } finally {
             boolean wasOpen = conns.remove(conn.id) != null;
             conn.closeSocket();
             if (wasOpen) {
                 try {
                     listener.onClose(conn);
-                } catch (RuntimeException ignored) { android.util.Log.w("SPSwallowed", "MiniWsServer:170" + " " + ignored.getClass().getSimpleName()); }
+                } catch (RuntimeException ignored) { SpLog.swallowed(ignored); }
             }
         }
     }
@@ -335,7 +335,7 @@ final class MiniWsServer {
                     message.reset();
                     try {
                         listener.onMessage(conn, text);
-                    } catch (RuntimeException ignored) { android.util.Log.w("SPSwallowed", "MiniWsServer:346" + " " + ignored.getClass().getSimpleName()); }
+                    } catch (RuntimeException ignored) { SpLog.swallowed(ignored); }
                 }
                 continue;
             }
@@ -454,7 +454,7 @@ final class MiniWsServer {
             open = false;
             try {
                 socket.close();
-            } catch (IOException ignored) { android.util.Log.w("SPSwallowed", "MiniWsServer:467" + " " + ignored.getClass().getSimpleName()); }
+            } catch (IOException ignored) { SpLog.swallowed(ignored); }
         }
     }
 }

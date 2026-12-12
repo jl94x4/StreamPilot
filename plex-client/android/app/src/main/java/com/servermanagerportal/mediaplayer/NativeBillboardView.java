@@ -575,7 +575,7 @@ final class NativeBillboardView extends FrameLayout {
                     showService(bmp);
                     return;
                 }
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeBillboardView:357" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         if (url == null || url.isEmpty()) {
             svc.setVisibility(GONE);

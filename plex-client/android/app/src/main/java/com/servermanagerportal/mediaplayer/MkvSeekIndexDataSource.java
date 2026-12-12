@@ -262,7 +262,7 @@ final class MkvSeekIndexDataSource implements DataSource {
         } finally {
             try {
                 source.close();
-            } catch (IOException ignored) { android.util.Log.w("SPSwallowed", "MkvSeekIndexDataSource:265" + " " + ignored.getClass().getSimpleName()); }
+            } catch (IOException ignored) { SpLog.swallowed(ignored); }
         }
     }
 

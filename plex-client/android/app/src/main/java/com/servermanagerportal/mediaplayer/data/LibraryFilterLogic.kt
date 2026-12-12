@@ -69,15 +69,6 @@ object LibraryFilterLogic {
         return next
     }
 
-    /** How many filters are on (the Filters button's count): groups with a value plus switches that are on. */
-    fun activeCount(state: JSONObject): Int {
-        var n = LibraryQueryState.FACETS.count { Js.str(state.opt(it)).isNotEmpty() }
-        n += listOf("unwatched", "inProgress", "hdr", "duplicate").count { state.optBoolean(it, false) }
-        val media = state.optJSONObject("media")
-        if (media != null) n += (MEDIA_GROUPS + MEDIA_TOGGLES).count { Js.str(media.opt(it)).isNotEmpty() }
-        return n
-    }
-
     /** Apply one sheet action `{kind: "pick"|"toggle"|"sort"|"clear", id?, value?}`. */
     fun apply(state: JSONObject, action: JSONObject): JSONObject = when (action.optString("kind")) {
         "pick" -> pick(state, action.optString("id"), action.optString("value"))

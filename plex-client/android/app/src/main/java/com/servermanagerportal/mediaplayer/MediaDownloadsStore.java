@@ -32,10 +32,6 @@ final class MediaDownloadsStore {
         load();
     }
 
-    File rootDir() {
-        return root;
-    }
-
     synchronized JSONObject get(String id) {
         return index.optJSONObject(id);
     }

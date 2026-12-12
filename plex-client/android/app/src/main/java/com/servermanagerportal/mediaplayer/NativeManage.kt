@@ -61,7 +61,7 @@ class NativeManage(
     private fun toast(text: String, error: Boolean = false) = AppToast.show(plugin?.activity, text, error)
     private fun errorText(e: Exception) = e.message?.takeIf { it.isNotEmpty() && it.length < 160 } ?: t("actionError")
 
-    private fun bg(block: () -> Unit) = Thread { try { block() } catch (e: Exception) { android.util.Log.w("NativeManage", "failed: ${e.message}") } }.start()
+    private fun bg(block: () -> Unit) = Thread { try { block() } catch (e: Exception) { android.util.Log.w("NativeManage", "failed: ${SpLog.msg(e)}") } }.start()
 
     private val eyebrow get() = t(when (view) { "artwork" -> "manageChangeArtwork"; "edit" -> "manageEditMetadata"; "match" -> "manageFixMatch"; else -> "managePlayHistory" })
 
@@ -103,7 +103,7 @@ class NativeManage(
                 val page = NativeItemExtras.routes(context).handle("/api/media-player/item/$key", "GET", "core=1", JSONObject().put("serverId", serverId ?: ""), setOf("all"))
                 val kids = page?.optJSONArray("children") ?: JSONArray()
                 for (i in 0 until kids.length()) kids.optJSONObject(i)?.takeIf { it.optString("type") == "episode" }?.let { list.put(it) }
-            } catch (_: Exception) { }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
             episodes = list
             show("tab:episodes")
         }

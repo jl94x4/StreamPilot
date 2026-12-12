@@ -40,10 +40,6 @@ object NativeBoot {
         if (prefs.contains(KEY)) prefs.getBoolean(KEY, false) else isTv(context)
     } catch (_: Throwable) { false }
 
-    fun setNoPage(context: Context, on: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).commit()
-    }
-
     private fun isTv(context: Context): Boolean {
         val pm = context.packageManager
         return pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pm.hasSystemFeature("android.software.leanback")
@@ -68,7 +64,7 @@ object NativeBoot {
                     NativeBootAuth.start(context) { afterAuth(activity, true) }
                 } else afterAuth(activity, false)
             } catch (e: Exception) {
-                android.util.Log.w("NativeBoot", "boot failed: ${e.message}")
+                android.util.Log.w("NativeBoot", "boot failed: ${SpLog.msg(e)}")
                 NativeAppLog.add("server", "Could not reach the server: " + e.message)
                 dismissSplash(activity)
                 NativeNavigator.failPanel { start2(activity) }
@@ -111,7 +107,7 @@ object NativeBoot {
                 }
                 showHome(activity)
             } catch (e: Exception) {
-                android.util.Log.w("NativeBoot", "after auth failed: ${e.message}")
+                android.util.Log.w("NativeBoot", "after auth failed: ${SpLog.msg(e)}")
                 showHome(activity)
             }
         }.start()
@@ -228,7 +224,7 @@ object NativeBoot {
                 if (isTv(context) && needsMore(context, home)) scheduleHomeRetry(activity)
                 pendingLink?.let { pendingLink = null; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ it() }, 900) }
             } catch (e: Exception) {
-                android.util.Log.w("NativeBoot", "home failed: ${e.message}")
+                android.util.Log.w("NativeBoot", "home failed: ${SpLog.msg(e)}")
                 NativeAppLog.add("home", "Home failed: " + e.message)
                 dismissSplash(activity)
                 NativeNavigator.failPanel { showHome(activity) }
@@ -269,7 +265,7 @@ object NativeBoot {
                 NativeBrowse.close(); NativeSettingsScreen.close(); NativeChrome.stop()
                 NativeHomePlugin.instance?.hideRowsNative()
                 NativeBootAuth.startPicker(context, JSONArray(if (profiles?.optBoolean("available") == true) list else emptyList<JSONObject>())) { NativeChrome.setActive("Home"); showHome(activity) }
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "switch user failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "switch user failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -288,7 +284,7 @@ object NativeBoot {
         liveOn = true
         val ui = android.os.Handler(android.os.Looper.getMainLooper())
         val tick = object : Runnable {
-            override fun run() { try { liveCheck(activity) } catch (_: Exception) { }; ui.postDelayed(this, 120_000L) }
+            override fun run() { try { liveCheck(activity) } catch (ex: Exception) { SpLog.swallowed(ex) }; ui.postDelayed(this, 120_000L) }
         }
         ui.postDelayed(tick, 120_000L)
     }
@@ -297,7 +293,7 @@ object NativeBoot {
     fun liveSoon(activity: Activity) {
         if (!liveOn) return
         val ui = android.os.Handler(android.os.Looper.getMainLooper())
-        for (d in longArrayOf(3_000L, 12_000L)) ui.postDelayed({ try { liveCheck(activity, true) } catch (_: Exception) { } }, d)
+        for (d in longArrayOf(3_000L, 12_000L)) ui.postDelayed({ try { liveCheck(activity, true) } catch (ex: Exception) { SpLog.swallowed(ex) } }, d)
     }
 
     private fun liveCheck(activity: Activity, now: Boolean = false) {
@@ -328,7 +324,7 @@ object NativeBoot {
                 lastDrawn = json
                 NativeHomePlugin.instance?.showRowsLive(json)
                 updateCachedRows(context, json)
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "live refresh failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "live refresh failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -355,7 +351,7 @@ object NativeBoot {
             val newRows = JSONObject(json).optJSONArray("rows")?.length() ?: 0
             if (newRows < oldRows - 1) return
             prefs.put(homeCacheKey(), old.put("at", System.currentTimeMillis()).put("rows", json).toString())
-        } catch (_: Exception) { }
+        } catch (ex: Exception) { SpLog.swallowed(ex) }
     }
     private fun homeCacheKey() = "smp.native.homeCache.v1:" + com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix()
 
@@ -370,7 +366,7 @@ object NativeBoot {
             val libs = home.optJSONArray("libraries") ?: JSONArray()
             val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
             CapacitorPrefs(context).put(homeCacheKey(), JSONObject().put("at", System.currentTimeMillis()).put("rows", json).put("hero", NativeHero.snapshot(30)).put("libs", libs).put("thumb", me?.optString("thumb")?.takeIf { it != "null" }.orEmpty()).put("name", me?.optString("username").orEmpty()).toString())
-        } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache save: ${e.message}") }
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache save: ${SpLog.msg(e)}") }
     }
 
     private fun paintCachedHome(activity: Activity, context: Context) {
@@ -389,7 +385,7 @@ object NativeBoot {
             chromeFromCache = true
             dismissSplash(activity)
             android.util.Log.i("NativeBoot", "home painted from cache")
-        } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache paint: ${e.message}") }
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache paint: ${SpLog.msg(e)}") }
     }
 
     private fun hasPinnedRows(home: JSONObject): Boolean {
@@ -441,7 +437,7 @@ object NativeBoot {
                 onNowItems = list
                 android.util.Log.i("NativeBoot", "on now row " + list.size)
                 if (list.isNotEmpty()) drawRows(context, homeRows(context, home))
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "on now row failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "on now row failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -455,7 +451,7 @@ object NativeBoot {
                 watchlistItems = list
                 android.util.Log.i("NativeBoot", "watchlist row " + list.size)
                 drawRows(context, homeRows(context, home))
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist row failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist row failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -490,7 +486,7 @@ object NativeBoot {
                 val json = homeRows(context, next)
                 android.util.Log.i("NativeBoot", "hero covers applied")
                 drawRows(context, json)
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero covers failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero covers failed: ${SpLog.msg(e)}") }
         }.start()
     }
 
@@ -505,7 +501,7 @@ object NativeBoot {
         if (on) { watchlistRow(context, home); return }
         val cur = watchlistItems ?: return
         watchlistItems = cur.filter { Js.str(it.opt("ratingKey")) != key }
-        try { drawRows(context, homeRows(context, home), true) } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist redraw failed: ${e.message}") }
+        try { drawRows(context, homeRows(context, home), true) } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist redraw failed: ${SpLog.msg(e)}") }
     }
     @Volatile private var trailerItems: List<JSONObject>? = null
 
@@ -518,7 +514,7 @@ object NativeBoot {
                 trailerItems = list
                 android.util.Log.i("NativeBoot", "trailers row " + list.size)
                 if (list.isNotEmpty()) drawRows(context, homeRows(context, home))
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "trailers row failed: ${e.message}") }
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "trailers row failed: ${SpLog.msg(e)}") }
         }.start()
     }
 

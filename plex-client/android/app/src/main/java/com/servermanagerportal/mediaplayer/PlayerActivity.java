@@ -864,7 +864,7 @@ public class PlayerActivity extends AppCompatActivity {
         try {
             long pos = Math.max(0, player.getCurrentPosition());
             player.seekTo(pos);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:819" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     };
     /** ElapsedRealtime when mid-playback buffering began; 0 = not buffering. */
     private long bufferingStartedAtMs;
@@ -917,7 +917,7 @@ public class PlayerActivity extends AppCompatActivity {
         player.setPlayWhenReady(true);
         try {
             player.play();
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:874" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     };
     /** Position when the resume kick was armed — only remux if it stays frozen. */
     private long resumeKickArmPosMs = -1;
@@ -935,7 +935,7 @@ public class PlayerActivity extends AppCompatActivity {
             player.setPlayWhenReady(true);
             try {
                 player.play();
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:894" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             if (!playThenSeekArmed && (resumeFrameSeen || player.getPlaybackState() == Player.STATE_READY)) {
                 armPlayThenSeek();
             }
@@ -945,7 +945,7 @@ public class PlayerActivity extends AppCompatActivity {
         player.setPlayWhenReady(true);
         try {
             player.play();
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:906" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         resumeKickArmPosMs = -1;
     };
     private final Runnable directSeekRunnable = () -> {
@@ -1246,7 +1246,7 @@ public class PlayerActivity extends AppCompatActivity {
                     try {
                         aacViaFfmpeg = FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_AAC)
                             && !PlaybackUrls.isTranscodeUrl(currentUrl);
-                    } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:1205" + " " + ignored.getClass().getSimpleName()); }
+                    } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                     final boolean hideAac = aacViaFfmpeg;
                     MediaCodecSelector selector = (mimeType, requiresSecureDecoder, requiresTunnelingDecoder) ->
                         ((!audioPassthrough && isBitstreamOnlyMime(mimeType)) || (hideAac && MimeTypes.AUDIO_AAC.equals(mimeType)))
@@ -1378,7 +1378,7 @@ public class PlayerActivity extends AppCompatActivity {
                 player.prepare();
                 try {
                     player.play();
-                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:1336" + " " + ignored.getClass().getSimpleName()); }
+                } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 applyAudioTrackPreference();
                 applyTextTrackPreference();
                 if (avChanged) notifyTracksOnlyChange();
@@ -1896,7 +1896,7 @@ public class PlayerActivity extends AppCompatActivity {
                         player.setPlayWhenReady(true);
                         try {
                             player.play();
-                        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:1766" + " " + ignored.getClass().getSimpleName()); }
+                        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                         if (PlaybackUrls.isDirectPlayUrl(currentUrl)) applyAudioTrackPreference();
                         mainHandler.removeCallbacks(resumePlayKickRunnable);
                         resumeKickArmPosMs = contentPositionMs();
@@ -1938,7 +1938,7 @@ public class PlayerActivity extends AppCompatActivity {
                         player.setPlayWhenReady(true);
                         try {
                             player.play();
-                        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:1835" + " " + ignored.getClass().getSimpleName()); }
+                        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                     });
                     return;
                 }
@@ -2092,7 +2092,7 @@ public class PlayerActivity extends AppCompatActivity {
             String raw = getIntent().getStringExtra(EXTRA_SESSION_JSON);
             if (raw != null && !raw.isEmpty()) serverId = new JSONObject(raw).optString("serverId", "");
             com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.playerReady(this, player, ratingKey, serverId);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:owp " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     void applySessionJson(@Nullable String sessionJson) {
@@ -2988,7 +2988,7 @@ public class PlayerActivity extends AppCompatActivity {
                         }
                     }
                 }
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:2582" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         StringBuilder lines = new StringBuilder();
         lines.append(playbackModeLabel());
@@ -3283,7 +3283,7 @@ public class PlayerActivity extends AppCompatActivity {
                     return;
                 }
             }
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:2872" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         facesView.showStatus(getString(R.string.player_faces_looking));
         // Copy the paused picture off the surface (no second decoder), at most 1280 wide.
         int width = Math.min(960, surface.getWidth());
@@ -3430,6 +3430,7 @@ public class PlayerActivity extends AppCompatActivity {
      * pushed Android to throw away the app's main screen while the player was open.
      */
     private Bitmap downloadLogoBitmap(String url, Map<String, String> headers, int maxSide) {
+        if (url == null || url.isEmpty()) return null; // nothing to fetch (a title with no logo): not an error
         HttpURLConnection conn = null;
         try {
             URL parsed = new URL(url);
@@ -3478,7 +3479,7 @@ public class PlayerActivity extends AppCompatActivity {
                 return decoded;
             }
         } catch (Exception e) {
-            Log.w(TAG, "Clear logo download failed", e);
+            Log.w(TAG, "Image download failed: " + e.getClass().getSimpleName() + " " + SpLog.msg(e));
             return null;
         } finally {
             if (conn != null) conn.disconnect();
@@ -3495,7 +3496,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (videoHost != null && imageHost != null && videoHost.equalsIgnoreCase(imageHost)) {
                 return headers;
             }
-        } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3086" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Exception ignored) { SpLog.swallowed(ignored); }
         Map<String, String> slim = new HashMap<>();
         slim.put("User-Agent", USER_AGENT);
         slim.put("Accept", "image/*,*/*;q=0.8");
@@ -3673,7 +3674,7 @@ public class PlayerActivity extends AppCompatActivity {
                                 Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                                 Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
                         }
-                    } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3266" + " " + ignored.getClass().getSimpleName()); }
+                    } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 }
             }
         }
@@ -4153,7 +4154,7 @@ public class PlayerActivity extends AppCompatActivity {
             try {
                 if (Long.parseLong(chapters.get(i).id) <= pos + 500) idx = i;
                 else break;
-            } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3720" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Exception ignored) { SpLog.swallowed(ignored); }
         }
         return idx;
     }
@@ -4204,7 +4205,7 @@ public class PlayerActivity extends AppCompatActivity {
             try {
                 long startMs = Long.parseLong(chapters.get(which).id);
                 seekToContent(startMs, true);
-            } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3771" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Exception ignored) { SpLog.swallowed(ignored); }
         });
         loadChapterThumbs();
     }
@@ -4234,7 +4235,7 @@ public class PlayerActivity extends AppCompatActivity {
                         bmp = Bitmap.createScaledBitmap(raw, w, h, true);
                         if (bmp != raw) raw.recycle();
                     }
-                } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3803" + " " + ignored.getClass().getSimpleName()); } finally {
+                } catch (Exception ignored) { SpLog.swallowed(ignored); } finally {
                     if (conn != null) conn.disconnect();
                 }
                 final Bitmap ready = bmp;
@@ -4268,7 +4269,7 @@ public class PlayerActivity extends AppCompatActivity {
                         target = startMs;
                         break;
                     }
-                } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3839" + " " + ignored.getClass().getSimpleName()); }
+                } catch (Exception ignored) { SpLog.swallowed(ignored); }
             }
         } else {
             for (int i = chapters.size() - 1; i >= 0; i--) {
@@ -4278,7 +4279,7 @@ public class PlayerActivity extends AppCompatActivity {
                         target = startMs;
                         break;
                     }
-                } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3851" + " " + ignored.getClass().getSimpleName()); }
+                } catch (Exception ignored) { SpLog.swallowed(ignored); }
             }
             if (target < 0) target = 0;
         }
@@ -4316,7 +4317,7 @@ public class PlayerActivity extends AppCompatActivity {
                 InputStream in = conn.getInputStream();
                 bitmap = BitmapFactory.decodeStream(in);
                 in.close();
-            } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:3889" + " " + ignored.getClass().getSimpleName()); } finally {
+            } catch (Exception ignored) { SpLog.swallowed(ignored); } finally {
                 if (conn != null) conn.disconnect();
             }
             final Bitmap ready = bitmap;
@@ -4555,12 +4556,12 @@ public class PlayerActivity extends AppCompatActivity {
         if (player.getPlaybackState() != Player.STATE_IDLE || player.getMediaItemCount() > 0) {
             try {
                 player.stop();
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4071" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         if (hardReset) {
             try {
                 player.clearMediaItems();
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4078" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         queueStartPosition(currentUrl, offsetMs);
         transcodeSeekWaiting = false;
@@ -5071,7 +5072,7 @@ public class PlayerActivity extends AppCompatActivity {
         try {
             long pos = Math.max(0, contentPositionMs() - timelineOriginMs);
             player.seekTo(pos);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4554" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     /** Asks the page to search (the old path, kept as the fallback when the native search fails). */
@@ -5131,7 +5132,7 @@ public class PlayerActivity extends AppCompatActivity {
                             codec = got.isNull("codec") ? "" : got.optString("codec", "");
                         }
                     } catch (Exception ignored) {
-                        android.util.Log.w("SPSwallowed", "PlayerActivity:subtitleDownload");
+                        SpLog.swallowed(ignored);
                     }
                     if (url.isEmpty()) {
                         if (json == null) {
@@ -5353,7 +5354,7 @@ public class PlayerActivity extends AppCompatActivity {
         applyingAudioTracks = true;
         try {
             dts.setParameters(builder.build());
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4771" + " " + ignored.getClass().getSimpleName()); } finally {
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); } finally {
             applyingAudioTracks = false;
         }
     }
@@ -5573,7 +5574,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (player.getPlaybackState() != Player.STATE_IDLE || player.getMediaItemCount() > 0) {
             try {
                 player.stop();
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:4972" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         queueStartPosition(currentUrl, PlaybackUrls.isTranscodeUrl(currentUrl) ? 0 : offset);
         player.setPlayWhenReady(!userPaused);
@@ -5676,7 +5677,7 @@ public class PlayerActivity extends AppCompatActivity {
                         sid = got.optString("sessionId", "");
                     }
                 } catch (Exception ignored) {
-                    android.util.Log.w("SPSwallowed", "PlayerActivity:streamRebuild");
+                    SpLog.swallowed(ignored);
                 }
                 if (src.isEmpty()) {
                     emitStreamChange(q, a, s, mi, positionMs, reason, null, null);
@@ -5746,7 +5747,7 @@ public class PlayerActivity extends AppCompatActivity {
                 width = Math.max(1, Math.round(size.width * (size.pixelWidthHeightRatio > 0 ? size.pixelWidthHeightRatio : 1f) * 100));
                 height = size.height * 100;
             }
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5096" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         // Android refuses ratios outside roughly 1:2.39 to 2.39:1.
         double ratio = width / (double) height;
         if (ratio > 2.39) return new Rational(239, 100);
@@ -5778,7 +5779,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (!canPip() || !isInPictureInPictureMode()) return;
         try {
             setPictureInPictureParams(pipParams());
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5130" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     private void registerPipReceiver() {
@@ -5799,7 +5800,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (pipReceiver == null) return;
         try {
             unregisterReceiver(pipReceiver);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5153" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         pipReceiver = null;
     }
 
@@ -5906,7 +5907,7 @@ public class PlayerActivity extends AppCompatActivity {
             player.setPlayWhenReady(false);
             try {
                 player.pause();
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5262" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         } else {
             if (userPaused && rewindOnResumeSec > 0 && pausePositionMs >= 0) {
                 long target = Math.max(0, pausePositionMs - (rewindOnResumeSec * 1000L));
@@ -5919,11 +5920,11 @@ public class PlayerActivity extends AppCompatActivity {
             player.setPlayWhenReady(true);
             try {
                 player.play();
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5277" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             if (player.getPlaybackState() == Player.STATE_IDLE && player.getMediaItemCount() > 0) {
                 try {
                     player.prepare();
-                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5283" + " " + ignored.getClass().getSimpleName()); }
+                } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             }
         }
         updatePlayPauseLabel();
@@ -6629,7 +6630,7 @@ public class PlayerActivity extends AppCompatActivity {
             try {
                 positionMs = Math.max(0L, contentPositionMs());
                 durationMs = Math.max(durationMs, contentDurationMs());
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:5970" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         if (positionOverrideMs >= 0L) positionMs = positionOverrideMs;
         final String pingState = state;
@@ -6724,7 +6725,7 @@ public class PlayerActivity extends AppCompatActivity {
             try {
                 player.setPlayWhenReady(false);
                 player.stop();
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6067" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         String message = text == null || text.trim().isEmpty()
             ? getString(R.string.player_session_ended_default)
@@ -6784,7 +6785,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (cookie != null && !cookie.isEmpty()) {
                 headers.put("Cookie", cookie);
             }
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6129" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         return headers;
     }
 
@@ -6909,7 +6910,7 @@ public class PlayerActivity extends AppCompatActivity {
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                 in.close();
                 label = transcodeDetailLabel(new JSONObject(out.toString("UTF-8")), session);
-            } catch (Exception ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6256" + " " + ignored.getClass().getSimpleName()); } finally {
+            } catch (Exception ignored) { SpLog.swallowed(ignored); } finally {
                 if (conn != null) conn.disconnect();
             }
             final String found = label;
@@ -7332,12 +7333,12 @@ public class PlayerActivity extends AppCompatActivity {
                 player.seekTo(target);
                 try {
                     player.prepare();
-                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6643" + " " + ignored.getClass().getSimpleName()); }
+                } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 if (!userPaused) {
                     player.setPlayWhenReady(true);
                     try {
                         player.play();
-                    } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6650" + " " + ignored.getClass().getSimpleName()); }
+                    } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 }
             }
             return true;
@@ -7664,7 +7665,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void toast(String msg) {
         try {
             AppToast.show(this, msg, false);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:6941" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     /** A press on Next / Play now: like the web player, the skipped episode counts as watched only if its position does. */
@@ -7689,7 +7690,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (ended && stillWatchingAfter > 0 && autoplayStreak >= stillWatchingAfter) {
             if (stillAsked) return;
             stillAsked = true;
-            try { if (player != null) player.pause(); } catch (Exception ignored) { }
+            try { if (player != null) player.pause(); } catch (Exception ignored) { SpLog.swallowed(ignored); }
             new android.app.AlertDialog.Builder(this)
                 .setTitle("Are you still watching?")
                 .setMessage("Continue playing the next episode?")
@@ -7907,7 +7908,7 @@ public class PlayerActivity extends AppCompatActivity {
         hideError();
         try {
             player.stop();
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7035" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         // OSD stays hidden so the next Up/Down keeps changing channel.
         toast(getString(direction > 0 ? R.string.player_channel_up : R.string.player_channel_down));
         if (nativeLiveItem != null) { nativeLiveZap(direction > 0 ? 1 : -1); return; }
@@ -7934,7 +7935,7 @@ public class PlayerActivity extends AppCompatActivity {
             final android.content.Context app = getApplicationContext();
             SEEK_EXECUTOR.execute(() -> {
                 PlayerLauncher.Live live = null;
-                try { live = PlayerLauncher.liveStep(app, new JSONObject(current), steps); } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:liveZap " + ignored.getClass().getSimpleName()); }
+                try { live = PlayerLauncher.liveStep(app, new JSONObject(current), steps); } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 final PlayerLauncher.Live result = live;
                 runOnUiThread(() -> {
                     if (gen != liveZapGen || finishing || player == null) return;
@@ -7954,7 +7955,7 @@ public class PlayerActivity extends AppCompatActivity {
         nativeLiveItem = null;
         final android.content.Context app = getApplicationContext();
         SEEK_EXECUTOR.execute(() -> {
-            try { PlayerLauncher.liveStop(app, new JSONObject(current)); } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:liveRelease " + ignored.getClass().getSimpleName()); }
+            try { PlayerLauncher.liveStop(app, new JSONObject(current)); } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         });
     }
 
@@ -7970,24 +7971,6 @@ public class PlayerActivity extends AppCompatActivity {
         JSObject data = new JSObject();
         data.put("ratingKey", nextRatingKey);
         PlayerBridge.get().emit("prepareNext", data);
-    }
-
-    /** Music, gapless: the page's stream for the next song, added after this one so it starts with no gap. */
-    void queueGaplessNext(String url, @Nullable String headersJson, String sessionJson) {
-        if (player == null || !musicMode || url == null || url.isEmpty()) return;
-        try {
-            // Only one song waits in line: drop anything queued before.
-            int keep = player.getCurrentMediaItemIndex() + 1;
-            if (player.getMediaItemCount() > keep) player.removeMediaItems(keep, player.getMediaItemCount());
-            gaplessUrl = url;
-            gaplessHeadersJson = headersJson;
-            gaplessSessionJson = sessionJson;
-            player.addMediaItem(buildMediaItem(url));
-            Log.i(TAG, "Gapless: next song lined up");
-        } catch (Throwable t) {
-            Log.w(TAG, "Gapless queue failed", t);
-            clearGapless();
-        }
     }
 
     private void clearGapless() {
@@ -8020,7 +8003,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (index > 0) mainHandler.post(() -> {
             try {
                 if (player != null && player.getCurrentMediaItemIndex() > 0) player.removeMediaItems(0, player.getCurrentMediaItemIndex());
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         });
         if (sessionJson != null && !sessionJson.isEmpty()) applySessionJson(sessionJson);
         JSObject data = new JSObject();
@@ -8032,16 +8015,6 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean musicSwapBusy = false;
     /** The queue of the song picked last while this player was already running (it replaces the launch's own). */
     private String liveQueueJson = null;
-
-    boolean isNativeMusicSession() {
-        return musicMode && !finishing && getIntent() != null && getIntent().getBooleanExtra(EXTRA_NATIVE_LAUNCH, false);
-    }
-
-    /** A song was picked in the app while this one plays: swap to it (with its queue) instead of opening a second player. */
-    void swapToSong(String key, String queueJson) {
-        liveQueueJson = queueJson;
-        swapMusicNatively(key);
-    }
 
     /** Native launch of a song: no page to swap the track, so the next / previous one is built here and put into the running player. */
     private boolean swapMusicNatively(final String key) {
@@ -8068,7 +8041,7 @@ public class PlayerActivity extends AppCompatActivity {
                 if (result == null) { finishWithResult(true, false); return; }
                 String sessionJson = result.getStringExtra(EXTRA_SESSION_JSON);
                 boolean isSong = true;
-                try { isSong = sessionJson != null && new JSONObject(sessionJson).optBoolean("music", false); } catch (Throwable ignored) { }
+                try { isSong = sessionJson != null && new JSONObject(sessionJson).optBoolean("music", false); } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 if (!isSong) {
                     // A film picked while a song plays: stop the song and play it in its own player.
                     PlayerBridge.get().setPlayerForeground(true);
@@ -8105,10 +8078,6 @@ public class PlayerActivity extends AppCompatActivity {
         else finishForPlayNext();
     }
 
-    boolean isMinimized() {
-        return minimized;
-    }
-
     void minimizeToBrowse() {
         if (!musicMode) {
             finishWithResult(false, false);
@@ -8134,18 +8103,6 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
-    void markRestored() {
-        minimized = false;
-        PlayerBridge.get().setPlayerForeground(true);
-        JSObject data = new JSObject();
-        data.put("state", player != null && player.isPlaying() ? "playing" : "paused");
-        PlayerBridge.get().emit("restored", data);
-    }
-
-    void finishFromPlugin() {
-        finishWithResult(false, false);
-    }
-
     private void finishWithResult(boolean ended, boolean playNext) {
         finishWithResult(ended, playNext, false);
     }
@@ -8166,7 +8123,7 @@ public class PlayerActivity extends AppCompatActivity {
                 positionMs = contentPositionMs();
                 emitProgress("stopped");
                 player.setPlayWhenReady(false);
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7118" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
         boolean endedOut = ended || playbackEnded;
         boolean errorOut = playbackError && !ended && !playbackEnded;
@@ -8206,7 +8163,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (root != null) root.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         try {
             getWindow().getDecorView().setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7160" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
 
         Intent data = new Intent();
         data.putExtra(EXTRA_ENDED, endedOut);
@@ -8243,13 +8200,13 @@ public class PlayerActivity extends AppCompatActivity {
                 Intent home = new Intent(this, MainActivity.class);
                 home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(home);
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7189" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
 
         finish();
         try {
             overridePendingTransition(0, 0);
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7197" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     @Override
@@ -8338,7 +8295,7 @@ public class PlayerActivity extends AppCompatActivity {
             try {
                 player.pause();
                 emitProgress("paused");
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7277" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         }
     }
 
@@ -8357,7 +8314,7 @@ public class PlayerActivity extends AppCompatActivity {
         loadedLogoUrl = "";
         try {
             logoExecutor.shutdownNow();
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7296" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         mainHandler.removeCallbacksAndMessages(null);
         sessionController.release();
         PlayerView playerView = findViewById(R.id.player_view);
@@ -8371,7 +8328,7 @@ public class PlayerActivity extends AppCompatActivity {
             new Handler(Looper.getMainLooper()).post(() -> {
                 try {
                     exiting.release();
-                } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "PlayerActivity:7312" + " " + ignored.getClass().getSimpleName()); }
+                } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             });
         }
     }

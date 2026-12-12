@@ -43,7 +43,7 @@ final class NativeHomeImages {
         try {
             android.app.ActivityManager am = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
             low = am != null && am.isLowRamDevice();
-        } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomeImages:47" + " " + ignored.getClass().getSimpleName()); }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         lowRam = low;
         dir = new File(context.getCacheDir(), "native-home-images");
         //noinspection ResultOfMethodCallIgnored
@@ -152,7 +152,7 @@ final class NativeHomeImages {
                 Bitmap tiny = Bitmap.createScaledBitmap(small, goalW, goalH, true);
                 if (small != bitmap && small != tiny) small.recycle();
                 target.setImageBitmap(softBlur(tiny));
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomeImages:138" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         });
     }
 
@@ -238,11 +238,6 @@ final class NativeHomeImages {
     /** True when the decoded picture is already in memory (it can be shown at once). */
     boolean cached(String url) {
         return url != null && !url.isEmpty() && memory.get(url) != null;
-    }
-
-    /** Weak devices keep fewer pictures warm. */
-    boolean isLowRam() {
-        return lowRam;
     }
 
     private volatile int warmGen;
@@ -436,7 +431,7 @@ final class NativeHomeImages {
             String cookie = null;
             try {
                 cookie = null /* no WebView cookie jar */;
-            } catch (Throwable ignored) { android.util.Log.w("SPSwallowed", "NativeHomeImages:403" + " " + ignored.getClass().getSimpleName()); }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
             long t0 = System.currentTimeMillis();
             int code = conn.getResponseCode();

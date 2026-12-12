@@ -109,26 +109,10 @@ final class UpnpPortMapper {
         return result;
     }
 
-    synchronized void unmap(int externalPort) {
-        if (controlUrl == null || externalPort <= 0) return;
-        try {
-            String args = "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + externalPort
-                + "</NewExternalPort><NewProtocol>TCP</NewProtocol>";
-            soap("DeletePortMapping", args);
-        } catch (IOException | RuntimeException ignored) {
-            /* the lease expires on its own */
-        }
-    }
-
     /** The router's address(es) on this network, when the device knows them (asked directly, no multicast). */
     private final List<String> gateways = new ArrayList<>();
     /** What discovery saw, to explain a failure ("heard 192.168.1.1 but ..."). */
     private String note = "";
-
-    synchronized void setGateways(List<String> addresses) {
-        gateways.clear();
-        if (addresses != null) gateways.addAll(addresses);
-    }
 
     synchronized String note() {
         return note;

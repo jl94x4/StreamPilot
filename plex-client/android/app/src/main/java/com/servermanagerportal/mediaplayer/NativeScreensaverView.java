@@ -415,7 +415,7 @@ final class NativeScreensaverView extends FrameLayout {
                     sx += p.x / w; sy += p.y / h; c++;
                 }
                 if (c > 0) { focus[0] = sx / c; focus[1] = sy / c; }
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             synchronized (faceFocus) { faceFocus.put(url, focus); }
             final float[] f = focus;
             post(() -> { if (url.equals(iv.getTag())) applyFocus(iv, bmp, f, vw, vh); });

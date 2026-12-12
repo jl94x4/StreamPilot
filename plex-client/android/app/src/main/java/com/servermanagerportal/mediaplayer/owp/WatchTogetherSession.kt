@@ -43,7 +43,7 @@ object WatchTogetherSession {
         party = null
         declinedOffer = false
         playback?.detach(); playback = null; adapter = null; sharedKey = ""
-        try { p?.close() } catch (_: Exception) { }
+        try { p?.close() } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
     }
 
     /** `PlayerActivity` opened [player] on [ratingKey] of [serverId]: follow the room with it (and, as host, share the title). */
@@ -67,7 +67,7 @@ object WatchTogetherSession {
                     val media = OwpRoomGlue.describe(item, library) ?: return@Thread
                     sharedKey = ratingKey
                     p.setMedia(media, ref, 0)
-                } catch (_: Exception) { }
+                } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
             }, "owp-share").apply { isDaemon = true }.start()
         }
     }
@@ -75,7 +75,7 @@ object WatchTogetherSession {
     /** The player is going away: the room stops waiting for this participant. */
     @Synchronized fun playerGone() {
         val ad = adapter ?: return
-        try { party?.detachPlayer(ad) } catch (_: Exception) { }
+        try { party?.detachPlayer(ad) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
         playback?.detach(); playback = null; adapter = null
     }
 
@@ -200,7 +200,7 @@ object WatchTogetherSession {
     }
 
     fun leaveRoom() {
-        try { party?.leave() } catch (_: Exception) { }
+        try { party?.leave() } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
         unsubscribe?.invoke(); unsubscribeEvents?.invoke(); unsubscribe = null; unsubscribeEvents = null
         lastError = null
         end()
