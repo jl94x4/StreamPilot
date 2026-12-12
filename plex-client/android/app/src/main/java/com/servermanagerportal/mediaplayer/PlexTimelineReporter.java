@@ -277,6 +277,7 @@ final class PlexTimelineReporter {
             conn.setRequestProperty("X-Plex-Product", product);
             conn.setRequestProperty("X-Plex-Device-Name", deviceName);
             conn.setRequestProperty("X-Plex-Provides", "player,controller");
+            conn.setRequestProperty("X-Plex-Client-Profile-Extra", com.servermanagerportal.mediaplayer.data.PlexHeaders.INSTANCE.getClientProfileExtra());
             try {
                 String cookie = null /* no WebView cookie jar */;
                 if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);

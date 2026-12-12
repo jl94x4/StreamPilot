@@ -175,7 +175,7 @@ object PlayerLauncher {
     fun headers(src: String, clientId: String): JSONObject {
         val token = Regex("[?&](?:X-Plex-Token|access_token)=([^&]+)").find(src)?.groupValues?.get(1)?.let { URLDecoder.decode(it, "UTF-8") }.orEmpty()
         return JSONObject().put("X-Plex-Product", "StreamPilot").put("X-Plex-Platform", "Android").put("X-Plex-Device", "Android TV")
-            .put("X-Plex-Client-Identifier", clientId).apply { if (token.isNotEmpty()) put("X-Plex-Token", token) }
+            .put("X-Plex-Client-Identifier", clientId).put("X-Plex-Client-Profile-Extra", com.servermanagerportal.mediaplayer.data.PlexHeaders.clientProfileExtra).apply { if (token.isNotEmpty()) put("X-Plex-Token", token) }
     }
 
     /** Choices made on the page before Play (any may be absent). */
