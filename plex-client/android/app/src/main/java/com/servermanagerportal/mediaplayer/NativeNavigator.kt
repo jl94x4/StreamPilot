@@ -96,6 +96,9 @@ object NativeNavigator {
     @Volatile private var fromCardKey = ""
 
     private fun homeInterceptor(context: Context) = NativeHomePlugin.Interceptor { event, rowId, key ->
+        // the context menu on a held card owns Back and its own picks while it is up
+        if (homeMenuOpen && (event == "menuBack" || event == "back")) { homeMenuClose(); return@Interceptor true }
+        if (homeMenuOpen && event == "menuPick") { homeMenuPick(context, rowId.toIntOrNull() ?: -1, key); return@Interceptor true }
         // The no-page side menu (A4) hears its own events first.
         if (NativeChrome.handle(event, rowId, key)) return@Interceptor true
         // The web Person page's cards (page~rail~<key>, page~credit~<key>) open their title here too and return like a grid does.
@@ -117,25 +120,8 @@ object NativeNavigator {
                 return@Interceptor true
             }
         }
-        // Press and hold on a Home / grid card: its title page opens and the context menu (the page's ⋯ button) comes up over it
-        if ((event == "longPress" || event == "browseLongPress") && !active && key.isNotEmpty() && key.all { it.isDigit() }) {
-            fromBrowse = event == "browseLongPress"; fromCardKey = ""
-            val server = NativeHero.item(key)?.optString("serverId")?.ifEmpty { null }
-            Thread {
-                try {
-                    if (openProgressive(context, key, server)) {
-                        val until = System.currentTimeMillis() + 8000
-                        while (System.currentTimeMillis() < until) {
-                            val top = synchronized(stack) { stack.lastOrNull() }
-                            if (top != null && top.key == key && top.extras != null && top.actions != null) break
-                            Thread.sleep(150)
-                        }
-                        menu(context)
-                    }
-                } catch (e: Exception) { android.util.Log.w("NativeNav", "hold menu $key failed: ${SpLog.msg(e)}") }
-            }.start()
-            return@Interceptor true
-        }
+        // Press and hold on a Home / grid card: the title's context menu over the page it is on (the title is not opened)
+        if ((event == "longPress" || event == "browseLongPress") && !active && key.isNotEmpty() && key.all { it.isDigit() }) { homeMenu(context, key, event == "browseLongPress"); return@Interceptor true }
         // Settings > Home > On Now: a press on an airing opens Live TV (an airing is not a library title)
         if (event == "open" && rowId.endsWith("home.onnow")) { NativeHomePlugin.instance?.activity?.let { NativeLiveTv.open(it) }; return@Interceptor true }
         // A person in the search results: the person page, back to the results
@@ -696,6 +682,92 @@ object NativeNavigator {
         menuOpen = false
         menuClosedAt = System.currentTimeMillis()
         NativeHomePlugin.instance?.showMenuJson(null)
+    }
+
+    // ---- the context menu on a Home / grid card (press and hold): the title page's ⋯ menu, drawn over the page that is showing ----
+    @Volatile private var homeMenuOpen = false
+    private var homeMenuActs: List<String> = emptyList()
+    private var homeMenuKey = ""
+    private var homeMenuServer: String? = null
+    private var homeMenuBrowse = false
+    private var homeMenuWatchlisted = false
+
+    private fun homeMenuClose() {
+        android.util.Log.i("NativeNav", "home menu close")
+        homeMenuOpen = false
+        NativeHomePlugin.instance?.showMenuJson(null)
+    }
+
+    private fun homeMenu(context: Context, key: String, browse: Boolean) {
+        val server = NativeHero.item(key)?.optString("serverId")?.ifEmpty { null }
+        Thread {
+            try {
+                val extras = NativeItemExtras.build(context, key, server, true) ?: run { android.util.Log.i("NativeNav", "home menu: no item $key"); return@Thread }
+                val input = extras.optJSONObject("actionsInput") ?: run { android.util.Log.i("NativeNav", "home menu: no actions $key keys=${extras.keys().asSequence().toList()}"); return@Thread }
+                val prefs = CapacitorPrefs(context)
+                val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val admin = isAdminCache ?: try {
+                    NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true
+                } catch (_: Exception) { true }.also { isAdminCache = it }
+                val player = NativeSettings(prefs).player()
+                val built = NativeTitleMenu.build(strings, extras, input, admin, player.optBoolean("allowMenuDelete", true), player.optJSONArray("spoilerShows"))
+                homeMenuActs = built.acts; homeMenuKey = key; homeMenuServer = server; homeMenuBrowse = browse
+                homeMenuWatchlisted = input.optBoolean("watchlisted")
+                homeMenuOpen = true
+                NativeHomePlugin.instance?.showMenuJson(built.json.toString())
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu $key failed: ${SpLog.msg(e)}") }
+        }.start()
+    }
+
+    private fun homeMenuPick(context: Context, row: Int, sub: String) {
+        val act = homeMenuActs.getOrNull(row) ?: return
+        if (act == "noop") return
+        val key = homeMenuKey; val server = homeMenuServer
+        // rows that are submenus or need the page (manage, collections, pickers, details...): the title page opens and shows its own menu
+        val direct = act == "play" || act == "start-over" || act == "stars" || act == "watchlist" || act == "watched:1" || act == "watched:0" || act == "play-next" || act.startsWith("open:")
+        homeMenuClose()
+        if (!direct) {
+            fromBrowse = homeMenuBrowse; fromCardKey = ""
+            Thread {
+                try {
+                    if (openProgressive(context, key, server)) {
+                        val until = System.currentTimeMillis() + 8000
+                        while (System.currentTimeMillis() < until) {
+                            val top = synchronized(stack) { stack.lastOrNull() }
+                            if (top != null && top.key == key && top.extras != null && top.actions != null) break
+                            Thread.sleep(150)
+                        }
+                        menu(context)
+                    }
+                } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu open $key failed: ${SpLog.msg(e)}") }
+            }.start()
+            return
+        }
+        val q = server?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+        val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
+        when {
+            act == "play" -> playFromHome(context, key, server)
+            act == "start-over" -> play(context, key, 0L)
+            act == "play-next" -> synchronized(playNextQueue) { playNextQueue.remove(key); playNextQueue.add(0, key) }
+            act.startsWith("open:") -> { fromBrowse = homeMenuBrowse; fromCardKey = ""; openTitle(context, act.removePrefix("open:")) }
+            else -> Thread {
+                try {
+                    val routes = NativeItemExtras.routes(context)
+                    when {
+                        act == "stars" -> routes.handle("/api/media-player/item/$enc/rate", "POST", q, JSONObject().put("rating", if (sub == "clear") 0 else (sub.toIntOrNull() ?: return@Thread) * 2), setOf("all"))
+                        act == "watchlist" -> {
+                            val add = !homeMenuWatchlisted
+                            if (routes.handle("/api/media-player/watchlist", "POST", "", JSONObject().put("ratingKey", key).put("serverId", server ?: "").put("remove", !add), setOf("all")) != null) {
+                                NativeItemExtras.setWatchlisted(key, add)
+                                if (!add) NativeBrowse.watchlistRemoved(context, key)
+                                NativeBoot.watchlistChanged(context, key, add)
+                            }
+                        }
+                        else -> routes.handle("/api/media-player/" + (if (act.endsWith("1")) "scrobble" else "unscrobble") + "/" + key, "POST", q, JSONObject(), setOf("all"))
+                    }
+                } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu $act on $key failed: ${SpLog.msg(e)}") }
+            }.start()
+        }
     }
 
     /** The ⋯ button: the native copy of the web context sheet, its rows built from the page's own state (see [NativeTitleMenu]). */
