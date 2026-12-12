@@ -148,7 +148,7 @@ object NativeBrowse {
                     Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" }, landscape, s.optJSONArray("spoilerShows"))
                 val eyebrow = strings.t("common.viewMore").takeIf { !it.startsWith("common.") } ?: "View More"
                 val data = JSONObject().put("items", cards)
-                    .put("layout", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollection(false, landscape).let { if (landscape) it.copy(cols = 5, cardW = 166.0, posterH = 93.4) else it }.toJson())
+                    .put("layout", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollection(false, landscape).let { if (landscape) it.copy(cols = 4, cardW = 209.0, posterH = 117.6) else it.copy(cols = 6, cardW = 137.5, posterH = 206.0) }.toJson())
                     .put("title", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollectionTitle(title, eyebrow, false))
                 val plugin = NativeHomePlugin.instance ?: return@Thread
                 open = true; lastCard = ""; listKind = "hub"
