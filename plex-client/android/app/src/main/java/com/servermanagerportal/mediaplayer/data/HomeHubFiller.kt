@@ -26,6 +26,9 @@ class HomeHubFiller(
         const val RECENT_ROW_TARGET = 24
         const val RECENT_PAGE_SIZE = 200
         const val RECENT_MAX_ITEMS = 1200
+        private const val RECENT_CACHE_MS = 10 * 60 * 1000L
+        /** A library's paged Recently Added list from the last full read ("server:section" to when and what), so a quick pass can fill thin rows without paging again. */
+        private val recentCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<JSONObject>>>()
     }
 
     /** `mapPool`: run [run] over [rows] with at most [limit] in flight, keeping the result order. */
@@ -106,6 +109,45 @@ class HomeHubFiller(
 
     /** `loadCollapsedRecentlyAdded`: page a library's recently-added list until 24 collapsed cards, or it stops moving. */
     fun loadCollapsedRecentlyAdded(sectionId: String, identifier: String, title: String): List<JSONObject> {
+        val list = loadCollapsedRecentlyAddedFresh(sectionId, identifier, title)
+        val id = builder.bareSectionId(sectionId)
+        if (id.isNotEmpty() && list.isNotEmpty()) recentCache["${server.id}:$id"] = System.currentTimeMillis() to list
+        return list
+    }
+
+    /** The cards [loadCollapsedRecentlyAdded] last read for a library, when that was recent enough. */
+    private fun cachedRecent(sectionId: String): List<JSONObject>? {
+        val hit = recentCache["${server.id}:${builder.bareSectionId(sectionId)}"] ?: return null
+        return if (System.currentTimeMillis() - hit.first < RECENT_CACHE_MS) hit.second else null
+    }
+
+    /**
+     * Quick pass: a library that has only a card or two in the merged Recently Added row gets its own list (what Plex shows
+     * in that library): the last read when it is recent enough, else a fresh page read, a few libraries at a time.
+     */
+    fun fillThinRecentFromCache(hubs: List<JSONObject>): List<JSONObject> = hubs.map { hub ->
+        val items = items(hub)
+        if (!mappedHubIsRecent(hub) || items.isEmpty()) return@map hub
+        val groups = LinkedHashMap<String, MutableList<JSONObject>>()
+        for (item in items) {
+            val id = builder.bareSectionId(item.opt("librarySectionID"))
+            if (id.isEmpty()) return@map hub
+            groups.getOrPut(id) { mutableListOf() }.add(item)
+        }
+        val identifier = Js.str(Js.first(hub.opt("identifier"), hub.opt("title"))).ifEmpty { "recentlyAdded" }
+        val title = Js.str(hub.opt("title")).ifEmpty { identifier }
+        val thin = groups.filter { it.value.size < RECENT_ROW_TARGET }.keys.toList()
+        val filled = mapPool(thin, 3) { id -> id to (cachedRecent(id) ?: loadCollapsedRecentlyAdded(id, identifier, title)) }.toMap()
+        var changed = false
+        val out = mutableListOf<JSONObject>()
+        for ((id, prev) in groups) {
+            val cached = if (prev.size < RECENT_ROW_TARGET) filled[id] else null
+            if (cached != null && cached.size > prev.size) { out.addAll(cached); changed = true } else out.addAll(prev)
+        }
+        if (changed) copy(hub).put("items", JSONArray(out)) else hub
+    }
+
+    private fun loadCollapsedRecentlyAddedFresh(sectionId: String, identifier: String, title: String): List<JSONObject> {
         val id = builder.bareSectionId(sectionId)
         if (id.isEmpty()) return emptyList()
         val raw = mutableListOf<JSONObject>()

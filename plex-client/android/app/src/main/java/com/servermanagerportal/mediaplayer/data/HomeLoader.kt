@@ -48,6 +48,8 @@ class HeroRowCache {
 /** The full-pass steps that follow the pins (layer 5): thin Recently Added refill, hero cover art, because-you-watched. */
 interface HomeEnrichment {
     fun enrichThinRecentHubs(hubs: List<JSONObject>, sections: List<JSONObject>): List<JSONObject> = hubs
+    /** Quick pass: fill thin Recently Added groups from what a full read found earlier (nothing is fetched). */
+    fun fillThinRecentFromCache(hubs: List<JSONObject>): List<JSONObject> = hubs
     /** `stampHeroRows` fetching half: learn each collection's labels / order / library into the [HeroRowCache]. */
     fun fillHeroCaches(hubs: List<JSONObject>) {}
     fun heroArt(hubs: List<JSONObject>): List<JSONObject> = hubs
@@ -244,6 +246,9 @@ class HomeLoader(
                 .put("agent", s.agent).put("serverId", server.id).put("serverName", server.name)
         }
         val hydratedContinue = hubs.firstOrNull { HomeHubs.continueHub(it) }?.let { items(it) } ?: continueItems
+        if (!full) {
+            try { hubs = enrichment.fillThinRecentFromCache(hubs) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
+        }
         if (full) {
             try { hubs = enrichment.enrichThinRecentHubs(hubs, sections) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
             try {

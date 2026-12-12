@@ -84,7 +84,7 @@ class HomeService(
             }
             val order = servers.map { it.id }
             val merged = HomeHubs.mergeSameTitleHubs(HomeHubs.mergeSameLabelHubs(prefixed, shuffler), shuffler).map { HomeHubs.dropRepeatTitles(it, order) }
-            val split = if (settings.mixLibraries) merged else merged.flatMap { splitRecentByLibrary(it, libraries, many) }
+            val split = if (settings.mixLibraries) merged else merged.flatMap { splitRecentByLibrary(it, libraries, many, full) }
             val hubs = navOrder(split, libraries)
             return JSONObject()
                 .put("libraries", JSONArray(libraries))
@@ -104,7 +104,7 @@ class HomeService(
      * becomes one row per library, titled "Recently Added in <library>". Rows that are not Recently Added, that
      * already hold a single library, or whose cards carry no library id stay as they are.
      */
-    private fun splitRecentByLibrary(hub: JSONObject, libraries: List<JSONObject>, many: Boolean): List<JSONObject> {
+    private fun splitRecentByLibrary(hub: JSONObject, libraries: List<JSONObject>, many: Boolean, full: Boolean): List<JSONObject> {
         val blob = listOf("identifier", "hubKey", "title").joinToString(" ") { Js.str(hub.opt(it)) }
         if (!Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(blob) ||
             Regex("continue|ondeck|on[.\\s_-]?deck", RegexOption.IGNORE_CASE).containsMatchIn(blob)) return listOf(hub)
@@ -115,6 +115,8 @@ class HomeService(
             groups.getOrPut(id) { mutableListOf() }.add(item)
         }
         if (groups.size < 2) return listOf(hub)
+        // A quick pass that could not fill a library's group (nothing read yet) keeps the merged row until the full read, rather than showing a one-card row.
+        if (!full && groups.values.any { it.size < 8 }) return listOf(hub)
         val serverId = Js.str(hub.opt("serverId"))
         val scoped = many && serverId.isNotEmpty()
         fun bare(key: String) = key.substringAfterLast("::")

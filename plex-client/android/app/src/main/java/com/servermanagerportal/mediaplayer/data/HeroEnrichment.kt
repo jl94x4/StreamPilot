@@ -38,6 +38,8 @@ class HeroEnrichment(
     private val shuffle = shuffler
     private val heroLabelRe = Regex("^(hero|heros|heroes)$", RegexOption.IGNORE_CASE)
 
+    override fun fillThinRecentFromCache(hubs: List<JSONObject>): List<JSONObject> = filler.fillThinRecentFromCache(hubs)
+
     override fun enrichThinRecentHubs(hubs: List<JSONObject>, sections: List<JSONObject>): List<JSONObject> =
         filler.enrichThinRecentHubs(hubs, sections)
 
