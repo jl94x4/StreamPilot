@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Paint;
@@ -355,7 +356,15 @@ final class NativeScreensaverView extends FrameLayout {
         final FrameLayout target = host;
         final ImageView iv = new ImageView(getContext());
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        images.load(o.optString("art", ""), iv, gallery ? Math.round(screenW * 0.66f) : screenW, gallery ? Math.round(screenH * 0.66f * 9f / 16f * 16f / 9f) : screenH);
+        final String artUrl = o.optString("art", "");
+        final int artW = gallery ? Math.round(screenW * 0.66f) : screenW;
+        final int artH = gallery ? Math.round(artW * 9f / 16f) : screenH;
+        iv.setTag(artUrl);
+        images.get(artUrl, artW, artH, bmp -> {
+            if (bmp == null || !artUrl.equals(iv.getTag())) return;
+            iv.setImageBitmap(bmp);
+            faceFit(iv, bmp, artUrl, artW, artH);
+        });
         boolean instant = "instant".equals(o.optString("transition"));
         boolean fresh = target.getChildCount() > 0;
         target.addView(iv, new LayoutParams(-1, -1));
@@ -377,6 +386,54 @@ final class NativeScreensaverView extends FrameLayout {
             iv.animate().scaleX(1.12f).scaleY(1.12f).translationX(dp(a ? -22 : 22)).translationY(dp(a ? -10 : 10))
                     .setDuration(Math.max(4000, o.optLong("slideMs", 14000))).setInterpolator(new LinearInterpolator()).start();
         }
+    }
+
+    private static final java.util.HashMap<String, float[]> faceFocus = new java.util.HashMap<>();
+
+    /** Face aware crop: fills the frame like centre-crop, but keeps the faces in view when the picture has to be cropped. */
+    private void faceFit(final ImageView iv, final Bitmap bmp, final String url, final int vw, final int vh) {
+        final float fillScale = Math.max((float) vw / bmp.getWidth(), (float) vh / bmp.getHeight());
+        boolean crops = bmp.getWidth() * fillScale - vw > 2 || bmp.getHeight() * fillScale - vh > 2;
+        if (!crops) return;
+        float[] known;
+        synchronized (faceFocus) { known = faceFocus.get(url); }
+        if (known != null) { applyFocus(iv, bmp, known, vw, vh); return; }
+        new Thread(() -> {
+            float[] focus = new float[]{-1f, -1f};
+            try {
+                int w = Math.min(480, bmp.getWidth());
+                w -= w % 2;
+                int h = Math.round(bmp.getHeight() * (w / (float) bmp.getWidth()));
+                Bitmap small = Bitmap.createScaledBitmap(bmp, w, h, true).copy(Bitmap.Config.RGB_565, false);
+                android.media.FaceDetector.Face[] faces = new android.media.FaceDetector.Face[6];
+                int found = new android.media.FaceDetector(w, h, faces.length).findFaces(small, faces);
+                float sx = 0, sy = 0; int c = 0;
+                for (int i = 0; i < found; i++) {
+                    if (faces[i] == null || faces[i].confidence() < 0.4f) continue;
+                    android.graphics.PointF p = new android.graphics.PointF();
+                    faces[i].getMidPoint(p);
+                    sx += p.x / w; sy += p.y / h; c++;
+                }
+                if (c > 0) { focus[0] = sx / c; focus[1] = sy / c; }
+            } catch (Throwable ignored) { }
+            synchronized (faceFocus) { faceFocus.put(url, focus); }
+            final float[] f = focus;
+            post(() -> { if (url.equals(iv.getTag())) applyFocus(iv, bmp, f, vw, vh); });
+        }).start();
+    }
+
+    private void applyFocus(ImageView iv, Bitmap bmp, float[] focus, int vw, int vh) {
+        if (focus[0] < 0) return;
+        float scale = Math.max((float) vw / bmp.getWidth(), (float) vh / bmp.getHeight());
+        float dw = bmp.getWidth() * scale, dh = bmp.getHeight() * scale;
+        // the faces sit in the upper-middle of the frame, never past the edges of the picture
+        float tx = Math.max(vw - dw, Math.min(0f, vw * 0.5f - focus[0] * dw));
+        float ty = Math.max(vh - dh, Math.min(0f, vh * 0.4f - focus[1] * dh));
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setScale(scale, scale);
+        m.postTranslate(tx, ty);
+        iv.setScaleType(ImageView.ScaleType.MATRIX);
+        iv.setImageMatrix(m);
     }
 
     private void buildWall(JSONArray posters, int rows) {

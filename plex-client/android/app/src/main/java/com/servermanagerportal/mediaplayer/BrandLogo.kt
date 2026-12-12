@@ -144,9 +144,15 @@ object BrandLogo {
         val movie = Js.str(item.opt("type")).lowercase() == "movie"
         // a streaming brand that Plex itself lists as the studio / network counts as streaming too
         val plexStreaming = (plexNetworks + plexStudio).filter { StudioLogos.isStreamingBrandLabel(it.name) }
-        pick((f?.streaming ?: emptyList()) + plexStreaming)?.let { return it }
-        val studios = (f?.studios ?: emptyList()) + plexStudio.filter { !StudioLogos.isStreamingBrandLabel(it.name) }
-        val networks = (f?.networks ?: emptyList()) + plexNetworks.filter { !StudioLogos.isStreamingBrandLabel(it.name) }
+        // a streaming service that made / commissioned the title (it is the title's own network or studio) wins outright
+        val own = ((f?.networks ?: emptyList()) + (f?.studios ?: emptyList())).filter { StudioLogos.isStreamingBrandLabel(it.name) }
+        pick(own + plexStreaming)?.let { return it }
+        val studios = (f?.studios ?: emptyList()).filter { !StudioLogos.isStreamingBrandLabel(it.name) } + plexStudio.filter { !StudioLogos.isStreamingBrandLabel(it.name) }
+        val networks = (f?.networks ?: emptyList()).filter { !StudioLogos.isStreamingBrandLabel(it.name) } + plexNetworks.filter { !StudioLogos.isStreamingBrandLabel(it.name) }
+        // a broadcaster we have the mark for (Channel 4 for Gogglebox) beats a service that only carries the title (Netflix in the US)
+        pick(studios, true)?.let { return it }
+        if (!movie) pick(networks, true)?.let { return it }
+        pick(f?.streaming ?: emptyList())?.let { return it }
         // Studio, then Network; (a movie has no network)
         // a mark we have (bundled / catalogue) in either slot beats an unknown company's raw TMDB logo
         pick(studios, true)?.let { return it }
