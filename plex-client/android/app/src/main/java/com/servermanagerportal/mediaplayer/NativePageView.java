@@ -1131,6 +1131,7 @@ final class NativePageView extends FrameLayout {
 
     private String lastEpisodeKey;
     private boolean holdFired;
+    private boolean enterDown;
 
     private boolean hasKeyIn(Node owner, String key) {
         for (Node c : focusables) if (c.owner == owner && key.equals(c.key)) return true;
@@ -1147,15 +1148,18 @@ final class NativePageView extends FrameLayout {
         if (enter) {
             // press and hold on an episode or a season / related poster: its context menu, not the title
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                if (event.getRepeatCount() == 0) holdFired = false;
+                if (event.getRepeatCount() == 0) { holdFired = false; enterDown = true; }
                 else if (event.getRepeatCount() == 1 && !holdFired && focused != null && (focused.key.startsWith("ep~") || focused.key.startsWith("rel~"))) {
                     holdFired = true;
                     listener.onOpen(PREFIX + "hold~" + focused.key);
                 }
             }
             if (event.getAction() == KeyEvent.ACTION_UP) {
+                // the release of a Select that a menu or dialog took (it picked on the press) must not open what is behind it
+                boolean pressedHere = enterDown;
+                enterDown = false;
                 if (holdFired) holdFired = false;
-                else if (focused != null) listener.onOpen(PREFIX + focused.key);
+                else if (pressedHere && focused != null) listener.onOpen(PREFIX + focused.key);
             }
             return true;
         }
