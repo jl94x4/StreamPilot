@@ -131,6 +131,7 @@ object BrandLogo {
         // marks we prefer over what the catalogue / TMDB would give
         for (c in list) when (StudioLogos.normalize(c.name)) { "now", "now tv", "nowtv" -> return "/static/logos/now-tv.svg" }
         for (c in list) if (Regex("^channel ?4$").matches(StudioLogos.normalize(c.name))) return "/static/logos/channel-4-2022.svg"
+        for (c in list) if (Regex("^philo( .*)?$").matches(StudioLogos.normalize(c.name))) return "/static/logos/philo-light.svg"
         for (c in list) if (Regex("^bbc( .*)?$").matches(StudioLogos.normalize(c.name))) return "/static/logos/bbc.svg"
         for (c in list) if (Regex("^(itvx?|itv [1-4x]|itv[1-4]|itv hub|itv studios?)$").matches(StudioLogos.normalize(c.name))) return "/static/logos/itv.svg"
         for (c in list) StudioLogos.match(c.name, catalog)?.logoPath?.takeIf { it.isNotEmpty() }?.let { return it }
@@ -198,6 +199,7 @@ object BrandLogo {
 
     /** On the dark page a light or colourful mark stays as drawn; a dark one (black lettering) is turned white, so every mark reads. */
     private fun brandInk(src: Bitmap, file: String): Bitmap {
+        if (file.startsWith("now-tv")) return src // NOW keeps its own gradient
         val w = src.width; val h = src.height
         val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
         val ink = when {
@@ -206,6 +208,10 @@ object BrandLogo {
             else -> 0xFFFFFFFF.toInt()
         }
         var changed = false
+        if (file.startsWith("disney-plus")) { // a white-only mark: Disney+ blue
+            for (i in px.indices) if (android.graphics.Color.alpha(px[i]) > 0) px[i] = (px[i] and 0xFF000000.toInt()) or 0x002F6BEB
+            val o = src.copy(Bitmap.Config.ARGB_8888, true); o.setPixels(px, 0, w, 0, 0, w, h); return o
+        }
         for (i in px.indices) {
             val p = px[i]
             if (android.graphics.Color.alpha(p) < 20) continue
