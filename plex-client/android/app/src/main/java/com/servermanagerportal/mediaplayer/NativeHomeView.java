@@ -889,14 +889,23 @@ final class NativeHomeView extends FrameLayout {
         // Warm the next posters so Right never waits on the network.
         images.cancelWarm();
         int[] size = cardSize(row.aspect);
-        for (int i = col + 1; i <= col + 6 && i < row.cards.size(); i++) {
-            images.prefetch(row.cards.get(i).img, size[0], size[1]);
+        // the next five and the previous five in this row, and the first five of the row above and below, so nothing pops in as it scrolls on
+        for (int d = 1; d <= 6; d++) {
+            if (col + d < row.cards.size()) images.prefetch(row.cards.get(col + d).img, size[0], size[1]);
+            if (d <= 5 && col - d >= 0) images.prefetch(row.cards.get(col - d).img, size[0], size[1]);
+        }
+        for (int near = -1; near <= 1; near += 2) {
+            int nr = rowIndex + near;
+            if (nr < 0 || nr >= rows.size()) continue;
+            Row other = rows.get(nr);
+            int[] os = cardSize(other.aspect);
+            for (int i = 0; i < 5 && i < other.cards.size(); i++) images.prefetch(other.cards.get(i).img, os[0], os[1]);
         }
         // And the backdrops of the posters next to this one, so stepping along a row swaps the picture at once.
         int bw = getWidth() > 0 ? getWidth() : dp(1920);
         int bh = getHeight() > 0 ? getHeight() : dp(1080);
-        int back = 1;
-        int ahead = 2;
+        int back = 2;
+        int ahead = 3;
         for (int i = col - back; i <= col + ahead; i++) {
             if (i == col || i < 0 || i >= row.cards.size()) continue;
             images.prefetch(row.cards.get(i).backdrop, bw, bh);
