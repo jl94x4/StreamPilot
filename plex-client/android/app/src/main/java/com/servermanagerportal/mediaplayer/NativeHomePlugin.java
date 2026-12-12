@@ -103,7 +103,7 @@ public class NativeHomePlugin extends Plugin {
                 final boolean wasShown = v.getVisibility() == View.VISIBLE;
                 v.setData(new org.json.JSONObject(json));
                 if (!wasShown) v.enter(); // a page coming up from Home / a grid settles in; a rebuild or a Back between pages does not replay it
-                if (!touch && !NativeChrome.INSTANCE.getMenuOpen() && !v.hasFocusInside()) v.requestFocusInside(); // a rebuild landing under the open side menu must not take the remote from it
+                if (!touch && !NativeChrome.INSTANCE.getMenuOpen() && !v.hasFocusInside() && !overlayHasFocus()) v.requestFocusInside(); // a rebuild landing under the open side menu must not take the remote from it
             } catch (Throwable err) {
                 SpLog.swallowed(err);
             }
@@ -944,6 +944,11 @@ public class NativeHomePlugin extends Plugin {
 
     private NativeDialogView dialogView;
 
+    /** A dialog, menu or info card is up and holds the remote: a page rebuilt under it must not take it. */
+    private boolean overlayHasFocus() {
+        return (dialogView != null && dialogView.hasFocusInside()) || (menu != null && menu.getVisibility() == View.VISIBLE && menu.findFocus() != null) || (infoView != null && infoView.getVisibility() == View.VISIBLE && infoView.findFocus() != null);
+    }
+
     /** `setDialog` without a PluginCall (the navigator's menu); [json] null / empty hides it. */
     void showDialogJson(final String json) {
         final Activity activity = getActivity();
@@ -1306,7 +1311,7 @@ public class NativeHomePlugin extends Plugin {
                     v.setLayoutParams(lp);
                 }
                 v.setData(new org.json.JSONObject(json));
-                if (!touch && !NativeChrome.INSTANCE.getMenuOpen() && !v.hasFocusInside()) v.requestFocusInside(); // a rebuild landing under the open side menu must not take the remote from it
+                if (!touch && !NativeChrome.INSTANCE.getMenuOpen() && !v.hasFocusInside() && !overlayHasFocus()) v.requestFocusInside(); // a rebuild landing under the open side menu must not take the remote from it
             } catch (Throwable err) {
                 SpLog.swallowed(err);
                 call.reject(err.getClass().getSimpleName() + ": " + err.getMessage());
