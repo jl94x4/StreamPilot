@@ -200,14 +200,15 @@ object NativeBoot {
                 if (isTv(context)) {
                     saveHomeCache(context, home, json)
                     drawRows(context, json, !wasRetry)
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 700)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!wasRetry) NativeHero.showFirst() }, 700) // a retry must not snap the billboard back to the first poster
                     val libs = (0 until (home.optJSONArray("libraries")?.length() ?: 0)).mapNotNull { home.optJSONArray("libraries")?.optJSONObject(it) }
                         .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
                     NativeChrome.open = { title -> menuOpen(activity, title) }
                     if (chromeFromCache) { chromeFromCache = false } else {
                     val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
                     NativeHero.init(context)
-                    NativeChrome.start(context, libs, me?.optString("thumb")?.takeIf { it != "null" }.orEmpty(), me?.optString("username").orEmpty())
+                    val meThumb = me?.optString("thumb")?.takeIf { it != "null" }.orEmpty(); val meName = me?.optString("username").orEmpty()
+                    if (wasRetry && NativeChrome.on) NativeChrome.updateLibs(libs, meThumb, meName) else NativeChrome.start(context, libs, meThumb, meName)
                     }
                 }
                 else {

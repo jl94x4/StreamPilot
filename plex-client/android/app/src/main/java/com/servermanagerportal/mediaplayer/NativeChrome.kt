@@ -54,6 +54,17 @@ object NativeChrome {
         ui.removeCallbacks(clockTick); ui.postDelayed(clockTick, 20_000)
     }
 
+    /**
+     * A later Home load (a second server answered, a retry) brings a different library list: take it without touching the menu's state.
+     * [start] collapses the menu and resets the active entry, which pulled the remote away from whatever the viewer was doing.
+     */
+    fun updateLibs(libraries: List<Lib>, thumb: String, name: String) {
+        val same = libs.size == libraries.size && libs.indices.all { libs[it].key == libraries[it].key && libs[it].title == libraries[it].title && libs[it].serverId == libraries[it].serverId } && userThumb == thumb
+        if (same) return
+        libs = libraries; userThumb = thumb; if (name.isNotBlank()) userInitial = name.trim().take(1).uppercase()
+        if (on) push()
+    }
+
     fun stop() { on = false; ui.removeCallbacks(clockTick); NativeHomePlugin.instance?.showChromeJson(JSONObject().put("vw", 960).put("hidden", true).toString()) }
 
     @Volatile private var covered = false
