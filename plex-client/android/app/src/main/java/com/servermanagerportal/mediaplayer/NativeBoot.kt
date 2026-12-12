@@ -412,6 +412,7 @@ object NativeBoot {
             continueWatchingSeasonPoster = seasonPoster,
             phone = !isTv(context),
             libraryNavOrder = (0 until (nav?.length() ?: 0)).map { nav!!.optString(it) },
+            mixLibraries = player.optBoolean("mixLibraries", false),
         )
         val servers = state.enabledServers()
         if (servers.isEmpty()) throw IllegalStateException("No Plex server")

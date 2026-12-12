@@ -14,6 +14,8 @@ data class HomeSettings(
     val phone: Boolean = false,
     /** Settings library order (`libraryNavOrder`); [LibraryNavOrder] normalises it. */
     val libraryNavOrder: List<String> = emptyList(),
+    /** Settings: Mix libraries of the same type. Off (default): Plex's one Recently Added row per type becomes one row per library. */
+    val mixLibraries: Boolean = false,
 )
 
 /** What earlier loads learned about collections (hero label, random order, labels, library). Filled by the enrichment layer. */

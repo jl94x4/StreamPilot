@@ -138,6 +138,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             r.tg("homeTrailersUpcomingOnly")
         }
         r.tg("showBecauseYouWatched")
+        r.tg("mixLibraries")
         r.tg("hideWatchedFromRecents", hintKey = "hideWatchedFromRecentsHint")
         r.choice(t("recentlyAddedPosterChoice"), hint("posterChoiceHint"), if (settings.optBoolean("recentlyAddedSeasonPoster", false)) "season" else "series", seriesOrSeason,
             Act({ p, v -> p.settings.put("recentlyAddedSeasonPoster", v == "season") }))

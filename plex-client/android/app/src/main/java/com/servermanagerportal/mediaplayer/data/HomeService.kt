@@ -84,7 +84,8 @@ class HomeService(
             }
             val order = servers.map { it.id }
             val merged = HomeHubs.mergeSameTitleHubs(HomeHubs.mergeSameLabelHubs(prefixed, shuffler), shuffler).map { HomeHubs.dropRepeatTitles(it, order) }
-            val hubs = navOrder(merged, libraries)
+            val split = if (settings.mixLibraries) merged else merged.flatMap { splitRecentByLibrary(it, libraries, many) }
+            val hubs = navOrder(split, libraries)
             return JSONObject()
                 .put("libraries", JSONArray(libraries))
                 .put("continueWatching", JSONArray(rows.flatMap { it.onDeck }))
@@ -95,6 +96,40 @@ class HomeService(
                 .put("becauseAttached", true)
         } finally {
             pool.shutdown()
+        }
+    }
+
+    /**
+     * Mix libraries off: Plex's Recently Added row for a type (every movie library, or every TV library, in one row)
+     * becomes one row per library, titled "Recently Added in <library>". Rows that are not Recently Added, that
+     * already hold a single library, or whose cards carry no library id stay as they are.
+     */
+    private fun splitRecentByLibrary(hub: JSONObject, libraries: List<JSONObject>, many: Boolean): List<JSONObject> {
+        val blob = listOf("identifier", "hubKey", "title").joinToString(" ") { Js.str(hub.opt(it)) }
+        if (!Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(blob) ||
+            Regex("continue|ondeck|on[.\\s_-]?deck", RegexOption.IGNORE_CASE).containsMatchIn(blob)) return listOf(hub)
+        val groups = LinkedHashMap<String, MutableList<JSONObject>>()
+        for (item in Js.list(hub.opt("items"))) {
+            val id = Js.str(item.opt("librarySectionID")).replace(Regex("\\D"), "")
+            if (id.isEmpty()) return listOf(hub)
+            groups.getOrPut(id) { mutableListOf() }.add(item)
+        }
+        if (groups.size < 2) return listOf(hub)
+        val serverId = Js.str(hub.opt("serverId"))
+        val scoped = many && serverId.isNotEmpty()
+        fun bare(key: String) = key.substringAfterLast("::")
+        val known = libraries.map { bare(Js.str(it.opt("key"))) }
+        val order = known.filter { groups.containsKey(it) }.distinct() + groups.keys.filter { it !in known }
+        return order.map { id ->
+            val lib = libraries.firstOrNull { bare(Js.str(it.opt("key"))) == id && (!scoped || Js.str(it.opt("key")).startsWith("$serverId::")) }
+                ?: libraries.firstOrNull { bare(Js.str(it.opt("key"))) == id }
+            val title = if (lib != null) "Recently Added in ${Js.str(lib.opt("title"))}" else Js.str(hub.opt("title"))
+            JSONObject(hub.toString())
+                .put("title", title)
+                .put("identifier", (if (scoped) "$serverId:" else "") + "recentlyAdded.$id")
+                .put("hubKey", (if (scoped) "$serverId::" else "") + "/library/sections/$id/recentlyAdded")
+                .put("librarySectionID", id)
+                .put("items", JSONArray(groups[id]))
         }
     }
 }
