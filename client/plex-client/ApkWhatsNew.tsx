@@ -77,6 +77,19 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.900': [
+        {
+            title: 'TV',
+            items: [
+                'A studio, network or streaming mark now sits above the title on Home and on title pages (Streaming, then Studio, then Network), found through TMDB for far more shows',
+                'Settings > Display > Coloured studio / network logos keeps the marks in their own colours instead of white',
+                'The server menus (Available on) list each copy with its video, audio, subtitle and file details, English first',
+                'Cast & Crew now includes directors, writers and producers, as Plex does',
+                'On a season or episode page the logo, ratings and description sit lower, closer to the episode row',
+                'The ratings line fades in without moving the text, and leaving the app with Back now closes it cleanly',
+            ],
+        },
+    ],
     '1.0.899': [
         {
             title: 'TV',

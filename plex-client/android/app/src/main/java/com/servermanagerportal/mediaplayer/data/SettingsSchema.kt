@@ -306,6 +306,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.ch("focusRingWidth", str("focusRingWidth", "normal"), pick("focusRingWidth", listOf("thin", "normal", "thick")))
         r.tg("detailsArtworkTint")
         r.tg("glassTabs", settings.optBoolean("glassTabs", true))
+        r.tg("colourBrandLogos")
         r.heading(t("settingsSectionPostersRows"))
         r.ch("posterCorners", str("posterCorners", "slight"), pick("posterCorners", listOf("square", "slight", "rounded")))
         r.ch("watchedTickPosition", str("watchedTickPosition", "bottom-left"), listOf(

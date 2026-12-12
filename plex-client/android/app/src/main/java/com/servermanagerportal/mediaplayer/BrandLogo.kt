@@ -23,6 +23,9 @@ object BrandLogo {
     private class Facts(val streaming: List<Cand>, val studios: List<Cand>, val networks: List<Cand>)
 
     private val cache = ConcurrentHashMap<String, String>()
+
+    /** Setting "Coloured studio / network / streaming logos": the marks keep their own colours instead of being turned white. */
+    private fun coloured(context: Context): Boolean = try { com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(context)).player().optBoolean("colourBrandLogos", false) } catch (_: Throwable) { false }
     private val facts = ConcurrentHashMap<String, Facts>()
     private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
     private val catalog get() = StudioCatalog.DISCOVER_NETWORKS + StudioCatalog.DISCOVER_NETWORKS_EXTRA + StudioCatalog.DISCOVER_STUDIOS + StudioCatalog.DISCOVER_STUDIOS_EXTRA
@@ -163,8 +166,9 @@ object BrandLogo {
         }
         val p = path(item, f)
         if (p == null) return ""
-        if (!wait && !cache.containsKey(p)) { Thread { cache.getOrPut(p) { render(context, p) }; later?.invoke() }.start(); return "" }
-        return cache.getOrPut(p) { render(context, p) }
+        val ck = p + if (coloured(context)) "|c" else ""
+        if (!wait && !cache.containsKey(ck)) { Thread { cache.getOrPut(ck) { render(context, p) }; later?.invoke() }.start(); return "" }
+        return cache.getOrPut(ck) { render(context, p) }
     }
 
     /** Empty margins around a mark (Sky's file has a wide one) push it in from the text edge: cut down to the visible part. */
@@ -216,6 +220,6 @@ object BrandLogo {
                 Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { svg.renderToCanvas(Canvas(it)) }
             } else BitmapFactory.decodeStream(s)
         }
-        if (bmp == null) "" else ByteArrayOutputStream().also { readable(trimmed(unboxed(bmp))).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
+        if (bmp == null) "" else ByteArrayOutputStream().also { trimmed(unboxed(bmp)).let { if (coloured(context)) it else readable(it) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
     } catch (e: Throwable) { android.util.Log.w("BrandLogo", "$logoPath: ${e.message}"); "" }
 }
