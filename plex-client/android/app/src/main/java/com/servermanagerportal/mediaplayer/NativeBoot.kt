@@ -583,6 +583,8 @@ object NativeBoot {
             row(hub.optString("identifier").ifEmpty { "hub:" + hub.optString("title") }, hub.optString("title"), list, hero)?.let { rows.put(it) }
         }
         val orderedRows = if (library) rows else orderedHomeRows(player.optJSONArray("homeRowOrder"), rows, cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" })
+        // the hero text starts on the first poster actually shown (not the first one ever loaded: Continue Watching may be off or moved)
+        if (!library) orderedRows.optJSONObject(0)?.optJSONArray("items")?.optJSONObject(0)?.optString("key")?.takeIf { it.isNotEmpty() }?.let { NativeHero.firstKey = it }
         run {
             val pools = HashMap<String, List<JSONObject>>()
             pools["continue"] = cw
