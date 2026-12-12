@@ -527,7 +527,10 @@ final class NativeScreensaverView extends FrameLayout {
                 li.setAdjustViewBounds(true);
                 li.setScaleType(spotlight ? ImageView.ScaleType.FIT_START : ImageView.ScaleType.FIT_CENTER);
                 li.setVisibility(GONE);
-                footer.addView(li, lp(-2, dp(spotlight ? 150 : 130), 10));
+                // the picture is only as tall as the logo is (a wide, short logo no longer leaves a gap above it, between it and the clock)
+                li.setMaxHeight(dp(spotlight ? 150 : 130));
+                li.setMaxWidth(dp(spotlight ? 560 : 520));
+                footer.addView(li, lp(-2, -2, 10));
                 t.setVisibility(GONE);
                 images.load(logo, li, dp(720), dp(260),() -> t.setVisibility(VISIBLE));
                 li.setVisibility(VISIBLE);

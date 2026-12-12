@@ -113,6 +113,61 @@ object NativeScreensaver {
         show(s)
     }
 
+    private val factCache = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+    private val factAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    private fun factKey(item: JSONObject): String {
+        val movie = Js.str(item.opt("type")) == "movie"
+        val title = (if (movie) Js.str(item.opt("title")) else Js.str(item.opt("grandparentTitle")).ifEmpty { Js.str(item.opt("showTitle")) }.ifEmpty { Js.str(item.opt("title")) }).trim()
+        return (if (movie) "movie" else "tv") + "|" + title + "|" + (if (movie) Js.str(item.opt("year")).takeIf { it.length == 4 } ?: "" else "")
+    }
+
+    /** From Plex's own fields (always there). */
+    private fun plexFacts(item: JSONObject): List<String> {
+        val out = ArrayList<String>()
+        val isShow = Js.str(item.opt("type")).let { it == "episode" || it == "show" || it == "season" }
+        val name = (Js.str(item.opt("grandparentTitle")).ifEmpty { Js.str(item.opt("showTitle")) }.ifEmpty { Js.str(item.opt("title")) }).trim()
+        fun f(k: String) = Js.str(item.opt(k)).trim().let { if (it == "null") "" else it }
+        if (f("studio").isNotEmpty()) out.add(name + " is from " + f("studio") + ".")
+        val dirs = Js.list(item.opt("directors")).map { Js.str(it) }.filter { it.isNotEmpty() && it != "null" }
+        if (dirs.isNotEmpty()) out.add("Directed by " + dirs.take(2).joinToString(" and ") + ".")
+        if (f("year").length == 4) out.add(name + (if (isShow) " first aired" else " was released") + " in " + f("year") + ".")
+        if (f("contentRating").isNotEmpty()) out.add(name + " is rated " + f("contentRating") + ".")
+        val aud = Js.number(item.opt("audienceRating"))
+        if (aud.isFinite() && aud > 0) out.add("Audiences score " + name + " " + String.format(java.util.Locale.US, "%.1f", aud) + " out of 10.")
+        return out
+    }
+
+    /** One "Did you know?" line for the slide: the extra facts (TMDB / Wikipedia, looked up in the background and kept) mixed with Plex's own. */
+    private fun factFor(a: Activity, item: JSONObject, next: JSONObject, s: JSONObject): String {
+        if (!s.optBoolean("screensaverShowFacts", true)) return ""
+        for (it in listOf(item, next)) {
+            val k = factKey(it)
+            if (k.split("|")[1].isNotEmpty() && !factCache.containsKey(k) && factAsked.add(k)) Thread {
+                factCache[k] = try {
+                    val p = k.split("|")
+                    val q = "mediaType=" + p[0] + "&mediaId=0&title=" + java.net.URLEncoder.encode(p[1], "UTF-8") + (if (p[2].isNotEmpty()) "&year=" + p[2] else "")
+                    val r = NativeItemExtras.routes(a.applicationContext).handle("/api/discovery/fact", "GET", q, JSONObject(), setOf("all"))
+                    val rows = Js.list(r?.opt("facts")).map { Js.str(it) }.ifEmpty { listOfNotNull(Js.str(r?.opt("fact")).takeIf { f -> f.isNotEmpty() && f != "null" }) }
+                    rows.map { f -> f.trim() }.filter { f -> f.length in 40..230 }
+                } catch (_: Throwable) { emptyList() }
+            }.start()
+        }
+        val all = (factCache[factKey(item)].orEmpty() + plexFacts(item))
+        return all.randomOrNull().orEmpty()
+    }
+
+    /** The picture source shown above the clock ("Continue Watching", "Trending" ...), unless Settings > Screensaver > Show picture source is off. */
+    private fun sourceLabel(a: Activity, s: JSONObject): String {
+        if (!s.optBoolean("screensaverShowSource", true)) return ""
+        val name = when (s.optString("screensaverSource", "continue_watching")) {
+            "continue_watching" -> "ContinueWatching"; "watchlist" -> "Watchlist"; "recommended" -> "Recommended"; "trending" -> "Trending"
+            "popular" -> "Popular"; "new_releases" -> "NewReleases"; "recently_added" -> "RecentlyAdded"; "most_watched" -> "MostWatched"
+            "unwatched" -> "Unwatched"; "trailers" -> "Trailers"; else -> "Random"
+        }
+        return try { com.servermanagerportal.mediaplayer.data.Strings.forLocale(a.applicationContext, CapacitorPrefs(a.applicationContext).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en").t("mediaPlayerPage.screensaverSource$name") } catch (_: Exception) { "" }
+    }
+
     private fun show(s: JSONObject) {
         val a = activity ?: return
         val item = deck[index % deck.size]
@@ -135,8 +190,8 @@ object NativeScreensaver {
             .put("title", title).put("meta", "").put("summary", Js.str(item.opt("summary")).take(320).let { if (it == "null") "" else it })
             .put("details", info == "details" || look == "spotlight").put("showTitle", !isClock && look != "posters" && info != "clock")
             .put("posters", JSONArray(if (look == "posters") deck.map { BrowseCards.cardImage(it, false) }.filter { it.isNotEmpty() } else emptyList<String>())).put("rows", 3)
-            .put("clockPos", pos).put("showClock", isClock || pos != "off").put("watermark", "")
-            .put("nudge", JSONObject.NULL).put("fact", "").put("canOpen", key.isNotEmpty()).put("trailer", key.startsWith("trailer:")).put("weather", weather ?: JSONObject.NULL)
+            .put("clockPos", pos).put("showClock", isClock || pos != "off").put("watermark", sourceLabel(a, s))
+            .put("nudge", JSONObject.NULL).put("fact", factFor(a, item, nextItem, s)).put("canOpen", key.isNotEmpty()).put("trailer", key.startsWith("trailer:")).put("weather", weather ?: JSONObject.NULL)
         NativeHomePlugin.instance?.showScreensaverNative(a, o.toString())
         ui.removeCallbacks(next)
         ui.postDelayed(next, s.optInt("screensaverSlideSec", 14) * 1000L)

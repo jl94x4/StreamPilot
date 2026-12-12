@@ -87,6 +87,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Cast & Crew now includes directors, writers and producers, as Plex does',
                 'On a season or episode page the logo, ratings and description sit lower, closer to the episode row',
                 'The ratings line fades in without moving the text, and leaving the app with Back now closes it cleanly',
+                'The screensaver shows its picture source above the clock again, brings back Did you know? facts, and keeps the clock close to the logo',
             ],
         },
     ],
