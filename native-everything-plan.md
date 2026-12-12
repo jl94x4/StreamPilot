@@ -1457,3 +1457,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - 12 Dec: 1.0.900. Settings > Display "Coloured studio / network logos" (colourBrandLogos, default off) keeps the brand marks in their own colours; What's New notes for 1.0.900.
 - 12 Dec: coloured-logos mode keeps true colours: dark neutral parts of a mark (Prime's "video", black silhouettes) become white, Channel 4 green, Universal blue; Channel 4 uses the current 2022 "4" mark; "Coloured studio / network logos" label added to the English strings source (client/discovery/i18n/en.ts).
 - 12 Dec: coloured mode: Disney+ draws in its blue, NOW keeps its own gradient untouched; Philo uses its official light SVG.
+- 12 Dec: every Channel 4 entry (Channel 4 Television, C4, the bundled catalogue file) now draws the 2022 "4" mark, so no title falls back to the old wordmark.

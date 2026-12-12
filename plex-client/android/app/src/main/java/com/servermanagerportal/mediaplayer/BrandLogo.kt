@@ -130,7 +130,7 @@ object BrandLogo {
     private fun pick(list: List<Cand>, known: Boolean = false): String? {
         // marks we prefer over what the catalogue / TMDB would give
         for (c in list) when (StudioLogos.normalize(c.name)) { "now", "now tv", "nowtv" -> return "/static/logos/now-tv.svg" }
-        for (c in list) if (Regex("^channel ?4$").matches(StudioLogos.normalize(c.name))) return "/static/logos/channel-4-2022.svg"
+        for (c in list) if (Regex("^(channel ?4( .*)?|c4)$").matches(StudioLogos.normalize(c.name))) return "/static/logos/channel-4-2022.svg"
         for (c in list) if (Regex("^philo( .*)?$").matches(StudioLogos.normalize(c.name))) return "/static/logos/philo-light.svg"
         for (c in list) if (Regex("^bbc( .*)?$").matches(StudioLogos.normalize(c.name))) return "/static/logos/bbc.svg"
         for (c in list) if (Regex("^(itvx?|itv [1-4x]|itv[1-4]|itv hub|itv studios?)$").matches(StudioLogos.normalize(c.name))) return "/static/logos/itv.svg"
@@ -239,7 +239,7 @@ object BrandLogo {
     }
 
     private fun render(context: Context, logoPath: String): String = try {
-        val file = logoPath.substringAfterLast('/')
+        val file = logoPath.substringAfterLast('/').let { if (it.startsWith("channel-4")) "channel-4-2022.svg" else it } // any Channel 4 entry draws the current mark
         val bundled = logoPath.startsWith("/static/logos/")
         val bmp: Bitmap? = (if (bundled) context.assets.open("native-logos/$file") else java.net.URL("https://image.tmdb.org/t/p/w300" + (if (logoPath.startsWith("/")) logoPath else "/$logoPath")).openStream()).use { s ->
             if (file.endsWith(".svg")) {
