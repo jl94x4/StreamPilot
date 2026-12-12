@@ -15,8 +15,9 @@ object NativeAppearance {
         "blue" to "59 130 246", "teal" to "20 184 166", "green" to "34 197 94", "white" to "245 245 245",
     )
 
-    fun apply(context: Context) {
-        val p = NativeSettings(CapacitorPrefs(context)).player()
+    /** [draft] is an unsaved Settings draft shown live (Discard or leaving Settings applies the saved ones again); the font waits for Save. */
+    fun apply(context: Context, draft: org.json.JSONObject? = null) {
+        val p = draft ?: NativeSettings(CapacitorPrefs(context)).player()
         val accent = p.optString("accentColor", "white").let { if (it in rgb) it else "white" }
         val entry = rgb.getValue(accent)
         val scale = when (p.optString("focusRingWidth", "normal")) { "thin" -> 1.5f; "thick" -> 3.5f; else -> 2f } / 2f
@@ -34,7 +35,7 @@ object NativeAppearance {
         NativeMotion.flatRatings = p.optBoolean("flatRatings", false)
         NativeMotion.reduce = p.optBoolean("reduceMotion", false)
         NativeNavSound.style = p.optString("navigationSound", "off")
-        val fontChanged = NativeFonts.setKey(p.optString("appFont", "default"))
+        val fontChanged = draft == null && NativeFonts.setKey(p.optString("appFont", "default"))
         val plugin = NativeHomePlugin.instance
         plugin?.applyLookNative()
         NativeChrome.refresh()

@@ -71,6 +71,7 @@ object NativeSettingsScreen {
     fun close() {
         if (!open) return
         open = false
+        context?.let { try { NativeAppearance.apply(it) } catch (_: Exception) { } } // unsaved previews are dropped
         NativeHomePlugin.instance?.hideSettingsNative()
     }
 
@@ -209,7 +210,7 @@ object NativeSettingsScreen {
             }.start()
             return
         }
-        if (key == "discard") { d.discard(); status = ""; push(); return }
+        if (key == "discard") { d.discard(); try { NativeAppearance.apply(context!!) } catch (_: Exception) { }; status = ""; push(); return }
         when (rowKind(key)) {
             "input" -> {
                 val a = act ?: return
@@ -252,6 +253,7 @@ object NativeSettingsScreen {
         val d = draft ?: return
         val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return
         d.apply(patch)
+        if (!patch.immediate) try { NativeAppearance.apply(context!!, d.draft) } catch (_: Exception) { } // live preview of the look
         if (key == "navigationSound" && value.isNotEmpty()) NativeNavSound.preview(value)
         if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); changed = true; NativeAppearance.apply(context!!) } catch (_: Exception) { }
         push()
