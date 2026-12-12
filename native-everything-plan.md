@@ -1459,3 +1459,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - 12 Dec: coloured mode: Disney+ draws in its blue, NOW keeps its own gradient untouched; Philo uses its official light SVG.
 - 12 Dec: every Channel 4 entry (Channel 4 Television, C4, the bundled catalogue file) now draws the 2022 "4" mark, so no title falls back to the old wordmark.
 - 12 Dec: native screensaver: the picture source label ("Continue Watching", "Trending" ...) shows above the clock again (honours "Show picture source"); "Did you know?" facts are back (TMDB / Wikipedia through /api/discovery/fact, looked up ahead for the next slide and kept, mixed with Plex's own facts; honours "screensaverShowFacts"); the logo is only as tall as it is, so the clock sits close to it.
+- 12 Dec: native screensaver weather: new on/off setting "Show city name" (screensaverWeatherShowCity, default on) puts the city centred under the temperature for every weather style.

@@ -794,6 +794,8 @@ export const en = {
         screensaverWeatherCity: 'City',
         screensaverWeatherCityHint: 'Type your city (for example Leeds or Austin) if the automatic place is wrong. Leave empty to find it automatically.',
         screensaverWeatherCityPlaceholder: 'Automatic',
+        screensaverWeatherShowCity: 'Show city name',
+        screensaverWeatherShowCityHint: 'Show the city centred under the weather.',
         screensaverWeatherUnit: 'Temperature unit',
         screensaverWeatherUnitHint: 'Auto picks from your region.',
         screensaverWeatherUnit_auto: 'Auto',

@@ -258,6 +258,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             r.input(t("screensaverWeatherCity"), settings.optString("screensaverWeatherCity", ""), t("screensaverWeatherCityPlaceholder"), set("screensaverWeatherCity") { it.take(80) })
             r.note(t("screensaverWeatherCityHint"))
             r.ch("screensaverWeatherPos", str("screensaverWeatherPos", "bottomRight"), options("screensaverWeatherPos", listOf("bottomRight", "bottomLeft")))
+            r.tg("screensaverWeatherShowCity", settings.optBoolean("screensaverWeatherShowCity", true))
             r.ch("screensaverWeatherUnit", str("screensaverWeatherUnit", "auto"), options("screensaverWeatherUnit", listOf("auto", "c", "f")))
         }
         return r.out

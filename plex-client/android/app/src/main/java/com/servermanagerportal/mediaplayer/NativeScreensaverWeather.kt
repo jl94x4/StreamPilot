@@ -123,7 +123,7 @@ object NativeScreensaverWeather {
         val sameCorner = (pos == "bottomRight" && clockPos == "bottomRight") || (pos == "bottomLeft" && clockPos == "bottomLeft" && !isClock)
         return JSONObject().put("pos", pos).put("raised", sameCorner).put("temp", temp(tempC, f))
             .put("text", if (style == "minimal" || style == "badge") "" else w.optString("text"))
-            .put("city", if (style == "glass" || style == "stacked" || style == "forecast") w.optString("city") else "")
+            .put("city", if (s.optBoolean("screensaverWeatherShowCity", true)) w.optString("city") else "")
             .put("days", days)
     }
 }
