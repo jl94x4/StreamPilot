@@ -316,7 +316,6 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.ch("rowMarker", str("rowMarker", "play"), pick("rowMarker", listOf("play", "bar", "dot", "ring", "diamond", "square", "star", "chevron", "bolt", "none")))
         r.ch("viewMoreStyle", str("viewMoreStyle", "backdrop"), pick("viewMoreStyle", listOf("backdrop", "mosaic", "deck", "minimal")))
         r.tg("showServiceBrandLogos")
-        r.tg("serviceLogoPlates")
         r.tg("showNewSeasonBadge")
         r.heading(t("settingsSectionClockDates"))
         val clock = if (!settings.optBoolean("showClock", true)) "off" else if (settings.optBoolean("clockBackground", true)) "on" else "plain"
