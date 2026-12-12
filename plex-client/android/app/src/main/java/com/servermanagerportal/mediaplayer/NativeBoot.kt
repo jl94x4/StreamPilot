@@ -338,7 +338,11 @@ object NativeBoot {
     private fun drawRows(context: Context, json: String, force: Boolean = false) {
         if (force) { moved = false; deferred = false }
         if (json == lastDrawn) return
-        if (!force && moved) { deferred = true; updateCachedRows(context, json); return }
+        if (!force && moved) {
+            // The remote is in use: rows that are new (a second server answering late) are slipped in without touching what is drawn; anything else waits
+            if (NativeHomePlugin.instance?.showRowsInsert(json) == true) { lastDrawn = json; android.util.Log.i("NativeBoot", "late rows slipped in without a redraw") } else deferred = true
+            updateCachedRows(context, json); return
+        }
         lastDrawn = json
         NativeHomePlugin.instance?.showRowsJson(json)
         updateCachedRows(context, json)

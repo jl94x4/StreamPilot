@@ -193,6 +193,28 @@ public class NativeHomePlugin extends Plugin {
 
     /** keep = false: the rows are a library's Recommended page, so Back-to-Home still restores the real Home rows. */
     /** A quiet refresh of the rows on screen: same rows, new posters slide in; nothing resets. */
+    /** Slip in only the rows that are new (see [NativeHomeView.insertRows]); true when that was done. Blocks the caller (a worker thread) briefly. */
+    boolean showRowsInsert(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null || json == null || json.isEmpty()) return false;
+        final boolean[] ok = {false};
+        final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        activity.runOnUiThread(() -> {
+            try {
+                if (view == null || view.getVisibility() != View.VISIBLE || view.isDetailsMode() || view.isBrowseMode()) return;
+                if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
+                ok[0] = view.insertRows(view.parse(json));
+            } catch (Throwable t) {
+                SpLog.swallowed(t);
+            } finally {
+                done.countDown();
+            }
+        });
+        try { done.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+        if (ok[0]) lastRows = json;
+        return ok[0];
+    }
+
     void showRowsLive(final String json) {
         final Activity activity = getActivity();
         if (activity == null || json == null || json.isEmpty()) return;
