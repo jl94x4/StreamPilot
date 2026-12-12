@@ -119,6 +119,7 @@ final class NativePageView extends FrameLayout {
         boolean spoiler; // the picture is shown blurred and dimmed
         boolean homeRadius; // a poster takes the corner radius Settings gives Home's posters
         boolean menuEdge; // Left off this card opens the side menu (first episode, first season tab, a show's seasons)
+        boolean enter; // the episode a first Up / Down into the rail lands on (the first unwatched one)
         boolean notify; // moving focus onto it tells the page (the episode rail spotlights as you move)
         List<Node> kids = new ArrayList<>();
         // layout result (page units, relative to the page origin)
@@ -373,6 +374,7 @@ final class NativePageView extends FrameLayout {
         n.borderColor = color(o.optString("borderColor"), 0);
         n.key = o.optString("key");
         n.notify = o.optBoolean("notify", false);
+        n.enter = o.optBoolean("enter", false);
         n.menuEdge = o.optBoolean("menuEdge", false);
         n.homeRadius = o.optBoolean("homeRadius", false);
         n.spoiler = o.optBoolean("spoiler", false);
@@ -1129,6 +1131,11 @@ final class NativePageView extends FrameLayout {
 
     private String lastEpisodeKey;
 
+    private boolean hasKeyIn(Node owner, String key) {
+        for (Node c : focusables) if (c.owner == owner && key.equals(c.key)) return true;
+        return false;
+    }
+
     private boolean onKey(int code, KeyEvent event) {
         boolean left = code == KeyEvent.KEYCODE_DPAD_LEFT, right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
         boolean up = code == KeyEvent.KEYCODE_DPAD_UP, down = code == KeyEvent.KEYCODE_DPAD_DOWN;
@@ -1158,6 +1165,9 @@ final class NativePageView extends FrameLayout {
             // as the WebView: Up / Down into the episode rail lands on the episode last focused; Down out of it lands on the row's first button
             if (to.owner != null && to.notify && lastEpisodeKey != null && focused.owner != to.owner) {
                 for (Node c : focusables) if (lastEpisodeKey.equals(c.key) && c.owner == to.owner) to = c;
+            }
+            if (to.owner != null && to.notify && focused.owner != to.owner && (lastEpisodeKey == null || !hasKeyIn(to.owner, lastEpisodeKey))) {
+                for (Node c : focusables) if (c.enter && c.owner == to.owner) to = c; // nothing remembered for this rail: the first unwatched episode
             }
             else if (up && to.owner != null && to.owner.clip && focused.owner != to.owner) {
                 for (Node c : focusables) if (c.owner == to.owner && c.key.startsWith("tab~") && Color.alpha(c.fill) > 0) to = c; // the open season's tab
