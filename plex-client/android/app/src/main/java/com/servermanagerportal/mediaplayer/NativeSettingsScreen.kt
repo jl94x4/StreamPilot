@@ -123,7 +123,7 @@ object NativeSettingsScreen {
         val e = SettingsSchema(d.draft, strings!!).accountPress(info, key) ?: return
         val prefs = CapacitorPrefs(c)
         e.autoSignIn?.let { if (it) prefs.put(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN, "1") else prefs.remove(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) }
-        e.serverIds?.let { ids -> com.servermanagerportal.mediaplayer.data.ServerSelection(prefs).save(JSONObject().put("enabledIds", JSONArray(ids))); changed = true }
+        e.serverIds?.let { ids -> com.servermanagerportal.mediaplayer.data.ServerSelection(prefs).save(JSONObject().put("enabledIds", JSONArray(ids))); changed = true; NativeChrome.refresh() }
         if (e.clearPortal) d.portalUrl = ""
         if (e.navigate != null) { close(); NativeWatchTogether.openJoin(c); return }
         push()
@@ -202,7 +202,7 @@ object NativeSettingsScreen {
             Thread {
                 try {
                     val res = SettingsSave(CapacitorPrefs(c), NativeUserData.dataPrefix()).save(d)
-                    if (res.ok) { changed = true; NativeAppearance.apply(c) }
+                    if (res.ok) { changed = true; NativeAppearance.apply(c); NativeChrome.refresh() }
                     status = if (res.ok) t("settingsSaved") else res.error.ifEmpty { t("settingsSaveError") }
                     statusErr = !res.ok
                 } catch (e: Exception) { status = t("settingsSaveError"); statusErr = true }
@@ -260,7 +260,7 @@ object NativeSettingsScreen {
             for (ms in longArrayOf(120, 400)) h.postDelayed({ if (open) NativeHomePlugin.instance?.refocusSettingsIfLost() }, ms)
         }
         if (key == "navigationSound" && value.isNotEmpty()) NativeNavSound.preview(value)
-        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); changed = true; NativeAppearance.apply(context!!) } catch (_: Exception) { }
+        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); changed = true; NativeAppearance.apply(context!!); NativeChrome.refresh() } catch (_: Exception) { }
         push()
     }
 

@@ -400,7 +400,7 @@ object NativeBoot {
         val nav = player.optJSONArray("libraryNavOrder")
         val settings = com.servermanagerportal.mediaplayer.data.HomeSettings(
             continueWatchingSort = player.optString("continueWatchingSort", "plex"),
-            homeLibraryPicks = com.servermanagerportal.mediaplayer.data.HomeLibraries.normalizePicks(player.optJSONObject("homeLibraryPicks")),
+            homeLibraryPicks = com.servermanagerportal.mediaplayer.data.HomeLibraries.normalizePicks(player.optJSONObject("homeLibraries")),
             continueWatchingSeasonPoster = seasonPoster,
             phone = !isTv(context),
             libraryNavOrder = (0 until (nav?.length() ?: 0)).map { nav!!.optString(it) },

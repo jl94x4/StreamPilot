@@ -107,6 +107,13 @@ object NativeChrome {
 
     /** The libraries in the saved sidebar order (Settings > Menu & libraries > Library order); the ones it leaves out follow. */
     private fun orderedLibs(): List<Lib> {
+        // Settings > Menu & libraries hearts: an un-hearted library is left out of the menu (the settings list itself still has it)
+        val picks = com.servermanagerportal.mediaplayer.data.HomeLibraries.normalizePicks(playerSettings().optJSONObject("homeLibraries"))
+        val on = try { appContext?.let { com.servermanagerportal.mediaplayer.data.MirroredPlexState(CapacitorPrefs(it)).enabledIds().toSet() } ?: emptySet() } catch (_: Exception) { emptySet<String>() }
+        return inSavedOrder().filter { (on.isEmpty() || it.serverId.isEmpty() || it.serverId in on) && com.servermanagerportal.mediaplayer.data.HomeLibraries.shown(picks, it.serverId, it.key) }
+    }
+
+    private fun inSavedOrder(): List<Lib> {
         val order = playerSettings().optJSONArray("libraryNavOrder") ?: return libs
         fun bare(k: String) = k.substringAfterLast("::").filter { it.isDigit() }
         val left = libs.toMutableList(); val out = ArrayList<Lib>()
@@ -305,7 +312,7 @@ object NativeChrome {
             "railFocus" -> {
                 if (!key.startsWith("nav~")) return false
                 val idx = key.removePrefix("nav~").substringBefore('|').toIntOrNull() ?: return true
-                val first = topTitles().size; val last = first + libs.size + (if (playlistsOn()) 1 else 0) // libraries, More, Playlists
+                val first = topTitles().size; val last = first + orderedLibs().size + (if (playlistsOn()) 1 else 0) // libraries, More, Playlists
                 val hOff = (first - 5) * 27.5
                 if (expanded && idx in first..last) {
                     val base = 184.0 + hOff + (idx - first) * 27.5
