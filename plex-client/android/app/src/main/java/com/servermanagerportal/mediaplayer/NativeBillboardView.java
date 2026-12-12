@@ -372,8 +372,15 @@ final class NativeBillboardView extends FrameLayout {
 
     private void bindPills(JSONArray pills) {
         pillsRow.removeAllViews();
-        if (pills == null || pills.length() == 0 || squeeze >= 4) {
+        if (squeeze >= 4) {
             pillsRow.setVisibility(GONE);
+            return;
+        }
+        // The ratings arrive a moment after the title: keep their line's height so nothing below jumps, then fade them in.
+        pillsRow.setMinimumHeight(dp(28));
+        if (pills == null || pills.length() == 0) {
+            pillsRow.setAlpha(0f);
+            pillsRow.setVisibility(INVISIBLE);
             return;
         }
         Context context = getContext();
@@ -403,7 +410,8 @@ final class NativeBillboardView extends FrameLayout {
             pillsRow.addView(pill, plp);
             shown++;
         }
-        pillsRow.setVisibility(shown > 0 ? VISIBLE : GONE);
+        pillsRow.setVisibility(shown > 0 ? VISIBLE : INVISIBLE);
+        if (shown > 0 && pillsRow.getAlpha() < 1f) pillsRow.animate().alpha(1f).setDuration(220).start();
     }
 
     /** Same marks as the title page: tomato / popcorn, and the IMDb / TMDB / TVDB badges (no shadow on those). */

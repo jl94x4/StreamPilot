@@ -116,6 +116,6 @@ object NativeHero {
         return JSONObject().put("key", str(item.opt("ratingKey"))).put("dir", "").put("logo", ItemImages.logo(str(item.opt("logo"))) ?: "").put("title", title)
             .put("tagline", if (epCode.isEmpty() && epTitle.isEmpty()) str(item.opt("tagline")).trim() else "").put("watched", item.optBoolean("watched"))
             .put("meta", parts).put("csm", item.optJSONObject("commonSenseMedia")?.optString("ageLabel").orEmpty().let { if (it == "null") "" else it }).put("pills", try { ItemChips.ratingPills(item.optJSONObject("ratings"), sources) } catch (_: Exception) { JSONArray() }).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
-            .put("svc", "").put("svcData", "").put("svcColor", "")
+            .put("svc", "").put("svcData", try { appContext?.let { BrandLogo.data(it, item) }.orEmpty() } catch (_: Throwable) { "" }).put("svcColor", false)
     }
 }
