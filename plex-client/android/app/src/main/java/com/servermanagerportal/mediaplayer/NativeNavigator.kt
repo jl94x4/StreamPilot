@@ -117,6 +117,25 @@ object NativeNavigator {
                 return@Interceptor true
             }
         }
+        // Press and hold on a Home / grid card: its title page opens and the context menu (the page's ⋯ button) comes up over it
+        if ((event == "longPress" || event == "browseLongPress") && !active && key.isNotEmpty() && key.all { it.isDigit() }) {
+            fromBrowse = event == "browseLongPress"; fromCardKey = ""
+            val server = NativeHero.item(key)?.optString("serverId")?.ifEmpty { null }
+            Thread {
+                try {
+                    if (openProgressive(context, key, server)) {
+                        val until = System.currentTimeMillis() + 8000
+                        while (System.currentTimeMillis() < until) {
+                            val top = synchronized(stack) { stack.lastOrNull() }
+                            if (top != null && top.key == key && top.extras != null && top.actions != null) break
+                            Thread.sleep(150)
+                        }
+                        menu(context)
+                    }
+                } catch (e: Exception) { android.util.Log.w("NativeNav", "hold menu $key failed: ${SpLog.msg(e)}") }
+            }.start()
+            return@Interceptor true
+        }
         // Settings > Home > On Now: a press on an airing opens Live TV (an airing is not a library title)
         if (event == "open" && rowId.endsWith("home.onnow")) { NativeHomePlugin.instance?.activity?.let { NativeLiveTv.open(it) }; return@Interceptor true }
         // A person in the search results: the person page, back to the results

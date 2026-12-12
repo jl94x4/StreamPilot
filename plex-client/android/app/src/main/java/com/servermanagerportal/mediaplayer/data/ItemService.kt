@@ -20,6 +20,8 @@ class ItemService(
     /** The signed-in account token (falls back to the server's own) for remote extras. */
     private val accountToken: (PlexServer) -> String = { it.accessToken ?: "" },
     private val providerTimeoutMs: Int = 4000,
+    /** The person's own TMDB key (Settings); empty when none. */
+    private val tmdbKey: () -> String = { "" },
 ) {
     companion object {
         /** `itemOwners`: which server a title was last seen on, so later calls without `server` find it. */
@@ -225,6 +227,24 @@ class ItemService(
         return local
     }
 
+    private val tmdbScores = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+    private val tmdbNone = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+    /** {value, percent} from TMDB's vote average (needs a few votes); null when there is no key or no score. Kept for the session. */
+    private fun tmdbScore(kind: String, id: String): JSONObject? {
+        val k = "$kind/$id"
+        tmdbScores[k]?.let { return it }
+        if (k in tmdbNone) return null
+        val key = tmdbKey().trim()
+        if (key.isEmpty()) return null
+        val found = try {
+            transport.get("https://api.themoviedb.org/3/$k?api_key=${java.net.URLEncoder.encode(key, "UTF-8")}", emptyMap(), 3000)?.let { JSONObject(it) }
+        } catch (_: Exception) { return null }
+        val v = found?.optDouble("vote_average", 0.0) ?: 0.0
+        if (found == null || v <= 0.0 || found.optInt("vote_count", 0) < 5) { tmdbNone.add(k); return null }
+        return JSONObject().put("value", Math.round(v * 10) / 10.0).put("percent", Math.round(v * 10).toInt()).also { tmdbScores[k] = it }
+    }
+
     private fun <T> later(block: () -> T): java.util.concurrent.Future<T> = pool.submit(Callable { block() })
 
     private fun nonEmpty(v: Any?) = v is JSONArray && v.length() > 0
@@ -293,6 +313,15 @@ class ItemService(
             } else if (!Js.truthy(ie?.opt("imdb")) && !Js.truthy(ie?.opt("tmdb")) && !Js.truthy(ie?.opt("tvdb"))) {
                 item.put("externalIds", nul(showItem.opt("externalIds")))
                 item.put("tmdbId", nul(showItem.opt("tmdbId")))
+            }
+        }
+        // Plex gave no TMDB score (a show or episode it has no rating tags for): TMDB's own vote average, of the show for an episode / season
+        if (type == "movie" || type == "show" || type == "season" || type == "episode") {
+            val have = item.optJSONObject("ratings")?.opt("tmdb")
+            val tid = Js.str(item.opt("tmdbId"))
+            if (!Js.truthy(have) && tid.isNotEmpty() && tid.all { it.isDigit() }) tmdbScore(if (type == "movie") "movie" else "tv", tid)?.let { score ->
+                val r = item.optJSONObject("ratings") ?: JSONObject().also { item.put("ratings", it) }
+                r.put("tmdb", score)
             }
         }
         if (type == "movie" || type == "show" || type == "season" || type == "episode") {

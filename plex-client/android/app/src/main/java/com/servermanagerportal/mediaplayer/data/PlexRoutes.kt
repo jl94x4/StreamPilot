@@ -30,7 +30,7 @@ class PlexRoutes(
 
     private val items by lazy {
         ItemService(client, state, transport, { server -> listOf(tokens.owner(), tokens.session(), server.accessToken).filter { it.isNotEmpty() } },
-            accountToken = { server -> tokens.session().ifEmpty { server.accessToken } })
+            accountToken = { server -> tokens.session().ifEmpty { server.accessToken } }, tmdbKey = { nativeSettings?.tmdbApiKey().orEmpty() })
     }
     private val sub by lazy { ItemSubRoutes(client, state, items, transport = transport, sender = sender) }
     private val activity by lazy { ActivityPages(client, state, transport, accountToken = tokens.session) }
