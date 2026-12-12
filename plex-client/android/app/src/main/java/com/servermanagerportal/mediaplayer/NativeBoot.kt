@@ -189,7 +189,8 @@ object NativeBoot {
                 NativeAppearance.apply(context)
                 // The last Home this profile saw goes up at once while the fresh one loads (the rows are replaced when it lands).
                 if (isTv(context) && !homeReady) paintCachedHome(activity, context)
-                var home = loadHome(context)
+                // The first Home of a run has no pinned rows remembered yet, so a quick pass would draw only Recently Added and the rest would follow seconds later: ask for everything at once.
+                var home = loadHome(context, !homeReady)
                 // The pinned rows come from a slower server answer than Recently Added: when it timed out the first pass has none of them.
                 // Ask again, patiently, rather than draw (or keep) a Home that is only Recently Added.
                 if (!hasPinnedRows(home)) {
