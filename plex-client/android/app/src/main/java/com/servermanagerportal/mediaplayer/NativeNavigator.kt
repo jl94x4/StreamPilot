@@ -1327,6 +1327,8 @@ object NativeNavigator {
 
     private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
         if (!active) return false
+        if (homeMenuOpen && (event == "menuBack" || event == "back")) { homeMenuClose(refocus = false); return true }
+        if (homeMenuOpen && event == "menuPick") { homeMenuPick(context, rowId.toIntOrNull() ?: -1, key); return true }
         // The side menu stays on a title page: Left off the first card opens it, and while it is open it takes the keys
         if (event == "activity" && NativeChrome.menuOpen) NativeChrome.closeMenu() // the page got a key, so it has the remote: the menu goes (Right onto an episode closes it)
         if (event == "edgeLeft") { NativeChrome.openMenu(); return true }
@@ -1344,7 +1346,9 @@ object NativeNavigator {
             "dialogPick" -> { pickerPick(context, key); return true }
             "back" -> if (seasonArmed) seasonKey(context, "close") else if (deleteArmed) deleteKey(context, "close") else if (failRetry != null) failKey("close") else if (manageOpen) manage?.onKey("close") else if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
             "railOpen" -> {
-                val k = key.removePrefix("page~"); if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:"), ask = true); return true }
+                val k = key.removePrefix("page~")
+                if (k.startsWith("hold~")) { val rk = k.substringAfter("~", "").substringAfter("~"); if (rk.isNotEmpty() && rk.all { it.isDigit() }) homeMenu(context, rk, false); return true }
+                if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:"), ask = true); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }
                 if (k.startsWith("cast~")) { castOpen(context, k.removePrefix("cast~")); return true }
                 if (k.startsWith("rail~") && stack.lastOrNull()?.person == true) { openTitle(context, k.removePrefix("rail~")); return true }
