@@ -623,7 +623,12 @@ final class NativeScreensaverView extends FrameLayout {
         String line = w.optString("text", "");
         if (!line.isEmpty()) box.addView(text(line, 15, Color.argb(200, 255, 255, 255), false), lp(-2, -2, 4));
         String city = w.optString("city", "");
-        if (!city.isEmpty()) box.addView(text(city, 13, Color.argb(150, 255, 255, 255), false), lp(-2, -2, 2));
+        if (!city.isEmpty()) {
+            TextView ct = text(city.toUpperCase(), 16, Color.argb(160, 255, 255, 255), true);
+            ct.setLetterSpacing(0.14f);
+            ct.setGravity(Gravity.CENTER);
+            box.addView(ct, lp(-2, -2, 4));
+        }
         JSONArray days = w.optJSONArray("days");
         if (days != null && days.length() > 0) {
             LinearLayout row = new LinearLayout(getContext());
