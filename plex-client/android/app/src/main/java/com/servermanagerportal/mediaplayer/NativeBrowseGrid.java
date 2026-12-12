@@ -1760,10 +1760,10 @@ final class NativeBrowseGrid extends FrameLayout {
                 // Grow the ring inward once it would reach the neighbouring poster or title: the gap
                 // between cards (less what the focus zoom already takes) is all the room outside.
                 // The ring sits just inside the poster edge so it never meets the next poster's picture.
-                float inset = -stroke / 2f;
-                if (circle) canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), frame.getWidth()) / 2f + inset, ring);
-                else canvas.drawRoundRect(-inset, -inset, getWidth() + inset, getHeight() + inset,
-                    radius + inset, radius + inset, ring);
+                // the ring runs just OUTSIDE the poster edge (its inner edge on the picture's edge), as in the web version
+                float out = stroke / 2f;
+                if (circle) canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), frame.getWidth()) / 2f + out, ring);
+                else canvas.drawRoundRect(-out, -out, getWidth() + out, getHeight() + out, radius + out, radius + out, ring);
             }
         }
     }

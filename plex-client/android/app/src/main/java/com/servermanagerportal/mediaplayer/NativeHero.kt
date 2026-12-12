@@ -65,24 +65,24 @@ object NativeHero {
         try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${SpLog.msg(e)}") }
         if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 || !item.has("studioLabels")) && !fetched.contains(key)) {
             ui.removeCallbacksAndMessages("hero")
-            ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 700)
+            ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 250)
         }
     }
 
     /** After Home is drawn: the marks of the first titles are looked up and drawn one by one in the background, so they are there when the remote lands on a card. */
     fun warmBrands() {
         val c = appContext ?: return
-        val list = snapshot(40)
+        val list = snapshot(80)
         Thread {
             for (i in 0 until list.length()) {
                 try {
                     val item = list.getJSONObject(i)
-                    if (!item.has("studioLabels")) {
+                    if (!item.has("studioLabels") || !item.has("ratings")) {
                         val key = str(item.opt("ratingKey"))
                         val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
-                        val full = NativeItemExtras.routes(c).handle("/api/media-player/item/$key", "GET", q, JSONObject(), setOf("all"))?.optJSONObject("item")
-                        if (full != null) { for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
-                        Thread.sleep(250)
+                        val full = NativeItemExtras.fetchItem(c, key, item.optString("serverId").ifEmpty { null }, false)?.optJSONObject("item") // also held for the title page, so opening it finds the item ready
+                        if (full != null) { full.optJSONObject("ratings")?.let { item.put("ratings", it) }; if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia")); for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
+                        Thread.sleep(300)
                     }
                     BrandLogo.data(c, item)
                 } catch (ex: Throwable) { SpLog.swallowed(ex) }
