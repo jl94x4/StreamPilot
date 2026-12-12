@@ -118,6 +118,22 @@ object NativeBoot {
 
     @Volatile private var partialRetries = 0
     @Volatile private var bestHubs = 0
+    /** The card at the end of a Recently Added row ("more~<library>") to the library it opens: library key, title, type. */
+    /** A random-order row's order once it has been shown: kept until the next Home load, so a refresh, retry or late row never reshuffles the row you are on. */
+    private val frozenOrder = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    private fun frozen(id: String, list: List<JSONObject>): List<JSONObject> {
+        val keys = list.map { Js.str(it.opt("ratingKey")) }
+        val saved = frozenOrder[id]
+        if (saved == null) { frozenOrder[id] = keys; return list }
+        val at = HashMap<String, Int>(); saved.forEachIndexed { i, k -> at.putIfAbsent(k, i) }
+        // titles already shown keep their place; any new ones go on the end
+        val out = list.sortedBy { at[Js.str(it.opt("ratingKey"))] ?: Int.MAX_VALUE }
+        frozenOrder[id] = out.map { Js.str(it.opt("ratingKey")) }
+        return out
+    }
+
+    internal val moreTargets = java.util.concurrent.ConcurrentHashMap<String, Array<String>>()
     /** ratingKey -> the 16:9 cover a hero row card got, kept so a later Home load (before its own covers come back) does not draw the plain backdrop over it. */
     private val heroArtMemo = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
@@ -236,7 +252,7 @@ object NativeBoot {
     /** A press in the side menu. Home puts the rows back; a library opens Browse; the rest are not native yet. */
     private fun menuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "menu $title")
-        if (title == "Home") { NativeHomePlugin.instance?.restoreHome(); showHome(activity); return } // each Home press refreshes once
+        if (title == "Home") { frozenOrder.clear(); NativeHomePlugin.instance?.restoreHome(); showHome(activity); return } // each Home press refreshes once
         if (title != "Home") NativeHomePlugin.instance?.clearBillboardNative()
         if (title == "Search") { NativeSearch.open(activity); return }
         if (title == "Insights") { NativeInsights.open(activity); return }
@@ -585,11 +601,13 @@ object NativeBoot {
             if (!showBecause && kind == "becauseYouWatched") continue
             if (!showPlaylists && kind == "playlist") continue
             var list = items(hub.optJSONArray("items"))
+            if (Js.truthy(hub.opt("randomOrder")) && list.size > 1) list = frozen(hub.optString("identifier").ifEmpty { "hub:" + hub.optString("title") }, list)
             if (hideWatched && Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(hub.optString("identifier") + " " + hub.optString("title"))) list = list.filter { !it.optBoolean("watched") }
             // Settings > Home > Recently Added poster: an episode shows its season's poster instead of the series poster
             if (seasonRecent && Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(hub.optString("identifier") + " " + hub.optString("title"))) list = list.map { seasonPosterOf(it) }
             val hero = Js.truthy(hub.opt("heroRow"))
-            row(hub.optString("identifier").ifEmpty { "hub:" + hub.optString("title") }, hub.optString("title"), list, hero)?.let { rows.put(it) }
+            val built = row(hub.optString("identifier").ifEmpty { "hub:" + hub.optString("title") }, hub.optString("title"), list, hero)
+            if (built != null) { addViewMore(context, hub, home.optJSONArray("libraries"), built); rows.put(built) }
         }
         val orderedRows = if (library) rows else orderedHomeRows(player.optJSONArray("homeRowOrder"), rows, cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" })
         // the hero text starts on the first poster actually shown (not the first one ever loaded: Continue Watching may be off or moved)
@@ -604,6 +622,29 @@ object NativeBoot {
         }
         return JSONObject().put("fresh", false).put("surface", "7 8 12").put("accent", "247 198 0")
             .put("tint", player.optBoolean("detailsArtworkTint", true)).put("rows", orderedRows).toString()
+    }
+
+    /**
+     * A single library's Recently Added row ends in a "View More" card that opens that library newest-added first, as far back as
+     * the library goes (the web version's tile). Rows that mix libraries (Mix libraries on) have no one library to open, so no card.
+     */
+    private fun addViewMore(context: Context, hub: JSONObject, libraries: JSONArray?, row: JSONObject) {
+        val blob = hub.optString("identifier") + " " + hub.optString("hubKey") + " " + hub.optString("title")
+        if (!Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(blob) || Regex("continue|ondeck|on[.\\s_-]?deck|playlist", RegexOption.IGNORE_CASE).containsMatchIn(blob)) return
+        val id = Regex("/library/sections/(\\d+)/recentlyAdded").find(hub.optString("hubKey"))?.groupValues?.get(1)
+            ?: Regex("recentlyAdded\\.(\\d+)").find(hub.optString("identifier"))?.groupValues?.get(1) ?: return
+        val serverId = hub.optString("serverId")
+        var lib: JSONObject? = null
+        for (i in 0 until (libraries?.length() ?: 0)) {
+            val l = libraries!!.optJSONObject(i) ?: continue
+            if (l.optString("key").substringAfterLast("::") == id && (serverId.isEmpty() || l.optString("serverId").let { it.isEmpty() || it == serverId })) { lib = l; break }
+        }
+        val library = lib ?: return
+        val items = row.optJSONArray("items") ?: return
+        val key = "more~" + library.optString("key")
+        moreTargets[key] = arrayOf(library.optString("key"), library.optString("title"), library.optString("type"))
+        val label = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en").t("common.viewMore")
+        items.put(JSONObject().put("key", key).put("img", "").put("backdrop", JSONObject.NULL).put("viewMore", true).put("label", label.takeIf { !it.startsWith("common.") } ?: "View More"))
     }
 
     /** The episode with its poster swapped from the series' to its season's (the image address names the metadata key). */

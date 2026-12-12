@@ -104,6 +104,12 @@ object NativeNavigator {
         val personCard = if (event == "railOpen") (Regex("""page~(?:rail|credit)~(\d+)""").matchEntire(key)?.groupValues?.get(1) ?: rowCard?.groupValues?.get(2)) else null
         val rowServer = rowCard?.groupValues?.get(1)?.takeIf { it.isNotEmpty() }
         val browse = event == "browseOpen" || personCard != null
+        // The "View More" card at the end of a Recently Added row: that library, newest added first
+        if (event == "open" && key.startsWith("more~")) {
+            val t = NativeBoot.moreTargets[key]
+            val a = NativeHomePlugin.instance?.activity
+            if (t != null && a != null) { NativeBrowse.openRecent(a, t[0], t[1], t[2]); return@Interceptor true }
+        }
         // Settings > Home > On Now: a press on an airing opens Live TV (an airing is not a library title)
         if (event == "open" && rowId.endsWith("home.onnow")) { NativeHomePlugin.instance?.activity?.let { NativeLiveTv.open(it) }; return@Interceptor true }
         // A person in the search results: the person page, back to the results

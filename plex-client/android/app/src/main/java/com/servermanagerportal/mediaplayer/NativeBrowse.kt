@@ -108,6 +108,25 @@ object NativeBrowse {
         return false
     }
 
+    private var recentLib = ""
+    private var recentPrev: JSONObject? = null
+
+    /** A library newest-added first (a show library by its latest episode), the grid behind a Recently Added row's View More card. The library's own remembered sort comes back when the grid closes. */
+    fun openRecent(activity: Activity, key: String, title: String, type: String) {
+        restoreRecent()
+        NativeHomePlugin.instance?.clearBillboardNative()
+        recentLib = key; recentPrev = LibraryStates.get(key)
+        LibraryStates.put(key, JSONObject().put("sort", if (type == "show") "episode.addedAt:desc" else "addedAt:desc").put("media", JSONObject()))
+        open(activity, key, title, type, false)
+    }
+
+    private fun restoreRecent() {
+        if (recentLib.isEmpty()) return
+        val prev = recentPrev
+        if (prev != null) LibraryStates.put(recentLib, prev) else LibraryStates.remove(recentLib)
+        recentLib = ""; recentPrev = null
+    }
+
     fun open(activity: Activity, key: String, title: String, type: String, startTab: Boolean = true) {
         host = activity; curKey = key; curTitle = title; curType = type; tabMode = "browse"; subName = ""; listKind = ""
         Thread {
@@ -393,6 +412,7 @@ object NativeBrowse {
     fun close() {
         if (!open) return
         open = false
+        restoreRecent()
         NativeChrome.refresh()
         NativeHomePlugin.instance?.showLibHeaderJson(JSONObject().put("vw", 960).put("hidden", true).toString())
     }

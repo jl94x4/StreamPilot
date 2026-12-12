@@ -25,5 +25,7 @@ object LibraryStates {
         return next
     }
 
+    fun remove(libraryKey: String) { states.remove(libraryKey) }
+
     fun clear() = states.clear()
 }
