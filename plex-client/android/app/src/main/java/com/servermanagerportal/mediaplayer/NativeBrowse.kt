@@ -499,7 +499,7 @@ object NativeBrowse {
             JSONObject().put("k", k).put("t", t).put("a", false).put("x", x).put("y", 57.5).put("w", w).put("h", 27.5).put("c", -1).put("bg", 268435455)
                 .put("s", 10).put("wt", 700).put("lx", lx).put("lw", lw).put("bc", 704643071).put("bw", 0.5)
                 .put("sh", JSONArray().put(JSONObject().put("d", JSONArray(paths)).put("x", ix).put("y", iy).put("w", iw).put("h", iw).put("c", -1).put("sw", sw).put("vb", 24)))
-        val dx = (sort.length - 5).coerceAtLeast(0) * 5.2
+        val dx = (sort.length - 5).coerceAtLeast(0) * 6.6
         if (active == "browse") tabs.put(button("library-sort", sort, 65.5, 57.77 + dx, 92.0, 20.27 + dx, 76.5, 66.0, 10.5, 2.5, listOf("m5 12 7-7 7 7", "M12 19V5")))
         if (active == "browse") tabs.put(button("library-filters", "Filters", 126.77 + dx, 66.37, 153.77 + dx, 28.37, 137.77 + dx, 65.75, 11.0, 2.25,
             listOf("M10 5H3", "M12 19H3", "M14 3v4", "M16 17v4", "M21 12h-9", "M21 19h-5", "M21 5h-7", "M8 10v4", "M8 12H3")))
