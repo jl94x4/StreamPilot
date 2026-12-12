@@ -203,7 +203,7 @@ object NativeBoot {
                 NativeAppLog.add("home", "Home loaded: " + JSONObject(json).optJSONArray("rows")?.length() + " rows")
                 if (isTv(context)) {
                     saveHomeCache(context, home, json)
-                    drawRows(context, json)
+                    drawRows(context, json, !wasRetry)
                     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 700)
                     val libs = (0 until (home.optJSONArray("libraries")?.length() ?: 0)).mapNotNull { home.optJSONArray("libraries")?.optJSONObject(it) }
                         .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
@@ -238,7 +238,7 @@ object NativeBoot {
     /** A press in the side menu. Home puts the rows back; a library opens Browse; the rest are not native yet. */
     private fun menuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "menu $title")
-        if (title == "Home") { NativeHomePlugin.instance?.restoreHome(); return }
+        if (title == "Home") { NativeHomePlugin.instance?.restoreHome(); showHome(activity); return } // each Home press refreshes once
         if (title != "Home") NativeHomePlugin.instance?.clearBillboardNative()
         if (title == "Search") { NativeSearch.open(activity); return }
         if (title == "Insights") { NativeInsights.open(activity); return }
@@ -277,8 +277,15 @@ object NativeBoot {
     @Volatile private var lastDrawn = ""
 
     /** Redraw Home's rows only when they differ from what is on screen: a redraw that changes nothing used to rebind everything mid-scroll. */
-    private fun drawRows(context: Context, json: String) {
+    /** Home is frozen once the user has moved on it: late answers (retries, covers, Watchlist, trailers) wait for the next Home press or launch. */
+    @Volatile private var moved = false
+    @Volatile private var deferred = false
+    fun userMoved() { moved = true }
+
+    private fun drawRows(context: Context, json: String, force: Boolean = false) {
+        if (force) { moved = false; deferred = false }
         if (json == lastDrawn) return
+        if (!force && moved) { deferred = true; updateCachedRows(context, json); return }
         lastDrawn = json
         NativeHomePlugin.instance?.showRowsJson(json)
         updateCachedRows(context, json)
@@ -442,7 +449,7 @@ object NativeBoot {
         if (on) { watchlistRow(context, home); return }
         val cur = watchlistItems ?: return
         watchlistItems = cur.filter { Js.str(it.opt("ratingKey")) != key }
-        try { drawRows(context, homeRows(context, home)) } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist redraw failed: ${e.message}") }
+        try { drawRows(context, homeRows(context, home), true) } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist redraw failed: ${e.message}") }
     }
     @Volatile private var trailerItems: List<JSONObject>? = null
 
