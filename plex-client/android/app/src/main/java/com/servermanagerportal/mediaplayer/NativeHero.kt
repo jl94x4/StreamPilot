@@ -77,7 +77,7 @@ object NativeHero {
             for (i in 0 until list.length()) {
                 try {
                     val item = list.getJSONObject(i)
-                    if (!item.has("studioLabels") || !item.has("ratings")) {
+                    if (!item.has("studioLabels") || ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0) {
                         val key = str(item.opt("ratingKey"))
                         val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
                         val full = NativeItemExtras.fetchItem(c, key, item.optString("serverId").ifEmpty { null }, false)?.optJSONObject("item") // also held for the title page, so opening it finds the item ready
