@@ -398,7 +398,7 @@ final class NativeSettingsView extends FrameLayout {
             y += r.h;
             prev = r;
         }
-        contentH = y + (side ? 90 : 120) * u;
+        contentH = y + (side ? (FLOATING_SAVE ? 80 : 90) : 120) * u;
         laidOutW = rectW;
         clampScroll();
     }
@@ -622,8 +622,11 @@ final class NativeSettingsView extends FrameLayout {
 
     // ----- scrolling ------------------------------------------------------------------
 
+    /** Trial: Save / Discard pinned at the bottom of the settings panel instead of at the end of the list. */
+    static final boolean FLOATING_SAVE = true;
+
     private float maxScroll() {
-        return Math.max(0f, contentH - (getHeight() - viewTop));
+        return Math.max(0f, contentH - (getHeight() - viewTop) + (FLOATING_SAVE && tabsIdx >= 0 ? 60 * u : 0));
     }
 
     private void clampScroll() {
@@ -634,7 +637,10 @@ final class NativeSettingsView extends FrameLayout {
         if (focusRow < 0 || focusRow >= rows.size() || getHeight() <= 0) return;
         if (tabsIdx >= 0 && focusRow == tabsIdx) return;
         Row r = rows.get(focusRow);
+        if (FLOATING_SAVE && r.k.equals("save") && tabsIdx >= 0) return;
         float margin = 110 * u;
+        // the pinned Save bar (and its fade) covers the bottom of the panel: keep the focused row clear of it
+        float bottomMargin = FLOATING_SAVE && tabsIdx >= 0 ? 190 * u : margin;
         float top = r.y;
         float bottom = r.y + r.h;
         float viewH = getHeight() - viewTop;
@@ -642,7 +648,7 @@ final class NativeSettingsView extends FrameLayout {
         int firstContent = nextRow(Math.max(tabsIdx, -1), 1);
         if (focusRow == firstContent || (tabsIdx < 0 && focusRow == firstFocusable())) target = 0;
         else if (top - margin < scrollY) target = top - margin;
-        else if (bottom + margin > scrollY + viewH) target = bottom + margin - viewH;
+        else if (bottom + bottomMargin > scrollY + viewH) target = bottom + bottomMargin - viewH;
         target = Math.max(0f, Math.min(target, maxScroll()));
         if (Math.abs(target - scrollY) < 1f) return;
         if (scrollAnim != null) scrollAnim.cancel();
@@ -810,10 +816,12 @@ final class NativeSettingsView extends FrameLayout {
                 float bot = scrollY + getHeight() - viewTop;
                 for (int i = tabsIdx + 1; i < rows.size(); i++) {
                     Row r = rows.get(i);
+                    if (FLOATING_SAVE && r.k.equals("save")) continue;
                     if (r.y + r.h < top - 20 || r.y > bot + 20) continue;
                     drawRow(c, i, panelW, held);
                 }
                 c.restore();
+                if (FLOATING_SAVE) drawFloatingSave(c, held);
                 return;
             }
             float top = scrollY;
@@ -826,6 +834,28 @@ final class NativeSettingsView extends FrameLayout {
                 drawRow(c, i, getWidth(), held);
             }
             c.restore();
+        }
+
+        private void drawFloatingSave(Canvas c, boolean held) {
+            for (int i = tabsIdx + 1; i < rows.size(); i++) {
+                Row r = rows.get(i);
+                if (!r.k.equals("save")) continue;
+                float barH = r.h + 44 * u;
+                // a soft scrim so the rows slide under the bar
+                android.graphics.LinearGradient g = new android.graphics.LinearGradient(0, getHeight() - barH - 40 * u, 0, getHeight() - barH + 10 * u,
+                        Color.argb(0, 30, 31, 36), Color.argb(255, 30, 31, 36), android.graphics.Shader.TileMode.CLAMP);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setShader(g);
+                c.drawRect(panelX - 8 * u, getHeight() - barH - 40 * u, getWidth(), getHeight() - barH + 10 * u, paint);
+                paint.setShader(null);
+                paint.setColor(Color.argb(255, 30, 31, 36));
+                c.drawRect(panelX - 8 * u, getHeight() - barH + 10 * u, getWidth(), getHeight(), paint);
+                c.save();
+                c.translate(panelX, getHeight() - 22 * u - r.h - r.y);
+                drawRow(c, i, panelW, held);
+                c.restore();
+                return;
+            }
         }
 
         private void drawRow(Canvas c, int i, float W, boolean held) {
