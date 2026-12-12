@@ -192,6 +192,22 @@ public class NativeHomePlugin extends Plugin {
     void showRowsJson(final String json) { showRowsJson(json, true); }
 
     /** keep = false: the rows are a library's Recommended page, so Back-to-Home still restores the real Home rows. */
+    /** A quiet refresh of the rows on screen: same rows, new posters slide in; nothing resets. */
+    void showRowsLive(final String json) {
+        final Activity activity = getActivity();
+        if (activity == null || json == null || json.isEmpty()) return;
+        lastRows = json;
+        activity.runOnUiThread(() -> {
+            try {
+                if (view == null || view.getVisibility() != View.VISIBLE || view.isDetailsMode() || view.isBrowseMode()) return;
+                if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
+                view.liveBind(view.parse(json));
+            } catch (Throwable t) {
+                android.util.Log.w("SPSwallowed", "NativeHomePlugin:showRowsLive " + t.getClass().getSimpleName());
+            }
+        });
+    }
+
     void showRowsJson(final String json, final boolean keep) {
         final Activity activity = getActivity();
         if (activity == null || json == null || json.isEmpty()) return;

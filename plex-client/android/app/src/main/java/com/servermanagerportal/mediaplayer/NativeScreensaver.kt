@@ -19,6 +19,7 @@ object NativeScreensaver {
     private val ui = Handler(Looper.getMainLooper())
     @Volatile private var pools: Map<String, List<JSONObject>> = emptyMap()
     @Volatile private var showing = false
+    val isShowing: Boolean get() = showing
     @Volatile private var swallowUp = 0
     private var deck: List<JSONObject> = emptyList()
     private var index = 0

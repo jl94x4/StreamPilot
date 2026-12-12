@@ -222,6 +222,7 @@ object NativeBoot {
                 dismissSplash(activity)
                 NativeNavigator.hideFailPanel()
                 homeReady = true
+                if (isTv(context)) startLive(activity)
                 if (isTv(context)) { ServerCopies.warmAvatars(context); NativeHero.warmBrands() }
                 // A server that was slow to answer (its libraries are missing from the side menu): ask again a few times, it is kept once it has answered
                 if (isTv(context) && needsMore(context, home)) scheduleHomeRetry(activity)
@@ -277,6 +278,52 @@ object NativeBoot {
     @Volatile private var lastDrawn = ""
 
     /** Redraw Home's rows only when they differ from what is on screen: a redraw that changes nothing used to rebind everything mid-scroll. */
+    /**
+     * While Home is on screen, every 2 minutes ask for Continue Watching and Recently Added again: a new or finished title slides in or out of
+     * its row, nothing else moves (Home stays frozen otherwise). It waits while a page, the player or the screensaver is up.
+     */
+    private var liveOn = false
+    private fun startLive(activity: Activity) {
+        if (liveOn) return
+        liveOn = true
+        val ui = android.os.Handler(android.os.Looper.getMainLooper())
+        val tick = object : Runnable {
+            override fun run() { try { liveCheck(activity) } catch (_: Exception) { }; ui.postDelayed(this, 120_000L) }
+        }
+        ui.postDelayed(tick, 120_000L)
+    }
+
+    private fun liveCheck(activity: Activity) {
+        val context = activity.applicationContext
+        if (!homeReady || homeLoading.get() || !activity.hasWindowFocus() || NativeScreensaver.isShowing) return
+        if (!NativeChrome.onHome || NativeBrowse.open || NativeSettingsScreen.open || NativeNavigator.active) return
+        Thread {
+            try {
+                if (!homeLoading.compareAndSet(false, true)) return@Thread
+                val home = try { loadHome(context) } finally { homeLoading.set(false) }
+                applyHeroMemo(home)
+                val fresh = JSONObject(homeRows(context, home))
+                val old = JSONObject(lastDrawn.ifEmpty { return@Thread })
+                val oldRows = old.optJSONArray("rows") ?: return@Thread
+                val oldById = (0 until oldRows.length()).associate { oldRows.getJSONObject(it).optString("id") to oldRows.getJSONObject(it) }
+                val mine = Regex("recent|continue", RegexOption.IGNORE_CASE)
+                val next = JSONArray()
+                val freshRows = fresh.optJSONArray("rows") ?: return@Thread
+                for (i in 0 until freshRows.length()) {
+                    val r = freshRows.getJSONObject(i)
+                    val id = r.optString("id")
+                    next.put(if (mine.containsMatchIn(id + " " + r.optString("title"))) r else (oldById[id] ?: r))
+                }
+                val json = old.put("rows", next).toString()
+                if (json == lastDrawn) return@Thread
+                lastHome = home
+                lastDrawn = json
+                NativeHomePlugin.instance?.showRowsLive(json)
+                updateCachedRows(context, json)
+            } catch (e: Exception) { android.util.Log.w("NativeBoot", "live refresh failed: ${e.message}") }
+        }.start()
+    }
+
     /** Home is frozen once the user has moved on it: late answers (retries, covers, Watchlist, trailers) wait for the next Home press or launch. */
     @Volatile private var moved = false
     @Volatile private var deferred = false
