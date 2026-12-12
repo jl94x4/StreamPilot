@@ -609,12 +609,26 @@ object NativeNavigator {
     @Volatile private var wantedSpot = ""
     @Volatile private var drawnSpot = ""
 
+    private val warmedEpisodes = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    private fun warmEpisodes(context: Context, episode: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val keys = Regex("\"ep~(\\d+)\"").findAll(top.json).map { it.groupValues[1] }.distinct().toList()
+        val at = keys.indexOf(episode)
+        if (at < 0) return
+        val near = (1..4).flatMap { listOf(at + it, at - it) }.filter { it in keys.indices }.map { keys[it] }.filter { warmedEpisodes.add(top.key + ":" + it) }
+        if (near.isEmpty()) return
+        Thread { for (k in near) try { NativeItemExtras.fetchItem(context, k, top.serverId, false) } catch (_: Exception) { } }.start()
+    }
+
     /** The episode rail spotlights as the remote moves: the page is built again for that episode once the remote rests on it (about a third of a second). */
     private fun spotlight(context: Context, episode: String) {
         wantedSpot = episode
         Thread {
             try {
-                Thread.sleep(350)
+                // the neighbours' items are fetched while the remote rests here, so the next step draws from what is held
+                warmEpisodes(context, episode)
+                Thread.sleep(150)
                 var waited = 0
                 while (busy && waited < 6000) { Thread.sleep(200); waited += 200 }
                 if (wantedSpot != episode || drawnSpot == episode || busy) return@Thread
@@ -622,7 +636,7 @@ object NativeNavigator {
                 busy = true
                 try {
                     drawnSpot = episode
-                    open(context, top.key, top.serverId, replace = true, focus = "ep~$episode", spotlight = episode, keepFocus = true)
+                    open(context, top.key, top.serverId, replace = true, focus = "ep~$episode", spotlight = episode, keepFocus = true, quick = true)
                 } finally { busy = false }
             } catch (e: Exception) { android.util.Log.w("NativeNav", "spotlight $episode failed: ${SpLog.msg(e)}") }
         }.start()
