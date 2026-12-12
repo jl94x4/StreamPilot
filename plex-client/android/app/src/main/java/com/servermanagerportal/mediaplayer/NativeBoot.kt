@@ -293,10 +293,17 @@ object NativeBoot {
         ui.postDelayed(tick, 120_000L)
     }
 
-    private fun liveCheck(activity: Activity) {
+    /** Back from the player (or another page): check Continue Watching soon, and once more after Plex has recorded the stop. */
+    fun liveSoon(activity: Activity) {
+        if (!liveOn) return
+        val ui = android.os.Handler(android.os.Looper.getMainLooper())
+        for (d in longArrayOf(3_000L, 12_000L)) ui.postDelayed({ try { liveCheck(activity, true) } catch (_: Exception) { } }, d)
+    }
+
+    private fun liveCheck(activity: Activity, now: Boolean = false) {
         val context = activity.applicationContext
         if (!homeReady || homeLoading.get() || !activity.hasWindowFocus() || NativeScreensaver.isShowing) return
-        if (android.os.SystemClock.uptimeMillis() - lastMoveAt < 10_000L) return // never while the remote is being used; the next check picks it up
+        if (!now && android.os.SystemClock.uptimeMillis() - lastMoveAt < 10_000L) return // never while the remote is being used; the next check picks it up
         if (!NativeChrome.onHome || NativeBrowse.open || NativeSettingsScreen.open || NativeNavigator.active) return
         Thread {
             try {
