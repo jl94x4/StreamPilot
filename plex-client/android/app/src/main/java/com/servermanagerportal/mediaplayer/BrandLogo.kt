@@ -130,6 +130,7 @@ object BrandLogo {
     private fun pick(list: List<Cand>, known: Boolean = false): String? {
         // marks we prefer over what the catalogue / TMDB would give
         for (c in list) when (StudioLogos.normalize(c.name)) { "now", "now tv", "nowtv" -> return "/static/logos/now-tv.svg" }
+        for (c in list) if (Regex("^channel ?4$").matches(StudioLogos.normalize(c.name))) return "/static/logos/channel-4-2022.svg"
         for (c in list) if (Regex("^bbc( .*)?$").matches(StudioLogos.normalize(c.name))) return "/static/logos/bbc.svg"
         for (c in list) if (Regex("^(itvx?|itv [1-4x]|itv[1-4]|itv hub|itv studios?)$").matches(StudioLogos.normalize(c.name))) return "/static/logos/itv.svg"
         for (c in list) StudioLogos.match(c.name, catalog)?.logoPath?.takeIf { it.isNotEmpty() }?.let { return it }
@@ -196,6 +197,29 @@ object BrandLogo {
     }
 
     /** On the dark page a light or colourful mark stays as drawn; a dark one (black lettering) is turned white, so every mark reads. */
+    private fun brandInk(src: Bitmap, file: String): Bitmap {
+        val w = src.width; val h = src.height
+        val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
+        val ink = when {
+            file.startsWith("channel-4") -> 0xFF1FBF6B.toInt()
+            file.startsWith("universal") -> 0xFF2F6FD6.toInt()
+            else -> 0xFFFFFFFF.toInt()
+        }
+        var changed = false
+        for (i in px.indices) {
+            val p = px[i]
+            if (android.graphics.Color.alpha(p) < 20) continue
+            val r = android.graphics.Color.red(p); val g = android.graphics.Color.green(p); val b = android.graphics.Color.blue(p)
+            val lum = 0.299 * r + 0.587 * g + 0.114 * b
+            if (lum < 100 && Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) < 45) { px[i] = (p and 0xFF000000.toInt()) or (ink and 0x00FFFFFF); changed = true }
+        }
+        if (!changed) return src
+        val out = src.copy(Bitmap.Config.ARGB_8888, true)
+        out.setPixels(px, 0, w, 0, 0, w, h)
+        return out
+    }
+
+    /** Coloured mode: dark, near-neutral parts of a mark (black lettering, a black silhouette) take the brand colour or white so nothing vanishes on the dark page; coloured parts are left alone. */
     private fun readable(src: Bitmap): Bitmap {
         val w = src.width; val h = src.height
         val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
@@ -220,6 +244,6 @@ object BrandLogo {
                 Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { svg.renderToCanvas(Canvas(it)) }
             } else BitmapFactory.decodeStream(s)
         }
-        if (bmp == null) "" else ByteArrayOutputStream().also { trimmed(unboxed(bmp)).let { if (coloured(context)) it else readable(it) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
+        if (bmp == null) "" else ByteArrayOutputStream().also { trimmed(unboxed(bmp)).let { if (coloured(context)) brandInk(it, file) else readable(it) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
     } catch (e: Throwable) { android.util.Log.w("BrandLogo", "$logoPath: ${e.message}"); "" }
 }
