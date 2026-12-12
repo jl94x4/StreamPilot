@@ -65,10 +65,10 @@ data class BrowseLayout(
             tvWatchlist(menuOpen).copy(padT = 48.9).let { if (landscape) it.copy(posterH = if (menuOpen) 59.8 else 59.5) else it }
 
         /** Poster corner radius in layout units (2 px each on a 1080p TV): Settings > Appearance > Poster corners. */
-        fun cornerUnits(corners: String): Double = when (corners) { "square" -> 0.0; "rounded" -> 8.0; else -> 4.0 }
+        fun cornerUnits(corners: String): Double = when (corners) { "square" -> 0.0; "rounded" -> 4.0; else -> 2.0 }
 
         /** The saved corner radius, set when the look is applied; the Watchlist / Collection / Search grids read it. */
-        @Volatile var radiusUnits: Double = 4.0
+        @Volatile var radiusUnits: Double = 2.0
 
         /** Layout units across the screen on a TV (the web page is 960 CSS px wide at the TV's density). */
         const val TV_VW = 960.0
