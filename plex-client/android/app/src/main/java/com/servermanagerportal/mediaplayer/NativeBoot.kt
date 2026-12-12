@@ -296,6 +296,7 @@ object NativeBoot {
     private fun liveCheck(activity: Activity) {
         val context = activity.applicationContext
         if (!homeReady || homeLoading.get() || !activity.hasWindowFocus() || NativeScreensaver.isShowing) return
+        if (android.os.SystemClock.uptimeMillis() - lastMoveAt < 10_000L) return // never while the remote is being used; the next check picks it up
         if (!NativeChrome.onHome || NativeBrowse.open || NativeSettingsScreen.open || NativeNavigator.active) return
         Thread {
             try {
@@ -327,7 +328,8 @@ object NativeBoot {
     /** Home is frozen once the user has moved on it: late answers (retries, covers, Watchlist, trailers) wait for the next Home press or launch. */
     @Volatile private var moved = false
     @Volatile private var deferred = false
-    fun userMoved() { moved = true }
+    @Volatile private var lastMoveAt = 0L
+    fun userMoved() { moved = true; lastMoveAt = android.os.SystemClock.uptimeMillis() }
 
     private fun drawRows(context: Context, json: String, force: Boolean = false) {
         if (force) { moved = false; deferred = false }
