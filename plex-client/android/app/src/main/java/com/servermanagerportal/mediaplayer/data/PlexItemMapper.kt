@@ -251,6 +251,8 @@ class PlexItemMapper(private val server: PlexServer?) {
         o.put("ratings", ratings)
         o.put("externalIds", ids)
         o.put("tmdbId", ids.get("tmdb"))
+        o.put("tvdbId", ids.opt("tvdb") ?: nul)
+        o.put("imdbId", ids.opt("imdb") ?: nul)
         o.put("originallyAvailableAt", Js.orNull(s("originallyAvailableAt")))
         o.put("genres", tags(s("Genre")))
         o.put("countries", tags(s("Country")))

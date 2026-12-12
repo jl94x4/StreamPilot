@@ -69,6 +69,27 @@ object NativeHero {
         }
     }
 
+    /** After Home is drawn: the marks of the first titles are looked up and drawn one by one in the background, so they are there when the remote lands on a card. */
+    fun warmBrands() {
+        val c = appContext ?: return
+        val list = snapshot(40)
+        Thread {
+            for (i in 0 until list.length()) {
+                try {
+                    val item = list.getJSONObject(i)
+                    if (!item.has("studioLabels")) {
+                        val key = str(item.opt("ratingKey"))
+                        val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
+                        val full = NativeItemExtras.routes(c).handle("/api/media-player/item/$key", "GET", q, JSONObject(), setOf("all"))?.optJSONObject("item")
+                        if (full != null) { for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
+                        Thread.sleep(250)
+                    }
+                    BrandLogo.data(c, item)
+                } catch (_: Throwable) { }
+            }
+        }.start()
+    }
+
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private val fetched = java.util.Collections.synchronizedSet(HashSet<String>())
     @Volatile private var appContext: Context? = null

@@ -73,6 +73,8 @@ class ItemPage {
         // a movie / show page is laid out up from the web's button row: its top, and where the synopsis ends and how wide it runs
         // a show page lifts everything a little so its whole season poster (and caption) is on screen under the buttons
         val lift = if (isShow) SHOW_LIFT else 0.0
+        // the episode / season page: the whole hero copy sits lower, filling the gap above the episode rail (the technical pills stay where they were)
+        val dropText = if (tabs.isNotEmpty() && list(extras.optJSONArray("episodes")).isNotEmpty() && extras.optJSONObject("techSpec")?.optJSONArray("pills")?.length().let { (it ?: 0) > 0 }) 52.0 else 0.0
         val lay = if (tabs.isEmpty()) JSONObject().put("rowTop", MOVIE_ROW_TOP - lift).put("synBottom", MOVIE_SYN_BOTTOM - lift) else null
         if (tabs.isNotEmpty()) {
             // the web's season pills: a dark rounded track holding the tabs, the open one a lighter chip. Each tab hugs its label, and
@@ -90,7 +92,7 @@ class ItemPage {
                 .put(JSONObject().put("type", "box").put("pad", 2.75).put("maxW", 560.0).put("radius", 14.0).put("fill", if (glass) "#26FFFFFF" else "#A6000000").apply { if (glass) put("border", 0.5).put("borderColor", "#33FFFFFF") }.put("children", arr(inner)))
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
-        blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", if (isSeason) 257.5 else 242.5) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")).put("adj", true) })
+        blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", (if (isSeason) 257.5 else 242.5) + dropText) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")).put("adj", true) })
         val logo = extras.optString("logo")
         val title = extras.optString("title")
         // identity: the service mark, then the clear logo in its slot (the page's 148 .. 192 band) or the title
@@ -121,7 +123,7 @@ class ItemPage {
         val techSpec = extras.optJSONObject("techSpec")?.takeIf { (it.optJSONArray("pills")?.length() ?: 0) > 0 }
         fun techNode(top: Double) = JSONObject().put("type", "mtech").put("top", top).put("pills", techSpec!!.optJSONArray("pills")).put("audio", techSpec.optString("audio")).put("subs", techSpec.optString("subs")).put("tracks", techSpec.optBoolean("tracks"))
         val tech0 = extras.optJSONArray("tech")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
-        if (techSpec != null && episodes.isNotEmpty()) blocks.put(techNode(21.0).put("anchorEnd", true).put("align", "end"))
+        if (techSpec != null && episodes.isNotEmpty()) blocks.put(techNode(21.0).put("up", dropText).put("anchorEnd", true).put("align", "end"))
         else if (tech0.isNotEmpty() && episodes.isNotEmpty()) blocks.put(text(tech0.joinToString("   "), 7.5, 800, soft, 10.0, top = 8.0, maxLines = 1, spacing = 0.04))
         if (episodes.isNotEmpty()) {
             val kids = JSONArray()

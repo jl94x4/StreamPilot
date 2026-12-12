@@ -38,9 +38,77 @@ object BrandLogo {
         return (if (movie) "movie" else "tv") to id
     }
 
+    private val ids = ConcurrentHashMap<String, String>()
+
+    /** Plex often has no TMDB id for a show (TVDB / IMDb only): look it up by name, once, and remember it. "" means TMDB has no match. */
+    private fun searched(context: Context, item: JSONObject, wait: Boolean, later: (() -> Unit)?): Pair<String, String>? {
+        val type = Js.str(item.opt("type")).lowercase()
+        val movie = type == "movie"
+        val name = (if (movie || type == "show") Js.str(item.opt("title")) else Js.str(item.opt("showTitle"))).trim().replace(Regex("\\s*\\((19|20)\\d\\d\\)$"), "").takeIf { it.isNotEmpty() && it != "null" } ?: return null
+        val titleYear = Regex("\\(((19|20)\\d\\d)\\)$").find((if (movie || type == "show") Js.str(item.opt("title")) else Js.str(item.opt("showTitle"))).trim())?.groupValues?.get(1)
+        val year = if (movie) Js.str(item.opt("year")).takeIf { it.length == 4 && it.all { c -> c.isDigit() } } ?: titleYear else titleYear
+        val k = (if (movie) "movie" else "tv") + "|" + name.lowercase() + "|" + (year ?: "")
+        val prefs = context.getSharedPreferences("smp_brand_ids", Context.MODE_PRIVATE)
+        val known = ids[k] ?: prefs.getString(k, null)?.also { ids[k] = it }
+        if (known != null) return if (known.isEmpty()) null else (if (movie) "movie" else "tv") to known
+        val kind = if (movie) "movie" else "tv"
+        fun lookup(): String? {
+            val found = try {
+                byExternal(item, movie)?.let { id -> ids[k] = id; prefs.edit().putString(k, id).apply(); return id }
+                val key = com.servermanagerportal.mediaplayer.BuildConfig.TMDB_FALLBACK_KEY
+                if (key.isEmpty()) return null
+                val u = "https://api.themoviedb.org/3/search/$kind?api_key=$key&query=" + java.net.URLEncoder.encode(name, "UTF-8") + (if (year != null) (if (movie) "&year=$year" else "&first_air_date_year=$year") else "")
+                val con = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+                con.connectTimeout = 8000; con.readTimeout = 8000
+                val text = con.inputStream.bufferedReader().use { it.readText() }
+                Js.list(JSONObject(text).opt("results")).firstOrNull()?.opt("id")?.toString()?.takeIf { it.isNotEmpty() && it.all { c -> c.isDigit() } }
+            } catch (_: Throwable) { return null }
+            ids[k] = found ?: ""; prefs.edit().putString(k, found ?: "").apply()
+            return found
+        }
+        if (wait) return lookup()?.let { kind to it }
+        if (asked.add("q|" + k)) Thread { if (lookup() != null) later?.invoke() }.start()
+        return null
+    }
+
+    /** TMDB /find by the item's own TVDB or IMDb id: exact, and for an episode it answers with the show. */
+    private fun byExternal(item: JSONObject, movie: Boolean): String? {
+        val key = com.servermanagerportal.mediaplayer.BuildConfig.TMDB_FALLBACK_KEY
+        if (key.isEmpty()) return null
+        for ((src, field) in listOf("tvdb_id" to "tvdbId", "imdb_id" to "imdbId")) {
+            val v = Js.str(item.opt(field)).trim().takeIf { it.isNotEmpty() && it != "null" } ?: continue
+            try {
+                val con = java.net.URL("https://api.themoviedb.org/3/find/" + java.net.URLEncoder.encode(v, "UTF-8") + "?api_key=" + key + "&external_source=" + src).openConnection() as java.net.HttpURLConnection
+                con.connectTimeout = 8000; con.readTimeout = 8000
+                val o = JSONObject(con.inputStream.bufferedReader().use { it.readText() })
+                val hit = if (movie) Js.list(o.opt("movie_results")).firstOrNull()?.opt("id")
+                else (Js.list(o.opt("tv_results")).firstOrNull()?.opt("id") ?: Js.list(o.opt("tv_episode_results")).firstOrNull()?.opt("show_id") ?: Js.list(o.opt("tv_season_results")).firstOrNull()?.opt("show_id"))
+                hit?.toString()?.takeIf { it.isNotEmpty() && it.all { c -> c.isDigit() } }?.let { return it }
+            } catch (_: Throwable) { }
+        }
+        return null
+    }
+
     /** What TMDB says (through the Portal route the web page uses). Blocks on the network: worker threads only. */
+    private fun pack(f: Facts): JSONObject {
+        fun arr(l: List<Cand>) = org.json.JSONArray(l.map { JSONObject().put("n", it.name).put("l", it.tmdbLogo) })
+        return JSONObject().put("at", System.currentTimeMillis()).put("s", arr(f.streaming)).put("st", arr(f.studios)).put("nw", arr(f.networks))
+    }
+
+    private fun unpack(o: JSONObject): Facts {
+        fun l(k: String) = Js.list(o.opt(k)).map { Cand(Js.str(it.opt("n")), Js.str(it.opt("l"))) }
+        return Facts(l("s"), l("st"), l("nw"))
+    }
+
+    /** What TMDB said is kept on the device for a week, so a title opens with its mark already known. */
+    private fun saved(context: Context, k: String): Facts? = try {
+        context.getSharedPreferences("smp_brand_facts", Context.MODE_PRIVATE).getString(k, null)?.let { JSONObject(it) }
+            ?.takeIf { System.currentTimeMillis() - it.optLong("at") < 7L * 24 * 3600 * 1000 }?.let { unpack(it) }
+    } catch (_: Throwable) { null }
+
     private fun fetch(context: Context, kind: String, id: String): Facts? {
         facts["$kind/$id"]?.let { return it }
+        saved(context, "$kind/$id")?.let { facts["$kind/$id"] = it; return it }
         return try {
             val r = NativeItemExtras.routes(context).handle("/api/discovery/proxy/$kind/$id", "GET", "", JSONObject(), setOf("all")) ?: return null
             fun named(v: Any?) = Js.list(v).map { Cand(Js.str(it.opt("name")), Js.str(it.opt("logoPath")).takeIf { p -> p != "null" }.orEmpty()) }.filter { it.name.isNotEmpty() && it.name != "null" }
@@ -48,14 +116,21 @@ object BrandLogo {
             val watch = Js.list(r.opt("watchProviders"))
             val here = watch.firstOrNull { Js.str(it.opt("iso_3166_1")).equals(region, true) } ?: watch.firstOrNull { Js.str(it.opt("iso_3166_1")).equals("GB", true) }
             val streaming = Js.list(here?.opt("flatrate")).map { Cand(Js.str(it.opt("name")).ifEmpty { Js.str(it.opt("provider_name")) }, Js.str(it.opt("logoPath")).takeIf { p -> p != "null" }.orEmpty()) }.filter { it.name.isNotEmpty() }
-            Facts(streaming, named(r.opt("productionCompanies")), named(r.opt("networks"))).also { facts["$kind/$id"] = it }
+            Facts(streaming, named(r.opt("productionCompanies")), named(r.opt("networks"))).also {
+                facts["$kind/$id"] = it
+                if (it.streaming.isNotEmpty() || it.studios.isNotEmpty() || it.networks.isNotEmpty()) context.getSharedPreferences("smp_brand_facts", Context.MODE_PRIVATE).edit().putString("$kind/$id", pack(it).toString()).apply()
+            }
         } catch (e: Throwable) { android.util.Log.w("BrandLogo", "tmdb $kind/$id: ${e.message}"); null }
     }
 
     /** First candidate with a mark: the bundled / catalogue one, else TMDB's own logo for it. */
-    private fun pick(list: List<Cand>): String? {
+    private fun pick(list: List<Cand>, known: Boolean = false): String? {
+        // marks we prefer over what the catalogue / TMDB would give
+        for (c in list) when (StudioLogos.normalize(c.name)) { "now", "now tv", "nowtv" -> return "/static/logos/now-tv.svg" }
+        for (c in list) if (Regex("^bbc( .*)?$").matches(StudioLogos.normalize(c.name))) return "/static/logos/bbc.svg"
+        for (c in list) if (Regex("^(itvx?|itv [1-4x]|itv[1-4]|itv hub|itv studios?)$").matches(StudioLogos.normalize(c.name))) return "/static/logos/itv.svg"
         for (c in list) StudioLogos.match(c.name, catalog)?.logoPath?.takeIf { it.isNotEmpty() }?.let { return it }
-        return list.firstOrNull { it.tmdbLogo.isNotEmpty() }?.tmdbLogo
+        return if (known) null else list.firstOrNull { it.tmdbLogo.isNotEmpty() }?.tmdbLogo
     }
 
     private fun path(item: JSONObject, f: Facts?): String? {
@@ -68,6 +143,9 @@ object BrandLogo {
         val studios = (f?.studios ?: emptyList()) + plexStudio.filter { !StudioLogos.isStreamingBrandLabel(it.name) }
         val networks = (f?.networks ?: emptyList()) + plexNetworks.filter { !StudioLogos.isStreamingBrandLabel(it.name) }
         // Studio, then Network; (a movie has no network)
+        // a mark we have (bundled / catalogue) in either slot beats an unknown company's raw TMDB logo
+        pick(studios, true)?.let { return it }
+        if (!movie) pick(networks, true)?.let { return it }
         pick(studios)?.let { return it }
         return if (movie) null else pick(networks)
     }
@@ -77,8 +155,8 @@ object BrandLogo {
      * answers only from what is known, starts the lookup and runs [later] when there is something to draw.
      */
     fun data(context: Context, item: JSONObject, wait: Boolean = true, later: (() -> Unit)? = null): String {
-        val key = tmdbKey(item)
-        var f = key?.let { facts["${it.first}/${it.second}"] }
+        val key = tmdbKey(item) ?: searched(context, item, wait, later)
+        var f = key?.let { facts["${it.first}/${it.second}"] ?: saved(context, "${it.first}/${it.second}")?.also { s -> facts["${it.first}/${it.second}"] = s } }
         if (f == null && key != null) {
             if (wait) f = fetch(context, key.first, key.second)
             else if (asked.add(key.second)) Thread { if (fetch(context, key.first, key.second) != null) later?.invoke() }.start()
@@ -87,6 +165,16 @@ object BrandLogo {
         if (p == null) return ""
         if (!wait && !cache.containsKey(p)) { Thread { cache.getOrPut(p) { render(context, p) }; later?.invoke() }.start(); return "" }
         return cache.getOrPut(p) { render(context, p) }
+    }
+
+    /** Empty margins around a mark (Sky's file has a wide one) push it in from the text edge: cut down to the visible part. */
+    private fun trimmed(src: Bitmap): Bitmap {
+        val w = src.width; val h = src.height
+        val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
+        var l = w; var r = -1; var t = h; var b = -1
+        for (y in 0 until h) for (x in 0 until w) if (android.graphics.Color.alpha(px[y * w + x]) > 24) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y }
+        if (r < l || b < t || (l == 0 && t == 0 && r == w - 1 && b == h - 1)) return src
+        return Bitmap.createBitmap(src, l, t, r - l + 1, b - t + 1)
     }
 
     /** A mark drawn on a solid plate (Marvel's red box) would tint into a white block: when all four corners share one opaque colour, that colour goes transparent and only the lettering is left. */
@@ -123,10 +211,11 @@ object BrandLogo {
             if (file.endsWith(".svg")) {
                 val svg = SVG.getFromInputStream(s)
                 val w = 400; val h = (400f * (svg.documentHeight.takeIf { it > 0 } ?: 100f) / (svg.documentWidth.takeIf { it > 0 } ?: 400f)).toInt().coerceIn(40, 600)
+                if (svg.documentViewBox == null && svg.documentWidth > 0 && svg.documentHeight > 0) svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight) // no viewBox: without one the resize crops instead of scaling
                 svg.setDocumentWidth(w.toFloat()); svg.setDocumentHeight(h.toFloat())
                 Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { svg.renderToCanvas(Canvas(it)) }
             } else BitmapFactory.decodeStream(s)
         }
-        if (bmp == null) "" else ByteArrayOutputStream().also { readable(unboxed(bmp)).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
+        if (bmp == null) "" else ByteArrayOutputStream().also { readable(trimmed(unboxed(bmp))).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
     } catch (e: Throwable) { android.util.Log.w("BrandLogo", "$logoPath: ${e.message}"); "" }
 }

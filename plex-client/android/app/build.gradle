@@ -12,11 +12,20 @@ if (releaseKeystorePropsFile.exists()) {
 android {
     namespace "com.servermanagerportal.mediaplayer"
     compileSdk rootProject.ext.compileSdkVersion
+    buildFeatures {
+        buildConfig true
+    }
     defaultConfig {
         applicationId "com.streampilot.mediaplayer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 899
+        // A TMDB key for the studio / network / streaming marks when the person has not set their own. Kept in the
+        // git-ignored local.properties (tmdbApiKey=...), never in the sources.
+        def lp = new Properties()
+        def lpf = rootProject.file("local.properties")
+        if (lpf.exists()) lpf.withInputStream { lp.load(it) }
+        buildConfigField "String", "TMDB_FALLBACK_KEY", "\"" + (lp.getProperty("tmdbApiKey") ?: System.getenv("TMDB_API_KEY") ?: "") + "\""
         // Settings shows this versionName. `npm run build:apk` auto-bumps both.
         versionName "1.0.899"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

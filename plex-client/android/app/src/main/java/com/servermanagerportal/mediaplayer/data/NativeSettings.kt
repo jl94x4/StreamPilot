@@ -71,6 +71,7 @@ class NativeSettings(private val store: KeyValueStore, private val prefix: Strin
 
     /** `readTmdbApiKey` (the stored part): the person's own TMDB key; empty when unset or only the masked placeholder. */
     fun tmdbApiKey(): String = (store.get(prefix + PlayerMemory.TMDB_API_KEY) ?: "").trim().let { if (it == "********") "" else it }
+        .ifEmpty { com.servermanagerportal.mediaplayer.BuildConfig.TMDB_FALLBACK_KEY }
 
     /** `readSettings()` of plexDirect.ts: the defaults overlaid with the direct-playback store. */
     fun direct(): JSONObject = PlayerSettingsModel.defaults().also { d -> blob(DIRECT_KEY)?.let { o -> o.keys().forEach { k -> d.put(k, o.get(k)) } } }
