@@ -141,6 +141,22 @@ object NativeBrowse {
                     if (got.isEmpty() || !page.optBoolean("hasMore")) break
                     start = page.optInt("nextStart", start + got.size)
                 }
+                // A 16:9 list draws the same widescreen cover art its Home row does (the hero cover, else the backdrop)
+                if (landscape && items.isNotEmpty()) try {
+                    val transport = HttpUrlTransport()
+                    val servers = state.enabledServers()
+                    val serverId = path.substringBefore("::", "")
+                    val server = servers.firstOrNull { it.id == serverId } ?: servers.firstOrNull()
+                    if (server != null) {
+                        val enrich = com.servermanagerportal.mediaplayer.data.HeroEnrichment(PlexClient(state, transport), server, servers.size > 1,
+                            com.servermanagerportal.mediaplayer.data.HeroShared.cache, com.servermanagerportal.mediaplayer.data.HeroShared.covers, transport, state::clientId,
+                            { listOf(state.ownerToken(), state.sessionToken(), server.accessToken) },
+                            NativeSettings(prefs).player().optBoolean("continueWatchingSeasonPoster", false))
+                        val hub = JSONObject().put("heroRow", true).put("items", JSONArray(items))
+                        val covered = Js.list(enrich.heroArt(listOf(hub))[0].opt("items"))
+                        if (covered.size == items.size) { items.clear(); items.addAll(covered) }
+                    }
+                } catch (e: Exception) { SpLog.swallowed(e) }
                 val s = NativeSettings(prefs).player()
                 val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, prefs.get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 val cards = com.servermanagerportal.mediaplayer.data.BrowseCards.cards(items, false,
