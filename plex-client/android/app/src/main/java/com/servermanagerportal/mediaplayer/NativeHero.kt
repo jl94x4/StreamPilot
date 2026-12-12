@@ -63,7 +63,7 @@ object NativeHero {
         }
         val plugin = NativeHomePlugin.instance ?: return
         try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${e.message}") }
-        if (ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 && !fetched.contains(key)) {
+        if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 || !item.has("studioLabels")) && !fetched.contains(key)) {
             ui.removeCallbacksAndMessages("hero")
             ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 700)
         }
@@ -84,7 +84,10 @@ object NativeHero {
                 val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
                 val full = NativeItemExtras.routes(c).handle("/api/media-player/item/$key", "GET", q, JSONObject(), setOf("all"))?.optJSONObject("item") ?: run { android.util.Log.i("NativeBoot", "hero hydrate null"); return@Thread }
                 android.util.Log.i("NativeBoot", "hero hydrate $key keys=${full.keys().asSequence().toList()} item=${full.optJSONObject("item")?.keys()?.asSequence()?.toList()}")
-                val ratings = full.optJSONObject("ratings") ?: return@Thread
+                // what the studio / network mark needs (a hub card carries none of it)
+                for (f in listOf("tmdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f))
+                if (!item.has("studioLabels")) item.put("studioLabels", JSONArray())
+                val ratings = full.optJSONObject("ratings") ?: JSONObject()
                 item.put("ratings", ratings)
                 if (str(item.opt("summary")).isEmpty() && full.optString("summary").isNotEmpty()) item.put("summary", full.optString("summary"))
                 if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia"))
@@ -116,6 +119,6 @@ object NativeHero {
         return JSONObject().put("key", str(item.opt("ratingKey"))).put("dir", "").put("logo", ItemImages.logo(str(item.opt("logo"))) ?: "").put("title", title)
             .put("tagline", if (epCode.isEmpty() && epTitle.isEmpty()) str(item.opt("tagline")).trim() else "").put("watched", item.optBoolean("watched"))
             .put("meta", parts).put("csm", item.optJSONObject("commonSenseMedia")?.optString("ageLabel").orEmpty().let { if (it == "null") "" else it }).put("pills", try { ItemChips.ratingPills(item.optJSONObject("ratings"), sources) } catch (_: Exception) { JSONArray() }).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
-            .put("svc", "").put("svcData", try { appContext?.let { BrandLogo.data(it, item) }.orEmpty() } catch (_: Throwable) { "" }).put("svcColor", false)
+            .put("svc", "").put("svcData", try { appContext?.let { BrandLogo.data(it, item, false) { ui.post { if (current == Js.str(item.opt("ratingKey"))) { lastKey = ""; focus(current) } } } }.orEmpty() } catch (_: Throwable) { "" }).put("svcColor", true)
     }
 }

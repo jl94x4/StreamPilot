@@ -144,7 +144,7 @@ object NativeItemExtras {
         for (i in 0 until relatedRows.length()) related.put(relatedRows.get(i))
         val directedBy = strings.t("mediaPlayerPage.directedByNames", mapOf("names" to "{names}"))
         val extras = ItemExtras.derive(item, related, strings.t("mediaPlayerPage.castAndCrew"), "", device = dev)
-        BrandLogo.data(context, item).takeIf { it.isNotEmpty() }?.let { extras.put("svc", JSONObject().put("url", "").put("data", it).put("color", false)) }
+        BrandLogo.data(context, item).takeIf { it.isNotEmpty() }?.let { extras.put("svc", JSONObject().put("url", "").put("data", it).put("color", true)) }
         val env = ItemChips.Env({ k, v -> strings.t(k, v) }, code, settings.optString("dateFormat", "long"))
         val onDeck = more?.optJSONObject("onDeck")
         val hdr = (if ((onDeck?.optJSONArray("mediaInfo")?.length() ?: 0) > 0) onDeck else item)?.optJSONArray("mediaInfo")
