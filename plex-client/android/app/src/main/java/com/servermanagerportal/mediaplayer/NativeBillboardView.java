@@ -314,6 +314,7 @@ final class NativeBillboardView extends FrameLayout {
 
     private void bind(JSONObject o, int accent) {
         setVisibility(VISIBLE);
+        if (getTranslationX() != dp(shiftPx)) { animate().cancel(); setTranslationX(dp(shiftPx)); }
         title0 = o.optString("title");
         bindService(o.optString("svc"), o.optString("svcData"), o.optBoolean("svcColor", false));
         bindLogo(o.optString("logo"), title0);
@@ -697,8 +698,13 @@ final class NativeBillboardView extends FrameLayout {
     }
 
     /** The sidebar slid the page right: the copy follows it. */
+    private float shiftPx;
+
     void setShift(float px) {
+        shiftPx = px;
         animate().cancel();
+        // a hidden copy (Home is covered by Settings or a page) does not animate: it takes the place at once, or it would come back where the sidebar left it
+        if (getVisibility() != VISIBLE) { setTranslationX(dp(px)); return; }
         animate().translationX(dp(px)).setDuration(NativeMotion.dur(180)).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 }
