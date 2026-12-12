@@ -886,6 +886,18 @@ public class NativeHomePlugin extends Plugin {
     }
 
     /** Focus back on Home's rows (what `focusRows` does for the page). */
+    int[] homePosNative() {
+        return view != null ? view.focusPos() : new int[] { 0, 0 };
+    }
+
+    void focusPosNative(final int r, final int c) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (view != null && view.getVisibility() == View.VISIBLE) { backCallback.setEnabled(true); view.focusPos(r, c); }
+        });
+    }
+
     void focusRowsNative() {
         final Activity activity = getActivity();
         if (activity == null) return;

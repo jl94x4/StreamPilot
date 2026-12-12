@@ -544,6 +544,24 @@ final class NativeHomeView extends FrameLayout {
         focusAt(r, c);
     }
 
+    /** Where the remote is: {row, column}. */
+    int[] focusPos() {
+        return new int[] { lastRow, lastCol };
+    }
+
+    /** Put the remote on (r, c) again (a menu over Home closed). */
+    void focusPos(int r, int c) {
+        if (rows.isEmpty() || detailsMode || browseMode || rowsView.getVisibility() != VISIBLE) return;
+        r = Math.max(0, Math.min(r, rows.size() - 1));
+        int n = rows.get(r).cards.size();
+        // focusAt reads the remembered spot, which the focus falling back to the first poster while the menu was up has overwritten
+        lastRow = r;
+        lastCol = n > 0 ? Math.max(0, Math.min(c, n - 1)) : 0;
+        if (n > 0) { lastKey = rows.get(r).cards.get(lastCol).key; lastRowId = rows.get(r).id; }
+        restoringFocus = true; // a stray focus on the first poster while we move must not overwrite the spot
+        focusAt(r, n > 0 ? Math.max(0, Math.min(c, n - 1)) : 0);
+    }
+
     boolean hasFocusInside() {
         return findFocus() != null;
     }

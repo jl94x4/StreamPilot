@@ -691,28 +691,42 @@ object NativeNavigator {
     private var homeMenuServer: String? = null
     private var homeMenuBrowse = false
     private var homeMenuWatchlisted = false
+    private var homeMenuPos = intArrayOf(0, 0)
 
-    private fun homeMenuClose() {
-        android.util.Log.i("NativeNav", "home menu close")
+    private fun homeMenuClose(refocus: Boolean = true) {
         homeMenuOpen = false
         NativeHomePlugin.instance?.showMenuJson(null)
+        // the remote goes back to the card the menu was opened from (the menu's own close hands it to the title page, which is not showing)
+        if (refocus) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!active) { if (homeMenuBrowse) NativeHomePlugin.instance?.focusBrowseKey(NativeBrowse.lastCard) else NativeHomePlugin.instance?.focusPosNative(homeMenuPos[0], homeMenuPos[1]) } }, 80)
     }
 
     private fun homeMenu(context: Context, key: String, browse: Boolean) {
         val server = NativeHero.item(key)?.optString("serverId")?.ifEmpty { null }
+        homeMenuPos = NativeHomePlugin.instance?.homePosNative() ?: intArrayOf(0, 0)
         Thread {
             try {
-                val extras = NativeItemExtras.build(context, key, server, true) ?: run { android.util.Log.i("NativeNav", "home menu: no item $key"); return@Thread }
-                val input = extras.optJSONObject("actionsInput") ?: run { android.util.Log.i("NativeNav", "home menu: no actions $key keys=${extras.keys().asSequence().toList()}"); return@Thread }
+                // a movie / show has its page model; an episode or season (Continue Watching, Recently Added) is built from the item itself
+                var extras = NativeItemExtras.build(context, key, server, true)
+                var input = extras?.optJSONObject("actionsInput")
+                if (extras == null || input == null) {
+                    val it = NativeItemExtras.fetchItem(context, key, server, false)?.optJSONObject("item") ?: run { android.util.Log.i("NativeNav", "home menu: no item $key"); return@Thread }
+                    val type = it.optString("type")
+                    if (type != "episode" && type != "season") { android.util.Log.i("NativeNav", "home menu: no menu for $type $key"); return@Thread }
+                    val offset = Js.number(it.opt("viewOffsetMs")).let { n -> if (n.isNaN()) 0.0 else n }
+                    extras = JSONObject().put("itemJson", it).put("title", it.optString("showTitle").ifEmpty { it.optString("title") })
+                        .put("logo", Js.str(it.opt("logo")).let { l -> if (l == "null") "" else l }).put("hasAudio", true)
+                    input = JSONObject().put("type", type).put("canPlay", type == "episode").put("resumeOffered", offset > 0).put("watchlisted", false).put("watchTogether", false)
+                }
+                val ex = extras ?: return@Thread; val inp = input ?: return@Thread
                 val prefs = CapacitorPrefs(context)
                 val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 val admin = isAdminCache ?: try {
                     NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true
                 } catch (_: Exception) { true }.also { isAdminCache = it }
                 val player = NativeSettings(prefs).player()
-                val built = NativeTitleMenu.build(strings, extras, input, admin, player.optBoolean("allowMenuDelete", true), player.optJSONArray("spoilerShows"))
+                val built = NativeTitleMenu.build(strings, ex, inp, admin, player.optBoolean("allowMenuDelete", true), player.optJSONArray("spoilerShows"))
                 homeMenuActs = built.acts; homeMenuKey = key; homeMenuServer = server; homeMenuBrowse = browse
-                homeMenuWatchlisted = input.optBoolean("watchlisted")
+                homeMenuWatchlisted = inp.optBoolean("watchlisted")
                 homeMenuOpen = true
                 NativeHomePlugin.instance?.showMenuJson(built.json.toString())
             } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu $key failed: ${SpLog.msg(e)}") }
@@ -725,7 +739,7 @@ object NativeNavigator {
         val key = homeMenuKey; val server = homeMenuServer
         // rows that are submenus or need the page (manage, collections, pickers, details...): the title page opens and shows its own menu
         val direct = act == "play" || act == "start-over" || act == "stars" || act == "watchlist" || act == "watched:1" || act == "watched:0" || act == "play-next" || act.startsWith("open:")
-        homeMenuClose()
+        homeMenuClose(refocus = direct && act != "play" && act != "start-over" && !act.startsWith("open:"))
         if (!direct) {
             fromBrowse = homeMenuBrowse; fromCardKey = ""
             Thread {
