@@ -301,6 +301,12 @@ class ItemService(
                 item.put("commonSenseMedia", showItem.opt("commonSenseMedia"))
             }
             if (ratingsEmpty && Js.truthy(showItem.opt("ratings"))) item.put("ratings", showItem.opt("ratings"))
+            // an episode / season has only some of the scores (IMDb, say): the sources it lacks show the series' own
+            else if (Js.truthy(showItem.opt("ratings")) && (type == "episode" || type == "season")) {
+                val own = item.optJSONObject("ratings") ?: JSONObject().also { item.put("ratings", it) }
+                val up = showItem.optJSONObject("ratings")
+                if (up != null) for (k in up.keys()) if (!Js.truthy(own.opt(k)) && Js.truthy(up.opt(k))) own.put(k, up.opt(k))
+            }
             val ie = item.optJSONObject("externalIds")
             val se = showItem.optJSONObject("externalIds")
             if (Js.truthy(showItem.opt("tmdbId"))) {
