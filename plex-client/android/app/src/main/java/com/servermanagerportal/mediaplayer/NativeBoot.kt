@@ -526,7 +526,7 @@ object NativeBoot {
         return if (hero.startsWith("http")) hero else art
     }
 
-    internal fun homeRows(context: Context, home: JSONObject): String {
+    internal fun homeRows(context: Context, home: JSONObject, library: Boolean = false): String {
         applyHeroMemo(home) // every redraw (watchlist, trailers, retries) keeps the covers the hero rows already got
         val settings = NativeSettings(CapacitorPrefs(context))
         val player = settings.player()
@@ -554,15 +554,15 @@ object NativeBoot {
         val cwHub = hubs.firstOrNull { HomeHubs.continueHub(it) }
         val cw = items(cwHub?.optJSONArray("items")).ifEmpty { items(home.optJSONArray("continueWatching")) }.filter { !BrowseCards.isMusic(it) }
         if (player.optBoolean("showContinueWatching", true)) row(cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" }, cwHub?.optString("title").orEmpty().ifEmpty { "Continue Watching" }, cw, false)?.let { rows.put(it) }
-        if (player.optString("homeTrailers", "off") != "off") trailerItems?.takeIf { it.isNotEmpty() }?.let { tr ->
+        if (!library && player.optString("homeTrailers", "off") != "off") trailerItems?.takeIf { it.isNotEmpty() }?.let { tr ->
             val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             row("home.trailers", s.t("mediaPlayerPage.homeTrailersTitle").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Trailers", tr, true)?.let { rows.put(it) }
         }
-        if (player.optBoolean("showWatchlist", true)) watchlistItems?.takeIf { it.isNotEmpty() }?.let { wl ->
+        if (!library && player.optBoolean("showWatchlist", true)) watchlistItems?.takeIf { it.isNotEmpty() }?.let { wl ->
             val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             row("home.watchlist", s.t("mediaPlayerPage.navWatchlist").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Watchlist", wl.filter { !BrowseCards.isMusic(it) }, false)?.let { rows.put(it) }
         }
-        if (player.optBoolean("showOnNowHome", false)) onNowItems?.takeIf { it.isNotEmpty() }?.let { now ->
+        if (!library && player.optBoolean("showOnNowHome", false)) onNowItems?.takeIf { it.isNotEmpty() }?.let { now ->
             val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             row("home.onnow", s.t("mediaPlayerPage.liveTvOnNow").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "On Now", now, false)?.let { rows.put(it) }
         }
@@ -582,14 +582,14 @@ object NativeBoot {
             val hero = Js.truthy(hub.opt("heroRow"))
             row(hub.optString("identifier").ifEmpty { "hub:" + hub.optString("title") }, hub.optString("title"), list, hero)?.let { rows.put(it) }
         }
-        val orderedRows = orderedHomeRows(player.optJSONArray("homeRowOrder"), rows, cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" })
+        val orderedRows = if (library) rows else orderedHomeRows(player.optJSONArray("homeRowOrder"), rows, cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" })
         run {
             val pools = HashMap<String, List<JSONObject>>()
             pools["continue"] = cw
             pools["watchlist"] = watchlistItems.orEmpty()
             for (hub in hubs) pools["hub:" + hub.optString("identifier") + " " + hub.optString("title")] = items(hub.optJSONArray("items"))
             pools["all"] = pools.values.flatten().filter { !BrowseCards.isMusic(it) }
-            NativeScreensaver.setPools(pools)
+            if (!library) NativeScreensaver.setPools(pools) // a library page must not replace the screensaver pictures
         }
         return JSONObject().put("fresh", false).put("surface", "7 8 12").put("accent", "247 198 0")
             .put("tint", player.optBoolean("detailsArtworkTint", true)).put("rows", orderedRows).toString()

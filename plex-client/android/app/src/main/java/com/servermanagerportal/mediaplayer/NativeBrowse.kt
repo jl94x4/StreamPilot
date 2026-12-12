@@ -108,7 +108,7 @@ object NativeBrowse {
         return false
     }
 
-    fun open(activity: Activity, key: String, title: String, type: String) {
+    fun open(activity: Activity, key: String, title: String, type: String, startTab: Boolean = true) {
         host = activity; curKey = key; curTitle = title; curType = type; tabMode = "browse"; subName = ""; listKind = ""
         Thread {
             try {
@@ -137,6 +137,8 @@ object NativeBrowse {
                 plugin.showBrowseJson(lastData, 960.0, "6 10 16")
                 plugin.showLibHeaderJson(lastHeader)
                 android.util.Log.i("NativeBoot", "browse $title total=$total")
+                // Settings > Menu & libraries > Library opens on: Recommended
+                if (startTab && settings.player().optString("libraryStartTab") == "recommended") openRecommended(activity)
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "browse failed: ${e.message}")
             }
@@ -311,7 +313,7 @@ object NativeBrowse {
 
     /** The header's Browse / Collections / Studios tabs (Recommended is not wired yet). */
     fun openTab(a: Activity, which: String) {
-        if (which == "browse") { open(a, curKey, curTitle, curType); return }
+        if (which == "browse") { open(a, curKey, curTitle, curType, false); return }
         if (which == "home") { openRecommended(a); return }
         if (which != "collections" && which != "studios") return
         tabMode = which; subName = ""
@@ -345,7 +347,7 @@ object NativeBrowse {
         Thread {
             try {
                 val home = routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/home", "GET", "", JSONObject(), setOf("all")) ?: throw Exception("no answer")
-                val json = NativeBoot.homeRows(a.applicationContext, home)
+                val json = NativeBoot.homeRows(a.applicationContext, home, true)
                 val plugin = NativeHomePlugin.instance ?: return@Thread
                 lastHeader = header(a.applicationContext, curTitle, 0, "", "home").toString()
                 a.runOnUiThread {
