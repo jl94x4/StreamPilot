@@ -397,6 +397,15 @@ object NativeBoot {
             val libs = (0 until saved.optJSONArray("libs")!!.length()).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
                 .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
             lastDrawn = saved.getString("rows")
+            // the saved Home is what you see first: random-order rows keep that order when the fresh Home arrives (until the next Home press)
+            try {
+                val savedRows = JSONObject(lastDrawn).optJSONArray("rows")
+                for (i in 0 until (savedRows?.length() ?: 0)) {
+                    val r = savedRows!!.optJSONObject(i) ?: continue
+                    val its = r.optJSONArray("items") ?: continue
+                    frozenOrder.putIfAbsent(r.optString("id"), (0 until its.length()).mapNotNull { its.optJSONObject(it) }.filter { !it.optBoolean("viewMore") }.map { it.optString("key") })
+                }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
             saved.optJSONArray("hero")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { NativeHero.put(it) } }
             NativeHero.init(context)
             plugin.showRowsJson(lastDrawn)
@@ -585,7 +594,7 @@ object NativeBoot {
         }
         if (!library && player.optBoolean("showWatchlist", true)) watchlistItems?.takeIf { it.isNotEmpty() }?.let { wl ->
             val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
-            row("home.watchlist", s.t("mediaPlayerPage.navWatchlist").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Watchlist", wl.filter { !BrowseCards.isMusic(it) }, false)?.let { rows.put(it) }
+            row("home.watchlist", s.t("mediaPlayerPage.navWatchlist").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Watchlist", wl.filter { !BrowseCards.isMusic(it) }, false)?.let { pushViewMore(context, it, arrayOf("watchlist")); rows.put(it) }
         }
         if (!library && player.optBoolean("showOnNowHome", false)) onNowItems?.takeIf { it.isNotEmpty() }?.let { now ->
             val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
@@ -630,19 +639,34 @@ object NativeBoot {
      */
     private fun addViewMore(context: Context, hub: JSONObject, libraries: JSONArray?, row: JSONObject) {
         val blob = hub.optString("identifier") + " " + hub.optString("hubKey") + " " + hub.optString("title")
-        if (!Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(blob) || Regex("continue|ondeck|on[.\\s_-]?deck|playlist", RegexOption.IGNORE_CASE).containsMatchIn(blob)) return
-        val id = Regex("/library/sections/(\\d+)/recentlyAdded").find(hub.optString("hubKey"))?.groupValues?.get(1)
-            ?: Regex("recentlyAdded\\.(\\d+)").find(hub.optString("identifier"))?.groupValues?.get(1) ?: return
+        if (Regex("continue|ondeck|on[.\\s_-]?deck", RegexOption.IGNORE_CASE).containsMatchIn(blob)) return
         val serverId = hub.optString("serverId")
-        var lib: JSONObject? = null
-        for (i in 0 until (libraries?.length() ?: 0)) {
-            val l = libraries!!.optJSONObject(i) ?: continue
-            if (l.optString("key").substringAfterLast("::") == id && (serverId.isEmpty() || l.optString("serverId").let { it.isEmpty() || it == serverId })) { lib = l; break }
+        val recent = Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(blob) && !Regex("playlist", RegexOption.IGNORE_CASE).containsMatchIn(blob)
+        var target: Array<String>? = null
+        if (recent) {
+            val id = Regex("/sections/(\\d+)/recent", RegexOption.IGNORE_CASE).find(hub.optString("hubKey"))?.groupValues?.get(1)
+                ?: Regex("recentlyadded\\.(\\d+)", RegexOption.IGNORE_CASE).find(hub.optString("identifier"))?.groupValues?.get(1)
+            var lib: JSONObject? = null
+            for (i in 0 until (libraries?.length() ?: 0)) {
+                val l = libraries!!.optJSONObject(i) ?: continue
+                if (id != null && l.optString("key").substringAfterLast("::") == id && (serverId.isEmpty() || l.optString("serverId").let { it.isEmpty() || it == serverId })) { lib = l; break }
+            }
+            if (lib != null) target = arrayOf("library", lib.optString("key"), lib.optString("title"), lib.optString("type"))
         }
-        val library = lib ?: return
+        if (target == null) {
+            // any other row with a list behind it (a collection, Trending, Music, Because you watched, a playlist): its full list
+            var path = hub.optString("hubKey").takeIf { it.isNotEmpty() && it != "null" } ?: return
+            if (!path.contains("::") && serverId.isNotEmpty()) path = "$serverId::$path"
+            target = arrayOf("hub", path, hub.optString("title"), hub.optString("identifier"), if (Js.truthy(hub.opt("heroRow"))) "1" else "0")
+        }
+        pushViewMore(context, row, target!!)
+    }
+
+    /** Adds the "View More" card to [row]; pressing it opens [target] (kind "library" / "hub" / "watchlist" first). */
+    private fun pushViewMore(context: Context, row: JSONObject, target: Array<String>) {
         val items = row.optJSONArray("items") ?: return
-        val key = "more~" + library.optString("key")
-        moreTargets[key] = arrayOf(library.optString("key"), library.optString("title"), library.optString("type"))
+        val key = "more~" + row.optString("id")
+        moreTargets[key] = target
         val label = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en").t("common.viewMore")
         items.put(JSONObject().put("key", key).put("img", "").put("backdrop", JSONObject.NULL).put("viewMore", true).put("label", label.takeIf { !it.startsWith("common.") } ?: "View More"))
     }

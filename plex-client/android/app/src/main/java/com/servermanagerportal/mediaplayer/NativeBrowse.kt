@@ -120,6 +120,50 @@ object NativeBrowse {
         open(activity, key, title, type, false)
     }
 
+    /**
+     * A row's whole list (a collection, Trending, a playlist...) as a grid of cards: 16:9 cards when the row was 16:9, posters otherwise.
+     * Read a window at a time from the hub's own address (HubPage) until the list ends or 600 titles are in.
+     */
+    fun openHub(activity: Activity, path: String, title: String, identifier: String, landscape: Boolean) {
+        NativeHomePlugin.instance?.clearBillboardNative()
+        Thread {
+            try {
+                val context = activity.applicationContext
+                val prefs = CapacitorPrefs(context)
+                val state = MirroredPlexState(prefs)
+                val pager = com.servermanagerportal.mediaplayer.data.HubPage(PlexClient(state, HttpUrlTransport()), state)
+                val items = ArrayList<JSONObject>()
+                var start = 0
+                while (items.size < 600) {
+                    val page = pager.hub(mapOf("path" to path, "title" to title, "identifier" to identifier, "start" to start.toString(), "size" to "120"))
+                    val got = Js.list(page.opt("items"))
+                    items.addAll(got)
+                    if (got.isEmpty() || !page.optBoolean("hasMore")) break
+                    start = page.optInt("nextStart", start + got.size)
+                }
+                val s = NativeSettings(prefs).player()
+                val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, prefs.get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val cards = com.servermanagerportal.mediaplayer.data.BrowseCards.cards(items, false,
+                    com.servermanagerportal.mediaplayer.data.BrowseCards.watchlistCaptions(s.optBoolean("showNewSeasonBadge", false)),
+                    Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" }, landscape, s.optJSONArray("spoilerShows"))
+                val eyebrow = strings.t("common.viewMore").takeIf { !it.startsWith("common.") } ?: "View More"
+                val data = JSONObject().put("items", cards)
+                    .put("layout", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollection(false, landscape).let { if (landscape) it.copy(cols = 5, cardW = 166.0, posterH = 93.4) else it }.toJson())
+                    .put("title", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollectionTitle(title, eyebrow, false))
+                val plugin = NativeHomePlugin.instance ?: return@Thread
+                open = true; lastCard = ""; listKind = "hub"
+                lastHeader = JSONObject().put("vw", 960).put("hidden", true).toString()
+                plugin.showLibHeaderJson(lastHeader)
+                lastData = data.toString()
+                NativeChrome.cover(false); NativeChrome.refresh()
+                plugin.showBrowseJson(lastData, 960.0, "6 10 16")
+                android.util.Log.i("NativeBoot", "hub '$title' cards=${cards.length()}")
+            } catch (e: Exception) {
+                android.util.Log.w("NativeBoot", "hub failed: ${SpLog.msg(e)}")
+            }
+        }.start()
+    }
+
     private fun restoreRecent() {
         if (recentLib.isEmpty()) return
         val prev = recentPrev
