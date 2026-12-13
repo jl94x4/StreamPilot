@@ -37,7 +37,7 @@ final class NativeBillboardView extends FrameLayout {
     private static final float LOGO_H = 84f;
     private static final float LOGO_MAX_W = 440f;
     private static final float SVC_H = 58f;
-    private static final float SVC_MAX_W = 300f;
+    private static final float SVC_MAX_W = 600f;
     private static final float GAP = 8f;
     /** The copy never climbs above this (screen px): library pages have their title and tabs up there. */
     private static final float TOP_SAFE = 96f;

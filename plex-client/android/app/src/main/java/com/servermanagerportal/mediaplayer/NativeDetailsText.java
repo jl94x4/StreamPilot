@@ -165,7 +165,7 @@ final class NativeDetailsText extends FrameLayout {
             svc.setAdjustViewBounds(true);
             svc.setScaleType(ImageView.ScaleType.FIT_START);
             svc.setMaxHeight(px(58f));
-            svc.setMaxWidth(px(300f));
+            svc.setMaxWidth(px(600f));
             if (!o.optBoolean("svcColor", false)) svc.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
             boolean done = false;
             if (!svcData.isEmpty()) {
@@ -174,14 +174,14 @@ final class NativeDetailsText extends FrameLayout {
                     Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length);
                     if (bmp != null) {
                         // At its real on-screen size: a big mark shrunk while drawing came out jagged.
-                        svc.setImageBitmap(NativeHomeImages.fittedInside(bmp, px(300f), px(58f)));
+                        svc.setImageBitmap(NativeHomeImages.fittedInside(bmp, px(600f), px(58f)));
                         done = true;
                     }
                 } catch (Throwable ignored) { SpLog.swallowed(ignored); }
             }
             if (!done && !svcUrl.isEmpty()) {
-                images.get(svcUrl, px(300f), px(58f), bmp -> {
-                    if (bmp != null) svc.setImageBitmap(NativeHomeImages.fittedInside(bmp, px(300f), px(58f)));
+                images.get(svcUrl, px(600f), px(58f), bmp -> {
+                    if (bmp != null) svc.setImageBitmap(NativeHomeImages.fittedInside(bmp, px(600f), px(58f)));
                     else svc.setVisibility(GONE);
                 });
             }

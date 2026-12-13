@@ -127,6 +127,9 @@ object BrandLogo {
         } catch (e: Throwable) { android.util.Log.w("BrandLogo", "tmdb $kind/$id: ${SpLog.msg(e)}"); null }
     }
 
+    /** TMDB company logos that turned out unusable (a solid box, a square badge, a smudge): skipped, so the next company with a proper mark is used instead. */
+    private val bad: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     /** First candidate with a mark: the bundled / catalogue one, else TMDB's own logo for it. */
     private fun pick(list: List<Cand>, known: Boolean = false): String? {
         // marks we prefer over what the catalogue / TMDB would give
@@ -136,7 +139,7 @@ object BrandLogo {
         for (c in list) if (Regex("^bbc( .*)?$").matches(StudioLogos.normalize(c.name))) return "/static/logos/bbc.svg"
         for (c in list) if (Regex("^(itvx?|itv [1-4x]|itv[1-4]|itv hub|itv studios?)$").matches(StudioLogos.normalize(c.name))) return "/static/logos/itv.svg"
         for (c in list) StudioLogos.match(c.name, catalog)?.logoPath?.takeIf { it.isNotEmpty() }?.let { return it }
-        return if (known) null else list.firstOrNull { it.tmdbLogo.isNotEmpty() }?.tmdbLogo
+        return if (known) null else list.firstOrNull { it.tmdbLogo.isNotEmpty() && it.tmdbLogo !in bad }?.tmdbLogo
     }
 
     private fun path(item: JSONObject, f: Facts?): String? {
@@ -175,11 +178,25 @@ object BrandLogo {
             if (wait) f = fetch(context, key.first, key.second)
             else if (asked.add(key.second)) Thread { if (fetch(context, key.first, key.second) != null) later?.invoke() }.start()
         }
-        val p = path(item, f)
+        var p = path(item, f)
         if (p == null) return ""
-        val ck = p + if (coloured(context)) "|c" else ""
-        if (!wait && !cache.containsKey(ck)) { Thread { cache.getOrPut(ck) { render(context, p) }; later?.invoke() }.start(); return "" }
-        return cache.getOrPut(ck) { render(context, p) }
+        var ck = p + if (coloured(context)) "|c" else ""
+        if (!wait && !cache.containsKey(ck)) { Thread { settle(context, item, f)?.let { }; later?.invoke() }.start(); return "" }
+        return settle(context, item, f).orEmpty()
+    }
+
+    /** Draws the mark for the item; a TMDB logo that is unusable is remembered as bad and the next candidate is tried (up to four). */
+    private fun settle(context: Context, item: JSONObject, f: Facts?): String? {
+        repeat(4) {
+            val p = path(item, f) ?: return ""
+            val ck = p + if (coloured(context)) "|c" else ""
+            cache[ck]?.let { return it }
+            val out = render(context, p)
+            if (out.isEmpty() && !p.startsWith("/static/logos/") && bad.add(p)) return@repeat
+            cache[ck] = out
+            return out
+        }
+        return ""
     }
 
     /** Empty margins around a mark (Sky's file has a wide one) push it in from the text edge: cut down to the visible part. */
@@ -247,13 +264,21 @@ object BrandLogo {
         return out
     }
 
+    /** A raw TMDB company logo is only worth showing as a clean, wide mark on a transparent ground: not a near-square badge, not a solid box, not a mostly-opaque smudge. */
+    private fun usable(b: Bitmap): Boolean {
+        if (b.width < b.height * 1.5f || b.width < 120) return false
+        val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        var solid = 0; for (p in px) if (android.graphics.Color.alpha(p) > 200) solid++
+        return solid < px.size * 0.80
+    }
+
     private fun render(context: Context, logoPath: String): String = try {
         val file = logoPath.substringAfterLast('/').let { if (it.startsWith("channel-4")) "channel-4-2022.svg" else it } // any Channel 4 entry draws the current mark
         val bundled = logoPath.startsWith("/static/logos/")
-        val bmp: Bitmap? = (if (bundled) context.assets.open("native-logos/$file") else java.net.URL("https://image.tmdb.org/t/p/w300" + (if (logoPath.startsWith("/")) logoPath else "/$logoPath")).openStream()).use { s ->
+        val bmp: Bitmap? = (if (bundled) context.assets.open("native-logos/$file") else java.net.URL("https://image.tmdb.org/t/p/w500" + (if (logoPath.startsWith("/")) logoPath else "/$logoPath")).openStream()).use { s ->
             if (file.endsWith(".svg")) {
                 val svg = SVG.getFromInputStream(s)
-                val w = 400; val h = (400f * (svg.documentHeight.takeIf { it > 0 } ?: 100f) / (svg.documentWidth.takeIf { it > 0 } ?: 400f)).toInt().coerceIn(40, 600)
+                val w = 800; val h = (800f * (svg.documentHeight.takeIf { it > 0 } ?: 100f) / (svg.documentWidth.takeIf { it > 0 } ?: 400f)).toInt().coerceIn(40, 600)
                 if (svg.documentViewBox == null && svg.documentWidth > 0 && svg.documentHeight > 0) svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight) // no viewBox: without one the resize crops instead of scaling
                 svg.setDocumentWidth(w.toFloat()); svg.setDocumentHeight(h.toFloat())
                 Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { svg.renderToCanvas(Canvas(it)) }
@@ -261,7 +286,6 @@ object BrandLogo {
         }
         // an unknown company's raw TMDB logo that is a small near-square badge (a production outfit's icon) looks worse than no mark
         val flat = bmp?.let { trimmed(unboxed(it)) }
-        if (!bundled && flat != null && flat.width < flat.height * 1.5f) ""
-        if (bmp == null) "" else ByteArrayOutputStream().also { trimmed(unboxed(bmp)).let { if (coloured(context)) brandInk(it, file) else readable(it) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
+        if (!bundled && (bmp == null || usable(flat!!).not())) "" else if (bmp == null) "" else ByteArrayOutputStream().also { trimmed(unboxed(bmp)).let { if (coloured(context)) brandInk(it, file) else readable(it) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
     } catch (e: Throwable) { android.util.Log.w("BrandLogo", "$logoPath: ${SpLog.msg(e)}"); "" }
 }

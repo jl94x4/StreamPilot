@@ -194,7 +194,7 @@ object NativeScreensaver {
         for (it in listOf(item, next)) {
             val k = factKey(it)
             if (k.split("|")[1].isNotEmpty() && !factCache.containsKey(k) && factAsked.add(k)) Thread {
-                factCache[k] = try {
+                val got = try {
                     val p = k.split("|")
                     val q = "mediaType=" + p[0] + "&mediaId=0&title=" + java.net.URLEncoder.encode(p[1], "UTF-8") + (if (p[2].isNotEmpty()) "&year=" + p[2] else "")
                     val r = NativeItemExtras.routes(a.applicationContext).handle("/api/discovery/fact", "GET", q, JSONObject(), setOf("all"))
@@ -208,6 +208,8 @@ object NativeScreensaver {
                     if (general > 0) rows.takeLast(general).forEach { f -> generalLines.add(f.trim()) }
                     rows.map { f -> f.trim() }.filter { f -> f.length in 40..230 }
                 } catch (_: Throwable) { emptyList() }
+                // an empty answer is usually a rate limit or a slow site: ask again in a minute and a half, not never
+                if (got.isEmpty()) { Thread.sleep(90_000L); factAsked.remove(k) } else factCache[k] = got
             }.start()
         }
         // Plex's own lines (studio, year, rating) are all of the dull kind: no fact at all beats one nobody wants
@@ -216,6 +218,7 @@ object NativeScreensaver {
         // the juiciest few, not just any: a line with something surprising in it beats a plain description
         val ranked = good.sortedByDescending { factScore(it) }
         val pick = ranked.take(maxOf(2, ranked.size / 5)).filter { factScore(it) >= 4 || ranked.size <= 3 }.randomOrNull()
+            ?: ranked.take(3).randomOrNull() // nothing surprising, but still a real line about this title
         // nothing of the title's own: a general "did you know" about films beats an empty slide
         return pick ?: all.filter { it in generalLines }.randomOrNull().orEmpty()
     }
