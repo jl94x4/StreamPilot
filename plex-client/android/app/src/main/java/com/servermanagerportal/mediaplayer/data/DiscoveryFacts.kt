@@ -342,6 +342,60 @@ class DiscoveryFacts(
         return out
     }
 
+    // ---- Fandom ----
+
+    /**
+     * The fan wiki's own Trivia / Behind the scenes / Goofs / Easter eggs bullets for the show or film. Wikidata knows which fan wiki and
+     * page belong to a title (property P6262); a title without one is tried on a wiki named like it (betterthecallsaul.fandom.com style).
+     * Fandom serves the same free MediaWiki API as Wikipedia, per wiki. Anything that does not read as a whole sentence is dropped.
+     */
+    private fun loadFandomFacts(pageTitle: String, title: String): List<String> {
+        val candidates = ArrayList<Pair<String, String>>()
+        if (pageTitle.isNotEmpty()) {
+            val key = enc(pageTitle.replace(' ', '_'))
+            val props = wikiApiJson("https://en.wikipedia.org/w/api.php?action=query&prop=pageprops&ppprop=wikibase_item&redirects=1&titles=$key&format=json&origin=*")
+            val qid = str(jsValues(props?.optJSONObject("query")?.optJSONObject("pages")).firstOrNull()?.optJSONObject("pageprops")?.opt("wikibase_item"))
+            if (Regex("^Q\\d+$").matches(qid)) {
+                val claims = wikiApiJson("https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=$qid&property=P6262&format=json&origin=*")
+                val id = str(arr(claims?.optJSONObject("claims")?.opt("P6262")).firstOrNull()?.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.opt("value"))
+                val at = id.indexOf(':')
+                if (at > 0 && Regex("^[a-z0-9-]+$").matches(id.substring(0, at))) candidates.add(id.substring(0, at) to id.substring(at + 1))
+            }
+        }
+        val slug = title.lowercase().replace(Regex("[^a-z0-9]"), "")
+        if (candidates.isEmpty() && slug.length >= 4) {
+            candidates.add(slug to title)
+            if (slug.startsWith("the") && slug.length > 7) candidates.add(slug.removePrefix("the") to title)
+        }
+        val want = Regex("^(trivia|production notes?|behind the scenes|goofs?|errors?|continuity errors?|easter eggs?|cultural references?)$", RegexOption.IGNORE_CASE)
+        for ((wiki, page) in candidates) {
+            val d = wikiApiJson("https://$wiki.fandom.com/api.php?action=parse&prop=wikitext&redirects=1&page=${enc(page)}&format=json")?.optJSONObject("parse") ?: continue
+            if (candidates.size > 1 || pageTitle.isEmpty()) {
+                // a guessed wiki: the page must be this title
+                val got = fold(str(d.opt("title")).replace(Regex("\\s*\\([^)]*\\)\\s*$"), ""))
+                if (got != fold(title.replace(Regex("\\s*\\([^)]*\\)\\s*$"), ""))) continue
+            }
+            val wt = d.optJSONObject("wikitext")?.optString("*").orEmpty()
+            val out = ArrayList<String>()
+            var on = false
+            for (raw in wt.split('\n')) {
+                val h = Regex("^==+\\s*(.+?)\\s*==+\\s*$").find(raw)
+                if (h != null) { on = want.matches(h.groupValues[1].replace("'", "").trim()); continue }
+                if (!on || !Regex("^\\*[^*]").containsMatchIn(raw)) continue
+                var l = raw.replace(Regex("^\\*+"), "")
+                l = l.replace(Regex("<ref[^>]*/>"), "").replace(Regex("(?s)<ref[^>]*>.*?</ref>"), "")
+                repeat(3) { l = l.replace(Regex("\\{\\{[^{}]*\\}\\}"), "") }
+                l = l.replace(Regex("(?i)\\[\\[(?:File|Image|Category):[^\\]]*\\]\\]"), "").replace(Regex("\\[\\[(?:[^\\]|]*\\|)?([^\\]]*)\\]\\]"), "$1")
+                    .replace(Regex("'{2,}"), "").replace(Regex("<[^>]+>"), "").replace("&nbsp;", " ").replace(Regex("\\s+"), " ").trim()
+                // a template that carried a name leaves a gap behind (", ," / "is the only episode"): such a line is dropped, not shown broken
+                if (l.length in 40..240 && Regex("[.!?\"”]$").containsMatchIn(l) && Regex("^[A-Z\"“]").containsMatchIn(l) &&
+                    !Regex("\\s[,.;:]|,\\s*,|\\(\\s*\\)|\\bhttps?:|\\[|\\]|\\|").containsMatchIn(l)) out.add(l)
+            }
+            if (out.isNotEmpty()) return out.take(30)
+        }
+        return emptyList()
+    }
+
     // ---- the route ----
 
     private fun key(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
@@ -352,11 +406,11 @@ class DiscoveryFacts(
         val wiki = try { loadWikiFacts(q) } catch (_: Exception) { Wiki(emptyList(), "") }
         val wikiName = trim(q["title"].orEmpty().replace(Regex("\\s*\\(\\d{4}\\)\\s*$"), ""))
         val safe = { f: () -> List<String> -> pool.submit(Callable { try { f() } catch (_: Exception) { emptyList<String>() } }) }
-        val tmdbF = safe { loadTmdbFacts(q) }; val tvF = safe { loadTvmazeFacts(q) }; val wdF = safe { loadWikidataWorkFacts(wiki.pageTitle, wikiName) }
-        val tmdb = tmdbF.get(); val tvmaze = tvF.get(); val wikidata = wdF.get()
+        val tmdbF = safe { loadTmdbFacts(q) }; val tvF = safe { loadTvmazeFacts(q) }; val wdF = safe { loadWikidataWorkFacts(wiki.pageTitle, wikiName) }; val fanF = safe { loadFandomFacts(wiki.pageTitle, wikiName) }
+        val tmdb = tmdbF.get(); val tvmaze = tvF.get(); val wikidata = wdF.get(); val fandom = fanF.get()
         val seen = HashSet<String>()
-        val facts = (wiki.facts + wikidata + tvmaze + tmdb).filter { val k = key(it); k.isNotEmpty() && seen.add(k) }
-        val sources = JSONObject().put("wikipedia", wiki.facts.size).put("wikidata", wikidata.size).put("tvmaze", tvmaze.size).put("tmdb", tmdb.size)
+        val facts = (fandom + wiki.facts + wikidata + tvmaze + tmdb).filter { val k = key(it); k.isNotEmpty() && seen.add(k) }
+        val sources = JSONObject().put("wikipedia", wiki.facts.size).put("wikidata", wikidata.size).put("tvmaze", tvmaze.size).put("tmdb", tmdb.size).put("fandom", fandom.size)
         if (facts.isNotEmpty()) cache[cacheKey] = facts to sources
         return result(facts, sources)
     }

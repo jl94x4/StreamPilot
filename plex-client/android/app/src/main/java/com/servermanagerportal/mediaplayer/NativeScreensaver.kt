@@ -115,6 +115,8 @@ object NativeScreensaver {
     }
 
     private val factCache = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+    /** Lines from the fan wiki's own Trivia sections: hand-written by fans, so they rank above anything derived. */
+    private val triviaLines: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val factAsked = java.util.Collections.synchronizedSet(HashSet<String>())
 
     private fun factKey(item: JSONObject): String {
@@ -138,6 +140,7 @@ object NativeScreensaver {
         if (Regex("\\$\\d|\\b\\d+(\\.\\d+)? (million|billion)").containsMatchIn(f)) s += 2
         if (Regex("\\d").containsMatchIn(f)) s += 1
         if (f.length > 210) s -= 2
+        if (f in triviaLines) s += 6
         if (Regex(" was only \\d+ when | years old when ").containsMatchIn(f)) s += 5
         return s
     }
@@ -153,12 +156,14 @@ object NativeScreensaver {
                     val q = "mediaType=" + p[0] + "&mediaId=0&title=" + java.net.URLEncoder.encode(p[1], "UTF-8") + (if (p[2].isNotEmpty()) "&year=" + p[2] else "")
                     val r = NativeItemExtras.routes(a.applicationContext).handle("/api/discovery/fact", "GET", q, JSONObject(), setOf("all"))
                     val rows = Js.list(r?.opt("facts")).map { Js.str(it) }.ifEmpty { listOfNotNull(Js.str(r?.opt("fact")).takeIf { f -> f.isNotEmpty() && f != "null" }) }
+                    val fan = (r?.optJSONObject("sources")?.optInt("fandom", 0) ?: 0)
+                    rows.take(fan).forEach { f -> triviaLines.add(f.trim()) }
                     rows.map { f -> f.trim() }.filter { f -> f.length in 40..230 }
                 } catch (_: Throwable) { emptyList() }
             }.start()
         }
         // Plex's own lines (studio, year, rating) are all of the dull kind: no fact at all beats one nobody wants
-        val good = factCache[factKey(item)].orEmpty().filter { !dullFact.containsMatchIn(it) && !needsContext.containsMatchIn(it) }
+        val good = factCache[factKey(item)].orEmpty().filter { it in triviaLines || (!dullFact.containsMatchIn(it) && !needsContext.containsMatchIn(it)) }
         // the juiciest few, not just any: a line with something surprising in it beats a plain description
         val ranked = good.sortedByDescending { factScore(it) }
         return ranked.take(maxOf(2, ranked.size / 5)).filter { factScore(it) >= 4 || ranked.size <= 3 }.randomOrNull().orEmpty()
