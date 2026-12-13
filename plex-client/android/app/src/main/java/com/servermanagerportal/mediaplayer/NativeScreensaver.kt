@@ -214,7 +214,8 @@ object NativeScreensaver {
         }
         // Plex's own lines (studio, year, rating) are all of the dull kind: no fact at all beats one nobody wants
         val all = factCache[factKey(item)].orEmpty()
-        val good = all.filter { it !in generalLines && !needsContext.containsMatchIn(it) && (it in triviaLines || it in siteLines || it in quoteLines || !dullFact.containsMatchIn(it)) }
+        val never = Regex("\\b(runs \\d+h|usually runs|runs about \\d+ min)", RegexOption.IGNORE_CASE)
+        val good = all.filter { !never.containsMatchIn(it) && it !in generalLines && !needsContext.containsMatchIn(it) && (it in triviaLines || it in siteLines || it in quoteLines || !dullFact.containsMatchIn(it)) }
         // the juiciest few, not just any: a line with something surprising in it beats a plain description
         val ranked = good.sortedByDescending { factScore(it) }
         val pick = ranked.take(maxOf(2, ranked.size / 5)).filter { factScore(it) >= 4 || ranked.size <= 3 }.randomOrNull()

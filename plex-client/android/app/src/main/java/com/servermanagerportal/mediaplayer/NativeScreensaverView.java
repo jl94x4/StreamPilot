@@ -362,6 +362,7 @@ final class NativeScreensaverView extends FrameLayout {
         iv.setTag(artUrl);
         images.get(artUrl, artW, artH, bmp -> {
             if (bmp == null || !artUrl.equals(iv.getTag())) return;
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP); // a crop matrix made for an earlier (smaller or larger) bitmap must not outlive it
             iv.setImageBitmap(bmp);
             faceFit(iv, bmp, artUrl, artW, artH);
         });
@@ -424,6 +425,7 @@ final class NativeScreensaverView extends FrameLayout {
 
     private void applyFocus(ImageView iv, Bitmap bmp, float[] focus, int vw, int vh) {
         if (focus[0] < 0) return;
+        if (!(iv.getDrawable() instanceof android.graphics.drawable.BitmapDrawable) || ((android.graphics.drawable.BitmapDrawable) iv.getDrawable()).getBitmap() != bmp) return; // the picture was swapped meanwhile
         float scale = Math.max((float) vw / bmp.getWidth(), (float) vh / bmp.getHeight());
         float dw = bmp.getWidth() * scale, dh = bmp.getHeight() * scale;
         // the faces sit in the upper-middle of the frame, never past the edges of the picture
