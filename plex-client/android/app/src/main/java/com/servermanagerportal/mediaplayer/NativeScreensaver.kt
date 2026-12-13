@@ -124,20 +124,10 @@ object NativeScreensaver {
     }
 
     /** From Plex's own fields (always there). */
-    private fun plexFacts(item: JSONObject): List<String> {
-        val out = ArrayList<String>()
-        val isShow = Js.str(item.opt("type")).let { it == "episode" || it == "show" || it == "season" }
-        val name = (Js.str(item.opt("grandparentTitle")).ifEmpty { Js.str(item.opt("showTitle")) }.ifEmpty { Js.str(item.opt("title")) }).trim()
-        fun f(k: String) = Js.str(item.opt(k)).trim().let { if (it == "null") "" else it }
-        if (f("studio").isNotEmpty()) out.add(name + " is from " + f("studio") + ".")
-        val dirs = Js.list(item.opt("directors")).map { Js.str(it) }.filter { it.isNotEmpty() && it != "null" }
-        if (dirs.isNotEmpty()) out.add("Directed by " + dirs.take(2).joinToString(" and ") + ".")
-        if (f("year").length == 4) out.add(name + (if (isShow) " first aired" else " was released") + " in " + f("year") + ".")
-        if (f("contentRating").isNotEmpty()) out.add(name + " is rated " + f("contentRating") + ".")
-        val aud = Js.number(item.opt("audienceRating"))
-        if (aud.isFinite() && aud > 0) out.add("Audiences score " + name + " " + String.format(java.util.Locale.US, "%.1f", aud) + " out of 10.")
-        return out
-    }
+    /** Dates, running times, ratings, who made or aired it, how many seasons: nobody wants these as a "Did you know?". What is left is the stuff worth reading (budgets, where it was filmed, what it is based on, awards, behind-the-scenes lines from the article). */
+    private val dullFact = Regex(
+        "\\b(first aired|finished airing|still in production|usually runs|runs \\d+h|is filed under|out of 10|rating (on|from)|was produced by|comes from|originally made in|originally broadcast|aired on|ended in|ran for \\d+ season|was distributed by|was directed by|was created by|directed by|\\bstars\\b|is rated|plays .{1,40} in|guest stars|premiered|premiere[sd]? (on|in)|(was|were) released|released (on|in)|renewed|cancell?ed|(is|are|was) (an?|the) .{0,60}(television series|tv series|film|sitcom|miniseries|drama series|web series|documentary series)|(season|series) of \\d+ episodes|episodes? (were|was) (ordered|broadcast|aired)|is from )",
+        RegexOption.IGNORE_CASE)
 
     /** One "Did you know?" line for the slide: the extra facts (TMDB / Wikipedia, looked up in the background and kept) mixed with Plex's own. */
     private fun factFor(a: Activity, item: JSONObject, next: JSONObject, s: JSONObject): String {
@@ -154,8 +144,8 @@ object NativeScreensaver {
                 } catch (_: Throwable) { emptyList() }
             }.start()
         }
-        val all = (factCache[factKey(item)].orEmpty() + plexFacts(item))
-        return all.randomOrNull().orEmpty()
+        // Plex's own lines (studio, year, rating) are all of the dull kind: no fact at all beats one nobody wants
+        return factCache[factKey(item)].orEmpty().filter { !dullFact.containsMatchIn(it) }.randomOrNull().orEmpty()
     }
 
     /** The picture source shown above the clock ("Continue Watching", "Trending" ...), unless Settings > Screensaver > Show picture source is off. */
