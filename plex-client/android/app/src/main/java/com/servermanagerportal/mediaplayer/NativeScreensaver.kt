@@ -30,7 +30,7 @@ object NativeScreensaver {
     private val next = Runnable { advance() }
 
     /** Home calls this with the pools it just built (continue, watchlist, every hub's titles by hub name). */
-    fun setPools(p: Map<String, List<JSONObject>>) { pools = p }
+    fun setPools(p: Map<String, List<JSONObject>>) { pools = p; ui.post { warmSource() } }
 
     private fun settings(): JSONObject = try { com.servermanagerportal.mediaplayer.data.NativeSettings(CapacitorPrefs(activity!!.applicationContext)).player() } catch (_: Exception) { JSONObject() }
 
@@ -59,6 +59,7 @@ object NativeScreensaver {
 
     @JvmStatic fun rearm() {
         ui.removeCallbacks(idle)
+        if (!showing) warmSource()
         if (activity == null) return
         ui.postDelayed(idle, Math.max(30_000L, delayMs()))
     }
@@ -68,22 +69,58 @@ object NativeScreensaver {
     private fun homeVisible(): Boolean =
         !PlayerBridge.get().isPlayerForeground() && !NativeNavigator.active && !NativeBrowse.open && !NativeSettingsScreen.open
 
+    /** What each picture source asks the libraries for (the web's /screensaver pools): sort, and whether only unwatched titles. */
+    private val libraryQueries = mapOf(
+        "recently_added" to "sort=addedAt:desc", "new_releases" to "sort=originallyAvailableAt:desc", "popular" to "sort=audienceRating:desc",
+        "most_watched" to "sort=viewCount:desc", "unwatched" to "sort=audienceRating:desc&unwatched=1", "recommended" to "sort=audienceRating:desc&unwatched=1",
+        "random" to "sort=random", "trending" to "sort=viewCount:desc", "trailers" to "sort=random")
+    private val remote = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<JSONObject>>>()
+    private val remoteAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** Fetches the chosen source's pictures from the libraries in the background (kept 30 minutes), so the screensaver has them when it starts. */
+    private fun warmSource() {
+        val a = activity ?: return
+        val source = settings().optString("screensaverSource", "continue_watching")
+        val query = libraryQueries[source] ?: return
+        val held = remote[source]
+        if ((held != null && System.currentTimeMillis() - held.first < 30 * 60_000L) || !remoteAsked.add(source)) return
+        Thread {
+            try {
+                val routes = NativeItemExtras.routes(a.applicationContext)
+                val libs = routes.handle("/api/media-player/libraries", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("libraries") ?: return@Thread
+                val out = ArrayList<JSONObject>()
+                val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                for (i in 0 until minOf(libs.length(), 8)) {
+                    val lib = libs.optJSONObject(i) ?: continue
+                    val type = lib.optString("type")
+                    if (type != "movie" && type != "show") continue
+                    val items = routes.handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(lib.optString("key"), "UTF-8").replace("+", "%20"), "GET", "size=30&$query", JSONObject(), setOf("all"))?.optJSONArray("items") ?: continue
+                    for (j in 0 until items.length()) {
+                        val it = items.optJSONObject(j) ?: continue
+                        // a new release has come out already: not a listed-ahead date
+                        if (source == "new_releases" && it.optString("originallyAvailableAt").let { d -> d.isNotEmpty() && d > today }) continue
+                        out.add(it)
+                    }
+                }
+                if (out.isNotEmpty()) remote[source] = System.currentTimeMillis() to out
+            } catch (ex: Throwable) { SpLog.swallowed(ex) }
+            finally { remoteAsked.remove(source) }
+        }.start()
+    }
+
     private fun poolFor(source: String): List<JSONObject> {
         val p = pools
         val all = p["all"].orEmpty()
         val pick: List<JSONObject>? = when (source) {
             "continue_watching" -> p["continue"]
             "watchlist" -> p["watchlist"]
-            "trending" -> match(p, "trend")
-            "popular" -> match(p, "popular|top")
-            "new_releases" -> match(p, "new|release")
-            "recently_added" -> match(p, "recent")
-            "most_watched" -> match(p, "most")
-            "unwatched" -> all.filter { !it.optBoolean("watched") }
-            "recommended" -> match(p, "recommend|because")
-            else -> all
+            "trending" -> match(p, "trend") ?: remote[source]?.second
+            "recommended" -> match(p, "recommend|because") ?: remote[source]?.second
+            else -> remote[source]?.second
         }
-        return (pick?.takeIf { it.isNotEmpty() } ?: p["continue"]?.takeIf { it.isNotEmpty() } ?: all)
+        // a chosen source with nothing yet (still loading, or none) shows whatever Home holds, not always Continue Watching
+        val fallback = if (source == "continue_watching" || source == "watchlist") p["continue"] else null
+        return (pick?.takeIf { it.isNotEmpty() } ?: fallback?.takeIf { it.isNotEmpty() } ?: all.takeIf { it.isNotEmpty() } ?: p["continue"].orEmpty())
             .filter { art(it).isNotEmpty() }
     }
 
@@ -107,6 +144,7 @@ object NativeScreensaver {
         val s = settings()
         if (!homeVisible()) { rearm(); return }
         val items = poolFor(s.optString("screensaverSource", "continue_watching"))
+        warmSource()
         if (items.isEmpty()) { rearm(); return }
         deck = items.shuffled().distinctBy { Js.str(it.opt("grandparentRatingKey")).ifEmpty { Js.str(it.opt("ratingKey")) } }
         index = 0
