@@ -91,6 +91,8 @@ object NativeBoot {
 
     private fun afterAuth(activity: Activity, fresh: Boolean) {
         val context = activity.applicationContext
+        // After a fresh sign-in the sign-in screens are gone and the first Home takes a while to load: the splash covers that wait (no black screen)
+        if (fresh) activity.runOnUiThread { try { NativeBootSplash.show(activity, try { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }) } catch (_: Throwable) { } }
         Thread {
             try {
                 if (!fresh && isTv(context)) {

@@ -11,7 +11,7 @@ import org.json.JSONObject
  * signed in at once) and handed to the page with `bootAuthDone` so its own storage follows.
  */
 object NativeBootAuth {
-    private enum class Stage { CONNECT, PIN, HOME }
+    private enum class Stage { CONNECT, PIN, HOME, SETUP }
 
     @Volatile private var stage = Stage.CONNECT
     @Volatile private var active = false
@@ -20,6 +20,13 @@ object NativeBootAuth {
     @Volatile private var error = ""
     @Volatile private var homeError = ""
     private var pinCode = ""
+    private var ctx: Context? = null
+    // First-run "Make Home yours": the saved servers, the libraries that can have a Home row, and the hearts chosen so far.
+    @Volatile private var setupLoading = true
+    @Volatile private var setupSaving = false
+    private var setupServers = JSONArray()
+    private var setupLibs = JSONArray()
+    private var setupPicks = JSONObject()
     private var users = JSONArray()
     private var homeToken = ""
     private val writes = JSONObject()
@@ -46,7 +53,7 @@ object NativeBootAuth {
 
     @JvmOverloads fun start(context: Context, done: (() -> Unit)? = null) {
         if (active) { render(); return }
-        onDone = done; pickerOnly = false
+        onDone = done; pickerOnly = false; ctx = context.applicationContext
         active = true
         previous = NativeHomePlugin.interceptor
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, _, key ->
@@ -101,6 +108,7 @@ object NativeBootAuth {
                     .put("subtitle", if (none) "Press Back to stay signed in, or log out of this Plex account." else "Choose a Plex Home profile to continue.").put("error", homeError).put("users", list)
                     .put("buttons", if (pickerOnly) JSONArray().put(button("logout", "Log out")) else JSONArray().put(button("start-over", "Use a different account")))
             }
+            Stage.SETUP -> setupJson(o)
             Stage.PIN -> o.put("stage", "text").put("title", "Link this device").put("subtitle", "On any phone or computer, open plex.tv/link and enter the code below.")
                 .put("code", pinCode).put("codeHint", "Enter this at plex.tv/link").put("status", "Waiting for Plex").put("error", error)
                 .put("buttons", JSONArray().put(button("start-over", "Start over")))
@@ -113,7 +121,102 @@ object NativeBootAuth {
         NativeHomePlugin.instance?.showAuthJson(o.toString())
     }
 
+    private fun choices(): List<JSONObject> = (0 until setupLibs.length()).mapNotNull { setupLibs.optJSONObject(it) }.filter {
+        it.optString("type") in setOf("movie", "show", "artist") && pickKey(it).isNotEmpty()
+    }
+
+    private fun pickKey(lib: JSONObject): String {
+        val server = lib.optString("serverId"); val section = lib.optString("key").substringAfterLast("::").filter { it.isDigit() }
+        return if (server.isNotEmpty() && section.isNotEmpty()) "$server::$section" else ""
+    }
+
+    private fun setupJson(o: JSONObject) {
+        val list = choices()
+        val shown = list.count { setupPicks.optBoolean(pickKey(it), true) }
+        val many = (0 until setupServers.length()).count { setupServers.optJSONObject(it)?.optBoolean("enabled") == true } > 1
+        val libs = JSONArray()
+        for (l in list) {
+            val type = l.optString("type")
+            val kind = when (type) { "movie" -> "Movies"; "show" -> "TV shows"; else -> "Music" }
+            val server = if (many) l.optString("serverName") else ""
+            libs.put(JSONObject().put("title", l.optString("title")).put("type", type).put("sub", kind + if (server.isNotEmpty()) " · $server" else "")
+                .put("shown", setupPicks.optBoolean(pickKey(l), true)))
+        }
+        val buttons = JSONArray().put(button("fr-continue", "Continue to Home  →", true))
+        if (!setupLoading && list.size > 1) buttons.put(button("fr-all", if (shown < list.size) "Heart all" else "Clear all"))
+        o.put("stage", "setup").put("eyebrow", "Almost there").put("title", "Make Home").put("titleAccent", "yours.")
+            .put("subtitle", "Heart the libraries you want on Home. Empty a heart to keep that library’s pinned rows out of sight.")
+            .put("count", if (!setupLoading && list.isNotEmpty()) "$shown of ${list.size} on Home" else "")
+            .put("note", "You can change all of this later in Settings → Home.").put("loading", setupLoading).put("loadingLabel", "Loading your libraries…")
+            .put("serversLabel", "Plex servers").put("libsLabel", "Home libraries").put("empty", "No libraries found yet. Continue and add them later in Settings.")
+            .put("buttons", buttons).put("servers", setupServers).put("libs", libs)
+    }
+
+    private fun loadSetup(context: Context, servers: Boolean) {
+        val routes = NativeItemExtras.routes(context)
+        try {
+            if (servers) setupServers = routes.handle("/api/media-player/servers", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("servers") ?: JSONArray()
+            val data = routes.handle("/api/media-player/libraries", "GET", "", JSONObject(), setOf("all"))
+            setupLibs = data?.optJSONArray("libraries") ?: JSONArray()
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "setup lists failed: ${SpLog.msg(e)}") }
+    }
+
+    /** After a fresh sign-in (no page to do it): choose the servers and the libraries that keep rows on Home, then on to Home. */
+    private fun enterSetup(context: Context) {
+        stage = Stage.SETUP; setupLoading = true; setupSaving = false; busy = false
+        val store = com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+        setupPicks = JSONObject(store.read().optJSONObject("homeLibraries")?.toString() ?: "{}")
+        render()
+        val gen = generation
+        Thread {
+            loadSetup(context, true)
+            if (gen != generation) return@Thread
+            setupLoading = false
+            render()
+        }.start()
+    }
+
+    private fun setupPress(context: Context, key: String) {
+        val list = choices()
+        when {
+            key == "fr-continue" -> if (!setupLoading && !setupSaving) {
+                for (l in list) { val k = pickKey(l); if (!setupPicks.has(k)) setupPicks.put(k, true) }
+                try {
+                    com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+                        .update(JSONObject().put("homeLibraries", setupPicks))
+                } catch (e: Exception) { android.util.Log.w("NativeBoot", "could not save the Home libraries: ${SpLog.msg(e)}") }
+                complete()
+            }
+            key == "fr-all" -> {
+                val on = list.count { setupPicks.optBoolean(pickKey(it), true) } < list.size
+                for (l in list) setupPicks.put(pickKey(l), on)
+                render()
+            }
+            key.startsWith("fr-lib~") -> {
+                val l = list.getOrNull(key.removePrefix("fr-lib~").toIntOrNull() ?: -1) ?: return
+                for (x in list) { val k = pickKey(x); if (!setupPicks.has(k)) setupPicks.put(k, true) }
+                setupPicks.put(pickKey(l), !setupPicks.optBoolean(pickKey(l), true))
+                render()
+            }
+            key.startsWith("fr-server~") -> if (!setupSaving) {
+                val id = key.removePrefix("fr-server~")
+                val next = (0 until setupServers.length()).mapNotNull { setupServers.optJSONObject(it) }.map { Pair(it.optString("id"), if (it.optString("id") == id) !it.optBoolean("enabled") else it.optBoolean("enabled")) }
+                val ids = next.filter { it.second }.map { it.first }
+                if (ids.isEmpty()) return
+                setupSaving = true
+                val gen = generation
+                Thread {
+                    try { call(context, "/api/media-player/servers", JSONObject().put("enabledIds", JSONArray(ids))) } catch (e: Exception) { android.util.Log.w("NativeBoot", "server pick failed: ${SpLog.msg(e)}") }
+                    loadSetup(context, true)
+                    setupSaving = false
+                    if (gen == generation) render()
+                }.start()
+            }
+        }
+    }
+
     private fun pick(context: Context, key: String) {
+        if (stage == Stage.SETUP) { if (key.startsWith("fr-")) setupPress(context, key); return } // Back does nothing here: you are already signed in
         when {
             key == "auth-plex" -> if (!busy) login(context)
             pickerOnly && key == "back" -> finish()
@@ -195,6 +298,13 @@ object NativeBootAuth {
     }
 
     private fun finish() {
+        val c = ctx
+        // A fresh sign-in has not chosen its servers and libraries yet (the old page did this): do it here before Home.
+        if (!pickerOnly && onDone != null && c != null && stage != Stage.SETUP) { enterSetup(c); return }
+        complete()
+    }
+
+    private fun complete() {
         val handed = writes.toString()
         active = false; generation++
         NativeHomePlugin.interceptor = previous
