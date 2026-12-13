@@ -307,24 +307,100 @@ object NativeBoot {
         ui.postDelayed(tick, 120_000L)
     }
 
-    /** Back from the player (or another page): check Continue Watching soon, and once more after Plex has recorded the stop. */
-    fun liveSoon(activity: Activity) {
-        if (!liveOn) return
-        val ui = android.os.Handler(android.os.Looper.getMainLooper())
-        for (d in longArrayOf(3_000L, 12_000L)) ui.postDelayed({ try { liveCheck(activity, true) } catch (ex: Exception) { SpLog.swallowed(ex) } }, d)
+    @Volatile private var playedAt = 0L
+    @Volatile private var playedKey = ""
+    @Volatile private var playedFraction = 0.0 // -1: finished, so it should be gone
+
+    /** Plex has not recorded the stop yet: its Continue Watching still lacks the title, shows it less far on, or still holds a finished one. */
+    private fun staleAfterPlay(fresh: JSONObject): Boolean {
+        if (playedKey.isEmpty() || android.os.SystemClock.uptimeMillis() - playedAt > 120_000L) return false
+        val rows = fresh.optJSONArray("rows") ?: return false
+        for (i in 0 until rows.length()) {
+            val r = rows.optJSONObject(i) ?: continue
+            if (!Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(r.optString("id") + " " + r.optString("title"))) continue
+            val items = r.optJSONArray("items") ?: continue
+            val card = (0 until items.length()).mapNotNull { items.optJSONObject(it) }.firstOrNull { it.optString("key") == playedKey }
+            return if (playedFraction < 0) card != null else card == null || card.optDouble("progress", 0.0) < playedFraction - 0.02
+        }
+        return false
+    }
+    private val liveUi = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * The player closed on [key]: its card in Continue Watching is updated at once from what we know (progress bar, first place, gone when
+     * finished), without waiting for Plex. The server's own answer then follows (liveSoon) and replaces it.
+     */
+    fun playbackStopped(key: String, positionMs: Long, durationMs: Long, ended: Boolean) {
+        playedAt = android.os.SystemClock.uptimeMillis()
+        if (key.isEmpty()) return
+        val done0 = ended || (durationMs > 0 && positionMs >= durationMs * 0.95)
+        playedKey = key; playedFraction = if (done0) -1.0 else if (durationMs > 0) positionMs.toDouble() / durationMs else 0.0
+        liveUi.post {
+            try {
+                val old = JSONObject(lastDrawn.ifEmpty { return@post })
+                val rows = old.optJSONArray("rows") ?: return@post
+                var changed = false
+                for (i in 0 until rows.length()) {
+                    val r = rows.optJSONObject(i) ?: continue
+                    if (!Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(r.optString("id") + " " + r.optString("title"))) continue
+                    val items = r.optJSONArray("items") ?: continue
+                    val at = (0 until items.length()).firstOrNull { items.optJSONObject(it)?.optString("key") == key } ?: continue
+                    val card = items.getJSONObject(at)
+                    val done = ended || (durationMs > 0 && positionMs >= durationMs * 0.95)
+                    val next = JSONArray()
+                    if (!done) {
+                        if (durationMs > 0) card.put("progress", Math.min(1.0, positionMs.toDouble() / durationMs))
+                        next.put(card)
+                    }
+                    for (j in 0 until items.length()) if (j != at) next.put(items.get(j))
+                    r.put("items", next)
+                    changed = true
+                }
+                if (!changed) return@post
+                val json = old.toString()
+                lastDrawn = json
+                NativeHomePlugin.instance?.showRowsLive(json)
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
+        }
     }
 
-    private fun liveCheck(activity: Activity, now: Boolean = false) {
+    /**
+     * Back from the player (or another page): check Continue Watching again and again until Plex's answer differs from what is shown. After a
+     * play it keeps trying for about 90 s (a stop is recorded a moment later, a slow server later still); a busy or unfocused moment just tries again.
+     */
+    fun liveSoon(activity: Activity) {
+        if (!liveOn) return
+        val afterPlay = android.os.SystemClock.uptimeMillis() - playedAt < 30_000L
+        val delays = if (afterPlay) longArrayOf(1_500L, 4_000L, 8_000L, 13_000L, 20_000L, 30_000L, 45_000L, 65_000L, 90_000L) else longArrayOf(3_000L, 12_000L)
+        var step = 0
+        val gen = ++liveGen
+        fun next() {
+            if (step >= delays.size || gen != liveGen) return
+            val d = delays[step] - (if (step > 0) delays[step - 1] else 0L)
+            step++
+            liveUi.postDelayed({
+                if (gen != liveGen) return@postDelayed
+                try { liveCheck(activity, true) { changed -> if (!changed) liveUi.post { next() } } } catch (ex: Exception) { SpLog.swallowed(ex); next() }
+            }, d)
+        }
+        next()
+    }
+    @Volatile private var liveGen = 0
+
+    /** [done] is told whether the rows changed; false also when this moment was no good (busy, no focus, not on Home), so the caller may try again. */
+    private fun liveCheck(activity: Activity, now: Boolean = false, done: ((Boolean) -> Unit)? = null) {
         val context = activity.applicationContext
-        if (!homeReady || homeLoading.get() || !activity.hasWindowFocus() || NativeScreensaver.isShowing) return
-        if (!now && android.os.SystemClock.uptimeMillis() - lastMoveAt < 10_000L) return // never while the remote is being used; the next check picks it up
-        if (!NativeChrome.onHome || NativeBrowse.open || NativeSettingsScreen.open || NativeNavigator.active) return
+        if (!homeReady || homeLoading.get() || !activity.hasWindowFocus() || NativeScreensaver.isShowing) { done?.invoke(false); return }
+        if (!now && android.os.SystemClock.uptimeMillis() - lastMoveAt < 10_000L) { done?.invoke(false); return } // never while the remote is being used; the next check picks it up
+        if (!NativeChrome.onHome || NativeBrowse.open || NativeSettingsScreen.open || NativeNavigator.active) { done?.invoke(false); return }
         Thread {
+            var changedRows = false
             try {
                 if (!homeLoading.compareAndSet(false, true)) return@Thread
                 val home = try { loadHome(context) } finally { homeLoading.set(false) }
                 applyHeroMemo(home)
                 val fresh = JSONObject(homeRows(context, home))
+                if (staleAfterPlay(fresh)) return@Thread // not yet: asked again soon
                 val old = JSONObject(lastDrawn.ifEmpty { return@Thread })
                 val oldRows = old.optJSONArray("rows") ?: return@Thread
                 val oldById = (0 until oldRows.length()).associate { oldRows.getJSONObject(it).optString("id") to oldRows.getJSONObject(it) }
@@ -342,7 +418,9 @@ object NativeBoot {
                 lastDrawn = json
                 NativeHomePlugin.instance?.showRowsLive(json)
                 updateCachedRows(context, json)
+                changedRows = true
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "live refresh failed: ${SpLog.msg(e)}") }
+            finally { done?.invoke(changedRows) }
         }.start()
     }
 
@@ -363,6 +441,7 @@ object NativeBoot {
         lastDrawn = json
         NativeHomePlugin.instance?.showRowsJson(json)
         updateCachedRows(context, json)
+        changedRows = true
     }
 
     private fun updateCachedRows(context: Context, json: String) {

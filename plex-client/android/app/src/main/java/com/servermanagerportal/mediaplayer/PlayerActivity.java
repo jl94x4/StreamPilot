@@ -8121,6 +8121,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (player != null) {
             try {
                 positionMs = contentPositionMs();
+                try { NativeBoot.INSTANCE.playbackStopped(ratingKey, positionMs, contentDurationMs(), ended || playbackEnded); } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 emitProgress("stopped");
                 player.setPlayWhenReady(false);
             } catch (Throwable ignored) { SpLog.swallowed(ignored); }
