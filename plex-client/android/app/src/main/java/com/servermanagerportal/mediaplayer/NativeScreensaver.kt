@@ -129,6 +129,18 @@ object NativeScreensaver {
         "\\b(first aired|finished airing|still in production|usually runs|runs \\d+h|is filed under|out of 10|rating (on|from)|was produced by|comes from|originally made in|originally broadcast|aired on|ended in|ran for \\d+ season|was distributed by|was directed by|was created by|directed by|\\bstars\\b|is rated|plays .{1,40} in|guest stars|premiered|premiere[sd]? (on|in)|(was|were) released|released (on|in)|renewed|cancell?ed|(is|are|was) (an?|the) .{0,60}(television series|tv series|film|sitcom|miniseries|drama series|web series|documentary series)|(season|series) of \\d+ episodes|episodes? (were|was) (ordered|broadcast|aired)|is from )",
         RegexOption.IGNORE_CASE)
 
+    /** How surprising a line reads: behind-the-scenes mishaps, improvisation, records, near-misses and big numbers score high; plain description scores nothing. */
+    private val juicy = Regex("improvis|ad-lib|unscripted|banned|censor|controvers|lawsuit|sued|record|first ever|never before|almost|nearly|originally|initially|intended|cut from|deleted|real-life|true story|actually|secretly|cameo|uncredited|rejected|turned down|stunt|injur|accident|hospital|weeks|hand-drawn|practical effects|prosthetic|reportedly|nickname|coincidence|inspired by|shot in|filmed in|built|replaced|fired|walked out|feud|prank|real |lost money|flop|made back|times its budget|bomb|cult|oscar|emmy|bafta|world record|only (film|show|series|actor)", RegexOption.IGNORE_CASE)
+    private val needsContext = Regex("^((he|she|it|they|his|her|its|their|this|these|those|however|also|additionally|then|later|subsequently|meanwhile|in addition|according|but|and|so|thus)\\b|in \\d{4},)", RegexOption.IGNORE_CASE)
+
+    private fun factScore(f: String): Int {
+        var s = juicy.findAll(f).map { it.value.lowercase() }.distinct().count() * 3
+        if (Regex("\\$\\d|\\b\\d+(\\.\\d+)? (million|billion)").containsMatchIn(f)) s += 2
+        if (Regex("\\d").containsMatchIn(f)) s += 1
+        if (f.length > 210) s -= 2
+        return s
+    }
+
     /** One "Did you know?" line for the slide: the extra facts (TMDB / Wikipedia, looked up in the background and kept) mixed with Plex's own. */
     private fun factFor(a: Activity, item: JSONObject, next: JSONObject, s: JSONObject): String {
         if (!s.optBoolean("screensaverShowFacts", true)) return ""
@@ -145,7 +157,10 @@ object NativeScreensaver {
             }.start()
         }
         // Plex's own lines (studio, year, rating) are all of the dull kind: no fact at all beats one nobody wants
-        return factCache[factKey(item)].orEmpty().filter { !dullFact.containsMatchIn(it) }.randomOrNull().orEmpty()
+        val good = factCache[factKey(item)].orEmpty().filter { !dullFact.containsMatchIn(it) && !needsContext.containsMatchIn(it) }
+        // the juiciest few, not just any: a line with something surprising in it beats a plain description
+        val ranked = good.sortedByDescending { factScore(it) }
+        return ranked.take(maxOf(2, ranked.size / 5)).filter { factScore(it) >= 4 || ranked.size <= 3 }.randomOrNull().orEmpty()
     }
 
     /** The picture source shown above the clock ("Continue Watching", "Trending" ...), unless Settings > Screensaver > Show picture source is off. */

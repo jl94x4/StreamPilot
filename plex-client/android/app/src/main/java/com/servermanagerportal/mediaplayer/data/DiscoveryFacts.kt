@@ -207,6 +207,11 @@ class DiscoveryFacts(
         if (truthy(d.opt("tagline"))) out.add("The tagline for $name was \"${trim(str(d.opt("tagline")))}\".")
         if (mediaType == "movie") {
             if (num(d.opt("budget")) >= 1e6) out.add("$name had a budget of about ${money(num(d.opt("budget")))}.")
+            val bud = num(d.opt("budget")); val rev = num(d.opt("revenue"))
+            if (bud >= 1e6 && rev >= 1e6) {
+                if (rev / bud >= 4) out.add("$name made back about ${Math.round(rev / bud)} times its budget.")
+                else if (rev < bud * 0.6) out.add("$name lost money: about ${money(rev)} at the box office against a ${money(bud)} budget.")
+            }
             if (num(d.opt("revenue")) >= 1e6) out.add("$name earned about ${money(num(d.opt("revenue")))} at the box office.")
             val rt = num(d.opt("runtime"))
             if (rt > 0) out.add("$name runs ${Math.floor(rt / 60).toLong()}h ${(rt % 60).toLong()}m.")
