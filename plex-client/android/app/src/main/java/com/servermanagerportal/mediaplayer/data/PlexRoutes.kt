@@ -209,7 +209,7 @@ class PlexRoutes(
             val k = key(1)
             val tail = seg.drop(2)
             if (on("item") && get) when (tail) {
-                emptyList<String>() -> return items.item(k, server)
+                emptyList<String>() -> return items.item(k, server, q["light"] == "1")
                 listOf("more") -> return sub.more(k, server)
                 listOf("cast") -> return sub.cast(k, server)
                 listOf("popular-tracks") -> return sub.popularTracks(k, server)

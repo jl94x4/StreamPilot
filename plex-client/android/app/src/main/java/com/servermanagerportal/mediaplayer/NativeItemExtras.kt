@@ -91,6 +91,19 @@ object NativeItemExtras {
         return a
     }
 
+    private val lightAnswers = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+
+    /** Scores and marks only (no children, extras or next-up): a fraction of the full answer, for a billboard. Held for the session. */
+    fun fetchLight(context: Context, key: String, serverId: String?): JSONObject? {
+        cachedAnswer(key)?.let { return it }
+        lightAnswers[key]?.let { return it }
+        val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
+        val q = itemQuery(serverId).let { if (it.isEmpty()) "light=1" else "$it&light=1" }
+        val a = routes(context).handle("/api/media-player/item/$enc", "GET", q, JSONObject(), setOf("all")) ?: return null
+        lightAnswers[key] = a
+        return a
+    }
+
     /** Fetches [key]'s item (and, for an episode, its show and season) in the background so opening it from Home draws at once. */
     fun prefetch(context: Context, key: String, serverId: String?) {
         if (key.isEmpty() || cachedAnswer(key) != null) return

@@ -28,7 +28,42 @@ object NativeHero {
     @Volatile var firstKey = ""
     fun item(key: String): JSONObject? = items[key]
     private val order = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
-    fun put(item: JSONObject) { val k = Js.str(item.opt("ratingKey")); if (k.isNotEmpty()) { items[k] = item; order.add(k); if (firstKey.isEmpty()) firstKey = k } }
+    // Scores and marks seen before, kept on disk: the next launch draws them at once instead of waiting on the server for every card.
+    private val memo = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+    private val memoFields = listOf("ratings", "commonSenseMedia", "studioLabels", "networkLabels", "studio", "tmdbId", "showTmdbId")
+    @Volatile private var memoSaved = 0L
+    private fun memoFile() = appContext?.let { java.io.File(it.filesDir, "hero-ratings.json") }
+    private fun loadMemo() {
+        try {
+            val f = memoFile()?.takeIf { it.exists() } ?: return
+            val o = JSONObject(f.readText()); val now = System.currentTimeMillis()
+            for (k in o.keys()) { val e = o.optJSONObject(k) ?: continue; if (now - e.optLong("at") < 14L * 86_400_000L) memo[k] = e }
+        } catch (ex: Throwable) { SpLog.swallowed(ex) }
+    }
+    private fun remember(key: String, item: JSONObject) {
+        if (ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0) return
+        val e = JSONObject().put("at", System.currentTimeMillis())
+        for (f in memoFields) if (item.has(f)) e.put(f, item.opt(f))
+        memo[key] = e
+        val now = System.currentTimeMillis()
+        if (now - memoSaved < 5000) return
+        memoSaved = now
+        Thread {
+            try {
+                Thread.sleep(4000)
+                val o = JSONObject()
+                for ((k, v) in memo.entries.sortedByDescending { it.value.optLong("at") }.take(400)) o.put(k, v)
+                memoFile()?.writeText(o.toString())
+            } catch (ex: Throwable) { SpLog.swallowed(ex) }
+        }.start()
+    }
+    private fun recall(key: String, item: JSONObject) {
+        val e = memo[key] ?: return
+        if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0) && item.has("studioLabels")) return
+        for (f in memoFields) if (e.has(f) && !(f == "ratings" && (ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0))) item.put(f, e.opt(f))
+    }
+
+    fun put(item: JSONObject) { val k = Js.str(item.opt("ratingKey")); if (k.isNotEmpty()) { recall(k, item); items[k] = item; order.add(k); if (firstKey.isEmpty()) firstKey = k } }
     /** The first n items put (the top rows), saved so the billboard can be drawn before Home has reloaded. */
     fun snapshot(n: Int): JSONArray { val out = JSONArray(); synchronized(order) { order.take(n).forEach { k -> items[k]?.let { out.put(it) } } }; return out }
     private var current = ""
@@ -42,6 +77,7 @@ object NativeHero {
         val player = NativeSettings(prefs).player()
         dateFormat = player.optString("dateFormat", "long").ifEmpty { "long" }
         sources = player.optJSONObject("ratingSources")
+        loadMemo()
     }
 
     private fun t(key: String, vars: Map<String, Any?> = emptyMap()): String {
@@ -65,7 +101,7 @@ object NativeHero {
         try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${SpLog.msg(e)}") }
         if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 || !item.has("studioLabels")) && !fetched.contains(key)) {
             ui.removeCallbacksAndMessages("hero")
-            ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 250)
+            ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 80)
         }
     }
 
@@ -80,9 +116,10 @@ object NativeHero {
                     if (!item.has("studioLabels") || ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0) {
                         val key = str(item.opt("ratingKey"))
                         val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
-                        val full = NativeItemExtras.fetchItem(c, key, item.optString("serverId").ifEmpty { null }, false)?.optJSONObject("item") // also held for the title page, so opening it finds the item ready
+                        val full = NativeItemExtras.fetchLight(c, key, item.optString("serverId").ifEmpty { null })?.optJSONObject("item") // also held for the title page, so opening it finds the item ready
                         if (full != null) { full.optJSONObject("ratings")?.let { item.put("ratings", it) }; if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia")); for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
-                        Thread.sleep(300)
+                        remember(key, item)
+                        Thread.sleep(60)
                     }
                     BrandLogo.data(c, item)
                 } catch (ex: Throwable) { SpLog.swallowed(ex) }
@@ -103,8 +140,7 @@ object NativeHero {
             try {
                 val item = items[key] ?: return@Thread
                 val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
-                val full = NativeItemExtras.routes(c).handle("/api/media-player/item/$key", "GET", q, JSONObject(), setOf("all"))?.optJSONObject("item") ?: run { android.util.Log.i("NativeBoot", "hero hydrate null"); return@Thread }
-                android.util.Log.i("NativeBoot", "hero hydrate $key keys=${full.keys().asSequence().toList()} item=${full.optJSONObject("item")?.keys()?.asSequence()?.toList()}")
+                val full = NativeItemExtras.fetchLight(c, key, item.optString("serverId").ifEmpty { null })?.optJSONObject("item") ?: run { android.util.Log.i("NativeBoot", "hero hydrate null"); return@Thread }
                 // what the studio / network mark needs (a hub card carries none of it)
                 for (f in listOf("tmdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f))
                 if (!item.has("studioLabels")) item.put("studioLabels", JSONArray())
@@ -112,6 +148,7 @@ object NativeHero {
                 item.put("ratings", ratings)
                 if (str(item.opt("summary")).isEmpty() && full.optString("summary").isNotEmpty()) item.put("summary", full.optString("summary"))
                 if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia"))
+                remember(key, item)
                 if (key == current && NativeChrome.onHome && !NativeNavigator.active) NativeHomePlugin.instance?.showBillboardJson(payload(item).toString())
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${SpLog.msg(e)}") }
         }.start()

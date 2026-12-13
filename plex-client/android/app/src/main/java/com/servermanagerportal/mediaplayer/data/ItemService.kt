@@ -250,7 +250,8 @@ class ItemService(
     private fun nonEmpty(v: Any?) = v is JSONArray && v.length() > 0
     private fun nul(v: Any?): Any = v ?: JSONObject.NULL
 
-    fun item(key: String, serverId: String?): JSONObject {
+    /** [light]: only what a billboard needs (scores, studio marks, age rating): no children, extras or next-up. */
+    fun item(key: String, serverId: String?, light: Boolean = false): JSONObject {
         val server = resolveServer(serverId, key) ?: throw PlexHttpException(0, "No Plex server")
         val mapper = PlexItemMapper(server)
         val meta = metadata(key, server)
@@ -258,10 +259,27 @@ class ItemService(
         val ownKey = Js.str(item.opt("ratingKey"))
         if (ownKey.isNotEmpty()) owners[ownKey] = server.id
         val type = Js.str(item.opt("type"))
+        // every slow lookup starts now, side by side: the provider scores (IMDb / Rotten Tomatoes), the show, its children, the age rating
+        val providerF = later { if ((type == "episode" || type == "movie" || type == "show") && Js.truthy(item.optJSONObject("ratings")?.opt("imdb")).not() && Js.truthy(item.optJSONObject("ratings")?.opt("rottenTomatoes")).not()) try { enrichProviderRatings(meta, server) } catch (_: Exception) { null } else null }
+        val showKey = when (type) { "season" -> Js.str(item.opt("parentRatingKey")); "episode" -> Js.str(item.opt("grandparentRatingKey")); else -> "" }
+
+        val showMetaF = later { if (showKey.isNotEmpty() && (type == "season" || type == "episode")) try { metadata(showKey, server) } catch (_: Exception) { null } else null }
+        val childrenF = later {
+            if (light) emptyList() else when {
+                type == "show" || type == "artist" -> childrenOf(key, server, excludeAllLeaves = true)
+                type == "season" || type == "album" -> childrenOf(key, server)
+                type == "track" && Js.truthy(item.opt("parentRatingKey")) -> childrenOf(Js.str(item.opt("parentRatingKey")), server)
+                else -> emptyList()
+            }
+        }
+        val extrasF = later { if (!light && (type == "movie" || type == "show")) try { loadItemExtras(key, server, meta) } catch (_: Exception) { emptyList() } else emptyList() }
+        val onDeckF = later { if (!light && (type == "show" || type == "season")) resolvePlayableEpisode(key, server, type) else null }
+
+        val csmF = later { if (type == "movie" || type == "show" || type == "season" || type == "episode") { val csmMeta = if (type == "movie" || type == "show") meta else (showMetaF.get() ?: meta); try { enrichCommonSenseMedia(csmMeta, server) } catch (_: Exception) { null } } else null }
         if (type == "episode" || type == "movie" || type == "show") {
             val ratings0 = item.optJSONObject("ratings")
             if (ratings0?.opt("imdb").let { !Js.truthy(it) } && ratings0?.opt("rottenTomatoes").let { !Js.truthy(it) }) {
-                val extra = try { enrichProviderRatings(meta, server) } catch (_: Exception) { null }
+                val extra = try { providerF.get() } catch (_: Exception) { null }
                 if (extra != null) {
                     val merged = JSONObject(ratings0?.toString() ?: "{}")
                     for (name in extra.keys().asSequence().toList()) {
@@ -274,20 +292,6 @@ class ItemService(
         }
         val ratingsNow = item.optJSONObject("ratings")
         val ratingsEmpty = ratingsNow == null || ratingsNow.keys().asSequence().none { Js.truthy(ratingsNow.opt(it)) }
-        val showKey = when (type) { "season" -> Js.str(item.opt("parentRatingKey")); "episode" -> Js.str(item.opt("grandparentRatingKey")); else -> "" }
-
-        val showMetaF = later { if (showKey.isNotEmpty() && (type == "season" || type == "episode")) try { metadata(showKey, server) } catch (_: Exception) { null } else null }
-        val childrenF = later {
-            when {
-                type == "show" || type == "artist" -> childrenOf(key, server, excludeAllLeaves = true)
-                type == "season" || type == "album" -> childrenOf(key, server)
-                type == "track" && Js.truthy(item.opt("parentRatingKey")) -> childrenOf(Js.str(item.opt("parentRatingKey")), server)
-                else -> emptyList()
-            }
-        }
-        val extrasF = later { if (type == "movie" || type == "show") try { loadItemExtras(key, server, meta) } catch (_: Exception) { emptyList() } else emptyList() }
-        val onDeckF = later { if (type == "show" || type == "season") resolvePlayableEpisode(key, server, type) else null }
-
         val showMeta = showMetaF.get()
         if (showMeta != null) {
             val showItem = mapper.mapItem(showMeta)
@@ -330,11 +334,7 @@ class ItemService(
                 r.put("tmdb", score)
             }
         }
-        if (type == "movie" || type == "show" || type == "season" || type == "episode") {
-            val csmMeta = if (type == "movie" || type == "show") meta else (showMeta ?: meta)
-            val csm = try { enrichCommonSenseMedia(csmMeta, server) } catch (_: Exception) { null }
-            if (csm != null && Js.truthy(csm.opt("ageLabel"))) item.put("commonSenseMedia", csm)
-        }
+        csmF.get()?.let { csm -> if (Js.truthy(csm.opt("ageLabel"))) item.put("commonSenseMedia", csm) }
         val children = childrenF.get()
         val extras = try { extrasF.get() } catch (_: Exception) { emptyList() }
         val onDeck = onDeckF.get()
