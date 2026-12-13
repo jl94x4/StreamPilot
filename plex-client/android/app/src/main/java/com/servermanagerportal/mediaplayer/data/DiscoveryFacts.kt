@@ -396,6 +396,107 @@ class DiscoveryFacts(
         return emptyList()
     }
 
+    // ---- MovieMistakes and OhMyFacts ----
+
+    private val SITE_UA = "Mozilla/5.0 (compatible; MediaPlayerFacts/1.0)"
+    private val maxLine = 210
+    private val abbreviation = Regex("\\b(Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|No|Mt|Col|Gen|Lt|Capt|Prof|U\\.S|a\\.m|p\\.m|e\\.g|i\\.e|etc|Inc|Co|Ltd|Ill)\\.$")
+    private val lineNeedsContext = Regex("^((he|she|it|they|his|her|its|their|this|these|those|however|also|additionally|then|later|subsequently|meanwhile|in addition|according|but|and|so|thus)\\b|in \\d{4},)", RegexOption.IGNORE_CASE)
+    private val lineBad = Regex("spoiler|\\bsee also\\b|https?:|\\[|\\]|\\(\\s*\\)|\\s[,.;:]|\\*|\\b(this|the) (episode|scene)\\b|\\bI\\b|\\?$", RegexOption.IGNORE_CASE)
+    private val crude = Regex("\\b(shit|fuck\\w*|bitch\\w*|dick|sex\\w*|nigg\\w*|playing with yourself|bastard|piss\\w*)\\b", RegexOption.IGNORE_CASE)
+    private val speakerTag = Regex("(^|[.!?\"”] )[A-Z][\\w.'-]*( [A-Za-z][\\w.'-]*){0,3}: ")
+
+    private fun htmlText(h: String): String {
+        var t = h.replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), " ").replace(Regex("<[^>]+>"), "")
+        t = Regex("&#(\\d+);").replace(t) { it.groupValues[1].toInt().toChar().toString() }
+        t = Regex("&#x([0-9a-fA-F]+);").replace(t) { it.groupValues[1].toInt(16).toChar().toString() }
+        t = t.replace("&quot;", "\"").replace("&apos;", "'").replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        return t.replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun splitSentences(t: String): List<String> {
+        val out = ArrayList<String>(); var cur = ""
+        for (w in t.split(" ")) {
+            cur += (if (cur.isEmpty()) "" else " ") + w
+            if (Regex("[.!?][\"”')\\]]?$").containsMatchIn(w) && !abbreviation.containsMatchIn(w) && !Regex("(^|\\s)[A-Z]\\.$").containsMatchIn(cur.takeLast(3))) { out.add(cur); cur = "" }
+        }
+        if (cur.isNotEmpty()) out.add(cur)
+        return out
+    }
+
+    /** Whole sentences up to [maxLine] characters, never cut mid-thought; null when even the first sentence is too long. */
+    private fun shorten(t: String): String? {
+        if (t.length <= maxLine) return t
+        var r = ""
+        for (s in splitSentences(t)) { val n = if (r.isEmpty()) s else "$r $s"; if (n.length > maxLine) break; r = n }
+        return r.takeIf { it.length >= 40 }
+    }
+
+    private class Site(val trivia: List<String>, val quotes: List<String>)
+
+    private fun siteGet(url: String): String? = try { transport.get(url, mapOf("User-Agent" to SITE_UA, "Accept" to "text/html"), TIMEOUT) } catch (_: Exception) { null }
+
+    /**
+     * moviemistakes.com (robots allow generic clients): the title's search page names its film/tv id; the trivia and quotes pages list entries
+     * with their votes. Trivia is kept as whole sentences (shortened to ~210 characters), dialogue / questions / lines that need context are dropped,
+     * quotes are single-speaker lines shown as “line” — Speaker, Title. A title without a page is simply empty.
+     */
+    private fun loadMovieMistakes(q: Map<String, String>): Site {
+        val none = Site(emptyList(), emptyList())
+        val tv = q["mediaType"] == "tv"
+        val title = trim(q["title"].orEmpty()).replace(Regex("\\s*\\([^)]*\\)\\s*$"), "")
+        val year = trim(q["year"].orEmpty())
+        if (title.isEmpty()) return none
+        val search = siteGet("https://www.moviemistakes.com/search.php?text=${enc(title)}") ?: return none
+        val want = fold(title)
+        var id: String? = null
+        for (m in Regex("<h2><a href='/(film|tv)(\\d+)'>([^<]*)</a>").findAll(search)) {
+            if ((m.groupValues[1] == "tv") != tv) continue
+            val mm = Regex("^(.*?)\\s*\\((\\d{4})(?:\\s+TV show)?\\)$").find(htmlText(m.groupValues[3])) ?: continue
+            if (fold(mm.groupValues[1]) != want) continue
+            if (Regex("^\\d{4}$").matches(year) && Math.abs(mm.groupValues[2].toInt() - year.toInt()) > 1) continue
+            id = m.groupValues[1] + m.groupValues[2]; break
+        }
+        if (id == null) return none
+        val jobs = listOf("trivia", "quotes").map { p -> pool.submit(Callable { siteGet("https://www.moviemistakes.com/$id/$p") }) }
+        class Entry(val text: String, val votes: Int)
+        fun entries(h: String?): List<Entry> = if (h == null) emptyList() else h.split("class='entryboxwrapper'").drop(1).mapNotNull { x ->
+            val t = Regex("<span id='innerentrytext\\d+'>(.*?)</span></p>", RegexOption.DOT_MATCHES_ALL).find(x) ?: return@mapNotNull null
+            Entry(htmlText(t.groupValues[1]), Regex("netvotesentry\\d+'>(-?\\d+)<").find(x)?.groupValues?.get(1)?.toIntOrNull() ?: 0)
+        }.sortedByDescending { it.votes }
+        val trivia = ArrayList<String>(); val quotes = ArrayList<String>()
+        for (e in entries(jobs[0].get())) {
+            val tx = e.text.replace(Regex("\\s*DVDs? can be longer[^.]*\\.", RegexOption.IGNORE_CASE), "")
+            if (lineBad.containsMatchIn(tx) || lineNeedsContext.containsMatchIn(tx) || speakerTag.containsMatchIn(tx) || crude.containsMatchIn(tx)) continue
+            val t = shorten(tx) ?: continue
+            if (t.length >= 40 && Regex("^[A-Z\"“]").containsMatchIn(t) && Regex("[.!?\"”]$").containsMatchIn(t)) trivia.add(t)
+            if (trivia.size >= 12) break
+        }
+        for (e in entries(jobs[1].get())) {
+            val m = Regex("^([^:]{2,30}):\\s*(.+)$").find(e.text) ?: continue
+            if (speakerTag.containsMatchIn(m.groupValues[2]) || Regex("[*\\[\"]|\\(.*\\)").containsMatchIn(m.groupValues[2].trim('"', '“', '”')) || crude.containsMatchIn(m.groupValues[2])) continue
+            val line = m.groupValues[2].trim('"', '“', '”', ' ')
+            if (line.length < 18 || line.length > 150) continue
+            quotes.add("“$line” — ${m.groupValues[1].trim()}, $title")
+            if (quotes.size >= 5) break
+        }
+        return Site(trivia, quotes)
+    }
+
+    private var generalMovies: List<String>? = null
+    private var generalShows: List<String>? = null
+
+    /** The OhMyFacts movie / TV pages: general film facts (each heading is followed by its paragraph), not tied to any one title. Kept for the session. */
+    private fun loadGeneralFacts(tv: Boolean): List<String> {
+        (if (tv) generalShows else generalMovies)?.let { return it }
+        val h = siteGet(if (tv) "https://ohmyfacts.com/culture-art/25-facts-about-tv-shows/" else "https://ohmyfacts.com/culture-art/24-facts-about-movies/") ?: return emptyList()
+        val out = Regex("<p><strong>(.*?)</strong>\\s*<br\\s*/?>(.*?)</p>", RegexOption.DOT_MATCHES_ALL).findAll(h).mapNotNull { m ->
+            shorten(htmlText(m.groupValues[2]))?.takeIf { it.length >= 50 && !crude.containsMatchIn(it) && !lineNeedsContext.containsMatchIn(it) }
+        }.toList()
+        if (out.isNotEmpty()) { if (tv) generalShows = out else generalMovies = out }
+        return out
+    }
+
     // ---- the route ----
 
     private fun key(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
@@ -407,10 +508,21 @@ class DiscoveryFacts(
         val wikiName = trim(q["title"].orEmpty().replace(Regex("\\s*\\(\\d{4}\\)\\s*$"), ""))
         val safe = { f: () -> List<String> -> pool.submit(Callable { try { f() } catch (_: Exception) { emptyList<String>() } }) }
         val tmdbF = safe { loadTmdbFacts(q) }; val tvF = safe { loadTvmazeFacts(q) }; val wdF = safe { loadWikidataWorkFacts(wiki.pageTitle, wikiName) }; val fanF = safe { loadFandomFacts(wiki.pageTitle, wikiName) }
+        val siteF = pool.submit(Callable { try { loadMovieMistakes(q) } catch (_: Exception) { Site(emptyList(), emptyList()) } })
+        val generalF = safe { loadGeneralFacts(q["mediaType"] == "tv") }
         val tmdb = tmdbF.get(); val tvmaze = tvF.get(); val wikidata = wdF.get(); val fandom = fanF.get()
+        val site = siteF.get(); val general = generalF.get()
+        // general film facts that name this very title count as its own; the rest ride at the end, for a title with nothing better
+        val titleKey = key(wikiName)
+        val named = if (titleKey.length >= 4) general.filter { key(it).contains(titleKey) } else emptyList()
+        val loose = general - named.toSet()
         val seen = HashSet<String>()
-        val facts = (fandom + wiki.facts + wikidata + tvmaze + tmdb).filter { val k = key(it); k.isNotEmpty() && seen.add(k) }
-        val sources = JSONObject().put("wikipedia", wiki.facts.size).put("wikidata", wikidata.size).put("tvmaze", tvmaze.size).put("tmdb", tmdb.size).put("fandom", fandom.size)
+        val fresh = { rows: List<String> -> rows.filter { val k = key(it); k.isNotEmpty() && seen.add(k) } }
+        // the order matters: the screensaver reads the first fandom + mistakes + quotes rows as hand-written trivia
+        val fandomRows = fresh(fandom); val mistakeRows = fresh(site.trivia + named); val quoteRows = fresh(site.quotes)
+        val facts = fandomRows + mistakeRows + quoteRows + fresh(wiki.facts + wikidata + tvmaze + tmdb) + fresh(loose)
+        val generalCount = facts.count { it in loose }
+        val sources = JSONObject().put("wikipedia", wiki.facts.size).put("wikidata", wikidata.size).put("tvmaze", tvmaze.size).put("tmdb", tmdb.size).put("fandom", fandomRows.size).put("mistakes", mistakeRows.size).put("quotes", quoteRows.size).put("general", generalCount)
         if (facts.isNotEmpty()) cache[cacheKey] = facts to sources
         return result(facts, sources)
     }

@@ -155,6 +155,10 @@ object NativeScreensaver {
     private val factCache = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
     /** Lines from the fan wiki's own Trivia sections: hand-written by fans, so they rank above anything derived. */
     private val triviaLines: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** MovieMistakes trivia (a small boost: it still has to read as surprising), famous quotes (always worth a slide) and OhMyFacts general film facts (only for a title with nothing of its own). */
+    private val siteLines: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val quoteLines: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val generalLines: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val factAsked = java.util.Collections.synchronizedSet(HashSet<String>())
 
     private fun factKey(item: JSONObject): String {
@@ -178,7 +182,8 @@ object NativeScreensaver {
         if (Regex("\\$\\d|\\b\\d+(\\.\\d+)? (million|billion)").containsMatchIn(f)) s += 2
         if (Regex("\\d").containsMatchIn(f)) s += 1
         if (f.length > 210) s -= 2
-        if (f in triviaLines) s += 6
+        if (f in triviaLines || f in quoteLines) s += 6
+        if (f in siteLines) s += 2
         if (Regex(" was only \\d+ when | years old when ").containsMatchIn(f)) s += 5
         return s
     }
@@ -195,16 +200,24 @@ object NativeScreensaver {
                     val r = NativeItemExtras.routes(a.applicationContext).handle("/api/discovery/fact", "GET", q, JSONObject(), setOf("all"))
                     val rows = Js.list(r?.opt("facts")).map { Js.str(it) }.ifEmpty { listOfNotNull(Js.str(r?.opt("fact")).takeIf { f -> f.isNotEmpty() && f != "null" }) }
                     val fan = (r?.optJSONObject("sources")?.optInt("fandom", 0) ?: 0)
+                    val src = r?.optJSONObject("sources")
+                    val mistakes = src?.optInt("mistakes", 0) ?: 0; val quotes = src?.optInt("quotes", 0) ?: 0; val general = src?.optInt("general", 0) ?: 0
                     rows.take(fan).forEach { f -> triviaLines.add(f.trim()) }
+                    rows.drop(fan).take(mistakes).forEach { f -> siteLines.add(f.trim()) }
+                    rows.drop(fan + mistakes).take(quotes).forEach { f -> quoteLines.add(f.trim()) }
+                    if (general > 0) rows.takeLast(general).forEach { f -> generalLines.add(f.trim()) }
                     rows.map { f -> f.trim() }.filter { f -> f.length in 40..230 }
                 } catch (_: Throwable) { emptyList() }
             }.start()
         }
         // Plex's own lines (studio, year, rating) are all of the dull kind: no fact at all beats one nobody wants
-        val good = factCache[factKey(item)].orEmpty().filter { it in triviaLines || (!dullFact.containsMatchIn(it) && !needsContext.containsMatchIn(it)) }
+        val all = factCache[factKey(item)].orEmpty()
+        val good = all.filter { it !in generalLines && !needsContext.containsMatchIn(it) && (it in triviaLines || it in siteLines || it in quoteLines || !dullFact.containsMatchIn(it)) }
         // the juiciest few, not just any: a line with something surprising in it beats a plain description
         val ranked = good.sortedByDescending { factScore(it) }
-        return ranked.take(maxOf(2, ranked.size / 5)).filter { factScore(it) >= 4 || ranked.size <= 3 }.randomOrNull().orEmpty()
+        val pick = ranked.take(maxOf(2, ranked.size / 5)).filter { factScore(it) >= 4 || ranked.size <= 3 }.randomOrNull()
+        // nothing of the title's own: a general "did you know" about films beats an empty slide
+        return pick ?: all.filter { it in generalLines }.randomOrNull().orEmpty()
     }
 
     /** The picture source shown above the clock ("Continue Watching", "Trending" ...), unless Settings > Screensaver > Show picture source is off. */
