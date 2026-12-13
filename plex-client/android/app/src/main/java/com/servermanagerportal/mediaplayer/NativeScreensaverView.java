@@ -271,7 +271,7 @@ final class NativeScreensaverView extends FrameLayout {
                     new int[] {Color.argb(a0, 0, 0, 0), Color.argb(spotlight ? 158 : 71, 0, 0, 0), Color.argb(20, 0, 0, 0), 0},
                     new float[] {0f, 0.42f, 0.70f, 1f}, android.graphics.Shader.TileMode.CLAMP);
                 bottom = new android.graphics.LinearGradient(0, h, 0, 0,
-                    new int[] {Color.argb(199, 0, 0, 0), Color.argb(51, 0, 0, 0), 0},
+                    new int[] {Color.argb(150, 0, 0, 0), Color.argb(36, 0, 0, 0), 0},
                     new float[] {0f, 0.38f, 0.62f}, android.graphics.Shader.TileMode.CLAMP);
             }
         }
@@ -292,7 +292,7 @@ final class NativeScreensaverView extends FrameLayout {
             paint.setShader(null);
             paint.setAlpha(255);
             // A soft pool behind each piece of text (clock and logo, fact, weather): feathered, so it reads as a blur.
-            int pool = "dark".equals(dim) ? 170 : "light".equals(dim) ? 90 : 135;
+            int pool = "dark".equals(dim) ? 80 : "light".equals(dim) ? 36 : 56;
             for (int i = 0; i < textLayer.getChildCount(); i++) {
                 View v = textLayer.getChildAt(i);
                 if (v.getVisibility() != VISIBLE || v.getWidth() < 2) continue;
@@ -300,8 +300,8 @@ final class NativeScreensaverView extends FrameLayout {
                 box.offset(Math.round(v.getTranslationX()), Math.round(v.getTranslationY()));
                 float cx = box.exactCenterX();
                 float cy = box.exactCenterY();
-                float rx = box.width() * 0.5f + dp(70);
-                float ry = box.height() * 0.5f + dp(55);
+                float rx = box.width() * 0.5f + dp(40);
+                float ry = box.height() * 0.5f + dp(32);
                 c.save();
                 c.translate(cx, cy);
                 c.scale(rx, ry);
