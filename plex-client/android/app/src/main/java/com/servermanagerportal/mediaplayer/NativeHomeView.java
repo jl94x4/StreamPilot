@@ -1858,7 +1858,7 @@ final class NativeHomeView extends FrameLayout {
             cards.setClipChildren(false); // the focus ring and grow draw outside the card
             // Posters stop at the rail's left edge (not behind the nav); room above and below for the ring.
             cards.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) ->
-                v.setClipBounds(new Rect(0, -dp(40), r - l, (bt - t) + dp(40))));
+                v.setClipBounds(new Rect(Math.max(0, dp(27f - CARD_GAP + 2f)), -dp(40), r - l, (bt - t) + dp(40)))); // the scroller starts 27 left of the first poster: the previous card ends 24 before the focused one, so 3 of it would peek in; start the clip past that, the ring still has room
             cards.setOverScrollMode(View.OVER_SCROLL_NEVER);
             cards.setAdapter(adapter);
             root.addView(cards);
