@@ -225,6 +225,21 @@ class DiscoveryFacts(
             if (networks.isNotEmpty()) out.add("$name aired on ${networks.joinToString(" and ")}.")
             if (str(d.opt("status")) == "Ended" && truthy(d.opt("last_air_date"))) out.add("$name ended in ${str(d.opt("last_air_date")).take(4)}.")
         }
+        // how old the leads were: a teenager carrying a film, or a veteran well into their seventies, is worth a line
+        run {
+            val made = num(str(d.opt("release_date").takeIf { truthy(it) } ?: d.opt("first_air_date")).take(4))
+            var ageLines = 0
+            if (made > 1900) for (c in arr(credits?.opt("cast")).take(4)) {
+                if (ageLines >= 2) break
+                val id = numText(c.opt("id")); val who = str(c.opt("name"))
+                if (id == "undefined" || who.isEmpty()) continue
+                val born = str(tmdbCall("person/$id", emptyMap())?.opt("birthday")).take(4)
+                val age = made - num(born)
+                if (born.length != 4 || age.isNaN()) continue
+                if (age in 10.0..19.0) { out.add("$who was only ${age.toLong()} when $name came out."); ageLines++ }
+                else if (age >= 70 && age < 100) { out.add("$who was ${age.toLong()} years old when $name came out."); ageLines++ }
+            }
+        }
         val cast = list(credits?.opt("cast"), 4)
         if (cast.size >= 2) out.add("$name stars ${cast.dropLast(1).joinToString(", ")} and ${cast.last()}.")
         val companies = list(d.opt("production_companies"), 2)

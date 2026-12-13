@@ -138,6 +138,7 @@ object NativeScreensaver {
         if (Regex("\\$\\d|\\b\\d+(\\.\\d+)? (million|billion)").containsMatchIn(f)) s += 2
         if (Regex("\\d").containsMatchIn(f)) s += 1
         if (f.length > 210) s -= 2
+        if (Regex(" was only \\d+ when | years old when ").containsMatchIn(f)) s += 5
         return s
     }
 
