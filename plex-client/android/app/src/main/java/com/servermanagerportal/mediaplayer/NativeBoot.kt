@@ -441,7 +441,6 @@ object NativeBoot {
         lastDrawn = json
         NativeHomePlugin.instance?.showRowsJson(json)
         updateCachedRows(context, json)
-        changedRows = true
     }
 
     private fun updateCachedRows(context: Context, json: String) {
