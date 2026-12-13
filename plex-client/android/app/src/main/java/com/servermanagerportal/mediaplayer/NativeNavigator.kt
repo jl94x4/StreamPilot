@@ -202,7 +202,8 @@ object NativeNavigator {
     }
 
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
-    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false, keepFocus: Boolean = false): Boolean {
+    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false, keepFocus: Boolean = false, silent: Boolean = false): Boolean {
+        val quiet = silent || ghost
         val t0 = System.currentTimeMillis()
         val topAtStart = synchronized(stack) { stack.lastOrNull()?.key } // a same-title rebuild (full build, write) only lands if that page is still the one on top
         val item = NativeItemExtras.build(context, key, serverId, skipMore = quick)
@@ -234,6 +235,7 @@ object NativeNavigator {
         epoch += 1
         synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(Entry(key, serverId, json, extras.optString("backdrop"), input, extras)) }
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
+        if (quiet) return true // a menu's pick on a Home card: the page is built for its actions only, never shown
         NativeChrome.cover(false)
         if (NativeBrowse.open) NativeBrowse.cover()
         plugin.showPageJson(json, false, 0, extras.optString("backdrop"))
@@ -706,6 +708,8 @@ object NativeNavigator {
     private var homeMenuBrowse = false
     private var homeMenuWatchlisted = false
     private var homeMenuPos = intArrayOf(0, 0)
+    /** The top of the stack is a page built only to run a menu pick for a card on Home / a grid: nothing of it is on screen. */
+    @Volatile private var ghost = false
 
     private fun homeMenuClose(refocus: Boolean = true) {
         homeMenuOpen = false
@@ -755,19 +759,27 @@ object NativeNavigator {
         val direct = act == "play" || act == "start-over" || act == "stars" || act == "watchlist" || act == "watched:1" || act == "watched:0" || act == "play-next" || act.startsWith("open:")
         homeMenuClose(refocus = direct && act != "play" && act != "start-over" && !act.startsWith("open:"))
         if (!direct) {
-            fromBrowse = homeMenuBrowse; fromCardKey = ""
+            val browse = homeMenuBrowse; val acts = homeMenuActs; val pos = homeMenuPos
             Thread {
                 try {
-                    if (openProgressive(context, key, server)) {
-                        val until = System.currentTimeMillis() + 8000
-                        while (System.currentTimeMillis() < until) {
-                            val top = synchronized(stack) { stack.lastOrNull() }
-                            if (top != null && top.key == key && top.extras != null && top.actions != null) break
-                            Thread.sleep(150)
-                        }
-                        menu(context)
+                    if (!open(context, key, server, silent = true)) return@Thread
+                    ghost = true
+                    menuActs = acts
+                    menuPick(context, row, sub)
+                    // the page behind the pick goes once what the pick opened (a list, a dialog, a card) is closed
+                    var idle = 0; val t0 = System.currentTimeMillis()
+                    while (idle < 3 || System.currentTimeMillis() - t0 < 1500) {
+                        Thread.sleep(400)
+                        val busyNow = pickerOpen || manageOpen || infoOpen || deleteArmed || seasonArmed || failRetry != null || busy || menuOpen || NativeChrome.menuOpen
+                        idle = if (busyNow) 0 else idle + 1
+                        if (!ghost) return@Thread
                     }
-                } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu open $key failed: ${SpLog.msg(e)}") }
+                    synchronized(stack) { if (ghost && stack.isNotEmpty() && stack.last().key == key) stack.removeAt(stack.size - 1) }
+                    ghost = false
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        if (!active) { if (browse) NativeHomePlugin.instance?.focusBrowseKey(NativeBrowse.lastCard) else NativeHomePlugin.instance?.focusPosNative(pos[0], pos[1]) }
+                    }
+                } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu act $act on $key failed: ${SpLog.msg(e)}"); ghost = false }
             }.start()
             return
         }

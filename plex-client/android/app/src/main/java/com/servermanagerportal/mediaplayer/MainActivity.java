@@ -180,6 +180,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         NativePerfOverlay.onKey(event);
+        if (NativeMenuView.swallowSelectUp && (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER || event.getKeyCode() == KeyEvent.KEYCODE_ENTER || event.getKeyCode() == KeyEvent.KEYCODE_NUMPAD_ENTER || event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_A)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) NativeMenuView.swallowSelectUp = false; // a new press
+            else { NativeMenuView.swallowSelectUp = false; return true; }
+        }
         if (NativeTrailerPreview.onKey(event)) return true;
         int code = event.getKeyCode();
         if (!PlayerBridge.get().isPlayerForeground() && NativeScreensaver.onKey(this, event)) return true;
@@ -190,7 +194,7 @@ public class MainActivity extends AppCompatActivity {
             startVoiceSearch();
             return true;
         }
-        // An open native dialog gets the remote first: a dialog that is not focused never sees the D-pad.
+        // An open native dialog or menu gets the remote first: a dialog that is not focused never sees the D-pad.
         android.view.ViewGroup content = findViewById(android.R.id.content);
         if (content != null) {
             for (int i = content.getChildCount() - 1; i >= 0; i--) {
@@ -200,7 +204,7 @@ public class MainActivity extends AppCompatActivity {
                     if (c.dispatchKeyEvent(event)) return true;
                     break;
                 }
-                if (c instanceof NativeDialogView && c.getVisibility() == android.view.View.VISIBLE) {
+                if ((c instanceof NativeDialogView || c instanceof NativeMenuView) && c.getVisibility() == android.view.View.VISIBLE) {
                     if (c.dispatchKeyEvent(event)) return true;
                     break;
                 }

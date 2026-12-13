@@ -538,6 +538,9 @@ final class NativeMenuView extends FrameLayout {
 
     // ----- keys -----------------------------------------------------------------------
 
+    /** Set when a pick was made on a Select press: the activity drops that press's release. */
+    static volatile boolean swallowSelectUp;
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (getVisibility() != VISIBLE) return super.dispatchKeyEvent(event);
@@ -555,6 +558,7 @@ final class NativeMenuView extends FrameLayout {
             // The Select that opened the menu is still down (or just let go): it must not pick the first row.
             if (SystemClock.uptimeMillis() < ignoreSelectUntil && !sawUp) return true;
             if (!down || event.getRepeatCount() > 0) return true;
+            swallowSelectUp = true; // the menu picks on the press: its release must not land on what is behind it once the menu closes
             pick();
             return true;
         }
