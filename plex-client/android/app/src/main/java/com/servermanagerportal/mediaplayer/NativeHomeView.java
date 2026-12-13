@@ -23,6 +23,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -73,6 +74,7 @@ final class NativeHomeView extends FrameLayout {
         boolean viewMore;
         boolean spoiler;
         String label = "";
+        String name = "";
         String tick = "bottom-left";
     }
 
@@ -355,6 +357,7 @@ final class NativeHomeView extends FrameLayout {
                         c.viewMore = co.optBoolean("viewMore", false);
                         c.spoiler = co.optBoolean("spoiler", false);
                         c.label = co.optString("label");
+                        c.name = co.isNull("title") ? "" : co.optString("title");
                         c.tick = co.optString("tick", "bottom-left");
                         row.cards.add(c);
                     }
@@ -1977,6 +1980,7 @@ final class NativeHomeView extends FrameLayout {
         private FrameLayout art;
         private final ImageView[] artImgs = new ImageView[4];
         private TickView tickView;
+        private TextView nameView; // a card with no picture shows its name on a tint, not an empty dark box
         private Card data;
         private int rowIndex;
         int col;
@@ -2068,6 +2072,23 @@ final class NativeHomeView extends FrameLayout {
                 if (sameTitle && !card.spoiler) images.loadKeep(card.img, image, size[0], size[1]);
                 else images.loadStill(card.img, image, size[0], size[1], card.spoiler);
             }
+            if (!card.viewMore && (card.img == null || card.img.isEmpty()) && !card.name.isEmpty()) {
+                if (nameView == null) {
+                    nameView = new TextView(getContext());
+                    nameView.setGravity(android.view.Gravity.CENTER);
+                    nameView.setTextColor(0xE6FFFFFF);
+                    nameView.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                    nameView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(24f));
+                    nameView.setMaxLines(5);
+                    nameView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    nameView.setPadding(dp(18f), dp(18f), dp(18f), dp(18f));
+                    int[] tints = {0xFF3A2A5C, 0xFF1F4E5F, 0xFF5C2A3A, 0xFF2E4F2E, 0xFF5B4720, 0xFF2A3F63};
+                    nameView.setBackgroundColor(tints[Math.abs(card.key.hashCode()) % tints.length]);
+                    frame.addView(nameView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                nameView.setText(card.name);
+                nameView.setVisibility(VISIBLE);
+            } else if (nameView != null) nameView.setVisibility(GONE);
             if (card.watched && !card.viewMore) {
                 if (tickView == null) {
                     tickView = new TickView(getContext());
