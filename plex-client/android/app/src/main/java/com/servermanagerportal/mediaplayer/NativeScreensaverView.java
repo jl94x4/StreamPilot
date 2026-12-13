@@ -640,7 +640,7 @@ final class NativeScreensaverView extends FrameLayout {
             f.addView(b, lp(-1, -2, 3));
             LayoutParams fp2 = new LayoutParams(Math.min(dp(640), Math.round(screenW * 0.6f)), -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             fp2.bottomMargin = dp(35);
-            if (gallery || "bottomLeft".equals(pos) || true) fp2.bottomMargin = dp(gallery ? 4 : 30);
+            if (gallery || "bottomLeft".equals(pos) || true) fp2.bottomMargin = dp(gallery ? 22 : 56);
             textLayer.addView(f, fp2);
         }
         addWeather(o);
