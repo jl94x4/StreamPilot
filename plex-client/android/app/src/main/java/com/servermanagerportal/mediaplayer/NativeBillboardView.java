@@ -91,6 +91,7 @@ final class NativeBillboardView extends FrameLayout {
     private final LinearLayout metaRow;
     /** The title page's ratings row (Rotten Tomatoes, IMDb, TMDB, TVDB) under the date line. */
     private final LinearLayout pillsRow;
+    private boolean pillsDone;
     private final LinearLayout watched;
     private final PathIcon checkIcon;
     private final PathIcon csmIcon;
@@ -324,6 +325,7 @@ final class NativeBillboardView extends FrameLayout {
         tagline.setText(tag);
 
         boolean isWatched = o.optBoolean("watched", false);
+        pillsDone = o.optBoolean("pillsDone", false);
         bindPills(o.optJSONArray("pills"));
         JSONArray parts = o.optJSONArray("meta");
         String csm = o.optString("csm");
@@ -381,7 +383,8 @@ final class NativeBillboardView extends FrameLayout {
         pillsRow.setMinimumHeight(dp(28));
         if (pills == null || pills.length() == 0) {
             pillsRow.setAlpha(0f);
-            pillsRow.setVisibility(INVISIBLE);
+            // asked for and none exist: no empty line; still on the way: keep the height
+            pillsRow.setVisibility(pillsDone ? GONE : INVISIBLE);
             return;
         }
         Context context = getContext();

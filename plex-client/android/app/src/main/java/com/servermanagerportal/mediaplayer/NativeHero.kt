@@ -32,6 +32,8 @@ object NativeHero {
     private val memo = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
     private val memoFields = listOf("ratings", "commonSenseMedia", "studioLabels", "networkLabels", "studio", "tmdbId", "showTmdbId")
     @Volatile private var memoSaved = 0L
+    /** Titles whose scores have been asked for: an empty answer then means there are none, so the billboard closes the gap. */
+    private val settled = java.util.Collections.synchronizedSet(HashSet<String>())
     private fun memoFile() = appContext?.let { java.io.File(it.filesDir, "hero-ratings.json") }
     private fun loadMemo() {
         try {
@@ -118,7 +120,7 @@ object NativeHero {
                         val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
                         val full = NativeItemExtras.fetchLight(c, key, item.optString("serverId").ifEmpty { null })?.optJSONObject("item") // also held for the title page, so opening it finds the item ready
                         if (full != null) { full.optJSONObject("ratings")?.let { item.put("ratings", it) }; if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia")); for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
-                        remember(key, item)
+                        remember(key, item); settled.add(key)
                         Thread.sleep(60)
                     }
                     BrandLogo.data(c, item)
@@ -151,6 +153,7 @@ object NativeHero {
                 remember(key, item)
                 if (key == current && NativeChrome.onHome && !NativeNavigator.active) NativeHomePlugin.instance?.showBillboardJson(payload(item).toString())
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${SpLog.msg(e)}") }
+            finally { settled.add(key); if (key == current && NativeChrome.onHome && !NativeNavigator.active) items[key]?.let { ui.post { NativeHomePlugin.instance?.showBillboardJson(payload(it).toString()) } } }
         }.start()
     }
 
@@ -176,7 +179,7 @@ object NativeHero {
         val castText = listOf(if (directors.isNotEmpty()) t("mediaPlayerPage.directedByNames", mapOf("names" to directors.take(2).joinToString(", "))) else "", cast.take(4).joinToString(", ")).filter { it.isNotEmpty() }.joinToString("\n")
         return JSONObject().put("key", str(item.opt("ratingKey"))).put("dir", "").put("logo", ItemImages.logo(str(item.opt("logo"))) ?: "").put("title", title)
             .put("tagline", if (epCode.isEmpty() && epTitle.isEmpty()) str(item.opt("tagline")).trim() else "").put("watched", item.optBoolean("watched"))
-            .put("meta", parts).put("csm", item.optJSONObject("commonSenseMedia")?.optString("ageLabel").orEmpty().let { if (it == "null") "" else it }).put("pills", try { ItemChips.ratingPills(item.optJSONObject("ratings"), sources) } catch (_: Exception) { JSONArray() }).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
+            .put("meta", parts).put("pillsDone", settled.contains(str(item.opt("ratingKey"))) || memo.containsKey(str(item.opt("ratingKey")))).put("csm", item.optJSONObject("commonSenseMedia")?.optString("ageLabel").orEmpty().let { if (it == "null") "" else it }).put("pills", try { ItemChips.ratingPills(item.optJSONObject("ratings"), sources) } catch (_: Exception) { JSONArray() }).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
             .put("svc", "").put("svcData", try { appContext?.let { BrandLogo.data(it, item, false) { ui.post { if (current == Js.str(item.opt("ratingKey"))) { lastKey = ""; focus(current) } } } }.orEmpty() } catch (_: Throwable) { "" }).put("svcColor", true)
     }
 }
