@@ -1,0 +1,295 @@
+package com.servermanagerportal.mediaplayer
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
+import com.servermanagerportal.mediaplayer.data.LibraryBrowse
+import com.servermanagerportal.mediaplayer.data.LibraryQueryState
+import com.servermanagerportal.mediaplayer.data.LibraryScreen
+import com.servermanagerportal.mediaplayer.data.LibraryStates
+import com.servermanagerportal.mediaplayer.data.MirroredPlexState
+import com.servermanagerportal.mediaplayer.data.NativeSettings
+import com.servermanagerportal.mediaplayer.data.NativeUserData
+import com.servermanagerportal.mediaplayer.data.PlexClient
+import com.servermanagerportal.mediaplayer.data.Strings
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * A library on the phone, as the web app's Library page drew it: "Back", the library name (24 sp black), the tab pills
+ * (Recommended / Browse / Collections / Studios), the toolbar (sort pill, Filters pill, "N titles") and the poster grid below,
+ * which slides the header up as it scrolls and loads the next window near its end. Only Browse is drawn so far: the other tabs,
+ * the Filters sheet and the A-Z strip follow. Data is the same [LibraryScreen] / [LibraryBrowse] the TV Browse uses.
+ */
+object PhoneLibrary {
+    @Volatile var isOpen = false
+        private set
+    private var activity: Activity? = null
+    private var root: FrameLayout? = null
+    private var header: LinearLayout? = null
+    private var grid: NativePhoneGridView? = null
+    private var sortPill: TextView? = null
+    private var countText: TextView? = null
+    private var key = ""
+    private var title = ""
+    private var sort = "titleSort"
+    private var square = false
+    private var total = 0
+    private var loading = false
+    private val cards = JSONArray()
+    private var seq = 0
+    private var strings: Strings? = null
+    private const val WINDOW = 60
+
+    private const val MUTED = 0xFF8B949E.toInt()
+    private const val BORDER = 0xFF30363D.toInt()
+    private const val ACCENT = 0xFFF7C600.toInt()
+
+    private val SORTS = listOf("titleSort", "titleSort:desc", "addedAt:desc", "year:desc", "originallyAvailableAt:desc", "audienceRating:desc",
+        "rating:desc", "lastViewedAt:desc", "viewCount:desc", "duration:desc", "mediaHeight:desc")
+
+    private fun dp(a: Context, v: Float) = Math.round(v * a.resources.displayMetrics.density)
+    private fun t(k: String) = strings?.t("mediaPlayerPage.$k").orEmpty()
+
+    private fun sortLabel(id: String): String {
+        val k = when (id.removeSuffix(":desc").removeSuffix(":asc")) {
+            "addedAt" -> "sortAdded"; "episode.addedAt" -> "sortEpisodeAdded"; "titleSort" -> if (id.endsWith(":desc")) "sortTitleDesc" else "sortTitle"; "year" -> "sortYear"
+            "originallyAvailableAt" -> "sortReleased"; "audienceRating" -> "sortRating"; "rating" -> "sortCriticRating"; "lastViewedAt" -> "sortLastPlayed"
+            "viewCount" -> "sortPlayCount"; "duration" -> "sortDuration"; "mediaHeight" -> "sortResolution"; "mediaBitrate" -> "sortBitrate"; "mediaSize" -> "sortFileSize"; else -> ""
+        }
+        return if (k.isEmpty()) id else t(k)
+    }
+
+    fun open(activity: Activity, libraryKey: String, libraryTitle: String, type: String) {
+        close(false)
+        this.activity = activity; key = libraryKey; title = libraryTitle
+        val c = activity.applicationContext
+        strings = Strings.forLocale(c, CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val fixed = NativeSettings(CapacitorPrefs(c)).player().optString("libraryDefaultSort", "remember").let { if (it.isEmpty() || it == "remember") "" else it }
+        sort = LibraryStates.get(key)?.optString("sort")?.takeIf { it.isNotEmpty() } ?: fixed.ifEmpty { "titleSort" }
+        isOpen = true; PhoneChrome.active = libraryTitle
+        while (cards.length() > 0) cards.remove(0)
+        total = 0; square = false
+        NativePhoneHomePlugin.instance?.hideRows()
+        build(activity)
+        load(true)
+    }
+
+    fun close(restoreHome: Boolean = false) {
+        if (!isOpen && root == null) return
+        isOpen = false; seq++
+        root?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        root = null; header = null; grid = null; sortPill = null; countText = null
+        val a = activity
+        if (restoreHome && a != null && !PhoneChrome.restoreHome(a)) NativeBoot.showHome(a)
+    }
+
+    fun handleBack(): Boolean {
+        if (!isOpen) return false
+        val a = activity
+        close(true)
+        PhoneChrome.active = "Home"
+        a?.let { }
+        return true
+    }
+
+    private fun pill(a: Activity, text: String, selected: Boolean, onTap: () -> Unit): TextView {
+        val v = TextView(a)
+        v.text = text
+        v.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        v.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        v.setTextColor(if (selected) ACCENT else MUTED)
+        v.setPadding(dp(a, 16f), dp(a, 8f), dp(a, 16f), dp(a, 8f))
+        val bg = GradientDrawable()
+        bg.cornerRadius = dp(a, 40f).toFloat()
+        bg.setColor(if (selected) 0x26F7C600 else 0x0DFFFFFF)
+        bg.setStroke(Math.max(1, dp(a, 1f)), if (selected) 0x80F7C600.toInt() else BORDER)
+        v.background = bg
+        v.setOnClickListener { onTap() }
+        return v
+    }
+
+    /** Lays its children out left to right, wrapping to a new line (the page's flex-wrap), with a gap. */
+    private class Wrap(context: Context, private val gap: Int) : ViewGroup(context) {
+        override fun onMeasure(w: Int, h: Int) {
+            val maxW = MeasureSpec.getSize(w)
+            var x = 0; var y = 0; var lineH = 0
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                c.measure(MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
+                if (x > 0 && x + c.measuredWidth > maxW) { x = 0; y += lineH + gap; lineH = 0 }
+                x += c.measuredWidth + gap; lineH = Math.max(lineH, c.measuredHeight)
+            }
+            setMeasuredDimension(maxW, y + lineH)
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val maxW = r - l
+            var x = 0; var y = 0; var lineH = 0
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                if (x > 0 && x + c.measuredWidth > maxW) { x = 0; y += lineH + gap; lineH = 0 }
+                c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
+                x += c.measuredWidth + gap; lineH = Math.max(lineH, c.measuredHeight)
+            }
+        }
+    }
+
+    private fun build(a: Activity) {
+        val parent = NativePhoneHomePlugin.parentFor(a)
+        val r = FrameLayout(a)
+        r.setBackgroundColor(0xFF07080C.toInt())
+        r.isClickable = true
+        val h = LinearLayout(a)
+        h.orientation = LinearLayout.VERTICAL
+        h.setPadding(dp(a, 16f), dp(a, 16f), dp(a, 16f), dp(a, 8f))
+        // Back
+        val back = LinearLayout(a)
+        back.orientation = LinearLayout.HORIZONTAL; back.gravity = Gravity.CENTER_VERTICAL
+        val arrow = NativePathIcon(a, 24f, 24f)
+        arrow.path("m12 19-7-7 7-7", 0, MUTED, 2f).path("M19 12H5", 0, MUTED, 2f)
+        back.addView(arrow, LinearLayout.LayoutParams(dp(a, 16f), dp(a, 16f)))
+        val bt = TextView(a)
+        bt.text = t("back"); bt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); bt.setTextColor(MUTED); bt.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        val btl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); btl.leftMargin = dp(a, 8f)
+        back.addView(bt, btl)
+        back.setOnClickListener { handleBack() }
+        h.addView(back, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // Title
+        val tt = TextView(a)
+        tt.text = title; tt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); tt.setTextColor(0xFFF0F6FC.toInt()); tt.typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+        tt.letterSpacing = -0.025f
+        val tl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); tl.topMargin = dp(a, 8f)
+        h.addView(tt, tl)
+        // Tabs
+        val tabs = Wrap(a, dp(a, 8f))
+        listOf("libraryHome" to false, "browse" to true, "collections" to false, "studios" to false).forEach { (id, selected) ->
+            tabs.addView(pill(a, t(id), selected) { if (!selected) AppToast.show(a, "That tab is not on the phone yet.", false) })
+        }
+        val tbl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); tbl.topMargin = dp(a, 20f)
+        h.addView(tabs, tbl)
+        // Toolbar: sort, Filters, count
+        val bar = Wrap(a, dp(a, 8f))
+        val sp = pill(a, sortLabel(sort) + "  ▾", false) { pickSort(a) }
+        sp.setTextColor(0xFFC9D1D9.toInt()); sp.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        sortPill = sp
+        bar.addView(sp)
+        val fp = pill(a, t("filters"), false) { AppToast.show(a, "Filters are not on the phone yet.", false) }
+        fp.setTextColor(0xFFC9D1D9.toInt()); fp.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        bar.addView(fp)
+        val ct = TextView(a)
+        ct.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); ct.setTextColor(MUTED); ct.setPadding(dp(a, 4f), dp(a, 8f), 0, dp(a, 8f))
+        countText = ct
+        bar.addView(ct)
+        val bl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); bl.topMargin = dp(a, 20f)
+        h.addView(bar, bl)
+        r.addView(h, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP).also { it.topMargin = PhoneChrome.barHeight(a) })
+        val g = NativePhoneGridView(a, NativeHomeImages(a.applicationContext), object : NativePhoneGridView.Listener {
+            override fun onOpen(k: String) { openTitle(k) }
+            override fun onLongPress(k: String) {}
+            override fun onNearEnd() { load(false) }
+            override fun onScrollOffset(px: Int) { header?.translationY = -px.toFloat() }
+        })
+        grid = g; header = h; root = r
+        parent.addView(r, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // the grid sits below the header; it can slide up over it (to just under the bar) as it scrolls
+        h.post {
+            val top = PhoneChrome.barHeight(a) + h.height
+            val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, r.height - top + h.height, Gravity.TOP)
+            lp.topMargin = top
+            g.layoutParams = lp
+            g.setCollapse(h.height)
+            r.addView(g)
+            PhoneChrome.bringBarToFront()
+            if (cards.length() > 0) bind(true)
+        }
+        PhoneChrome.bringBarToFront()
+    }
+
+    private fun bind(reset: Boolean) {
+        val g = grid ?: return
+        try { g.bind(JSONObject().put("square", square).put("items", cards).toString(), reset) } catch (_: Throwable) { }
+        countText?.text = if (total > 0) t("itemCount").replace("{count}", String.format("%,d", total)) else ""
+    }
+
+    private fun load(reset: Boolean) {
+        val a = activity ?: return
+        if (loading) return
+        if (!reset && cards.length() >= total) return
+        loading = true
+        val mine = seq
+        Thread {
+            try {
+                val c = a.applicationContext
+                val state = MirroredPlexState(CapacitorPrefs(c))
+                val screen = LibraryScreen(LibraryBrowse(PlexClient(state, HttpUrlTransport()), state)::browse, NativeSettings(CapacitorPrefs(c))::player)
+                val st = (LibraryStates.get(key) ?: JSONObject().put("media", JSONObject())).put("sort", sort)
+                val query = HashMap(LibraryQueryState.query(st))
+                query["start"] = (if (reset) 0 else cards.length()).toString(); query["size"] = WINDOW.toString()
+                val page = screen.page(key, query)
+                if (mine != seq || !isOpen) return@Thread
+                val got = page.optJSONArray("cards") ?: JSONArray()
+                a.runOnUiThread {
+                    if (mine != seq || !isOpen) return@runOnUiThread
+                    if (reset) while (cards.length() > 0) cards.remove(0)
+                    for (i in 0 until got.length()) cards.put(got.get(i))
+                    total = page.optInt("total"); square = page.optBoolean("square", false)
+                    bind(reset)
+                }
+            } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "load failed: ${SpLog.msg(e)}") }
+            finally { loading = false }
+        }.start()
+    }
+
+    private fun pickSort(a: Activity) {
+        val d = Dialog(a)
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val col = LinearLayout(a)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(a, 8f), dp(a, 8f), dp(a, 8f), dp(a, 8f))
+        val bg = GradientDrawable(); bg.setColor(0xFF0D1117.toInt()); bg.cornerRadius = dp(a, 16f).toFloat(); bg.setStroke(Math.max(1, dp(a, 1f)), BORDER)
+        col.background = bg
+        for (id in SORTS) {
+            val row = TextView(a)
+            val base = { s: String -> s.removeSuffix(":desc").removeSuffix(":asc") }
+            val on = id == sort || (base(id) == base(sort) && id != "titleSort:desc" && sort != "titleSort:desc")
+            row.text = sortLabel(id)
+            row.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+            row.setTextColor(if (id == sort || on) ACCENT else 0xFFC9D1D9.toInt())
+            row.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            row.setPadding(dp(a, 16f), dp(a, 12f), dp(a, 16f), dp(a, 12f))
+            row.setOnClickListener { d.dismiss(); setSort(id) }
+            col.addView(row)
+        }
+        val sv = android.widget.ScrollView(a); sv.addView(col)
+        d.setContentView(sv)
+        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+        d.window?.setLayout((a.resources.displayMetrics.widthPixels * 0.86f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        d.show()
+    }
+
+    private fun setSort(id: String) {
+        if (id == sort) return
+        sort = id
+        val st = (LibraryStates.get(key) ?: JSONObject().put("media", JSONObject())).put("sort", id)
+        LibraryStates.put(key, st)
+        sortPill?.text = sortLabel(id) + "  ▾"
+        seq++; loading = false
+        load(true)
+    }
+
+    private fun openTitle(k: String) {
+        val a = activity ?: return
+        Thread { PhoneNavigator.open(a.applicationContext, k, null) }.start()
+    }
+}

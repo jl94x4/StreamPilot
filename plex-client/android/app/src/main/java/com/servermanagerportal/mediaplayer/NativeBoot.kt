@@ -270,7 +270,10 @@ object NativeBoot {
         PhoneChrome.active = title
         if (title == "Search") { activity.runOnUiThread { PhoneSearch.open(activity) }; return }
         if (PhoneSearch.isOpen) activity.runOnUiThread { PhoneSearch.close() }
+        if (PhoneLibrary.isOpen) activity.runOnUiThread { PhoneLibrary.close(false) }
         if (title == "Home") { activity.runOnUiThread { PhoneChrome.restoreHome(activity) }; NativePhoneHomePlugin.instance?.let { activity.runOnUiThread { showHome(activity) } }; return }
+        val lib = NativeChrome.libraries().firstOrNull { it.title == title }
+        if (lib != null) { activity.runOnUiThread { PhoneLibrary.open(activity, lib.key, lib.title, lib.type) }; return }
         activity.runOnUiThread { AppToast.show(activity, "$title is not on the phone yet.", false) }
         PhoneChrome.active = "Home"
     }

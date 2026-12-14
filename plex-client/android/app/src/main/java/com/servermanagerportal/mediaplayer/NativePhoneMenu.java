@@ -84,6 +84,11 @@ final class NativePhoneMenu {
         if (view != null && view.getVisibility() == View.VISIBLE) view.bringToFront();
     }
 
+    void bringBarToFront() {
+        if (bar != null) bar.bringToFront();
+        if (view != null && view.getVisibility() == View.VISIBLE) view.bringToFront();
+    }
+
     void hideBar() { if (bar != null) bar.setVisibility(View.GONE); }
 
     boolean isOpen() { return view != null && view.getVisibility() == View.VISIBLE; }

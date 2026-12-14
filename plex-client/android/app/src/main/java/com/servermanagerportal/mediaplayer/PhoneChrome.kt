@@ -61,6 +61,8 @@ object PhoneChrome {
         menu!!.showBar()
     }
 
+    fun bringBarToFront() { menu?.bringBarToFront() }
+
     fun hide() { menu?.hide(); menu?.hideBar() }
 
     /** Back closes an open menu first. */
