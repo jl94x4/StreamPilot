@@ -26,11 +26,15 @@ object NativeScreensaver {
     private var gen = 0
     private var activity: Activity? = null
 
+    /** The screensaver is a TV feature: a phone never idles into it. */
+    private fun tv(a: Activity?): Boolean = a != null && (a.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+        (a.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
+
     private val idle = Runnable { start() }
     private val next = Runnable { advance() }
 
     /** Home calls this with the pools it just built (continue, watchlist, every hub's titles by hub name). */
-    fun setPools(p: Map<String, List<JSONObject>>) { pools = p; ui.post { warmSource(); ui.postDelayed({ try { warmFacts() } catch (_: Throwable) { } }, 20_000L) } }
+    fun setPools(p: Map<String, List<JSONObject>>) { pools = p; if (!tv(activity)) return; ui.post { warmSource(); ui.postDelayed({ try { warmFacts() } catch (_: Throwable) { } }, 20_000L) } }
 
     private fun settings(): JSONObject = try { com.servermanagerportal.mediaplayer.data.NativeSettings(CapacitorPrefs(activity!!.applicationContext)).player() } catch (_: Exception) { JSONObject() }
 
@@ -39,6 +43,7 @@ object NativeScreensaver {
     /** Every key press in MainActivity: wakes from the screensaver (and eats that key), or restarts the idle timer. */
     @JvmStatic fun onKey(a: Activity, e: KeyEvent): Boolean {
         activity = a
+        if (!tv(a)) return false
         if (showing) {
             if (e.action == KeyEvent.ACTION_DOWN) {
                 val shown = deck.getOrNull(index % maxOf(1, deck.size))
@@ -59,6 +64,7 @@ object NativeScreensaver {
 
     @JvmStatic fun rearm() {
         ui.removeCallbacks(idle)
+        if (!tv(activity)) return
         if (!showing) warmSource()
         if (activity == null) return
         ui.postDelayed(idle, Math.max(30_000L, delayMs()))
