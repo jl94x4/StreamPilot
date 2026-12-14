@@ -30,7 +30,7 @@ object NativeScreensaver {
     private val next = Runnable { advance() }
 
     /** Home calls this with the pools it just built (continue, watchlist, every hub's titles by hub name). */
-    fun setPools(p: Map<String, List<JSONObject>>) { pools = p; ui.post { warmSource() } }
+    fun setPools(p: Map<String, List<JSONObject>>) { pools = p; ui.post { warmSource(); ui.postDelayed({ try { warmFacts() } catch (_: Throwable) { } }, 20_000L) } }
 
     private fun settings(): JSONObject = try { com.servermanagerportal.mediaplayer.data.NativeSettings(CapacitorPrefs(activity!!.applicationContext)).player() } catch (_: Exception) { JSONObject() }
 
@@ -188,16 +188,17 @@ object NativeScreensaver {
         return s
     }
 
-    /** One "Did you know?" line for the slide: the extra facts (TMDB / Wikipedia, looked up in the background and kept) mixed with Plex's own. */
-    private fun factFor(a: Activity, item: JSONObject, next: JSONObject, s: JSONObject): String {
-        if (!s.optBoolean("screensaverShowFacts", true)) return ""
-        for (it in listOf(item, next)) {
-            val k = factKey(it)
-            if (k.split("|")[1].isNotEmpty() && !factCache.containsKey(k) && factAsked.add(k)) Thread {
+    /** Looked-up facts are slow (several sites), so they are asked for well ahead of the slide: two at a time, and a title asked for once is not asked again. */
+    private val factPool = java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "sp-facts").also { it.isDaemon = true } }
+    private val factRetry = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "sp-facts-retry").also { it.isDaemon = true } }
+
+    private fun askFact(context: android.content.Context, it: JSONObject) {
+        val k = factKey(it)
+        if (k.split("|")[1].isNotEmpty() && !factCache.containsKey(k) && factAsked.add(k)) factPool.execute {
                 val got = try {
                     val p = k.split("|")
                     val q = "mediaType=" + p[0] + "&mediaId=0&title=" + java.net.URLEncoder.encode(p[1], "UTF-8") + (if (p[2].isNotEmpty()) "&year=" + p[2] else "")
-                    val r = NativeItemExtras.routes(a.applicationContext).handle("/api/discovery/fact", "GET", q, JSONObject(), setOf("all"))
+                    val r = NativeItemExtras.routes(context).handle("/api/discovery/fact", "GET", q, JSONObject(), setOf("all"))
                     val rows = Js.list(r?.opt("facts")).map { Js.str(it) }.ifEmpty { listOfNotNull(Js.str(r?.opt("fact")).takeIf { f -> f.isNotEmpty() && f != "null" }) }
                     val fan = (r?.optJSONObject("sources")?.optInt("fandom", 0) ?: 0)
                     val src = r?.optJSONObject("sources")
@@ -209,9 +210,24 @@ object NativeScreensaver {
                     rows.map { f -> f.trim() }.filter { f -> f.length in 40..230 }
                 } catch (_: Throwable) { emptyList() }
                 // an empty answer is usually a rate limit or a slow site: ask again in a minute and a half, not never
-                if (got.isEmpty()) { Thread.sleep(90_000L); factAsked.remove(k) } else factCache[k] = got
-            }.start()
-        }
+                if (got.isEmpty()) factRetry.schedule({ factAsked.remove(k) }, 90, java.util.concurrent.TimeUnit.SECONDS) else factCache[k] = got
+            }
+    }
+
+    /** The titles the screensaver is likely to show are looked up in the background before it starts (Home idle), so the first slides already have a fact. */
+    private fun warmFacts() {
+        val a = activity ?: return
+        val s = settings()
+        if (!s.optBoolean("screensaverShowFacts", true)) return
+        val c = a.applicationContext
+        poolFor(s.optString("screensaverSource", "continue_watching")).shuffled().take(12).forEach { askFact(c, it) }
+    }
+
+    /** One "Did you know?" line for the slide: the extra facts (TMDB / Wikipedia, looked up in the background and kept) mixed with Plex's own. */
+    private fun factFor(a: Activity, item: JSONObject, next: JSONObject, s: JSONObject): String {
+        if (!s.optBoolean("screensaverShowFacts", true)) return ""
+        askFact(a.applicationContext, item)
+        for (i in 1..8) askFact(a.applicationContext, deck[(index + i) % deck.size]) // well ahead: a lookup takes longer than a slide
         // Plex's own lines (studio, year, rating) are all of the dull kind: no fact at all beats one nobody wants
         val all = factCache[factKey(item)].orEmpty()
         val never = Regex("\\b(runs \\d+h|usually runs|runs about \\d+ min)", RegexOption.IGNORE_CASE)
