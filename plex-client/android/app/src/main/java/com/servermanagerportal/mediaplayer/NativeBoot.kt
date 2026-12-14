@@ -236,9 +236,15 @@ object NativeBoot {
                     }
                 }
                 else {
-                    val res = context.resources
-                    val bar = res.getIdentifier("status_bar_height", "dimen", "android").let { if (it > 0) res.getDimensionPixelSize(it) else 0 }
-                    NativePhoneHomePlugin.instance?.showRowsJson(json, bar)
+                    val libs = (0 until (home.optJSONArray("libraries")?.length() ?: 0)).mapNotNull { home.optJSONArray("libraries")?.optJSONObject(it) }
+                        .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
+                    val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
+                    val meThumb = me?.optString("thumb")?.takeIf { it != "null" }.orEmpty(); val meName = me?.optString("username").orEmpty()
+                    activity.runOnUiThread {
+                        PhoneChrome.show(activity, libs, meThumb, meName)
+                        // the rows start under the bar (the web page's own bar sat there)
+                        NativePhoneHomePlugin.instance?.showRowsJson(json, PhoneChrome.barHeight(activity))
+                    }
                 }
                 dismissSplash(activity)
                 NativeNavigator.hideFailPanel()
@@ -255,6 +261,15 @@ object NativeBoot {
                 NativeNavigator.failPanel { showHome(activity) }
             } finally { homeLoading.set(false) }
         }.start()
+    }
+
+    /** A press in the phone's menu. Home is the rows already on screen; the other screens are drawn for the phone one by one. */
+    fun phoneMenuOpen(activity: Activity, title: String) {
+        android.util.Log.i("NativeBoot", "phone menu $title")
+        PhoneChrome.active = title
+        if (title == "Home") { NativePhoneHomePlugin.instance?.let { activity.runOnUiThread { showHome(activity) } }; return }
+        activity.runOnUiThread { AppToast.show(activity, "$title is not on the phone yet.", false) }
+        PhoneChrome.active = "Home"
     }
 
     /** A press in the side menu. Home puts the rows back; a library opens Browse; the rest are not native yet. */

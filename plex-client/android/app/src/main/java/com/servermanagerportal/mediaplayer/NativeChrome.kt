@@ -43,6 +43,24 @@ object NativeChrome {
 
     fun libraries(): List<Lib> = libs
 
+    /** The phone's menu: libraries and profile for the rows [PhoneChrome] builds (the TV payload is not used there). */
+    fun setPhone(context: Context, libraries: List<Lib>, thumb: String, name: String) {
+        appContext = context.applicationContext
+        libs = libraries; userThumb = thumb; if (name.isNotBlank()) userInitial = name.trim().take(1).uppercase()
+    }
+    /** What the phone menu lists first, in the page's order: Home, Watchlist, Insights, Live TV, Downloads, Search (Settings > Side menu can hide some). */
+    fun phoneTitles(): List<String> {
+        val hidden = playerSettings().optJSONArray("hiddenNavItems")
+        val off = { id: String -> (0 until (hidden?.length() ?: 0)).any { hidden!!.optString(it) == id } }
+        return listOf("Home") + listOfNotNull(
+            "Watchlist".takeIf { !off("watchlist") }, "Insights".takeIf { !off("history") }, "Live TV".takeIf { !off("livetv") },
+            "Downloads".takeIf { !off("downloads") }, "Search".takeIf { !off("search") })
+    }
+    fun phoneLibs(): List<Lib> = orderedLibs()
+    fun phonePlaylists(): Boolean = playlistsOn()
+    fun phoneThumb(): String = userThumb
+    fun phoneInitial(): String = userInitial
+
     fun start(context: Context, libraries: List<Lib>, thumb: String, name: String) {
         appContext = context.applicationContext
         if (template == null) template = try {

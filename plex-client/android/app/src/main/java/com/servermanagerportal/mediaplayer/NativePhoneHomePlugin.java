@@ -206,6 +206,13 @@ public class NativePhoneHomePlugin extends Plugin {
         return out;
     }
 
+    /** The layer the phone views sit in (the anchor's parent, else the content frame). */
+    static ViewGroup parentFor(Activity activity) {
+        NativePhoneHomePlugin p = instance;
+        android.view.View anchorView = p == null || p.getBridge() == null ? null : p.getBridge().getAnchor();
+        return anchorView != null && anchorView.getParent() instanceof ViewGroup ? (ViewGroup) anchorView.getParent() : activity.findViewById(android.R.id.content);
+    }
+
     private void ensureView(Activity activity) {
         if (view != null) return;
         if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
