@@ -274,8 +274,11 @@ object NativeBoot {
         if (PhoneList.isOpen) activity.runOnUiThread { PhoneList.close(false) }
         if (PhoneSettings.isOpen) activity.runOnUiThread { PhoneSettings.close(false) }
         if (PhoneInsights.isOpen) activity.runOnUiThread { PhoneInsights.close(false) }
+        if (PhoneDownloads.isOpen) activity.runOnUiThread { PhoneDownloads.close(false) }
         if (title == "Home") { activity.runOnUiThread { PhoneChrome.restoreHome(activity) }; NativePhoneHomePlugin.instance?.let { activity.runOnUiThread { showHome(activity) } }; return }
         if (title == "Insights") { activity.runOnUiThread { PhoneInsights.open(activity) }; return }
+        if (title == "Downloads") { activity.runOnUiThread { PhoneDownloads.open(activity) }; return }
+        if (title == "Switch User") { PhoneChrome.active = "Home"; switchUser(activity); return }
         if (title == "Settings") { activity.runOnUiThread { PhoneSettings.open(activity) }; return }
         if (title == "Watchlist") { activity.runOnUiThread { PhoneList.open(activity, "watchlist") }; return }
         if (title == "Playlists") { activity.runOnUiThread { PhoneList.open(activity, "playlists") }; return }

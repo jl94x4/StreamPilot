@@ -1278,7 +1278,8 @@ public class NativeHomePlugin extends Plugin {
         ensureView(activity);
         if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
         pageView = new NativePageView(activity, images, railListener);
-        ViewGroup parent = activity.findViewById(android.R.id.content);
+        // on the phone the page sits in the same layer as the phone menu, so the open menu draws over it
+        ViewGroup parent = NativePhoneHomePlugin.instance != null ? NativePhoneHomePlugin.parentFor(activity) : activity.findViewById(android.R.id.content);
         parent.addView(pageView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pageView.setSuppressed(detailSuppressed);
         // the menu panel sits above a page that was added after it (the page's text and rails drew over the open menu)

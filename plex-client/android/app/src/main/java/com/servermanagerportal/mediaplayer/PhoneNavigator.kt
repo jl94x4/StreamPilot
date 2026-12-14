@@ -183,6 +183,9 @@ object PhoneNavigator {
         playKey(context, target, top.serverId, offsetMs)
     }
 
+    /** Play a saved download (the player picks the file on this device). */
+    fun playDownload(context: Context, ratingKey: String, serverId: String?) { if (ratingKey.isNotEmpty()) playKey(context, ratingKey, serverId, null) }
+
     private val playNextQueue = java.util.ArrayList<String>()
 
     private fun playKey(context: Context, key: String, serverId: String?, offsetMs: Long?, pick: PlayerLauncher.Picks? = null) {
