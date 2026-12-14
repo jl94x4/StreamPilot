@@ -268,10 +268,14 @@ object NativeBoot {
     fun phoneMenuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "phone menu $title")
         PhoneChrome.active = title
-        if (title == "Search") { activity.runOnUiThread { PhoneSearch.open(activity) }; return }
+        if (title == "Search") { activity.runOnUiThread { PhoneList.close(false); PhoneLibrary.close(false); PhoneSearch.open(activity) }; return }
         if (PhoneSearch.isOpen) activity.runOnUiThread { PhoneSearch.close() }
         if (PhoneLibrary.isOpen) activity.runOnUiThread { PhoneLibrary.close(false) }
+        if (PhoneList.isOpen) activity.runOnUiThread { PhoneList.close(false) }
         if (title == "Home") { activity.runOnUiThread { PhoneChrome.restoreHome(activity) }; NativePhoneHomePlugin.instance?.let { activity.runOnUiThread { showHome(activity) } }; return }
+        if (title == "Watchlist") { activity.runOnUiThread { PhoneList.open(activity, "watchlist") }; return }
+        if (title == "Playlists") { activity.runOnUiThread { PhoneList.open(activity, "playlists") }; return }
+        if (title == "History") { activity.runOnUiThread { PhoneList.open(activity, "history") }; return }
         val lib = NativeChrome.libraries().firstOrNull { it.title == title }
         if (lib != null) { activity.runOnUiThread { PhoneLibrary.open(activity, lib.key, lib.title, lib.type) }; return }
         activity.runOnUiThread { AppToast.show(activity, "$title is not on the phone yet.", false) }
