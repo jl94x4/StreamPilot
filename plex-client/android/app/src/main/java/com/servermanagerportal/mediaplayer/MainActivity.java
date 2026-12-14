@@ -130,6 +130,7 @@ public class MainActivity extends AppCompatActivity {
             public void handleOnBackPressed() {
                 if (PhoneChrome.INSTANCE.handleBack()) return;
                 if (PhoneNavigator.INSTANCE.handleBack()) return;
+                if (PhoneSearch.INSTANCE.handleBack()) return;
                 NativeHomePlugin home = NativeHomePlugin.instance;
                 if (isTelevisionDevice(MainActivity.this) && home != null && home.tryBack()) return;
                 setEnabled(false);

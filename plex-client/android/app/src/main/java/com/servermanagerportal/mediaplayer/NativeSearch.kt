@@ -237,7 +237,7 @@ object NativeSearch {
     @Volatile private var bypass = ""
 
     /** One card per title: the same movie / show / episode found on several servers keeps the first hit and remembers the others. */
-    private fun mergeServers(rows: List<JSONObject>, local: MutableMap<String, List<Pair<String, String>>>): List<JSONObject> {
+    internal fun mergeServers(rows: List<JSONObject>, local: MutableMap<String, List<Pair<String, String>>>): List<JSONObject> {
         val first = HashMap<String, JSONObject>()
         val out = ArrayList<JSONObject>()
         for (r in rows) {
@@ -288,7 +288,7 @@ object NativeSearch {
     val personImg = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** The web's order: movies, shows, people, music (artists, albums, songs), episodes (by show, season, number), anything else. */
-    private fun byType(rows: List<JSONObject>): List<JSONObject> {
+    internal fun byType(rows: List<JSONObject>): List<JSONObject> {
         val order = listOf("movie", "show", "person", "artist", "album", "track", "episode")
         fun rank(o: JSONObject) = order.indexOf(o.optString("type")).let { if (it < 0) order.size else it }
         fun n(o: JSONObject, f: String) = o.optDouble(f, Double.NaN).let { if (it.isNaN() || it <= 0) 9999.0 else it }

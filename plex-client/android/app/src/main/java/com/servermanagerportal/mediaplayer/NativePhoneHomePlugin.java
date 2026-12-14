@@ -91,6 +91,20 @@ public class NativePhoneHomePlugin extends Plugin {
         });
     }
 
+    /** Phone screens (Search) that own the area below the bar take the Home rows off it. */
+    void hideRows() {
+        final Activity activity = getActivity();
+        if (activity != null) activity.runOnUiThread(() -> { if (view != null) view.setVisibility(View.GONE); });
+    }
+
+    /** Puts the Home rows (still bound, at their scroll position) back; false when Home was never drawn. */
+    boolean revealRows() {
+        final Activity activity = getActivity();
+        if (activity == null || view == null) return false;
+        activity.runOnUiThread(() -> view.setVisibility(View.VISIBLE));
+        return true;
+    }
+
     @PluginMethod
     public void hide(PluginCall call) {
         final Activity activity = getActivity();

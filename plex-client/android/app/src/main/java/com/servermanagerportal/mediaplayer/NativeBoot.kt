@@ -242,6 +242,7 @@ object NativeBoot {
                     val meThumb = me?.optString("thumb")?.takeIf { it != "null" }.orEmpty(); val meName = me?.optString("username").orEmpty()
                     activity.runOnUiThread {
                         PhoneChrome.show(activity, libs, meThumb, meName)
+                        PhoneChrome.homeJson = json
                         // the rows start under the bar (the web page's own bar sat there)
                         NativePhoneHomePlugin.instance?.showRowsJson(json, PhoneChrome.barHeight(activity))
                     }
@@ -267,7 +268,9 @@ object NativeBoot {
     fun phoneMenuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "phone menu $title")
         PhoneChrome.active = title
-        if (title == "Home") { NativePhoneHomePlugin.instance?.let { activity.runOnUiThread { showHome(activity) } }; return }
+        if (title == "Search") { activity.runOnUiThread { PhoneSearch.open(activity) }; return }
+        if (PhoneSearch.isOpen) activity.runOnUiThread { PhoneSearch.close() }
+        if (title == "Home") { activity.runOnUiThread { PhoneChrome.restoreHome(activity) }; NativePhoneHomePlugin.instance?.let { activity.runOnUiThread { showHome(activity) } }; return }
         activity.runOnUiThread { AppToast.show(activity, "$title is not on the phone yet.", false) }
         PhoneChrome.active = "Home"
     }

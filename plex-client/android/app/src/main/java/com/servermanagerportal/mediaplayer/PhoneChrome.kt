@@ -37,6 +37,15 @@ object PhoneChrome {
     private var menu: NativePhoneMenu? = null
     @Volatile var active = "Home"
     private var activityRef: Activity? = null
+    /** The Home rows last drawn: Search and Home share one rows view, so going back to Home puts these straight back (no reload wait). */
+    @Volatile var homeJson: String? = null
+
+    /** Home again after a screen that used the rows view; false when Home was never drawn (it then loads as usual). */
+    fun restoreHome(activity: Activity): Boolean {
+        val json = homeJson ?: return false
+        NativePhoneHomePlugin.instance?.showRowsJson(json, barHeight(activity))
+        return true
+    }
 
     /** Height of the bar in px, so the screens under it start below it. */
     fun barHeight(activity: Activity): Int = NativePhoneMenu(activity, activity.findViewById(android.R.id.content), NativePhoneMenu.Listener { }).barHeight()

@@ -36,6 +36,7 @@ object PhoneNavigator {
 
     private fun homeOpen(event: String, rowId: String, key: String): Boolean {
         val context = appContext ?: return false
+        if (PhoneSearch.handleOpen(rowId, key)) return true
         if (!(enabled || settingOn(context)) || key.isEmpty() || !key.all { it.isDigit() }) return false
         Thread {
             val ok = try { open(context, key, null) } catch (e: Exception) { android.util.Log.w("PhoneNav", "open $key failed: ${SpLog.msg(e)}"); false }
