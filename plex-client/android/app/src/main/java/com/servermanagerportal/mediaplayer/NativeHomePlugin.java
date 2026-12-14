@@ -223,7 +223,8 @@ public class NativeHomePlugin extends Plugin {
             try {
                 if (view == null || view.getVisibility() != View.VISIBLE || view.isDetailsMode() || view.isBrowseMode()) return;
                 if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
-                view.liveBind(view.parse(json));
+                java.util.List<NativeHomeView.Row> parsed = view.parse(json);
+                if (!view.liveBind(parsed)) view.insertRows(parsed); // a row that was not there yet (the first Continue Watching card) is slipped in
             } catch (Throwable t) {
                 SpLog.swallowed(t);
             }

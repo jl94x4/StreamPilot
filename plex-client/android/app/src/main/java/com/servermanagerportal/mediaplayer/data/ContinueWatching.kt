@@ -89,6 +89,12 @@ class ContinueWatching(
         }
     }
 
+    /** One title as a Continue Watching card, straight from the server's record of it (a title just played that Plex has not listed yet). */
+    fun itemFor(ratingKey: String): JSONObject? {
+        val id = digits(ratingKey).ifEmpty { return null }
+        return plexContinueWatchingItems(pms("/library/metadata/$id?includeGuids=1", 6000)).firstOrNull()
+    }
+
     // ---- weeks to consider ----------------------------------------------------------------------
 
     /** `onDeckWeeks`: cached for an hour per server; never holds Home more than 1.5 s (the answer is kept for next time). */

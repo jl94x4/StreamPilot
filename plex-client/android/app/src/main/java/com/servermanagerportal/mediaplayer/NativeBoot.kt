@@ -51,6 +51,7 @@ object NativeBoot {
         if (running) return
         running = true
         val context = activity.applicationContext
+        appCtx = context
         Thread {
             try {
                 val routes = NativeItemExtras.routes(context)
@@ -313,6 +314,56 @@ object NativeBoot {
     @Volatile private var playedKey = ""
     @Volatile private var playedFraction = 0.0 // -1: finished, so it should be gone
 
+    @Volatile private var appCtx: Context? = null
+
+    /** The title just played is not in the Continue Watching on screen: ask the server for it, build its card and put it first (the row too, if there was none). */
+    private fun addPlayed(key: String, serverId: String, positionMs: Long, durationMs: Long) {
+        val context = appCtx ?: return
+        Thread {
+            try {
+                val prefs = CapacitorPrefs(context)
+                val state = MirroredPlexState(prefs)
+                val client = com.servermanagerportal.mediaplayer.data.PlexClient(state, com.servermanagerportal.mediaplayer.data.HttpUrlTransport())
+                val servers = state.enabledServers().sortedByDescending { it.id == serverId }
+                val seasonPoster = NativeSettings(prefs).heroConfig().optBoolean("continueWatchingSeasonPoster", false)
+                var item: JSONObject? = null
+                for (s in servers) {
+                    item = com.servermanagerportal.mediaplayer.data.ContinueWatching(client, s, servers.size > 1, seasonPoster).itemFor(key)
+                    if (item != null) break
+                }
+                item ?: return@Thread
+                item.put("viewOffset", positionMs)
+                if (durationMs > 0) item.put("duration", durationMs)
+                val built = JSONObject(homeRows(context, JSONObject().put("hubs", JSONArray()).put("continueWatching", JSONArray().put(item)), true))
+                val row = built.optJSONArray("rows")?.optJSONObject(0) ?: return@Thread
+                val card = row.optJSONArray("items")?.optJSONObject(0) ?: return@Thread
+                if (durationMs > 0) card.put("progress", Math.min(1.0, positionMs.toDouble() / durationMs))
+                liveUi.post {
+                    try {
+                        val old = JSONObject(lastDrawn.ifEmpty { return@post })
+                        val rows = old.optJSONArray("rows") ?: return@post
+                        val mine = Regex("continue", RegexOption.IGNORE_CASE)
+                        val at = (0 until rows.length()).firstOrNull { mine.containsMatchIn(rows.getJSONObject(it).optString("id") + " " + rows.getJSONObject(it).optString("title")) }
+                        val next = JSONArray()
+                        if (at == null) { next.put(row); for (j in 0 until rows.length()) next.put(rows.get(j)) }
+                        else {
+                            val cwRow = rows.getJSONObject(at)
+                            val items = cwRow.optJSONArray("items") ?: JSONArray()
+                            if ((0 until items.length()).any { items.optJSONObject(it)?.optString("key") == key }) return@post // the server's own list has it by now
+                            val cards = JSONArray().put(card)
+                            for (j in 0 until items.length()) cards.put(items.get(j))
+                            cwRow.put("items", cards)
+                            for (j in 0 until rows.length()) next.put(rows.get(j))
+                        }
+                        val json = old.put("rows", next).toString()
+                        lastDrawn = json
+                        NativeHomePlugin.instance?.showRowsLive(json)
+                    } catch (ex: Exception) { SpLog.swallowed(ex) }
+                }
+            } catch (ex: Exception) { android.util.Log.w("NativeBoot", "played card failed: ${SpLog.msg(ex)}") }
+        }.start()
+    }
+
     /** Plex has not recorded the stop yet: its Continue Watching still lacks the title, shows it less far on, or still holds a finished one. */
     private fun staleAfterPlay(fresh: JSONObject): Boolean {
         if (playedKey.isEmpty() || android.os.SystemClock.uptimeMillis() - playedAt > 120_000L) return false
@@ -332,7 +383,7 @@ object NativeBoot {
      * The player closed on [key]: its card in Continue Watching is updated at once from what we know (progress bar, first place, gone when
      * finished), without waiting for Plex. The server's own answer then follows (liveSoon) and replaces it.
      */
-    fun playbackStopped(key: String, positionMs: Long, durationMs: Long, ended: Boolean) {
+    fun playbackStopped(key: String, positionMs: Long, durationMs: Long, ended: Boolean, serverId: String = "") {
         playedAt = android.os.SystemClock.uptimeMillis()
         if (key.isEmpty()) return
         val done0 = ended || (durationMs > 0 && positionMs >= durationMs * 0.95)
@@ -342,11 +393,13 @@ object NativeBoot {
                 val old = JSONObject(lastDrawn.ifEmpty { return@post })
                 val rows = old.optJSONArray("rows") ?: return@post
                 var changed = false
+                var seen = false
                 for (i in 0 until rows.length()) {
                     val r = rows.optJSONObject(i) ?: continue
                     if (!Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(r.optString("id") + " " + r.optString("title"))) continue
                     val items = r.optJSONArray("items") ?: continue
                     val at = (0 until items.length()).firstOrNull { items.optJSONObject(it)?.optString("key") == key } ?: continue
+                    seen = true
                     val card = items.getJSONObject(at)
                     val done = ended || (durationMs > 0 && positionMs >= durationMs * 0.95)
                     val next = JSONArray()
@@ -358,6 +411,8 @@ object NativeBoot {
                     r.put("items", next)
                     changed = true
                 }
+                // A title that was never in Continue Watching (a first play of a show or film): its card is made from the server's own record of it
+                if (!seen && !done0) { addPlayed(key, serverId, positionMs, durationMs); return@post }
                 if (!changed) return@post
                 val json = old.toString()
                 lastDrawn = json

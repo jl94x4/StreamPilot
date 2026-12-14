@@ -2084,6 +2084,13 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
+    private String sessionServerId() {
+        try {
+            String raw = getIntent().getStringExtra(EXTRA_SESSION_JSON);
+            return raw == null || raw.isEmpty() ? "" : new JSONObject(raw).optString("serverId", "");
+        } catch (Throwable ignored) { return ""; }
+    }
+
     /** Watch Together: hands the open player to the room, when a room is running (no effect otherwise). */
     private void owpPlayerReady() {
         try {
@@ -8121,7 +8128,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (player != null) {
             try {
                 positionMs = contentPositionMs();
-                try { NativeBoot.INSTANCE.playbackStopped(ratingKey, positionMs, contentDurationMs(), ended || playbackEnded); } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+                try { NativeBoot.INSTANCE.playbackStopped(ratingKey, positionMs, contentDurationMs(), ended || playbackEnded, sessionServerId()); } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 emitProgress("stopped");
                 player.setPlayWhenReady(false);
             } catch (Throwable ignored) { SpLog.swallowed(ignored); }
