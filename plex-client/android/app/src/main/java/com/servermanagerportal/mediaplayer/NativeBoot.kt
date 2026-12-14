@@ -195,7 +195,7 @@ object NativeBoot {
             try {
                 NativeAppearance.apply(context)
                 // The last Home this profile saw goes up at once while the fresh one loads (the rows are replaced when it lands).
-                if (isTv(context) && !homeReady) paintCachedHome(activity, context)
+                if (!homeReady) { if (isTv(context)) paintCachedHome(activity, context) else paintCachedPhoneHome(activity, context) }
                 // The first Home of a run has no pinned rows remembered yet, so a quick pass would draw only Recently Added and the rest would follow seconds later: ask for everything at once.
                 var home = loadHome(context, !homeReady)
                 // The pinned rows come from a slower server answer than Recently Added: when it timed out the first pass has none of them.
@@ -240,11 +240,14 @@ object NativeBoot {
                         .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
                     val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
                     val meThumb = me?.optString("thumb")?.takeIf { it != "null" }.orEmpty(); val meName = me?.optString("username").orEmpty()
+                    saveHomeCache(context, home, json)
+                    val same = json == lastDrawn // the saved Home is already up and nothing changed: no redraw (it would reset the scroll)
+                    lastDrawn = json
                     activity.runOnUiThread {
                         PhoneChrome.show(activity, libs, meThumb, meName)
                         PhoneChrome.homeJson = json
                         // the rows start under the bar (the web page's own bar sat there)
-                        NativePhoneHomePlugin.instance?.showRowsJson(json, PhoneChrome.barHeight(activity))
+                        if (!same) NativePhoneHomePlugin.instance?.showRowsJson(json, PhoneChrome.barHeight(activity))
                     }
                 }
                 dismissSplash(activity)
@@ -560,6 +563,25 @@ object NativeBoot {
             val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
             CapacitorPrefs(context).put(homeCacheKey(), JSONObject().put("at", System.currentTimeMillis()).put("rows", json).put("hero", NativeHero.snapshot(30)).put("libs", libs).put("thumb", me?.optString("thumb")?.takeIf { it != "null" }.orEmpty()).put("name", me?.optString("username").orEmpty()).toString())
         } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache save: ${SpLog.msg(e)}") }
+    }
+
+    /** Phone: the last Home this profile saw goes up at once (bar, menu and rows) while the fresh one loads. */
+    private fun paintCachedPhoneHome(activity: Activity, context: Context) {
+        try {
+            val saved = JSONObject(CapacitorPrefs(context).get(homeCacheKey()) ?: return)
+            val rows = saved.getString("rows")
+            if (JSONObject(rows).optJSONArray("rows")?.length() == 0) return
+            val libs = (0 until (saved.optJSONArray("libs")?.length() ?: 0)).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
+                .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
+            lastDrawn = rows
+            activity.runOnUiThread {
+                PhoneChrome.show(activity, libs, saved.optString("thumb"), saved.optString("name"))
+                PhoneChrome.homeJson = rows
+                NativePhoneHomePlugin.instance?.showRowsJson(rows, PhoneChrome.barHeight(activity))
+            }
+            dismissSplash(activity)
+            android.util.Log.i("NativeBoot", "phone home painted from cache")
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "phone home cache paint: ${SpLog.msg(e)}") }
     }
 
     private fun paintCachedHome(activity: Activity, context: Context) {
