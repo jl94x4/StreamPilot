@@ -51,6 +51,14 @@ object PhoneLibrary {
     private var seq = 0
     private var strings: Strings? = null
     private const val WINDOW = 60
+    private var libType = ""
+    private var base = 0
+    private var letter = ""
+    private var strip: LinearLayout? = null
+    private var sheet: PhoneRowSheet? = null
+    private var sheetView = ""
+    private var filterData: JSONObject? = null
+    private var filterDataKey = ""
 
     private const val MUTED = 0xFF8B949E.toInt()
     private const val BORDER = 0xFF30363D.toInt()
@@ -73,14 +81,14 @@ object PhoneLibrary {
 
     fun open(activity: Activity, libraryKey: String, libraryTitle: String, type: String) {
         close(false)
-        this.activity = activity; key = libraryKey; title = libraryTitle
+        this.activity = activity; key = libraryKey; title = libraryTitle; libType = type; letter = ""
         val c = activity.applicationContext
         strings = Strings.forLocale(c, CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val fixed = NativeSettings(CapacitorPrefs(c)).player().optString("libraryDefaultSort", "remember").let { if (it.isEmpty() || it == "remember") "" else it }
         sort = LibraryStates.get(key)?.optString("sort")?.takeIf { it.isNotEmpty() } ?: fixed.ifEmpty { "titleSort" }
         isOpen = true; PhoneChrome.active = libraryTitle
         while (cards.length() > 0) cards.remove(0)
-        total = 0; square = false
+        total = 0; square = false; base = 0
         NativePhoneHomePlugin.instance?.hideRows()
         build(activity)
         load(true)
@@ -90,13 +98,15 @@ object PhoneLibrary {
         if (!isOpen && root == null) return
         isOpen = false; seq++
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        root = null; header = null; grid = null; sortPill = null; countText = null
+        closeSheet()
+        root = null; header = null; grid = null; sortPill = null; countText = null; strip = null
         val a = activity
         if (restoreHome && a != null && !PhoneChrome.restoreHome(a)) NativeBoot.showHome(a)
     }
 
     fun handleBack(): Boolean {
         if (!isOpen) return false
+        if (sheet != null) { sheetBack(); return true }
         val a = activity
         close(true)
         PhoneChrome.active = "Home"
@@ -184,7 +194,7 @@ object PhoneLibrary {
         sp.setTextColor(0xFFC9D1D9.toInt()); sp.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         sortPill = sp
         bar.addView(sp)
-        val fp = pill(a, t("filters"), false) { AppToast.show(a, "Filters are not on the phone yet.", false) }
+        val fp = pill(a, t("filters"), false) { openFilters(a) }
         fp.setTextColor(0xFFC9D1D9.toInt()); fp.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         bar.addView(fp)
         val ct = TextView(a)
@@ -207,9 +217,11 @@ object PhoneLibrary {
             val top = PhoneChrome.barHeight(a) + h.height
             val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, r.height - top + h.height, Gravity.TOP)
             lp.topMargin = top
+            lp.rightMargin = dp(a, 22f)
             g.layoutParams = lp
             g.setCollapse(h.height)
             r.addView(g)
+            buildStrip(a, r)
             PhoneChrome.bringBarToFront()
             if (cards.length() > 0) bind(true)
         }
@@ -225,7 +237,7 @@ object PhoneLibrary {
     private fun load(reset: Boolean) {
         val a = activity ?: return
         if (loading) return
-        if (!reset && cards.length() >= total) return
+        if (!reset && base + cards.length() >= total) return
         loading = true
         val mine = seq
         Thread {
@@ -234,14 +246,14 @@ object PhoneLibrary {
                 val state = MirroredPlexState(CapacitorPrefs(c))
                 val screen = LibraryScreen(LibraryBrowse(PlexClient(state, HttpUrlTransport()), state)::browse, NativeSettings(CapacitorPrefs(c))::player)
                 val st = (LibraryStates.get(key) ?: JSONObject().put("media", JSONObject())).put("sort", sort)
-                val query = HashMap(LibraryQueryState.query(st))
-                query["start"] = (if (reset) 0 else cards.length()).toString(); query["size"] = WINDOW.toString()
+                val query = HashMap(LibraryQueryState.query(st, letter))
+                query["start"] = (if (reset) 0 else base + cards.length()).toString(); query["size"] = WINDOW.toString()
                 val page = screen.page(key, query)
                 if (mine != seq || !isOpen) return@Thread
                 val got = page.optJSONArray("cards") ?: JSONArray()
                 a.runOnUiThread {
                     if (mine != seq || !isOpen) return@runOnUiThread
-                    if (reset) while (cards.length() > 0) cards.remove(0)
+                    if (reset) { while (cards.length() > 0) cards.remove(0); base = page.optInt("offset") }
                     for (i in 0 until got.length()) cards.put(got.get(i))
                     total = page.optInt("total"); square = page.optBoolean("square", false)
                     bind(reset)
@@ -280,11 +292,166 @@ object PhoneLibrary {
 
     private fun setSort(id: String) {
         if (id == sort) return
-        sort = id
+        sort = id; letter = ""
         val st = (LibraryStates.get(key) ?: JSONObject().put("media", JSONObject())).put("sort", id)
         LibraryStates.put(key, st)
         sortPill?.text = sortLabel(id) + "  ▾"
         seq++; loading = false
+        updateStrip()
+        load(true)
+    }
+
+    // ---- A-Z strip: the right edge, only while sorted by title; a tap or drag on it jumps to that letter ----
+    private val LETTERS = listOf("All", "#") + ('A'..'Z').map { it.toString() }
+
+    private fun buildStrip(a: Activity, r: FrameLayout) {
+        val col = LinearLayout(a)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(0, dp(a, 4f), 0, dp(a, 12f))
+        for (l in LETTERS) {
+            val v = TextView(a)
+            v.text = l; v.gravity = Gravity.CENTER
+            v.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (l == "All") 8f else 10f)
+            v.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            v.setTextColor(MUTED); v.tag = l
+            col.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        col.setOnTouchListener { v, ev ->
+            if (ev.action == android.view.MotionEvent.ACTION_DOWN || ev.action == android.view.MotionEvent.ACTION_MOVE || ev.action == android.view.MotionEvent.ACTION_UP) {
+                v.parent?.requestDisallowInterceptTouchEvent(true)
+                val inner = v.height - v.paddingTop - v.paddingBottom
+                val i = (((ev.y - v.paddingTop) / Math.max(1, inner)) * LETTERS.size).toInt().coerceIn(0, LETTERS.size - 1)
+                if (ev.action != android.view.MotionEvent.ACTION_MOVE || LETTERS[i] != pending) {
+                    pending = LETTERS[i]
+                    if (ev.action == android.view.MotionEvent.ACTION_UP) pickLetter(if (pending == "All") "" else pending)
+                }
+            }
+            true
+        }
+        val lp = FrameLayout.LayoutParams(dp(a, 22f), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END)
+        lp.topMargin = PhoneChrome.barHeight(a) + dp(a, 8f)
+        r.addView(col, lp)
+        strip = col
+        updateStrip()
+        PhoneChrome.bringBarToFront()
+    }
+    private var pending = ""
+
+    private fun titleSorted() = sort == "titleSort" || sort == "titleSort:asc"
+
+    private fun updateStrip() {
+        val col = strip ?: return
+        col.visibility = if (titleSorted()) View.VISIBLE else View.GONE
+        header?.let { it.setPadding(it.paddingLeft, it.paddingTop, dp(col.context, if (titleSorted()) 38f else 16f), it.paddingBottom) }
+        (grid?.layoutParams as? FrameLayout.LayoutParams)?.let { it.rightMargin = if (titleSorted()) dp(col.context, 22f) else 0; grid?.layoutParams = it }
+        for (i in 0 until col.childCount) {
+            val v = col.getChildAt(i) as TextView
+            val on = (letter.isEmpty() && v.tag == "All") || v.tag == letter
+            v.setTextColor(if (on) ACCENT else MUTED)
+        }
+    }
+
+    private fun pickLetter(l: String) {
+        if (l == letter) return
+        letter = l
+        seq++; loading = false
+        updateStrip()
+        load(true)
+    }
+
+    // ---- Filters sheet: switches and groups, then a group's values (same rows as the web sheet) ----
+    private val FACETS = listOf("genre", "resolution", "videoCodec", "audioCodec", "audioLayout", "decade", "year", "contentRating", "network", "studio", "country",
+        "collection", "audioLanguage", "subtitleLanguage", "actor", "director", "writer", "producer", "label")
+    private val MEDIA_FACETS = setOf("videoCodec", "audioCodec", "audioLayout")
+
+    private fun facetLabel(g: String) = when (g) { "genre", "resolution", "decade" -> t(g); else -> t("filterBy_$g") }
+    private fun facetAll(g: String) = t("all" + when (g) {
+        "genre" -> "Genres"; "resolution" -> "Resolutions"; "decade" -> "Decades"; "year" -> "Years"; "contentRating" -> "ContentRatings"; "network" -> "Networks"
+        "studio" -> "Studios"; "country" -> "Countries"; "collection" -> "Collections"; "audioLanguage" -> "AudioLanguages"; "subtitleLanguage" -> "SubtitleLanguages"
+        "actor" -> "Actors"; "director" -> "Directors"; "writer" -> "Writers"; "producer" -> "Producers"; "label" -> "Labels"; "videoCodec" -> "VideoCodecs"
+        "audioCodec" -> "AudioCodecs"; else -> "AudioLayouts" })
+    private fun plural(g: String) = if (g == "country") "countries" else g + "s"
+    private fun state(): JSONObject = (LibraryStates.get(key) ?: JSONObject().put("media", JSONObject())).put("sort", sort)
+    private fun facetValue(st: JSONObject, g: String) = if (g in MEDIA_FACETS) st.optJSONObject("media")?.optString(g).orEmpty() else st.optString(g)
+    private fun options(g: String): List<JSONObject> { val a = filterData?.optJSONArray(plural(g)) ?: return emptyList(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
+
+    private fun openFilters(a: Activity) {
+        if (sheet != null) return
+        Thread {
+            try {
+                val data = filterData?.takeIf { filterDataKey == key }
+                    ?: NativeItemExtras.routes(a.applicationContext).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/filters", "GET", "", JSONObject(), setOf("all"))
+                    ?: throw Exception("no answer")
+                filterData = data; filterDataKey = key
+                a.runOnUiThread {
+                    if (!isOpen || sheet != null) return@runOnUiThread
+                    val sh = PhoneRowSheet(a, { id -> sheetRow(id) }, { sheetBack() }, { closeSheet() })
+                    sheet = sh; sheetView = ""
+                    NativePhoneHomePlugin.parentFor(a).addView(sh, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    sh.bringToFront()
+                    renderSheet(false)
+                    sh.open()
+                }
+            } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "filters failed: ${SpLog.msg(e)}") }
+        }.start()
+    }
+
+    private fun closeSheet() { sheet?.let { (it.parent as? ViewGroup)?.removeView(it) }; sheet = null; sheetView = "" }
+
+    private fun sheetBack() { if (sheetView.isEmpty()) closeSheet() else { sheetView = ""; renderSheet(false) } }
+
+    private fun renderSheet(keep: Boolean) {
+        val sh = sheet ?: return
+        val st = state()
+        val rows = ArrayList<JSONObject>()
+        if (sheetView.isEmpty()) {
+            val toggles = ArrayList<Triple<String, String, Boolean>>()
+            toggles.add(Triple("unwatched", t("unwatched"), st.optBoolean("unwatched")))
+            toggles.add(Triple("inProgress", t("inProgress"), st.optBoolean("inProgress")))
+            if (libType != "artist") {
+                toggles.add(Triple("hdr", t("hdr"), st.optBoolean("hdr")))
+                if (libType == "movie") {
+                    val m = st.optJSONObject("media")
+                    toggles.add(Triple("dovi", t("dolbyVision"), m?.optString("dovi") == "1"))
+                    toggles.add(Triple("hdr10plus", t("hdr10Plus"), m?.optString("hdr10plus") == "1"))
+                    toggles.add(Triple("atmos", t("dolbyAtmos"), m?.optString("atmos") == "1"))
+                }
+                toggles.add(Triple("duplicate", t("duplicates"), st.optBoolean("duplicate")))
+            }
+            val groups = FACETS.filter { g -> (g !in MEDIA_FACETS || libType == "movie") && (options(g).isNotEmpty() || facetValue(st, g).isNotEmpty()) }
+            val active = toggles.count { it.third } + groups.count { facetValue(st, it).isNotEmpty() }
+            if (active > 0) rows.add(JSONObject().put("id", "clear").put("label", t("clearFilters")).put("clear", true))
+            for ((id, label, on) in toggles) rows.add(JSONObject().put("id", "toggle:$id").put("label", label).put("on", on).put("check", true))
+            for (g in groups) {
+                val v = facetValue(st, g)
+                val shown = if (v.isEmpty()) t("filterAllShort") else options(g).firstOrNull { it.optString("key") == v }?.optString("title")?.ifEmpty { v } ?: v
+                rows.add(JSONObject().put("id", "group:$g").put("label", facetLabel(g)).put("value", shown).put("dim", v.isEmpty()).put("chev", true))
+            }
+            sh.bind(t("filters"), false, ACCENT, rows, keep)
+        } else {
+            val g = sheetView
+            val v = facetValue(st, g)
+            rows.add(JSONObject().put("id", "pick:").put("label", facetAll(g)).put("on", v.isEmpty()).put("check", true))
+            for (o in options(g).take(500)) rows.add(JSONObject().put("id", "pick:" + o.optString("key")).put("label", o.optString("title")).put("on", o.optString("key") == v).put("check", true))
+            sh.bind(facetLabel(g), true, ACCENT, rows, false)
+        }
+    }
+
+    private fun sheetRow(id: String) {
+        val a = activity ?: return
+        when {
+            id == "clear" -> { apply(JSONObject().put("kind", "clear")); closeSheet() }
+            id.startsWith("toggle:") -> { apply(JSONObject().put("kind", "toggle").put("id", id.removePrefix("toggle:"))); renderSheet(true) }
+            id.startsWith("group:") -> { sheetView = id.removePrefix("group:"); renderSheet(false) }
+            id.startsWith("pick:") -> { apply(JSONObject().put("kind", "pick").put("id", sheetView).put("value", id.removePrefix("pick:"))); sheetView = ""; renderSheet(false) }
+        }
+    }
+
+    private fun apply(action: JSONObject) {
+        LibraryStates.put(key, com.servermanagerportal.mediaplayer.data.LibraryFilterLogic.apply(state(), action))
+        letter = ""
+        seq++; loading = false
+        updateStrip()
         load(true)
     }
 
