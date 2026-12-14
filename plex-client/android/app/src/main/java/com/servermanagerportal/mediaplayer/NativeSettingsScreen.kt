@@ -60,6 +60,31 @@ object NativeSettingsScreen {
     }
 
     private var menuOpen = false
+
+    /** The phone draws the screen itself: it gets the payload on every change and picks values from its own list (set before [open]). */
+    @Volatile var phoneView: ((JSONObject) -> Unit)? = null
+    @Volatile var phoneChoice: ((title: String, labels: List<String>, now: Int) -> Unit)? = null
+    /** A row (or tab, or Save / Discard) pressed on the phone. */
+    fun phonePress(key: String) {
+        if (key.startsWith("tab:")) { val id = key.removePrefix("tab:"); if (id != tab) { tab = id; status = ""; push() }; return }
+        press(key)
+    }
+    fun phonePick(index: Int) {
+        if (pickerKeys.isEmpty()) return
+        val row = pickerRow; val value = pickerKeys.getOrNull(index)
+        pickerKeys = emptyList()
+        if (value != null) apply(row, value)
+    }
+    fun phoneChoiceCancel() { pickerKeys = emptyList() }
+    /** Back on the phone: the screen closes (Home is rebuilt when something was saved). */
+    fun phoneClose(): Boolean {
+        val rebuild = changed; changed = false
+        val a = act
+        close()
+        phoneView = null; phoneChoice = null
+        if (rebuild && a != null) NativeBoot.showHome(a)
+        return rebuild
+    }
     /** The side menu opened or closed over the screen: the page moves right (its left edge with the menu open is 166.5). */
     fun menu(openNow: Boolean) { if (menuOpen != openNow) { menuOpen = openNow; push() } }
 
@@ -155,6 +180,7 @@ object NativeSettingsScreen {
 
     private fun push(first: Boolean = false) {
         if (!open) return
+        phoneView?.let { it(payload()); return }
         NativeHomePlugin.instance?.showSettingsJson(payload().toString(), if (menuOpen) 166.5f else 60.75f, if (menuOpen) 780f else 885.75f, 960f)
         if (first) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHomePlugin.instance?.focusSettingsKey("tab:$tab") }, 200)
     }
@@ -234,6 +260,12 @@ object NativeSettingsScreen {
                 val labels = s.choiceLabels(tab, key, libs, d.cwSeasonPoster)
                 if (values.isEmpty()) return
                 pickerKeys = values; pickerRow = key; pickerAt = System.currentTimeMillis()
+                phoneChoice?.let { pc ->
+                    val r0 = rows().let { r -> (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull { it.optJSONArray("keys")?.optString(0) == key } }
+                    val now0 = r0?.optString("v").orEmpty()
+                    pc(r0?.optString("t").orEmpty(), labels, labels.indices.firstOrNull { labels[it] == now0 || values.getOrNull(it) == now0 } ?: -1)
+                    return
+                }
                 // The same scrolling context menu the titles use on Home (it scrolls long lists and opens on the value that is on now).
                 val row = rows().let { r -> (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull { it.optJSONArray("keys")?.optString(0) == key } }
                 val title = row?.optString("t").orEmpty()

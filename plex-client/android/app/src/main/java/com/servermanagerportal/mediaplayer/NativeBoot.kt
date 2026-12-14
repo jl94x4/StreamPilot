@@ -272,7 +272,9 @@ object NativeBoot {
         if (PhoneSearch.isOpen) activity.runOnUiThread { PhoneSearch.close() }
         if (PhoneLibrary.isOpen) activity.runOnUiThread { PhoneLibrary.close(false) }
         if (PhoneList.isOpen) activity.runOnUiThread { PhoneList.close(false) }
+        if (PhoneSettings.isOpen) activity.runOnUiThread { PhoneSettings.close(false) }
         if (title == "Home") { activity.runOnUiThread { PhoneChrome.restoreHome(activity) }; NativePhoneHomePlugin.instance?.let { activity.runOnUiThread { showHome(activity) } }; return }
+        if (title == "Settings") { activity.runOnUiThread { PhoneSettings.open(activity) }; return }
         if (title == "Watchlist") { activity.runOnUiThread { PhoneList.open(activity, "watchlist") }; return }
         if (title == "Playlists") { activity.runOnUiThread { PhoneList.open(activity, "playlists") }; return }
         if (title == "History") { activity.runOnUiThread { PhoneList.open(activity, "history") }; return }
