@@ -134,6 +134,7 @@ public class MainActivity extends AppCompatActivity {
                 if (PhoneLibrary.INSTANCE.handleBack()) return;
                 if (PhoneList.INSTANCE.handleBack()) return;
                 if (PhoneSettings.INSTANCE.handleBack()) return;
+                if (PhoneInsights.INSTANCE.handleBack()) return;
                 NativeHomePlugin home = NativeHomePlugin.instance;
                 if (isTelevisionDevice(MainActivity.this) && home != null && home.tryBack()) return;
                 setEnabled(false);
