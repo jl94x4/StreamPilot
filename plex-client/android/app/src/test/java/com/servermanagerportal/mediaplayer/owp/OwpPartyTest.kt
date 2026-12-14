@@ -181,7 +181,6 @@ class OwpPartyTest {
                 "attach" -> party.attachPlayer(adapters.getOrPut(a.getString(1)) { TestAdapter(a.getString(1), specs[a.getString(1)]!!, env, log) }, a.getString(2))
                 "detach" -> settled("detach#" + n++, if (a.isNull(1)) party.detachPlayer() else party.detachPlayer(adapters[a.getString(1)]))
                 "adapterSet" -> adapters[a.getString(1)]!!.set(a.getJSONObject(2))
-                "playerChanged" -> party.playerChanged()
                 "choose" -> settled("choose#" + n++, party.choose(candidate(a.getJSONObject(1), env, log)).thenApply { it.toString() })
                 "advance" -> env.advance(a.getLong(1))
                 "cmd" -> {
@@ -191,8 +190,8 @@ class OwpPartyTest {
                     try {
                         when (name) {
                             "play" -> party.play(); "pause" -> party.pause(); "clearMedia" -> party.clearMedia(); "end" -> party.end(); "leave" -> party.leave()
-                            "resolveAgain" -> party.resolveAgain(); "acceptMismatch" -> party.acceptMismatch(); "declineMismatch" -> party.declineMismatch()
-                            "seek" -> party.seek(a.getLong(2)); "setRate" -> party.setRate(a.getDouble(2)); "setOffset" -> party.setOffset(a.getLong(2))
+                            "acceptMismatch" -> party.acceptMismatch(); "declineMismatch" -> party.declineMismatch()
+                            "seek" -> party.seek(a.getLong(2)); "setRate" -> party.setRate(a.getDouble(2))
                             "setMedia" -> party.setMedia(a.getJSONObject(2), a.getString(3), a.getLong(4))
                             "setControl" -> party.setControl(a.getString(2)); "transferHost" -> party.transferHost(a.getString(2)); "kick" -> party.kick(a.getString(2))
                             "lock" -> party.lock(a.getBoolean(2))

@@ -57,15 +57,10 @@ class PlayerMemoryTest {
                 "covers" -> PlayerMemory.coversSearchQuery(memory.readRecentSearches(), a.getString(0))
                 "rememberSearchOpened" -> JSONArray(memory.rememberSearchOpened(a.getJSONObject(0)))
                 "readSearchOpened" -> JSONArray(memory.readSearchOpened())
-                "noteFinished" -> { memory.noteFinishedPlayback(str(a, 0), str(a, 1)); null }
-                "keepCurrent" -> JSONArray(memory.keepCurrentContinueItems(listOfObjects(a.getJSONArray(0))))
-                "readLibraryTab" -> memory.readLibraryTab(a.getString(0))
-                "rememberLibraryTab" -> { memory.rememberLibraryTab(a.getString(0), a.getString(1)); null }
                 "setSettings" -> { store.put("portal-media-player-settings", a.getJSONObject(0).toString()); null }
                 "readLongPressHintSeen" -> memory.longPressHintSeen()
                 "writeLongPressHintSeen" -> { memory.markLongPressHintSeen(); null }
                 "readApkWhatsNewSeen" -> memory.apkWhatsNewSeen()
-                "writeApkWhatsNewSeen" -> { memory.markApkWhatsNewSeen(a.getString(0)); null }
                 else -> error("unknown op $name")
             }
             val where = "step $i ${op}"

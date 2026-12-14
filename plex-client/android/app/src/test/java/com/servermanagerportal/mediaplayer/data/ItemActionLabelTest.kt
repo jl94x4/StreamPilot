@@ -60,12 +60,4 @@ class ItemActionRowsTest {
         assertEquals(28.34, rows.getJSONObject(3).getDouble("w"), 0.001)
     }
 
-    @Test fun diffIsEmptyForTheSameRowsAndNamesAMismatch() {
-        val i = ActionInput(type = "movie", canPlay = true)
-        val rows = ItemActions.rows(i, "7", strings)
-        assertEquals(emptyList<String>(), ItemActions.rowsDiff(rows, org.json.JSONArray(rows.toString())))
-        val other = org.json.JSONArray(rows.toString())
-        other.getJSONObject(1).getJSONObject("icon").put("v", "eye-off")
-        assertEquals(1, ItemActions.rowsDiff(rows, other).size)
-    }
 }

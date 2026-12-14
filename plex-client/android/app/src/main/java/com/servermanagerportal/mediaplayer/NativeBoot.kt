@@ -63,6 +63,10 @@ object NativeBoot {
                 if (!authed) {
                     dismissSplash(activity)
                     NativeBootAuth.start(context) { afterAuth(activity, true) }
+                } else if (isTv(context) && NativeBootAuth.setupPending(context)) {
+                    // signed in, but the app was closed before "Make Home yours" was finished
+                    dismissSplash(activity)
+                    NativeBootAuth.startSetup(context) { afterAuth(activity, true) }
                 } else afterAuth(activity, false)
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "boot failed: ${SpLog.msg(e)}")

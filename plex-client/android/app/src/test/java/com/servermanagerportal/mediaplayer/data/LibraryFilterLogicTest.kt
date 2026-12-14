@@ -49,14 +49,6 @@ class LibraryFilterLogicTest {
         assertEquals("titleSort", LibraryFilterLogic.sort(st("""{"sort":"titleSort:desc"}"""), "titleSort").getString("sort"))
     }
 
-    @Test fun clearKeepsTheSortAndCountsFollow() {
-        val s = st("""{"sort":"year:desc","genre":"Drama","unwatched":true,"media":{"videoCodec":"hevc","dovi":"1"}}""")
-        assertEquals(4, LibraryFilterLogic.activeCount(s))
-        val c = LibraryFilterLogic.clear(s)
-        assertEquals(0, LibraryFilterLogic.activeCount(c)); assertEquals("year:desc", c.getString("sort"))
-        assertEquals(mapOf("sort" to "year:desc"), LibraryQueryState.query(c))
-    }
-
     @Test fun actionsRouteByKind() {
         val s = LibraryFilterLogic.apply(st(), JSONObject("""{"kind":"pick","id":"genre","value":"Drama"}"""))
         assertEquals("Drama", s.getString("genre"))

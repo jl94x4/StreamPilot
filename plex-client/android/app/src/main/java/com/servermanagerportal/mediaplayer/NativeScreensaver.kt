@@ -192,6 +192,9 @@ object NativeScreensaver {
     private val factPool = java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "sp-facts").also { it.isDaemon = true } }
     private val factRetry = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "sp-facts-retry").also { it.isDaemon = true } }
 
+    @Volatile private var shownFact = ""
+    @Volatile private var shownAt = 0L
+
     private fun askFact(context: android.content.Context, it: JSONObject) {
         val k = factKey(it)
         if (k.split("|")[1].isNotEmpty() && !factCache.containsKey(k) && factAsked.add(k)) factPool.execute {
@@ -210,7 +213,11 @@ object NativeScreensaver {
                     rows.map { f -> f.trim() }.filter { f -> f.length in 40..230 }
                 } catch (_: Throwable) { emptyList() }
                 // an empty answer is usually a rate limit or a slow site: ask again in a minute and a half, not never
-                if (got.isEmpty()) factRetry.schedule({ factAsked.remove(k) }, 90, java.util.concurrent.TimeUnit.SECONDS) else factCache[k] = got
+                if (got.isEmpty()) factRetry.schedule({ factAsked.remove(k) }, 90, java.util.concurrent.TimeUnit.SECONDS) else {
+                factCache[k] = got
+                // the slide on screen was drawn before this answer came and has no fact: draw it again with one (only early in the slide, never mid-read)
+                ui.post { try { if (showing && shownFact.isEmpty() && deck.isNotEmpty() && factKey(deck[index % deck.size]) == k && android.os.SystemClock.uptimeMillis() - shownAt < 8_000L) show(settings()) } catch (_: Throwable) { } }
+            }
             }
     }
 
@@ -274,7 +281,7 @@ object NativeScreensaver {
             .put("details", info == "details" || look == "spotlight").put("showTitle", !isClock && look != "posters" && info != "clock")
             .put("posters", JSONArray(if (look == "posters") deck.map { BrowseCards.cardImage(it, false) }.filter { it.isNotEmpty() } else emptyList<String>())).put("rows", 3)
             .put("clockPos", pos).put("showClock", isClock || pos != "off").put("watermark", sourceLabel(a, s))
-            .put("nudge", if (s.optBoolean("screensaverShiftClock", false)) JSONObject().put("x", (-18..18).random()).put("y", (-12..12).random()) else JSONObject.NULL).put("fact", factFor(a, item, nextItem, s)).put("canOpen", key.isNotEmpty()).put("trailer", key.startsWith("trailer:")).put("weather", weather ?: JSONObject.NULL)
+            .put("nudge", if (s.optBoolean("screensaverShiftClock", false)) JSONObject().put("x", (-18..18).random()).put("y", (-12..12).random()) else JSONObject.NULL).put("fact", factFor(a, item, nextItem, s).also { shownFact = it; shownAt = android.os.SystemClock.uptimeMillis() }).put("canOpen", key.isNotEmpty()).put("trailer", key.startsWith("trailer:")).put("weather", weather ?: JSONObject.NULL)
         NativeHomePlugin.instance?.showScreensaverNative(a, o.toString())
         ui.removeCallbacks(next)
         ui.postDelayed(next, s.optInt("screensaverSlideSec", 14) * 1000L)

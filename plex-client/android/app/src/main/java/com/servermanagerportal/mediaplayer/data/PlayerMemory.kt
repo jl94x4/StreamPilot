@@ -227,6 +227,9 @@ class PlayerMemory(
     // ---- small app flags ----
     /** First run setup still to show (`firstRunSetupPending`). */
     fun firstRunSetupPending() = store.get(key(FIRST_RUN_SETUP)) == "pending"
+
+    /** A fresh sign-in sets it; the first-run setup clears it, so a restart halfway through brings the setup back. */
+    fun setFirstRunSetupPending(pending: Boolean) { if (pending) store.put(key(FIRST_RUN_SETUP), "pending") else store.remove(key(FIRST_RUN_SETUP)) }
     /** `readHeroConfig`: the Home billboard's source and two switches (unreadable or unknown values read as the defaults). */
     fun heroConfig(): JSONObject {
         val parsed = try { JSONObject(store.get(key(HERO_CONFIG)).orEmpty()) } catch (_: Exception) { null }

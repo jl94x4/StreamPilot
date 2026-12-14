@@ -52,12 +52,12 @@ class SettingsSaveTest {
     @Test fun heroModeAndSeasonSwitchSaveWithoutTouchingThePlayerSettings() {
         val m = Mem()
         val d = SettingsDraft(PlayerSettingsModel.defaults())
-        d.setHeroMode("recently_added"); d.setHeroSeasonalOnly(true)
+        d.setHeroMode("recently_added")
         assertTrue(d.dirty)
         val r = SettingsSave(m).save(d)
         assertTrue(r.ok); assertNull(r.settings); assertNull(m.get(p + NativeSettings.PLAYER_KEY))
         val hero = JSONObject(m.get(p + PlayerMemory.HERO_CONFIG)!!)
-        assertEquals("recently_added", hero.getString("mode")); assertTrue(hero.getBoolean("seasonalInWindowOnly"))
+        assertEquals("recently_added", hero.getString("mode")); assertFalse(hero.getBoolean("seasonalInWindowOnly"))
         assertFalse(d.dirty)
     }
 

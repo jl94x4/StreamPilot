@@ -63,6 +63,23 @@ object NativeBootAuth {
         render()
     }
 
+    /** The first-run setup again, for a launch that was closed halfway through it (the flag is set when it opens and cleared on Continue). */
+    fun startSetup(context: Context, done: () -> Unit) {
+        if (active) return
+        onDone = done; pickerOnly = false; ctx = context.applicationContext
+        active = true
+        previous = NativeHomePlugin.interceptor
+        NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, _, key ->
+            if (event == "authPick") { pick(context.applicationContext, key); true } else false
+        }
+        reset()
+        enterSetup(context.applicationContext)
+    }
+
+    private fun memory(context: Context) = com.servermanagerportal.mediaplayer.data.PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+
+    fun setupPending(context: Context): Boolean = try { memory(context).firstRunSetupPending() } catch (_: Exception) { false }
+
     /** The picker for a returning launch ([users] as `GET /auth/plex/home-profiles` answers them); [done] runs once a profile is chosen or the picker is dismissed. */
     fun startPicker(context: Context, profiles: JSONArray, done: () -> Unit) {
         if (active) return
@@ -164,6 +181,7 @@ object NativeBootAuth {
     /** After a fresh sign-in (no page to do it): choose the servers and the libraries that keep rows on Home, then on to Home. */
     private fun enterSetup(context: Context) {
         stage = Stage.SETUP; setupLoading = true; setupSaving = false; busy = false
+        try { memory(context).setFirstRunSetupPending(true) } catch (_: Exception) { }
         val store = com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
         setupPicks = JSONObject(store.read().optJSONObject("homeLibraries")?.toString() ?: "{}")
         render()
@@ -185,6 +203,7 @@ object NativeBootAuth {
                     com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
                         .update(JSONObject().put("homeLibraries", setupPicks))
                 } catch (e: Exception) { android.util.Log.w("NativeBoot", "could not save the Home libraries: ${SpLog.msg(e)}") }
+                try { memory(context).setFirstRunSetupPending(false) } catch (_: Exception) { }
                 complete()
             }
             key == "fr-all" -> {

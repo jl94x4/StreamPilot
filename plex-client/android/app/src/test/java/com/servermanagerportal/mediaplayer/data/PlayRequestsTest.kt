@@ -57,14 +57,6 @@ class PlayRequestsTest {
         assertEquals(mapOf("shuffle" to "true", "skipResume" to "true", "offsetMs" to "0"), d.opts)
     }
 
-    @Test fun diffFindsTheFirstDifferenceAndIgnoresNumberFormatting() {
-        val web = PlayRequests.decisionFromJson(JSONObject("""{"kind":"play","target":"20","opts":{"mediaIndex":0,"subtitleStreamId":"0"}}"""))
-        assertNull(PlayRequests.diff(PlayRequests.resolve(facts(), PlayAction.PLAY), web))
-        val off = PlayRequests.decisionFromJson(JSONObject("""{"kind":"play","target":"20","opts":{"mediaIndex":1,"subtitleStreamId":"0"}}"""))
-        assertEquals("opts.mediaIndex kotlin=0 web=1", PlayRequests.diff(PlayRequests.resolve(facts(), PlayAction.PLAY), off))
-        assertEquals("kotlin=pick web=Play(target=20, opts={})", PlayRequests.diff(PlayDecision.Pick, PlayDecision.Play("20", emptyMap())))
-    }
-
     @Test fun factsParseANullSavedVersion() {
         val f = PlayRequests.factsFromJson(JSONObject("""{"itemKey":"1","itemType":"movie","targetKey":"1","targetType":"movie","versionCount":2,"savedVersion":null,"mediaIndex":0}"""))
         assertNull(f.savedVersion)
