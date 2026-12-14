@@ -411,6 +411,13 @@ object PlayerLauncher {
         return Live(src, headers(src, clientId).toString(), session, play.optJSONObject("item") ?: target)
     }
 
+    /** The player intent for a live airing or channel (tunes it first); null when it cannot be tuned. */
+    @JvmStatic
+    fun liveIntent(context: Context, item: JSONObject): Intent? {
+        val live = liveStart(context, item, null) ?: return null
+        return makeIntent(context, live.src, live.item.optString("title", item.optString("title", "Live TV")), 0L, live.headers, live.session, NativeSettings(CapacitorPrefs(context)).player())
+    }
+
     /** A channel change from inside the player: [steps] away from [current] (0 = the same channel again). */
     @JvmStatic
     fun liveStep(context: Context, current: JSONObject, steps: Int): Live? {
