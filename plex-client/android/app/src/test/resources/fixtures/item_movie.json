@@ -754,7 +754,7 @@
   "type": "movie",
   "year": 2026,
   "summary": "Go behind the scenes with Tyson, Paris, and John Fury for an intimate look at the boxer's journey—his climb to the top, his struggles, and his path back. A raw, personal portrait of the Gypsy King like you've never seen.",
-  "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fthumb%2F1795817984&X-Plex-Token=TOKEN",
+  "thumb": "http://server-1.test:32400/photo/:/transcode?width=360&height=540&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fthumb%2F1795817984&X-Plex-Token=TOKEN",
   "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fart%2F1795817984&X-Plex-Token=TOKEN",
   "heroArt": null,
   "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845720%2Fart%2F1795817984&X-Plex-Token=TOKEN",

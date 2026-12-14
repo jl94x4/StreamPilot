@@ -166,7 +166,7 @@
     "type": "movie",
     "year": 2026,
     "summary": "In the third Home Sweet Christmas story, Sophie and Sam travel to festive Budapest to celebrate their first anniversary, but their romantic getaway soon turns into a mystery when a charismatic hotelier pulls them into a world of surprises.",
-    "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846228%2Fthumb%2F1796240897&X-Plex-Token=TOKEN",
+    "thumb": "http://server-1.test:32400/photo/:/transcode?width=360&height=540&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846228%2Fthumb%2F1796240897&X-Plex-Token=TOKEN",
     "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846228%2Fart%2F1796240897&X-Plex-Token=TOKEN",
     "heroArt": null,
     "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F846228%2Fart%2F1796240897&X-Plex-Token=TOKEN",

@@ -39,7 +39,7 @@
    "type": "episode",
    "year": 2010,
    "summary": "After being diagnosed with melanoma, Cathy decides to build a pool in her backyard, much to the chagrin of her older curmudgeonly neighbor, Marlene. Cathy's son, Adam, plays pranks on her while her husband Paul tries to get back in her good graces. Cathy also tries to reconnect with her willfully homeless brother Sean, and devises a weight-loss plan for Andrea, one of her summer school students.",
-   "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175047%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
+   "thumb": "http://server-1.test:32400/photo/:/transcode?width=360&height=540&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175047%2Fthumb%2F1795381373&X-Plex-Token=TOKEN",
    "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",
    "heroArt": null,
    "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F175014%2Fart%2F1795381372&X-Plex-Token=TOKEN",

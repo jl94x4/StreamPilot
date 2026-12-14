@@ -19,15 +19,15 @@ class ItemImagesTest {
 
     @Test fun backdropTiers() {
         assertEquals(ItemImages.resize(art, 1920, 1080, 95), ItemImages.backdrop(art, tv))
-        assertEquals(ItemImages.resize(art, 1280, 720, 95), ItemImages.backdrop(art, ItemImages.Device(true, false, false, 1280.0, 4.0, false)))
+        assertEquals(ItemImages.resize(art, 1920, 1080, 95), ItemImages.backdrop(art, ItemImages.Device(true, false, false, 1280.0, 4.0, false)))
         assertEquals(ItemImages.resize(art, 1280, 720, 75), ItemImages.backdrop(art, ItemImages.Device(true, false, true, 1920.0, 4.0, false)))
         assertEquals(ItemImages.resize(art, 1920, 1080, 95), ItemImages.backdrop(art, ItemImages.Device(false, true, false, 2400.0, 8.0, false)))
         assertEquals("", ItemImages.backdrop("", tv))
     }
 
     @Test fun cards() {
-        assertEquals(ItemImages.resize(art, 300, 450, 90), ItemImages.card(JSONObject("""{"type":"movie","thumb":"$art"}""")))
-        assertEquals(ItemImages.resize(art, 300, 300, 90), ItemImages.card(JSONObject("""{"type":"album","thumb":"$art"}""")))
+        assertEquals(ItemImages.resize(art, 360, 540, 90), ItemImages.card(JSONObject("""{"type":"movie","thumb":"$art"}""")))
+        assertEquals(ItemImages.resize(art, 360, 360, 90), ItemImages.card(JSONObject("""{"type":"album","thumb":"$art"}""")))
         assertNull(ItemImages.card(JSONObject("""{"heroCard":true,"thumb":"$art"}""")))
     }
 }

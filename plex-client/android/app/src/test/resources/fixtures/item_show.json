@@ -500,7 +500,7 @@
   "type": "show",
   "year": 2026,
   "summary": "This series sees Alan and some of his comic friends embark on an international mission to road-test classic 'bucket list' experiences, determining which of them are truly 'try before you die' — and which should never be spoken of again…",
-  "thumb": "http://server-1.test:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fthumb%2F1795914602&X-Plex-Token=TOKEN",
+  "thumb": "http://server-1.test:32400/photo/:/transcode?width=360&height=540&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fthumb%2F1795914602&X-Plex-Token=TOKEN",
   "art": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fart%2F1795914602&X-Plex-Token=TOKEN",
   "heroArt": null,
   "backdropArt": "http://server-1.test:32400/photo/:/transcode?width=1920&height=1080&upscale=0&quality=90&url=%2Flibrary%2Fmetadata%2F845697%2Fart%2F1795914602&X-Plex-Token=TOKEN",

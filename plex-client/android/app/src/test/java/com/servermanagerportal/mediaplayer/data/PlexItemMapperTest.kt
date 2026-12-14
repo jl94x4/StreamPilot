@@ -33,7 +33,7 @@ class PlexItemMapperTest {
         assertEquals("movie", o.getString("type"))
         assertEquals(2002L, o.getLong("year"))
         assertEquals(
-            "http://10.0.0.2:32400/photo/:/transcode?width=300&height=450&minSize=1&upscale=0&quality=90" +
+            "http://10.0.0.2:32400/photo/:/transcode?width=360&height=540&minSize=1&upscale=0&quality=90" +
                 "&url=%2Flibrary%2Fmetadata%2F845720%2Fthumb%2F1&X-Plex-Token=tok",
             o.getString("thumb"),
         )

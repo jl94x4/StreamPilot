@@ -38,9 +38,9 @@ class SettingsSchemaTest {
         assumeTrue("generated i18n catalog missing", catalog.exists())
         val rows = SettingsSchema(PlayerSettingsModel.defaults().put("screensaverWeather", "glass"), strings()).screensaver()
         val kinds = (0 until rows.length()).map { rows.getJSONObject(it).getString("k") }
-        assertEquals(listOf("choice", "input", "p", "choice", "choice"), kinds.takeLast(5))
-        assertEquals("Glass card", rows.getJSONObject(rows.length() - 5).getString("v"))
-        assertEquals("screensaver|input|City", rows.getJSONObject(rows.length() - 4).getJSONArray("keys").getString(0))
+        assertEquals(listOf("choice", "input", "p", "choice", "toggle", "choice"), kinds.takeLast(6))
+        assertEquals("Glass card", rows.getJSONObject(rows.length() - 6).getString("v"))
+        assertEquals("screensaver|input|City", rows.getJSONObject(rows.length() - 5).getJSONArray("keys").getString(0))
     }
 
     @Test fun anUnknownValueShowsTheFirstOption() {

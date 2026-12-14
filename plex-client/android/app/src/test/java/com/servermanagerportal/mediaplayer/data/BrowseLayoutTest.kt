@@ -99,7 +99,7 @@ class BrowseLayoutTest {
         assertEquals(7, mediumOpen.cols); assertEquals(98.78125, mediumOpen.cardW, 0.2)
         val large = BrowseLayout.tvLibrary(9.5, false, "large", "rounded")
         assertEquals(8, large.cols); assertEquals(77.625, large.padL, 0.01); assertEquals(97.390625, large.cardW, 0.2)
-        assertEquals(116.1640625, large.padT, 0.01); assertEquals(9.775, large.titleSize, 0.001); assertEquals(6.0, large.radius, 0.0)
+        assertEquals(116.1640625, large.padT, 0.01); assertEquals(9.775, large.titleSize, 0.001); assertEquals(4.0, large.radius, 0.0)
         assertEquals(6, BrowseLayout.tvLibrary(9.5, true, "large", "slight").cols)
     }
 

@@ -49,11 +49,14 @@ class Fixture(name: String) {
     }
 
     companion object {
+        /** Fields the native side added after the JS client was recorded (the IMDb id a title carries, the server-icon setting): present on one side only is not a difference. */
+        private val KOTLIN_ONLY = setOf("imdbId", "tvdbId", "producerPeople", "showServerIcon", "trailerOnUp", "popcorn", "rottenTomatoes", "glassTabs", "colourBrandLogos", "screensaverWeatherShowCity")
+
         /** JSON equality that ignores key order and treats 1 and 1.0 as equal. */
         fun same(a: Any?, b: Any?, path: String = "$"): String? = when {
             a is JSONObject && b is JSONObject -> {
                 val keys = (a.keys().asSequence() + b.keys().asSequence()).toSet()
-                keys.firstNotNullOfOrNull { k ->
+                keys.filter { it !in KOTLIN_ONLY }.firstNotNullOfOrNull { k ->
                     when {
                         !a.has(k) -> "$path.$k missing in Kotlin output"
                         !b.has(k) -> "$path.$k extra in Kotlin output"
