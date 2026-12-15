@@ -94,6 +94,15 @@ final class NativePhoneGridView extends FrameLayout {
         return Math.round(v * d);
     }
 
+    /** The poster size slider moved: the saved size decides the columns again. */
+    void applySavedColumns() {
+        int saved = PhoneGridSize.columns(getContext());
+        if (saved <= 0 || saved == cols) return;
+        cols = saved;
+        lm.setSpanCount(cols);
+        adapter.notifyDataSetChanged();
+    }
+
     void setCollapse(int px) {
         collapse = Math.max(0, px);
         list.setPadding(dp(10), dp(4), dp(10), dp(24) + collapse);
@@ -140,7 +149,8 @@ final class NativePhoneGridView extends FrameLayout {
         square = sq;
         items = next;
         int widthDp = Math.round(getWidth() / d);
-        cols = Math.max(2, Math.min(6, (widthDp > 0 ? widthDp : 360) / 118));
+        int saved = PhoneGridSize.columns(getContext());
+        cols = saved > 0 ? saved : Math.max(2, Math.min(6, (widthDp > 0 ? widthDp : 360) / 118));
         lm.setSpanCount(cols);
         if (append) {
             adapter.notifyItemRangeInserted(before, next.size() - before);

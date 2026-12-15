@@ -37,6 +37,12 @@ object PhoneNavigator {
 
     private fun homeOpen(event: String, rowId: String, key: String): Boolean {
         val context = appContext ?: return false
+        if (event == "longPress") {
+            val a = NativePhoneHomePlugin.instance?.activity ?: return false
+            if (key.isEmpty() || !key.all { it.isDigit() }) return false
+            a.runOnUiThread { PhoneCardMenu.show(a, key, null) }
+            return true
+        }
         if (PhoneSearch.handleOpen(rowId, key)) return true
         if (!(enabled || settingOn(context)) || key.isEmpty() || !key.all { it.isDigit() }) return false
         Thread {
@@ -181,6 +187,9 @@ object PhoneNavigator {
 
     /** Play a saved download (the player picks the file on this device). */
     fun playDownload(context: Context, ratingKey: String, serverId: String?) { if (ratingKey.isNotEmpty()) playKey(context, ratingKey, serverId, null) }
+
+    /** Plays [ratingKey] from [offsetMs] (0 = start over). */
+    fun playFrom(context: Context, ratingKey: String, serverId: String?, offsetMs: Long) { if (ratingKey.isNotEmpty()) playKey(context, ratingKey, serverId, offsetMs) }
 
     private val playNextQueue = java.util.ArrayList<String>()
 

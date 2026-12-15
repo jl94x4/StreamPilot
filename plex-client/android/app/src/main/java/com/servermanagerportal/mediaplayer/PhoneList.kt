@@ -85,7 +85,7 @@ object PhoneList {
                 } else {
                     val g = NativePhoneGridView(activity, NativeHomeImages(activity.applicationContext), object : NativePhoneGridView.Listener {
                         override fun onOpen(k: String) { openTitle(k) }
-                        override fun onLongPress(k: String) {}
+                        override fun onLongPress(k: String) { activity?.let { a -> PhoneCardMenu.show(a, k, null) } }
                         override fun onNearEnd() {}
                         override fun onScrollOffset(px: Int) {}
                     })

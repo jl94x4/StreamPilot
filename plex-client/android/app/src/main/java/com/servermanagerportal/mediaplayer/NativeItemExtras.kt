@@ -59,6 +59,8 @@ object NativeItemExtras {
     @Volatile private var watchlistKeys: Set<String>? = null
 
     /** A Watchlist write just landed: the quick first draw of a title page must not read the old keys. */
+    fun watchlisted(key: String): Boolean = watchlistKeys?.contains(key) == true
+
     fun setWatchlisted(key: String, on: Boolean) { watchlistKeys = watchlistKeys?.let { if (on) it + key else it - key } }
 
     /** Loads the Watchlist keys in the background (Home is up) so the first title opened already knows. */

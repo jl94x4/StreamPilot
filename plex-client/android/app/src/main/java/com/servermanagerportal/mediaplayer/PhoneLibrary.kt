@@ -59,6 +59,8 @@ object PhoneLibrary {
     private var sheetView = ""
     private var filterData: JSONObject? = null
     private var filterDataKey = ""
+    private var chipRow: Wrap? = null
+    private var tabsView: Wrap? = null
     private var mode = "browse" // home (Recommended) | browse | collections | studios
     private var studioMeta: Map<String, JSONObject> = emptyMap()
 
@@ -258,7 +260,19 @@ object PhoneLibrary {
         tt.text = title; tt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); tt.setTextColor(0xFFF0F6FC.toInt()); tt.typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
         tt.letterSpacing = -0.025f
         val tl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); tl.topMargin = dp(a, 8f)
-        h.addView(tt, tl)
+        val titleRow = LinearLayout(a); titleRow.orientation = LinearLayout.HORIZONTAL; titleRow.gravity = Gravity.BOTTOM
+        titleRow.addView(tt, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sizeBar = android.widget.SeekBar(a)
+        sizeBar.max = Math.round(((PhoneGridSize.MAX - PhoneGridSize.MIN) / 0.25).toFloat())
+        sizeBar.progress = Math.round(((PhoneGridSize.scale(a) - PhoneGridSize.MIN) / 0.25).toFloat())
+        sizeBar.progressTintList = android.content.res.ColorStateList.valueOf(ACCENT); sizeBar.thumbTintList = android.content.res.ColorStateList.valueOf(ACCENT); sizeBar.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x40FFFFFF)
+        sizeBar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) { PhoneGridSize.save(a, PhoneGridSize.MIN + p * 0.25); grid?.applySavedColumns() } }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+        })
+        if (mode == "collections" || mode == "browse") titleRow.addView(sizeBar, LinearLayout.LayoutParams(dp(a, 110f), ViewGroup.LayoutParams.WRAP_CONTENT).also { it.bottomMargin = dp(a, 2f) })
+        h.addView(titleRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = tl.topMargin })
         // Tabs
         val tabs = Wrap(a, dp(a, 8f))
         listOf("libraryHome" to "home", "browse" to "browse", "collections" to "collections", "studios" to "studios").forEach { (id, m) ->
@@ -281,10 +295,15 @@ object PhoneLibrary {
         bar.addView(ct)
         val bl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); bl.topMargin = dp(a, 20f)
         if (mode == "browse") h.addView(bar, bl)
+        val chips = Wrap(a, dp(a, 8f)); chipRow = chips
+        if (mode == "browse") h.addView(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(a, 12f) })
+        tabsView = tabs
         r.addView(h, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP).also { it.topMargin = PhoneChrome.barHeight(a) })
+        updateChips()
+        checkAdmin(a)
         val g = NativePhoneGridView(a, NativeHomeImages(a.applicationContext), object : NativePhoneGridView.Listener {
             override fun onOpen(k: String) { openTitle(k) }
-            override fun onLongPress(k: String) {}
+            override fun onLongPress(k: String) { activity?.let { a -> if (mode == "browse") PhoneCardMenu.show(a, k, null) } }
             override fun onNearEnd() { load(false) }
             override fun onScrollOffset(px: Int) { header?.translationY = -px.toFloat() }
         })
@@ -447,20 +466,25 @@ object PhoneLibrary {
     }
 
     // ---- Filters sheet: switches and groups, then a group's values (same rows as the web sheet) ----
-    private val FACETS = listOf("genre", "resolution", "videoCodec", "audioCodec", "audioLayout", "decade", "year", "contentRating", "network", "studio", "country",
+    private val FACETS = listOf("genre", "resolution", "bitrate", "videoCodec", "audioCodec", "audioLayout", "decade", "year", "contentRating", "network", "studio", "country",
         "collection", "audioLanguage", "subtitleLanguage", "actor", "director", "writer", "producer", "label")
-    private val MEDIA_FACETS = setOf("videoCodec", "audioCodec", "audioLayout")
+    private val MEDIA_FACETS = setOf("bitrate", "videoCodec", "audioCodec", "audioLayout")
 
     private fun facetLabel(g: String) = when (g) { "genre", "resolution", "decade" -> t(g); else -> t("filterBy_$g") }
     private fun facetAll(g: String) = t("all" + when (g) {
         "genre" -> "Genres"; "resolution" -> "Resolutions"; "decade" -> "Decades"; "year" -> "Years"; "contentRating" -> "ContentRatings"; "network" -> "Networks"
         "studio" -> "Studios"; "country" -> "Countries"; "collection" -> "Collections"; "audioLanguage" -> "AudioLanguages"; "subtitleLanguage" -> "SubtitleLanguages"
         "actor" -> "Actors"; "director" -> "Directors"; "writer" -> "Writers"; "producer" -> "Producers"; "label" -> "Labels"; "videoCodec" -> "VideoCodecs"
-        "audioCodec" -> "AudioCodecs"; else -> "AudioLayouts" })
+        "audioCodec" -> "AudioCodecs"; "bitrate" -> "Bitrates"; else -> "AudioLayouts" })
     private fun plural(g: String) = if (g == "country") "countries" else g + "s"
     private fun state(): JSONObject = (LibraryStates.get(key) ?: JSONObject().put("media", JSONObject())).put("sort", sort)
     private fun facetValue(st: JSONObject, g: String) = if (g in MEDIA_FACETS) st.optJSONObject("media")?.optString(g).orEmpty() else st.optString(g)
-    private fun options(g: String): List<JSONObject> { val a = filterData?.optJSONArray(plural(g)) ?: return emptyList(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
+    private fun bitrateOptions(): List<JSONObject> = listOf(
+        "-10" to t("bitrateUnder").replace("{max}", "10"), "10-20" to t("bitrateBetween").replace("{min}", "10").replace("{max}", "20"),
+        "20-40" to t("bitrateBetween").replace("{min}", "20").replace("{max}", "40"), "40-60" to t("bitrateBetween").replace("{min}", "40").replace("{max}", "60"),
+        "60-80" to t("bitrateBetween").replace("{min}", "60").replace("{max}", "80"), "80-" to t("bitrateOver").replace("{min}", "80")
+    ).map { JSONObject().put("key", it.first).put("title", it.second) }
+    private fun options(g: String): List<JSONObject> { if (g == "bitrate") return bitrateOptions(); val a = filterData?.optJSONArray(plural(g)) ?: return emptyList(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
 
     private fun openFilters(a: Activity) {
         if (sheet != null) return
@@ -507,6 +531,7 @@ object PhoneLibrary {
             }
             val groups = FACETS.filter { g -> (g !in MEDIA_FACETS || libType == "movie") && (options(g).isNotEmpty() || facetValue(st, g).isNotEmpty()) }
             val active = toggles.count { it.third } + groups.count { facetValue(st, it).isNotEmpty() }
+            rows.add(JSONObject().put("id", "sort").put("label", t("sortBy")).put("value", sortLabel(sort)).put("chev", true))
             if (active > 0) rows.add(JSONObject().put("id", "clear").put("label", t("clearFilters")).put("clear", true))
             for ((id, label, on) in toggles) rows.add(JSONObject().put("id", "toggle:$id").put("label", label).put("on", on).put("check", true))
             for (g in groups) {
@@ -515,6 +540,9 @@ object PhoneLibrary {
                 rows.add(JSONObject().put("id", "group:$g").put("label", facetLabel(g)).put("value", shown).put("dim", v.isEmpty()).put("chev", true))
             }
             sh.bind(t("filters"), false, ACCENT, rows, keep)
+        } else if (sheetView == "__sort") {
+            for (id in SORTS) rows.add(JSONObject().put("id", "sortpick:$id").put("label", sortLabel(id)).put("on", id == sort).put("check", true))
+            sh.bind(t("sortBy"), true, ACCENT, rows, false)
         } else {
             val g = sheetView
             val v = facetValue(st, g)
@@ -527,6 +555,8 @@ object PhoneLibrary {
     private fun sheetRow(id: String) {
         val a = activity ?: return
         when {
+            id == "sort" -> { sheetView = "__sort"; renderSheet(false) }
+            id.startsWith("sortpick:") -> { setSort(id.removePrefix("sortpick:")); sheetView = ""; renderSheet(false) }
             id == "clear" -> { apply(JSONObject().put("kind", "clear")); closeSheet() }
             id.startsWith("toggle:") -> { apply(JSONObject().put("kind", "toggle").put("id", id.removePrefix("toggle:"))); renderSheet(true) }
             id.startsWith("group:") -> { sheetView = id.removePrefix("group:"); renderSheet(false) }
@@ -534,11 +564,77 @@ object PhoneLibrary {
         }
     }
 
+    /** The active filters as removable chips under the toolbar (touch only, as the web). */
+    private fun updateChips() {
+        val row = chipRow ?: return
+        val a = activity ?: return
+        row.removeAllViews()
+        if (mode != "browse") { row.visibility = View.GONE; return }
+        val st = state()
+        fun chip(label: String, action: JSONObject) {
+            val v = pill(a, "$label  ✕", true) { apply(action) }
+            v.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f)
+            row.addView(v)
+        }
+        for ((id, label) in listOf("unwatched" to t("unwatched"), "inProgress" to t("inProgress"), "hdr" to t("hdr"), "duplicate" to t("duplicates")))
+            if (st.optBoolean(id)) chip(label, JSONObject().put("kind", "toggle").put("id", id))
+        for ((id, label) in listOf("dovi" to t("dolbyVision"), "hdr10plus" to t("hdr10Plus"), "atmos" to t("dolbyAtmos")))
+            if (st.optJSONObject("media")?.optString(id) == "1") chip(label, JSONObject().put("kind", "toggle").put("id", id))
+        for (g in FACETS) {
+            val v = facetValue(st, g)
+            if (v.isEmpty()) continue
+            chip(options(g).firstOrNull { it.optString("key") == v }?.optString("title")?.ifEmpty { v } ?: v, JSONObject().put("kind", "pick").put("id", g).put("value", ""))
+        }
+        row.visibility = if (row.childCount == 0) View.GONE else View.VISIBLE
+    }
+
+    // ---- admin: the ⋯ pill (scan library files / refresh all metadata) ----
+    private var isAdmin: Boolean? = null
+
+    private fun checkAdmin(a: Activity) {
+        val known = isAdmin
+        if (known != null) { if (known) addOptionsPill(a); return }
+        Thread {
+            val adm = try { NativeItemExtras.routes(a.applicationContext).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true } catch (_: Exception) { false }
+            isAdmin = adm
+            if (adm) a.runOnUiThread { if (isOpen) addOptionsPill(a) }
+        }.start()
+    }
+
+    private fun addOptionsPill(a: Activity) {
+        val tabs = tabsView ?: return
+        if (tabs.childCount > 4) return
+        tabs.addView(pill(a, "⋯", false) { openLibraryOptions(a) })
+    }
+
+    private fun openLibraryOptions(a: Activity) {
+        if (sheet != null) return
+        val sh = PhoneRowSheet(a, { id -> closeSheet(); runScan(a, id == "refresh") }, { closeSheet() }, { closeSheet() })
+        sheet = sh; sheetView = ""
+        NativePhoneHomePlugin.parentFor(a).addView(sh, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        sh.bringToFront()
+        sh.bind(title.ifEmpty { t("libraryOptions") }, false, ACCENT, listOf(
+            JSONObject().put("id", "scan").put("label", t("libraryScanFiles")), JSONObject().put("id", "refresh").put("label", t("libraryRefreshMeta"))), false)
+        sh.open()
+    }
+
+    private fun runScan(a: Activity, refresh: Boolean) {
+        val name = title.ifEmpty { t("libraryOptionsThis") }
+        Thread {
+            val msg = try {
+                NativeItemExtras.routes(a.applicationContext).handle("/api/media-player/library/" + java.net.URLEncoder.encode(key, "UTF-8") + "/scan", "POST", "", JSONObject().put("refresh", refresh), setOf("all"))
+                t(if (refresh) "libraryRefreshStarted" else "libraryScanStarted").replace("{name}", name)
+            } catch (e: Exception) { t("libraryScanFailed") }
+            a.runOnUiThread { AppToast.show(a, msg, false) }
+        }.start()
+    }
+
     private fun apply(action: JSONObject) {
         LibraryStates.put(key, com.servermanagerportal.mediaplayer.data.LibraryFilterLogic.apply(state(), action))
         letter = ""
         seq++; loading = false
         updateStrip()
+        updateChips()
         load(true)
     }
 

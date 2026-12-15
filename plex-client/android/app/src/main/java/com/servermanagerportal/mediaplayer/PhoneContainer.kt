@@ -121,7 +121,7 @@ object PhoneContainer {
                     val cards = BrowseCards.cards(items, square, BrowseCards.watchlistCaptions(false), Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
                     val g = NativePhoneGridView(a, NativeHomeImages(a.applicationContext), object : NativePhoneGridView.Listener {
                         override fun onOpen(k: String) { tap(k) }
-                        override fun onLongPress(k: String) {}
+                        override fun onLongPress(k: String) { activity?.let { a -> PhoneCardMenu.show(a, k, null) } }
                         override fun onNearEnd() {}
                         override fun onScrollOffset(px: Int) {}
                     })

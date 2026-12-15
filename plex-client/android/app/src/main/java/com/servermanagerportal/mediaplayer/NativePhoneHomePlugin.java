@@ -257,6 +257,8 @@ public class NativePhoneHomePlugin extends Plugin {
     }
 
     private void emitLongPress(String rowId, String key) {
+        Interceptor hook = interceptor;
+        if (hook != null && hook.handle("longPress", rowId, key)) return;
         JSObject data = new JSObject();
         data.put("rowId", rowId);
         data.put("key", key);
