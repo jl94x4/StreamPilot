@@ -883,6 +883,8 @@ object NativeBoot {
             for (i in 0 until cards.length()) {
                 val item = list[i]
                 if (!tv && cards.getJSONObject(i).optString("title").isEmpty()) cards.getJSONObject(i).put("title", Js.str(item.opt("title")))
+                // Home's posters carry no watched tick (the hero's Watched chip says it); a library's hub rows keep theirs.
+                if (!library) cards.getJSONObject(i).put("watched", false)
                 cards.getJSONObject(i).put("rel", JSONArray().put(Js.str(item.opt("parentRatingKey"))).put(Js.str(item.opt("grandparentRatingKey"))))
                 val art = absoluteArt(item)
                 // a playlist has no backdrop: its square mosaic blown up behind the title looked smeared, so the billboard stays plain
