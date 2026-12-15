@@ -30,9 +30,13 @@ object NativeHubExtras {
         val showKey = Js.str(if (type == "season") item.opt("parentRatingKey") else item.opt("grandparentRatingKey"))
         // the show's and the season's lists do not depend on each other: asked together
         val showAsk = if (showKey.isEmpty()) null else java.util.concurrent.CompletableFuture.supplyAsync { load(showKey) }
-        val seasonAsk = if (type == "episode") java.util.concurrent.CompletableFuture.supplyAsync { load(item.optString("parentRatingKey")) } else null
+        // Plex leaves parentRatingKey off some episodes (daily / by-date shows such as late-night and game shows): those find their season from the show's list by number below
+        val ownSeason = item.optString("parentRatingKey").takeIf { it.isNotEmpty() && it != "null" }
+        val seasonAsk = if (type == "episode" && ownSeason != null) java.util.concurrent.CompletableFuture.supplyAsync { load(ownSeason) } else null
         val seasons = if (showAsk == null) emptyList() else rows(showAsk.get()?.optJSONArray("children")).filter { it.optString("type") == "season" && Js.truthy(it.opt("ratingKey")) && !isAllEpisodes(it) }
-        val episodes = if (type == "episode") rows(seasonAsk?.get()?.optJSONArray("children")).filter { it.optString("type") == "episode" }
+        val parentKey = if (type != "episode") "" else ownSeason ?: seasons.firstOrNull { Js.number(it.opt("index")) == Js.number(item.opt("parentIndex")) }?.optString("ratingKey").orEmpty()
+        val seasonAnswer = if (type != "episode") null else seasonAsk?.get() ?: parentKey.takeIf { it.isNotEmpty() }?.let { load(it) }
+        val episodes = if (type == "episode") rows(seasonAnswer?.optJSONArray("children")).filter { it.optString("type") == "episode" }
             else rows(answer.optJSONArray("children")).filter { it.optString("type") == "episode" }
         val spot = when {
             spotlightKey.isNotEmpty() && episodes.any { Js.str(it.opt("ratingKey")) == spotlightKey } -> spotlightKey
@@ -48,7 +52,7 @@ object NativeHubExtras {
         val env = ItemChips.Env(t, Strings.match(locale), settings.optString("dateFormat", "long"))
         val spoilers = settings.optJSONArray("spoilerShows")
         val H = ItemHub
-        val activeKey = if (type == "season") item.optString("ratingKey") else item.optString("parentRatingKey")
+        val activeKey = if (type == "season") item.optString("ratingKey") else parentKey
         return JSONObject()
             .put("itemJson", item)
             .put("focusJson", focus)

@@ -87,7 +87,7 @@ object NativeBoot {
         val go = {
             activity.runOnUiThread {
                 if (kind == "search") { NativeHomePlugin.instance?.clearBillboardNative(); NativeChrome.setActive("Search"); NativeSearch.openWith(activity, arg) }
-                else Thread { NativeNavigator.open(activity.applicationContext, arg, server?.takeIf { it.isNotEmpty() }) }.start()
+                else Thread { try { NativeNavigator.open(activity.applicationContext, arg, server?.takeIf { it.isNotEmpty() }) } catch (e: Exception) { android.util.Log.w("NativeBoot", "link $arg failed: ${SpLog.msg(e)}") } }.start()
             }
             Unit
         }
