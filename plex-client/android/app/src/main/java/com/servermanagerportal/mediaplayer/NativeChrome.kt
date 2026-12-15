@@ -54,7 +54,8 @@ object NativeChrome {
         val off = { id: String -> (0 until (hidden?.length() ?: 0)).any { hidden!!.optString(it) == id } }
         return listOf("Home") + listOfNotNull(
             "Watchlist".takeIf { !off("watchlist") }, "Insights".takeIf { !off("history") }, "Live TV".takeIf { !off("livetv") },
-            "Downloads".takeIf { !off("downloads") }, "Search".takeIf { !off("search") })
+            "Downloads".takeIf { !off("downloads") }, "Search".takeIf { !off("search") },
+            "History".takeIf { playerSettings().optBoolean("showHistory", true) })
     }
     fun phoneLibs(): List<Lib> = orderedLibs()
     fun phonePlaylists(): Boolean = playlistsOn()

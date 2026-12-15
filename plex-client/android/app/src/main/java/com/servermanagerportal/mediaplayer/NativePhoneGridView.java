@@ -161,6 +161,11 @@ final class NativePhoneGridView extends FrameLayout {
         }
     }
 
+    /** Puts item [pos] at the top (the A-Z jump: the page also holds the titles just before the letter). */
+    void scrollToItem(int pos) {
+        if (pos > 0) for (int ms : new int[]{200, 700, 1500}) list.postDelayed(() -> lm.scrollToPositionWithOffset(pos, 0), ms);
+    }
+
     private final class Adapter extends RecyclerView.Adapter<Holder> {
         @NonNull
         @Override

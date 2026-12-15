@@ -127,16 +127,24 @@ object PhoneLibrary {
         val mine = seq
         Thread {
             try {
-                val home = NativeItemExtras.routes(a.applicationContext).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/home", "GET", "", JSONObject(), setOf("all")) ?: throw Exception("no answer")
-                val json = NativeBoot.homeRows(a.applicationContext, home, true)
-                a.runOnUiThread {
-                    if (mine != seq || !isOpen || mode != "home") return@runOnUiThread
-                    val h = header ?: return@runOnUiThread
-                    val plugin = NativePhoneHomePlugin.instance ?: return@runOnUiThread
-                    val top = PhoneChrome.barHeight(a) + h.height
-                    plugin.showRowsJson(json, top)
-                    plugin.raiseRows()
-                    h.post { PhoneChrome.bringBarToFront() }
+                val path = "/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/home"
+                // The quick answer (no hero labels, art or brand lookups) paints the rows first; the full one replaces it.
+                var shown = false
+                for (fast in listOf(true, false)) {
+                    val home = NativeItemExtras.routes(a.applicationContext).handle(path, "GET", if (fast) "fast=1" else "", JSONObject(), setOf("all")) ?: continue
+                    if (mine != seq || !isOpen || mode != "home") return@Thread
+                    if (!fast && shown && !home.optBoolean("fast", false) && home.optJSONArray("hubs")?.length() == 0) continue
+                    val json = NativeBoot.homeRows(a.applicationContext, home, true)
+                    a.runOnUiThread {
+                        if (mine != seq || !isOpen || mode != "home") return@runOnUiThread
+                        val h = header ?: return@runOnUiThread
+                        val plugin = NativePhoneHomePlugin.instance ?: return@runOnUiThread
+                        val top = PhoneChrome.barHeight(a) + h.height
+                        plugin.showRowsJson(json, top)
+                        plugin.raiseRows()
+                        h.post { PhoneChrome.bringBarToFront() }
+                    }
+                    shown = true
                 }
             } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "recommended failed: ${SpLog.msg(e)}") }
         }.start()
@@ -363,6 +371,15 @@ object PhoneLibrary {
                     for (i in 0 until got.length()) cards.put(got.get(i))
                     total = page.optInt("total"); square = page.optBoolean("square", false)
                     bind(reset)
+                    if (reset && letter.isNotEmpty()) {
+                        val want = com.servermanagerportal.mediaplayer.data.LibraryBrowse.letterRank(letter)
+                        var at = -1
+                        for (i in 0 until cards.length()) {
+                            val r = com.servermanagerportal.mediaplayer.data.LibraryBrowse.titleLetterRank(cards.getJSONObject(i).optString("title"))
+                            if (if (letter == "#") r == 0 else r == want) { at = i; break }
+                        }
+                        if (at > 0) grid?.scrollToItem(at)
+                    }
                 }
             } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "load failed: ${SpLog.msg(e)}") }
             finally { loading = false }

@@ -21,6 +21,7 @@ object PhoneChrome {
         "Bookmark" to listOf("M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"),
         "BarChart3" to listOf("M3 3v16a2 2 0 0 0 2 2h16", "M18 17V9", "M13 17V5", "M8 17v-3"),
         "Radio" to listOf("M16.247 7.761a6 6 0 0 1 0 8.478", "M19.075 4.933a10 10 0 0 1 0 14.134", "M4.925 19.067a10 10 0 0 1 0-14.134", "M7.753 16.239a6 6 0 0 1 0-8.478", "M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"),
+        "History" to listOf("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2"),
         "Download" to listOf("M12 15V3", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5"),
         "Search" to listOf("m21 21-4.34-4.34", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0"),
         "Clapperboard" to listOf("m12.296 3.464 3.02 3.956", "M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z", "M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "m6.18 5.276 3.1 3.899"),
@@ -116,6 +117,7 @@ object PhoneChrome {
                 "Insights" -> s.t("mediaPlayerPage.navInsights") to "BarChart3"
                 "Live TV" -> s.t("mediaPlayerPage.navLiveTv") to "Radio"
                 "Downloads" -> s.t("mediaPlayerPage.navDownloads") to "Download"
+                "History" -> s.t("mediaPlayerPage.navHistory") to "History"
                 else -> s.t("mediaPlayerPage.navSearch") to "Search"
             }
             item(label, icon, active == title).put("k", "${n - 1}|$title")
