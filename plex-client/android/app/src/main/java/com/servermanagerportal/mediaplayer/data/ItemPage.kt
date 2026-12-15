@@ -49,13 +49,16 @@ class ItemPage {
     private val MOVIE_ROW_TOP = 319.29
     private val MOVIE_SYN_BOTTOM = 305.8
     private val SHOW_LIFT = 45.0
-    private val ACTION_H = 28.34
+    /** The action buttons (Watch, trailer, mark watched ...) are drawn 10 % larger than the web's. */
+    private val BTN = 1.1
+    private val RAW_H = 28.34
+    private val ACTION_H = RAW_H * BTN
     /** the accent Play / Resume pill: icon and text with the web's 11.34 padding, so its width follows the label */
     private fun isPlay(a: JSONObject) = a.optBoolean("primary", false) && a.optJSONObject("icon")?.optString("v").orEmpty().isNotEmpty() && a.optJSONObject("label")?.optString("t").orEmpty().isNotEmpty()
     /** an icon-only glass button (the web measured it as a 28.34 square with a Lucide glyph) */
     /** Settings > Title page > Button names: a glass button with a name draws as a pill, icon then name */
     private fun named(a: JSONObject, names: Boolean) = names && !a.optBoolean("primary", false) && a.optJSONObject("icon")?.optString("v").orEmpty().isNotEmpty() && a.optJSONObject("label")?.optString("t").orEmpty().isNotEmpty()
-    private fun isGlass(a: JSONObject) = !a.optBoolean("primary", false) && a.optJSONObject("icon")?.optString("v").orEmpty().isNotEmpty() && Math.abs(a.optDouble("w", 0.0) - ACTION_H) < 1.0
+    private fun isGlass(a: JSONObject) = !a.optBoolean("primary", false) && a.optJSONObject("icon")?.optString("v").orEmpty().isNotEmpty() && Math.abs(a.optDouble("w", 0.0) - RAW_H) < 1.0
     private val HUB_HEAD_TOP = 369.22
     private val HUB_CARD_TOP = 384.46
     private val HUB_CARD_LEFT = 56.25
@@ -141,8 +144,8 @@ class ItemPage {
             // Each button is the web button's own size, icon and label (measured off the hidden row), drawn as the web's pill.
             // The technical pills (1080P, HEVC ...) sit at the right end of this row on a movie / show page, as on the web.
             val techMirror = if (episodes.isEmpty() && techSpec != null) techNode(0.0) else null
-            val widths = JSONArray().also { w -> actions.forEach { a -> w.put(if (isGlass(a) && !named(a, buttonNames)) ACTION_H else if (isPlay(a) || named(a, buttonNames)) -2.0 else a.optDouble("w", 40.0)) }; w.put(0.0); if (techMirror != null) { w.put(-1.0); w.put(3.0) } }
-            val rowH = actions.maxOf { it.optDouble("h", 28.0) }
+            val widths = JSONArray().also { w -> actions.forEach { a -> w.put(if (isGlass(a) && !named(a, buttonNames)) ACTION_H else if (isPlay(a) || named(a, buttonNames)) -2.0 else a.optDouble("w", 40.0) * BTN) }; w.put(0.0); if (techMirror != null) { w.put(-1.0); w.put(3.0) } }
+            val rowH = actions.maxOf { it.optDouble("h", 28.0) } * BTN
             blocks.put(JSONObject().put("type", "row").put("widths", widths).put("gap", extras.optDouble("actionGap", 6.0)).put("vcenter", true).put("top", if (lay != null) Math.max(6.0, lay.optDouble("rowTop") - lay.optDouble("synBottom")) + 7.0 else if (episodes.isEmpty()) 22.0 else 23.0).apply { if (lay != null) put("anchorEnd", true) }.put("children", JSONArray().also { a ->
                 actions.forEach { act ->
                     val icon = act.optJSONObject("icon")
@@ -152,21 +155,21 @@ class ItemPage {
                     // the Play pill's width and label depend on its text, so those stay as measured
                     val vec = icon?.optString("v").orEmpty()
                     val glass = isGlass(act) && !named(act, buttonNames)
-                    val box = JSONObject().put("type", "box").put("btn", true).put("strong", act.optString("key").startsWith("trailer-label")).put("key", "act~" + act.optString("key")).put("minH", if (glass) ACTION_H else act.optDouble("h", rowH))
+                    val box = JSONObject().put("type", "box").put("btn", true).put("strong", act.optString("key").startsWith("trailer-label")).put("key", "act~" + act.optString("key")).put("minH", if (glass) ACTION_H else act.optDouble("h", rowH / BTN) * BTN)
                         .put("primary", primary).put("bw", if (glass) 0.5 else act.optDouble("bw", 0.5))
                     if (icon != null && glass && icon.optString("n").isNotEmpty()) {
                         // the server button: the owner's round picture fills the circle
-                        val s = 26.4
+                        val s = 26.4 * BTN
                         box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", "").put("ix", (ACTION_H - s) / 2.0).put("iy", (ACTION_H - s) / 2.0).put("icw", s).put("ich", s)
                     } else if (icon != null && glass) {
-                        val s = if (vec == "rotate-ccw" || vec == "film") 11.25 else 9.0
+                        val s = (if (vec == "rotate-ccw" || vec == "film") 11.25 else 9.0) * BTN
                         box.put("vec", vec).put("ix", (ACTION_H - s) / 2.0).put("iy", (ACTION_H - s) / 2.0).put("icw", s).put("ich", s)
                     } else if (icon != null && (isPlay(act) || named(act, buttonNames))) {
-                        box.put("vec", vec).put("vfrac", icon.optDouble("frac", 0.0)).put("ix", 11.34).put("iy", (ACTION_H - 9.0) / 2.0).put("icw", 9.0).put("ich", 9.0)
-                            .put("lbl", label!!.optString("t")).put("lx", 11.34 + 9.0 + 4.5).put("lsize", 9.45).put("lweight", 500).put("bw", 1.0).put("minH", ACTION_H).put("autoW", true).put("rpad", 11.34)
-                    } else if (icon != null) box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", icon.optString("v")).put("vfrac", icon.optDouble("frac", 0.0)).put("ix", icon.optDouble("x")).put("iy", icon.optDouble("y"))
-                        .put("icw", icon.optDouble("w")).put("ich", icon.optDouble("h"))
-                    if (label != null && !isPlay(act) && !named(act, buttonNames)) box.put("lbl", label.optString("t")).put("lx", label.optDouble("x")).put("lsize", label.optDouble("size", 8.0)).put("lweight", label.optInt("weight", 500))
+                        box.put("vec", vec).put("vfrac", icon.optDouble("frac", 0.0)).put("ix", 11.34 * BTN).put("iy", (ACTION_H - 9.0 * BTN) / 2.0).put("icw", 9.0 * BTN).put("ich", 9.0 * BTN)
+                            .put("lbl", label!!.optString("t")).put("lx", (11.34 + 9.0 + 4.5) * BTN).put("lsize", 9.45 * BTN).put("lweight", 500).put("bw", 1.0).put("minH", ACTION_H).put("autoW", true).put("rpad", 11.34 * BTN)
+                    } else if (icon != null) box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", icon.optString("v")).put("vfrac", icon.optDouble("frac", 0.0)).put("ix", icon.optDouble("x") * BTN).put("iy", icon.optDouble("y") * BTN)
+                        .put("icw", icon.optDouble("w") * BTN).put("ich", icon.optDouble("h") * BTN)
+                    if (label != null && !isPlay(act) && !named(act, buttonNames)) box.put("lbl", label.optString("t")).put("lx", label.optDouble("x") * BTN).put("lsize", label.optDouble("size", 8.0) * BTN).put("lweight", label.optInt("weight", 500))
                     a.put(box)
                 }
                 a.put(JSONObject().put("type", "spacer").put("h", 1.0))

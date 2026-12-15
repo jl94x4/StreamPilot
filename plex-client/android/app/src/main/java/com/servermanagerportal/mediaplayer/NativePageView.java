@@ -1192,6 +1192,15 @@ final class NativePageView extends FrameLayout {
                 for (Node c : focusables) if (c.owner == null && c.y == first.y && c.x < to.x) to = c;
             }
         }
+        if (down && to != null && !focused.key.startsWith("act~") && !to.key.startsWith("act~")) {
+            // Down from the episodes (or anything above the button row) always lands on the row's first button, never past it onto the cast
+            Node btn = null;
+            for (Node c : focusables) {
+                if (!c.key.startsWith("act~") || c.y <= focused.y || c.y >= to.y) continue;
+                if (btn == null || c.y < btn.y || (c.y == btn.y && c.x < btn.x)) btn = c;
+            }
+            if (btn != null) to = btn;
+        }
         if (to == null && left) { listener.onPageEdgeLeft(); return true; } // nothing further left: the menu opens from anywhere on the page's left edge
         if (to != null) {
             if (to.notify && to.owner != null) lastEpisodeKey = to.key;
