@@ -153,6 +153,192 @@ final class NativeChromeView extends FrameLayout {
         slideAnim.start();
     }
     private int panelColor;
+
+    // ---- Frosted glass (Settings > Side menu > Frosted glass menu, off by default) ----
+    // One snapshot of what sits behind the panel is taken once the open menu has settled, shrunk to 1/6, box-blurred
+    // (a few thousand pixels, once) and drawn stretched with a tint: no per-frame blur, so it costs nothing on a Fire TV stick.
+    private boolean glass;
+    private Bitmap glassBmp;
+    private String glassKey = "";
+    private boolean snapping;
+    private float glassFade = 1f;
+    private final Paint glassPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Handler glassHandler = new Handler(Looper.getMainLooper());
+    private final Runnable glassSnap = this::snapGlass;
+
+    private void dropGlass() {
+        glassHandler.removeCallbacks(glassSnap);
+        if (glassBmp != null) { glassBmp.recycle(); glassBmp = null; }
+        glassKey = "";
+    }
+
+    private void scheduleGlass(boolean fresh) {
+        String key = rootX + "," + rootY + "," + rootW + "," + rootH + "," + expanded;
+        if (!glass || panelColor == 0) { dropGlass(); return; }
+        if (glassBmp != null && key.equals(glassKey)) return;
+        if (glassBmp != null) { glassBmp.recycle(); glassBmp = null; }
+        glassKey = key;
+        glassHandler.removeCallbacks(glassSnap);
+        // The glass floats over the page: look just after it opens.
+        glassHandler.postDelayed(glassSnap, fresh && expanded ? NativeMotion.dur(160) : 120);
+    }
+
+    private void snapGlass() {
+        if (!glass || !navOn || panelColor == 0 || !(getParent() instanceof ViewGroup)) return;
+        int x = Math.round(rootX * k), y = Math.round(rootY * k), w = Math.round(rootW * k), h = Math.round(rootH * k);
+        if (w < 12 || h < 12) return;
+        final int s = 3;                                  // snapshot scale: 1/3
+        final int m = Math.round(16 * k);                  // the edge bends in what sits just outside it
+        int sw = Math.max(8, (w + 2 * m) / s), sh = Math.max(8, (h + 2 * m) / s);
+        Bitmap src = null;
+        try {
+            src = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(src);
+            c.scale(sw / (float) (w + 2 * m), sh / (float) (h + 2 * m));
+            c.translate(-(x - m), -(y - m));
+            snapping = true;
+            ((ViewGroup) getParent()).draw(c);
+        } catch (Throwable t) {
+            SpLog.swallowed(t);
+            if (src != null) src.recycle();
+            src = null;
+        } finally {
+            snapping = false;
+        }
+        if (src == null) return;
+        // Past the screen's edge the snapshot is empty (black): repeat the edge's own pixels there, or the blur smears a dark line in.
+        {
+            ViewGroup pv = (ViewGroup) getParent();
+            float ux = sw / (float) (w + 2 * m), uy = sh / (float) (h + 2 * m);
+            int l = Math.min(sw - 1, (int) Math.ceil(Math.max(0, m - x) * ux)), t = Math.min(sh - 1, (int) Math.ceil(Math.max(0, m - y) * uy));
+            int r = Math.max(l, Math.min(sw, (int) Math.floor((pv.getWidth() - (x - m)) * ux))), b = Math.max(t, Math.min(sh, (int) Math.floor((pv.getHeight() - (y - m)) * uy)));
+            if (l > 0 || t > 0 || r < sw || b < sh) {
+                int[] px = new int[sw * sh];
+                src.getPixels(px, 0, sw, 0, 0, sw, sh);
+                for (int yy = 0; yy < sh; yy++) {
+                    int sy2 = Math.min(Math.max(yy, t), b - 1);
+                    for (int xx = 0; xx < sw; xx++) {
+                        if (xx >= l && xx < r && yy >= t && yy < b) continue;
+                        px[yy * sw + xx] = px[sy2 * sw + Math.min(Math.max(xx, l), r - 1)];
+                    }
+                }
+                src.setPixels(px, 0, sw, 0, 0, sw, sh);
+            }
+        }
+        boxBlur(src, 3, 2);
+        Bitmap out = null;
+        // Off the screen there is nothing to bend in (it drew as a dark line down the left edge): keep samples on screen.
+        ViewGroup parent = (ViewGroup) getParent();
+        float loX = Math.max(0, m - x), loY = Math.max(0, m - y);
+        float hiX = Math.min(w + 2 * m, parent.getWidth() - (x - m)) - 1, hiY = Math.min(h + 2 * m, parent.getHeight() - (y - m)) - 1;
+        try { out = lens(src, w, h, m, s, rootRadius * k, 22f * k, 16f * k, loX, loY, hiX, hiY); } catch (Throwable t) { SpLog.swallowed(t); }
+        src.recycle();
+        if (out == null) return;
+        boolean refresh = glassBmp != null;
+        if (glassBmp != null) glassBmp.recycle();
+        glassBmp = out;
+        // While the menu stays open the picture behind it can change (Home's hero rotates): look again now and then.
+        glassHandler.removeCallbacks(glassSnap);
+        if (expanded) glassHandler.postDelayed(glassSnap, 2500);
+        if (refresh) { body.invalidate(); return; }
+        glassFade = 0f;
+        android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        fade.setDuration(NativeMotion.dur(220));
+        fade.addUpdateListener(a -> { glassFade = (float) a.getAnimatedValue(); body.invalidate(); });
+        fade.start();
+    }
+
+    private static float clampF(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+    /** How light the picture behind the glass is (0..1), from the lens pass: a light backdrop gets a little shade so the white labels hold. */
+    private float glassLum;
+
+    /**
+     * Liquid-glass lens, built once: in the middle the (lightly blurred) picture behind the panel shows straight through; within [band] px
+     * of the rounded edge it is sampled further out, so what is just beside the panel bends round the edge like a thick glass rim, with red,
+     * green and blue taken at slightly different distances for a faint fringe. Output is the panel at 1/[s] scale.
+     */
+    private Bitmap lens(Bitmap src, int w, int h, int margin, int s, float radius, float band, float depth, float loX, float loY, float hiX, float hiY) {
+        int ow = Math.max(4, w / s), oh = Math.max(4, h / s);
+        int sw = src.getWidth(), sh = src.getHeight();
+        int[] in = new int[sw * sh], px = new int[ow * oh];
+        src.getPixels(in, 0, sw, 0, 0, sw, sh);
+        float hx = w / 2f, hy = h / 2f, rr = Math.min(radius, Math.min(hx, hy));
+        float fx = sw / (float) (w + 2 * margin), fy = sh / (float) (h + 2 * margin);
+        double lum = 0;
+        for (int oy = 0; oy < oh; oy++) {
+            for (int ox = 0; ox < ow; ox++) {
+                float pxx = (ox + 0.5f) * w / ow, pyy = (oy + 0.5f) * h / oh;
+                float dx = pxx - hx, dy = pyy - hy;
+                float qx = Math.abs(dx) - (hx - rr), qy = Math.abs(dy) - (hy - rr);
+                float mx = Math.max(qx, 0f), my = Math.max(qy, 0f);
+                float sd = (float) Math.sqrt(mx * mx + my * my) + Math.min(Math.max(qx, qy), 0f) - rr; // < 0 inside
+                float d = -sd;
+                float nx = 0f, ny = 0f, t = 0f;
+                if (d < band) {
+                    t = 1f - Math.max(d, 0f) / band;
+                    t = t * t * t;
+                    float sx = dx < 0 ? -1f : 1f, sy = dy < 0 ? -1f : 1f;
+                    if (mx > 0f || my > 0f) { float l = (float) Math.sqrt(mx * mx + my * my); nx = sx * mx / l; ny = sy * my / l; }
+                    else if (qx > qy) nx = sx; else ny = sy;
+                }
+                float bx = pxx + margin, by = pyy + margin, o = t * depth;
+                int rch = tap(in, sw, sh, clampF(bx + nx * o * 0.96f, loX, hiX) * fx, clampF(by + ny * o * 0.96f, loY, hiY) * fy, 16);
+                int gch = tap(in, sw, sh, clampF(bx + nx * o, loX, hiX) * fx, clampF(by + ny * o, loY, hiY) * fy, 8);
+                int bch = tap(in, sw, sh, clampF(bx + nx * o * 1.05f, loX, hiX) * fx, clampF(by + ny * o * 1.05f, loY, hiY) * fy, 0);
+                lum += (0.30 * (rch >> 16) + 0.59 * (gch >> 8) + 0.11 * bch) / 255.0;
+                px[oy * ow + ox] = 0xFF000000 | rch | gch | bch;
+            }
+        }
+        glassLum = (float) (lum / (ow * oh));
+        Bitmap out = Bitmap.createBitmap(ow, oh, Bitmap.Config.ARGB_8888);
+        out.setPixels(px, 0, ow, 0, 0, ow, oh);
+        return out;
+    }
+
+    /** One bilinear sample of colour channel [shift] (16 = red, 8 = green, 0 = blue), left in place in the returned int. */
+    private static int tap(int[] in, int w, int h, float fx, float fy, int shift) {
+        fx = Math.max(0f, Math.min(w - 1.001f, fx - 0.5f)); fy = Math.max(0f, Math.min(h - 1.001f, fy - 0.5f));
+        int x0 = (int) fx, y0 = (int) fy; float ax = fx - x0, ay = fy - y0;
+        float v00 = (in[y0 * w + x0] >> shift) & 255, v10 = (in[y0 * w + x0 + 1] >> shift) & 255;
+        float v01 = (in[(y0 + 1) * w + x0] >> shift) & 255, v11 = (in[(y0 + 1) * w + x0 + 1] >> shift) & 255;
+        int v = Math.round((v00 * (1 - ax) + v10 * ax) * (1 - ay) + (v01 * (1 - ax) + v11 * ax) * ay);
+        return v << shift;
+    }
+
+    /** A touch more colour in the blur, like real frosted glass. */
+    private static android.graphics.ColorMatrixColorFilter glassMatrix() {
+        android.graphics.ColorMatrix m = new android.graphics.ColorMatrix();
+        m.setSaturation(1.2f);
+        return new android.graphics.ColorMatrixColorFilter(m);
+    }
+
+    private static void boxBlur(Bitmap b, int radius, int passes) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h], tmp = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        for (int p = 0; p < passes; p++) {
+            blurPass(px, tmp, w, h, radius, true);
+            blurPass(tmp, px, w, h, radius, false);
+        }
+        b.setPixels(px, 0, w, 0, 0, w, h);
+    }
+
+    private static void blurPass(int[] src, int[] dst, int w, int h, int r, boolean horizontal) {
+        int lines = horizontal ? h : w, len = horizontal ? w : h, stride = horizontal ? 1 : w, step = horizontal ? w : 1;
+        for (int l = 0; l < lines; l++) {
+            int base = l * step;
+            for (int i = 0; i < len; i++) {
+                int a = 0, rr = 0, g = 0, bl = 0, n = 0;
+                for (int j = Math.max(0, i - r); j <= Math.min(len - 1, i + r); j++) {
+                    int v = src[base + j * stride];
+                    a += v >>> 24; rr += (v >> 16) & 255; g += (v >> 8) & 255; bl += v & 255; n++;
+                }
+                dst[base + i * stride] = ((a / n) << 24) | ((rr / n) << 16) | ((g / n) << 8) | (bl / n);
+            }
+        }
+    }
+
     private float rootX;
     private float rootY;
     private float rootW;
@@ -242,6 +428,8 @@ final class NativeChromeView extends FrameLayout {
             rootW = (float) nav.optDouble("w", 0);
             rootH = (float) nav.optDouble("h", 0);
             rootRadius = (float) nav.optDouble("r", 28);
+            glass = nav.optBoolean("glass", false);
+            scheduleGlass(expanded && !wasExpanded);
             JSONArray arr = nav.optJSONArray("items");
             if (arr != null) {
                 for (int i = 0; i < arr.length(); i++) {
@@ -627,6 +815,9 @@ final class NativeChromeView extends FrameLayout {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final RectF box = new RectF();
+        private final Path glassPath = new Path();
+        private final RectF glassBox = new RectF();
+        private final android.graphics.ColorMatrixColorFilter glassFilter = glassMatrix();
         private final Path scaled = new Path();
         private final android.graphics.Matrix matrix = new android.graphics.Matrix();
 
@@ -678,7 +869,7 @@ final class NativeChromeView extends FrameLayout {
 
         @Override
         protected void onDraw(Canvas c) {
-            if (hidden) return;
+            if (hidden || snapping) return;
             if (clockOn) drawClock(c);
             if (npOn) drawNp(c);
             if (!navOn) return;
@@ -688,9 +879,61 @@ final class NativeChromeView extends FrameLayout {
             // Panel.
             if (panelColor != 0) {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(panelColor);
+                // Under the glass the solid panel fades out as the glass fades in (left showing, its dark edge peeked past the glass's).
+                int pa = glass && glassBmp != null ? Math.round(Color.alpha(panelColor) * (1f - glassFade)) : Color.alpha(panelColor);
+                paint.setColor((pa << 24) | (panelColor & 0xFFFFFF));
                 box.set(rootX * k, rootY * k, (rootX + rootW) * k, (rootY + rootH) * k);
-                c.drawRoundRect(box, rootRadius * k, rootRadius * k, paint);
+                if (pa > 0) c.drawRoundRect(box, rootRadius * k, rootRadius * k, paint);
+                if (glass && glassBmp != null) {
+                    float f = glassFade;
+                    float rad = rootRadius * k;
+                    // A faint, soft shadow: just enough to lift the pane off a light picture.
+                    paint.setStyle(Paint.Style.STROKE);
+                    for (int i = 1; i <= 3; i++) {
+                        paint.setStrokeWidth(2.5f * k);
+                        paint.setColor(Color.argb(Math.round((12 - i * 3) * f), 0, 0, 0));
+                        glassBox.set(box.left - i * 2f * k, box.top - i * 1.5f * k, box.right + i * 2f * k, box.bottom + i * 3f * k);
+                        c.drawRoundRect(glassBox, rad + i * 2f * k, rad + i * 2f * k, paint);
+                    }
+                    paint.setStyle(Paint.Style.FILL);
+                    c.save();
+                    glassPath.reset();
+                    glassPath.addRoundRect(box, rad, rad, Path.Direction.CW);
+                    c.clipPath(glassPath);
+                    glassPaint.setAlpha(Math.round(255 * f));
+                    glassPaint.setColorFilter(glassFilter);
+                    c.drawBitmap(glassBmp, null, box, glassPaint);
+                    glassPaint.setColorFilter(null);
+                    // Milky: the glass is lighter than what is around it. A light backdrop gets a touch of shade instead, so the labels hold.
+                    paint.setColor(Color.argb(Math.round(40 * f), 255, 255, 255));
+                    c.drawRect(box, paint);
+                    float shade = Math.max(0f, glassLum - 0.42f) * 190f;
+                    if (shade > 0f) { paint.setColor(Color.argb(Math.round(Math.min(110f, shade) * f), 8, 10, 16)); c.drawRect(box, paint); }
+                    // Light falls from the top: a sheen over the upper part.
+                    paint.setColor(Color.WHITE);
+                    paint.setShader(new android.graphics.LinearGradient(0, box.top, 0, box.top + box.height() * 0.45f,
+                        Color.argb(Math.round(34 * f), 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP));
+                    c.drawRect(box, paint);
+                    paint.setShader(null);
+                    c.restore();
+                    // Specular rim: a thin bright line, brightest on the top-left and bottom-right where the light catches the curve.
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setColor(Color.WHITE);
+                    paint.setShader(new android.graphics.LinearGradient(box.left, box.top, box.right, box.bottom,
+                        new int[] { Color.argb(Math.round(240 * f), 255, 255, 255), Color.argb(Math.round(90 * f), 255, 255, 255),
+                            Color.argb(Math.round(55 * f), 255, 255, 255), Color.argb(Math.round(170 * f), 255, 255, 255) },
+                        new float[] { 0f, 0.3f, 0.65f, 1f }, Shader.TileMode.CLAMP));
+                    paint.setStrokeWidth(Math.max(1.5f, 1.25f * k));
+                    glassBox.set(box.left + 0.7f * k, box.top + 0.7f * k, box.right - 0.7f * k, box.bottom - 0.7f * k);
+                    c.drawRoundRect(glassBox, rad, rad, paint);
+                    paint.setShader(null);
+                    // The glass's thickness: one faint hairline just inside the rim.
+                    paint.setStrokeWidth(Math.max(1f, 0.75f * k));
+                    paint.setColor(Color.argb(Math.round(40 * f), 255, 255, 255));
+                    glassBox.inset(2f * k, 2f * k);
+                    c.drawRoundRect(glassBox, Math.max(0f, rad - 2f * k), Math.max(0f, rad - 2f * k), paint);
+                    paint.setStyle(Paint.Style.FILL);
+                }
             }
             c.save();
             // The web list clips at its box vertically only: icons may overhang sideways (the focus pill).
@@ -721,14 +964,38 @@ final class NativeChromeView extends FrameLayout {
 
         private void drawItem(Canvas c, Item it, boolean focus) {
             float cy = (it.y + it.h / 2f) * k;
+            boolean glassPill = focus && glass && glassBmp != null && expanded;
             if (focus) {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Color.WHITE);
                 box.set(it.x * k, it.y * k, (it.x + it.w) * k, (it.y + it.h) * k);
                 float r = Math.min(it.w, it.h) / 2f * k;
-                c.drawRoundRect(box, r, r, paint);
+                if (glassPill) {
+                    // A raised drop of brighter glass with its own rim; the white pill fades out under it as the glass fades in.
+                    paint.setColor(Color.argb(Math.round(255 * (1f - glassFade)), 255, 255, 255));
+                    c.drawRoundRect(box, r, r, paint);
+                    paint.setColor(Color.argb(Math.round(70 * glassFade), 255, 255, 255));
+                    c.drawRoundRect(box, r, r, paint);
+                    paint.setColor(Color.WHITE);
+                    paint.setShader(new android.graphics.LinearGradient(0, box.top, 0, box.bottom,
+                        Color.argb(Math.round(50 * glassFade), 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP));
+                    c.drawRoundRect(box, r, r, paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setColor(Color.WHITE);
+                    paint.setShader(new android.graphics.LinearGradient(box.left, box.top, box.right, box.bottom,
+                        new int[] { Color.argb(Math.round(250 * glassFade), 255, 255, 255), Color.argb(Math.round(110 * glassFade), 255, 255, 255),
+                            Color.argb(Math.round(200 * glassFade), 255, 255, 255) },
+                        new float[] { 0f, 0.5f, 1f }, Shader.TileMode.CLAMP));
+                    paint.setStrokeWidth(Math.max(1.5f, 1.25f * k));
+                    box.inset(0.6f * k, 0.6f * k);
+                    c.drawRoundRect(box, r, r, paint);
+                    paint.setShader(null);
+                    paint.setStyle(Paint.Style.FILL);
+                } else {
+                    paint.setColor(Color.WHITE);
+                    c.drawRoundRect(box, r, r, paint);
+                }
             }
-            int ink = Color.rgb(17, 17, 20);
+            int ink = glassPill && glassFade > 0.5f ? Color.WHITE : Color.rgb(17, 17, 20);
             for (Shape s : it.shapes) drawShape(c, s, focus ? ink : s.color);
             if (it.avW > 0) drawAvatar(c, it, focus);
             if (it.hasLabel && !it.label.isEmpty()) {

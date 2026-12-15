@@ -62,7 +62,7 @@ object PlayerSettingsModel {
         put("dateFormat", "long"); put("rowMarker", "play"); put("accentColor", "white"); put("navigationSound", "off")
         put("posterCorners", "slight"); put("focusRingWidth", "normal")
         put("ratingSources", JSONObject().put("imdb", true).put("rtCritics", true).put("rtAudience", true).put("tmdb", true).put("tvdb", true))
-        put("textSize", "medium"); put("navStyle", "labels"); put("navClosedStyle", "blend"); put("viewMoreStyle", "backdrop")
+        put("textSize", "medium"); put("navStyle", "labels"); put("navClosedStyle", "blend"); put("navGlass", false); put("viewMoreStyle", "backdrop")
         put("appFont", "inter"); put("flatRatings", false); put("showClock", true); put("clockBackground", true)
         put("seekBackSec", 10); put("seekForwardSec", 10); put("controlsTimeoutSec", 5)
         put("screensaverDelayMin", 2); put("screensaverStyle", "slideshow"); put("screensaverSlideSec", 14)
@@ -183,6 +183,7 @@ object PlayerSettingsModel {
         out.put("ratingSources", ratingSources(g("ratingSources")))
         out.put("textSize", pick(textSizes, g("textSize"), "medium"))
         out.put("navStyle", g("navStyle").let { if (it == "labels" || it == "icons") it else "labels" })
+        out.put("navGlass", g("navGlass") == true)
         out.put("navClosedStyle", g("navClosedStyle").let { if (it == "blend" || it == "panel") it else "blend" })
         // `includes(value)` without String(): only the exact strings count.
         out.put("viewMoreStyle", g("viewMoreStyle").let { if (it is String && it in viewMore) it else "backdrop" })

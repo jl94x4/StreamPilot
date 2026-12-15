@@ -279,6 +279,8 @@ export const en = {
         navClosedStyleHint: 'How the side menu looks when it is not open.',
         navClosedStyle_blend: 'Blend into the background',
         navClosedStyle_panel: 'Dark panel',
+        navGlass: 'Liquid glass menu',
+        navGlassHint: 'Draws the open side menu as bending, see-through glass with a bright edge. Off keeps the plain dark panel.',
         viewMoreStyle: 'View more card',
         viewMoreStyleHint: 'The card at the end of a row that opens the full list.',
         viewMoreStyle_backdrop: 'Blurred backdrop',

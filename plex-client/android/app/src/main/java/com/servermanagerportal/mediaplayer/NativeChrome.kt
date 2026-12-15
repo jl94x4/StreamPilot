@@ -264,6 +264,7 @@ object NativeChrome {
             if (iconsOnly()) iconsOnlyNav(tpl, nav, items)
         }
         if (!expand && settingsStr("navClosedStyle") == "panel") nav.put("panel", tpl.getJSONObject("expanded").optInt("panel"))
+        nav.put("glass", playerSettings().optBoolean("navGlass", false))
         root.put("nav", nav)
         if (!NativeBrowse.open) clockJson(tpl)?.let { root.put("clock", it) }
         return root
@@ -290,7 +291,8 @@ object NativeChrome {
         expanded = true; scrollY = 0.0
         push()
         NativeSettingsScreen.menu(true)
-        NativeHomePlugin.instance?.setRowsShiftNative(if (iconsOnly()) 0f else 235f, true)
+        // The liquid glass menu floats over the page (it shows what is behind it); the plain panel pushes the page right.
+        NativeHomePlugin.instance?.setRowsShiftNative(if (iconsOnly() || playerSettings().optBoolean("navGlass", false)) 0f else 235f, true)
         val key = payload(true).getJSONObject("nav").getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optBoolean("a") } ?: a.getJSONObject(0) }.getString("k")
         ui.postDelayed({ NativeHomePlugin.instance?.focusChromeKey(key) }, 60)
     }

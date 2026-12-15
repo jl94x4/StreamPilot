@@ -509,6 +509,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("showHistory")
         r.ch("navStyle", str("navStyle", "labels"), pick("navStyle", listOf("labels", "icons")))
         r.ch("navClosedStyle", str("navClosedStyle", "blend"), pick("navClosedStyle", listOf("blend", "panel")))
+        r.tg("navGlass")
         r.heading(t("settingsSectionOrder"))
         val ordered = inNavOrder(libraries)
         r.reorderList(t("libraryNavOrder"), hint("libraryNavOrderHint"), ordered.map { it.key }, ordered.map { it.title }, "libraryNavOrder")

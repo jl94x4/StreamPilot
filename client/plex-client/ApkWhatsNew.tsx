@@ -94,6 +94,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Episode pages show Directed by',
                 'Movie title logos are bigger',
                 'The Back button on More details and File Info closes the popup',
+                'New setting Liquid glass menu (Settings > Menu & libraries, off by default): the side menu floats over the page as see-through glass that bends the picture at its edge, with a bright rim and a glass highlight on the selected row',
                 'The "1 Season" heading above a show\'s season posters is gone',
                 'The side menu uses the same grey as the context menus',
                 'Home trailers stay put until you next open the app instead of reshuffling',
