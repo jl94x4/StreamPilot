@@ -210,6 +210,21 @@ public class NativePhoneDetailsPlugin extends Plugin {
         });
     }
 
+    /** Decode a title page's backdrop and logo ahead of its tap, so the page paints with its pictures at once. */
+    static void warmImages(String json) {
+        try {
+            NativePhoneDetailsPlugin p = instance;
+            if (p == null || p.getActivity() == null) return;
+            if (p.images == null) p.images = new NativeHomeImages(p.getActivity().getApplicationContext());
+            float d = p.getActivity().getResources().getDisplayMetrics().density;
+            JSONObject o = new JSONObject(json);
+            String backdrop = o.optString("backdrop");
+            if (!backdrop.isEmpty()) p.images.prefetch(backdrop, Math.round(448 * d) * 2, Math.round(323 * d) * 2);
+            JSONObject logo = o.optJSONObject("logo");
+            if (logo != null && !logo.optString("url").isEmpty()) p.images.prefetch(logo.optString("url"), Math.round(320 * d), Math.round(160 * d));
+        } catch (Throwable ignored) { }
+    }
+
     private void ensureView(Activity activity) {
         if (view != null) return;
         if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
@@ -563,7 +578,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
             if (waitForTint) {
                 // Safety: show the page anyway if the picture never gives a colour.
                 removeCallbacks(revealRunnable);
-                postDelayed(revealRunnable, 1500);
+                postDelayed(revealRunnable, 350);
             }
             int keepScroll = scroll.getScrollY();
             column.removeAllViews();
@@ -592,7 +607,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                     // Show only once the picture has stayed the same for a moment, so no later swap can change the colour.
                     revealPending = true;
                     removeCallbacks(revealRunnable);
-                    postDelayed(revealRunnable, 700);
+                    postDelayed(revealRunnable, 30);
                 });
             }
             hero.addView(scrim, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));

@@ -118,7 +118,7 @@ object PhoneNavigator {
                     val k = queue.poll(2, java.util.concurrent.TimeUnit.SECONDS) ?: break
                     try {
                         val e = build(context, k, null, skipMore = true)
-                        if (e != null) synchronized(ready) { ready[k] = Ready(e, System.currentTimeMillis()) }
+                        if (e != null) { NativePhoneDetailsPlugin.warmImages(e.json); synchronized(ready) { ready[k] = Ready(e, System.currentTimeMillis()) } }
                     } catch (_: Exception) { }
                     Thread.sleep(120)
                 }
