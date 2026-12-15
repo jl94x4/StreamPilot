@@ -77,6 +77,25 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.910': [
+        {
+            title: 'Fixes',
+            items: [
+                'Daily shows (late-night and game shows) opened from Home\'s Recently Added no longer say "Couldn\'t load this"',
+                'Browse no longer mixes in another library (anime in Movies) when you scroll far down, and the letter jump works again',
+                'The sign-in and loading screens show the StreamPilot logo again',
+            ],
+        },
+        {
+            title: 'TV',
+            items: [
+                'Recommended opens straight away with the same layout as Home, with placeholders instead of a black page while it loads',
+                'Pressing Up on the library tab row stays on that row',
+                'Season names under the season posters are larger',
+                'The 20th Century Fox logo is the gold artwork without the background',
+            ],
+        },
+    ],
     '1.0.909': [
         {
             title: 'Libraries',
