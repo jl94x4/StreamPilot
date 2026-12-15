@@ -95,7 +95,10 @@ class ItemPage {
                 .put(JSONObject().put("type", "box").put("pad", 2.75).put("maxW", 560.0).put("radius", 14.0).put("fill", if (glass) "#26FFFFFF" else "#A6000000").apply { if (glass) put("border", 0.5).put("borderColor", "#33FFFFFF") }.put("children", arr(inner)))
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
-        blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0).apply { if (tabs.isNotEmpty()) put("anchorTo", (if (isSeason) 257.5 else 242.5) + dropText) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")).put("adj", true) })
+        // a movie page has room: its clear logo gets a bigger box (the gap above shrinks by the same amount, so nothing below moves)
+        val bigLogo = extras.optString("logo").isNotEmpty() && tabs.isEmpty() && lay == null && !isSeason
+        val logoGrow = if (bigLogo) 20.0 else 0.0
+        blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0 - logoGrow).apply { if (tabs.isNotEmpty()) put("anchorTo", (if (isSeason) 257.5 else 242.5) + dropText) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")).put("adj", true) })
         val logo = extras.optString("logo")
         val title = extras.optString("title")
         // identity: the service mark, then the clear logo in its slot (the page's 148 .. 192 band) or the title
@@ -104,7 +107,7 @@ class ItemPage {
             blocks.put(JSONObject().put("type", "image").put("url", svc.optString("url")).put("iw", 120.0).put("ih", 20.0).put("radius", 0.0).put("fit", "contain").put("tint", !svc.optBoolean("color", false)).put("top", 0.0)
                 .apply { if (svc.optString("data").isNotEmpty()) put("data", svc.optString("data")) })
         }
-        if (logo.isNotEmpty()) blocks.put(JSONObject().put("type", "image").put("url", logo).put("iw", 200.0).put("ih", 47.5).put("heroH", if (tabs.isNotEmpty()) 42.5 else 47.5).put("heroW", if (tabs.isNotEmpty()) 180.0 else 200.0).put("hero", true).put("radius", 0.0).put("fit", "contain").put("top", if (tabs.isNotEmpty()) 6.9 else 5.9))
+        if (logo.isNotEmpty()) blocks.put(JSONObject().put("type", "image").put("url", logo).put("iw", 200.0 + logoGrow * 4).put("ih", 47.5 + logoGrow).put("heroH", if (tabs.isNotEmpty()) 42.5 else 47.5 + logoGrow).put("heroW", if (tabs.isNotEmpty()) 180.0 else 200.0 + logoGrow * 4).put("hero", true).put("radius", 0.0).put("fit", "contain").put("top", if (tabs.isNotEmpty()) 6.9 else 5.9))
         else blocks.put(text(title, 23.0, 800, "#FFFFFFFF", 27.0, maxLines = 2, shadow = true))
         extras.optString("heading").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 14.5, 500, "#FFFFFFFF", 18.0, top = if (tabs.isNotEmpty()) 4.0 else 2.5, maxLines = 2, shadow = true)) }
         val mir = extras.optJSONObject("mirror")
@@ -119,7 +122,7 @@ class ItemPage {
         if (pillRows.isNotEmpty()) blocks.put(JSONObject().put("type", "dpills").put("top", 0.0).put("children", JSONArray().also { a ->
             pillRows.forEach { p -> a.put(JSONObject().put("type", "x").put("text", p.optString("s")).put("url", p.optString("k")).put("circle", p.optBoolean("f", true))) }
         }))
-        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 11.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 14.3 else 13.8, top = if (tabs.isNotEmpty()) 7.0 else if (extras.optString("tagline").isNotEmpty()) 7.0 else 4.0, maxLines = if (isShow || tabs.isEmpty()) 8 else 3, shadow = true, maxW = if ((tabs.isNotEmpty() && !isSeason) || isShow) 355.0 else (if (tabs.isEmpty()) WEB_SYN_W else 499.0)).apply { put("key", "syn~"); if (isSeason) put("fitLines", 3) }.apply { if (isSeason) put("minH", 69.0) else if (tabs.isEmpty()) put("webLines", true) }) }
+        extras.optString("summary").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.split(Regex("[ \t\r\n]+")).filter { w -> w.isNotEmpty() }.joinToString(" "), 11.2, 400, "#C7FFFFFF", if (tabs.isNotEmpty()) 14.3 else 13.8, top = if (tabs.isNotEmpty()) 9.0 else if (extras.optString("tagline").isNotEmpty()) 9.0 else 6.5, maxLines = if (isShow || tabs.isEmpty()) 8 else 3, shadow = true, maxW = if ((tabs.isNotEmpty() && !isSeason) || isShow) 355.0 else (if (tabs.isEmpty()) WEB_SYN_W else 499.0)).apply { put("key", "syn~"); if (isSeason) put("fitLines", 3) }.apply { if (isSeason) put("minH", 69.0) else if (tabs.isEmpty()) put("webLines", true) }) }
         // the director, under the synopsis, as Plex shows it on an episode
         if (list(extras.optJSONArray("episodes")).isNotEmpty()) extras.optString("castSub").takeIf { it.isNotEmpty() }?.let { blocks.put(text(it, 9.0, 400, "#99FFFFFF", 12.0, top = 6.0, maxLines = 1, shadow = true)) }
 
