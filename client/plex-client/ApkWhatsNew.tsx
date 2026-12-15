@@ -77,6 +77,15 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.906': [
+        {
+            title: 'TV',
+            items: [
+                'The buttons on movie, show and episode pages are 10% larger',
+                'Pressing Down from the episodes always goes to the Watch button row, not the cast',
+            ],
+        },
+    ],
     '1.0.905': [
         {
             title: 'Home',
