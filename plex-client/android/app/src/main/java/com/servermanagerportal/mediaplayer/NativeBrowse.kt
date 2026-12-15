@@ -189,6 +189,7 @@ object NativeBrowse {
 
     fun open(activity: Activity, key: String, title: String, type: String, startTab: Boolean = true) {
         host = activity; curKey = key; curTitle = title; curType = type; tabMode = "browse"; subName = ""; listKind = ""
+        LibraryStates.attach(activity.applicationContext)
         Thread {
             try {
                 val context = activity.applicationContext

@@ -87,6 +87,7 @@ object PhoneLibrary {
         close(false)
         this.activity = activity; key = libraryKey; title = libraryTitle; libType = type; letter = ""
         val c = activity.applicationContext
+        LibraryStates.attach(c)
         strings = Strings.forLocale(c, CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val fixed = NativeSettings(CapacitorPrefs(c)).player().optString("libraryDefaultSort", "remember").let { if (it.isEmpty() || it == "remember") "" else it }
         sort = LibraryStates.get(key)?.optString("sort")?.takeIf { it.isNotEmpty() } ?: fixed.ifEmpty { "titleSort" }
