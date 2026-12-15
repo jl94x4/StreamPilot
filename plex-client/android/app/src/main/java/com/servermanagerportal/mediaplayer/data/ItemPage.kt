@@ -96,7 +96,7 @@ class ItemPage {
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
         // a movie page has room: its clear logo gets a bigger box (the gap above shrinks by the same amount, so nothing below moves)
-        val bigLogo = extras.optString("logo").isNotEmpty() && tabs.isEmpty() && lay == null && !isSeason
+        val bigLogo = extras.optString("logo").isNotEmpty() && tabs.isEmpty() && !isSeason
         val logoGrow = if (bigLogo) 20.0 else 0.0
         blocks.put(JSONObject().put("type", "spacer").put("h", if (isSeason) 8.0 else if (tabs.isNotEmpty() || lay != null) 10.0 else 142.0 - logoGrow).apply { if (tabs.isNotEmpty()) put("anchorTo", (if (isSeason) 257.5 else 242.5) + dropText) else if (lay != null) put("anchorTo", lay.optDouble("rowTop")).put("adj", true) })
         val logo = extras.optString("logo")
