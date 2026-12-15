@@ -439,12 +439,19 @@ object NativeBrowse {
     private fun openRecommended(a: Activity) {
         tabMode = "home"; subName = ""
         val t0 = System.currentTimeMillis()
-        val ready = recKey == curKey && System.currentTimeMillis() - recAt < 120_000
-        // the tab answers the press at once: the grid that was on screen goes, whatever the rows take
-        if (!ready) show(a, JSONArray(), "home")
+        val have = recKey == curKey && recJson.isNotEmpty()
+        val ready = have && System.currentTimeMillis() - recAt < 120_000
+        // the tab answers the press at once: rows from the last visit (refreshed behind them) or, with none, placeholder boxes, never a black page
+        if (!have) {
+            val plugin = NativeHomePlugin.instance
+            lastData = JSONObject().put("items", JSONArray()).put("layout", curLayout ?: JSONObject()).put("skeleton", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvSkeleton()).toString()
+            lastHeader = header(a.applicationContext, curTitle, 0, "", "home").toString(); lastCard = ""
+            a.runOnUiThread { plugin?.showBrowseJson(lastData, 960.0, "6 10 16"); plugin?.showLibHeaderJson(lastHeader) }
+        }
         Thread {
             try {
-                val json = if (ready) recJson else fetchRecommended(a, curKey)
+                val json = if (have) recJson else fetchRecommended(a, curKey)
+                if (have && !ready) Thread { try { fetchRecommended(a, curKey) } catch (e: Exception) { android.util.Log.w("NativeBoot", "recommended refresh failed: ${SpLog.msg(e)}") } }.start()
                 if (tabMode != "home") return@Thread
                 val plugin = NativeHomePlugin.instance ?: return@Thread
                 lastHeader = header(a.applicationContext, curTitle, 0, "", "home").toString()
@@ -453,7 +460,7 @@ object NativeBrowse {
                     plugin.showLibHeaderJson(lastHeader)
                     plugin.showRowsJson(json, false)
                 }
-                android.util.Log.i("NativeBoot", "browse tab home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " in ${System.currentTimeMillis() - t0}ms" + if (ready) " (warm)" else "")
+                android.util.Log.i("NativeBoot", "browse tab home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " in ${System.currentTimeMillis() - t0}ms" + if (have) " (cached)" else "")
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse tab home failed: ${SpLog.msg(e)}") }
         }.start()
     }
