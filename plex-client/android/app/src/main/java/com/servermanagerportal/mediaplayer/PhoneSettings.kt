@@ -152,7 +152,11 @@ object PhoneSettings {
                     col.addView(t)
                 }
                 "tabs" -> {
-                    val keys = o.optJSONArray("keys") ?: continue; val labels = o.optJSONArray("labels") ?: continue; val sel = o.optInt("sel")
+                    val allKeys = o.optJSONArray("keys") ?: continue; val allLabels = o.optJSONArray("labels") ?: continue
+                    // the screensaver is a TV feature: its tab is not shown on a phone
+                    val keep2 = (0 until allKeys.length()).filter { !allKeys.optString(it).contains("screensaver") }
+                    val keys = JSONArray(keep2.map { allKeys.optString(it) }); val labels = JSONArray(keep2.map { allLabels.optString(it) })
+                    val sel = keep2.indexOf(o.optInt("sel"))
                     val hs = android.widget.HorizontalScrollView(a); hs.isHorizontalScrollBarEnabled = false
                     val row = LinearLayout(a); row.orientation = LinearLayout.HORIZONTAL
                     for (j in 0 until keys.length()) {
@@ -167,6 +171,8 @@ object PhoneSettings {
                         row.addView(pill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.rightMargin = dp(a, 8f) })
                     }
                     hs.addView(row)
+                    // the tab bar is rebuilt with the page: keep the chosen tab in view (centred) instead of snapping back to the first
+                    hs.post { row.getChildAt(sel)?.let { sp -> hs.scrollTo(Math.max(0, sp.left - (hs.width - sp.width) / 2), 0) } }
                     col.addView(hs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(a, 16f) })
                 }
                 "h" -> {

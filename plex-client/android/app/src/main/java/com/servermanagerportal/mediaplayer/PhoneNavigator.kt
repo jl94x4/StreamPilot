@@ -158,23 +158,12 @@ object PhoneNavigator {
     private fun openFromTap(context: Context, key: String, serverId: String?) { if (!open(context, key, serverId)) handOver(key, serverId) }
 
     /** Watch Together from the More sheet: the lobby is a page route, so the native pages step aside and the page opens it. */
-    private fun handOverRoute(top: Entry) {
-        val plugin = NativePhoneDetailsPlugin.instance ?: return
-        val path = "/media-player/watch-together/create?ratingKey=" + java.net.URLEncoder.encode(top.key, "UTF-8") + (if (!top.serverId.isNullOrEmpty()) "&server=" + java.net.URLEncoder.encode(top.serverId, "UTF-8") else "")
-        synchronized(stack) { stack.clear() }
-        NativePhoneDetailsPlugin.interceptor = null
-        plugin.hideNative()
-        plugin.evalJs("window.__SMP_OPEN_ROUTE__ && window.__SMP_OPEN_ROUTE__(" + JSONObject.quote(path) + ");")
-    }
+    private fun handOverRoute(top: Entry) { notYet() }
+
+    private fun notYet() { AppToast.show(NativePhoneDetailsPlugin.instance?.activity, "That is not on the phone yet.", false) }
 
     /** A title the native page does not draw (music, collections) is opened by the web page: the native pages step aside and the page's own open runs. */
-    private fun handOver(key: String, serverId: String?) {
-        val plugin = NativePhoneDetailsPlugin.instance ?: return
-        synchronized(stack) { stack.clear() }
-        NativePhoneDetailsPlugin.interceptor = null
-        plugin.hideNative()
-        plugin.evalJs("window.__SMP_OPEN_ITEM__ && window.__SMP_OPEN_ITEM__(" + JSONObject.quote(key) + ", " + (if (serverId.isNullOrEmpty()) "undefined" else JSONObject.quote(serverId)) + ");")
-    }
+    private fun handOver(key: String, serverId: String?) { notYet() }
 
     private fun play(context: Context, top: Entry, offsetMs: Long?) {
         val type = top.inputs.item.optString("type")
@@ -367,19 +356,21 @@ object PhoneNavigator {
         }
     }
 
-    /** The person page is a web screen: the native pages step aside and the page's router opens it, like a tap on the web cast rail. */
+    /** A cast card: the person page opens over the title page (which is only hidden, and shown again by [resume]). */
     private fun person(top: Entry, id: String) {
         val cast = top.inputs.item.optJSONArray("cast")
         val c = (0 until (cast?.length() ?: 0)).mapNotNull { cast!!.optJSONObject(it) }.firstOrNull { Js.str(if (it.has("id") && !it.isNull("id")) it.opt("id") else it.opt("name")) == id }
-        val qs = StringBuilder()
-        c?.optString("name")?.takeIf { it.isNotEmpty() }?.let { qs.append("name=").append(java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")) }
-        c?.optString("thumb")?.takeIf { it.isNotEmpty() }?.let { qs.append(if (qs.isEmpty()) "" else "&").append("thumb=").append(java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")) }
-        val url = "/media-player/person/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20") + (if (qs.isEmpty()) "" else "?$qs")
         val plugin = NativePhoneDetailsPlugin.instance ?: return
-        synchronized(stack) { stack.clear() }
-        NativePhoneDetailsPlugin.interceptor = null
+        val activity = plugin.activity ?: return
+        top.scroll = plugin.scrollNow()
         plugin.hideNative()
-        plugin.evalJs("history.pushState({}, '', " + JSONObject.quote(url) + "); window.dispatchEvent(new PopStateEvent('popstate', {state: {}}));")
+        activity.runOnUiThread { PhonePerson.open(activity, id, c?.optString("name").orEmpty(), c?.optString("thumb").orEmpty()) }
+    }
+
+    /** Shows the title page on top of the stack again (the person page closed). */
+    fun resume() {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        NativePhoneDetailsPlugin.instance?.showNative(top.json, top.scroll) { }
     }
 
     /** Hide / show spoilers for a show: the player setting list the web keeps, then the page is built again. */

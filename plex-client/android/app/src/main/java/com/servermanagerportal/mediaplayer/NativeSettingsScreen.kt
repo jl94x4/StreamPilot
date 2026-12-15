@@ -117,7 +117,8 @@ object NativeSettingsScreen {
         val names = com.servermanagerportal.mediaplayer.data.MirroredPlexState(CapacitorPrefs(c)).allServers().map { it.name }
         h("This device")
         p("Version " + v.ifEmpty { "unknown" })
-        p("TV" + if (names.isNotEmpty()) ", servers: " + names.joinToString(", ") else "")
+        val kind = if (c.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) "TV" else if (m.widthPixels / m.density >= 600f) "Tablet" else "Phone"
+        p(kind + if (names.isNotEmpty()) ", servers: " + names.joinToString(", ") else "")
         p("Screen " + m.widthPixels + "x" + m.heightPixels + " px, density " + m.density + ", no web page")
         fun group(title: String, empty: String, test: (NativeAppLog.Entry) -> Boolean) {
             h(title)
