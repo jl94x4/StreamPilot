@@ -223,6 +223,10 @@ public class NativePhoneHomePlugin extends Plugin {
             }
             if (!row.items.isEmpty()) out.add(row);
         }
+        // the cards on screen get their title pages built ahead, so a tap opens at once
+        List<String> warm = new ArrayList<>();
+        for (int r = 0; r < out.size() && r < 6; r++) for (int j = 0; j < out.get(r).items.size() && j < 6; j++) warm.add(out.get(r).items.get(j).key);
+        PhoneNavigator.INSTANCE.prefetch(warm);
         return out;
     }
 

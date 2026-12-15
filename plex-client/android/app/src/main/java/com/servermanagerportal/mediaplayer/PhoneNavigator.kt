@@ -94,11 +94,43 @@ object PhoneNavigator {
         return true
     }
 
+    // Pages for the cards on screen are built ahead, one at a time, so a tap only has to draw one.
+    private class Ready(val entry: Entry, val at: Long)
+    private val ready = object : LinkedHashMap<String, Ready>(32, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Ready>) = size > 40 }
+    private val queue = java.util.concurrent.LinkedBlockingDeque<String>()
+    @Volatile private var worker: Thread? = null
+
+    private fun takePrefetched(key: String, serverId: String?): Entry? = synchronized(ready) {
+        val r = ready[key] ?: return null
+        if (System.currentTimeMillis() - r.at > 10 * 60_000L || r.entry.serverId != serverId) { ready.remove(key); null } else r.entry
+    }
+
+    /** Queue the title pages of the cards a screen shows (first ones first); already-built ones are skipped. */
+    fun prefetch(keys: List<String>) {
+        val context = appContext ?: return
+        if (!(enabled || settingOn(context))) return
+        queue.clear()
+        for (k in keys) if (k.isNotEmpty() && k.all { it.isDigit() } && takePrefetched(k, null) == null) queue.add(k)
+        if (worker?.isAlive == true) return
+        worker = Thread {
+            try {
+                while (true) {
+                    val k = queue.poll(2, java.util.concurrent.TimeUnit.SECONDS) ?: break
+                    try {
+                        val e = build(context, k, null, skipMore = true)
+                        if (e != null) synchronized(ready) { ready[k] = Ready(e, System.currentTimeMillis()) }
+                    } catch (_: Exception) { }
+                    Thread.sleep(120)
+                }
+            } catch (_: InterruptedException) { }
+        }.apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
+    }
+
     /** Build the title's page and draw it on top; false when it is not a title this draws or cannot be loaded. */
     fun open(context: Context, key: String, serverId: String?, replace: Boolean = false): Boolean {
         val t0 = System.currentTimeMillis()
         // The page is drawn from the title alone; its related / extras shelves (a slow lookup) are added when they arrive.
-        val entry = build(context, key, serverId, skipMore = true) ?: return false
+        val entry = takePrefetched(key, serverId) ?: build(context, key, serverId, skipMore = true) ?: return false
         android.util.Log.i("PhoneNav", "built $key in ${System.currentTimeMillis() - t0}ms")
         android.util.Log.i("PhoneNav", "open $key" + (if (replace) " (replace)" else ""))
         val ok = show(entry, replace)
