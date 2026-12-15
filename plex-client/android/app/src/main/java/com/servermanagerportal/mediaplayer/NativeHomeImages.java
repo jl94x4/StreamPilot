@@ -256,7 +256,9 @@ final class NativeHomeImages {
     // One download / decode per picture at a time: a prefetch and the picture on screen asking for the same file
     // must not write the same temp file twice (that left the backdrop unchanged).
     private final java.util.Map<String, java.util.List<Done>> inFlight = new java.util.HashMap<>();
-    private final ExecutorService warm = Executors.newSingleThreadExecutor();
+    // Posters warm on their own two threads; the big full-screen backdrops warm on a third, so a backdrop decode never holds the next posters up.
+    private final ExecutorService warm = Executors.newFixedThreadPool(2);
+    private final ExecutorService warmBack = Executors.newSingleThreadExecutor();
 
     private void fetch(String url, int reqW, int reqH, Done done) {
         synchronized (inFlight) {
@@ -272,7 +274,7 @@ final class NativeHomeImages {
         // The picture someone is waiting for goes first; warming runs on its own thread.
         final int gen = warmGen;
         final boolean warming = done == null;
-        (warming ? warm : pool).execute(() -> {
+        (warming ? (reqW >= 1200 ? warmBack : warm) : pool).execute(() -> {
             if (warming && gen != warmGen) {
                 synchronized (inFlight) {
                     java.util.List<Done> late = inFlight.get(url);

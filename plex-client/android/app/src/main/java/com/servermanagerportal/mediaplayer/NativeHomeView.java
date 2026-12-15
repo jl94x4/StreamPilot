@@ -897,7 +897,9 @@ final class NativeHomeView extends FrameLayout {
         images.cancelWarm();
         int[] size = cardSize(row.aspect);
         // the next five and the previous five in this row, and the first five of the row above and below, so nothing pops in as it scrolls on
-        for (int d = 1; d <= 6; d++) {
+        // wide (16:9) pictures are bigger, so they are warmed further ahead
+        int reach = row.aspect == 1 ? 10 : 6;
+        for (int d = 1; d <= reach; d++) {
             if (col + d < row.cards.size()) images.prefetch(row.cards.get(col + d).img, size[0], size[1]);
             if (d <= 5 && col - d >= 0) images.prefetch(row.cards.get(col - d).img, size[0], size[1]);
         }
