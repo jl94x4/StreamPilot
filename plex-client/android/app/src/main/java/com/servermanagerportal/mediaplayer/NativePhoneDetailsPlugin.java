@@ -69,9 +69,20 @@ public class NativePhoneDetailsPlugin extends Plugin {
             try {
                 ensureView(activity);
                 if (scrollTo >= 0) view.setScroll(0);
+                final boolean wasUp = view.getVisibility() == View.VISIBLE;
                 view.bind(new JSONObject(json));
                 view.setVisibility(View.VISIBLE);
                 view.bringToFront();
+                // a page coming up over another screen eases in (fade and a short rise); a rebuild of the page already up does not replay it
+                view.animate().cancel();
+                if (!wasUp && !NativeMotion.reduce) {
+                    view.setAlpha(0f);
+                    view.setTranslationY(view.getResources().getDisplayMetrics().density * 28f);
+                    view.animate().alpha(1f).translationY(0f).setDuration(240).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                } else {
+                    view.setAlpha(1f);
+                    view.setTranslationY(0f);
+                }
                 if (scrollTo > 0) view.post(() -> view.setScroll(scrollTo));
                 done.accept(true);
             } catch (Throwable t) {
@@ -1092,7 +1103,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                     @Override
                     public void getOutline(View v, Outline out) {
                         if (round) out.setOval(0, 0, v.getWidth(), v.getHeight());
-                        else out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(radius));
+                        else out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), NativePhoneTheme.radiusPx(v.getWidth(), v.getHeight()));
                     }
                 });
                 frame.setClipToOutline(true);

@@ -45,34 +45,11 @@ object PhoneNavigator {
         }
         if (PhoneSearch.handleOpen(rowId, key)) return true
         if (!(enabled || settingOn(context)) || key.isEmpty() || !key.all { it.isDigit() }) return false
-        loading(true)
         Thread {
             val ok = try { open(context, key, null) } catch (e: Exception) { android.util.Log.w("PhoneNav", "open $key failed: ${SpLog.msg(e)}"); false }
-            loading(false)
             if (!ok) NativePhoneHomePlugin.instance?.emitRaw(event, rowId, key)
         }.start()
         return true
-    }
-
-    private var spinner: android.view.View? = null
-
-    /** A tap on a card answers at once: a small spinner over the screen the tap came from, until the page is drawn (the screen itself stays put). */
-    private fun loading(on: Boolean) {
-        val a = NativePhoneHomePlugin.instance?.activity ?: return
-        a.runOnUiThread {
-            spinner?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }; spinner = null
-            if (!on) return@runOnUiThread
-            val d = a.resources.displayMetrics.density
-            val box = android.widget.FrameLayout(a)
-            box.setBackgroundColor(0x40000000)
-            box.isClickable = true
-            val bar = android.widget.ProgressBar(a)
-            bar.indeterminateTintList = android.content.res.ColorStateList.valueOf(0xFFF7C600.toInt())
-            box.addView(bar, android.widget.FrameLayout.LayoutParams(Math.round(44 * d), Math.round(44 * d), android.view.Gravity.CENTER))
-            NativePhoneHomePlugin.parentFor(a).addView(box, android.view.ViewGroup.MarginLayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
-            box.bringToFront()
-            spinner = box
-        }
     }
 
     private fun logoAspect(url: String): Double? = try {

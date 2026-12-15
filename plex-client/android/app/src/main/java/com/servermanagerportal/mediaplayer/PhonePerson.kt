@@ -41,7 +41,25 @@ object PhonePerson {
         backdrop = bd
         previous = NativeHomePlugin.interceptor
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, _, key -> handle(event, key) }
+        shell(activity)
         load()
+    }
+
+    /** The page at once, from what the card already knows (the name and the photo); the biography and the titles fill in when they arrive. */
+    private fun shell(a: Activity) {
+        try {
+            val c = a.applicationContext
+            val prefs = CapacitorPrefs(c)
+            val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+            val strings = Strings.forLocale(c, locale)
+            val accent = NativeSettings(prefs).player().optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
+            val dm = c.resources.displayMetrics
+            val extras = JSONObject().put("phone", true).put("vw", dm.widthPixels / dm.density / 2.0).put("photo", thumb).put("backdrop", "").put("accent", accent).put("name", name)
+                .put("initials", name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { i, w -> if (i == 0 || i == p.size - 1) w.take(1).uppercase() else "" }.joinToString("") })
+                .put("railTitle", "").put("railCount", "").put("rail", JSONArray()).put("backLabel", strings.t("mediaPlayerPage.back")).put("loading", true)
+            val json = PersonScreen().page(name, null, emptyList(), emptyList(), PersonStrings.forPage(strings, name).toMutableMap().also { it["noBiography"] = ""; it["emptyPerson"] = "" }, locale, false, false, extras).toString()
+            NativeHomePlugin.instance?.showPageJson(json, true, PhoneChrome.barHeight(a))
+        } catch (e: Exception) { android.util.Log.w("PhonePerson", "shell failed: ${SpLog.msg(e)}") }
     }
 
     private fun load() {

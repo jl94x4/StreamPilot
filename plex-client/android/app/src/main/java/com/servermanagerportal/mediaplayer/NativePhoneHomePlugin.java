@@ -457,7 +457,7 @@ public class NativePhoneHomePlugin extends Plugin {
                 frame.setOutlineProvider(new ViewOutlineProvider() {
                     @Override
                     public void getOutline(View v, Outline outline) {
-                        outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), circle ? Math.min(v.getWidth(), v.getHeight()) / 2f : dp(NativePhoneTheme.radius()));
+                        outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), circle ? Math.min(v.getWidth(), v.getHeight()) / 2f : NativePhoneTheme.radiusPx(v.getWidth(), v.getHeight()));
                     }
                 });
                 addView(frame, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));

@@ -1341,7 +1341,7 @@ final class NativePageView extends FrameLayout {
                 // a round avatar's ring hugs the picture, not the (wider) column it sits in
                 Node rn = !n.kids.isEmpty() && n.kids.get(0).circle ? n.kids.get(0) : n;
                 rect.set(rn.x * k, rn.y * k, (rn.x + rn.w) * k, (rn.y + rn.height) * k);
-                float r = rn == n ? (n.homeRadius ? NativeHomeView.radiusPx(getContext()) : n.radius * k) : Math.min(rect.width(), rect.height()) / 2f;
+                float r = rn == n ? (n.homeRadius ? (touch ? NativePhoneTheme.radiusPx(rect.width(), rect.height()) : NativeHomeView.radiusPx(getContext())) : n.radius * k) : Math.min(rect.width(), rect.height()) / 2f;
                 if (n.notify) {
                     // an episode card's ring sits inside its edge, as the web's does
                     float sw = fillP.getStrokeWidth();
@@ -1433,7 +1433,7 @@ final class NativePageView extends FrameLayout {
                 if (hl != null) canvas.drawBitmap((android.graphics.Bitmap) hl[0], rect.left, rect.top, null);
                 return;
             }
-            float r = n.circle ? Math.min(rect.width(), rect.height()) / 2f : n.homeRadius ? NativeHomeView.radiusPx(getContext()) : n.radius * k;
+            float r = n.circle ? Math.min(rect.width(), rect.height()) / 2f : n.homeRadius ? (touch ? NativePhoneTheme.radiusPx(rect.width(), rect.height()) : NativeHomeView.radiusPx(getContext())) : n.radius * k;
             fillP.setStyle(Paint.Style.FILL);
             if (n.ring > 0f) {
                 fillP.setColor(Color.WHITE);

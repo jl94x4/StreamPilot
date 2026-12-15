@@ -55,11 +55,14 @@ final class NativePhoneTheme {
         }
     }
 
-    /** Poster corner radius in dp: the phone page uses 0 / 5 / 12 for square / slight / rounded (the TV list is 0 / 3 / 6). */
-    static float radius() {
-        float r = NativeHomeView.radiusDp;
-        if (r <= 0f) return 0f;
-        return r <= 3f ? 5f : 12f;
+    /**
+     * A poster's corner radius in pixels, the TV's own proportion: Settings gives 0 / 2 / 4 layout units on a poster 106 units wide (the TV Home row),
+     * so the corner is that share of the card's width (of its height x 0.7 for a landscape card). Square, slight and rounded read the same as on the TV.
+     */
+    static float radiusPx(float w, float h) {
+        float units = NativeHomeView.radiusDp;
+        if (units <= 0f) return 0f;
+        return units / 106f * Math.min(w, h * 0.7f);
     }
 
     static float scale() {
