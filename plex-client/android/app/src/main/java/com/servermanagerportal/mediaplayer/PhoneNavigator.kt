@@ -197,6 +197,21 @@ object PhoneNavigator {
     /** Plays [ratingKey] from [offsetMs] (0 = start over). */
     fun playFrom(context: Context, ratingKey: String, serverId: String?, offsetMs: Long) { if (ratingKey.isNotEmpty()) playKey(context, ratingKey, serverId, offsetMs) }
 
+    /** Plays [key] with [queue] (an album's tracks, in order) behind it: the player goes on to the next one. */
+    fun playQueue(context: Context, key: String, serverId: String?, queue: List<String>) {
+        val activity = NativePhoneDetailsPlugin.instance?.activity ?: PhoneContainer.activityNow() ?: return
+        Thread {
+            try {
+                val intent = PlayerLauncher.intent(context, key, serverId, null, null, true, false, queue) ?: return@Thread
+                activity.runOnUiThread {
+                    PlayerBridge.get().setPlayerForeground(true)
+                    activity.startActivity(intent)
+                    activity.overridePendingTransition(0, 0)
+                }
+            } catch (e: Exception) { android.util.Log.w("PhoneNav", "queue play failed: ${SpLog.msg(e)}") }
+        }.start()
+    }
+
     private val playNextQueue = java.util.ArrayList<String>()
 
     private fun playKey(context: Context, key: String, serverId: String?, offsetMs: Long?, pick: PlayerLauncher.Picks? = null) {
@@ -347,9 +362,10 @@ object PhoneNavigator {
         if (item.optString("type") in setOf("movie", "episode") && Js.truthy(item.opt("canPlay"))) {
             val have = PhoneDownloader.saved(context, top.key)
             val label = if (have == null) "Download" else if (have.optString("status") == "complete") "Remove download" else if (have.optString("status") == "error") "Retry download" else "Downloading…"
-            rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", label).put("icon", "Download").put("chevron", false).put("disabled", have != null && have.optString("status") in setOf("downloading", "queued")))
+            rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", label).put("icon", "download").put("chevron", false).put("disabled", have != null && have.optString("status") in setOf("downloading", "queued")))
             acts.add("download")
         }
+        if (item.optString("type") == "season") { rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", "Download season").put("icon", "download").put("chevron", false)); acts.add("download-season") }
         moreActs = acts
         NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "menu").put("title", item.optString("title")).put("rows", rows).toString())
     }
@@ -372,6 +388,7 @@ object PhoneNavigator {
                 if (have != null && have.optString("status") == "complete") { PhoneDownloader.remove(context, top.key); act2?.runOnUiThread { AppToast.show(act2, "Download removed", false) } }
                 else PhoneDownloader.start(context, top.key, top.serverId, have?.optString("id").orEmpty()) { m -> act2?.runOnUiThread { AppToast.show(act2, m, false) } }
             }
+            act == "download-season" -> { val act2 = NativePhoneDetailsPlugin.instance?.activity; PhoneDownloader.startSeason(context, top.key, top.serverId) { m -> act2?.runOnUiThread { AppToast.show(act2, m, false) } } }
             act == "play-version" || act == "audio" || act == "subtitles" -> trackSheet(context, top, act)
             act == "details" -> details(top)
             act == "file-info" -> fileInfo(context, top)

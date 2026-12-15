@@ -38,6 +38,7 @@ object PhoneDownloads {
         previous = NativeHomePlugin.interceptor
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, _, key -> handle(event, key) }
         render()
+        PhoneDownloader.repair(activity)
     }
 
     /** A copy changed (progress, done, failed): draw the screen again if it is the one showing. */

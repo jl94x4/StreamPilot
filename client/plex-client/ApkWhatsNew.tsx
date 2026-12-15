@@ -77,6 +77,17 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.902': [
+        {
+            title: 'Phone',
+            items: [
+                'Downloads work on the phone: Download is in a title\'s More menu and the long-press menu, a season can be downloaded in one go, and Retry carries on from where a failed copy stopped',
+                'Albums open as a track list with Play and Shuffle, and the player moves on to the next track',
+                'History is in the menu, the A-Z jump lands on the letter you pick, and Recommended appears in a few seconds',
+                'Watch Together opens its lobby on the phone',
+            ],
+        },
+    ],
     '1.0.901': [
         {
             title: 'Phone',

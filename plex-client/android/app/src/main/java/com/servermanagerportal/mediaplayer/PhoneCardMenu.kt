@@ -35,6 +35,8 @@ object PhoneCardMenu {
                 if ((type == "movie" || type == "episode") && offset > 0) rows.add(JSONObject().put("id", "start-over").put("label", s("startOver")))
                 rows.add(JSONObject().put("id", "open").put("label", s("goToNamed").replace("{title}", Js.str(item.opt("showTitle")).takeIf { it.isNotEmpty() && it != "null" } ?: item.optString("title"))).put("chev", true))
                 rows.add(JSONObject().put("id", if (watched) "unwatched" else "watched").put("label", s(if (watched) "markUnwatched" else "markWatched")))
+                if (type == "movie" || type == "episode") { val have = PhoneDownloader.saved(c, key); rows.add(JSONObject().put("id", "download").put("label", if (have == null) "Download" else if (have.optString("status") == "complete") "Remove download" else if (have.optString("status") == "error") "Retry download" else "Downloading…")) }
+                if (type == "season") rows.add(JSONObject().put("id", "download-season").put("label", "Download season"))
                 if (watchlistable) rows.add(JSONObject().put("id", "watchlist").put("label", s(if (onList) "removeFromWatchlist" else "addToWatchlist")))
                 activity.runOnUiThread {
                     if (sheet != null) return@runOnUiThread
@@ -63,6 +65,12 @@ object PhoneCardMenu {
             "play" -> PhoneNavigator.playDownload(c, key, serverId)
             "start-over" -> PhoneNavigator.playFrom(c, key, serverId, 0L)
             "open" -> PhoneContainer.openAny(c, activity, key, serverId)
+            "download" -> {
+                val have = PhoneDownloader.saved(c, key)
+                if (have != null && have.optString("status") == "complete") { PhoneDownloader.remove(c, key); AppToast.show(activity, "Download removed", false) }
+                else if (have == null || have.optString("status") == "error") PhoneDownloader.start(c, key, serverId, have?.optString("id").orEmpty()) { m -> activity.runOnUiThread { AppToast.show(activity, m, false) } }
+            }
+            "download-season" -> PhoneDownloader.startSeason(c, key, serverId) { m -> activity.runOnUiThread { AppToast.show(activity, m, false) } }
             else -> Thread {
                 try {
                     val routes = NativeItemExtras.routes(c)

@@ -38,6 +38,53 @@ object PhoneDownloader {
         }.start()
     }
 
+    /** Copies saved by the old page kept a bare episode title and no poster or grouping: fill them in from the item once (needs the server). */
+    fun repair(context: Context) {
+        Thread {
+            try {
+                val c = context.applicationContext
+                val store = MediaDownloadsStore(c)
+                val routes = NativeItemExtras.routes(c)
+                for (row in store.list()) {
+                    val meta = row.optJSONObject("meta")
+                    val needs = row.optString("img").isEmpty() && row.optString("thumbUrl").isEmpty() || (row.optString("type") == "episode" && (meta == null || meta.optString("showTitle").isEmpty()))
+                    if (!needs) continue
+                    val key = row.optString("ratingKey"); if (key.isEmpty()) continue
+                    val sid = row.optString("serverId")
+                    val q = if (sid.isEmpty()) "" else "server=" + java.net.URLEncoder.encode(sid, "UTF-8")
+                    val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
+                    val item = routes.handle("/api/media-player/item/$enc", "GET", q, JSONObject(), setOf("all"))?.let { it.optJSONObject("item") ?: it } ?: continue
+                    val type = item.optString("type", row.optString("type"))
+                    val showTitle = Js.str(item.opt("showTitle")).takeIf { it != "null" }.orEmpty()
+                    val m = meta ?: JSONObject()
+                    m.put("year", item.optInt("year", 0)).put("summary", Js.str(item.opt("summary")).takeIf { it != "null" }.orEmpty())
+                    if (type == "episode") m.put("showTitle", showTitle).put("seasonTitle", Js.str(item.opt("seasonTitle")).takeIf { it != "null" }.orEmpty()).put("seasonIndex", item.optInt("parentIndex", 0)).put("episodeIndex", item.optInt("index", 0)).put("episodeTitle", item.optString("title"))
+                    row.put("meta", m)
+                    com.servermanagerportal.mediaplayer.data.BrowseCards.cardImage(item, false).takeIf { it.isNotEmpty() }?.let { row.put("img", it); row.put("thumbUrl", it) }
+                    store.put(row)
+                }
+                PhoneDownloads.refresh()
+            } catch (e: Exception) { android.util.Log.w("PhoneDownloader", "repair failed: ${SpLog.msg(e)}") }
+        }.start()
+    }
+
+    /** A season's episodes, queued one after another (the downloader runs one at a time). [onDone] gets a message. */
+    fun startSeason(context: Context, seasonKey: String, serverId: String?, onDone: (String) -> Unit) {
+        Thread {
+            val c = context.applicationContext
+            try {
+                val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
+                val page = NativeItemExtras.routes(c).handle("/api/media-player/item/" + java.net.URLEncoder.encode(seasonKey, "UTF-8"), "GET", q, JSONObject(), setOf("all"))
+                val eps = page?.optJSONArray("episodes") ?: page?.optJSONObject("item")?.optJSONArray("episodes")
+                val keys = (0 until (eps?.length() ?: 0)).mapNotNull { eps?.optJSONObject(it)?.optString("key")?.takeIf { k -> k.isNotEmpty() } }
+                if (keys.isEmpty()) { onDone("No episodes to download."); return@Thread }
+                var n = 0
+                for (k in keys) { if (saved(c, k) == null) { start(c, k, serverId) { }; n++; Thread.sleep(700) } }
+                onDone(if (n == 0) "Already downloaded" else "Downloading $n episodes")
+            } catch (e: Exception) { onDone(e.message?.takeIf { it.isNotEmpty() } ?: "Could not start the download.") }
+        }.start()
+    }
+
     fun remove(context: Context, key: String): Boolean {
         val row = saved(context, key) ?: return false
         val ok = MediaDownloader.get(context).delete(row.optString("id"))

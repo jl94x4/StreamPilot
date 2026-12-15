@@ -19,7 +19,7 @@ android {
         applicationId "com.streampilot.mediaplayer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 901
+        versionCode 902
         // A TMDB key for the studio / network / streaming marks when the person has not set their own. Kept in the
         // git-ignored local.properties (tmdbApiKey=...), never in the sources.
         def lp = new Properties()
@@ -27,7 +27,7 @@ android {
         if (lpf.exists()) lpf.withInputStream { lp.load(it) }
         buildConfigField "String", "TMDB_FALLBACK_KEY", "\"" + (lp.getProperty("tmdbApiKey") ?: System.getenv("TMDB_API_KEY") ?: "") + "\""
         // Settings shows this versionName. `npm run build:apk` auto-bumps both.
-        versionName "1.0.901"
+        versionName "1.0.902"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // TVs and phones are ARM. x86 is kept for the Android TV emulator: without it the whole

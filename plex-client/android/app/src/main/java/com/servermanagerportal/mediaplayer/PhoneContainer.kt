@@ -146,13 +146,25 @@ object PhoneContainer {
         val col = android.widget.LinearLayout(a); col.orientation = android.widget.LinearLayout.VERTICAL
         val p = Math.round(16 * d)
         col.setPadding(p, Math.round(4 * d), p, Math.round(32 * d))
-        fun play(k: String) { Thread { PhoneNavigator.playDownload(c, k, serverId) }.start() }
+        val keys = items.map { Js.str(it.opt("ratingKey")) }.filter { it.isNotEmpty() }
+        fun play(k: String, shuffle: Boolean = false) {
+            val order = if (shuffle) keys.shuffled() else keys.dropWhile { it != k }.ifEmpty { listOf(k) }
+            PhoneNavigator.playQueue(c, order.first(), serverId, order)
+        }
         val btn = TextView(a)
         btn.text = "\u25B6  Play"; btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); btn.setTextColor(0xFF111111.toInt()); btn.gravity = Gravity.CENTER
         btn.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         val bg = android.graphics.drawable.GradientDrawable(); bg.setColor(0xFFF7C600.toInt()); bg.cornerRadius = 100f * d; btn.background = bg
         btn.setOnClickListener { items.firstOrNull()?.let { play(Js.str(it.opt("ratingKey"))) } }
-        col.addView(btn, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(48 * d)).also { it.bottomMargin = Math.round(8 * d) })
+        val shuf = TextView(a)
+        shuf.text = "\u21C4  Shuffle"; shuf.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); shuf.setTextColor(0xFFF0F6FC.toInt()); shuf.gravity = Gravity.CENTER
+        shuf.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val sbg = android.graphics.drawable.GradientDrawable(); sbg.setColor(0x1AFFFFFF); sbg.setStroke(Math.max(1, Math.round(d)), 0x33FFFFFF); sbg.cornerRadius = 100f * d; shuf.background = sbg
+        shuf.setOnClickListener { play(keys.firstOrNull().orEmpty(), true) }
+        val bar = android.widget.LinearLayout(a); bar.orientation = android.widget.LinearLayout.HORIZONTAL
+        bar.addView(btn, android.widget.LinearLayout.LayoutParams(0, Math.round(48 * d), 1f).also { it.rightMargin = Math.round(6 * d) })
+        bar.addView(shuf, android.widget.LinearLayout.LayoutParams(0, Math.round(48 * d), 1f).also { it.leftMargin = Math.round(6 * d) })
+        col.addView(bar, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.bottomMargin = Math.round(8 * d) })
         items.forEachIndexed { i, t ->
             val row = android.widget.LinearLayout(a); row.orientation = android.widget.LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
             row.setPadding(0, Math.round(10 * d), 0, Math.round(10 * d))
@@ -172,6 +184,8 @@ object PhoneContainer {
         val sv = android.widget.ScrollView(a); sv.addView(col); sv.isVerticalScrollBarEnabled = false
         return sv
     }
+
+    fun activityNow(): Activity? = activity
 
     private fun tap(key: String) {
         val a = activity ?: return
