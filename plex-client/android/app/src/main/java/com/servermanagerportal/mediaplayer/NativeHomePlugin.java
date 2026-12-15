@@ -162,6 +162,7 @@ public class NativeHomePlugin extends Plugin {
     /** {rows: "<json>", focus?: bool}: bind the rows and bring the native Home up. */
     /** The rows the web last bound, so the navigator can bring Home back when its last page closes. */
     private volatile String lastRows = "";
+    private volatile boolean livePending;
 
     /** Home again after the navigator's last page: the last rows, shown the way `show` does (focus back on the rows). */
     void restoreHome() {
@@ -221,8 +222,13 @@ public class NativeHomePlugin extends Plugin {
         lastRows = json;
         activity.runOnUiThread(() -> {
             try {
-                if (view == null || view.getVisibility() != View.VISIBLE || view.isDetailsMode() || view.isBrowseMode()) return;
-                if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
+                if (view != null && view.onLeaveDetails == null) view.onLeaveDetails = () -> {
+                    // Home is back from a title page: rows that changed while it was away (a title just watched) are applied now
+                    if (livePending && view != null) { livePending = false; try { java.util.List<NativeHomeView.Row> p = view.parse(lastRows); if (!view.liveBind(p)) view.insertRows(p); } catch (Throwable t) { SpLog.swallowed(t); } }
+                };
+                if (view == null || view.getVisibility() != View.VISIBLE || view.isDetailsMode() || view.isBrowseMode()) { livePending = true; return; }
+                if (pageView != null && pageView.getVisibility() == View.VISIBLE) { livePending = true; return; }
+                livePending = false;
                 java.util.List<NativeHomeView.Row> parsed = view.parse(json);
                 if (!view.liveBind(parsed)) view.insertRows(parsed); // a row that was not there yet (the first Continue Watching card) is slipped in
             } catch (Throwable t) {

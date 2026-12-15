@@ -788,7 +788,11 @@ final class NativeHomeView extends FrameLayout {
         if (!rows.isEmpty() && lastRow < rows.size() && lastCol < rows.get(lastRow).cards.size()) {
             showBackdrop(rows.get(lastRow).cards.get(lastCol).backdrop);
         }
+        if (onLeaveDetails != null) onLeaveDetails.run();
     }
+
+    /** Run when Home is back from a title page: rows refreshed while it was away are applied then. */
+    Runnable onLeaveDetails;
 
     // ----- backdrop -------------------------------------------------------------------
 

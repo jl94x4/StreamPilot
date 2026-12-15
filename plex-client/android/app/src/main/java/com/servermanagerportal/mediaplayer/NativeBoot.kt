@@ -253,7 +253,7 @@ object NativeBoot {
                 dismissSplash(activity)
                 NativeNavigator.hideFailPanel()
                 homeReady = true
-                if (isTv(context)) startLive(activity)
+                startLive(activity)
                 if (isTv(context)) { ServerCopies.warmAvatars(context); NativeHero.warmBrands() }
                 // A server that was slow to answer (its libraries are missing from the side menu): ask again a few times, it is kept once it has answered
                 if (isTv(context) && needsMore(context, home)) scheduleHomeRetry(activity)
@@ -400,7 +400,7 @@ object NativeBoot {
                         }
                         val json = old.put("rows", next).toString()
                         lastDrawn = json
-                        NativeHomePlugin.instance?.showRowsLive(json)
+                        pushLive(json)
                     } catch (ex: Exception) { SpLog.swallowed(ex) }
                 }
             } catch (ex: Exception) { android.util.Log.w("NativeBoot", "played card failed: ${SpLog.msg(ex)}") }
@@ -459,7 +459,7 @@ object NativeBoot {
                 if (!changed) return@post
                 val json = old.toString()
                 lastDrawn = json
-                NativeHomePlugin.instance?.showRowsLive(json)
+                pushLive(json)
             } catch (ex: Exception) { SpLog.swallowed(ex) }
         }
     }
@@ -487,12 +487,22 @@ object NativeBoot {
     }
     @Volatile private var liveGen = 0
 
+    /** Fresh Home rows reach whichever Home is drawn: the TV's rows slide in place, the phone's rebind under whatever page is on top. */
+    private fun pushLive(json: String) {
+        val a = NativePhoneHomePlugin.instance?.activity
+        if (a != null && !isTv(a.applicationContext)) {
+            PhoneChrome.homeJson = json
+            NativePhoneHomePlugin.instance?.showRowsJson(json, PhoneChrome.barHeight(a))
+        } else NativeHomePlugin.instance?.showRowsLive(json)
+    }
+
     /** [done] is told whether the rows changed; false also when this moment was no good (busy, no focus, not on Home), so the caller may try again. */
     private fun liveCheck(activity: Activity, now: Boolean = false, done: ((Boolean) -> Unit)? = null) {
         val context = activity.applicationContext
         if (!homeReady || homeLoading.get() || !activity.hasWindowFocus() || NativeScreensaver.isShowing) { done?.invoke(false); return }
         if (!now && android.os.SystemClock.uptimeMillis() - lastMoveAt < 10_000L) { done?.invoke(false); return } // never while the remote is being used; the next check picks it up
-        if (!NativeChrome.onHome || NativeBrowse.open || NativeSettingsScreen.open || NativeNavigator.active) { done?.invoke(false); return }
+        // a page on top does not stop the refresh any more: the rows are kept and applied when Home is back (showRowsLive holds them)
+        if (isTv(context) && !NativeChrome.onHome && !NativeNavigator.active) { done?.invoke(false); return }
         Thread {
             var changedRows = false
             try {
@@ -516,7 +526,7 @@ object NativeBoot {
                 if (json == lastDrawn) return@Thread
                 lastHome = home
                 lastDrawn = json
-                NativeHomePlugin.instance?.showRowsLive(json)
+                pushLive(json)
                 updateCachedRows(context, json)
                 changedRows = true
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "live refresh failed: ${SpLog.msg(e)}") }
