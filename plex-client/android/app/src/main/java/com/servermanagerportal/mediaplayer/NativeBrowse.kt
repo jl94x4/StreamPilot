@@ -217,6 +217,7 @@ object NativeBrowse {
                 plugin.showBrowseJson(lastData, 960.0, "6 10 16")
                 plugin.showLibHeaderJson(lastHeader)
                 android.util.Log.i("NativeBoot", "browse $title total=$total")
+                if (startTab) warmRecommended(activity, key)
                 // Settings > Menu & libraries > Library opens on: Recommended
                 if (startTab && settings.player().optString("libraryStartTab") == "recommended") openRecommended(activity)
             } catch (e: Exception) {
@@ -422,12 +423,29 @@ object NativeBrowse {
     /** The Recommended tab is the library's hub rows (`/libraries/<key>/home`) drawn by the Home rows view, with no hero text. */
     val recommended: Boolean get() = open && tabMode == "home"
 
+    private var recKey = ""; private var recJson = ""; private var recAt = 0L
+
+    private fun fetchRecommended(a: Activity, key: String): String {
+        val home = routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/home", "GET", "", JSONObject(), setOf("all")) ?: throw Exception("no answer")
+        return NativeBoot.homeRows(a.applicationContext, home, true).also { recKey = key; recJson = it; recAt = System.currentTimeMillis() }
+    }
+
+    /** A library has just opened: its Recommended rows are fetched quietly now, so pressing the tab shows them at once. */
+    private fun warmRecommended(a: Activity, key: String) {
+        if (recKey == key && System.currentTimeMillis() - recAt < 120_000) return
+        Thread { try { val t0 = System.currentTimeMillis(); fetchRecommended(a, key); android.util.Log.i("NativeBoot", "recommended warmed in ${System.currentTimeMillis() - t0}ms") } catch (e: Exception) { android.util.Log.w("NativeBoot", "recommended warm failed: ${SpLog.msg(e)}") } }.start()
+    }
+
     private fun openRecommended(a: Activity) {
         tabMode = "home"; subName = ""
+        val t0 = System.currentTimeMillis()
+        val ready = recKey == curKey && System.currentTimeMillis() - recAt < 120_000
+        // the tab answers the press at once: the grid that was on screen goes, whatever the rows take
+        if (!ready) show(a, JSONArray(), "home")
         Thread {
             try {
-                val home = routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/home", "GET", "", JSONObject(), setOf("all")) ?: throw Exception("no answer")
-                val json = NativeBoot.homeRows(a.applicationContext, home, true)
+                val json = if (ready) recJson else fetchRecommended(a, curKey)
+                if (tabMode != "home") return@Thread
                 val plugin = NativeHomePlugin.instance ?: return@Thread
                 lastHeader = header(a.applicationContext, curTitle, 0, "", "home").toString()
                 a.runOnUiThread {
@@ -435,7 +453,7 @@ object NativeBrowse {
                     plugin.showLibHeaderJson(lastHeader)
                     plugin.showRowsJson(json, false)
                 }
-                android.util.Log.i("NativeBoot", "browse tab home rows=" + JSONObject(json).optJSONArray("rows")?.length())
+                android.util.Log.i("NativeBoot", "browse tab home rows=" + JSONObject(json).optJSONArray("rows")?.length() + " in ${System.currentTimeMillis() - t0}ms" + if (ready) " (warm)" else "")
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "browse tab home failed: ${SpLog.msg(e)}") }
         }.start()
     }

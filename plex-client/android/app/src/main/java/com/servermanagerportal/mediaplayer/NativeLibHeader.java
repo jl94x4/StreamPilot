@@ -328,6 +328,8 @@ final class NativeLibHeader extends FrameLayout {
             focusIdx = i;
             body.invalidate();
             scheduleNotify();
+        } else if (up) {
+            // the header row is the top of the page: Up stays on it instead of dropping into the grid
         } else if (event.getRepeatCount() == 0) {
             handoff(dir);
         }

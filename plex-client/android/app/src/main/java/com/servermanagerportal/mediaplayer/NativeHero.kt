@@ -88,10 +88,13 @@ object NativeHero {
         return s
     }
 
+    /** Home, and a library's Recommended tab (its rows are laid out as Home's, with the same title text above them). */
+    private fun heroShown() = NativeChrome.onHome || NativeBrowse.recommended
+
     fun focus(key: String) {
         if (key == lastKey) return
         val item = items[key] ?: return
-        if (!NativeChrome.onHome || NativeNavigator.active) return
+        if (!heroShown() || NativeNavigator.active) return
         lastKey = key; current = key
         // resting on a card for a moment: its item is fetched now, so Enter opens the title page without waiting for the server
         val ctx = appContext
@@ -151,9 +154,9 @@ object NativeHero {
                 if (str(item.opt("summary")).isEmpty() && full.optString("summary").isNotEmpty()) item.put("summary", full.optString("summary"))
                 if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia"))
                 remember(key, item)
-                if (key == current && NativeChrome.onHome && !NativeNavigator.active) NativeHomePlugin.instance?.showBillboardJson(payload(item).toString())
+                if (key == current && heroShown() && !NativeNavigator.active) NativeHomePlugin.instance?.showBillboardJson(payload(item).toString())
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${SpLog.msg(e)}") }
-            finally { settled.add(key); if (key == current && NativeChrome.onHome && !NativeNavigator.active) items[key]?.let { ui.post { NativeHomePlugin.instance?.showBillboardJson(payload(it).toString()) } } }
+            finally { settled.add(key); if (key == current && heroShown() && !NativeNavigator.active) items[key]?.let { ui.post { NativeHomePlugin.instance?.showBillboardJson(payload(it).toString()) } } }
         }.start()
     }
 

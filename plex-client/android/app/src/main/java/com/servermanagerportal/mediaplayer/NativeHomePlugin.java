@@ -246,7 +246,7 @@ public class NativeHomePlugin extends Plugin {
                 if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
                 ensureView(activity);
                 List<NativeHomeView.Row> rows = view.parse(json);
-                view.setRowsTopDp(keep ? -1f : 125f);
+                view.setRowsTopDp(-1f); // a library's Recommended tab lays its rows out as Home does, hero text and all
                 view.bind(rows);
                 boolean wasHidden = view.getVisibility() != View.VISIBLE || view.isDetailsMode();
                 view.leaveDetails();
