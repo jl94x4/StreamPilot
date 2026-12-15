@@ -77,6 +77,21 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.905': [
+        {
+            title: 'Home',
+            items: [
+                'Continue Watching refreshes first when the app opens, so it is no longer out of date while the rest of Home loads',
+            ],
+        },
+        {
+            title: 'Phone',
+            items: [
+                'Menus on the phone are dark grey instead of black',
+                'The first-time "Make Home yours" setup now has a proper phone layout',
+            ],
+        },
+    ],
     '1.0.904': [
         {
             title: 'Home',
