@@ -84,7 +84,11 @@ object PhoneDownloads {
             id.startsWith("removeshow~") -> { remove { it.optString("type") == "episode" && showOf(it) == arg } }
             id.startsWith("removeseason~") -> { val s = arg.toIntOrNull(); remove { it.optString("type") == "episode" && showOf(it) == openShow && it.optJSONObject("meta")?.optInt("seasonIndex", 0) == s } }
             id == "removeall" -> remove { it.optString("type") == "episode" && showOf(it) == openShow }
-            id.startsWith("retry~") -> activity?.runOnUiThread { AppToast.show(a, "Open the title to download it again.", false) }
+            id.startsWith("retry~") -> Thread {
+                val row = MediaDownloadsStore(a.applicationContext).get(arg)
+                val key = row?.optString("ratingKey").orEmpty()
+                if (key.isNotEmpty()) a.runOnUiThread { PhoneContainer.openAny(a.applicationContext, a, key, row?.optJSONObject("meta")?.optString("serverId")?.takeIf { it.isNotEmpty() }, row?.optString("title").orEmpty()) }
+            }.start()
         }
         return true
     }

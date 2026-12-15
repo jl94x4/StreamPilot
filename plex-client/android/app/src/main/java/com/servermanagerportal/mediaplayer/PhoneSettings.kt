@@ -119,10 +119,20 @@ object PhoneSettings {
         return r
     }
 
+    /** The hints are written for a TV remote; on a phone they say swipe / tap / the screen instead. */
+    private fun phoneWords(t: String): String = t
+        .replace("Up and Down take you back to the poster each row was last on", "scrolling up and down returns to the poster each row was last on")
+        .replace("after each press of the remote", "after each touch")
+        .replace("with the remote", "with your phone")
+        .replace("when your TV cannot bitstream them", "when your receiver or display cannot bitstream them")
+        .replace("Match the TV refresh rate", "Match the screen refresh rate")
+        .replace("Left/Right pick one, OK opens them", "swipe to pick one, tap to open them")
+        .replace("on the TV Home screensaver", "on the screensaver")
+
     private fun titleHint(a: Context, t: String, hint: String): LinearLayout {
         val col = LinearLayout(a); col.orientation = LinearLayout.VERTICAL
         col.addView(text(a, t, 16f, TEXT, 600))
-        if (hint.isNotEmpty() && hint != "null") col.addView(text(a, hint, 13f, MUTED).also { it.setPadding(0, dp(a, 2f), 0, 0) })
+        if (hint.isNotEmpty() && hint != "null") col.addView(text(a, phoneWords(hint), 13f, MUTED).also { it.setPadding(0, dp(a, 2f), 0, 0) })
         return col
     }
 
