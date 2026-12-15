@@ -1359,12 +1359,10 @@ public class PlayerActivity extends AppCompatActivity {
             wireControls();
             if (plexLayout) {
                 plex = new PlayerPlexLayout(this, new PlayerPlexLayout.Host() {
-                    @Override public void pickChapter(long startMs) { seekToContent(startMs, true); bumpChrome(); }
-                    @Override public void bump() { bumpChrome(); }
                     @Override public void openAudio() { if (audioBtn != null) audioBtn.performClick(); }
                 });
                 plex.apply();
-                pushPlexChapters();
+                
                 applyTitleChrome();
                 updateModeChip();
             }
@@ -2374,7 +2372,7 @@ public class PlayerActivity extends AppCompatActivity {
                     }
                 }
                 applyEpisodeNavButtons();
-                pushPlexChapters();
+                
             }
 
             if (root.has("qualities")) {
@@ -3064,12 +3062,11 @@ public class PlayerActivity extends AppCompatActivity {
         return focus != null && castRow != null && isCastStripVisible() && isDescendantOf(focus, castRow);
     }
 
-    /** Down from the transport row (not the seek bar) opens the strip. */
+    /** Down from the transport row (not the seek bar, except in the Plex layout) opens the strip. */
     private boolean canOpenCastStrip() {
-        if (plex != null) return false; // the Plex layout has the chapters shelf under the bar instead
         if (!hasCast() || isCastStripVisible()) return false;
         View focus = getCurrentFocus();
-        return focus != null && focus != seekBar && chrome != null && isDescendantOf(focus, chrome);
+        return focus != null && (plex != null || focus != seekBar) && chrome != null && isDescendantOf(focus, chrome);
     }
 
     private void showCastStrip() {
@@ -6694,7 +6691,6 @@ public class PlayerActivity extends AppCompatActivity {
         // Nothing may pull the controls (and focus) up from under the session-ended box.
         if (visible && serverTerminated) return;
         boolean wasHidden = chrome == null || chrome.getVisibility() != View.VISIBLE;
-        if (plex != null && !visible) plex.reset();
         // A menu blocks focus on the controls while it is open. If one ever closed without
         // undoing that, the cog and seek bar could not be reached again: undo it whenever the
         // controls show with no menu up.
@@ -7081,17 +7077,6 @@ public class PlayerActivity extends AppCompatActivity {
         subtitleChipView.setText(label);
         subtitleChipView.setVisibility(View.VISIBLE);
         setChipStartMargin(subtitleChipView, modeShown || resolutionShown);
-    }
-
-    /** Plex Video Player Layout: hands the session's chapters to the shelf (also right after it is built, as the session can be read first). */
-    private void pushPlexChapters() {
-        if (plex == null) return;
-        java.util.List<String> cTitles = new ArrayList<>();
-        java.util.List<Long> cStarts = new ArrayList<>();
-        for (OptionItem ch : chapters) {
-            try { cStarts.add(Long.parseLong(ch.id)); cTitles.add(ch.label); } catch (Exception ignored) { SpLog.swallowed(ignored); }
-        }
-        plex.chapters(cTitles, cStarts, previewThumbTemplate, logoExecutor);
     }
 
     /** Plex Video Player Layout: the format pills under the details, worded like the Plex player. */
@@ -7985,7 +7970,6 @@ public class PlayerActivity extends AppCompatActivity {
         data.put("direction", direction > 0 ? 1 : -1);
         PlayerBridge.get().emit("liveChannel", data);
     }
-
 
     // ---- native Live TV (launched from Kotlin: no page to tune for us) ----
     private String nativeLiveItem;

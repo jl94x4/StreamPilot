@@ -35,14 +35,12 @@ import java.util.regex.Pattern;
 /**
  * Settings → Plex Video Player Layout. Rearranges the player's own views (nothing is rebuilt) to the official Plex
  * player: logo, one details line and format pills at the top left, clock and end time at the top right, the
- * previous / next / subtitles / audio / settings buttons above a thick progress bar with the times under it, and a
- * "Chapters" shelf peeking at the bottom edge that rises when the remote moves down onto it. The play button stays
+ * previous / next / subtitles / audio / settings buttons above a thick progress bar with the times under it, and
+ * the cast strip still opening on Down. The play button stays
  * in the tree but invisible: anything that asked it for focus lands on the progress bar instead (OK pauses there).
  */
 final class PlayerPlexLayout {
     interface Host {
-        void pickChapter(long startMs);
-        void bump();
         void openAudio();
     }
 
@@ -52,14 +50,9 @@ final class PlayerPlexLayout {
 
     private LinearLayout chipsRow;
     private TextView modeChip, videoChip, audioChip, subChip;
-    private LinearLayout chaptersBlock;
-    private LinearLayout cardsRow;
     private View chrome;
     private SeekBar seek;
     private ImageButton audioBtn;
-    private boolean lifted;
-    private int liftPx;
-    private int gen;
 
     PlayerPlexLayout(Activity a, Host host) {
         this.a = a;
@@ -214,51 +207,6 @@ final class PlayerPlexLayout {
             rem.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
             ((ViewGroup.MarginLayoutParams) rem.getLayoutParams()).setMarginEnd(dp(9));
         }
-
-        // ---- chapters shelf, built once the session lists them
-        chaptersBlock = new LinearLayout(a);
-        chaptersBlock.setOrientation(LinearLayout.VERTICAL);
-        chaptersBlock.setClipChildren(false);
-        chaptersBlock.setClipToPadding(false);
-        chaptersBlock.setVisibility(View.GONE);
-        TextView head = new TextView(a);
-        head.setText(a.getString(R.string.player_chapters));
-        head.setTextColor(0xFFFFFFFF);
-        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        head.setTypeface(NativeFonts.face(a, 700));
-        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hl.topMargin = dp(12);
-        hl.bottomMargin = dp(8);
-        hl.setMarginStart(dp(0));
-        chaptersBlock.addView(head, hl);
-        HorizontalScrollView scroll = new HorizontalScrollView(a);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setClipChildren(false);
-        scroll.setClipToPadding(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        cardsRow = new LinearLayout(a);
-        cardsRow.setOrientation(LinearLayout.HORIZONTAL);
-        cardsRow.setClipChildren(false);
-        scroll.addView(cardsRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        chaptersBlock.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        chromeGroup.addView(chaptersBlock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int h = b - t;
-            if (h <= 0 || chaptersBlock.getVisibility() != View.VISIBLE) return;
-            // the whole control block hangs below the screen edge by the cards' height (less the peek): nothing is
-            // drawn outside its parent, so the cards are never clipped when it rises
-            int want = -(h - dp(10));
-            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) chrome.getLayoutParams();
-            if (lp.bottomMargin != want) {
-                lp.bottomMargin = want;
-                liftPx = h - dp(10) + dp(22);
-                chrome.setLayoutParams(lp);
-            }
-        });
-        a.getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((o, n) -> {
-            boolean on = n != null && n.getParent() == cardsRow;
-            if (on != lifted) lift(on);
-        });
     }
 
     private TextView pill() {
@@ -336,105 +284,4 @@ final class PlayerPlexLayout {
     }
 
     void hideDetailsExtras(View epRow) { if (epRow != null) epRow.setVisibility(View.GONE); }
-
-    // ------------------------------------------------------------ chapters
-
-    void chapters(List<String> titles, List<Long> starts, String thumbTemplate, Executor io) {
-        if (cardsRow == null) return;
-        final int my = ++gen;
-        cardsRow.removeAllViews();
-        chrome.setPadding(chrome.getPaddingLeft(), chrome.getPaddingTop(), chrome.getPaddingRight(), titles.isEmpty() ? dp(30) : 0);
-        if (titles.isEmpty()) {
-            chaptersBlock.setVisibility(View.GONE);
-            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) chrome.getLayoutParams();
-            if (lp.bottomMargin != 0) { lp.bottomMargin = 0; chrome.setLayoutParams(lp); }
-            return;
-        }
-        chaptersBlock.setVisibility(View.VISIBLE);
-        List<ImageView> thumbs = new ArrayList<>();
-        for (int i = 0; i < titles.size(); i++) {
-            final long ms = starts.get(i);
-            LinearLayout card = new LinearLayout(a);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setFocusable(true);
-            card.setClickable(true);
-            card.setPadding(dp(3), dp(3), dp(3), dp(3));
-            GradientDrawable ring = new GradientDrawable();
-            ring.setCornerRadius(dp(9));
-            ring.setStroke(dp(2), 0xFFFFFFFF);
-            StateListDrawable bg = new StateListDrawable();
-            bg.addState(new int[] { android.R.attr.state_focused }, ring);
-            bg.addState(new int[] {}, new ColorDrawable(0));
-            card.setBackground(bg);
-            ImageView img = new ImageView(a);
-            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            img.setBackgroundColor(0xFF1A1A1A);
-            img.setClipToOutline(true);
-            img.setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(6)); }
-            });
-            card.addView(img, new LinearLayout.LayoutParams(dp(186), dp(105)));
-            TextView t = new TextView(a);
-            t.setText(titles.get(i));
-            t.setTextColor(0xFFFFFFFF);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-            t.setMaxLines(1);
-            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(dp(186), ViewGroup.LayoutParams.WRAP_CONTENT);
-            tl.topMargin = dp(5);
-            card.addView(t, tl);
-            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            cl.setMarginEnd(dp(10));
-            card.setOnClickListener(v -> host.pickChapter(ms));
-            card.setOnFocusChangeListener((v, has) -> { if (has) host.bump(); });
-            card.setNextFocusUpId(seek.getId());
-            cardsRow.addView(card, cl);
-            thumbs.add(img);
-        }
-        if (seek != null) seek.setNextFocusDownId(cardsRow.getChildAt(0).getId() == View.NO_ID ? assignId(cardsRow.getChildAt(0)) : cardsRow.getChildAt(0).getId());
-        if (thumbTemplate == null || thumbTemplate.isEmpty()) return;
-        final float density = d;
-        io.execute(() -> {
-            for (int i = 0; i < thumbs.size(); i++) {
-                if (my != gen) return;
-                Bitmap bmp = null;
-                HttpURLConnection conn = null;
-                try {
-                    conn = (HttpURLConnection) new URL(thumbTemplate.replace("__OFFSET__", String.valueOf(starts.get(i)))).openConnection();
-                    conn.setConnectTimeout(2500);
-                    conn.setReadTimeout(2500);
-                    InputStream in = conn.getInputStream();
-                    Bitmap raw = BitmapFactory.decodeStream(in);
-                    in.close();
-                    if (raw != null) {
-                        bmp = Bitmap.createScaledBitmap(raw, Math.round(186 * density), Math.round(105 * density), true);
-                        if (bmp != raw) raw.recycle();
-                    }
-                } catch (Exception ignored) { SpLog.swallowed(ignored); } finally {
-                    if (conn != null) conn.disconnect();
-                }
-                final Bitmap ready = bmp;
-                final ImageView target = thumbs.get(i);
-                a.runOnUiThread(() -> { if (my == gen && ready != null) target.setImageBitmap(ready); });
-            }
-        });
-    }
-
-    private int assignId(View v) {
-        int id = View.generateViewId();
-        v.setId(id);
-        return id;
-    }
-
-    private void lift(boolean up) {
-        lifted = up;
-        if (chrome == null) return;
-        chrome.animate().translationY(up ? -liftPx : 0f).setDuration(180).start();
-    }
-
-    /** The controls come back from hidden: the shelf is down again. */
-    void reset() {
-        lifted = false;
-        if (chrome != null) { chrome.animate().cancel(); chrome.setTranslationY(0f); }
-    }
 }
