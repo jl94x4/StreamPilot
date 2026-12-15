@@ -52,6 +52,7 @@ object NativeBoot {
         running = true
         val context = activity.applicationContext
         appCtx = context
+        com.servermanagerportal.mediaplayer.data.WatchedHook.listener = { key, _ -> watchedChanged(key) }
         Thread {
             try {
                 val routes = NativeItemExtras.routes(context)
@@ -358,6 +359,37 @@ object NativeBoot {
     @Volatile private var playedFraction = 0.0 // -1: finished, so it should be gone
 
     @Volatile private var appCtx: Context? = null
+
+    /**
+     * A title was marked watched or unwatched (menu, title page, phone card): like the official Plex app, it leaves Continue Watching at once
+     * (finished, or progress cleared), then the server's own row follows a moment later (a watched episode's next one comes in then).
+     */
+    fun watchedChanged(key: String) {
+        if (key.isEmpty()) return
+        liveUi.post {
+            try {
+                val old = JSONObject(lastDrawn.ifEmpty { return@post })
+                val rows = old.optJSONArray("rows") ?: return@post
+                var changed = false
+                for (i in 0 until rows.length()) {
+                    val r = rows.optJSONObject(i) ?: continue
+                    if (!Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(r.optString("id") + " " + r.optString("title"))) continue
+                    val items = r.optJSONArray("items") ?: continue
+                    if ((0 until items.length()).none { items.optJSONObject(it)?.optString("key") == key }) continue
+                    val next = JSONArray()
+                    for (j in 0 until items.length()) if (items.optJSONObject(j)?.optString("key") != key) next.put(items.get(j))
+                    r.put("items", next)
+                    changed = true
+                }
+                if (changed) {
+                    val json = old.toString()
+                    lastDrawn = json
+                    pushLive(json)
+                }
+                (NativeHomePlugin.instance?.activity ?: NativePhoneHomePlugin.instance?.activity)?.let { liveSoon(it) }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
+        }
+    }
 
     /** The title just played is not in the Continue Watching on screen: ask the server for it, build its card and put it first (the row too, if there was none). */
     private fun addPlayed(key: String, serverId: String, positionMs: Long, durationMs: Long) {

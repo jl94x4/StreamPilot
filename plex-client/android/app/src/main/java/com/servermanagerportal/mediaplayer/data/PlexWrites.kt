@@ -118,6 +118,7 @@ class PlexWrites(
         client.pms("/:/$kind?identifier=com.plexapp.plugins.library&key=${enc(key)}", server)
         clearCaches()
         ItemStore.publish(ItemStore.keyOf(key), UserStatePatch(watched = kind == "scrobble", viewOffsetMs = 0))
+        WatchedHook.listener?.invoke(key, kind == "scrobble")
         return ok
     }
 
@@ -282,4 +283,9 @@ class PlexWrites(
         if (libraryKey.isNotEmpty()) ItemStore.publish(ItemStore.keyOf(libraryKey), UserStatePatch(watchlisted = action == "addToWatchlist"))
         return ok
     }
+}
+
+/** Told after every mark watched / unwatched has been written to Plex (the app uses it to update Continue Watching at once). */
+object WatchedHook {
+    @Volatile var listener: ((String, Boolean) -> Unit)? = null
 }
