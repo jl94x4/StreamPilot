@@ -77,6 +77,23 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.911': [
+        {
+            title: 'Fixes',
+            items: [
+                'Marking something watched or unwatched takes it off Continue Watching straight away, like the Plex app',
+            ],
+        },
+        {
+            title: 'TV',
+            items: [
+                'New setting Plex Video Player Layout (Settings > Playback, off by default): the player looks like the Plex app',
+                'New setting Plex More Context Menu (Settings > Title page, off by default): the ⋯ menu looks like the Plex app',
+                'All context menus use the same softer grey background',
+                'Episode file pills (resolution and codec) are off by default',
+            ],
+        },
+    ],
     '1.0.910': [
         {
             title: 'Fixes',
