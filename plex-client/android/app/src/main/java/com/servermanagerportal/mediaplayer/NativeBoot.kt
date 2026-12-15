@@ -273,6 +273,7 @@ object NativeBoot {
         PhoneChrome.active = title
         if (title == "Search") { activity.runOnUiThread { PhoneList.close(false); PhoneContainer.close(false); PhoneLibrary.close(false); PhoneSearch.open(activity) }; return }
         if (PhoneContainer.isOpen) activity.runOnUiThread { PhoneContainer.close(false) }
+        if (NativeWatchTogether.active) NativeWatchTogether.closeForMenu()
         if (PhoneSearch.isOpen) activity.runOnUiThread { PhoneSearch.close() }
         if (PhoneLibrary.isOpen) activity.runOnUiThread { PhoneLibrary.close(false) }
         if (PhoneList.isOpen) activity.runOnUiThread { PhoneList.close(false) }

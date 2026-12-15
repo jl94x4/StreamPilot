@@ -165,7 +165,13 @@ object PhoneNavigator {
     private fun openFromTap(context: Context, key: String, serverId: String?) { if (!open(context, key, serverId)) handOver(key, serverId) }
 
     /** Watch Together from the More sheet: the lobby is a page route, so the native pages step aside and the page opens it. */
-    private fun handOverRoute(top: Entry) { notYet() }
+    private fun handOverRoute(top: Entry) {
+        val plugin = NativePhoneDetailsPlugin.instance ?: return
+        val activity = plugin.activity ?: return
+        synchronized(stack) { stack.lastOrNull() }?.let { it.scroll = plugin.scrollNow() }
+        plugin.hideNative()
+        activity.runOnUiThread { if (!NativeWatchTogether.open(activity.applicationContext, top.key, top.serverId)) resume() }
+    }
 
     private fun notYet() { AppToast.show(NativePhoneDetailsPlugin.instance?.activity, "That is not on the phone yet.", false) }
 

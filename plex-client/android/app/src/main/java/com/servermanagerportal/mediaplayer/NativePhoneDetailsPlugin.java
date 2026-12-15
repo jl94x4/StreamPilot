@@ -71,6 +71,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 if (scrollTo >= 0) view.setScroll(0);
                 view.bind(new JSONObject(json));
                 view.setVisibility(View.VISIBLE);
+                view.bringToFront();
                 if (scrollTo > 0) view.post(() -> view.setScroll(scrollTo));
                 done.accept(true);
             } catch (Throwable t) {

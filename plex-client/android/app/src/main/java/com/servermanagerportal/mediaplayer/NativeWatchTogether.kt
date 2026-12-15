@@ -37,6 +37,29 @@ object NativeWatchTogether {
     private var startError = ""
     private var joinMode = false
     private var joinCode = ""
+    private var phone = false
+    private var phoneBackdrop: android.view.View? = null
+    private var phonePrevious: NativeHomePlugin.Interceptor? = null
+
+    /** Phone: the lobby on the shared page container (fingers on, under the top bar) over a backdrop; Back leaves the room. */
+    private fun enterPhone(plugin: NativeHomePlugin) {
+        phone = NativePhoneHomePlugin.instance != null
+        if (!phone) return
+        val a = plugin.activity ?: return
+        a.runOnUiThread {
+            NativePhoneHomePlugin.instance?.hideRows()
+            if (phoneBackdrop == null) {
+                val bd = android.view.View(a); bd.setBackgroundColor(0xFF07080C.toInt()); bd.isClickable = true
+                NativePhoneHomePlugin.parentFor(a).addView(bd, 0, android.view.ViewGroup.MarginLayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+                phoneBackdrop = bd
+            }
+        }
+    }
+
+    /** A menu pick while the phone lobby is up: leave the room without returning to the title page. */
+    fun closeForMenu() { if (active && phone) { ratingKey = ""; leave() } }
+
+    fun handleBack(): Boolean { if (!active || !phone) return false; leave(); return true }
 
     /** Opens the lobby for [key] as host: loads the title, shows the setting-up card and creates the room. Returns false when no page can be shown. */
     fun open(ctx: Context, key: String, server: String?): Boolean {
@@ -49,6 +72,8 @@ object NativeWatchTogether {
         startError = ""
         joinMode = false; joinCode = ""
         active = true
+        enterPhone(plugin)
+        if (phone && phonePrevious == null) phonePrevious = NativeHomePlugin.interceptor
         val prefs = CapacitorPrefs(ctx)
         strings = Strings.forLocale(ctx, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(event, rowId, k) }
@@ -77,6 +102,8 @@ object NativeWatchTogether {
         ratingKey = ""; serverId = ""; title = ""; backdrop = ""; positionMs = 0L
         lastKey = ""; starting = false; startError = ""; joinMode = true; joinCode = ""
         active = true
+        enterPhone(plugin)
+        if (phone && phonePrevious == null) phonePrevious = NativeHomePlugin.interceptor
         val prefs = CapacitorPrefs(ctx)
         strings = Strings.forLocale(ctx, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         WatchTogetherSession.leaveRoom()
@@ -149,10 +176,14 @@ object NativeWatchTogether {
         }
         val settings = NativeSettings(CapacitorPrefs(ctx)).player()
         val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
-        val extras = JSONObject().put("tv", true).put("focus", lastKey).put("accent", accent).put("backdrop", backdrop)
+        val dm = ctx.resources.displayMetrics
+        val extras = JSONObject().put("tv", !phone).put("vw", if (phone) dm.widthPixels / dm.density / 2.0 else 960.0).put("focus", lastKey).put("accent", accent).put("backdrop", backdrop)
         val map = strings?.let { ScreenStrings.watchTogether(it) } ?: emptyMap()
         val json = WatchTogetherScreen().page(data, map, extras).toString()
-        plugin.showPageJson(json, false, 0, backdrop)
+        if (phone) {
+            val a = plugin.activity ?: return
+            a.runOnUiThread { plugin.showPageJson(json, true, PhoneChrome.barHeight(a)); PhoneChrome.bringBarToFront() }
+        } else plugin.showPageJson(json, false, 0, backdrop)
     }
 
     private fun handle(event: String, rowId: String, key: String): Boolean {
@@ -226,6 +257,17 @@ object NativeWatchTogether {
         active = false
         WatchTogetherSession.leaveRoom()
         val plugin = NativeHomePlugin.instance ?: return
+        if (phone) {
+            val a = plugin.activity
+            val fromTitle = ratingKey.isNotEmpty()
+            a?.runOnUiThread {
+                phoneBackdrop?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }; phoneBackdrop = null
+                plugin.hidePageNative()
+                NativeHomePlugin.interceptor = phonePrevious; phonePrevious = null
+                if (fromTitle) PhoneNavigator.resume() else PhoneChrome.restoreHome(a)
+            }
+            return
+        }
         NativeNavigator.restoreInterceptor()
         plugin.hidePageNative()
         NativeChrome.setActive("Home")

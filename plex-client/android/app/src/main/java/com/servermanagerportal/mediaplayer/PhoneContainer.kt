@@ -115,6 +115,10 @@ object PhoneContainer {
                     val n = TextView(a)
                     n.text = note; n.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); n.setTextColor(0xFF8B949E.toInt()); n.gravity = Gravity.CENTER
                     r.addView(n, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+                } else if (items.isNotEmpty() && items.all { Js.str(it.opt("type")).lowercase() == "track" }) {
+                    val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    lp.topMargin = top + Math.round(16 * d) + Math.round(44 * d)
+                    r.addView(trackList(a, items, level.serverId), lp)
                 } else {
                     val prefs = CapacitorPrefs(a.applicationContext)
                     val s = NativeSettings(prefs).player()
@@ -133,6 +137,40 @@ object PhoneContainer {
                 PhoneChrome.bringBarToFront()
             }
         }.start()
+    }
+
+    /** An album's tracks as a list (number, title, artist and length) with a Play button on top; a row plays that track. */
+    private fun trackList(a: Activity, items: List<JSONObject>, serverId: String?): android.view.View {
+        val d = a.resources.displayMetrics.density
+        val c = a.applicationContext
+        val col = android.widget.LinearLayout(a); col.orientation = android.widget.LinearLayout.VERTICAL
+        val p = Math.round(16 * d)
+        col.setPadding(p, Math.round(4 * d), p, Math.round(32 * d))
+        fun play(k: String) { Thread { PhoneNavigator.playDownload(c, k, serverId) }.start() }
+        val btn = TextView(a)
+        btn.text = "\u25B6  Play"; btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); btn.setTextColor(0xFF111111.toInt()); btn.gravity = Gravity.CENTER
+        btn.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val bg = android.graphics.drawable.GradientDrawable(); bg.setColor(0xFFF7C600.toInt()); bg.cornerRadius = 100f * d; btn.background = bg
+        btn.setOnClickListener { items.firstOrNull()?.let { play(Js.str(it.opt("ratingKey"))) } }
+        col.addView(btn, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(48 * d)).also { it.bottomMargin = Math.round(8 * d) })
+        items.forEachIndexed { i, t ->
+            val row = android.widget.LinearLayout(a); row.orientation = android.widget.LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(0, Math.round(10 * d), 0, Math.round(10 * d))
+            val n = TextView(a); n.text = (t.optInt("index", 0).takeIf { it > 0 } ?: (i + 1)).toString(); n.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); n.setTextColor(0xFF8B949E.toInt()); n.gravity = Gravity.CENTER
+            row.addView(n, android.widget.LinearLayout.LayoutParams(Math.round(32 * d), ViewGroup.LayoutParams.WRAP_CONTENT))
+            val mid = android.widget.LinearLayout(a); mid.orientation = android.widget.LinearLayout.VERTICAL
+            val tt = TextView(a); tt.text = Js.str(t.opt("title")); tt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); tt.setTextColor(0xFFF0F6FC.toInt()); tt.maxLines = 1; tt.ellipsize = android.text.TextUtils.TruncateAt.END
+            mid.addView(tt)
+            val who = Js.str(t.opt("grandparentTitle")).ifEmpty { Js.str(t.opt("originalTitle")) }
+            if (who.isNotEmpty()) { val st = TextView(a); st.text = who; st.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f); st.setTextColor(0xFF8B949E.toInt()); st.maxLines = 1; st.ellipsize = android.text.TextUtils.TruncateAt.END; mid.addView(st) }
+            row.addView(mid, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val ms = Js.number(t.opt("durationMs")).let { if (it.isNaN()) 0L else it.toLong() }
+            if (ms > 0) { val dt = TextView(a); val sec = ms / 1000; dt.text = String.format("%d:%02d", sec / 60, sec % 60); dt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f); dt.setTextColor(0xFF8B949E.toInt()); row.addView(dt) }
+            row.setOnClickListener { play(Js.str(t.opt("ratingKey"))) }
+            col.addView(row)
+        }
+        val sv = android.widget.ScrollView(a); sv.addView(col); sv.isVerticalScrollBarEnabled = false
+        return sv
     }
 
     private fun tap(key: String) {
