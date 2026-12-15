@@ -77,6 +77,17 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.903': [
+        {
+            title: 'Phone',
+            items: [
+                'Opening a title is much faster: the cards on Home are prepared ahead, and the page no longer sits on a black screen waiting for its picture',
+                'Actors open at once with their photo and name, with no black screen or spinner in between',
+                'Poster corners (Square, Slightly rounded, Rounded) now match the TV on the phone',
+                'Cast members without a photo show the placeholder picture',
+            ],
+        },
+    ],
     '1.0.902': [
         {
             title: 'Phone',
