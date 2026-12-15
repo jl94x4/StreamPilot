@@ -97,9 +97,9 @@ final class NativeMenuView extends FrameLayout {
         panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF1C1E24);
+        bg.setColor(0xF52B2B2E);
         bg.setCornerRadius(px(28));
-        bg.setStroke(Math.max(1, px(1.5f)), 0x29FFFFFF);
+        bg.setStroke(Math.max(1, px(1.5f)), 0x40FFFFFF);
         panel.setBackground(bg);
         panel.setClipToOutline(true);
         panel.setOutlineProvider(new ViewOutlineProvider() {
@@ -125,11 +125,11 @@ final class NativeMenuView extends FrameLayout {
 
     private void classicLook() {
         plex = false;
-        setBackgroundColor(0x59000000);
+        setBackgroundColor(0x24000000);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF1C1E24);
+        bg.setColor(0xF52B2B2E);
         bg.setCornerRadius(px(28));
-        bg.setStroke(Math.max(1, px(1.5f)), 0x29FFFFFF);
+        bg.setStroke(Math.max(1, px(1.5f)), 0x40FFFFFF);
         panel.setBackground(bg);
         panel.setOutlineProvider(new ViewOutlineProvider() {
             @Override

@@ -548,9 +548,9 @@ final class NativePhoneSheet extends FrameLayout {
         card.setClickable(true);
         card.setPadding(dp(24), dp(24), dp(24), dp(24));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF121216);
+        bg.setColor(0xF52B2B2E);
         bg.setCornerRadius(dp(24));
-        bg.setStroke(Math.max(1, dp(1)), 0x1AFFFFFF);
+        bg.setStroke(Math.max(1, dp(1)), 0x40FFFFFF);
         card.setBackground(bg);
         card.addView(text(spec.optString("title"), 18f * sc, Color.WHITE, 700));
         String body = spec.optString("body");
