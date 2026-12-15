@@ -63,7 +63,7 @@ object PlayerSettingsModel {
         put("posterCorners", "slight"); put("focusRingWidth", "normal")
         put("ratingSources", JSONObject().put("imdb", true).put("rtCritics", true).put("rtAudience", true).put("tmdb", true).put("tvdb", true))
         put("textSize", "medium"); put("navStyle", "labels"); put("navClosedStyle", "blend"); put("viewMoreStyle", "backdrop")
-        put("appFont", "default"); put("flatRatings", false); put("showClock", true); put("clockBackground", true)
+        put("appFont", "inter"); put("flatRatings", false); put("showClock", true); put("clockBackground", true)
         put("seekBackSec", 10); put("seekForwardSec", 10); put("controlsTimeoutSec", 5)
         put("screensaverDelayMin", 2); put("screensaverStyle", "slideshow"); put("screensaverSlideSec", 14)
         put("showPlaylists", true); put("showHistory", true); put("showBecauseYouWatched", true); put("showWatchlist", true)
@@ -186,7 +186,7 @@ object PlayerSettingsModel {
         out.put("navClosedStyle", g("navClosedStyle").let { if (it == "blend" || it == "panel") it else "blend" })
         // `includes(value)` without String(): only the exact strings count.
         out.put("viewMoreStyle", g("viewMoreStyle").let { if (it is String && it in viewMore) it else "backdrop" })
-        out.put("appFont", g("appFont").let { if (it is String && it in fonts) it else "default" })
+        out.put("appFont", g("appFont").let { if (it is String && it != "default" && it in fonts) it else "inter" })
         out.put("flatRatings", isTrue(g("flatRatings")))
         out.put("showClock", notFalse(g("showClock")))
         out.put("clockBackground", notFalse(g("clockBackground")))

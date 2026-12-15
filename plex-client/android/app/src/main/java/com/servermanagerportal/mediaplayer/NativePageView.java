@@ -606,6 +606,12 @@ final class NativePageView extends FrameLayout {
         setVisibility(GONE);
     }
 
+    /** True when a focusable block with this key prefix is on the page. */
+    boolean hasKeyPrefix(String prefix) {
+        for (Node c : focusables) if (c.key.startsWith(prefix)) return true;
+        return false;
+    }
+
     String focusedKeyOrEmpty() {
         return focused == null || focused.key == null ? "" : focused.key;
     }
@@ -889,7 +895,7 @@ final class NativePageView extends FrameLayout {
     }
 
     private void collect(Node n) {
-        if (!n.key.isEmpty() && "box".equals(n.type)) focusables.add(n);
+        if (!n.key.isEmpty() && ("box".equals(n.type) || ("text".equals(n.type) && n.key.startsWith("syn~")))) focusables.add(n);
         for (Node c : n.kids) collect(c);
     }
 
@@ -1271,6 +1277,14 @@ final class NativePageView extends FrameLayout {
             switch (n.type) {
                 case "text":
                     if (n.layout == null) return;
+                    if (n == focused && n.key.startsWith("syn~") && isFocused()) {
+                        // the description block selects like Plex's: a soft grey plate just wider than the text
+                        fillP.setStyle(Paint.Style.FILL);
+                        fillP.setColor(0x38FFFFFF);
+                        float padX = 4f * k, padY = 2f * k;
+                        rect.set(n.x * k - padX, n.y * k - padY, (n.x + n.w) * k + padX, (n.y + n.height) * k + padY);
+                        canvas.drawRoundRect(rect, 4f * k, 4f * k, fillP);
+                    }
                     canvas.save();
                     canvas.translate(n.x * k, n.y * k);
                     n.layout.draw(canvas);

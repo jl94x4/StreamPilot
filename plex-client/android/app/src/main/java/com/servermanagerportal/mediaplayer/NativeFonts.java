@@ -20,7 +20,7 @@ final class NativeFonts {
     }
 
     /** The chosen app font key. Changed through {@link #setKey}. */
-    private static volatile String key = "default";
+    private static volatile String key = "inter";
     private static JSONObject index;
     private static final Map<String, Typeface> cache = new HashMap<>();
 
@@ -30,7 +30,7 @@ final class NativeFonts {
 
     /** @return true when the font changed (native views built before must be rebuilt to pick it up). */
     static synchronized boolean setKey(String next) {
-        String k = next == null || next.isEmpty() ? "default" : next;
+        String k = next == null || next.isEmpty() ? "inter" : ("default".equals(next) ? "inter" : next);
         if (k.equals(key)) return false;
         key = k;
         return true;

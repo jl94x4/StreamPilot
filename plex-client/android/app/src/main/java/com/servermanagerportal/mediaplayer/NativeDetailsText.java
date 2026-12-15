@@ -450,7 +450,7 @@ final class NativeDetailsText extends FrameLayout {
     }
 
     /** Same type as the Home billboard synopsis (NativeBillboardView.summary): 20.4px, 1.45 line height, 78% white. */
-    private static final float SYN_SIZE = 20.4f;
+    private static final float SYN_SIZE = 22.4f;
     private static final float SYN_LINE = 1.45f;
 
     private TextView buildSynopsis(JSONObject o) {

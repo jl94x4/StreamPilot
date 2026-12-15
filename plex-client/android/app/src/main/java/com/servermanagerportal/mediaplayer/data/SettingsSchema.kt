@@ -293,7 +293,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         }
     }
 
-    private val fonts = listOf("default", "switzer", "circular", "inter", "roboto", "nunito", "montserrat", "lexend", "lora", "playfair", "slab", "mono",
+    private val fonts = listOf("switzer", "circular", "inter", "roboto", "nunito", "montserrat", "lexend", "lora", "playfair", "slab", "mono",
         "oswald", "comfortaa", "orbitron", "caveat", "cinzel", "merriweather", "script", "fredoka", "typewriter", "marker", "comic", "creato",
         "liberation", "altone", "codec", "justsans", "romance", "figtree")
 
@@ -305,7 +305,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         val r = Rows("display", acts)
         r.heading(t("settingsSectionColourText"))
         r.ch("accentColor", str("accentColor", "gold"), pick("accentColor", listOf("gold", "orange", "red", "pink", "purple", "blue", "teal", "green", "white")))
-        r.ch("appFont", str("appFont", "default"), pick("appFont", fonts))
+        r.ch("appFont", str("appFont", "inter"), pick("appFont", fonts))
         r.ch("textSize", str("textSize", "medium"), pick("textSize", listOf("small", "medium", "large")))
         r.ch("focusRingWidth", str("focusRingWidth", "normal"), pick("focusRingWidth", listOf("thin", "normal", "thick")))
         r.tg("detailsArtworkTint")

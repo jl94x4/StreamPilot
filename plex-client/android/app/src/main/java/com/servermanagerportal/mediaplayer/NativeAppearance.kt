@@ -35,7 +35,7 @@ object NativeAppearance {
         NativeMotion.flatRatings = p.optBoolean("flatRatings", false)
         NativeMotion.reduce = p.optBoolean("reduceMotion", false)
         NativeNavSound.style = p.optString("navigationSound", "off")
-        val fontChanged = draft == null && NativeFonts.setKey(p.optString("appFont", "default"))
+        val fontChanged = draft == null && NativeFonts.setKey(p.optString("appFont", "inter"))
         val plugin = NativeHomePlugin.instance
         plugin?.applyLookNative()
         NativeChrome.refresh()

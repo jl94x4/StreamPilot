@@ -228,7 +228,10 @@ object NativeTrailerPreview {
             }
             return true
         }
-        if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && visible && NativeHomePlugin.instance?.pageFocusedKey()?.startsWith("act~") == true) {
+        val focusedKey = NativeHomePlugin.instance?.pageFocusedKey().orEmpty()
+        // the description block sits above the buttons: Up goes there first, and Up again from it starts the trailer
+        val trailerUp = focusedKey == "syn~" || (focusedKey.startsWith("act~") && NativeHomePlugin.instance?.pageHasDescription() != true)
+        if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && visible && trailerUp) {
             if (!down) return true
             if (event.repeatCount > 0) return true
             if (player != null) { setExpanded(true); return true }

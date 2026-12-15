@@ -86,6 +86,8 @@ object NativeHubPage {
         out.put("itemJson", item)
         out.put("season", item.optString("type") == "season").put("premiere", "").put("tagline", "")
         for (f in listOf("heading", "summary", "chips", "pills", "tabs", "episodes", "techSpec", "spotlight")) hub.opt(f)?.let { out.put(f, it) }
+        // the focused episode's director, shown under its synopsis
+        focus.optJSONArray("directors")?.let { d -> val names = (0 until d.length()).map { Js.str(d.opt(it)) }.filter { it.isNotEmpty() }; if (names.isNotEmpty()) out.put("castSub", strings.t("mediaPlayerPage.directedByNames", mapOf("names" to names.take(2).joinToString(", ")))) }
         val cast = hub.optJSONArray("cast")
         out.put("rails", JSONArray().also { r -> if (cast != null && cast.length() > 0) r.put(JSONObject().put("title", strings.t("mediaPlayerPage.castAndCrew")).put("kind", "cast").put("cards", cast)) })
         val input = NativeItemExtras.actionInput(item, null, false, settings, locale)

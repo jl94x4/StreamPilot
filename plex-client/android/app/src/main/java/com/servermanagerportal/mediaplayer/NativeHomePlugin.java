@@ -1254,6 +1254,11 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
+    /** The page has a selectable description block (Up from the buttons goes there before a trailer). */
+    boolean pageHasDescription() {
+        return pageView != null && pageView.hasKeyPrefix("syn~");
+    }
+
     String pageFocusedKey() {
         return pageView == null || pageView.getVisibility() != View.VISIBLE || !pageView.hasFocusInside() ? "" : pageView.focusedKeyOrEmpty();
     }

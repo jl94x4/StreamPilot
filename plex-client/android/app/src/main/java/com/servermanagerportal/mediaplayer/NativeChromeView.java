@@ -733,7 +733,9 @@ final class NativeChromeView extends FrameLayout {
             if (it.avW > 0) drawAvatar(c, it, focus);
             if (it.hasLabel && !it.label.isEmpty()) {
                 int col = focus ? ink : it.labelColor;
-                text(c, it.label, it.labelX * k, cy, it.labelSize, 600, col, 0f, it.labelW * k + 2f * k, false);
+                // the web measured labelW in its own font: the app font can run wider, so a label may use the room to the row's right edge
+                float room = Math.max(it.labelW + 2f, it.x + it.w - 30f - it.labelX);
+                text(c, it.label, it.labelX * k, cy, it.labelSize, 600, col, 0f, room * k, false);
             }
         }
 
