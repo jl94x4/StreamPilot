@@ -596,7 +596,7 @@ object PhoneNavigator {
                 }
                 .setNegativeButton(t.t("common.cancel", emptyMap()), null)
                 .create()
-            dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF14181F.toInt()))
+            dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF2A2D33.toInt()))
             dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
             dlg.show()
             input.requestFocus()

@@ -182,7 +182,7 @@ final class NativeAuthView extends FrameLayout {
         String stage = data.optString("stage", "text");
         if (pinUser != null) renderPin();
         else if ("profiles".equals(stage)) renderProfiles();
-        else if ("setup".equals(stage)) renderSetup();
+        else if ("setup".equals(stage)) { if (phone) renderSetupPhone(); else renderSetup(); }
         else renderText();
     }
 
@@ -288,6 +288,82 @@ final class NativeAuthView extends FrameLayout {
         scroll.addView(pad, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         row.addView(scroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Phone "Make Home yours": one scrolling column (intro, servers, one library per row, then the buttons), not the TV's two panes. */
+    private void renderSetupPhone() {
+        column.setGravity(Gravity.TOP);
+        column.setPadding(dp(20), dp(48), dp(20), dp(0));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(getContext());
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
+        LinearLayout col = new LinearLayout(getContext());
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(0, 0, 0, dp(32));
+        ImageView mark = new ImageView(getContext());
+        mark.setScaleType(ImageView.ScaleType.FIT_START);
+        try (InputStream in = getContext().getAssets().open("public/logo.png")) {
+            Bitmap b = BitmapFactory.decodeStream(in);
+            if (b != null) mark.setImageBitmap(b);
+        } catch (Throwable ignored) { /* no logo */ }
+        col.addView(mark, lp(dp(180), dp(40), 0));
+        String eyebrow = data.optString("eyebrow", "");
+        if (!eyebrow.isEmpty()) col.addView(eyebrowPill(eyebrow), lp(-2, -2, 20));
+        TextView h = px(data.optString("title"), 32, Color.WHITE, 900);
+        h.setLetterSpacing(-0.02f);
+        col.addView(h, lp(-2, -2, 14));
+        TextView a = gradientLine(data.optString("titleAccent"), 32);
+        a.setLetterSpacing(-0.02f);
+        col.addView(a, lp(-2, -2, 0));
+        TextView sub = px(data.optString("subtitle"), 15, Color.rgb(161, 161, 170), 400);
+        sub.setLineSpacing(0, 1.3f);
+        col.addView(sub, lp(-2, -2, 12));
+        String count = data.optString("count", "");
+        if (!count.isEmpty()) col.addView(px("\u2665  " + count, 15, Color.WHITE, 700), lp(-2, -2, 14));
+        if (data.optBoolean("loading")) {
+            col.addView(px(data.optString("loadingLabel", "Loading"), 16, Color.rgb(161, 161, 170), 400), lp(-2, -2, 28));
+        } else {
+            JSONArray servers = data.optJSONArray("servers");
+            if (servers != null && servers.length() > 1) {
+                col.addView(label(data.optString("serversLabel")), lp(-2, -2, 24));
+                android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
+                hs.setHorizontalScrollBarEnabled(false);
+                LinearLayout chips = new LinearLayout(getContext());
+                chips.setOrientation(LinearLayout.HORIZONTAL);
+                for (int i = 0; i < servers.length(); i++) {
+                    JSONObject sv = servers.optJSONObject(i);
+                    if (sv == null) continue;
+                    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, dp(44));
+                    if (i > 0) cp.leftMargin = dp(8);
+                    chips.addView(setupChip(sv), cp);
+                }
+                hs.addView(chips);
+                col.addView(hs, lp(-1, -2, 10));
+            }
+            col.addView(label(data.optString("libsLabel")), lp(-2, -2, 24));
+            JSONArray libs = data.optJSONArray("libs");
+            if (libs == null || libs.length() == 0) {
+                col.addView(px(data.optString("empty"), 15, Color.rgb(161, 161, 170), 400), lp(-2, -2, 10));
+            } else {
+                for (int i = 0; i < libs.length(); i++) {
+                    JSONObject lib = libs.optJSONObject(i);
+                    if (lib != null) col.addView(setupCard(lib, i), lp(-1, dp(72), 10));
+                }
+            }
+        }
+        JSONArray buttons = data.optJSONArray("buttons");
+        if (buttons != null) {
+            for (int i = 0; i < buttons.length(); i++) {
+                JSONObject b = buttons.optJSONObject(i);
+                if (b == null) continue;
+                View v = b.optBoolean("p", false) ? primaryButton(b.optString("l"), b.optString("k")) : button(b.optString("l"), b.optString("k"), false, 200);
+                col.addView(v, lp(-1, dp(i == 0 ? 54 : 48), i == 0 ? 26 : 10));
+            }
+        }
+        String note = data.optString("note", "");
+        if (!note.isEmpty()) col.addView(px(note, 13, Color.rgb(113, 113, 122), 400), lp(-2, -2, 14));
+        scroll.addView(col, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        column.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     /** A heart drawn as a path, so it takes the accent colour (the heart character comes out as a red emoji). */

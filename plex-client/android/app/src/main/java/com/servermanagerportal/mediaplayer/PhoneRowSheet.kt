@@ -40,7 +40,7 @@ class PhoneRowSheet(private val activity: Activity, private val onRow: (String) 
         }
         card.orientation = LinearLayout.VERTICAL
         val bg = GradientDrawable()
-        bg.setColor(0xFF14181F.toInt())
+        bg.setColor(0xFF2A2D33.toInt())
         bg.cornerRadii = floatArrayOf(dp(24f).toFloat(), dp(24f).toFloat(), dp(24f).toFloat(), dp(24f).toFloat(), 0f, 0f, 0f, 0f)
         bg.setStroke(Math.max(1, dp(0.5f)), 0x1AFFFFFF)
         card.background = bg
