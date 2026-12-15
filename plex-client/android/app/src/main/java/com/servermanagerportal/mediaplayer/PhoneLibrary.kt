@@ -407,7 +407,7 @@ object PhoneLibrary {
         val col = LinearLayout(a)
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(a, 8f), dp(a, 8f), dp(a, 8f), dp(a, 8f))
-        val bg = GradientDrawable(); bg.setColor(0xFF0D1117.toInt()); bg.cornerRadius = dp(a, 16f).toFloat(); bg.setStroke(Math.max(1, dp(a, 1f)), BORDER)
+        val bg = GradientDrawable(); bg.setColor(0xFF2A2D33.toInt()); bg.cornerRadius = dp(a, 16f).toFloat(); bg.setStroke(Math.max(1, dp(a, 1f)), BORDER)
         col.background = bg
         for (id in SORTS) {
             val row = TextView(a)
