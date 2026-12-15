@@ -271,7 +271,8 @@ object NativeBoot {
     fun phoneMenuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "phone menu $title")
         PhoneChrome.active = title
-        if (title == "Search") { activity.runOnUiThread { PhoneList.close(false); PhoneLibrary.close(false); PhoneSearch.open(activity) }; return }
+        if (title == "Search") { activity.runOnUiThread { PhoneList.close(false); PhoneContainer.close(false); PhoneLibrary.close(false); PhoneSearch.open(activity) }; return }
+        if (PhoneContainer.isOpen) activity.runOnUiThread { PhoneContainer.close(false) }
         if (PhoneSearch.isOpen) activity.runOnUiThread { PhoneSearch.close() }
         if (PhoneLibrary.isOpen) activity.runOnUiThread { PhoneLibrary.close(false) }
         if (PhoneList.isOpen) activity.runOnUiThread { PhoneList.close(false) }

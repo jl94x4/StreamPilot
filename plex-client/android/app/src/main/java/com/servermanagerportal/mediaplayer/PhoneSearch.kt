@@ -50,6 +50,7 @@ object PhoneSearch {
     private var strings: Strings? = null
     /** ratingKey -> the server it came from, for the cards on screen. */
     private val serverOf = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val titleOf = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val typeOf = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private const val ACCENT = 0xFFF7C600.toInt()
@@ -189,7 +190,7 @@ object PhoneSearch {
                     val arr = JSONArray()
                     for (r in items) {
                         val key = r.optString("ratingKey")
-                        serverOf[key] = r.optString("serverId").takeIf { it != "null" }.orEmpty(); typeOf[key] = r.optString("type")
+                        serverOf[key] = r.optString("serverId").takeIf { it != "null" }.orEmpty(); typeOf[key] = r.optString("type"); titleOf[key] = r.optString("title")
                         val img = if (id == "person") BrowseCards.absoluteUrl(BrowseCards.resizeArtUrl(Js.str(r.opt("thumb")), 240, 240, 60)) else BrowseCards.cardImage(r, aspect == "square", aspect == "16/9")
                         val sub = when (r.optString("type")) {
                             "track" -> listOf(r.optString("showTitle"), r.optString("seasonTitle")).filter { it.isNotEmpty() && it != "null" }.joinToString(" · ")
@@ -228,13 +229,10 @@ object PhoneSearch {
         if (!isOpen || !rowId.startsWith("search:")) return false
         val a = activity ?: return true
         val type = typeOf[key].orEmpty()
-        if (type in listOf("person", "artist", "album", "track", "collection", "playlist")) {
-            a.runOnUiThread { AppToast.show(a, "That page is not on the phone yet.", false) }
-            return true
-        }
+        if (type == "person") { a.runOnUiThread { PhonePerson.open(a, key, titleOf[key].orEmpty(), "") }; return true }
         (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(edit?.windowToken, 0)
         val sid = serverOf[key]?.takeIf { it.isNotEmpty() }
-        Thread { PhoneNavigator.open(a.applicationContext, key, sid) }.start()
+        PhoneContainer.openAny(a.applicationContext, a, key, sid, titleOf[key].orEmpty(), if (type == "playlist") "playlist" else "")
         return true
     }
 }

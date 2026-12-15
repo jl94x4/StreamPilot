@@ -59,6 +59,8 @@ object PhoneLibrary {
     private var sheetView = ""
     private var filterData: JSONObject? = null
     private var filterDataKey = ""
+    private var mode = "browse" // home (Recommended) | browse | collections | studios
+    private var studioMeta: Map<String, JSONObject> = emptyMap()
 
     private const val MUTED = 0xFF8B949E.toInt()
     private const val BORDER = 0xFF30363D.toInt()
@@ -87,11 +89,86 @@ object PhoneLibrary {
         val fixed = NativeSettings(CapacitorPrefs(c)).player().optString("libraryDefaultSort", "remember").let { if (it.isEmpty() || it == "remember") "" else it }
         sort = LibraryStates.get(key)?.optString("sort")?.takeIf { it.isNotEmpty() } ?: fixed.ifEmpty { "titleSort" }
         isOpen = true; PhoneChrome.active = libraryTitle
+        mode = if (NativeSettings(CapacitorPrefs(c)).player().optString("libraryStartTab") == "recommended") "home" else "browse"
         while (cards.length() > 0) cards.remove(0)
         total = 0; square = false; base = 0
         NativePhoneHomePlugin.instance?.hideRows()
         build(activity)
-        load(true)
+        loadMode(activity)
+    }
+
+    /** A tab was tapped: the screen is built again for it (its header differs) and that tab's content loads. */
+    private fun setMode(a: Activity, m: String) {
+        if (m == mode) return
+        mode = m; seq++; loading = false
+        if (m == "browse") letter = ""
+        NativePhoneHomePlugin.instance?.hideRows()
+        closeSheet()
+        root?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        root = null; header = null; grid = null; sortPill = null; countText = null; strip = null
+        while (cards.length() > 0) cards.remove(0)
+        total = 0; base = 0
+        build(a)
+        loadMode(a)
+    }
+
+    private fun loadMode(a: Activity) {
+        when (mode) {
+            "browse" -> load(true)
+            "home" -> loadRecommended(a)
+            else -> loadTab(a)
+        }
+    }
+
+    /** Recommended: the library's hub rows, drawn by the Home rows view under this header. */
+    private fun loadRecommended(a: Activity) {
+        val mine = seq
+        Thread {
+            try {
+                val home = NativeItemExtras.routes(a.applicationContext).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/home", "GET", "", JSONObject(), setOf("all")) ?: throw Exception("no answer")
+                val json = NativeBoot.homeRows(a.applicationContext, home, true)
+                a.runOnUiThread {
+                    if (mine != seq || !isOpen || mode != "home") return@runOnUiThread
+                    val h = header ?: return@runOnUiThread
+                    val plugin = NativePhoneHomePlugin.instance ?: return@runOnUiThread
+                    val top = PhoneChrome.barHeight(a) + h.height
+                    plugin.showRowsJson(json, top)
+                    plugin.raiseRows()
+                    h.post { PhoneChrome.bringBarToFront() }
+                }
+            } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "recommended failed: ${SpLog.msg(e)}") }
+        }.start()
+    }
+
+    /** Collections / Studios: a poster grid of them; a card opens its titles. */
+    private fun loadTab(a: Activity) {
+        val mine = seq
+        val which = mode
+        Thread {
+            try {
+                val data = NativeItemExtras.routes(a.applicationContext).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/" + which, "GET", "", JSONObject(), setOf("all")) ?: throw Exception("no answer")
+                val items = ArrayList<JSONObject>()
+                if (which == "collections") items.addAll(com.servermanagerportal.mediaplayer.data.Js.list(data.opt("items")))
+                else {
+                    val meta = HashMap<String, JSONObject>()
+                    for (group in listOf("networks", "studios")) for (e in com.servermanagerportal.mediaplayer.data.Js.list(data.opt(group))) {
+                        val k = com.servermanagerportal.mediaplayer.data.Js.str(e.opt("key")); if (k.isEmpty()) continue
+                        meta[k] = e
+                        val img = com.servermanagerportal.mediaplayer.data.Js.str(e.opt("thumb")).ifEmpty { com.servermanagerportal.mediaplayer.data.Js.str(e.opt("art")) }
+                        items.add(JSONObject().put("ratingKey", k).put("title", com.servermanagerportal.mediaplayer.data.Js.str(e.opt("title"))).put("type", "collection").put("canPlay", false).put("thumb", if (img.isEmpty()) JSONObject.NULL else img))
+                    }
+                    studioMeta = meta
+                }
+                val got = com.servermanagerportal.mediaplayer.data.BrowseCards.cards(items, false, com.servermanagerportal.mediaplayer.data.BrowseCards.watchlistCaptions(false))
+                a.runOnUiThread {
+                    if (mine != seq || !isOpen || mode != which) return@runOnUiThread
+                    while (cards.length() > 0) cards.remove(0)
+                    for (i in 0 until got.length()) cards.put(got.get(i))
+                    total = got.length(); square = false; base = 0
+                    bind(true)
+                }
+            } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "tab $which failed: ${SpLog.msg(e)}") }
+        }.start()
     }
 
     fun close(restoreHome: Boolean = false) {
@@ -100,6 +177,7 @@ object PhoneLibrary {
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         closeSheet()
         root = null; header = null; grid = null; sortPill = null; countText = null; strip = null
+        NativePhoneHomePlugin.instance?.hideRows()
         val a = activity
         if (restoreHome && a != null && !PhoneChrome.restoreHome(a)) NativeBoot.showHome(a)
     }
@@ -183,8 +261,8 @@ object PhoneLibrary {
         h.addView(tt, tl)
         // Tabs
         val tabs = Wrap(a, dp(a, 8f))
-        listOf("libraryHome" to false, "browse" to true, "collections" to false, "studios" to false).forEach { (id, selected) ->
-            tabs.addView(pill(a, t(id), selected) { if (!selected) AppToast.show(a, "That tab is not on the phone yet.", false) })
+        listOf("libraryHome" to "home", "browse" to "browse", "collections" to "collections", "studios" to "studios").forEach { (id, m) ->
+            tabs.addView(pill(a, t(id), m == mode) { setMode(a, m) })
         }
         val tbl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); tbl.topMargin = dp(a, 20f)
         h.addView(tabs, tbl)
@@ -202,7 +280,7 @@ object PhoneLibrary {
         countText = ct
         bar.addView(ct)
         val bl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); bl.topMargin = dp(a, 20f)
-        h.addView(bar, bl)
+        if (mode == "browse") h.addView(bar, bl)
         r.addView(h, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP).also { it.topMargin = PhoneChrome.barHeight(a) })
         val g = NativePhoneGridView(a, NativeHomeImages(a.applicationContext), object : NativePhoneGridView.Listener {
             override fun onOpen(k: String) { openTitle(k) }
@@ -220,8 +298,16 @@ object PhoneLibrary {
             lp.rightMargin = dp(a, 22f)
             g.layoutParams = lp
             g.setCollapse(h.height)
-            r.addView(g)
-            buildStrip(a, r)
+            if (mode != "home") r.addView(g)
+            // the header can still grow once its tab pills have wrapped: the grid follows its real height
+            h.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
+                if (b - t != ob - ot) {
+                    val top2 = PhoneChrome.barHeight(a) + h.height
+                    (g.layoutParams as? FrameLayout.LayoutParams)?.let { lp2 -> lp2.topMargin = top2; lp2.height = r.height - top2 + h.height; g.layoutParams = lp2 }
+                    g.setCollapse(h.height)
+                }
+            }
+            if (mode == "browse") buildStrip(a, r)
             PhoneChrome.bringBarToFront()
             if (cards.length() > 0) bind(true)
         }
@@ -231,11 +317,12 @@ object PhoneLibrary {
     private fun bind(reset: Boolean) {
         val g = grid ?: return
         try { g.bind(JSONObject().put("square", square).put("items", cards).toString(), reset) } catch (_: Throwable) { }
-        countText?.text = if (total > 0) t("itemCount").replace("{count}", String.format("%,d", total)) else ""
+        if (mode == "browse") countText?.text = if (total > 0) t("itemCount").replace("{count}", String.format("%,d", total)) else ""
     }
 
     private fun load(reset: Boolean) {
         val a = activity ?: return
+        if (mode != "browse") return
         if (loading) return
         if (!reset && base + cards.length() >= total) return
         loading = true
@@ -455,8 +542,17 @@ object PhoneLibrary {
         load(true)
     }
 
+    private fun titleOfCard(k: String): String { for (i in 0 until cards.length()) cards.optJSONObject(i)?.let { if (it.optString("key") == k) return it.optString("title") }; return "" }
+
     private fun openTitle(k: String) {
         val a = activity ?: return
-        Thread { PhoneNavigator.open(a.applicationContext, k, null) }.start()
+        if (mode == "collections") { PhoneContainer.open(a, k, null, titleOfCard(k), false, "collection", key); return }
+        if (mode == "studios") {
+            val m = studioMeta[k]
+            val alts = m?.optJSONArray("alts") ?: JSONArray()
+            PhoneContainer.open(a, k, null, titleOfCard(k), false, "studio", key, JSONObject().put("name", m?.optString("title").orEmpty()).put("type", libType).put("alts", alts).toString())
+            return
+        }
+        PhoneContainer.openAny(a.applicationContext, a, k, null)
     }
 }

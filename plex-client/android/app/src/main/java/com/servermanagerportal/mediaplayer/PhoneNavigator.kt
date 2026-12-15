@@ -23,6 +23,7 @@ object PhoneNavigator {
     @Volatile private var busy = false
     @Volatile private var appContext: Context? = null
 
+    val depth: Int get() = synchronized(stack) { stack.size }
     val active: Boolean get() = synchronized(stack) { stack.isNotEmpty() }
 
     /** Installed when the phone Home plugin loads: the "Native phone screens" beta setting (or the debug switch) decides at tap time. */
@@ -163,7 +164,13 @@ object PhoneNavigator {
     private fun notYet() { AppToast.show(NativePhoneDetailsPlugin.instance?.activity, "That is not on the phone yet.", false) }
 
     /** A title the native page does not draw (music, collections) is opened by the web page: the native pages step aside and the page's own open runs. */
-    private fun handOver(key: String, serverId: String?) { notYet() }
+    private fun handOver(key: String, serverId: String?) {
+        val plugin = NativePhoneDetailsPlugin.instance ?: return
+        val activity = plugin.activity ?: return
+        synchronized(stack) { stack.lastOrNull() }?.let { it.scroll = plugin.scrollNow() }
+        plugin.hideNative()
+        activity.runOnUiThread { PhoneContainer.open(activity, key, serverId, "", true) }
+    }
 
     private fun play(context: Context, top: Entry, offsetMs: Long?) {
         val type = top.inputs.item.optString("type")

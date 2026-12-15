@@ -130,6 +130,7 @@ public class MainActivity extends AppCompatActivity {
             public void handleOnBackPressed() {
                 if (PhoneChrome.INSTANCE.handleBack()) return;
                 if (PhonePerson.INSTANCE.handleBack()) return;
+                if (PhoneContainer.INSTANCE.handleBack()) return;
                 if (PhoneNavigator.INSTANCE.handleBack()) return;
                 if (PhoneSearch.INSTANCE.handleBack()) return;
                 if (PhoneLibrary.INSTANCE.handleBack()) return;

@@ -28,10 +28,13 @@ object PhoneList {
     private var activity: Activity? = null
     private var root: FrameLayout? = null
     private var seq = 0
+    private var kindNow = ""
+    private val titles = HashMap<String, String>()
 
     fun open(activity: Activity, kind: String) {
         close(false)
         this.activity = activity
+        kindNow = kind; titles.clear()
         isOpen = true
         val mine = ++seq
         val c = activity.applicationContext
@@ -68,6 +71,7 @@ object PhoneList {
                 cards = BrowseCards.cards(Js.list(data.opt("items")), false,
                     BrowseCards.watchlistCaptions(if (kind == "watchlist") s.optBoolean("showNewSeasonBadge", false) else false),
                     Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
+                for (i in 0 until cards.length()) cards.optJSONObject(i)?.let { titles[it.optString("key")] = it.optString("title") }
                 if (cards.length() == 0) note = when (kind) { "playlists" -> "No playlists yet"; "history" -> "Nothing watched yet"; else -> strings.t("mediaPlayerPage.watchlistEmpty") }
             } catch (e: Exception) { note = strings.t("mediaPlayerPage.offlineRetry") }
             if (mine != seq || !isOpen) return@Thread
@@ -113,7 +117,6 @@ object PhoneList {
 
     private fun openTitle(k: String) {
         val a = activity ?: return
-        if (k.startsWith("/playlists/") || k.contains("/playlists/")) { a.runOnUiThread { AppToast.show(a, "Playlists are not on the phone yet.", false) }; return }
-        Thread { PhoneNavigator.open(a.applicationContext, k, null) }.start()
+        PhoneContainer.openAny(a.applicationContext, a, k, null, titles[k].orEmpty(), if (kindNow == "playlists") "playlist" else "")
     }
 }

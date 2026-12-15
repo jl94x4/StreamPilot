@@ -91,6 +91,12 @@ public class NativePhoneHomePlugin extends Plugin {
         });
     }
 
+    /** Puts the Home rows above the screens drawn after them (a library's Recommended tab shows them under its own header). */
+    void raiseRows() {
+        final Activity activity = getActivity();
+        if (activity != null) activity.runOnUiThread(() -> { if (view != null) view.bringToFront(); });
+    }
+
     /** Phone screens (Search) that own the area below the bar take the Home rows off it. */
     void hideRows() {
         final Activity activity = getActivity();
