@@ -519,7 +519,7 @@ final class NativePageView extends FrameLayout {
         if (!keep.isEmpty()) for (Node f : focusables) if (f.key.equals(keep)) focused = f;
         pendingFocus = focused == null && focusables.isEmpty() ? keep : "";
         if (focused == null && !focusables.isEmpty()) focused = focusables.get(0);
-        if (!reset && focused != null && focused.key.equals(keep)) reveal(focused, true); // a refreshed page keeps the card you are on in view
+        if (!reset && focused != null && focused.key.equals(keep)) reveal(focused, true, false); // a refreshed page keeps the card you are on in view, and where it was scrolled to
         if (reset) {
             scrollY = 0f;
             if (focused != null && !want.isEmpty()) reveal(focused, true);
@@ -1089,6 +1089,11 @@ final class NativePageView extends FrameLayout {
 
     /** first: the page just opened on this card, so an episode card starts the rail (as NativeEpisodeRail opens scrolled to it), clamped to the rail end. */
     private void reveal(Node n, boolean first) {
+        reveal(n, first, true);
+    }
+
+    /** {@code toTop}: a page that has just opened goes to its top when the card fits there; a refresh (moving between episodes rebuilds the page) keeps its scroll. */
+    private void reveal(Node n, boolean first, boolean toTop) {
         if (n.owner != null) {
             Node o = n.owner;
             float left = n.x - (o.x), right = left + n.w, view = o.w;
@@ -1101,7 +1106,7 @@ final class NativePageView extends FrameLayout {
         float caption = n.key.startsWith("cast~") ? 34f : n.key.startsWith("ext~") ? 28f : n.key.startsWith("rel~") ? 24f : 0f;
         float top = n.y * k, bottom = (n.y + n.height + caption) * k, margin = 24f * k;
         if (getHeight() <= 0) return; // not laid out yet: a zero height would read every card as below the screen and scroll to the end
-        if (first && bottom + margin <= getHeight()) scrollTo(0f, false); // the page opens at its top when the first card already fits there (a layout that settled later must not leave it scrolled)
+        if (toTop && first && bottom + margin <= getHeight()) scrollTo(0f, false); // the page opens at its top when the first card already fits there (a layout that settled later must not leave it scrolled)
         else if (top - margin < scrollY) scrollTo(top - margin - padT * k, true);
         else if (bottom + margin > scrollY + getHeight()) scrollTo(bottom + margin - getHeight(), true);
     }
