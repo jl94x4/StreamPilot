@@ -207,7 +207,8 @@ class ItemPage {
             firstShelf = false
             val colW = if (cast) 98.0 else if (extra) 162.0 else 110.0
             val more = cards.size * (colW + 11.0) > 900.0
-            if (seasons) blocks.put(JSONObject().put("type", "mhead").put("kind", "hub").put("text", rail.optString("title")).put("top", 0.0))
+            if (seasons) { /* no "1 Season" heading above the posters */ }
+            else if (false) blocks.put(JSONObject().put("type", "mhead").put("kind", "hub").put("text", rail.optString("title")).put("top", 0.0))
             else if (geo != null) blocks.put(mirror(geo.getJSONObject("head"), 0.0))
             else if ((cast || extra) && !episodePage) blocks.put(JSONObject().put("type", "mhead").put("kind", if (extra) "extra" else "cast").put("text", rail.optString("title")).put("sub", if (cast) extras.optString("castSub") else "").put("top", if (extra) 14.0 else 12.5))
             else if (episodePage) blocks.put(text(rail.optString("title"), 9.5, 600, accent, 12.0, top = 8.0, maxLines = 1))

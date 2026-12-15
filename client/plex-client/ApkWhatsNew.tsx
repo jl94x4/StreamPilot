@@ -77,6 +77,27 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.912': [
+        {
+            title: 'Fixes',
+            items: [
+                'Shows whose episodes were all added at once now show their description and year on Home instead of nothing',
+                'Side menu labels are no longer cut off',
+                'Trailers can be seeked, and start in the best quality available',
+            ],
+        },
+        {
+            title: 'TV',
+            items: [
+                'Inter is now the default font',
+                'Title and episode descriptions are slightly bigger and can be selected to open the full text',
+                'Episode pages show Directed by',
+                'The "1 Season" heading above a show\'s season posters is gone',
+                'The side menu uses the same grey as the context menus',
+                'Home trailers stay put until you next open the app instead of reshuffling',
+            ],
+        },
+    ],
     '1.0.911': [
         {
             title: 'Fixes',
