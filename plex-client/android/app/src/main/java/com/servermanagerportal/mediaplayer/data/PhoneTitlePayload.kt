@@ -144,7 +144,8 @@ object PhoneTitlePayload {
         val ringIcon = if (play != null && ring > 0) icons.get("ring:$ring") else icons.get("play")
 
         val blocks = textBlocks(data, fact)
-        val castPh = if (rails.any { it.getString("kind") == "cast" && strings(it.getJSONArray("imgs")).any { u -> u.isEmpty() } }) icons.get("castPh") else ""
+        // also for photos that are listed but fail to load, so the icon is ready whenever one is needed
+        val castPh = if (rails.any { it.getString("kind") == "cast" }) icons.get("castPh") else ""
         val extraPh = if (rails.any { it.getString("kind") == "extras" && strings(it.getJSONArray("imgs")).any { u -> u.isEmpty() } }) icons.get("extraPh") else ""
         var railIdx = 0
         val outBlocks = JSONArray()
@@ -181,7 +182,7 @@ object PhoneTitlePayload {
                     b.getJSONArray("items").list().forEachIndexed { i, it ->
                         val img = imgs.getOrNull(i).orEmpty()
                         val n = it.copyOf().merge(item).put("img", img)
-                        if (img.isEmpty() && kind == "cast") n.put("ph", castPh).put("phSize", 48)
+                        if (kind == "cast") n.put("ph", castPh).put("phSize", 48)
                         if (img.isEmpty() && kind == "extras") n.put("ph", extraPh).put("phSize", 32)
                         val tick = it.optJSONObject("tick")
                         val tickGeo = item.optJSONObject("tick")

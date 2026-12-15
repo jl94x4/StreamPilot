@@ -130,11 +130,26 @@ object PhoneLibrary {
                 val path = "/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/home"
                 // The quick answer (no hero labels, art or brand lookups) paints the rows first; the full one replaces it.
                 var shown = false
+                val cacheFile = java.io.File(a.cacheDir, "recommended-" + key.filter { it.isLetterOrDigit() } + ".json")
+                // What this library showed last time paints at once; the answers below replace it.
+                val cached = try { if (cacheFile.exists()) cacheFile.readText() else null } catch (_: Exception) { null }
+                if (cached != null) {
+                    a.runOnUiThread {
+                        if (mine != seq || !isOpen || mode != "home") return@runOnUiThread
+                        val h = header ?: return@runOnUiThread
+                        val plugin = NativePhoneHomePlugin.instance ?: return@runOnUiThread
+                        plugin.showRowsJson(cached, PhoneChrome.barHeight(a) + h.height)
+                        plugin.raiseRows()
+                        h.post { PhoneChrome.bringBarToFront() }
+                    }
+                    shown = true
+                }
                 for (fast in listOf(true, false)) {
                     val home = NativeItemExtras.routes(a.applicationContext).handle(path, "GET", if (fast) "fast=1" else "", JSONObject(), setOf("all")) ?: continue
                     if (mine != seq || !isOpen || mode != "home") return@Thread
                     if (!fast && shown && !home.optBoolean("fast", false) && home.optJSONArray("hubs")?.length() == 0) continue
                     val json = NativeBoot.homeRows(a.applicationContext, home, true)
+                    if (!fast) try { cacheFile.writeText(json) } catch (_: Exception) { }
                     a.runOnUiThread {
                         if (mine != seq || !isOpen || mode != "home") return@runOnUiThread
                         val h = header ?: return@runOnUiThread

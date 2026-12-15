@@ -1102,13 +1102,19 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 frame.addView(img, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 String url = it.optString("img");
                 NativePhoneTheme.spoiler(img, it.optBoolean("spoiler", false));
-                if (!url.isEmpty()) images.load(url, img, dp(w) * 2, dp(h) * 2, () -> img.setTag(null));
                 Bitmap ph = png(it.optString("ph"));
-                if (url.isEmpty() && ph != null) {
-                    ImageView pv = new ImageView(getContext());
+                // A person with no photo, or whose photo does not load, shows the placeholder icon.
+                ImageView pv = null;
+                if (ph != null) {
+                    pv = new ImageView(getContext());
                     pv.setImageBitmap(ph);
                     int ps = dp((float) it.optDouble("phSize", 48));
                     frame.addView(pv, new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER));
+                    pv.setVisibility(url.isEmpty() ? View.VISIBLE : View.GONE);
+                }
+                if (!url.isEmpty()) {
+                    final ImageView phView = pv;
+                    images.load(url, img, dp(w) * 2, dp(h) * 2, () -> { img.setTag(null); if (phView != null) phView.setVisibility(View.VISIBLE); });
                 }
                 double progress = it.optDouble("progress", 0);
                 if (progress > 0) {

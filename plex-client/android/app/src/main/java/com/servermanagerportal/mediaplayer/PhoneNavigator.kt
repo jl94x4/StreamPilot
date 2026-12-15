@@ -45,11 +45,34 @@ object PhoneNavigator {
         }
         if (PhoneSearch.handleOpen(rowId, key)) return true
         if (!(enabled || settingOn(context)) || key.isEmpty() || !key.all { it.isDigit() }) return false
+        loading(true)
         Thread {
             val ok = try { open(context, key, null) } catch (e: Exception) { android.util.Log.w("PhoneNav", "open $key failed: ${SpLog.msg(e)}"); false }
+            loading(false)
             if (!ok) NativePhoneHomePlugin.instance?.emitRaw(event, rowId, key)
         }.start()
         return true
+    }
+
+    private var spinner: android.view.View? = null
+
+    /** A tap on a card answers at once: a small spinner over the screen the tap came from, until the page is drawn (the screen itself stays put). */
+    private fun loading(on: Boolean) {
+        val a = NativePhoneHomePlugin.instance?.activity ?: return
+        a.runOnUiThread {
+            spinner?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }; spinner = null
+            if (!on) return@runOnUiThread
+            val d = a.resources.displayMetrics.density
+            val box = android.widget.FrameLayout(a)
+            box.setBackgroundColor(0x40000000)
+            box.isClickable = true
+            val bar = android.widget.ProgressBar(a)
+            bar.indeterminateTintList = android.content.res.ColorStateList.valueOf(0xFFF7C600.toInt())
+            box.addView(bar, android.widget.FrameLayout.LayoutParams(Math.round(44 * d), Math.round(44 * d), android.view.Gravity.CENTER))
+            NativePhoneHomePlugin.parentFor(a).addView(box, android.view.ViewGroup.MarginLayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+            box.bringToFront()
+            spinner = box
+        }
     }
 
     private fun logoAspect(url: String): Double? = try {
@@ -62,14 +85,17 @@ object PhoneNavigator {
         }
     } catch (_: Exception) { null }
 
-    private fun build(context: Context, key: String, serverId: String?): Entry? {
-        val inputs = NativeItemExtras.phoneInputs(context, key, serverId) ?: return null
+    private fun build(context: Context, key: String, serverId: String?, skipMore: Boolean = false): Entry? {
+        val b0 = System.currentTimeMillis()
+        val inputs = NativeItemExtras.phoneInputs(context, key, serverId, skipMore) ?: return null
+        android.util.Log.i("PhoneNav", "inputs ${System.currentTimeMillis() - b0}ms")
         val keys = ArrayList<List<String>>()
         val data = PhoneTitleData.derive(inputs, keys)
         val dm = context.resources.displayMetrics
         val density = dm.density.toDouble()
         val logo = data.getJSONObject("urls").optString("logo")
         val aspect = if (logo.isEmpty()) null else (logoAspect(logo) ?: 4.0)
+        android.util.Log.i("PhoneNav", "logo ${System.currentTimeMillis() - b0}ms")
         val profile = PhoneTitleGeometry.profile(dm.widthPixels / density, 16.0, density, aspect, inputs.settings.optString("watchedTickPosition", "bottom-left"))
         val tint = inputs.settings.optBoolean("detailsArtworkTint", true)
         // the page colour the web samples from the artwork is not ported yet: the web's default backdrop colour
@@ -93,9 +119,19 @@ object PhoneNavigator {
 
     /** Build the title's page and draw it on top; false when it is not a title this draws or cannot be loaded. */
     fun open(context: Context, key: String, serverId: String?, replace: Boolean = false): Boolean {
-        val entry = build(context, key, serverId) ?: return false
+        val t0 = System.currentTimeMillis()
+        // The page is drawn from the title alone; its related / extras shelves (a slow lookup) are added when they arrive.
+        val entry = build(context, key, serverId, skipMore = true) ?: return false
+        android.util.Log.i("PhoneNav", "built $key in ${System.currentTimeMillis() - t0}ms")
         android.util.Log.i("PhoneNav", "open $key" + (if (replace) " (replace)" else ""))
-        return show(entry, replace)
+        val ok = show(entry, replace)
+        if (ok) Thread {
+            try {
+                val full = build(context, key, serverId) ?: return@Thread
+                if (synchronized(stack) { stack.lastOrNull()?.key } == key) show(full, replace = true)
+            } catch (e: Exception) { android.util.Log.w("PhoneNav", "shelves for $key failed: ${SpLog.msg(e)}") }
+        }.start()
+        return ok
     }
 
     /** Hardware / gesture Back: one page down, or off the screen at the last one. True when it was handled here. */
@@ -362,10 +398,10 @@ object PhoneNavigator {
         if (item.optString("type") in setOf("movie", "episode") && Js.truthy(item.opt("canPlay"))) {
             val have = PhoneDownloader.saved(context, top.key)
             val label = if (have == null) "Download" else if (have.optString("status") == "complete") "Remove download" else if (have.optString("status") == "error") "Retry download" else "Downloading…"
-            rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", label).put("icon", "download").put("chevron", false).put("disabled", have != null && have.optString("status") in setOf("downloading", "queued")))
+            rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", label).put("icon", NativeTitleMenu.icon("download")).put("chevron", false).put("disabled", have != null && have.optString("status") in setOf("downloading", "queued")))
             acts.add("download")
         }
-        if (item.optString("type") == "season") { rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", "Download season").put("icon", "download").put("chevron", false)); acts.add("download-season") }
+        if (item.optString("type") == "season") { rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", "Download season").put("icon", NativeTitleMenu.icon("download")).put("chevron", false)); acts.add("download-season") }
         moreActs = acts
         NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "menu").put("title", item.optString("title")).put("rows", rows).toString())
     }
@@ -386,9 +422,10 @@ object PhoneNavigator {
                 val have = PhoneDownloader.saved(context, top.key)
                 val act2 = NativePhoneDetailsPlugin.instance?.activity
                 if (have != null && have.optString("status") == "complete") { PhoneDownloader.remove(context, top.key); act2?.runOnUiThread { AppToast.show(act2, "Download removed", false) } }
-                else PhoneDownloader.start(context, top.key, top.serverId, have?.optString("id").orEmpty()) { m -> act2?.runOnUiThread { AppToast.show(act2, m, false) } }
+                else if (have == null) act2?.let { PhoneCardMenu.chooseQuality(it, top.key, top.serverId) }
+                else PhoneDownloader.start(context, top.key, top.serverId, have.optString("id")) { m -> act2?.runOnUiThread { AppToast.show(act2, m, false) } }
             }
-            act == "download-season" -> { val act2 = NativePhoneDetailsPlugin.instance?.activity; PhoneDownloader.startSeason(context, top.key, top.serverId) { m -> act2?.runOnUiThread { AppToast.show(act2, m, false) } } }
+            act == "download-season" -> { val act2 = NativePhoneDetailsPlugin.instance?.activity; act2?.let { PhoneCardMenu.chooseQuality(it, top.key, top.serverId, season = true) } }
             act == "play-version" || act == "audio" || act == "subtitles" -> trackSheet(context, top, act)
             act == "details" -> details(top)
             act == "file-info" -> fileInfo(context, top)

@@ -202,16 +202,23 @@ object NativeItemExtras {
         phoneInputs(context, key, serverId)?.let { com.servermanagerportal.mediaplayer.data.PhoneTitleData.derive(it) }
 
     /** What the phone title page is derived from (see `PhoneTitleData`), or null for a type it does not draw. */
-    fun phoneInputs(context: Context, key: String, serverId: String?): com.servermanagerportal.mediaplayer.data.PhoneTitleData.Inputs? {
+    fun phoneInputs(context: Context, key: String, serverId: String?, skipMore: Boolean = false): com.servermanagerportal.mediaplayer.data.PhoneTitleData.Inputs? {
         val routes = routes(context)
         val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
         val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
         val groups = setOf("all")
-        val answer = routes.handle("/api/media-player/item/$enc", "GET", q, JSONObject(), groups) ?: return null
-        val item = answer.optJSONObject("item") ?: return null
-        val type = item.optString("type")
-        if (type != "movie" && type != "show" && type != "season" && type != "episode") return null
-        val more = routes.handle("/api/media-player/item/$enc/more", "GET", q, JSONObject(), groups)
+        // the page's two answers are asked together: the title, and the related / extras shelves
+        var moreAnswer: JSONObject? = null
+        val p0 = System.currentTimeMillis()
+        val moreThread = Thread { moreAnswer = try { routes.handle("/api/media-player/item/$enc/more", "GET", q, JSONObject(), groups) } catch (_: Exception) { null }; android.util.Log.i("PhoneNav", "more route ${System.currentTimeMillis() - p0}ms") }
+        if (!skipMore) moreThread.start()
+        val answer = routes.handle("/api/media-player/item/$enc", "GET", q, JSONObject(), groups)
+        android.util.Log.i("PhoneNav", "item route ${System.currentTimeMillis() - p0}ms")
+        val item = answer?.optJSONObject("item")
+        val type = item?.optString("type").orEmpty()
+        if (answer == null || item == null || (type != "movie" && type != "show" && type != "season" && type != "episode")) return null
+        if (!skipMore) moreThread.join()
+        val more = moreAnswer
         val prefs = CapacitorPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
