@@ -77,6 +77,18 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.901': [
+        {
+            title: 'Phone',
+            items: [
+                'The phone app is now fully native: Home, library browsing with filters and A-Z, search, Watchlist, Playlists, History, Insights, Downloads, Live TV and Settings all open instantly from the menu',
+                'Home paints your saved layout as soon as the app opens, then refreshes in the background',
+                'Switch User is in the menu, and cast cards open a person page with their titles on your server',
+                'Settings no longer shows the TV-only Screensaver tab, and the screensaver never runs on phones',
+                'Phones and tablets can now install the app (the Leanback requirement is gone)',
+            ],
+        },
+    ],
     '1.0.900': [
         {
             title: 'TV',
