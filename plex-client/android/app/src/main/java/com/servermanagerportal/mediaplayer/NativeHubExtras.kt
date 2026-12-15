@@ -61,7 +61,7 @@ object NativeHubExtras {
             .put("chips", H.chips(item, focus, env))
             .put("pills", ItemChips.ratingPills(focus.optJSONObject("ratings") ?: item.optJSONObject("ratings"), settings.optJSONObject("ratingSources"), focus.optJSONObject("ratings")))
             .put("tabs", H.tabs(showKey, seasons, activeKey, t))
-            .put("episodes", H.episodes(episodes, spoilers, settings.optBoolean("showEpisodeFilePills", true)))
+            .put("episodes", H.episodes(episodes, spoilers, settings.optBoolean("showEpisodeFilePills", false)))
             .put("cast", H.cast(focus))
             .put("techSpec", H.techSpec(focus, settings, PlayerMemory(prefs, NativeUserData.dataPrefix())))
             .put("spotlight", spot)
