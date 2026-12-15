@@ -400,7 +400,7 @@ export const PosterSetsSearchView: React.FC = () => {
                                     </button>
                                 ))}
                                 <a
-                                    href={searchProvider === 'posterdb' ? 'https://theposterdb.com/' : 'https://mediux.pro/'}
+                                    href={searchProvider === 'posterdb' ? 'https://theposterdb.com/' : 'https://mediux.io/'}
                                     target="_blank"
                                     rel="noreferrer"
                                     className={`${buttonClass} no-underline`}

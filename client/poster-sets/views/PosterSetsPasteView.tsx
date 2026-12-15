@@ -359,7 +359,7 @@ export const PosterSetsPasteView: React.FC = () => {
                         </p>
                     </div>
                     <a
-                        href={findProvider === 'posterdb' ? 'https://theposterdb.com/' : 'https://mediux.pro/'}
+                        href={findProvider === 'posterdb' ? 'https://theposterdb.com/' : 'https://mediux.io/'}
                         target="_blank"
                         rel="noreferrer"
                         className={`${buttonClass} no-underline shrink-0`}
@@ -414,7 +414,7 @@ export const PosterSetsPasteView: React.FC = () => {
                     <p className="text-xs font-bold uppercase tracking-wide text-muted">Full URL</p>
                     <input
                         className={fieldClass}
-                        placeholder="https://mediux.pro/sets/… · https://theposterdb.com/set/… · /user/… · /recent · /feed · /posters/…"
+                        placeholder="https://mediux.io/sets/… · https://theposterdb.com/set/… · /user/… · /recent · /feed · /posters/…"
                         value={url}
                         onChange={(event) => setUrl(event.target.value)}
                         onKeyDown={(event) => {
@@ -617,7 +617,7 @@ export const PosterSetsPasteView: React.FC = () => {
                         className={`appearance-none text-[16px] leading-5 ${fieldClass} min-h-36 font-mono text-[16px]`}
                         value={bulkText}
                         onChange={(event) => setBulkText(event.target.value)}
-                        placeholder={'https://mediux.pro/sets/123\nhttps://theposterdb.com/set/456\nhttps://theposterdb.com/posters/789'}
+                        placeholder={'https://mediux.io/sets/123\nhttps://theposterdb.com/set/456\nhttps://theposterdb.com/posters/789'}
                     />
                     <div className="flex flex-wrap gap-2">
                         <button type="button" className={primaryButtonClass} disabled={busy !== null || !bulkText.trim()} onClick={() => void runBulk(false)}>

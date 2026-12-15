@@ -175,7 +175,7 @@ export const parseSetRef = (rawUrl: string): {
     } catch {
         host = '';
     }
-    if (host === 'mediux.pro' || host.endsWith('.mediux.pro')) {
+    if (host === 'mediux.io' || host.endsWith('.mediux.io') || host === 'mediux.pro' || host.endsWith('.mediux.pro')) {
         const match = url.match(/\/sets?\/(\d+)/i);
         return { provider: 'mediux', setId: match?.[1] || null, kind: match ? 'set' : null, url };
     }
@@ -200,7 +200,7 @@ export const parseSetRef = (rawUrl: string): {
 export const buildSetUrl = (provider: SetProvider, rawId: string, kind: 'set' | 'poster' | 'user' = 'set') => {
     const id = String(rawId || '').trim().replace(/^#/, '');
     if (!id) return '';
-    if (provider === 'mediux') return `https://mediux.pro/sets/${encodeURIComponent(id)}`;
+    if (provider === 'mediux') return `https://mediux.io/sets/${encodeURIComponent(id)}`;
     if (kind === 'poster' && /^\d+$/.test(id)) return `https://theposterdb.com/poster/${id}`;
     if (kind === 'user' || !/^\d+$/.test(id)) return `https://theposterdb.com/user/${encodeURIComponent(id)}`;
     return `https://theposterdb.com/set/${id}`;

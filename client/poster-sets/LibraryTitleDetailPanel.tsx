@@ -366,8 +366,8 @@ export function LibraryTitleDetailPanel({
                     title: libraryItem.title,
                     year: libraryItem.year ?? null,
                     url: libraryItem.mediaType === 'show'
-                        ? `https://mediux.pro/shows/${tmdbId}`
-                        : `https://mediux.pro/movies/${tmdbId}`,
+                        ? `https://mediux.io/shows/${tmdbId}`
+                        : `https://mediux.io/movies/${tmdbId}`,
                     mediaType: libraryItem.mediaType,
                     provider: 'mediux',
                     thumbUrl: '',
