@@ -1312,6 +1312,12 @@ public class PlayerActivity extends AppCompatActivity {
                 );
             }
 
+            // Home trailers are an adaptive HLS ladder: start on the best rendition, not the lowest the estimator guesses
+            if (currentUrl != null && currentUrl.contains("provider.plex.tv")) {
+                trackSelector.setParameters(trackSelector.buildUponParameters()
+                    .setForceHighestSupportedBitrate(true).setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE).setMaxVideoBitrate(Integer.MAX_VALUE));
+            }
+
             // handleAudioFocus: pause for calls / other apps / Assistant and duck for
             // short prompts. Becoming noisy: pause when headphones or BT audio drop.
             player = new ExoPlayer.Builder(this, renderersFactory)

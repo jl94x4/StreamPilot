@@ -158,7 +158,9 @@ class HeroEnrichment(
         for (hub in hubs) for (item in Js.list(hub.opt("items"))) {
             val type = Js.str(item.opt("type"))
             val isTv = type == "show" || type == "season" || type == "episode"
-            if (hasTmdb(item) && (!isTv || nonEmpty(item.opt("networkLabels")))) continue
+            // a season or episode with no text of its own (every episode added at once) borrows the show's
+            val bare = (type == "season" || type == "episode") && !Js.truthy(item.opt("summary"))
+            if (!bare && hasTmdb(item) && (!isTv || nonEmpty(item.opt("networkLabels")))) continue
             when (type) {
                 "episode" -> digits(item.opt("grandparentRatingKey")).takeIf { it.isNotEmpty() }?.let { showKeys.add(it) }
                 "season" -> digits(item.opt("parentRatingKey")).takeIf { it.isNotEmpty() }?.let { showKeys.add(it) }
@@ -174,7 +176,7 @@ class HeroEnrichment(
                 val id = digits(meta.opt("ratingKey"))
                 if (id.isEmpty()) continue
                 val mapped = mapper.mapItem(meta)
-                if (!Js.truthy(mapped.opt("studio")) && !nonEmpty(mapped.opt("networkLabels")) && !nonEmpty(mapped.opt("studioLabels")) && !Js.truthy(mapped.opt("tmdbId"))) continue
+                if (!Js.truthy(mapped.opt("summary")) && !Js.truthy(mapped.opt("studio")) && !nonEmpty(mapped.opt("networkLabels")) && !nonEmpty(mapped.opt("studioLabels")) && !Js.truthy(mapped.opt("tmdbId"))) continue
                 byKey[id] = mapped
             }
         }
@@ -190,6 +192,13 @@ class HeroEnrichment(
                 next.put("studio", or(item.opt("studio"), brand.opt("studio") ?: ""))
                 next.put("studioLabels", if (nonEmpty(item.opt("studioLabels"))) item.opt("studioLabels") else if (nonEmpty(brand.opt("studioLabels"))) brand.opt("studioLabels") else item.opt("studioLabels") ?: JSONObject.NULL)
                 next.put("networkLabels", if (nonEmpty(item.opt("networkLabels"))) item.opt("networkLabels") else if (nonEmpty(brand.opt("networkLabels"))) brand.opt("networkLabels") else item.opt("networkLabels") ?: JSONObject.NULL)
+                if (tvChild && !Js.truthy(item.opt("summary")) && Js.truthy(brand.opt("summary"))) {
+                    for (k in listOf("summary", "tagline", "year", "contentRating", "genres", "ratings", "cast", "directors")) {
+                        val v = brand.opt(k)
+                        val have = item.opt(k)
+                        if (v != null && v != JSONObject.NULL && !Js.truthy(have) && !nonEmpty(have)) next.put(k, v)
+                    }
+                }
                 if (tvChild) next.put("showTmdbId", or(item.opt("showTmdbId"), Js.first(brand.opt("tmdbId")) ?: JSONObject.NULL))
                 if (type == "show" || type == "movie") next.put("tmdbId", or(item.opt("tmdbId"), brand.opt("tmdbId")))
                 val ie = item.optJSONObject("externalIds")

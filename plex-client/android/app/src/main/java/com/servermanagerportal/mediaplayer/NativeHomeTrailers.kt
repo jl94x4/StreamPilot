@@ -206,6 +206,9 @@ object NativeHomeTrailers {
         return url
     }
 
+    /** True while the cards of the last built row can still be played (their stream keys are remembered). */
+    fun stillShown(): Boolean = shown.isNotEmpty()
+
     /** The clip's stream address and title for a shown card, or null. */
     fun stream(context: Context, key: String): Pair<String, String>? {
         val c = shown[key] ?: return null

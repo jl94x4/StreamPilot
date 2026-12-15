@@ -836,11 +836,18 @@ object NativeBoot {
     @Volatile private var trailerItems: List<JSONObject>? = null
 
     /** Settings > Home > Trailers: Plex's trailer hubs as a 16:9 row under Continue Watching, fetched after Home is up. */
+    /** The trailers picked for this run, kept (with the settings that chose them) so Home's redraws do not shuffle them again. */
+    @Volatile private var frozenTrailers: List<JSONObject>? = null
+    @Volatile private var frozenSig = ""
+
     private fun trailersRow(context: Context, home: JSONObject) {
         if (!isTv(context)) return
         Thread {
             try {
-                val list = NativeHomeTrailers.items(context)
+                val p = NativeSettings(CapacitorPrefs(context)).player()
+                val sig = listOf("homeTrailers", "homeTrailersSources", "homeTrailersUpcomingOnly", "homeTrailersHideOwned", "homeTrailersArt").joinToString("|") { p.opt(it)?.toString().orEmpty() }
+                val kept = frozenTrailers
+                val list = if (kept != null && sig == frozenSig && kept.isNotEmpty() && NativeHomeTrailers.stillShown()) kept else NativeHomeTrailers.items(context).also { if (it.isNotEmpty()) { frozenTrailers = it; frozenSig = sig } }
                 trailerItems = list
                 android.util.Log.i("NativeBoot", "trailers row " + list.size)
                 if (list.isNotEmpty()) drawRows(context, homeRows(context, home))

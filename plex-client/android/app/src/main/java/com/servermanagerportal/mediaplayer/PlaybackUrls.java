@@ -18,6 +18,8 @@ final class PlaybackUrls {
     static boolean isTranscodeUrl(String url) {
         if (url == null) return false;
         String lower = url.toLowerCase(Locale.US);
+        // a Home trailer is a ready-made clip from Plex's cloud (its HLS playlist seeks like a file): there is no server session to rebuild on a seek
+        if (lower.contains("provider.plex.tv")) return false;
         return lower.contains(".m3u8") || lower.contains("/transcode/") || lower.contains("/hls/");
     }
 
