@@ -341,6 +341,7 @@ object PlayerLauncher {
             putExtra(PlayerActivity.EXTRA_SEEK_FORWARD_SEC, settings.optInt("seekForwardSec", 10))
             putExtra(PlayerActivity.EXTRA_CONTROLS_TIMEOUT_SEC, settings.optInt("controlsTimeoutSec", 5))
             putExtra(PlayerActivity.EXTRA_SHOW_CLOCK, settings.optBoolean("showClock", true))
+            putExtra("plexPlayerLayout", settings.optBoolean("plexPlayerLayout", false))
             putExtra(PlayerActivity.EXTRA_NATIVE_LAUNCH, true)
         }
 

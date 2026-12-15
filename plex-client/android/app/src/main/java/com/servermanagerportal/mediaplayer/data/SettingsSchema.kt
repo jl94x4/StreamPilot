@@ -155,6 +155,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         val r = Rows("playback", acts)
         r.heading(t("settingsSectionPlayer"))
         r.tg("playerInfoChips")
+        r.tg("plexPlayerLayout")
         r.tg("skipResumePrompt")
         r.ch("seekBackSec", settings.optInt("seekBackSec", 10).toString(), secondsOf(listOf(5, 10, 15, 30, 60)))
         r.ch("seekForwardSec", settings.optInt("seekForwardSec", 10).toString(), secondsOf(listOf(5, 10, 15, 30, 60)))

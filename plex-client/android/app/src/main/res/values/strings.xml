@@ -23,6 +23,7 @@
     <string name="player_faces_learned">Got it: %1$s will be recognised from now on</string>
     <string name="player_playback_options">Playback Options</string>
     <string name="player_ends_at">Ends %1$s</string>
+    <string name="player_ends_at_plex">Ends at %1$s</string>
     <string name="player_quality">Quality</string>
     <string name="player_audio">Audio</string>
     <string name="player_subs">Subtitles</string>

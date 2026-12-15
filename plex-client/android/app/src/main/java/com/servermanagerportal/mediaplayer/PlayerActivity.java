@@ -521,6 +521,9 @@ public class PlayerActivity extends AppCompatActivity {
     private long seekForwardMs = 10_000L;
     private long controlsTimeoutMs = 5_000L;
     private boolean showClock = true;
+    /** Settings → Plex Video Player Layout: the controls are rearranged like the official Plex player. */
+    private boolean plexLayout = false;
+    private PlayerPlexLayout plex;
     /** Settings > Chapters: the chapter button, name, bar ticks and scrub name. Off hides them all. */
     private boolean showChapters = true;
 
@@ -1354,6 +1357,17 @@ public class PlayerActivity extends AppCompatActivity {
             wirePlayerListener();
             sessionController.start(player);
             wireControls();
+            if (plexLayout) {
+                plex = new PlayerPlexLayout(this, new PlayerPlexLayout.Host() {
+                    @Override public void pickChapter(long startMs) { seekToContent(startMs, true); bumpChrome(); }
+                    @Override public void bump() { bumpChrome(); }
+                    @Override public void openAudio() { if (audioBtn != null) audioBtn.performClick(); }
+                });
+                plex.apply();
+                pushPlexChapters();
+                applyTitleChrome();
+                updateModeChip();
+            }
             updateActionVisibility();
             updateChipLabels();
             bumpChrome();
@@ -2360,6 +2374,7 @@ public class PlayerActivity extends AppCompatActivity {
                     }
                 }
                 applyEpisodeNavButtons();
+                pushPlexChapters();
             }
 
             if (root.has("qualities")) {
@@ -2447,6 +2462,12 @@ public class PlayerActivity extends AppCompatActivity {
             if (detailsView != null) {
                 detailsView.setText(partsDetails);
                 detailsView.setVisibility(parts && !partsDetails.isEmpty() ? View.VISIBLE : View.GONE);
+            }
+            if (plex != null && !musicMode && detailsView != null) {
+                String line = parts ? plex.detailsLine(partsCode, partsName, partsDetails) : "";
+                detailsView.setText(line);
+                detailsView.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
+                plex.hideDetailsExtras(epRow);
             }
         }
         applyArtChrome();
@@ -3045,6 +3066,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Down from the transport row (not the seek bar) opens the strip. */
     private boolean canOpenCastStrip() {
+        if (plex != null) return false; // the Plex layout has the chapters shelf under the bar instead
         if (!hasCast() || isCastStripVisible()) return false;
         View focus = getCurrentFocus();
         return focus != null && focus != seekBar && chrome != null && isDescendantOf(focus, chrome);
@@ -6038,7 +6060,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (duration <= 0 || remaining <= 0) {
                 endsAtView.setVisibility(View.GONE);
             } else {
-                endsAtView.setText(getString(R.string.player_ends_at, formatEndsAt(remaining)));
+                endsAtView.setText(getString(plex != null ? R.string.player_ends_at_plex : R.string.player_ends_at, formatEndsAt(remaining)));
                 endsAtView.setVisibility(View.VISIBLE);
             }
         }
@@ -6672,6 +6694,7 @@ public class PlayerActivity extends AppCompatActivity {
         // Nothing may pull the controls (and focus) up from under the session-ended box.
         if (visible && serverTerminated) return;
         boolean wasHidden = chrome == null || chrome.getVisibility() != View.VISIBLE;
+        if (plex != null && !visible) plex.reset();
         // A menu blocks focus on the controls while it is open. If one ever closed without
         // undoing that, the cog and seek bar could not be reached again: undo it whenever the
         // controls show with no menu up.
@@ -7045,6 +7068,7 @@ public class PlayerActivity extends AppCompatActivity {
     /** Badge after the codecs: SRT / PGS / … for the subtitle currently in use. Hidden when Off. */
     private void updateSubtitleChip() {
         updateAudioFxChip();
+        updatePlexChips();
         if (subtitleChipView == null) return;
         boolean modeShown = chipShown(modeChipView);
         boolean resolutionShown = chipShown(resolutionChipView)
@@ -7057,6 +7081,43 @@ public class PlayerActivity extends AppCompatActivity {
         subtitleChipView.setText(label);
         subtitleChipView.setVisibility(View.VISIBLE);
         setChipStartMargin(subtitleChipView, modeShown || resolutionShown);
+    }
+
+    /** Plex Video Player Layout: hands the session's chapters to the shelf (also right after it is built, as the session can be read first). */
+    private void pushPlexChapters() {
+        if (plex == null) return;
+        java.util.List<String> cTitles = new ArrayList<>();
+        java.util.List<Long> cStarts = new ArrayList<>();
+        for (OptionItem ch : chapters) {
+            try { cStarts.add(Long.parseLong(ch.id)); cTitles.add(ch.label); } catch (Exception ignored) { SpLog.swallowed(ignored); }
+        }
+        plex.chapters(cTitles, cStarts, previewThumbTemplate, logoExecutor);
+    }
+
+    /** Plex Video Player Layout: the format pills under the details, worded like the Plex player. */
+    private void updatePlexChips() {
+        if (plex == null) return;
+        String mode = chipShown(modeChipView) ? String.valueOf(modeChipView.getText()) : "";
+        String res = chipShown(resolutionChipView) ? String.valueOf(resolutionChipView.getText()) : "";
+        String vc = chipShown(videoCodecChipView) ? String.valueOf(videoCodecChipView.getText()) : "";
+        if (vc.equalsIgnoreCase("H264")) vc = "H.264";
+        else if (vc.equalsIgnoreCase("H265")) vc = "H.265";
+        String video = (res + " " + vc).trim();
+        String ac = chipShown(audioCodecChipView) ? String.valueOf(audioCodecChipView.getText()) : "";
+        String lang = "";
+        OptionItem row = musicMode ? null : findAudioOption(audioStreamId);
+        if (row != null) {
+            if (row.language != null && !row.language.isEmpty()) {
+                String n = java.util.Locale.forLanguageTag(row.language).getDisplayLanguage(java.util.Locale.ENGLISH);
+                if (!n.isEmpty() && !n.equalsIgnoreCase(row.language)) lang = n;
+            }
+            if (lang.isEmpty() && row.label != null) {
+                int i = row.label.indexOf(" (");
+                if (i > 0) lang = row.label.substring(0, i);
+            }
+        }
+        String sub = chipShown(subtitleChipView) ? String.valueOf(subtitleChipView.getText()) : "";
+        plex.chips(mode, video, ac.isEmpty() ? "" : lang, ac, sub);
     }
 
     /** Pill while the server is applying Boost dialog / Normalize loudness (the stream URL carries the flags). */
@@ -7882,6 +7943,7 @@ public class PlayerActivity extends AppCompatActivity {
         seekForwardMs = clampSeconds(intent.getIntExtra(EXTRA_SEEK_FORWARD_SEC, 10), 5, 60, 10) * 1000L;
         controlsTimeoutMs = clampSeconds(intent.getIntExtra(EXTRA_CONTROLS_TIMEOUT_SEC, 5), 3, 15, 5) * 1000L;
         showClock = intent.getBooleanExtra(EXTRA_SHOW_CLOCK, true);
+        plexLayout = intent.getBooleanExtra("plexPlayerLayout", false);
     }
 
     private static int clampSeconds(int value, int min, int max, int fallback) {
