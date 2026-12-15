@@ -845,6 +845,7 @@ object NativeNavigator {
         if (act == "details") { details(context); return }
         if (act == "file-info") { fileInfo(context); return }
         if (act == "noop") return
+        if (act == "close") { closeMenu(); return }
         closeMenu()
         if (act.startsWith("pk:")) { applyPick(context, act.removePrefix("pk:")); return }
         when {
@@ -996,6 +997,7 @@ object NativeNavigator {
         val plugin = NativeHomePlugin.instance ?: return
         val items = org.json.JSONArray(); val acts = ArrayList<String>()
         items.put(JSONObject().put("k", "row").put("label", strings.t("mediaPlayerPage.back")).put("icon", NativeTitleMenu.icon("chevron-left")).put("chev", false).put("dis", false).put("sub", false).put("cur", false)); acts.add("main")
+        acts.add("close") // the Back row of a text popup (More details, File Info) just closes it
         for ((cap, text) in blocks) { items.put(JSONObject().put("k", "text").put("label", cap).put("val", text).put("dis", false)); acts.add("noop") }
         menuActs = acts
         menuOpen = true

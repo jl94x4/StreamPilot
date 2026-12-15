@@ -1575,3 +1575,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Home Trailers: the picked set is frozen until the next launch or a trailer setting change; trailer clips seek directly (no server remux) and start on the top HLS rendition; side nav panel uses the context-menu grey; a season/episode hub card with no text of its own (all episodes added at once) borrows the show's summary/year/etc.
 - Show pages: removed the "N Season(s)" heading above the season posters (1.0.912).
 - Movie title page: clear logo box grown (200x47.5 -> 280x67.5 units, gap above shrunk to match); description sits 2.5 units lower so its selection plate clears the ratings row.
+- Text popups (More details, File Info): the Back row now closes the popup instead of doing nothing / reopening the menu.
