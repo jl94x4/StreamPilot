@@ -828,6 +828,8 @@ object NativeNavigator {
                 val built = NativeTitleMenu.build(strings, extras, input, admin, allowDelete, NativeSettings(prefs).player().optJSONArray("spoilerShows"))
                 menuActs = built.acts
                 menuOpen = true
+                // Settings → Plex More Context Menu: only this ⋯ list takes the Plex look
+                if (NativeSettings(prefs).player().optBoolean("plexMoreMenu", false)) built.json.put("plex", true)
                 plugin.showMenuJson(built.json.toString())
             } catch (e: Exception) { android.util.Log.w("NativeNav", "menu failed: ${SpLog.msg(e)}") }
         }.start()

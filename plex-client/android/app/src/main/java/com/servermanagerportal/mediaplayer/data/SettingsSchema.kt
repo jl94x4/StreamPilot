@@ -213,6 +213,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("trailerOnUp")
         r.tg("skipSingleSeason")
         r.tg("showEpisodeFilePills")
+        r.tg("plexMoreMenu")
         r.tg("cinematicIntro")
         r.tg("actionButtonNames")
         r.tg("showServerIcon")

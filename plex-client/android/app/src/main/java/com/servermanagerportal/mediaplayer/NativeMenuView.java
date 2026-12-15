@@ -55,6 +55,8 @@ final class NativeMenuView extends FrameLayout {
     private final ScrollView scroll;
     private final LinearLayout column;
     private final LinearLayout panel;
+    /** Settings → Plex More Context Menu: the title page's ⋯ list drawn as a floating glass panel, like the official Plex app. */
+    private boolean plex;
 
     private static final class Cell {
         String kind;
@@ -119,6 +121,51 @@ final class NativeMenuView extends FrameLayout {
         column.setPadding(px(24), px(18), px(24), px(18));
         scroll.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void classicLook() {
+        plex = false;
+        setBackgroundColor(0x59000000);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF1C1E24);
+        bg.setCornerRadius(px(28));
+        bg.setStroke(Math.max(1, px(1.5f)), 0x29FFFFFF);
+        panel.setBackground(bg);
+        panel.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), px(28));
+            }
+        });
+        LayoutParams lp = (LayoutParams) panel.getLayoutParams();
+        lp.width = px(460);
+        lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        lp.gravity = Gravity.END;
+        lp.setMargins(0, px(24), px(23), px(24));
+        panel.setLayoutParams(lp);
+        column.setPadding(px(24), px(18), px(24), px(18));
+    }
+
+    private void plexLook() {
+        plex = true;
+        setBackgroundColor(0x24000000);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xF52B2B2E);
+        bg.setCornerRadius(px(40));
+        bg.setStroke(Math.max(1, px(1.5f)), 0x40FFFFFF);
+        panel.setBackground(bg);
+        panel.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), px(40));
+            }
+        });
+        LayoutParams lp = (LayoutParams) panel.getLayoutParams();
+        lp.width = px(466);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.setMargins(px(517), px(60), 0, px(60));
+        panel.setLayoutParams(lp);
+        column.setPadding(px(15), px(16), px(15), px(16));
     }
 
     private final android.view.ViewTreeObserver.OnGlobalFocusChangeListener keepFocus = (oldFocus, newFocus) -> {
@@ -214,11 +261,14 @@ final class NativeMenuView extends FrameLayout {
         column.removeAllViews();
         cells.clear();
         Context c = getContext();
+        if (root.optBoolean("plex", false)) plexLook(); else classicLook();
 
         String logoData = root.optString("logoData", "");
         String logoUrl = root.optString("logoUrl", "");
         String title = root.optString("title", "");
-        if (!logoData.isEmpty() || !logoUrl.isEmpty()) {
+        if (plex) {
+            // the Plex list has no logo or title above it
+        } else if (!logoData.isEmpty() || !logoUrl.isEmpty()) {
             ImageView logo = new ImageView(c);
             logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(124));
@@ -244,7 +294,7 @@ final class NativeMenuView extends FrameLayout {
             column.addView(t, llp);
         }
         String server = root.optString("server", "");
-        if (!server.isEmpty()) {
+        if (!server.isEmpty() && !plex) {
             TextView t = text(server.toUpperCase(), 17, 0xB3FFFFFF, true);
             t.setGravity(Gravity.CENTER);
             t.setLetterSpacing(0.1f);
@@ -261,11 +311,19 @@ final class NativeMenuView extends FrameLayout {
             cell.index = i;
             cell.disabled = it.optBoolean("dis", false);
             if ("stars".equals(kind)) buildStars(cell, it);
+            else if ("pill".equals(kind) && plex) { cell.kind = "row"; buildRow(cell, it); }
             else if ("pill".equals(kind)) buildPill(cell, it);
             else if ("text".equals(kind)) buildText(cell, it);
             else if ("info".equals(kind)) buildInfo(cell, it);
             else buildRow(cell, it);
             cells.add(cell);
+        }
+        if (plex) {
+            // as tall as its rows (up to the screen), not a full-height column
+            column.measure(MeasureSpec.makeMeasureSpec(px(466), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            LayoutParams lp = (LayoutParams) panel.getLayoutParams();
+            lp.height = Math.min(column.getMeasuredHeight(), px(960));
+            panel.setLayoutParams(lp);
         }
     }
 
@@ -372,6 +430,7 @@ final class NativeMenuView extends FrameLayout {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        if (plex) { buildPlexRow(cell, it); return; }
         boolean big = it.optBoolean("rawIcon", false); // a server's picture: twice the size of a glyph
         row.setPadding(px(it.optBoolean("sub", false) ? 62 : (big ? 14 : 22)), 0, px(18), 0);
         Bitmap ic = icon(it);
@@ -414,6 +473,57 @@ final class NativeMenuView extends FrameLayout {
             cell.chev = chev;
         }
         column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(big ? 72 : 60)));
+        cell.view = row;
+    }
+
+    /** Plex More Context Menu row: glyph, label (with its value under it), thin chevron; the one in focus is a white pill. */
+    private void buildPlexRow(Cell cell, JSONObject it) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(it.optBoolean("sub", false) ? 52 : 22), 0, px(18), 0);
+        Bitmap ic = icon(it);
+        boolean big = it.optBoolean("rawIcon", false);
+        if (ic != null) {
+            ImageView iv = new ImageView(getContext());
+            iv.setImageBitmap(ic);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(big ? 44 : 24), px(big ? 44 : 24));
+            ilp.rightMargin = px(big ? 18 : 22);
+            row.addView(iv, ilp);
+            cell.iconView = iv;
+            cell.rawIcon = big;
+        }
+        LinearLayout words = new LinearLayout(getContext());
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setGravity(Gravity.CENTER_VERTICAL);
+        TextView label = text(it.optString("label"), 29, cell.disabled ? 0x80FFFFFF : 0xFFFFFFFF, false);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(label);
+        cell.label = label;
+        String val = it.optString("val", "");
+        if (!val.isEmpty()) {
+            cell.valueDim = true;
+            TextView v = text(val, 26, 0xB3FFFFFF, false);
+            v.setSingleLine(true);
+            v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            vlp.topMargin = px(2);
+            words.addView(v, vlp);
+            cell.value = v;
+        }
+        row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (it.optBoolean("tick", false)) {
+            TextView tick = text("✓", 32, 0xFFFFFFFF, false);
+            row.addView(tick);
+            cell.chev = tick;
+        }
+        if (it.optBoolean("chev", false)) {
+            TextView chev = text("›", 44, 0xE6FFFFFF, false);
+            row.addView(chev);
+            cell.chev = chev;
+        }
+        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(val.isEmpty() ? 66 : 96)));
         cell.view = row;
     }
 
@@ -492,7 +602,7 @@ final class NativeMenuView extends FrameLayout {
         }
         if ("text".equals(cell.kind) || "info".equals(cell.kind)) return;
         boolean pill = "pill".equals(cell.kind);
-        if (focused) cell.view.setBackground(fillShape(Color.WHITE, px(pill ? 40 : 30)));
+        if (focused) cell.view.setBackground(fillShape(Color.WHITE, px(plex ? 40 : pill ? 40 : 30)));
         else cell.view.setBackground(pill ? fillShape(0x29FFFFFF, px(40)) : null);
         if (pill && !focused) ink = Color.WHITE;
         if (cell.label != null) cell.label.setTextColor(ink);
