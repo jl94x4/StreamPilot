@@ -200,7 +200,7 @@ final class NativeAuthView extends FrameLayout {
         left.setClipChildren(false);
         ImageView mark = new ImageView(getContext());
         mark.setScaleType(ImageView.ScaleType.FIT_START);
-        try (InputStream in = getContext().getAssets().open("public/logo.png")) {
+        try (InputStream in = getContext().getAssets().open("native/logo.png")) {
             Bitmap b = BitmapFactory.decodeStream(in);
             if (b != null) mark.setImageBitmap(b);
         } catch (Throwable ignored) {
@@ -302,7 +302,7 @@ final class NativeAuthView extends FrameLayout {
         col.setPadding(0, 0, 0, dp(32));
         ImageView mark = new ImageView(getContext());
         mark.setScaleType(ImageView.ScaleType.FIT_START);
-        try (InputStream in = getContext().getAssets().open("public/logo.png")) {
+        try (InputStream in = getContext().getAssets().open("native/logo.png")) {
             Bitmap b = BitmapFactory.decodeStream(in);
             if (b != null) mark.setImageBitmap(b);
         } catch (Throwable ignored) { /* no logo */ }
@@ -487,7 +487,7 @@ final class NativeAuthView extends FrameLayout {
     private void logo(ViewGroup into, boolean center) {
         ImageView logo = new ImageView(getContext());
         logo.setScaleType(ImageView.ScaleType.FIT_START);
-        try (InputStream in = getContext().getAssets().open("public/logo.png")) {
+        try (InputStream in = getContext().getAssets().open("native/logo.png")) {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inSampleSize = 2;
             Bitmap b = BitmapFactory.decodeStream(in, null, o);
@@ -609,7 +609,7 @@ final class NativeAuthView extends FrameLayout {
         column.setPadding(dp(phone ? 24 : 110), dp(phone ? 56 : 40), dp(phone ? 24 : 96), dp(phone ? 32 : 40));
         ImageView mark = new ImageView(getContext());
         mark.setScaleType(ImageView.ScaleType.FIT_START);
-        try (InputStream in = getContext().getAssets().open("public/logo.png")) {
+        try (InputStream in = getContext().getAssets().open("native/logo.png")) {
             Bitmap b = BitmapFactory.decodeStream(in);
             if (b != null) mark.setImageBitmap(b);
         } catch (Throwable ignored) {

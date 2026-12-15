@@ -207,7 +207,7 @@ object NativeBrowse {
                 val total = page.optInt("total")
                 curLayout = page.getJSONObject("layout")
                 val data = JSONObject().put("items", page.getJSONArray("cards")).put("layout", page.getJSONObject("layout"))
-                    .put("pager", JSONObject().put("key", "$key::3").put("query", st.toString()).put("size", WINDOW).put("lead", 4)
+                    .put("pager", JSONObject().put("key", key) // the library itself: a suffix here made every later window read another section (or a bogus "section::3" on several servers).put("query", st.toString()).put("size", WINDOW).put("lead", 4)
                         .put("strings", "{\"playOne\":\"{count} play\",\"playMany\":\"{count} plays\"}").put("offset", 0).put("total", total))
                     .put("alpha", alpha())
                 val plugin = NativeHomePlugin.instance ?: return@Thread

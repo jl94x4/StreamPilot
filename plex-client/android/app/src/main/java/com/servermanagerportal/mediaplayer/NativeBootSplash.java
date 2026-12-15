@@ -244,7 +244,7 @@ public final class NativeBootSplash extends FrameLayout {
     }
 
     private Bitmap readLogo(int targetW) {
-        try (InputStream in = getContext().getAssets().open("public/logo.png")) {
+        try (InputStream in = getContext().getAssets().open("native/logo.png")) {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             byte[] data = readAll(in);
