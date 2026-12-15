@@ -137,8 +137,8 @@ export const libraryItemToSearchTitle = (item: LibraryRecentItem): PosterSetsSea
         title,
         year: item.year ?? null,
         url: item.mediaType === 'show'
-            ? `https://mediux.pro/shows/${tmdbId}`
-            : `https://mediux.pro/movies/${tmdbId}`,
+            ? `https://mediux.io/shows/${tmdbId}`
+            : `https://mediux.io/movies/${tmdbId}`,
         mediaType: item.mediaType,
         thumbUrl: libraryItemPosterSrc(item),
         provider: 'mediux',

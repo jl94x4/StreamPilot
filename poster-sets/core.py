@@ -72,7 +72,7 @@ IMAGE_HEADERS = {
     # silent apply failures when TPDB returned AVIF and we rejected the bytes.
     "Accept": "image/jpeg,image/png,image/webp;q=0.9,image/*;q=0.8,*/*;q=0.7",
     "Accept-Language": "en-US,en;q=0.9",
-    "Referer": "https://mediux.pro/",
+    "Referer": "https://mediux.io/",
 }
 
 # Kometa / portal Overlays mark items with Overlay plus stamp labels (4K-HDR, Atmos, …).
@@ -295,12 +295,17 @@ def download_image(url: str, progress: ProgressFn = None, *, config: dict | None
         except Exception as exc:
             emit(progress, f"Local image cache miss/error: {exc}")
 
+    # Saved MediUX URLs from before the mediux.io move: api.mediux.pro/assets/{id} -> img.mediux.io JPG copy.
+    legacy = re.match(r"^https?://api\.mediux\.(?:pro|io)/assets/([0-9a-fA-F-]{36})/?(?:\?.*)?$", target)
+    if legacy:
+        target = f"https://img.mediux.io/assets/jpg/{legacy.group(1)}.jpg"
+
     headers = dict(IMAGE_HEADERS)
     is_tpdb = _url_host_matches(target, "theposterdb.com")
     if is_tpdb:
         headers["Referer"] = "https://theposterdb.com/"
-    elif _url_host_matches(target, "mediux.pro"):
-        headers["Referer"] = "https://mediux.pro/"
+    elif _is_mediux_url(target):
+        headers["Referer"] = "https://mediux.io/"
 
     session = None
     if is_tpdb and config:
@@ -554,7 +559,7 @@ def apply_poster_or_art(upload_target, poster: dict, *, art: bool = False, progr
     api_host = _url_hostname(url)
     needs_download = (
         source in {"mediux", "posterdb"}
-        or (api_host == "api.mediux.pro" and "/assets/" in str(url or ""))
+        or (api_host in {"api.mediux.pro", "api.mediux.io", "img.mediux.io"} and "/assets/" in str(url or ""))
         or _url_host_matches(url, "theposterdb.com")
     )
     if needs_download:
@@ -1660,7 +1665,7 @@ _CLOUDFLARE_ORIGIN_HINTS = {
 
 
 def _page_host_label(url: str) -> str:
-    if _url_host_matches(url, "mediux.pro"):
+    if _is_mediux_url(url):
         return "MediUX"
     if _url_host_matches(url, "theposterdb.com"):
         return "ThePosterDB"
@@ -1720,7 +1725,7 @@ def cook_soup(
                     response = client.get(url, headers=headers, timeout=wait)
             else:
                 response = requests.get(url, headers=headers, timeout=wait)
-            if response.status_code == 200 or (response.status_code == 500 and "mediux.pro" in url):
+            if response.status_code == 200 or (response.status_code == 500 and "mediux." in url):
                 return BeautifulSoup(response.text, "html.parser")
             # 520–530 are Cloudflare origin/edge failures — often transient on MediUX/TPDB.
             if response.status_code in {429, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530} and attempt + 1 < attempts:
@@ -2522,189 +2527,443 @@ def extract_mediux_creator(data_dict, soup=None) -> Optional[str]:
     return extract_creator_from_soup(soup)
 
 
-def scrape_mediux(soup, mediux_filters: Optional[Sequence[str]] = None, progress: ProgressFn = None) -> Tuple[list, list, list, dict]:
-    # Direct API assets — MediUX's /_next/image proxy now 403s scrapers/Plex (blank posters).
-    base_url = "https://api.mediux.pro/assets/"
-    scripts = soup.find_all("script")
-    showposters = []
-    movieposters = []
-    collectionposters = []
-    year = 0
-    title = "Untitled"
-    poster_data = None
-    data_dict = None
-    page_meta: dict = {"user": None, "title": None}
+# ---------------------------------------------------------------------------
+# MediUX public JSON API (mediux.io). The old mediux.pro HTML/Next.js scraping is
+# gone: the site now sits behind a Cloudflare challenge, but the documented public
+# API at api.mediux.io is anonymous (no key) and artwork lives on img.mediux.io.
+# ---------------------------------------------------------------------------
+MEDIUX_SITE = "https://mediux.io"
+MEDIUX_API = "https://api.mediux.io"
+MEDIUX_IMG = "https://img.mediux.io"
+_MEDIUX_DOMAINS = ("mediux.io", "mediux.pro")
+_MEDIUX_API_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Accept": "application/json",
+}
+_MEDIUX_SET_KINDS = (("show-set", "show"), ("movie-set", "movie"), ("collection-set", "collection"))
+_MEDIUX_SET_CACHE: dict[str, tuple[float, Optional[tuple[str, dict]]]] = {}
+_MEDIUX_SET_CACHE_TTL_S = 10 * 60
 
-    for script in scripts:
-        if "files" in script.text and "set" in script.text and "Set Link\\" not in script.text:
-            try:
-                data_dict = parse_string_to_dict(script.text)
-                if "set" in data_dict and "files" in data_dict["set"]:
-                    poster_data = data_dict["set"]["files"]
-                    break
-            except Exception:
+
+def _is_mediux_url(url: str) -> bool:
+    return _url_host_matches(url, *_MEDIUX_DOMAINS)
+
+
+def _mediux_api_get(path: str, *, timeout: float = 30, retries: int = 3, allow_404: bool = False):
+    """GET api.mediux.io/{path}; returns parsed JSON (the full envelope) or None on 404 when allowed."""
+    url = path if path.startswith("http") else f"{MEDIUX_API}{path}"
+    last: Optional[str] = None
+    for attempt in range(max(1, retries)):
+        try:
+            response = requests.get(url, headers=_MEDIUX_API_HEADERS, timeout=timeout, allow_redirects=True)
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            last = str(exc)
+            if attempt + 1 < retries:
+                time.sleep(1.0 * (attempt + 1))
                 continue
-
-    if not poster_data or not data_dict:
-        raise RuntimeError("Could not parse MediUX set data from page")
-
-    page_meta["user"] = extract_mediux_creator(data_dict, soup)
-    try:
-        aset = data_dict.get("set") or {}
-        show = aset.get("show") or {}
-        movie = aset.get("movie") or {}
-        if isinstance(show, dict) and show.get("name"):
-            page_meta["title"] = str(show.get("name") or "").strip() or None
-            page_meta["tmdbId"] = _pick_id(show.get("id") or show.get("tmdb_id") or show.get("tmdbId"))
-            page_meta["tvdbId"] = _pick_id(show.get("tvdb_id") or show.get("tvdbId") or show.get("tvdb"))
-            page_meta["mediaType"] = "show"
-        elif isinstance(movie, dict) and movie.get("title"):
-            page_meta["title"] = str(movie.get("title") or "").strip() or None
-            page_meta["tmdbId"] = _pick_id(movie.get("id") or movie.get("tmdb_id") or movie.get("tmdbId"))
-            page_meta["tvdbId"] = _pick_id(movie.get("tvdb_id") or movie.get("tvdbId"))
-            page_meta["mediaType"] = "movie"
-        elif (aset.get("collection") or {}).get("collection_name"):
-            page_meta["title"] = str(
-                (aset.get("collection") or {}).get("collection_name") or ""
-            ).strip() or None
-    except Exception:
-        pass
-
-    media_type = None
-    for data in poster_data:
-        if (
-            data.get("show_id") is not None
-            or data.get("show_id_backdrop") is not None
-            or data.get("episode_id") is not None
-            or data.get("season_id") is not None
-        ):
-            media_type = "Show"
-        else:
-            media_type = "Movie"
-    if media_type == "Show":
-        page_meta["mediaType"] = "show"
-    elif media_type == "Movie" and not page_meta.get("mediaType"):
-        page_meta["mediaType"] = "movie"
-
-    for data in poster_data:
-        file_type = None
-        season = None
-        episode = None
-        show_name = title
-
-        if media_type == "Show":
-            episodes = data_dict["set"]["show"]["seasons"]
-            show_name = data_dict["set"]["show"]["name"]
+            break
+        code = response.status_code
+        if code == 200:
             try:
-                year = int(data_dict["set"]["show"]["first_air_date"][:4])
-            except Exception:
-                year = None
-
-            if data.get("fileType") == "title_card":
-                season = data["episode_id"]["season_id"]["season_number"]
-                title = data["title"]
-                try:
-                    episode = int(title.rsplit(" E", 1)[1])
-                except Exception:
-                    emit(progress, f"Error getting episode number for {title}.")
-                    episode = None
-                file_type = "title_card"
-            elif data.get("fileType") == "backdrop":
-                season = "Backdrop"
-                episode = None
-                file_type = "background"
-            elif data.get("season_id") is not None:
-                season_id = data["season_id"]["id"]
-                season_data = [episode for episode in episodes if episode["id"] == season_id][0]
-                episode = "Cover"
-                season = season_data["season_number"]
-                file_type = "season_cover"
-            elif data.get("show_id") is not None:
-                season = "Cover"
-                episode = None
-                file_type = "show_cover"
-            else:
-                continue
-
-        elif media_type == "Movie":
-            file_type = None
-            season = None
-            movie_file = str(data.get("fileType") or data.get("file_type") or "").strip().lower()
-            if movie_file in {"backdrop", "background"} or data.get("movie_id_backdrop") is not None:
-                file_type = "background"
-                season = "Backdrop"
-            if data.get("movie_id"):
-                if data_dict["set"].get("movie"):
-                    title = data_dict["set"]["movie"]["title"]
-                    year = int(data_dict["set"]["movie"]["release_date"][:4])
-                elif data_dict["set"].get("collection"):
-                    movie_id = data["movie_id"]["id"]
-                    movies = data_dict["set"]["collection"]["movies"]
-                    movie_data = [movie for movie in movies if movie["id"] == movie_id][0]
-                    title = movie_data["title"]
-                    year = int(movie_data["release_date"][:4])
-            elif data.get("collection_id"):
-                title = data_dict["set"]["collection"]["collection_name"]
-            elif file_type == "background" and data_dict["set"].get("movie"):
-                title = data_dict["set"]["movie"]["title"]
-                try:
-                    year = int(data_dict["set"]["movie"]["release_date"][:4])
-                except Exception:
-                    year = None
-
-        image_stub = data["id"]
-        poster_url = f"{base_url}{image_stub}"
-
-        if media_type == "Show":
-            showposter = {
-                "title": show_name,
-                "season": season,
-                "episode": episode,
-                "url": poster_url,
-                "source": "mediux",
-                "year": year,
-                "file_type": file_type,
-            }
-            if check_mediux_filter(mediux_filters, file_type or ""):
-                showposters.append(showposter)
-            else:
-                emit(progress, f"{show_name} - skipping. '{file_type}' is not in mediux_filters")
-        elif media_type == "Movie":
-            if "Collection" in str(title):
-                collectionposters.append(
-                    {
-                        "title": title,
-                        "url": poster_url,
-                        "source": "mediux",
-                        "season": season,
-                        "file_type": file_type,
-                    }
-                )
-            else:
-                movie_row = {
-                    "title": title,
-                    "year": int(year) if year else None,
-                    "url": poster_url,
-                    "source": "mediux",
-                    "season": season,
-                    "file_type": file_type,
-                }
-                keep_type = file_type or "show_cover"
-                if check_mediux_filter(mediux_filters, keep_type):
-                    movieposters.append(movie_row)
-                else:
-                    emit(progress, f"{title} - skipping. '{keep_type}' is not in mediux_filters")
-
-    if not page_meta.get("title"):
-        for group in (showposters, movieposters, collectionposters):
-            for poster in group:
-                if poster.get("title"):
-                    page_meta["title"] = str(poster.get("title") or "").strip() or None
-                    break
-            if page_meta.get("title"):
+                return response.json()
+            except ValueError:
+                last = "invalid JSON"
                 break
+        if code == 404 and allow_404:
+            return None
+        if code in {429, 502, 503, 504, 520, 521, 522, 523, 524} and attempt + 1 < retries:
+            try:
+                wait = float(response.headers.get("Retry-After") or 0)
+            except Exception:
+                wait = 0.0
+            time.sleep(min(15.0, wait or 1.25 * (attempt + 1)))
+            continue
+        raise RuntimeError(_page_retrieve_error(url, status_code=code))
+    raise RuntimeError(_page_retrieve_error(url, cause=last))
 
+
+def _mediux_image_url(image: Any) -> str:
+    """Build an img.mediux.io URL from an {id, extension} object. AVIF/WebP originals use the JPG copy."""
+    if not isinstance(image, dict):
+        return ""
+    image_id = str(image.get("id") or "").strip()
+    if not image_id:
+        return ""
+    ext = str(image.get("extension") or "").strip().lower().lstrip(".")
+    if ext in {"jpg", "jpeg", "png"}:
+        return f"{MEDIUX_IMG}/assets/original/{image_id}.{ext}"
+    if ext == "svg":
+        return f"{MEDIUX_IMG}/assets/original/{image_id}.svg"
+    return f"{MEDIUX_IMG}/assets/jpg/{image_id}.jpg"
+
+
+def _mediux_thumb_url(image: Any) -> str:
+    """Grid thumbnail: the JPG copy (AVIF is not decoded by older WebViews / Plex)."""
+    if not isinstance(image, dict) or not str(image.get("id") or "").strip():
+        return ""
+    return f"{MEDIUX_IMG}/assets/jpg/{str(image['id']).strip()}.jpg"
+
+
+def _mediux_set_url(set_id: Any) -> str:
+    return f"{MEDIUX_SITE}/sets/{set_id}"
+
+
+def _mediux_fetch_set(set_id: str) -> tuple[str, dict]:
+    """Return (kind, data) for a MediUX set id. Set ids are per kind, so try each endpoint."""
+    key = str(set_id).strip()
+    cached = _MEDIUX_SET_CACHE.get(key)
+    if cached and time.time() - cached[0] < _MEDIUX_SET_CACHE_TTL_S and cached[1]:
+        return cached[1]
+    for endpoint, kind in _MEDIUX_SET_KINDS:
+        body = _mediux_api_get(f"/{endpoint}/{quote(key)}", allow_404=True)
+        data = body.get("data") if isinstance(body, dict) else None
+        if isinstance(data, dict):
+            _MEDIUX_SET_CACHE[key] = (time.time(), (kind, data))
+            return kind, data
+    raise RuntimeError("Poster set not found. Check the link you are inputting.")
+
+
+def _mediux_set_summary(kind: str, data: dict) -> dict:
+    """Thumb + set kind derived from a set detail payload."""
+    poster = backdrop = titlecard = None
+    media: dict = {}
+    if kind == "show":
+        media = data.get("show") or {}
+        poster, backdrop = media.get("poster"), media.get("backdrop")
+        has_season_poster = False
+        for season in media.get("seasons") or []:
+            if season.get("poster"):
+                has_season_poster = True
+                if not poster:
+                    poster = season["poster"]
+            for ep in season.get("episodes") or []:
+                if ep.get("titlecard") and not titlecard:
+                    titlecard = ep["titlecard"]
+        _ = has_season_poster
+    elif kind == "movie":
+        media = data.get("movie") or {}
+        poster, backdrop = media.get("poster"), media.get("backdrop")
+    else:
+        media = data.get("collection") or {}
+        poster, backdrop = media.get("poster"), media.get("backdrop")
+        if not poster:
+            for movie in media.get("movies") or []:
+                if movie.get("poster"):
+                    poster = movie["poster"]
+                    break
+    set_kind = "collection" if kind == "collection" else None
+    if kind != "collection" and not poster:
+        if titlecard:
+            set_kind = "title_cards"
+        elif backdrop:
+            set_kind = "backgrounds"
+    out = {"setKind": set_kind, "mediaTitle": media.get("title")}
+    out["posterThumbUrl"] = _mediux_thumb_url(poster)
+    land = backdrop or titlecard
+    out["landscapeThumbUrl"] = _mediux_thumb_url(land)
+    pick = land if set_kind in {"title_cards", "backgrounds"} else (poster or land)
+    out["thumbUrl"] = _mediux_thumb_url(pick)
+    return out
+
+
+def _mediux_list_entry(item: dict, *, default_user: str | None = None) -> dict:
+    set_id = str(item.get("id") or "")
+    kind_raw = str(item.get("kind") or "")
+    creator = item.get("creator") if isinstance(item.get("creator"), dict) else {}
+    entity = item.get("entity") if isinstance(item.get("entity"), dict) else {}
+    media = {"showSet": "show", "movieSet": "movie", "collectionSet": "collection"}.get(kind_raw)
+    entry = {
+        "setId": set_id,
+        "url": _mediux_set_url(set_id),
+        "title": str(item.get("title") or f"Set {set_id}"),
+        "thumbUrl": "",
+        "user": creator.get("username") or default_user,
+        "posterCount": None,
+        "provider": "mediux",
+        "setKind": "collection" if media == "collection" else None,
+    }
+    if media:
+        entry["mediaType"] = media
+    if entity.get("title"):
+        entry["mediaTitle"] = entity.get("title")
+        if entity.get("year"):
+            entry["year"] = entity.get("year")
+    return entry
+
+
+def _mediux_enrich_entries(entries: list, *, limit: int = 60, progress: ProgressFn = None) -> None:
+    """Fill thumbs / set kind by loading set details (the list endpoints carry no image ids)."""
+    todo = [e for e in entries if not e.get("thumbUrl")][: max(0, int(limit))]
+    if not todo:
+        return
+
+    def work(entry: dict) -> None:
+        try:
+            kind, data = _mediux_fetch_set(entry["setId"])
+        except Exception:
+            return
+        info = _mediux_set_summary(kind, data)
+        for field in ("thumbUrl", "posterThumbUrl", "landscapeThumbUrl"):
+            if info.get(field):
+                entry[field] = info[field]
+        if info.get("setKind") and not entry.get("setKind"):
+            entry["setKind"] = info["setKind"]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(work, todo))
+
+
+def scrape_mediux_set(set_id: str, mediux_filters: Optional[Sequence[str]] = None, progress: ProgressFn = None) -> Tuple[list, list, list, dict]:
+    kind, data = _mediux_fetch_set(set_id)
+    showposters: list = []
+    movieposters: list = []
+    collectionposters: list = []
+    creator = data.get("creator") if isinstance(data.get("creator"), dict) else {}
+    page_meta: dict = {"user": creator.get("username") or None, "title": None}
+
+    def keep(file_type: str) -> bool:
+        return check_mediux_filter(mediux_filters, file_type)
+
+    def movie_rows(movie: dict) -> None:
+        title = movie.get("title")
+        year = movie.get("year")
+        for img, file_type, season in ((movie.get("poster"), "show_cover", None), (movie.get("backdrop"), "background", "Backdrop")):
+            url = _mediux_image_url(img)
+            if not url:
+                continue
+            if not keep(file_type):
+                emit(progress, f"{title} - skipping. '{file_type}' is not in mediux_filters")
+                continue
+            row = {"title": title, "year": int(year) if year else None, "url": url, "source": "mediux", "season": season,
+                   "file_type": None if file_type == "show_cover" else file_type}
+            movieposters.append(row)
+
+    if kind == "show":
+        show = data.get("show") or {}
+        title = show.get("title")
+        year = show.get("year")
+        page_meta.update({"title": title, "tmdbId": _pick_id(show.get("id")), "mediaType": "show"})
+
+        def show_row(url: str, file_type: str, season, episode) -> None:
+            if not url:
+                return
+            if not keep(file_type):
+                emit(progress, f"{title} - skipping. '{file_type}' is not in mediux_filters")
+                return
+            showposters.append({"title": title, "season": season, "episode": episode, "url": url,
+                                "source": "mediux", "year": year, "file_type": file_type})
+
+        show_row(_mediux_image_url(show.get("poster")), "show_cover", "Cover", None)
+        show_row(_mediux_image_url(show.get("backdrop")), "background", "Backdrop", None)
+        for season in show.get("seasons") or []:
+            number = season.get("seasonNumber")
+            show_row(_mediux_image_url(season.get("poster")), "season_cover", number, "Cover")
+            for ep in season.get("episodes") or []:
+                show_row(_mediux_image_url(ep.get("titlecard")), "title_card", number, ep.get("episodeNumber"))
+    elif kind == "movie":
+        movie = data.get("movie") or {}
+        page_meta.update({"title": movie.get("title"), "tmdbId": _pick_id(movie.get("id")), "mediaType": "movie"})
+        movie_rows(movie)
+    else:
+        collection = data.get("collection") or {}
+        page_meta.update({"title": collection.get("title"), "mediaType": "collection"})
+        c_title = collection.get("title")
+        for img, season in ((collection.get("poster"), None), (collection.get("backdrop"), "Backdrop")):
+            url = _mediux_image_url(img)
+            if url:
+                collectionposters.append({"title": c_title, "url": url, "source": "mediux", "season": season,
+                                          "file_type": "background" if season else None})
+        for movie in collection.get("movies") or []:
+            movie_rows(movie)
+        if movieposters and not page_meta.get("mediaType"):
+            page_meta["mediaType"] = "movie"
+
+    if not (movieposters or showposters or collectionposters):
+        raise RuntimeError("Poster set not found. Check the link you are inputting.")
     return movieposters, showposters, collectionposters, page_meta
+
+
+def list_mediux_sets(media_type: str, tmdb_id: int | str, progress: ProgressFn = None, limit: int = 40) -> dict:
+    kind = str(media_type or "movie").strip().lower()
+    if kind in {"tv", "series", "show", "shows"}:
+        kind, path = "show", "shows"
+    else:
+        kind, path = "movie", "movies"
+    tmdb = str(tmdb_id or "").strip()
+    if not tmdb.isdigit():
+        raise ValueError("tmdbId is required for MediUX browse")
+    page_url = f"{MEDIUX_SITE}/{path}/{tmdb}"
+    emit(progress, f"Loading MediUX {kind} {tmdb}â€¦")
+    try:
+        body = _mediux_api_get(f"/{path}/{tmdb}/sets", allow_404=True) or {}
+        assets = _mediux_api_get(f"/{path}/{tmdb}/assets", allow_404=True) or {}
+    except RuntimeError as exc:
+        msg = str(exc)
+        emit(progress, f"MediUX load failed: {msg}")
+        return {"ok": True, "provider": "mediux", "phase": "sets", "titleUrl": page_url, "title": None,
+                "titles": [], "sets": [], "partial_errors": [msg]}
+    posters: dict = {}
+    backdrops: dict = {}
+    adata = assets.get("data") if isinstance(assets, dict) else None
+    for img in (adata or {}).get("posters") or []:
+        sid = str((img.get("set") or {}).get("id") or "")
+        if sid and sid not in posters:
+            posters[sid] = img
+    for img in (adata or {}).get("backdrops") or []:
+        sid = str((img.get("set") or {}).get("id") or "")
+        if sid and sid not in backdrops:
+            backdrops[sid] = img
+    results = []
+    for item in (body.get("data") or [])[: max(1, int(limit or 40))]:
+        entry = _mediux_list_entry(item)
+        entry["mediaType"] = kind
+        poster = posters.get(entry["setId"])
+        backdrop = backdrops.get(entry["setId"])
+        if poster:
+            entry["posterThumbUrl"] = _mediux_thumb_url(poster)
+        if backdrop:
+            entry["landscapeThumbUrl"] = _mediux_thumb_url(backdrop)
+        if poster:
+            entry["thumbUrl"] = entry["posterThumbUrl"]
+        elif backdrop:
+            entry["thumbUrl"] = entry["landscapeThumbUrl"]
+            entry["setKind"] = "backgrounds"
+        if not entry.get("setKind"):
+            entry["setKind"] = _infer_set_kind(title=entry["title"])
+        results.append(entry)
+    # Sets with no poster/backdrop in the asset list (e.g. title-card packs) still need a thumb.
+    _mediux_enrich_entries(results, limit=12, progress=progress)
+    return {
+        "ok": True,
+        "provider": "mediux",
+        "phase": "sets",
+        "mediaType": kind,
+        "tmdbId": tmdb,
+        "titleUrl": page_url,
+        "title": None,
+        "titles": [],
+        "sets": results,
+    }
+
+
+def list_mediux_user_sets(
+    username: str,
+    progress: ProgressFn = None,
+    limit: int = 0,
+    max_pages: int = 0,
+    *,
+    kind: str = "posters",
+    on_batch: BatchFn = None,
+    batch_pages: int = 3,
+) -> dict:
+    user = _normalize_creator_username(username)
+    page_url = f"{MEDIUX_SITE}/user/{quote(user)}"
+    emit(progress, f"Loading MediUX creator @{user}…")
+    index = _mediux_api_get(f"/users/{quote(user)}/sets", allow_404=True)
+    if index is None:
+        raise ValueError(f"No sets found for MediUX creator @{user}. Check the username.")
+    want_collections = _kind_is_collections(kind)
+    wanted_kinds = {"collectionSet"} if want_collections else {"showSet", "movieSet"}
+    # Show sets first, then movie sets, then collections (stable, matches the old page order closely).
+    order = {"showSet": 0, "movieSet": 1, "collectionSet": 2}
+    feeds = sorted(
+        [row for row in (index.get("data") or []) if row.get("kind") in wanted_kinds and row.get("path")],
+        key=lambda row: order.get(row.get("kind"), 9),
+    )
+    hard_cap = max(1, int(max_pages or 60))
+    take = max(0, int(limit or 0)) or 10_000
+    step = max(1, int(batch_pages or 3))
+    total_pages = sum(min(int(row.get("totalPages") or 1), hard_cap) for row in feeds)
+    sets: dict = {}
+    last_emitted = 0
+    fetched = 0
+    pages_in_batch = 0
+
+    def visible_sets() -> list:
+        return list(sets.values())[:take]
+
+    def flush_batch(*, done: bool = False, force: bool = False) -> None:
+        nonlocal last_emitted, pages_in_batch
+        if not on_batch:
+            return
+        if not force and not done and pages_in_batch < step:
+            return
+        visible = visible_sets()
+        chunk = visible[last_emitted:]
+        if not chunk and not done:
+            pages_in_batch = 0
+            return
+        _mediux_enrich_entries(chunk, limit=len(chunk), progress=progress)
+        last_emitted = len(visible)
+        pages_in_batch = 0
+        on_batch({
+            "provider": "mediux", "phase": "sets", "mode": "creator", "query": user,
+            "title": f"@{user}", "titleUrl": page_url, "sets": chunk, "allSets": visible,
+            "pagesFetched": fetched, "pagesAvailable": total_pages, "done": done, "loading": not done,
+        })
+
+    for row in feeds:
+        pages = min(int(row.get("totalPages") or 1), hard_cap)
+        base = str(row["path"])
+        for page in range(1, pages + 1):
+            if len(sets) >= take:
+                break
+            path = re.sub(r"/pages/\d+$", f"/pages/{page}", base)
+            emit(progress, f"MediUX creator page {fetched + 1}/{total_pages}…")
+            body = _mediux_api_get(path, allow_404=True) or {}
+            for item in body.get("data") or []:
+                entry = _mediux_list_entry(item, default_user=user)
+                if not entry.get("setKind"):
+                    entry["setKind"] = _infer_set_kind(title=entry["title"])
+                sets.setdefault(entry["setId"], entry)
+            fetched += 1
+            pages_in_batch += 1
+            flush_batch()
+    flush_batch(done=True, force=True)
+    results = visible_sets()
+    if not on_batch:
+        _mediux_enrich_entries(results, limit=min(len(results), 60), progress=progress)
+    if not results and not want_collections:
+        raise ValueError(f"No sets found for MediUX creator @{user}. Check the username.")
+    return {
+        "ok": True, "provider": "mediux", "phase": "sets", "mode": "creator", "query": user,
+        "title": f"@{user}", "titleUrl": page_url, "titles": [], "sets": results,
+        "pagesFetched": fetched, "kind": "collections" if want_collections else "posters",
+    }
+
+
+def list_mediux_recent_sets(page_num: int, rail_kind: str, take: int, progress: ProgressFn = None) -> dict:
+    """Recently changed Media Sets from the daily feed (page N = N-1 days back)."""
+    import datetime as _dt
+
+    day = _dt.datetime.now(_dt.timezone.utc).date() - _dt.timedelta(days=max(0, page_num - 1))
+    emit(progress, f"Loading MediUX feed {day.isoformat()}…")
+    body = _mediux_api_get(f"/feeds/media-sets/{day.isoformat()}", allow_404=True) or {}
+    items = [row for row in (body.get("data") or []) if row.get("kind") in {"showSet", "movieSet", "collectionSet"}]
+    # Newest first, de-duplicated.
+    entries: dict = {}
+    for item in items:
+        entry = _mediux_list_entry(item)
+        entries.setdefault(entry["setId"], entry)
+    results = list(entries.values())
+    if rail_kind == "title_cards":
+        results = [e for e in results if e.get("mediaType") == "show"]
+        _mediux_enrich_entries(results, limit=80, progress=progress)
+        results = [e for e in results if e.get("setKind") == "title_cards"]
+    else:
+        results = results[:take]
+        _mediux_enrich_entries(results, limit=take, progress=progress)
+    results = results[:take]
+    if rail_kind == "title_cards":
+        for item in results:
+            item["setKind"] = "title_cards"
+    meta = body.get("meta") if isinstance(body, dict) else {}
+    has_more = bool(meta.get("previous")) and page_num < 30
+    return {
+        "ok": True, "provider": "mediux", "phase": "sets", "mode": "recent", "kind": rail_kind,
+        "page": page_num, "maxPage": 30, "hasMore": has_more,
+        "nextPage": page_num + 1 if has_more else None, "titles": [], "sets": results,
+    }
 
 
 def scrape(url: str, mediux_filters: Optional[Sequence[str]] = None, progress: ProgressFn = None) -> Tuple[list, list, list, dict]:
@@ -2751,8 +3010,11 @@ def scrape(url: str, mediux_filters: Optional[Sequence[str]] = None, progress: P
                 "resolvedUrl": set_url,
             }
         raise RuntimeError("Poster set not found. Check the link you are inputting.")
-    if _url_host_matches(url, "mediux.pro") and "/sets" in str(url or ""):
-        return scrape_mediux(cook_soup(url), mediux_filters=mediux_filters, progress=progress)
+    if _is_mediux_url(url) and "/sets" in str(url or ""):
+        match = re.search(r"/sets?/(\d+)", str(url or ""))
+        if not match:
+            raise RuntimeError("Poster set not found. Check the link you are inputting.")
+        return scrape_mediux_set(match.group(1), mediux_filters=mediux_filters, progress=progress)
     raise RuntimeError("Poster set not found. Check the link you are inputting.")
 
 
@@ -2779,7 +3041,7 @@ def parse_set_ref(url: str) -> dict:
     provider = None
     set_id = None
     kind = None
-    if _url_host_matches(value, "mediux.pro"):
+    if _is_mediux_url(value):
         provider = "mediux"
         match = re.search(r"/sets?/(\d+)", value, re.I)
         if match:
@@ -3016,7 +3278,7 @@ def filter_posters_by_ids(
 def _infer_source_from_url(url: str) -> str:
     if _url_host_matches(url, "theposterdb.com"):
         return "posterdb"
-    if _url_host_matches(url, "mediux.pro"):
+    if _is_mediux_url(url):
         return "mediux"
     return "mediux"
 
@@ -4844,109 +5106,6 @@ def _collapse_mediux_near_duplicate_sets(results: list[dict]) -> list[dict]:
     return out
 
 
-def list_mediux_sets(media_type: str, tmdb_id: int | str, progress: ProgressFn = None, limit: int = 40) -> dict:
-    kind = str(media_type or "movie").strip().lower()
-    if kind in {"tv", "series", "show", "shows"}:
-        kind = "show"
-        path = "shows"
-    else:
-        kind = "movie"
-        path = "movies"
-    tmdb = str(tmdb_id or "").strip()
-    if not tmdb.isdigit():
-        raise ValueError("tmdbId is required for MediUX browse")
-    page_url = f"https://mediux.pro/{path}/{tmdb}"
-    emit(progress, f"Loading MediUX {kind} page {tmdb}…")
-    try:
-        soup = cook_soup(page_url)
-    except RuntimeError as exc:
-        msg = str(exc)
-        emit(progress, f"MediUX page load failed: {msg}")
-        return {
-            "ok": True,
-            "provider": "mediux",
-            "phase": "sets",
-            "titleUrl": page_url,
-            "title": None,
-            "titles": [],
-            "sets": [],
-            "partial_errors": [msg],
-        }
-    page_title = ""
-    if soup.title:
-        page_title = soup.title.get_text(" ", strip=True)
-    sets: dict = {}
-    for anchor in soup.find_all("a", href=True):
-        href = str(anchor.get("href") or "")
-        match = re.search(r"/sets/(\d+)", href)
-        if not match:
-            continue
-        set_id = match.group(1)
-        title = _clean_mediux_set_title(anchor.get_text(" ", strip=True))
-        card = _mediux_card_row(anchor)
-        thumb = _pick_mediux_set_thumb(card or anchor, fallback="")
-        if not thumb:
-            img = anchor.find("img")
-            if img:
-                thumb = _decode_next_image_url(img.get("src") or "")
-                if not thumb:
-                    thumb = img.get("src") or ""
-                    if thumb.startswith("/"):
-                        # Keep api.mediux asset URLs only when decoded; skip next/image paths.
-                        thumb = ""
-        entry = sets.get(set_id) or {
-            "setId": set_id,
-            "url": f"https://mediux.pro/sets/{set_id}",
-            "title": "",
-            "thumbUrl": "",
-            "user": None,
-            "posterCount": None,
-            "provider": "mediux",
-            "setKind": None,
-        }
-        if title and (not entry["title"] or entry["title"].startswith("Set ")):
-            entry["title"] = title
-        _enrich_mediux_set_entry(anchor, entry, media_type=kind)
-        preferred = _pick_mediux_set_thumb(
-            card or anchor,
-            set_kind=entry.get("setKind"),
-            fallback=entry.get("thumbUrl") or thumb,
-        )
-        if preferred:
-            entry["thumbUrl"] = preferred
-        elif thumb and not entry["thumbUrl"]:
-            entry["thumbUrl"] = thumb
-        sets[set_id] = entry
-        if len(sets) >= max(1, int(limit or 40)):
-            break
-    results = _collapse_mediux_near_duplicate_sets(list(sets.values()))
-    for item in results:
-        if not item.get("title"):
-            item["title"] = page_title or f"Set {item['setId']}"
-        if not item.get("setKind"):
-            item["setKind"] = _infer_set_kind(title=str(item.get("title") or ""))
-        # Movies never ship episode title-card packs; demote aspect-video false positives.
-        if kind == "movie" and str(item.get("setKind") or "").strip().lower() in {
-            "title_cards",
-            "title-cards",
-            "titlecard",
-        }:
-            title_blob = str(item.get("title") or "")
-            if not re.search(r"(title\s*cards?|episode\s*cards?)", title_blob, re.I):
-                item["setKind"] = "backgrounds"
-    return {
-        "ok": True,
-        "provider": "mediux",
-        "phase": "sets",
-        "mediaType": kind,
-        "tmdbId": tmdb,
-        "titleUrl": page_url,
-        "title": page_title or None,
-        "titles": [],
-        "sets": results,
-    }
-
-
 def _normalize_creator_username(value: str) -> str:
     raw = str(value or "").strip()
     if raw.startswith("@"):
@@ -5065,8 +5224,8 @@ def _mediux_thumb_from_img(img) -> str:
         if candidate:
             return candidate
         raw = str(img.get(attr) or "")
-        if "api.mediux.pro" in raw:
-            return raw if raw.startswith("http") else _absolute_url("https://mediux.pro", raw)
+        if "api.mediux." in raw:
+            return raw if raw.startswith("http") else _absolute_url("https://mediux.io", raw)
     srcset = str(img.get("srcset") or "")
     if srcset:
         first = srcset.split(",")[0].strip().split(" ")[0]
@@ -5193,7 +5352,7 @@ def _collect_mediux_set_cards(soup, *, sets: dict, default_user: str | None = No
 
         entry = {
             "setId": set_id,
-            "url": f"https://mediux.pro/sets/{set_id}",
+            "url": f"https://mediux.io/sets/{set_id}",
             "title": title or f"Set {set_id}",
             "thumbUrl": thumb,
             "user": default_user,
@@ -5347,114 +5506,6 @@ def list_posterdb_user_sets(
         "sets": results,
         "pagesFetched": last_page,
         "pagesAvailable": page_count,
-        "kind": "collections" if want_collections else "posters",
-    }
-
-
-def list_mediux_user_sets(
-    username: str,
-    progress: ProgressFn = None,
-    limit: int = 0,
-    max_pages: int = 0,
-    *,
-    kind: str = "posters",
-    on_batch: BatchFn = None,
-    batch_pages: int = 3,
-) -> dict:
-    user = _normalize_creator_username(username)
-    page_url = f"https://mediux.pro/user/{quote(user)}/sets"
-    emit(progress, f"Loading MediUX creator @{user}…")
-    soup = cook_soup(page_url)
-    page_title = ""
-    heading = soup.find(["h1", "h2"])
-    if heading:
-        page_title = heading.get_text(" ", strip=True)
-    elif soup.title:
-        page_title = soup.title.get_text(" ", strip=True)
-    hard_cap = max(1, int(max_pages or 60))
-    pages = min(_mediux_max_page(soup), hard_cap)
-    take = max(0, int(limit or 0)) or 10_000
-    want_collections = _kind_is_collections(kind)
-    step = max(1, int(batch_pages or 3))
-    sets: dict = {}
-    last_emitted = 0
-    pages_in_batch = 0
-    last_page = 1
-    empty_collection_pages = 0
-
-    def visible_sets() -> list:
-        return _filter_creator_sets(list(sets.values()), kind=kind, take=take)
-
-    def flush_batch(*, done: bool = False, force: bool = False) -> None:
-        nonlocal last_emitted, pages_in_batch
-        if not on_batch:
-            return
-        if not force and not done and pages_in_batch < step:
-            return
-        visible = visible_sets()
-        chunk = visible[last_emitted:]
-        if not chunk and not done:
-            pages_in_batch = 0
-            return
-        last_emitted = len(visible)
-        pages_in_batch = 0
-        on_batch({
-            "provider": "mediux",
-            "phase": "sets",
-            "mode": "creator",
-            "query": user,
-            "title": page_title or f"@{user}",
-            "titleUrl": page_url,
-            "sets": chunk,
-            "allSets": visible,
-            "pagesFetched": last_page,
-            "pagesAvailable": pages,
-            "done": done,
-            "loading": not done,
-        })
-
-    _collect_mediux_set_cards(soup, sets=sets, default_user=user)
-    pages_in_batch = 1
-    flush_batch()
-    for page in range(2, pages + 1):
-        before_visible = len(visible_sets())
-        if not want_collections and len(sets) >= take:
-            break
-        if want_collections and before_visible >= take:
-            break
-        emit(progress, f"MediUX creator page {page}/{pages}…")
-        soup = cook_soup(f"{page_url}?page={page}")
-        added = _collect_mediux_set_cards(soup, sets=sets, default_user=user)
-        last_page = page
-        pages_in_batch += 1
-        # Pagination links may under-report; keep going while pages add sets.
-        pages = max(pages, min(_mediux_max_page(soup), hard_cap))
-        flush_batch()
-        if want_collections:
-            if len(visible_sets()) == before_visible:
-                empty_collection_pages += 1
-                if last_page >= 3 and empty_collection_pages >= 3:
-                    emit(progress, f"Stopping @{user} after {page} pages — no more collection sets.")
-                    break
-            else:
-                empty_collection_pages = 0
-        if added <= 0:
-            break
-    flush_batch(done=True, force=True)
-    results = visible_sets()
-    if not results and not want_collections:
-        raise ValueError(f"No sets found for MediUX creator @{user}. Check the username.")
-    return {
-        "ok": True,
-        "provider": "mediux",
-        "phase": "sets",
-        "mode": "creator",
-        "query": user,
-        "title": page_title or f"@{user}",
-        "titleUrl": page_url,
-        "titles": [],
-        "sets": results,
-        "pagesFetched": last_page,
         "kind": "collections" if want_collections else "posters",
     }
 
@@ -5778,31 +5829,7 @@ def list_recent_sets(
             "sets": results,
         }
 
-    path = "title_cards" if rail_kind == "title_cards" else "posters"
-    url = f"https://mediux.pro/{path}?page={page_num}"
-    emit(progress, f"Loading MediUX {path.replace('_', ' ')} (page {page_num})…")
-    soup = cook_soup(url)
-    _collect_mediux_set_cards(soup, sets=sets)
-    max_page = _mediux_max_page(soup)
-    results = list(sets.values())
-    if rail_kind == "title_cards":
-        for item in results:
-            item["setKind"] = "title_cards"
-    # Keep the full provider page so background fill does not skip cards.
-    has_more = len(results) > 0 and (page_num < max_page or len(results) >= 8)
-    return {
-        "ok": True,
-        "provider": "mediux",
-        "phase": "sets",
-        "mode": "recent",
-        "kind": rail_kind,
-        "page": page_num,
-        "maxPage": max_page,
-        "hasMore": has_more,
-        "nextPage": page_num + 1 if has_more else None,
-        "titles": [],
-        "sets": results,
-    }
+    return list_mediux_recent_sets(page_num, rail_kind, take, progress=progress)
 
 
 def search_catalog(

@@ -19,7 +19,7 @@ test('parseTpdbUserHandle ignores set URLs and numeric ids', () => {
     assert.equal(parseTpdbUserHandle('https://theposterdb.com/set/362735'), null);
     assert.equal(parseTpdbUserHandle('https://theposterdb.com/poster/1'), null);
     assert.equal(parseTpdbUserHandle('362735'), null);
-    assert.equal(parseTpdbUserHandle('https://mediux.pro/sets/24522'), null);
+    assert.equal(parseTpdbUserHandle('https://mediux.io/sets/24522'), null);
     assert.equal(parseTpdbUserHandle('https://theposterdb.com/recent'), null);
     assert.equal(parseTpdbUserHandle(''), null);
 });
