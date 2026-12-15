@@ -730,10 +730,12 @@ final class NativeHomeView extends FrameLayout {
         enterDetails(url, triple, tint);
         if (cinematic && !already) {
             NativeDetailsText.introNext = true;
+            // A slow push-in from the picture as it already is (Home's, mid-dissolve): starting zoomed made the whole picture jump
+            // outwards the moment the page opened, right after it had dissolved in.
             backdropView.animate().cancel();
-            backdropView.setScaleX(1.12f);
-            backdropView.setScaleY(1.12f);
-            backdropView.animate().scaleX(1f).scaleY(1f).setDuration(9000)
+            backdropView.setScaleX(1f);
+            backdropView.setScaleY(1f);
+            backdropView.animate().scaleX(1.06f).scaleY(1.06f).setDuration(9000)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
         }
     }
@@ -779,8 +781,8 @@ final class NativeHomeView extends FrameLayout {
         detailsMode = false;
         NativeDetailsText.introNext = false;
         backdropView.animate().cancel();
-        backdropView.setScaleX(1f);
-        backdropView.setScaleY(1f);
+        // eased back rather than snapped, so Home's picture does not jump when the page closes
+        if (backdropView.getScaleX() != 1f) backdropView.animate().scaleX(1f).scaleY(1f).setDuration(NativeMotion.dur(220)).start();
         beginRestore();
         rowsView.setVisibility(VISIBLE);
         backdropView.setTranslationY(0);
