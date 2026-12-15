@@ -375,9 +375,10 @@ object NativeBoot {
                     val r = rows.optJSONObject(i) ?: continue
                     if (!Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(r.optString("id") + " " + r.optString("title"))) continue
                     val items = r.optJSONArray("items") ?: continue
-                    if ((0 until items.length()).none { items.optJSONObject(it)?.optString("key") == key }) continue
+                    fun hit(o: JSONObject?): Boolean = o != null && (o.optString("key") == key || o.optJSONArray("rel")?.let { a -> (0 until a.length()).any { a.optString(it) == key } } == true)
+                    if ((0 until items.length()).none { hit(items.optJSONObject(it)) }) continue
                     val next = JSONArray()
-                    for (j in 0 until items.length()) if (items.optJSONObject(j)?.optString("key") != key) next.put(items.get(j))
+                    for (j in 0 until items.length()) if (!hit(items.optJSONObject(j))) next.put(items.get(j))
                     r.put("items", next)
                     changed = true
                 }
@@ -875,6 +876,7 @@ object NativeBoot {
             for (i in 0 until cards.length()) {
                 val item = list[i]
                 if (!tv && cards.getJSONObject(i).optString("title").isEmpty()) cards.getJSONObject(i).put("title", Js.str(item.opt("title")))
+                cards.getJSONObject(i).put("rel", JSONArray().put(Js.str(item.opt("parentRatingKey"))).put(Js.str(item.opt("grandparentRatingKey"))))
                 val art = absoluteArt(item)
                 // a playlist has no backdrop: its square mosaic blown up behind the title looked smeared, so the billboard stays plain
                 if (Js.str(item.opt("type")).lowercase() == "playlist") cards.getJSONObject(i).put("backdrop", "") else
