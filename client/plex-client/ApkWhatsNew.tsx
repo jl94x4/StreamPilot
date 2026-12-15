@@ -92,6 +92,8 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Inter is now the default font',
                 'Title and episode descriptions are slightly bigger and can be selected to open the full text',
                 'Episode pages show Directed by',
+                'Movie title logos are bigger',
+                'The Back button on More details and File Info closes the popup',
                 'The "1 Season" heading above a show\'s season posters is gone',
                 'The side menu uses the same grey as the context menus',
                 'Home trailers stay put until you next open the app instead of reshuffling',
