@@ -344,6 +344,12 @@ object PhoneNavigator {
             rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", r.optString("label")).put("icon", r.optString("icon")).put("chevron", r.optBoolean("chev")).put("disabled", false))
             acts.add(built.acts[i])
         }
+        if (item.optString("type") in setOf("movie", "episode") && Js.truthy(item.opt("canPlay"))) {
+            val have = PhoneDownloader.saved(context, top.key)
+            val label = if (have == null) "Download" else if (have.optString("status") == "complete") "Remove download" else if (have.optString("status") == "error") "Retry download" else "Downloading…"
+            rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", label).put("icon", "Download").put("chevron", false).put("disabled", have != null && have.optString("status") in setOf("downloading", "queued")))
+            acts.add("download")
+        }
         moreActs = acts
         NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "menu").put("title", item.optString("title")).put("rows", rows).toString())
     }
@@ -360,6 +366,12 @@ object PhoneNavigator {
             act.startsWith("open:") -> open(context, act.removePrefix("open:"), top.serverId)
             act == "play-next" -> synchronized(playNextQueue) { playNextQueue.remove(top.key); playNextQueue.add(0, top.key); android.util.Log.i("PhoneNav", "queued ${top.key} to play next"); toast(top, "mediaPlayerPage.playNext") }
             act == "watch-together" -> handOverRoute(top)
+            act == "download" -> {
+                val have = PhoneDownloader.saved(context, top.key)
+                val act2 = NativePhoneDetailsPlugin.instance?.activity
+                if (have != null && have.optString("status") == "complete") { PhoneDownloader.remove(context, top.key); act2?.runOnUiThread { AppToast.show(act2, "Download removed", false) } }
+                else PhoneDownloader.start(context, top.key, top.serverId, have?.optString("id").orEmpty()) { m -> act2?.runOnUiThread { AppToast.show(act2, m, false) } }
+            }
             act == "play-version" || act == "audio" || act == "subtitles" -> trackSheet(context, top, act)
             act == "details" -> details(top)
             act == "file-info" -> fileInfo(context, top)

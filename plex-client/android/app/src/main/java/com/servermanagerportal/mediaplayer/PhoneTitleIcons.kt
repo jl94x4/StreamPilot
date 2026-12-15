@@ -34,6 +34,7 @@ class PhoneTitleIcons : PhoneTitlePayload.Icons {
         "RotateCcw" to listOf(El.P("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"), El.P("M3 3v5h5")),
         "ChevronDown" to listOf(El.P("m6 9 6 6 6-6")),
         "Lightbulb" to listOf(El.P("M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"), El.P("M9 18h6"), El.P("M10 22h4")),
+        "Download" to listOf(El.P("M12 15V3"), El.P("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"), El.P("m7 10 5 5 5-5")),
         "Check" to listOf(El.P("M20 6 9 17l-5-5")),
         "Users" to listOf(El.P("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"), El.P("M16 3.128a4 4 0 0 1 0 7.744"), El.P("M22 21v-2a4 4 0 0 0-3-3.87"), El.C(9f, 7f, 4f)),
     )

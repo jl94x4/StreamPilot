@@ -40,6 +40,9 @@ object PhoneDownloads {
         render()
     }
 
+    /** A copy changed (progress, done, failed): draw the screen again if it is the one showing. */
+    fun refresh() { if (isOpen) render() }
+
     private fun render() {
         val a = activity ?: return
         Thread {
@@ -47,6 +50,7 @@ object PhoneDownloads {
                 val c = a.applicationContext
                 val locale = CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
                 val words = ScreenStrings.downloads(Strings.forLocale(c, locale))
+                MediaDownloader.get(c) // first use in this run marks copies cut off by the app closing as failed
                 val rows = MediaDownloadsStore(c).list().map { r ->
                     if (r.optString("img").isEmpty() && r.optString("thumbPath").isNotEmpty()) r.put("img", "file://" + r.optString("thumbPath")) else r
                 }
@@ -87,7 +91,7 @@ object PhoneDownloads {
             id.startsWith("retry~") -> Thread {
                 val row = MediaDownloadsStore(a.applicationContext).get(arg)
                 val key = row?.optString("ratingKey").orEmpty()
-                if (key.isNotEmpty()) a.runOnUiThread { PhoneContainer.openAny(a.applicationContext, a, key, row?.optJSONObject("meta")?.optString("serverId")?.takeIf { it.isNotEmpty() }, row?.optString("title").orEmpty()) }
+                if (key.isNotEmpty()) PhoneDownloader.start(a.applicationContext, key, row?.optString("serverId")?.takeIf { it.isNotEmpty() }, arg) { m -> a.runOnUiThread { AppToast.show(a, m, false) }; refresh() }
             }.start()
         }
         return true
@@ -102,7 +106,8 @@ object PhoneDownloads {
         val a = activity ?: return
         Thread {
             val store = MediaDownloadsStore(a.applicationContext)
-            store.list().filter(match).forEach { store.delete(it.optString("id")) }
+            // delete() also stops a transfer that is still running
+            store.list().filter(match).forEach { MediaDownloader.get(a.applicationContext).delete(it.optString("id")) }
             if (openShow.isNotEmpty() && store.list().none { it.optString("type") == "episode" && showOf(it) == openShow }) { openShow = ""; openSeason = Int.MIN_VALUE }
             render()
         }.start()
