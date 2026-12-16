@@ -794,8 +794,12 @@ final class NativeDetailRail extends FrameLayout {
             super.dispatchDraw(canvas);
             // Christmas tinsel; the cell's place in the rail picks its colour so neighbours differ.
             View cell = getParent() instanceof View ? (View) getParent() : this;
+            if (focusedLook) drawRing(canvas);
+            // over the focus ring
             if (NativeTheme.tinsel) ChristmasDecor.tinsel(canvas, getWidth(), density, Math.round(cell.getX() / Math.max(1, cell.getWidth())));
-            if (!focusedLook) return;
+        }
+
+        private void drawRing(Canvas canvas) {
             float scale = NativeHomeView.ringScale;
             ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : RING_WHITE);
             // The Home rows' visible ring: dp(3) centred on the poster edge with the outer half clipped, so ~1.5dp shows.

@@ -2207,7 +2207,6 @@ final class NativeHomeView extends FrameLayout {
         @Override
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
-            if (NativeTheme.tinsel && face == null) ChristmasDecor.tinsel(canvas, getWidth(), density, rowIndex + col);
             if (isFocused()) {
                 ring.setColor(ringColor != 0 ? ringColor : Color.rgb(245, 245, 245));
                 ring.setStrokeWidth(dp(3) * ringScale);
@@ -2215,6 +2214,8 @@ final class NativeHomeView extends FrameLayout {
                 canvas.drawRoundRect(-inset, -inset, getWidth() + inset, getHeight() + inset,
                     cornerRadius + inset, cornerRadius + inset, ring);
             }
+            // tinsel goes over the focus ring
+            if (NativeTheme.tinsel && face == null) ChristmasDecor.tinsel(canvas, getWidth(), density, rowIndex + col);
         }
 
         /** Already focused (kept through a title page): show it as focused again and tell the page, as a new focus would. */

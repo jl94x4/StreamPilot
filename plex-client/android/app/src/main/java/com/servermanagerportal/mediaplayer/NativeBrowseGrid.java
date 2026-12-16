@@ -1747,12 +1747,6 @@ final class NativeBrowseGrid extends FrameLayout {
         @Override
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
-            if (NativeTheme.tinsel) {
-                // Christmas tinsel; the cell's place in the grid picks its colour so neighbours differ.
-                View cell = getParent() instanceof View ? (View) getParent() : this;
-                ChristmasDecor.tinsel(canvas, getWidth(), getResources().getDisplayMetrics().density,
-                    Math.round(cell.getX() / Math.max(1, cell.getWidth())) + Math.round(cell.getY() / Math.max(1, cell.getHeight())));
-            }
             if (focusedLook) {
                 float scale = NativeHomeView.ringScale;
                 ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : RING_WHITE);
@@ -1769,6 +1763,12 @@ final class NativeBrowseGrid extends FrameLayout {
                 float out = stroke / 2f;
                 if (circle) canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), frame.getWidth()) / 2f + out, ring);
                 else canvas.drawRoundRect(-out, -out, getWidth() + out, getHeight() + out, radius + out, radius + out, ring);
+            }
+            if (NativeTheme.tinsel) {
+                // Christmas tinsel; the cell's place in the grid picks its colour so neighbours differ.
+                View cell = getParent() instanceof View ? (View) getParent() : this;
+                ChristmasDecor.tinsel(canvas, getWidth(), getResources().getDisplayMetrics().density,
+                    Math.round(cell.getX() / Math.max(1, cell.getWidth())) + Math.round(cell.getY() / Math.max(1, cell.getHeight())));
             }
         }
     }
