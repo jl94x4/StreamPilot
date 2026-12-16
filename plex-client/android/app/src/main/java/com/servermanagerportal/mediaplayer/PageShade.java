@@ -15,7 +15,7 @@ import java.util.List;
  */
 final class PageShade {
 
-    private static int surface = Color.rgb(6, 10, 16);
+    private static int surface = NativeTheme.surface;
     private static final List<WeakReference<TextView>> VIEWS = new ArrayList<>();
 
     private PageShade() {}

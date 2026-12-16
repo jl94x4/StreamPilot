@@ -50,7 +50,7 @@ final class NativeAuthView extends FrameLayout {
     private final float density;
     /** Phone: profiles wrap two to a row and everything is a little smaller (the TV layout is one wide row). */
     private final boolean phone;
-    private int accent = Color.rgb(247, 198, 0);
+    private int accent = NativeTheme.accent;
     private String sig = "";
     private JSONObject data;
     private JSONObject pinUser;
@@ -503,7 +503,6 @@ final class NativeAuthView extends FrameLayout {
     /** Text sizes on the sign-in copy: a little larger than the old page, which read small on a big TV. */
     private static final float BIG = 1.15f;
 
-    private static final int AMBER = Color.rgb(247, 198, 0);
 
     private TextView px(String s, float size, int color, int weight) {
         TextView t = new TextView(getContext());
@@ -523,13 +522,13 @@ final class NativeAuthView extends FrameLayout {
         pill.setPadding(dp(16), dp(8), dp(18), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(999));
-        bg.setColor(Color.argb(26, 247, 198, 0));
-        bg.setStroke(dp(1), Color.argb(90, 247, 198, 0));
+        bg.setColor(NativeTheme.alpha(26, NativeTheme.gold));
+        bg.setStroke(dp(1), NativeTheme.alpha(90, NativeTheme.gold));
         pill.setBackground(bg);
         View dot = new View(getContext());
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
-        d.setColor(AMBER);
+        d.setColor(NativeTheme.gold);
         dot.setBackground(d);
         pill.addView(dot, new LinearLayout.LayoutParams(dp(9), dp(9)));
         TextView t = px(label.toUpperCase(), 14, Color.rgb(245, 195, 90), 800);
@@ -546,7 +545,7 @@ final class NativeAuthView extends FrameLayout {
         t.addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> {
             float w = t.getPaint().measureText(t.getText().toString());
             t.getPaint().setShader(new android.graphics.LinearGradient(0, 0, Math.max(1f, w), 0,
-                new int[] {Color.rgb(255, 210, 122), AMBER, Color.rgb(255, 122, 26)}, new float[] {0f, 0.45f, 1f},
+                new int[] {Color.rgb(255, 210, 122), NativeTheme.gold, Color.rgb(255, 122, 26)}, new float[] {0f, 0.45f, 1f},
                 android.graphics.Shader.TileMode.CLAMP));
             t.invalidate();
         });
@@ -567,7 +566,7 @@ final class NativeAuthView extends FrameLayout {
         View mark = new View(getContext());
         GradientDrawable m = new GradientDrawable();
         m.setShape(GradientDrawable.OVAL);
-        m.setColor(AMBER);
+        m.setColor(NativeTheme.gold);
         mark.setBackground(m);
         chip.addView(mark, new LinearLayout.LayoutParams(dp(8), dp(8)));
         TextView t = px(label, 16, Color.rgb(212, 212, 216), 600);
@@ -597,7 +596,7 @@ final class NativeAuthView extends FrameLayout {
 
     private android.graphics.drawable.Drawable amberPill(boolean focused) {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[] {Color.rgb(247, 197, 72), AMBER, Color.rgb(240, 138, 18)});
+            new int[] {Color.rgb(247, 197, 72), NativeTheme.gold, Color.rgb(240, 138, 18)});
         g.setCornerRadius(dp(999));
         if (focused) g.setStroke(dp(3), Color.WHITE);
         return g;

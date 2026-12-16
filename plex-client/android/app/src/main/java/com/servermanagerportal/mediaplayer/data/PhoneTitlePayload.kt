@@ -1,5 +1,6 @@
 package com.servermanagerportal.mediaplayer.data
 
+import com.servermanagerportal.mediaplayer.NativeTheme
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,8 +19,8 @@ object PhoneTitlePayload {
     private const val WHITE60 = "rgba(255, 255, 255, 0.6)"
     private const val GREY = "rgb(201, 209, 217)"
     private const val MUTED = "rgb(139, 148, 158)"
-    private const val TICK_BG = "rgb(247, 198, 0)"
-    private const val ACCENT = "rgb(247, 198, 0)"
+    private val TICK_BG: String get() = NativeTheme.css(NativeTheme.gold)
+    private val ACCENT: String get() = NativeTheme.css(NativeTheme.gold)
 
     private class PillStyle(val col: String, val mfg: String, val mbg: String)
     private val pillStyle = mapOf(
@@ -60,7 +61,7 @@ object PhoneTitlePayload {
     /** `buildNativeBlocks`: blocks without position or size. [fact] is the Did-you-know card (label, text), null for none. */
     private fun textBlocks(d: JSONObject, fact: JSONObject?): List<JSONObject> {
         val out = ArrayList<JSONObject>()
-        if (fact != null) out.add(obj("k" to "dyk", "label" to fact.getString("label").uppercase(), "labelCol" to "rgb(247, 198, 0)", "text" to fact.getString("text"), "textCol" to "rgba(201, 209, 217, 0.8)",
+        if (fact != null) out.add(obj("k" to "dyk", "label" to fact.getString("label").uppercase(), "labelCol" to NativeTheme.css(NativeTheme.gold), "text" to fact.getString("text"), "textCol" to "rgba(201, 209, 217, 0.8)",
             "bg" to "rgba(242, 204, 0, 0.078)", "bc" to "rgba(247, 199, 0, 0.251)", "br" to 12))
         val info = d.getJSONArray("info")
         if (info.length() > 0) out.add(obj("k" to "kv", "rows" to JSONArray().also { a -> info.list().forEach { a.put(obj("l" to it.getString("l"), "v" to it.getString("v"))) } },
@@ -77,7 +78,7 @@ object PhoneTitlePayload {
                 rows.put(obj("bt" to if (i > 0) 1 else 0, "bc" to if (i > 0) "rgba(255, 255, 255, 0.102)" else "rgba(255, 255, 255, 1.000)", "spoiler" to r.optBoolean("spoiler"),
                     "abr" to 7.2, "abg" to "rgba(0, 0, 0, 0.349)",
                     "badge" to if (badge.isNotEmpty()) obj("t" to badge, "fs" to 12, "fw" to 500, "col" to WHITE, "bg" to "rgba(0, 0, 0, 0.722)") else null,
-                    "tick" to if (r.optBoolean("watched")) obj("bg" to "rgba(247, 198, 0, 1.000)") else null,
+                    "tick" to if (r.optBoolean("watched")) obj("bg" to NativeTheme.cssA(NativeTheme.gold, "1.000")) else null,
                     "progress" to r.optDouble("progress", 0.0),
                     "title" to r.getString("title"), "tfs" to 15, "tfw" to 500, "tcol" to WHITE, "tlh" to 19.5,
                     "date" to date, "dfs" to 13, "dcol" to if (date.isNotEmpty()) WHITE60 else "", "dlh" to 16.9,

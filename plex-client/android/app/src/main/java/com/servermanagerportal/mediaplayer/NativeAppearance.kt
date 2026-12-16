@@ -6,7 +6,7 @@ import com.servermanagerportal.mediaplayer.data.NativeSettings
 
 /**
  * Settings, Appearance: what the page's `playerAppearance.ts` pushed to the native screens (ring colour and thickness, poster
- * corners, row marker, text size, View more card, accent, tick position, font). The saved settings are applied at boot and
+ * corners, row marker, text size, View more card, accent, tick position, font) and the theme ([NativeTheme]). The saved settings are applied at boot and
  * again after every save; a changed font rebuilds the native screens (they were drawn in the old one).
  */
 object NativeAppearance {
@@ -18,6 +18,7 @@ object NativeAppearance {
     /** [draft] is an unsaved Settings draft shown live (Discard or leaving Settings applies the saved ones again); the font waits for Save. */
     fun apply(context: Context, draft: org.json.JSONObject? = null) {
         val p = draft ?: NativeSettings(CapacitorPrefs(context)).player()
+        NativeTheme.apply(p.optString("theme", "default"))
         val accent = p.optString("accentColor", "white").let { if (it in rgb) it else "white" }
         val entry = rgb.getValue(accent)
         val scale = when (p.optString("focusRingWidth", "normal")) { "thin" -> 1.5f; "thick" -> 3.5f; else -> 2f } / 2f

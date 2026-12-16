@@ -51,7 +51,7 @@ final class NativeSearchView extends FrameLayout {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Key> keys = new ArrayList<>();
     private final Body body;
-    private int accent = Color.rgb(247, 198, 0);
+    private int accent = NativeTheme.accent;
     private float k = 1f;
     private boolean rectKnown;
     private boolean suppressed;

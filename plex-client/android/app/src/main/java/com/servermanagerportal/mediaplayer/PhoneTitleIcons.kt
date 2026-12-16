@@ -51,7 +51,7 @@ class PhoneTitleIcons : PhoneTitlePayload.Icons {
         name.startsWith("chip:") -> glyph(when (name.substring(5)) {
             "watchlist" -> "Bookmark"; "trailer" -> "Film"; "rate" -> "Star"; "watched" -> "CircleCheck"; else -> "MoreVertical"
         }, 41, WHITE)
-        name == "dyk" -> glyph("Lightbulb", 16, Color.rgb(247, 198, 0))
+        name == "dyk" -> glyph("Lightbulb", 16, NativeTheme.gold)
         name == "epTick" -> glyph("Check", 10, 0xFF111111.toInt())
         name == "cardTick" -> glyph("Check", 8, Color.rgb(9, 9, 11))
         name == "castPh" -> glyph("Users", 48, Color.rgb(113, 113, 122))

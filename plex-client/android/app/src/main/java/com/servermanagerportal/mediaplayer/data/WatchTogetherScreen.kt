@@ -1,5 +1,6 @@
 package com.servermanagerportal.mediaplayer.data
 
+import com.servermanagerportal.mediaplayer.NativeTheme
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,7 +25,7 @@ class WatchTogetherScreen {
 
     private fun rgb(accent: String): String {
         val p = accent.trim().split(Regex("[ ,]+")).mapNotNull { it.toIntOrNull() }
-        val (r, g, b) = if (p.size >= 3) Triple(p[0], p[1], p[2]) else Triple(247, 198, 0)
+        val (r, g, b) = if (p.size >= 3) Triple(p[0], p[1], p[2]) else NativeTheme.rgbOf(NativeTheme.gold)
         return String.format("#FF%02X%02X%02X", r, g, b)
     }
 

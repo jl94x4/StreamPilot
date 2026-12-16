@@ -35,7 +35,7 @@ object PhoneInsights {
         val mine = ++seq
         NativePhoneHomePlugin.instance?.hideRows()
         val parent = NativePhoneHomePlugin.parentFor(activity)
-        val bd = View(activity); bd.setBackgroundColor(0xFF07080C.toInt()); bd.isClickable = true
+        val bd = View(activity); bd.setBackgroundColor(NativeTheme.page); bd.isClickable = true
         parent.addView(bd, 0, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         backdrop = bd
         previous = NativeHomePlugin.interceptor

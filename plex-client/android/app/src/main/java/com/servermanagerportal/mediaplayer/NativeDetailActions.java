@@ -67,7 +67,7 @@ final class NativeDetailActions extends FrameLayout {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Item> items = new ArrayList<>();
     private final List<Btn> buttons = new ArrayList<>();
-    private int accent = Color.rgb(247, 198, 0);
+    private int accent = NativeTheme.accent;
     private float k = 1f;
     private float lastVw;
     private int lastW;

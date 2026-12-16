@@ -1711,7 +1711,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (detailsView != null) detailsView.setTypeface(NativeFonts.face(this, 500));
         float dp = getResources().getDisplayMetrics().density;
         android.util.TypedValue accentValue = new android.util.TypedValue();
-        int accent = getTheme().resolveAttribute(R.attr.playerAccent, accentValue, true) ? accentValue.data : 0xFFF7C600;
+        int accent = getTheme().resolveAttribute(R.attr.playerAccent, accentValue, true) ? accentValue.data : NativeTheme.gold;
         if (epCodeView != null) {
             epCodeView.setTypeface(NativeFonts.face(this, 800));
             GradientDrawable tag = new GradientDrawable();
@@ -2624,7 +2624,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void applyMusicStyle() {
         if (cdView == null) return;
         android.util.TypedValue accent = new android.util.TypedValue();
-        int tint = getTheme().resolveAttribute(R.attr.playerAccent, accent, true) ? accent.data : 0xFFF7C600;
+        int tint = getTheme().resolveAttribute(R.attr.playerAccent, accent, true) ? accent.data : NativeTheme.gold;
         cdView.setStyle(musicPrefs().getBoolean("vinyl", false), musicPrefs().getBoolean("pulse", true), tint);
     }
 

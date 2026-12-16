@@ -45,7 +45,6 @@ final class NativeMenuView extends FrameLayout {
         void onActivity();
     }
 
-    private static final int AMBER = Color.rgb(247, 198, 0);
     /** All menu text (title, items, values, stars) is drawn 10% under its base size. */
     private static final float TEXT_SCALE = 0.90f;
 
@@ -540,7 +539,7 @@ final class NativeMenuView extends FrameLayout {
         cell.stars = new TextView[5];
         cell.filled = it.optInt("filled", 0);
         for (int i = 0; i < 5; i++) {
-            TextView st = text(i < cell.filled ? "★" : "☆", 40, i < cell.filled ? AMBER : 0x59FFFFFF, false);
+            TextView st = text(i < cell.filled ? "★" : "☆", 40, i < cell.filled ? NativeTheme.gold : 0x59FFFFFF, false);
             st.setGravity(Gravity.CENTER);
             line.addView(st, new LinearLayout.LayoutParams(px(52), px(52)));
             cell.stars[i] = st;
@@ -590,7 +589,7 @@ final class NativeMenuView extends FrameLayout {
                 // No box: the star under the cursor just lights up (and the ones before it, like a rating bar).
                 boolean lit = focused && i <= cell.starAt && cell.starAt < 5;
                 cell.stars[i].setBackground(null);
-                cell.stars[i].setTextColor(lit ? AMBER : (focused ? 0x59FFFFFF : (i < cell.filled ? AMBER : 0x59FFFFFF)));
+                cell.stars[i].setTextColor(lit ? NativeTheme.gold : (focused ? 0x59FFFFFF : (i < cell.filled ? NativeTheme.gold : 0x59FFFFFF)));
                 cell.stars[i].setText(lit || (!focused && i < cell.filled) ? "★" : "☆");
             }
             if (cell.clear != null) {

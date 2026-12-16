@@ -28,7 +28,7 @@ object PhoneSettings {
     private var root: FrameLayout? = null
     private var scroll: ScrollView? = null
     private var sheet: PhoneRowSheet? = null
-    private var accent = 0xFFF7C600.toInt()
+    private var accent = NativeTheme.accent
     private var last: JSONObject? = null
 
     private const val MUTED = 0xFF8B949E.toInt()
@@ -43,7 +43,7 @@ object PhoneSettings {
         isOpen = true
         NativePhoneHomePlugin.instance?.hideRows()
         val r = FrameLayout(activity)
-        r.setBackgroundColor(0xFF07080C.toInt())
+        r.setBackgroundColor(NativeTheme.page)
         r.isClickable = true
         val sv = ScrollView(activity)
         sv.isVerticalScrollBarEnabled = false
@@ -147,7 +147,7 @@ object PhoneSettings {
         last = p
         val sv = scroll ?: return
         val keep = sv.scrollY
-        accent = p.optString("accent", "247 198 0").trim().split(Regex("[ ,]+")).let { q -> try { if (q.size >= 3) android.graphics.Color.rgb(q[0].toInt(), q[1].toInt(), q[2].toInt()) else 0xFFF7C600.toInt() } catch (_: Exception) { 0xFFF7C600.toInt() } }
+        accent = p.optString("accent", "247 198 0").trim().split(Regex("[ ,]+")).let { q -> try { if (q.size >= 3) android.graphics.Color.rgb(q[0].toInt(), q[1].toInt(), q[2].toInt()) else NativeTheme.gold } catch (_: Exception) { NativeTheme.gold } }
         val col = LinearLayout(a)
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(a, 16f), dp(a, 16f), dp(a, 16f), dp(a, 40f))

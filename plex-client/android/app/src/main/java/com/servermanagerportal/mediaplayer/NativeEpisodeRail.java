@@ -79,7 +79,6 @@ final class NativeEpisodeRail extends FrameLayout {
     private static final long FOCUS_NOTIFY_MS = 110;
     private static final long HOLD_START_MS = 180;
     private static final long HOLD_STEP_MS = 55;
-    private static final int AMBER = Color.rgb(247, 198, 0);
     private static final int RING_WHITE = Color.rgb(245, 245, 245);
 
     private final Listener listener;
@@ -591,7 +590,7 @@ final class NativeEpisodeRail extends FrameLayout {
             barTrack.setBackgroundColor(Color.argb(128, 0, 0, 0));
             frame.addView(barTrack, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), Gravity.BOTTOM));
             barFill = new View(context);
-            barFill.setBackgroundColor(Color.rgb(247, 198, 0));
+            barFill.setBackgroundColor(NativeTheme.gold);
             frame.addView(barFill, new LayoutParams(0, dp(8), Gravity.BOTTOM | Gravity.START));
 
             badge = new Badge(context);
@@ -756,7 +755,7 @@ final class NativeEpisodeRail extends FrameLayout {
 
         Tick(Context context) {
             super(context);
-            disc.setColor(Color.rgb(247, 198, 0));
+            disc.setColor(NativeTheme.gold);
             check.setStyle(Paint.Style.STROKE);
             check.setStrokeCap(Paint.Cap.ROUND);
             check.setStrokeJoin(Paint.Join.ROUND);

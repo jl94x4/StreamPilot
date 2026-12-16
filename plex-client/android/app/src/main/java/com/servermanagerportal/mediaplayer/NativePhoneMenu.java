@@ -111,7 +111,7 @@ final class NativePhoneMenu {
         private final float d;
         private final LinearLayout column;
         private final FrameLayout panel;
-        private int accent = 0xFFF7C600;
+        private int accent = NativeTheme.accent;
 
         MenuView(Context context) {
             super(context);

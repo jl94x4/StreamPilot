@@ -79,7 +79,7 @@ final class AuthWallView extends View {
         scrimY = new LinearGradient(0, 0, 0, h,
             new int[] {Color.argb(217, 6, 7, 11), 0, 0, Color.argb(242, 6, 7, 11)},
             new float[] {0f, 0.22f, 0.70f, 1f}, Shader.TileMode.CLAMP);
-        glow = new RadialGradient(0, 0, 1f, new int[] {Color.argb(41, 247, 198, 0), 0}, new float[] {0f, 0.65f}, Shader.TileMode.CLAMP);
+        glow = new RadialGradient(0, 0, 1f, new int[] {NativeTheme.alpha(41, NativeTheme.gold), 0}, new float[] {0f, 0.65f}, Shader.TileMode.CLAMP);
     }
 
     @Override

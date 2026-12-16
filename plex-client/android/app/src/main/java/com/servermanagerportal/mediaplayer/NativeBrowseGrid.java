@@ -250,7 +250,6 @@ final class NativeBrowseGrid extends FrameLayout {
     }
 
     private static final float FOCUS_SCALE = 1.042f;
-    private static final int AMBER = Color.rgb(247, 198, 0);
     private static final int RING_WHITE = Color.rgb(245, 245, 245);
 
     private final Listener listener;
@@ -613,13 +612,13 @@ final class NativeBrowseGrid extends FrameLayout {
             float by = top + lines.size() * line + gap;
             float r = (float) b.optDouble("radius", 6.75) * k;
             if (isFocused()) {
-                int accent = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : AMBER;
+                int accent = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : NativeTheme.gold;
                 fill.setColor(accent);
                 fill.setAlpha(102);
                 float ring = 2f;
                 canvas.drawRoundRect(cx - bw / 2f - ring, by - ring, cx + bw / 2f + ring, by + bh + ring, r + ring, r + ring, fill);
             }
-            fill.setColor(Color.rgb(247, 198, 0));
+            fill.setColor(NativeTheme.gold);
             canvas.drawRoundRect(cx - bw / 2f, by, cx + bw / 2f, by + bh, r, r, fill);
             text.setColor(Color.rgb(9, 9, 11));
             Paint.FontMetrics bm = text.getFontMetrics();
@@ -1388,7 +1387,7 @@ final class NativeBrowseGrid extends FrameLayout {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            int accent = NativeHomeView.rowAccent != 0 ? NativeHomeView.rowAccent : AMBER;
+            int accent = NativeHomeView.rowAccent != 0 ? NativeHomeView.rowAccent : NativeTheme.gold;
             float size = px(layout.headSize);
             float side = size * 0.777f;
             float rowH = px(layout.headRowH);
@@ -1529,7 +1528,7 @@ final class NativeBrowseGrid extends FrameLayout {
             boolean hasNote = !item.note.isEmpty();
             note.setVisibility(hasNote ? VISIBLE : GONE);
             note.setText(item.note);
-            note.setTextColor(AMBER);
+            note.setTextColor(NativeTheme.gold);
             style(note, l.subSize, l.subLine, l.subTop, l.capLeft);
         }
 
@@ -1610,7 +1609,7 @@ final class NativeBrowseGrid extends FrameLayout {
             barTrack.setBackgroundColor(Color.argb(179, 0, 0, 0));
             frame.addView(barTrack, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 8, Gravity.BOTTOM));
             barFill = new View(context);
-            barFill.setBackgroundColor(Color.rgb(247, 198, 0));
+            barFill.setBackgroundColor(NativeTheme.gold);
             frame.addView(barFill, new LayoutParams(0, 8, Gravity.BOTTOM | Gravity.START));
             tick = new Tick(context);
             frame.addView(tick, new LayoutParams(30, 30));
@@ -1793,7 +1792,7 @@ final class NativeBrowseGrid extends FrameLayout {
 
         Tick(Context context) {
             super(context);
-            disc.setColor(Color.rgb(247, 198, 0));
+            disc.setColor(NativeTheme.gold);
             check.setStyle(Paint.Style.STROKE);
             check.setStrokeCap(Paint.Cap.ROUND);
             check.setStrokeJoin(Paint.Join.ROUND);

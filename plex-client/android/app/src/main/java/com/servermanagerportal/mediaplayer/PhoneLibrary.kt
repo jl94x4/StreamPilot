@@ -66,7 +66,7 @@ object PhoneLibrary {
 
     private const val MUTED = 0xFF8B949E.toInt()
     private const val BORDER = 0xFF30363D.toInt()
-    private const val ACCENT = 0xFFF7C600.toInt()
+    private val ACCENT: Int get() = NativeTheme.gold
 
     private val SORTS = listOf("titleSort", "titleSort:desc", "addedAt:desc", "year:desc", "originallyAvailableAt:desc", "audienceRating:desc",
         "rating:desc", "lastViewedAt:desc", "viewCount:desc", "duration:desc", "mediaHeight:desc")
@@ -262,7 +262,7 @@ object PhoneLibrary {
     private fun build(a: Activity) {
         val parent = NativePhoneHomePlugin.parentFor(a)
         val r = FrameLayout(a)
-        r.setBackgroundColor(0xFF07080C.toInt())
+        r.setBackgroundColor(NativeTheme.page)
         r.isClickable = true
         val h = LinearLayout(a)
         h.orientation = LinearLayout.VERTICAL

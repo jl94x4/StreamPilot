@@ -52,7 +52,7 @@ object PhoneContainer {
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         val d = a.resources.displayMetrics.density
         val r = FrameLayout(a)
-        r.setBackgroundColor(0xFF07080C.toInt()); r.isClickable = true
+        r.setBackgroundColor(NativeTheme.page); r.isClickable = true
         val tt = TextView(a)
         tt.text = level.title; tt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); tt.setTextColor(0xFFF0F6FC.toInt())
         tt.typeface = Typeface.create("sans-serif-black", Typeface.NORMAL); tt.letterSpacing = -0.025f
@@ -154,7 +154,7 @@ object PhoneContainer {
         val btn = TextView(a)
         btn.text = "\u25B6  Play"; btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); btn.setTextColor(0xFF111111.toInt()); btn.gravity = Gravity.CENTER
         btn.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        val bg = android.graphics.drawable.GradientDrawable(); bg.setColor(0xFFF7C600.toInt()); bg.cornerRadius = 100f * d; btn.background = bg
+        val bg = android.graphics.drawable.GradientDrawable(); bg.setColor(NativeTheme.gold); bg.cornerRadius = 100f * d; btn.background = bg
         btn.setOnClickListener { items.firstOrNull()?.let { play(Js.str(it.opt("ratingKey"))) } }
         val shuf = TextView(a)
         shuf.text = "\u21C4  Shuffle"; shuf.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); shuf.setTextColor(0xFFF0F6FC.toInt()); shuf.gravity = Gravity.CENTER

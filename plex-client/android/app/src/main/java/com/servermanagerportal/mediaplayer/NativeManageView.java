@@ -42,7 +42,6 @@ final class NativeManageView extends FrameLayout {
         void onActivity();
     }
 
-    private static final int PLEX = Color.rgb(247, 198, 0);
     private static final int EMERALD = Color.rgb(52, 211, 153);
 
     private final Listener listener;
@@ -100,7 +99,7 @@ final class NativeManageView extends FrameLayout {
         header.setPadding(px(37), px(27), px(37), px(18));
         titleBox = new LinearLayout(context);
         titleBox.setOrientation(LinearLayout.VERTICAL);
-        eyebrow = text("", 11, PLEX, 900);
+        eyebrow = text("", 11, NativeTheme.gold, 900);
         eyebrow.setAllCaps(true);
         eyebrow.setLetterSpacing(0.22f);
         eyebrow.setGravity(Gravity.CENTER_VERTICAL);
@@ -201,8 +200,8 @@ final class NativeManageView extends FrameLayout {
         final TextView v = text(label, 15.75f, primary ? Color.BLACK : Color.WHITE, primary ? 900 : 700);
         v.setGravity(Gravity.CENTER);
         v.setPadding(px(primary ? 27 : 22.5f), 0, px(primary ? 27 : 22.5f), 0);
-        final GradientDrawable idle = primary ? rect(PLEX, 999, 0, 0) : rect(Color.argb(18, 255, 255, 255), 999, 1, Color.argb(26, 255, 255, 255));
-        final GradientDrawable on = primary ? rect(Color.WHITE, 999, 4, Color.argb(128, 247, 198, 0)) : rect(Color.WHITE, 999, 1, Color.argb(26, 255, 255, 255));
+        final GradientDrawable idle = primary ? rect(NativeTheme.gold, 999, 0, 0) : rect(Color.argb(18, 255, 255, 255), 999, 1, Color.argb(26, 255, 255, 255));
+        final GradientDrawable on = primary ? rect(Color.WHITE, 999, 4, NativeTheme.alpha(128, NativeTheme.gold)) : rect(Color.WHITE, 999, 1, Color.argb(26, 255, 255, 255));
         v.setBackground(idle);
         v.setAlpha(enabled ? 1f : 0.5f);
         if (enabled) {
@@ -336,7 +335,7 @@ final class NativeManageView extends FrameLayout {
         e.setTag(R_KEY, name);
         focusables.add(e);
         e.setOnFocusChangeListener((v, f) -> e.setBackground(f
-            ? rect(Color.argb(20, 255, 255, 255), 18, 2, Color.argb(153, 247, 198, 0))
+            ? rect(Color.argb(20, 255, 255, 255), 18, 2, NativeTheme.alpha(153, NativeTheme.gold))
             : rect(Color.argb(13, 255, 255, 255), 18, 1, Color.argb(26, 255, 255, 255))));
         inputs.add(e);
         inputKeys.add(name);
@@ -490,8 +489,8 @@ final class NativeManageView extends FrameLayout {
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(px(13.5f), px(13.5f), px(13.5f), px(13.5f));
-                final GradientDrawable idle = picked ? rect(Color.argb(26, 247, 198, 0), 18, 2, PLEX) : rect(Color.argb(10, 255, 255, 255), 18, 1, Color.argb(26, 255, 255, 255));
-                final GradientDrawable on = rect(picked ? Color.argb(26, 247, 198, 0) : Color.argb(10, 255, 255, 255), 18, 3, Color.WHITE);
+                final GradientDrawable idle = picked ? rect(NativeTheme.alpha(26, NativeTheme.gold), 18, 2, NativeTheme.gold) : rect(Color.argb(10, 255, 255, 255), 18, 1, Color.argb(26, 255, 255, 255));
+                final GradientDrawable on = rect(picked ? NativeTheme.alpha(26, NativeTheme.gold) : Color.argb(10, 255, 255, 255), 18, 3, Color.WHITE);
                 row.setBackground(idle);
                 ImageView th = new ImageView(getContext());
                 th.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -513,9 +512,9 @@ final class NativeManageView extends FrameLayout {
                 cl.leftMargin = px(18);
                 row.addView(col, cl);
                 if (r.optInt("score") > 0) {
-                    TextView sc = text(r.optInt("score") + "%", 13.5f, PLEX, 900);
+                    TextView sc = text(r.optInt("score") + "%", 13.5f, NativeTheme.gold, 900);
                     sc.setPadding(px(13.5f), px(4.5f), px(13.5f), px(4.5f));
-                    sc.setBackground(rect(Color.argb(38, 247, 198, 0), 999, 0, 0));
+                    sc.setBackground(rect(NativeTheme.alpha(38, NativeTheme.gold), 999, 0, 0));
                     LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
                     sl.leftMargin = px(18);
                     row.addView(sc, sl);

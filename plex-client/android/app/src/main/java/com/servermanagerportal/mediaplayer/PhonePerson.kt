@@ -36,7 +36,7 @@ object PhonePerson {
         this.activity = activity; this.id = id; this.name = name; this.thumb = thumb; expanded = false
         isOpen = true
         val parent = NativePhoneHomePlugin.parentFor(activity)
-        val bd = View(activity); bd.setBackgroundColor(0xFF07080C.toInt()); bd.isClickable = true
+        val bd = View(activity); bd.setBackgroundColor(NativeTheme.page); bd.isClickable = true
         parent.addView(bd, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         backdrop = bd
         previous = NativeHomePlugin.interceptor

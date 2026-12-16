@@ -186,13 +186,13 @@ final class NativeHomeView extends FrameLayout {
     private int alignTarget = -1;
     private int lastRow;
     private int lastCol;
-    private int surface = Color.rgb(6, 10, 16);
+    private int surface = NativeTheme.surface;
     private boolean surfaceTinted;
     /** Settings: focus ring colour (0 = default) and thickness factor (1 = normal), shared by the native views. */
     static int ringColor = 0;
     static float ringScale = 1f;
-    private int accent = Color.rgb(247, 198, 0);
-    private int progressColor = Color.rgb(247, 198, 0);
+    private int accent = NativeTheme.accent;
+    private int progressColor = NativeTheme.gold;
     private String shownBackdrop = "";
     private String wantedBackdrop = "";
     private static final String PLAIN = " plain";
@@ -1645,12 +1645,12 @@ final class NativeHomeView extends FrameLayout {
                 if (t != src) t.recycle(); // createScaledBitmap hands back the picture itself when it is already that size: recycling it broke the shared, cached backdrop
                 int best = -1;
                 for (int i = 0; i < 64; i++) if (best < 0 || bw[i] > bw[best]) best = i;
-                if (best < 0 || bw[best] <= 0) return Color.rgb(6, 10, 16);
+                if (best < 0 || bw[best] <= 0) return NativeTheme.surface;
                 float fr = (float) (br[best] / bw[best]);
                 float fg = (float) (bg[best] / bw[best]);
                 float fb = (float) (bb[best] / bw[best]);
                 float l = 0.299f * fr + 0.587f * fg + 0.114f * fb;
-                if (l < 6f) return Color.rgb(6, 10, 16);
+                if (l < 6f) return NativeTheme.surface;
                 // A pale cast stays neutral; a clearly coloured one (red poster, blue sky) keeps its colour.
                 float hiC = Math.max(fr, Math.max(fg, fb));
                 float loC = Math.min(fr, Math.min(fg, fb));
@@ -1675,7 +1675,7 @@ final class NativeHomeView extends FrameLayout {
 
         /** Vivid fills keep their colour (a touch less saturated and dimmed), capped so white text still reads. */
         static int tone(int c) {
-            if (c == 0) return Color.rgb(6, 10, 16);
+            if (c == 0) return NativeTheme.surface;
             float r = Color.red(c);
             float g = Color.green(c);
             float b = Color.blue(c);

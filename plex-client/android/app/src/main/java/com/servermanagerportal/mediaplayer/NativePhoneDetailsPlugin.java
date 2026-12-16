@@ -370,7 +370,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
     /** The hero's scrim: the page's own gradient from dark at the top to the page colour at the bottom. */
     private static final class Scrim extends View {
         private final Paint paint = new Paint();
-        private int surface = 0xFF07080C;
+        private int surface = NativeTheme.page;
 
         Scrim(Context c) {
             super(c);
@@ -405,7 +405,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
         private final FrameLayout bar;
         private final TextView barTitle;
         private final ImageView backIcon;
-        private int surface = 0xFF07080C;
+        private int surface = NativeTheme.page;
 
         private float swipeX;
         private float swipeY;
@@ -554,7 +554,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
 
         void bind(JSONObject o) throws Exception {
             lastJson = o.toString();
-            surface = css(o.optString("surface"), 0xFF07080C) | 0xFF000000;
+            surface = css(o.optString("surface"), NativeTheme.page) | 0xFF000000;
             // The page rebuilds this view on every refresh: keep the colour sampled from the picture so it never
             // falls back to the page's own colour and back (that was the flicker).
             final boolean tintOn = o.optBoolean("tint", true);
@@ -570,8 +570,8 @@ public class NativePhoneDetailsPlugin extends Plugin {
             // No colour yet: show nothing (dark) until the picture is sampled, so the page opens in its final
             // colour instead of one colour that then changes. A short timeout shows it anyway.
             final boolean waitForTint = tintOn && tintSurface == 0;
-            if (waitForTint) surface = 0xFF07080C;
-            setBackgroundColor(revealed ? surface : 0xFF07080C);
+            if (waitForTint) surface = NativeTheme.page;
+            setBackgroundColor(revealed ? surface : NativeTheme.page);
             final boolean hold = !revealed;
             scroll.setAlpha(hold ? 0f : 1f);
             bar.setAlpha(hold ? 0f : 1f);
@@ -945,7 +945,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 double prog = r.optDouble("progress", 0);
                 if (prog > 0) {
                     View bar = new View(getContext());
-                    bar.setBackgroundColor(0xFFF7C600);
+                    bar.setBackgroundColor(NativeTheme.gold);
                     FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(Math.round(dp(aw) * (float) Math.min(1, prog)), dp(3), Gravity.BOTTOM | Gravity.START);
                     art.addView(bar, pp);
                 }
@@ -1021,7 +1021,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
             }
             LinearLayout col = new LinearLayout(getContext());
             col.setOrientation(LinearLayout.VERTICAL);
-            TextView label = text(b.optString("label").toUpperCase(), 11f * sc(), css(b.optString("labelCol"), 0xFFF7C600), Typeface.BOLD, Gravity.START);
+            TextView label = text(b.optString("label").toUpperCase(), 11f * sc(), css(b.optString("labelCol"), NativeTheme.gold), Typeface.BOLD, Gravity.START);
             label.setLetterSpacing(0.08f);
             col.addView(label);
             TextView tx = text(b.optString("text"), 14f * sc(), css(b.optString("textCol"), 0xE6FFFFFF), Typeface.NORMAL, Gravity.START);
@@ -1148,7 +1148,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
                     track.setBackgroundColor(0x66000000);
                     frame.addView(track, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.BOTTOM));
                     View fill = new View(getContext());
-                    fill.setBackgroundColor(0xFFF7C600);
+                    fill.setBackgroundColor(NativeTheme.gold);
                     frame.addView(fill, new FrameLayout.LayoutParams(Math.round(dp(w) * (float) Math.min(1, progress)), dp(3), Gravity.BOTTOM));
                 }
                 JSONObject tick = it.optJSONObject("tick");

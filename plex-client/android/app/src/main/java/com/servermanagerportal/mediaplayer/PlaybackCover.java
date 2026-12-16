@@ -49,7 +49,7 @@ final class PlaybackCover {
                 spin.setIndeterminate(true);
                 // The player screen's own spinner (43dp, accent colour): the hand-over looks like one loading screen.
                 android.util.TypedValue accent = new android.util.TypedValue();
-                int tint = activity.getTheme().resolveAttribute(R.attr.playerAccent, accent, true) ? accent.data : 0xFFF7C600;
+                int tint = activity.getTheme().resolveAttribute(R.attr.playerAccent, accent, true) ? accent.data : NativeTheme.gold;
                 spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(tint));
                 int size = Math.round(43 * activity.getResources().getDisplayMetrics().density);
                 frame.addView(spin, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));

@@ -25,7 +25,7 @@ final class NativePhoneTheme {
     private NativePhoneTheme() {
     }
 
-    static volatile int accent = 0xFFF7C600;
+    static volatile int accent = NativeTheme.accent;
     static volatile String tickPosition = "bottom-left";
 
     private static final List<Runnable> listeners = new ArrayList<>();

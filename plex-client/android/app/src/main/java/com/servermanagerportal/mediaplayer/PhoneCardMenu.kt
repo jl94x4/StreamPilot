@@ -44,7 +44,7 @@ object PhoneCardMenu {
                     sheet = sh
                     NativePhoneHomePlugin.parentFor(activity).addView(sh, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                     sh.bringToFront()
-                    sh.bind(item.optString("title"), false, 0xFFF7C600.toInt(), rows, false)
+                    sh.bind(item.optString("title"), false, NativeTheme.gold, rows, false)
                     sh.open()
                 }
             } catch (e: Exception) { android.util.Log.w("PhoneCardMenu", "failed: ${SpLog.msg(e)}") }
@@ -64,7 +64,7 @@ object PhoneCardMenu {
             sheet = sh
             NativePhoneHomePlugin.parentFor(activity).addView(sh, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             sh.bringToFront()
-            sh.bind("Download quality", false, 0xFFF7C600.toInt(), PhoneDownloader.QUALITIES.map { JSONObject().put("id", it.first).put("label", it.second) }, false)
+            sh.bind("Download quality", false, NativeTheme.gold, PhoneDownloader.QUALITIES.map { JSONObject().put("id", it.first).put("label", it.second) }, false)
             sh.open()
         }
     }

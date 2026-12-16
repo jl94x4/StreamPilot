@@ -43,7 +43,7 @@ object PhoneList {
         val title = strings.t(when (kind) { "playlists" -> "mediaPlayerPage.playlists"; "history" -> "mediaPlayerPage.navHistory"; else -> "mediaPlayerPage.navWatchlist" })
         NativePhoneHomePlugin.instance?.hideRows()
         val r = FrameLayout(activity)
-        r.setBackgroundColor(0xFF07080C.toInt())
+        r.setBackgroundColor(NativeTheme.page)
         r.isClickable = true
         val d = activity.resources.displayMetrics.density
         val tt = TextView(activity)

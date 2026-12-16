@@ -27,7 +27,6 @@ import java.util.List;
 @CapacitorPlugin(name = "NativeHome")
 public class NativeHomePlugin extends Plugin {
 
-    private static final int WEB_BG = 0xFF07080C;
 
     /** The live plugin, so Kotlin can drive the native views without a JS call (see NativeNavigator). */
     static volatile NativeHomePlugin instance;
@@ -1776,7 +1775,7 @@ public class NativeHomePlugin extends Plugin {
     private void setWebTransparent(boolean transparent) {
         View anchorView = anchor();
         if (anchorView == null) return;
-        anchorView.setBackgroundColor(transparent ? Color.TRANSPARENT : WEB_BG);
+        anchorView.setBackgroundColor(transparent ? Color.TRANSPARENT : NativeTheme.page);
     }
 
     private void ensureView(Activity activity) {

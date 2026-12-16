@@ -1,5 +1,6 @@
 package com.servermanagerportal.mediaplayer.data
 
+import com.servermanagerportal.mediaplayer.NativeTheme
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -176,7 +177,7 @@ class InsightDetails(private val strings: Map<String, String>, private val local
 
     private fun rgba(rgb: String): String {
         val q = rgb.trim().split(Regex("[ ,]+")).mapNotNull { it.toIntOrNull() }
-        val (r, g, b) = if (q.size >= 3) Triple(q[0], q[1], q[2]) else Triple(247, 198, 0)
+        val (r, g, b) = if (q.size >= 3) Triple(q[0], q[1], q[2]) else NativeTheme.rgbOf(NativeTheme.gold)
         return String.format("#FF%02X%02X%02X", r, g, b)
     }
     private fun text(t: String, size: Double, weight: Int, color: String, line: Double, top: Double = 0.0, maxLines: Int = 0, align: String = "", spacing: Double = 0.0) =

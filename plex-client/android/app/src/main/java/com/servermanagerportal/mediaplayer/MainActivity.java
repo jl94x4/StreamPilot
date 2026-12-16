@@ -52,7 +52,7 @@ public class MainActivity extends AppCompatActivity {
         } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         FrameLayout root = new FrameLayout(this);
         anchor = new View(this);
-        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(isTelevisionDevice(this) ? 0xFF07080C : 0xFF242830));
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(isTelevisionDevice(this) ? NativeTheme.page : NativeTheme.phoneWindow));
         anchor.setFocusable(true);
         anchor.setFocusableInTouchMode(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

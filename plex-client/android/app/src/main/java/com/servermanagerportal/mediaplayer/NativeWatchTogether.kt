@@ -49,7 +49,7 @@ object NativeWatchTogether {
         a.runOnUiThread {
             NativePhoneHomePlugin.instance?.hideRows()
             if (phoneBackdrop == null) {
-                val bd = android.view.View(a); bd.setBackgroundColor(0xFF07080C.toInt()); bd.isClickable = true
+                val bd = android.view.View(a); bd.setBackgroundColor(NativeTheme.page); bd.isClickable = true
                 NativePhoneHomePlugin.parentFor(a).addView(bd, 0, android.view.ViewGroup.MarginLayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
                 phoneBackdrop = bd
             }

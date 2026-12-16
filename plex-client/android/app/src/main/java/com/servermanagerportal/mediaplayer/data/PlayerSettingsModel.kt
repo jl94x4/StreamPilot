@@ -1,5 +1,6 @@
 package com.servermanagerportal.mediaplayer.data
 
+import com.servermanagerportal.mediaplayer.NativeTheme
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -59,7 +60,7 @@ object PlayerSettingsModel {
         put("mixLibraries", false); put("autoplayNext", true); put("stillWatchingAfter", 3)
         put("showContinueWatching", true); put("continueWatchingLayout", "poster"); put("continueWatchingTapResumes", false)
         put("continueWatchingSort", "plex"); put("continueWatchingSortVersion", SORT_VERSION)
-        put("dateFormat", "long"); put("rowMarker", "play"); put("accentColor", "white"); put("navigationSound", "off")
+        put("dateFormat", "long"); put("rowMarker", "play"); put("accentColor", "white"); put("theme", "default"); put("navigationSound", "off")
         put("posterCorners", "slight"); put("focusRingWidth", "normal")
         put("ratingSources", JSONObject().put("imdb", true).put("rtCritics", true).put("rtAudience", true).put("tmdb", true).put("tvdb", true))
         put("textSize", "medium"); put("navStyle", "labels"); put("navClosedStyle", "blend"); put("navGlass", false); put("viewMoreStyle", "backdrop")
@@ -177,6 +178,7 @@ object PlayerSettingsModel {
         out.put("dateFormat", pick(dateFormats, g("dateFormat"), "long"))
         out.put("rowMarker", pick(rowMarkers, g("rowMarker"), "play"))
         out.put("accentColor", pick(accents, g("accentColor"), "white"))
+        out.put("theme", pick(NativeTheme.keys, g("theme"), "default"))
         out.put("navigationSound", pick(sounds, g("navigationSound"), "off"))
         out.put("posterCorners", pick(corners, g("posterCorners"), "slight"))
         out.put("focusRingWidth", pick(ringWidths, g("focusRingWidth"), "normal"))

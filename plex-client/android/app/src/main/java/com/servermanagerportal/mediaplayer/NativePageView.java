@@ -145,7 +145,7 @@ final class NativePageView extends FrameLayout {
     private String sig = "";
     private int laidOutW = -1;
     private boolean suppressed;
-    private int accent = Color.rgb(247, 198, 0);
+    private int accent = NativeTheme.accent;
 
     private final NativeHomeImages images;
     private final java.util.Map<String, android.graphics.Bitmap> bitmaps = new java.util.HashMap<>();
@@ -965,7 +965,7 @@ final class NativePageView extends FrameLayout {
     void setTouch(boolean on) {
         touch = on;
         body.setFocusable(!on);
-        setBackgroundColor(on ? 0xFF07080C : Color.TRANSPARENT); // the phone page covers the web page below its header
+        setBackgroundColor(on ? NativeTheme.page : Color.TRANSPARENT); // the phone page covers the web page below its header
     }
 
     private Node railAt(Node n, float px, float py) {
@@ -1533,7 +1533,7 @@ final class NativePageView extends FrameLayout {
                 // an episode card's watched tick: an amber disc with a dark check, top right
                 float d = 15f * k, x = (n.x + n.w) * k - 3.75f * k - d, y = n.y * k + 3.75f * k, s = 7.5f * k / 24f;
                 fillP.setStyle(Paint.Style.FILL);
-                fillP.setColor(Color.rgb(247, 198, 0));
+                fillP.setColor(NativeTheme.gold);
                 fillP.setShadowLayer(1.5f * k, 0f, 0.75f * k, Color.argb(90, 0, 0, 0));
                 canvas.drawCircle(x + d / 2f, y + d / 2f, d / 2f - 1f * k, fillP);
                 fillP.clearShadowLayer();

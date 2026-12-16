@@ -37,7 +37,6 @@ import java.util.List;
 @CapacitorPlugin(name = "NativePhoneHome")
 public class NativePhoneHomePlugin extends Plugin {
 
-    private static final int BG = 0xFF07080C;
 
     private PhoneHomeView view;
     private NativeHomeImages images;
@@ -278,7 +277,7 @@ public class NativePhoneHomePlugin extends Plugin {
         PhoneHomeView(Context context) {
             super(context);
             d = context.getResources().getDisplayMetrics().density;
-            setBackgroundColor(BG);
+            setBackgroundColor(NativeTheme.page);
             list = new RecyclerView(context);
             list.setLayoutManager(new LinearLayoutManager(context));
             list.setAdapter(new RowAdapter());
@@ -494,7 +493,7 @@ public class NativePhoneHomePlugin extends Plugin {
             void bind(final Item item, final String rowId, int w, int h, boolean captions, boolean round) {
                 frame.invalidateOutline();
                 NativePhoneTheme.spoiler(image, item.spoiler && !item.viewMore);
-                bar.setBackgroundColor(0xFFF7C600); // progress bars never follow the accent
+                bar.setBackgroundColor(NativeTheme.gold); // progress bars never follow the accent
                 title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13 * NativePhoneTheme.scale());
                 sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());
                 note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());

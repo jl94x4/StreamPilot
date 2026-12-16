@@ -68,7 +68,7 @@ final class NativeSettingsView extends FrameLayout {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Row> rows = new ArrayList<>();
     private final Body body;
-    private int accent = Color.rgb(247, 198, 0);
+    private int accent = NativeTheme.accent;
     private float k = 1f;
     private float u = 1f;
     private int rectW;

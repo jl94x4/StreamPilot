@@ -71,7 +71,7 @@ final class NativeInfoView extends FrameLayout {
     }
 
     /** Accent colour for the Selected pill (the page's --tv-accent); set from the page JSON. */
-    private int accent = Color.rgb(247, 198, 0);
+    private int accent = NativeTheme.accent;
 
     /** A rounded pill behind a run of text: fills with [fill], text black and bold, [padX] / [padY] around it, [size] text px. */
     private static final class PillSpan extends android.text.style.ReplacementSpan {

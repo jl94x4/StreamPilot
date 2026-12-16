@@ -65,7 +65,7 @@ final class NativePhoneGridView extends FrameLayout {
         this.images = images;
         this.listener = listener;
         d = context.getResources().getDisplayMetrics().density;
-        setBackgroundColor(0xFF07080C);
+        setBackgroundColor(NativeTheme.page);
         lm = new GridLayoutManager(context, 3);
         list = new RecyclerView(context);
         list.setLayoutManager(lm);
@@ -250,7 +250,7 @@ final class NativePhoneGridView extends FrameLayout {
 
         void bind(final Item item) {
             frame.invalidateOutline();
-            bar.setBackgroundColor(0xFFF7C600); // progress bars never follow the accent
+            bar.setBackgroundColor(NativeTheme.gold); // progress bars never follow the accent
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13 * NativePhoneTheme.scale());
             sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());
             note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * NativePhoneTheme.scale());

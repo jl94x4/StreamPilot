@@ -40,7 +40,7 @@ final class NativeDetailsText extends FrameLayout {
     private boolean suppressed;
     private boolean hasData;
     private String lastJson = "";
-    private int accent = 0xFFF7C600;
+    private int accent = NativeTheme.accent;
     private String logoUrl = "";
     private boolean logoOk;
 

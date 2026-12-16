@@ -51,7 +51,6 @@ final class NativeLiveTvView extends FrameLayout {
         void onEdgeLeft();
     }
 
-    private static final int BG = Color.rgb(6, 10, 16);
     private static final int PAGE_W = 1920;
     private static final int PAGE_H = 1080;
     private static final int PROGRESS = Color.rgb(229, 160, 13);
@@ -99,7 +98,7 @@ final class NativeLiveTvView extends FrameLayout {
     private String tabGuide = "Guide", tabNow = "On Now", titleText = "Live TV";
     private String sLive = "LIVE", sNow = "NOW", sOnAir = "On now", sUpNext = "Up next", sMinLeft = "{n} min left", sStartsAt = "Starts at {time}", sStarring = "Starring", sNew = "NEW", sEmpty = "";
     private long gStart, gEnd;
-    private int plex = Color.rgb(247, 198, 0);
+    private int plex = NativeTheme.gold;
     private final List<Air> airs = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
     private final List<Poster> nowRow = new ArrayList<>();
@@ -125,7 +124,7 @@ final class NativeLiveTvView extends FrameLayout {
         this.images = images;
         this.listener = listener;
         setVisibility(GONE);
-        setBackgroundColor(BG);
+        setBackgroundColor(NativeTheme.surface);
         setClickable(true);
         body = new Body(context);
         addView(body, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

@@ -363,7 +363,7 @@ final class NativeChromeView extends FrameLayout {
     private int clkColor = Color.WHITE;
     private boolean hidden;
     private boolean dimmed;
-    private int accent = Color.rgb(247, 198, 0);
+    private int accent = NativeTheme.accent;
     private int focusIdx = -1;
     private String notifyKey = "";
     private boolean handedOff;

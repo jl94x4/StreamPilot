@@ -53,7 +53,7 @@ object PhoneSearch {
     private val titleOf = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val typeOf = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    private const val ACCENT = 0xFFF7C600.toInt()
+    private val ACCENT: Int get() = NativeTheme.gold
     private const val BORDER = 0xCC30363D.toInt()
 
     private fun dp(a: Activity, v: Float) = Math.round(v * a.resources.displayMetrics.density)
@@ -106,7 +106,7 @@ object PhoneSearch {
         val parent = NativePhoneHomePlugin.parentFor(a)
         // the page colour under the box (the window behind the phone screens is the title page grey)
         val back = View(a)
-        back.setBackgroundColor(0xFF07080C.toInt())
+        back.setBackgroundColor(NativeTheme.page)
         val bl = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         bl.topMargin = PhoneChrome.barHeight(a)
         parent.addView(back, 0, bl)

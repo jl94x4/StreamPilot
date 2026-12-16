@@ -53,7 +53,7 @@ final class CdCaseView extends View {
     private boolean vinyl;
     /** The beat pulse around the disc (on unless turned off). */
     private boolean pulse = true;
-    private int accent = 0xFFF7C600;
+    private int accent = NativeTheme.accent;
 
     CdCaseView(Context context) {
         super(context);

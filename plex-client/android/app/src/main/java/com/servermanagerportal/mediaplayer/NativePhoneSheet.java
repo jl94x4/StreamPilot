@@ -128,7 +128,7 @@ final class NativePhoneSheet extends FrameLayout {
      */
     private void buildPick(Context context, JSONObject spec, float sc) {
         padH = 16;
-        int accent = 0xFFF7C600;
+        int accent = NativeTheme.accent;
         java.util.regex.Matcher am = java.util.regex.Pattern.compile("(\\d+) (\\d+) (\\d+)").matcher(spec.optString("accent"));
         if (am.matches()) accent = Color.rgb(Integer.parseInt(am.group(1)), Integer.parseInt(am.group(2)), Integer.parseInt(am.group(3)));
         final int maxPx = (int) (getResources().getDisplayMetrics().heightPixels * 0.72f) - dp(spec.optJSONArray("footer") != null ? 150 : 90);
@@ -380,7 +380,7 @@ final class NativePhoneSheet extends FrameLayout {
         lp.leftMargin = bm != null ? dp(16) : 0;
         row.addView(label, lp);
         if (r.optBoolean("current")) {
-            row.addView(new IconView(context, new String[] {"M20 6 9 17l-5-5"}, false, 0xFFF7C600), new LinearLayout.LayoutParams(dp(20), dp(20)));
+            row.addView(new IconView(context, new String[] {"M20 6 9 17l-5-5"}, false, NativeTheme.gold), new LinearLayout.LayoutParams(dp(20), dp(20)));
         }
         if (r.optBoolean("chevron")) {
             row.addView(new IconView(context, new String[] {"m9 18 6-6-6-6"}, false, 0x99FFFFFF), new LinearLayout.LayoutParams(dp(16), dp(16)));
@@ -698,7 +698,7 @@ final class NativePhoneSheet extends FrameLayout {
                     float h = getHeight();
                     pa.setColor(0x33FFFFFF);
                     c.drawRoundRect(0, 0, getWidth(), h, h / 2f, h / 2f, pa);
-                    pa.setColor(0xFFF7C600);
+                    pa.setColor(NativeTheme.gold);
                     c.drawRoundRect(0, 0, getWidth() * frac, h, h / 2f, h / 2f, pa);
                 }
             };

@@ -104,7 +104,7 @@ final class AppToast {
             float h = getHeight();
             float r = Math.min(w, h) / 2f;
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(error ? Color.rgb(239, 68, 68) : Color.rgb(247, 198, 0));
+            paint.setColor(error ? Color.rgb(239, 68, 68) : NativeTheme.gold);
             c.drawCircle(w / 2f, h / 2f, r, paint);
             paint.setColor(error ? Color.WHITE : Color.rgb(17, 17, 20));
             paint.setStyle(Paint.Style.STROKE);

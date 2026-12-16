@@ -44,7 +44,7 @@ final class NativeDialogView extends FrameLayout {
     private final float density;
     private final boolean tv;
     private final LinearLayout card;
-    private int accent = Color.rgb(247, 198, 0);
+    private int accent = NativeTheme.accent;
     private String sig = "";
     private String focusKey = "";
 

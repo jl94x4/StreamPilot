@@ -136,7 +136,7 @@ object NativeSearch {
         if (recent.isEmpty()) {
             return
         } else {
-            col.addView(label((t("searchRecent").ifEmpty { "Recent searches" }).uppercase(), 7.4f, 0xFFF7C600.toInt(), 800).apply { letterSpacing = 0.12f; setPadding((8 * k).toInt(), 0, 0, (6 * k).toInt()) })
+            col.addView(label((t("searchRecent").ifEmpty { "Recent searches" }).uppercase(), 7.4f, NativeTheme.gold, 800).apply { letterSpacing = 0.12f; setPadding((8 * k).toInt(), 0, 0, (6 * k).toInt()) })
             recent.take(7).forEach { q -> col.addView(row(q, true) { pick(q) }, android.widget.LinearLayout.LayoutParams(-1, -2)) }
             col.addView(row(t("searchClearHistory").ifEmpty { "Clear search history" }, false) {
                 try { memory(a).clearRecentSearches() } catch (ex: Exception) { SpLog.swallowed(ex) }
