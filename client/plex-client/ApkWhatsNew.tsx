@@ -77,6 +77,22 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.926': [
+        {
+            title: 'New',
+            items: [
+                'Plex free channels in Live TV: the free, ad-supported channels now sit after your own tuner in the guide and On Now, and play in the app with their ads (turn them off in Settings, Home)',
+                'Favourite free channels: hold OK on a free channel in the Live TV guide to star it; starred channels move to the top',
+            ],
+        },
+        {
+            title: 'Improved',
+            items: [
+                'Live TV guide: every free channel now loads, not just the first 60, and free channel numbers carry on after your tuner\'s instead of repeating them',
+                'Live TV on TV: OK on a guide cell or On Now poster now tunes and plays, and channel up and down zap in the player',
+            ],
+        },
+    ],
     '1.0.925': [
         {
             title: 'Improved',

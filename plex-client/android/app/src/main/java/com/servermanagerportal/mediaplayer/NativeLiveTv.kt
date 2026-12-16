@@ -35,9 +35,18 @@ object NativeLiveTv {
     private var airings = ArrayList<JSONObject>()
     private var busy = false
 
+    private var service: LiveTvService? = null
+    private var loadGen = 0
+
     fun open(activity: Activity) {
         this.activity = activity
         tab = "guide"; error = ""; open = true
+        load(true)
+    }
+
+    private fun load(first: Boolean) {
+        val activity = activity ?: return
+        val gen = ++loadGen
         Thread {
             try {
                 val c = activity.applicationContext
@@ -45,16 +54,49 @@ object NativeLiveTv {
                 strings = Strings.forLocale(c, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 val state = MirroredPlexState(prefs)
                 val service = LiveTvService(PlexClient(state, HttpUrlTransport()), state, free = PlexFreeTv.forApp(prefs))
-                push(loading = true)
+                this.service = service
+                if (first) push(loading = true)
                 val guide = service.guide(mapOf("hours" to "4"))
                 val groups = Js.list(guide.opt("guides"))
                 guideRows = groups.flatMap { Js.list(it.opt("rows")) }
+                freeGroup = groups.firstOrNull { Js.str(it.optJSONObject("source")?.opt("id")) == PlexFreeTv.SOURCE_ID }?.optJSONObject("source")
                 base = JSONObject().put("start", guide.optLong("startsAt")).put("end", guide.optLong("endsAt"))
                     .put("server", groups.firstOrNull()?.optJSONObject("source")?.optString("serverName").orEmpty())
                 onNowItems = try { Js.list(service.onNow(emptyMap()).opt("items")) } catch (_: Exception) { emptyList() }
                 if (guideRows.isEmpty()) error = t("liveTvEmpty")
             } catch (e: Exception) { error = e.message ?: t("liveTvError"); guideRows = emptyList() }
             push(loading = false)
+            morePages(gen)
+        }.start()
+    }
+
+    /** The first page of free channels comes with the guide; the rest load behind it, a page at a time. */
+    private fun morePages(gen: Int) {
+        val svc = service ?: return
+        val g = freeGroup ?: return
+        val total = g.optInt("channelCount"); val from = g.optInt("numberFrom", 1)
+        var skip = guideRows.count { Js.str(it.optJSONObject("channel")?.opt("dvrId")) == PlexFreeTv.SOURCE_ID }
+        while (skip in 1 until total && gen == loadGen && open) {
+            val rows = svc.freeGuidePage(base.optLong("start"), base.optLong("end"), from, skip)
+            if (rows.isEmpty()) break
+            guideRows = guideRows + rows
+            skip += rows.size
+        }
+        // One push at the end: re-sending the whole guide after every page would stall the remote on a TV.
+        if (gen == loadGen && open) push(loading = false)
+    }
+
+    private var freeGroup: JSONObject? = null
+
+    private fun favorite(arg: String) {
+        val a = airings.getOrNull(arg.toIntOrNull() ?: return) ?: return
+        if (Js.str(a.opt("liveDvrId")) != PlexFreeTv.SOURCE_ID) return
+        val act = activity ?: return
+        Thread {
+            val id = Js.str(a.opt("liveChannelId"))
+            val on = PlexFreeTv.toggleFavorite(AppPrefs(act.applicationContext), id)
+            act.runOnUiThread { AppToast.show(act, if (on) "Added to favourites" else "Removed from favourites", false) }
+            load(false)
         }.start()
     }
 
@@ -105,9 +147,19 @@ object NativeLiveTv {
                 if (s(o.opt(k)).isEmpty()) o.put(k, ch.opt(ck))
             return o
         }
-        val nowRow = guideRows.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") <= at && it.optLong("liveEndsAt") > at }?.let { withCh(it, row) } }
+        val isFree = { row: JSONObject -> Js.str(row.optJSONObject("channel")?.opt("dvrId")) == PlexFreeTv.SOURCE_ID }
+        val hasFree = guideRows.any(isFree); val hasLocal = guideRows.any { !isFree(it) }
+        // Your own channels and Plex's free ones get a tab each (a tab only shows when it has channels); On Now lists both.
+        if (tab == "guide" && !hasLocal && hasFree) tab = "plex"
+        if (tab == "plex" && !hasFree) tab = "guide"
+        val tabs = JSONArray()
+        if (hasLocal || !hasFree) tabs.put(JSONObject().put("id", "guide").put("label", t("liveTvGuide")))
+        if (hasFree) tabs.put(JSONObject().put("id", "plex").put("label", PlexFreeTv.SOURCE_NAME))
+        tabs.put(JSONObject().put("id", "onnow").put("label", t("liveTvOnNow")))
+        val visible = when (tab) { "plex" -> guideRows.filter(isFree); "guide" -> guideRows.filterNot(isFree); else -> guideRows }
+        val nowRow = visible.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") <= at && it.optLong("liveEndsAt") > at }?.let { withCh(it, row) } }
             .ifEmpty { onNowItems }
-        val nextRow = guideRows.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") > at }?.let { withCh(it, row) } }
+        val nextRow = visible.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") > at }?.let { withCh(it, row) } }
         val airs = JSONArray()
         airings = ArrayList()
         fun add(a: JSONObject): Int {
@@ -132,7 +184,7 @@ object NativeLiveTv {
         val now = JSONArray(); nowRow.forEach { now.put(add(it)) }
         val next = JSONArray(); nextRow.forEach { next.put(add(it)) }
         val rows = JSONArray()
-        guideRows.take(120).forEach { row ->
+        visible.take(480).forEach { row ->
             val ch = row.getJSONObject("channel")
             val list = Js.list(row.opt("airings")).ifEmpty { listOf(JSONObject().put("title", s(ch.opt("title"))).put("liveStartsAt", start).put("liveEndsAt", end)) }
             val cells = JSONArray()
@@ -142,13 +194,13 @@ object NativeLiveTv {
                 val to = if (a.optLong("liveEndsAt") > 0) a.optLong("liveEndsAt") else end
                 cells.put(JSONObject().put("a", add(full)).put("from", from).put("to", to).put("time", clock(from) + (if (a.optLong("liveEndsAt") > 0) " – " + clock(to) else "")))
             }
-            rows.put(JSONObject().put("num", s(ch.opt("number"))).put("name", channelName(s(ch.opt("title")), s(ch.opt("number"))).ifEmpty { s(ch.opt("callSign")) })
+            rows.put(JSONObject().put("num", s(ch.opt("number"))).put("name", (if (ch.optBoolean("favorite")) "★ " else "") + channelName(s(ch.opt("title")), s(ch.opt("number"))).ifEmpty { s(ch.opt("callSign")) })
                 .put("logo", s(ch.opt("thumb"))).put("cells", cells))
         }
         val st = JSONObject().put("title", t("liveTv")).put("guide", t("liveTvGuide")).put("onNow", t("liveTvOnNow")).put("live", t("liveTvLive")).put("now", t("liveTvNow"))
             .put("onAir", t("liveTvOnAir")).put("upNext", t("liveTvUpNext")).put("minLeft", t("liveTvMinLeft").replace("{n}", "{n}")).put("startsAt", t("liveTvStartsAt"))
             .put("starring", t("liveTvStarring")).put("isNew", t("liveTvNew")).put("empty", if (tab == "onnow") t("liveTvOnNowEmpty") else t("liveTvEmpty"))
-        val data = JSONObject().put("tab", tab).put("server", base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
+        val data = JSONObject().put("tab", tab).put("tabs", tabs).put("server", if (tab == "plex") PlexFreeTv.SOURCE_NAME else base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
             .put("accent", NativeTheme.spaced(NativeTheme.accent)).put("start", start).put("end", end).put("at", at)
             .put("hero", if (now.length() > 0) now.getInt(0) else if (next.length() > 0) next.getInt(0) else -1)
             .put("airs", airs).put("rows", rows).put("now", now).put("next", next)
@@ -161,7 +213,8 @@ object NativeLiveTv {
         when (event) {
             "liveTvKey" -> {
                 val kind = key.substringBefore(':'); val arg = key.substringAfter(':', "")
-                if (kind == "lt-tab") { tab = if (arg == "onnow") "onnow" else "guide"; push(false) }
+                if (kind == "lt-tab") { tab = if (arg == "onnow" || arg == "plex") arg else "guide"; push(false) }
+                else if (kind == "lt-fav") favorite(arg)
                 else if (kind == "lt-open" || kind == "lt-watch") airings.getOrNull(arg.toIntOrNull() ?: -1)?.let { play(it) }
                 return true
             }

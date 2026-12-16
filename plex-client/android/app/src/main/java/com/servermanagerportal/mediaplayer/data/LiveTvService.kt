@@ -66,12 +66,22 @@ class LiveTvService(
 
     fun sources(): JSONObject {
         val dvrs = state.enabledServers().flatMap { server -> try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() } }
-        val all = dvrs + listOfNotNull(freeSource())
+        val all = dvrs + listOfNotNull(freeSource(numberAfter(dvrs)))
         return JSONObject().put("sources", JSONArray(all))
             .put("available", all.any { Js.list(it.opt("channels")).isNotEmpty() })
     }
 
-    private fun freeSource(): JSONObject? = try { free?.source() } catch (_: Exception) { null }
+    private fun freeSource(numberFrom: Int): JSONObject? = try { free?.source(numberFrom) } catch (_: Exception) { null }
+
+    /** The first number the free channels take: one past the highest numeric DVR channel, so the two lists never repeat a number. */
+    private fun numberAfter(dvrSources: List<JSONObject>): Int =
+        (dvrSources.flatMap { Js.list(it.opt("channels")) }.mapNotNull { Js.str(it.opt("number")).trim().toIntOrNull() }.maxOrNull() ?: 0) + 1
+
+    /** More free guide rows, behind the first page: channels [skip] on. */
+    fun freeGuidePage(startsAt: Long, endsAt: Long, numberFrom: Int, skip: Int): List<JSONObject> =
+        try { free?.guideRows(startsAt, endsAt, numberFrom, skip, PlexFreeTv.GUIDE_PAGE) ?: emptyList() } catch (_: Exception) { emptyList() }
+
+    fun freeChannelCount(): Int = try { free?.channelCount() ?: 0 } catch (_: Exception) { 0 }
     private fun freeWanted(query: Map<String, String>): Boolean { val w = query["server"].orEmpty(); return w.isEmpty() || w == PlexFreeTv.SOURCE_ID }
 
     // ---- guide ----
@@ -107,10 +117,12 @@ class LiveTvService(
         val startsAt = Js.number(Js.first(query["startsAt"]) ?: window.first).toLong()
         val endsAt = Js.number(Js.first(query["endsAt"]) ?: window.second).toLong()
         val guides = ArrayList<JSONObject>()
+        val dvrSources = ArrayList<JSONObject>()
         for (server in state.enabledServers()) {
             val wanted = query["server"] ?: ""
             if (wanted.isNotEmpty() && wanted != server.id) continue
             val sources = try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() }
+            dvrSources.addAll(sources)
             for (source in sources) {
                 val rows = loadLiveGuide(server, source, startsAt, endsAt)
                 guides.add(JSONObject()
@@ -129,9 +141,10 @@ class LiveTvService(
             }
         }
         if (free != null && freeWanted(query)) {
-            val rows = try { free.guideRows(startsAt, endsAt) } catch (_: Exception) { emptyList() }
+            val numberFrom = numberAfter(dvrSources)
+            val rows = try { free.guideRows(startsAt, endsAt, numberFrom) } catch (_: Exception) { emptyList() }
             if (rows.isNotEmpty()) guides.add(JSONObject()
-                .put("source", JSONObject().put("id", PlexFreeTv.SOURCE_ID).put("serverId", PlexFreeTv.SOURCE_ID).put("serverName", PlexFreeTv.SOURCE_NAME).put("tuners", JSONObject.NULL))
+                .put("source", JSONObject().put("numberFrom", numberFrom).put("channelCount", free.channelCount()).put("id", PlexFreeTv.SOURCE_ID).put("serverId", PlexFreeTv.SOURCE_ID).put("serverName", PlexFreeTv.SOURCE_NAME).put("tuners", JSONObject.NULL))
                 .put("startsAt", startsAt).put("endsAt", endsAt).put("rows", JSONArray(rows)))
         }
         return JSONObject().put("startsAt", startsAt).put("endsAt", endsAt).put("guides", JSONArray(guides))
@@ -186,10 +199,12 @@ class LiveTvService(
         val nowSec = Math.floor(now() / 1000.0).toLong()
         val window = LiveTv.liveTvGuideWindow(now(), 2.0)
         val items = ArrayList<JSONObject>()
+        val dvrSeen = ArrayList<JSONObject>()
         for (server in state.enabledServers()) {
             val wanted = query["server"] ?: ""
             if (wanted.isNotEmpty() && wanted != server.id) continue
             val sources = try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() }
+            dvrSeen.addAll(sources)
             for (source in sources) {
                 var mapped: List<JSONObject> = emptyList()
                 val epg = Js.str(source.opt("epgPrefix"))
@@ -206,7 +221,7 @@ class LiveTvService(
                 items.addAll(enrichWithLibraryArt(airings, server))
             }
         }
-        if (free != null && freeWanted(query)) items.addAll(try { free.onNow() } catch (_: Exception) { emptyList() })
+        if (free != null && freeWanted(query)) items.addAll(try { free.onNow(numberAfter(dvrSeen)) } catch (_: Exception) { emptyList() })
         return JSONObject().put("items", JSONArray(items))
     }
 }

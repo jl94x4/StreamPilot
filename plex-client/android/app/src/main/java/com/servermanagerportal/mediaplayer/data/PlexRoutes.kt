@@ -35,7 +35,7 @@ class PlexRoutes(
     private val sub by lazy { ItemSubRoutes(client, state, items, transport = transport, sender = sender) }
     private val activity by lazy { ActivityPages(client, state, transport, accountToken = tokens.session) }
     private val writes by lazy { PlexWrites(client, state, transport, sender, accountToken = tokens.session) }
-    private val free by lazy { PlexFreeTv.create(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }) { nativeSettings } }
+    private val free by lazy { PlexFreeTv.create(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }, { authStore?.let { PlexFreeTv.readFavorites(it) } ?: emptySet() }) { nativeSettings } }
     private val live by lazy { LiveTvService(client, state, free = free) }
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
     private val people by lazy { PersonProfiles(transport, state::clientId, tokens.session) }

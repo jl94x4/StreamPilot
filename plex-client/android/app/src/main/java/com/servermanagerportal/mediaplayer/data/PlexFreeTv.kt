@@ -28,6 +28,8 @@ class PlexFreeTv(
     private val token: () -> String,
     /** Settings > Live TV: show the free channels (on by default). */
     private val enabled: () -> Boolean = { true },
+    /** Channel ids the person starred (hold OK on a channel in the guide); they sort first. */
+    private val favorites: () -> Set<String> = { emptySet() },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
@@ -37,12 +39,30 @@ class PlexFreeTv(
 
         /** How many channels get real guide rows (the guide is one request per channel and day; the rest stay tunable). */
         const val GUIDE_CHANNELS = 60
+
+        /** How many more channels each background page of the guide adds. */
+        const val GUIDE_PAGE = 60
+
+        const val FAVORITES_KEY = "freeChannelFavorites"
+
+        private fun favoritesKey() = NativeUserData.dataPrefix() + FAVORITES_KEY
+        fun readFavorites(prefs: KeyValueStore): Set<String> =
+            try { JSONArray(prefs.get(favoritesKey()) ?: "[]").let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.toSet() } } catch (_: Exception) { emptySet() }
+
+        /** Stars or un-stars a channel; true when it is a favourite now. */
+        fun toggleFavorite(prefs: KeyValueWriter, channelId: String): Boolean {
+            val now = readFavorites(prefs).toMutableSet()
+            val added = now.add(channelId)
+            if (!added) now.remove(channelId)
+            prefs.put(favoritesKey(), JSONArray(now.toList()).toString())
+            return added
+        }
         private const val CHANNEL_TTL_MS = 6 * 3600_000L
         private const val DAY_TTL_MS = 15 * 60_000L
         private const val EMPTY_RETRY_MS = 5 * 60_000L
 
         private class Lineup(val at: Long, val token: String, val channels: List<JSONObject>)
-        private class Day(val at: Long, val airings: List<JSONObject>)
+        private class Day(val at: Long, val metas: List<JSONObject>)
 
         @Volatile private var lineup: Lineup? = null
         private val days = ConcurrentHashMap<String, Day>()
@@ -52,12 +72,12 @@ class PlexFreeTv(
         private fun s(v: Any?) = Js.str(v).let { if (it == "null") "" else it }
 
         /** The free source for a caller that has the app's mirrored state; the switch is Settings > Live TV. */
-        fun create(transport: PlexTransport, clientId: () -> String, token: () -> String, settings: () -> NativeSettings?) =
-            PlexFreeTv(transport, clientId, token, { settings()?.player()?.optBoolean("showFreeChannels", true) != false })
+        fun create(transport: PlexTransport, clientId: () -> String, token: () -> String, favorites: () -> Set<String> = { emptySet() }, settings: () -> NativeSettings?) =
+            PlexFreeTv(transport, clientId, token, { settings()?.player()?.optBoolean("showFreeChannels", true) != false }, favorites)
 
         fun forApp(prefs: AppPrefs): PlexFreeTv {
             val state = MirroredPlexState(prefs)
-            return create(HttpUrlTransport(), state::clientId, { state.sessionToken().ifEmpty { state.ownerToken() } }) { NativeSettings(prefs) }
+            return create(HttpUrlTransport(), state::clientId, { state.sessionToken().ifEmpty { state.ownerToken() } }, { readFavorites(prefs) }) { NativeSettings(prefs) }
         }
 
         fun isFreeSrc(src: String) = src.startsWith("$HOST/")
@@ -111,7 +131,16 @@ class PlexFreeTv(
      * The region's channels, featured ones first, numbered 1..n. Empty when the region has none (or Plex refused the account),
      * so the source hides itself; a failed lookup is retried after a few minutes rather than on every screen.
      */
-    fun channels(): List<JSONObject> {
+    fun channels(numberFrom: Int = 1): List<JSONObject> {
+        val base = lineupChannels()
+        if (base.isEmpty()) return base
+        val fav = favorites()
+        val ordered = base.filter { s(it.opt("id")) in fav } + base.filter { s(it.opt("id")) !in fav }
+        return ordered.mapIndexed { i, c -> JSONObject(c.toString()).put("number", (numberFrom + i).toString()).put("favorite", s(c.opt("id")) in fav) }
+    }
+
+    /** The lineup in Plex's order (featured first), cached; the numbers here are placeholders. */
+    private fun lineupChannels(): List<JSONObject> {
         if (!on()) return emptyList()
         val t = tokenNow()
         val cached = lineup
@@ -127,8 +156,8 @@ class PlexFreeTv(
     }
 
     /** The source as `/livetv/sources` lists a DVR; null when there are no channels. */
-    fun source(): JSONObject? {
-        val channels = channels()
+    fun source(numberFrom: Int = 1): JSONObject? {
+        val channels = channels(numberFrom)
         if (channels.isEmpty()) return null
         return JSONObject().put("id", SOURCE_ID).put("serverId", SOURCE_ID).put("serverName", SOURCE_NAME).put("free", true)
             .put("tuners", JSONObject.NULL).put("epgPrefix", "").put("epgPrefixes", JSONArray())
@@ -137,19 +166,21 @@ class PlexFreeTv(
 
     private fun dayAirings(channel: JSONObject, day: String): List<JSONObject> {
         val key = "${s(channel.opt("id"))}|$day"
-        days[key]?.let { if (now() - it.at < DAY_TTL_MS) return it.airings }
-        val data = get("/grid?channelGridKey=${enc(s(channel.opt("gridKey")))}&date=$day", 15000) ?: return days[key]?.airings ?: emptyList()
-        val airings = Js.list(PlexClient.containerOf(data).opt("Metadata")).mapNotNull { mapAiring(it, channel) }
-        days[key] = Day(now(), airings)
-        return airings
+        days[key]?.let { if (now() - it.at < DAY_TTL_MS) return it.metas.mapNotNull { m -> mapAiring(m, channel) } }
+        val data = get("/grid?channelGridKey=${enc(s(channel.opt("gridKey")))}&date=$day", 15000) ?: return days[key]?.metas?.mapNotNull { m -> mapAiring(m, channel) } ?: emptyList()
+        val metas = Js.list(PlexClient.containerOf(data).opt("Metadata"))
+        days[key] = Day(now(), metas)
+        return metas.mapNotNull { mapAiring(it, channel) }
     }
 
-    /** One guide row per channel; the first [GUIDE_CHANNELS] carry their airings for the window, the others are bare channel rows. */
-    fun guideRows(startsAt: Long, endsAt: Long): List<JSONObject> {
-        val all = channels()
+    fun channelCount(): Int = lineupChannels().size
+
+    /** Guide rows for channels [skip] until [skip] + [take] (the first page comes with the guide, the rest load behind it). */
+    fun guideRows(startsAt: Long, endsAt: Long, numberFrom: Int = 1, skip: Int = 0, take: Int = GUIDE_CHANNELS): List<JSONObject> {
+        val all = channels(numberFrom)
         if (all.isEmpty()) return emptyList()
         val dayKeys = gridDays(startsAt, endsAt)
-        val head = all.take(GUIDE_CHANNELS)
+        val head = all.drop(skip).take(take)
         val loaded = ActivityPages.mapPool(head, 6) { channel ->
             val airings = dayKeys.flatMap { dayAirings(channel, it) }.distinctBy { it.optString("ratingKey") }
                 .filter { it.optLong("liveStartsAt") < endsAt && it.optLong("liveEndsAt") > startsAt }
@@ -160,8 +191,8 @@ class PlexFreeTv(
     }
 
     /** What the curated "What's On Now" hub lists, as airings on their channels. */
-    fun onNow(): List<JSONObject> {
-        val byId = channels().associateBy { s(it.opt("id")) }
+    fun onNow(numberFrom: Int = 1): List<JSONObject> {
+        val byId = channels(numberFrom).associateBy { s(it.opt("id")) }
         if (byId.isEmpty()) return emptyList()
         val rows = Js.list(PlexClient.containerOf(get("/hubs/sections/home/whatsOnNow", 12000)).opt("Metadata"))
         return rows.mapNotNull { meta ->

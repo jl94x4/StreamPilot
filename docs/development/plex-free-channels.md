@@ -42,8 +42,9 @@ The region comes from the caller's IP; the channel list title names it. `GET /li
 
 ## Not done / limits
 
-- Favourites: Plex keeps favourite channels per account; the app has no store for them yet, so featured channels come first instead.
-- The guide is one request per channel and day, so the app loads real rows for the first 60 channels (featured first, six requests at a time, cached for 15 minutes). The rest of the lineup is still reachable with channel up/down while watching.
+- Favourites: Plex keeps favourite channels per account, but the app keeps its own list (the `freeChannelFavorites` key in the native prefs): hold OK on a free channel's programme in the TV guide to star or unstar it. Starred channels sort first, then Plex's featured ones.
+- The guide is one request per channel and day, so the first 60 channels come with the guide and the rest load behind it, 60 at a time (six requests at a time, cached for 15 minutes); the TV view is re-sent once when they have all arrived.
+- Free channels are numbered after the highest numeric DVR channel, so the two lists never repeat a number. On TV the guide has three tabs: Guide (your own channels), Plex (free channels, shown only when there are any) and On Now (both).
 - Terms: this uses the same endpoints and token as Plex's own clients and no DRM is involved, but it is an undocumented API and can change.
 
 ## In the app

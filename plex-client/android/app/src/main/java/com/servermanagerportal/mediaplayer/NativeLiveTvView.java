@@ -94,6 +94,9 @@ final class NativeLiveTvView extends FrameLayout {
     }
 
     private boolean onNowTab;
+    private String tabId = "guide";
+    private String[] tabIds = {"guide", "onnow"};
+    private String[] tabLabels = {"Guide", "On Now"};
     private String server = "";
     private String tabGuide = "Guide", tabNow = "On Now", titleText = "Live TV";
     private String sLive = "LIVE", sNow = "NOW", sOnAir = "On now", sUpNext = "Up next", sMinLeft = "{n} min left", sStartsAt = "Starts at {time}", sStarring = "Starring", sNew = "NEW", sEmpty = "";
@@ -160,7 +163,7 @@ final class NativeLiveTvView extends FrameLayout {
         }
         signature = sig;
         boolean firstShow = getVisibility() != VISIBLE;
-        boolean sameTab = !firstShow && onNowTab == "onnow".equals(o.optString("tab"));
+        boolean sameTab = !firstShow && tabId.equals(o.optString("tab", "guide"));
         parse(o);
         layouts.clear();
         if (!sameTab) {
@@ -170,7 +173,7 @@ final class NativeLiveTvView extends FrameLayout {
             postIdx = 0;
             rowScroll = 0;
             pageScroll = 0;
-            tabIdx = onNowTab ? 1 : 0;
+            tabIdx = Math.max(0, java.util.Arrays.asList(tabIds).indexOf(tabId));
             heroA = o.optInt("hero", -1);
             heroArtA = heroA;
         } else {
@@ -211,7 +214,18 @@ final class NativeLiveTvView extends FrameLayout {
     }
 
     private void parse(JSONObject o) {
-        onNowTab = "onnow".equals(o.optString("tab"));
+        tabId = o.optString("tab", "guide");
+        onNowTab = "onnow".equals(tabId);
+        JSONArray tl = o.optJSONArray("tabs");
+        if (tl != null && tl.length() > 0) {
+            tabIds = new String[tl.length()];
+            tabLabels = new String[tl.length()];
+            for (int i = 0; i < tl.length(); i++) {
+                JSONObject t = tl.optJSONObject(i);
+                tabIds[i] = t == null ? "" : t.optString("id");
+                tabLabels[i] = t == null ? "" : t.optString("label");
+            }
+        }
         server = o.optString("server");
         loading = o.optBoolean("loading");
         JSONObject st = o.optJSONObject("strings");
@@ -518,23 +532,34 @@ final class NativeLiveTvView extends FrameLayout {
     }
 
     // ---- header ----------------------------------------------------------------------------
+    private float tabW(int i) {
+        if (tabLabels.length <= 2) return i == 0 ? 106.8f : 125.6f;
+        return 54f + tabLabels[i].length() * 10.4f;
+    }
+
+    private float pillLeft() {
+        float total = 0;
+        for (int i = 0; i < tabLabels.length; i++) total += tabW(i) + (i > 0 ? 4f : 0f);
+        return 1881.9f - total;
+    }
+
     private float[] tabRect(int i) {
-        // [left, top, width, height] of the two tab buttons inside the pill
-        float wGuide = 106.8f, wNow = 125.6f;
-        float left = 1645.5f;
-        if (i == 0) return new float[] {left, 78.7f, wGuide, 54.6f};
-        return new float[] {left + wGuide + 4f, 78.7f, wNow, 54.6f};
+        // [left, top, width, height] of the tab buttons inside the pill (right-aligned, so more tabs grow it leftwards)
+        float left = pillLeft();
+        for (int k = 0; k < i; k++) left += tabW(k) + 4f;
+        return new float[] {left, 78.7f, tabW(i), 54.6f};
     }
 
     private void drawHeader(Canvas c) {
         text(c, titleText, 135, HEAD_TOP, 46, 800, Color.WHITE, -0.012f, 900, 1, 48.3f);
         if (!server.isEmpty()) text(c, server, 135, 110.3f, 20, 500, alpha(Color.WHITE, 0.55f), 0, 900, 1, 30);
-        box(c, 1638.5f, 71.7f, 1890f, 140.3f, 40, Color.argb(191, 8, 11, 17));
-        outline(c, 1638.5f, 71.7f, 1890f, 140.3f, 40, 1, alpha(Color.WHITE, 0.1f));
-        String[] labels = {tabGuide, tabNow};
-        for (int i = 0; i < 2; i++) {
+        float pl = pillLeft() - 7f;
+        box(c, pl, 71.7f, 1890f, 140.3f, 40, Color.argb(191, 8, 11, 17));
+        outline(c, pl, 71.7f, 1890f, 140.3f, 40, 1, alpha(Color.WHITE, 0.1f));
+        String[] labels = tabLabels;
+        for (int i = 0; i < labels.length; i++) {
             float[] r = tabRect(i);
-            boolean on = (i == 1) == onNowTab;
+            boolean on = tabIds[i].equals(tabId);
             boolean focused = region == 0 && tabIdx == i && body.hasFocus();
             if (on || focused) box(c, r[0], r[1], r[0] + r[2], r[1] + r[3], 28, Color.WHITE);
             int color = (on || focused) ? Color.rgb(11, 11, 13) : alpha(Color.WHITE, 0.78f);
@@ -909,7 +934,12 @@ final class NativeLiveTvView extends FrameLayout {
         if (!(left || right || up || dn || enter)) return false;
         listener.onActivity();
         if (enter) {
-            if (!down && System.currentTimeMillis() - openedAt > 600) activate();
+            if (down) {
+                // Holding OK on a programme stars its channel (the page tells the free channels from the DVR's).
+                if (e.getRepeatCount() == 0) longOk = false;
+                else if (!longOk && e.getRepeatCount() >= 1) { longOk = true; favorite(); }
+            } else if (longOk) longOk = false;
+            else if (System.currentTimeMillis() - openedAt > 600) activate();
             return true;
         }
         if (!down) return true;
@@ -918,9 +948,19 @@ final class NativeLiveTvView extends FrameLayout {
         return true;
     }
 
+    private boolean longOk;
+
+    private void favorite() {
+        int a = -1;
+        if (region == 1 && rowIdx < rows.size() && cellIdx < rows.get(rowIdx).cells.size()) a = rows.get(rowIdx).cells.get(cellIdx).a;
+        else if (region == 2 && postIdx < nowRow.size()) a = nowRow.get(postIdx).a;
+        else if (region == 3 && postIdx < nextRow.size()) a = nextRow.get(postIdx).a;
+        if (a >= 0) listener.onKey("lt-fav:" + a);
+    }
+
     private void activate() {
         if (region == 0) {
-            listener.onKey("lt-tab:" + (tabIdx == 0 ? "guide" : "onnow"));
+            listener.onKey("lt-tab:" + tabIds[Math.min(tabIdx, tabIds.length - 1)]);
         } else if (region == 1) {
             if (rowIdx < rows.size() && cellIdx < rows.get(rowIdx).cells.size()) listener.onKey("lt-open:" + rows.get(rowIdx).cells.get(cellIdx).a);
         } else if (region == 2) {
@@ -968,7 +1008,7 @@ final class NativeLiveTvView extends FrameLayout {
                 if (tabIdx > 0) tabIdx--;
                 else if (repeat == 0) listener.onEdgeLeft();
             } else if (right) {
-                if (tabIdx < 1) tabIdx++;
+                if (tabIdx < tabIds.length - 1) tabIdx++;
             } else if (dn) {
                 if (!onNowTab && !rows.isEmpty()) {
                     region = 1;
@@ -996,7 +1036,7 @@ final class NativeLiveTvView extends FrameLayout {
                 int nr = rowIdx + (up ? -1 : 1);
                 if (nr < 0) {
                     region = 0;
-                    tabIdx = 0;
+                    tabIdx = Math.max(0, java.util.Arrays.asList(tabIds).indexOf(tabId));
                 } else if (nr < rows.size()) {
                     Cell cur = row.cells.get(cellIdx);
                     long at = Math.max(gStart, Math.max(Math.max(gStart, cur.from), nowSec));
@@ -1019,7 +1059,7 @@ final class NativeLiveTvView extends FrameLayout {
                     postIdx = Math.min(nowRow.size() - 1, (int) Math.round(posterX(postIdx, true) / 226f - GUIDE_LEFT / 226f));
                 } else {
                     region = 0;
-                    tabIdx = 1;
+                    tabIdx = Math.max(0, java.util.Arrays.asList(tabIds).indexOf(tabId));
                 }
             } else if (dn) {
                 if (region == 2 && !nextRow.isEmpty()) {
