@@ -77,6 +77,15 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.922': [
+        {
+            title: 'New',
+            items: [
+                'New Year theme (Settings > Appearance > Theme): fireworks over Home and the title pages, some bursting into the new year, falling confetti, a HAPPY NEW YEAR banner, gold and silver tinsel and sparkling lights, and a midnight-blue background',
+                'Theme on Auto switches to New Year from 27 December to 1 January',
+            ],
+        },
+    ],
     '1.0.921': [
         {
             title: 'Fixes',

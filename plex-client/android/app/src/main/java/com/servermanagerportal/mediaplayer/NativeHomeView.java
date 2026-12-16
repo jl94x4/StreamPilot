@@ -241,6 +241,11 @@ final class NativeHomeView extends FrameLayout {
             addView(new NativeSnowView(context, () -> !browseMode),
                 new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
+        if (NativeTheme.fireworks) {
+            // New Year: fireworks, confetti and the bunting, in the same layer as the snow
+            addView(new NativeFireworksView(context, () -> !browseMode),
+                new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
 
         billboard = new NativeBillboardView(context, images);
         billboard.gate = key -> {

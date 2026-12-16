@@ -2,8 +2,10 @@ package com.servermanagerportal.mediaplayer
 
 /**
  * Settings > Appearance > Theme. A theme decorates the normal look and never recolours its controls (buttons, progress bars
- * and highlights stay white / gold whatever the theme; Christmas only swaps the artwork fade for holly red or pine green): "christmas" adds snow on Home, tinsel along the top of Home's posters
- * and fairy lights on the side menu and the context menus ([ChristmasDecor]). The colours below are the ones every screen
+ * and highlights stay white / gold whatever the theme; a theme may swap the artwork fade for its own colours): "christmas" adds snow on Home, tinsel along the top of Home's posters
+ * and fairy lights on the side menu and the context menus ([ChristmasDecor]); "newyear" swaps those for gold / silver tinsel and
+ * gold / white lights, and fills the sky behind Home and the title pages with fireworks (some bursting into the year), falling
+ * confetti and a HAPPY NEW YEAR bunting ([NativeFireworksView]). The colours below are the ones every screen
  * draws with, kept in one place; every theme so far uses Default's.
  * Screens read these fields when they bind or draw; [NativeAppearance] applies the saved theme at boot and after every save.
  * Plain bit maths only (no android.graphics.Color), so the data layer's JVM tests can read it too.
@@ -29,6 +31,8 @@ object NativeTheme {
         /** The artwork fade (Home and title pages) in these instead of the picture's colour: warm pictures, cool ones (0 = off). */
         val fadeWarm: Int = 0,
         val fadeCool: Int = 0,
+        /** Fireworks, confetti and the year's bunting behind Home and the title pages ([NativeFireworksView]). */
+        val fireworks: Boolean = false,
     )
 
     private val default = Palette(surface = 0xFF060A10.toInt(), page = 0xFF07080C.toInt(), phoneWindow = 0xFF242830.toInt(),
@@ -38,6 +42,10 @@ object NativeTheme {
         "christmas" to Palette(surface = default.surface, page = default.page, phoneWindow = default.phoneWindow,
             gold = default.gold, accent = default.accent, snow = true, tinsel = true, lights = true,
             fadeWarm = 0xFF5C1219.toInt(), fadeCool = 0xFF103D25.toInt()),
+        // midnight: deep plum for a warm picture, midnight blue otherwise
+        "newyear" to Palette(surface = default.surface, page = default.page, phoneWindow = default.phoneWindow,
+            gold = default.gold, accent = default.accent, tinsel = true, lights = true, fireworks = true,
+            fadeWarm = 0xFF3B1442.toInt(), fadeCool = 0xFF0D1B44.toInt()),
     )
     /** The Theme setting's choices: Auto (follows [schedule]), Default (no theme, ever) and each theme kept on until changed. */
     val keys: List<String> get() = listOf("auto") + palettes.keys
@@ -49,7 +57,13 @@ object NativeTheme {
     private data class Window(val theme: String, val fromMonth: Int, val fromDay: Int, val toMonth: Int, val toDay: Int)
     private val schedule = listOf(
         Window("christmas", 12, 1, 12, 26),
+        Window("newyear", 12, 27, 1, 1),
     )
+
+    /** The year New Year's Eve celebrates on [month] / [year]: next year in December, this one in January. */
+    @JvmStatic @JvmOverloads fun celebratedYear(month: Int = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
+                                  year: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)): Int =
+        if (month == 12) year + 1 else year
 
     /** The theme Auto picks on [month] (1-12) / [day]: today by default. */
     @JvmStatic fun scheduled(month: Int = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
@@ -75,6 +89,7 @@ object NativeTheme {
     @Volatile @JvmField var lights = false
     @Volatile @JvmField var fadeWarm = 0
     @Volatile @JvmField var fadeCool = 0
+    @Volatile @JvmField var fireworks = false
 
     /** Switch to the theme [name] (an unknown one is Default); true when it changed. */
     @JvmStatic fun apply(name: String?): Boolean {
@@ -83,12 +98,12 @@ object NativeTheme {
         if (next == key) return false
         val p = palettes.getValue(next)
         surface = p.surface; page = p.page; phoneWindow = p.phoneWindow; gold = p.gold; accent = p.accent; snow = p.snow; tinsel = p.tinsel; lights = p.lights
-        fadeWarm = p.fadeWarm; fadeCool = p.fadeCool
+        fadeWarm = p.fadeWarm; fadeCool = p.fadeCool; fireworks = p.fireworks
         key = next
         return true
     }
 
-    /** The fade colour taken from a picture, swapped for the theme's own (Christmas: holly red for a warm picture, pine green otherwise). */
+    /** The fade colour taken from a picture, swapped for the theme's own (Christmas: holly red for a warm picture, pine green otherwise; New Year: plum / midnight blue). */
     @JvmStatic fun festiveFade(c: Int): Int {
         if (fadeWarm == 0 || fadeCool == 0) return c
         val (r, g, b) = rgbOf(c)

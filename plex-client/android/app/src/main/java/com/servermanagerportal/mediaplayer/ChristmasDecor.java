@@ -16,9 +16,11 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * The Christmas theme's decorations, drawn on top of the normal look (they never change its colours): tinsel draped along
- * the top of Home's posters and strings of fairy lights on the side menu and the context menus. Everything here is drawn
- * once into small bitmaps and then only stamped, so a scrolling row or an opening menu pays one bitmap draw per piece.
+ * The seasonal themes' decorations, drawn on top of the normal look (they never change its colours): tinsel draped along
+ * the top of Home's posters and strings of fairy lights on the side menu and the context menus. Christmas uses gold,
+ * silver, red and green; New Year gold, silver, champagne and rose gold with warm white / gold / silver bulbs. Everything
+ * here is drawn once into small bitmaps and then only stamped, so a scrolling row or an opening menu pays one bitmap draw
+ * per piece; the bitmaps are redrawn when the theme changes.
  */
 final class ChristmasDecor {
     private ChristmasDecor() {}
@@ -29,6 +31,29 @@ final class ChristmasDecor {
     };
     /** Fairy light bulbs: warm white, red, green, gold, blue. */
     private static final int[] BULBS = {0xFFFFF1C9, 0xFFFF4B4B, 0xFF4BE37A, 0xFFFFC93C, 0xFF5AA9FF};
+    /** New Year tinsel: gold, silver, champagne, rose gold. */
+    private static final int[][] TINSEL_NY = {
+        {0xFFE8B830, 0xFFFFF0B8}, {0xFFC9CED6, 0xFFFFFFFF}, {0xFFE2C48E, 0xFFFFF3D8}, {0xFFD49A86, 0xFFFFD9CC},
+    };
+    /** New Year bulbs: warm white, gold, silver white, champagne, soft gold. */
+    private static final int[] BULBS_NY = {0xFFFFF4D6, 0xFFFFC93C, 0xFFE8EEF7, 0xFFFFE3A3, 0xFFFFB627};
+
+    private static int[][] tinsels = TINSEL;
+    private static int[] bulbs = BULBS;
+    private static String decorFor = "";
+
+    /** The colour sets of the theme on now; every cached drawing is dropped when it changes. */
+    private static void sync() {
+        String k = NativeTheme.key;
+        if (k.equals(decorFor)) return;
+        decorFor = k;
+        boolean ny = "newyear".equals(k);
+        tinsels = ny ? TINSEL_NY : TINSEL;
+        bulbs = ny ? BULBS_NY : BULBS;
+        tinselCache.clear();
+        glows[0] = null;
+        garland = null;
+    }
 
     private static final SparseArray<Bitmap> tinselCache = new SparseArray<>();
     private static final Bitmap[] glows = new Bitmap[BULBS.length];
@@ -50,7 +75,8 @@ final class ChristmasDecor {
     /** Tinsel over the top edge of a card [w] pixels wide; [seed] picks the colour so neighbours differ. */
     static void tinsel(Canvas c, int w, float density, int seed) {
         if (w <= 0) return;
-        int colour = Math.floorMod(seed, TINSEL.length);
+        sync();
+        int colour = Math.floorMod(seed, tinsels.length);
         int key = w * 8 + colour;
         Bitmap b = tinselCache.get(key);
         if (b == null) {
@@ -68,8 +94,8 @@ final class ChristmasDecor {
         Random r = new Random(w * 31L + colour);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setStrokeCap(Paint.Cap.ROUND);
-        int base = TINSEL[colour][0];
-        int glint = TINSEL[colour][1];
+        int base = tinsels[colour][0];
+        int glint = tinsels[colour][1];
         // Two shallow swags pinned at the corners and the middle, 6 units down from the bitmap's top (the card's own top edge).
         float top = 6f * d;
         float sag = 6f * d;
@@ -97,7 +123,8 @@ final class ChristmasDecor {
     static void tinselArc(Canvas c, float cx, float cy, float radius, float density, int seed) {
         int rr = Math.round(radius);
         if (rr <= 0) return;
-        int colour = Math.floorMod(seed, TINSEL.length);
+        sync();
+        int colour = Math.floorMod(seed, tinsels.length);
         int key = -(rr * 8 + colour) - 1;
         Bitmap b = tinselCache.get(key);
         int pad = Math.round(10f * density);
@@ -114,7 +141,7 @@ final class ChristmasDecor {
             for (int i = 0; i <= steps; i++) {
                 double a = from + (to - from) * i / (double) steps;
                 strands(bc, p, r, pad + rr + (float) Math.cos(a) * rr, pad + rr + (float) Math.sin(a) * rr,
-                    TINSEL[colour][0], TINSEL[colour][1], density, 1f);
+                    tinsels[colour][0], tinsels[colour][1], density, 1f);
             }
             if (tinselCache.size() > 24) tinselCache.clear();
             tinselCache.put(key, b);
@@ -130,6 +157,7 @@ final class ChristmasDecor {
      */
     static void garland(Canvas c, int w, float d) {
         if (w <= 0) return;
+        sync();
         if (garland == null || garland.getWidth() != w) {
             int h = Math.round(70f * d);
             Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
@@ -140,8 +168,8 @@ final class ChristmasDecor {
             int swags = Math.max(3, Math.round(w / (300f * d)));
             float sw = w / (float) swags;
             float sag = 22f * d;
-            // two tinsel ropes, red behind gold, each swag pinned at the very top of the screen
-            int[][] ropes = {TINSEL[2], TINSEL[0]};
+            // two tinsel ropes (Christmas: red behind gold; New Year: silver behind gold), each swag pinned at the very top of the screen
+            int[][] ropes = {tinsels == TINSEL_NY ? tinsels[1] : tinsels[2], tinsels[0]};
             for (int rope = 0; rope < ropes.length; rope++) {
                 float drop = rope == 0 ? sag * 1.15f : sag;
                 int steps = Math.round(w / (1.6f * d));
@@ -224,6 +252,7 @@ final class ChristmasDecor {
      * the side of the line (down for a level string); a bulb every [gap] pixels along the wire.
      */
     static void lights(Canvas c, float x0, float y0, float x1, float y1, float swag, float sag, float gap, float density) {
+        sync();
         ensureGlows(density);
         float dx = x1 - x0;
         float dy = y1 - y0;
@@ -248,6 +277,7 @@ final class ChristmasDecor {
 
     /** Fairy lights all the way round a rounded box (the open side menu, a context menu). */
     static void around(Canvas c, android.graphics.RectF box, float radius, float gap, float density) {
+        sync();
         ensureGlows(density);
         path.reset();
         path.addRoundRect(box, radius, radius, Path.Direction.CW);
@@ -266,13 +296,13 @@ final class ChristmasDecor {
         int phase = (int) ((android.os.SystemClock.uptimeMillis() / TWINKLE_MS) % 3);
         for (float at = gap / 2f; at < total; at += gap, n++) {
             m.getPosTan(at, pos, null);
-            int k = n % BULBS.length;
+            int k = n % bulbs.length;
             boolean dim = (n + phase) % 3 == 0; // every third bulb rests, and the gap rolls along the string
             Bitmap g = glows[k];
             if (!dim) c.drawBitmap(g, pos[0] - g.getWidth() / 2f, pos[1] + 2.5f * density - g.getHeight() / 2f, bmp);
             bulb.setColor(0xFF2A2F2C);
             c.drawRect(pos[0] - 1.3f * density, pos[1] - 0.6f * density, pos[0] + 1.3f * density, pos[1] + 1.4f * density, bulb);
-            bulb.setColor(dim ? shade(BULBS[k], 0.45f) : BULBS[k]);
+            bulb.setColor(dim ? shade(bulbs[k], 0.45f) : bulbs[k]);
             c.drawOval(pos[0] - 1.9f * density, pos[1] + 0.8f * density, pos[0] + 1.9f * density, pos[1] + 5.4f * density, bulb);
         }
     }
@@ -281,10 +311,10 @@ final class ChristmasDecor {
         if (glows[0] != null && glowDensity == d) return;
         glowDensity = d;
         int size = Math.round(18f * d);
-        for (int i = 0; i < BULBS.length; i++) {
+        for (int i = 0; i < bulbs.length; i++) {
             Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            int col = BULBS[i];
+            int col = bulbs[i];
             p.setShader(new RadialGradient(size / 2f, size / 2f, size / 2f,
                 new int[] {(0x90 << 24) | (col & 0xFFFFFF), (0x30 << 24) | (col & 0xFFFFFF), col & 0xFFFFFF},
                 new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
