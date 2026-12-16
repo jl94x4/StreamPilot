@@ -85,4 +85,23 @@ class HomeServiceTest {
         assertEquals(1, marvel.getJSONArray("items").length())
         assertEquals("a", marvel.getJSONArray("items").getJSONObject(0).getString("serverId"))
     }
+
+    private fun mixed(id: String, title: String): JSONObject {
+        val items = org.json.JSONArray()
+        for (lib in listOf("2", "7")) for (i in 0 until 8) items.put(JSONObject().put("ratingKey", "$lib$i").put("librarySectionID", lib))
+        return JSONObject().put("identifier", id).put("title", title).put("items", items)
+    }
+
+    private val libs = listOf(JSONObject().put("key", "2").put("title", "Shows"), JSONObject().put("key", "7").put("title", "Shows B - Anime"))
+
+    @Test fun recentlyAddedSplitsIntoOneRowPerLibrary() {
+        val rows = service(listOf(a)) { _, _, _ -> null }.splitRecentByLibrary(mixed("home.television.recent", "Recently Added TV"), libs, false, true)
+        assertEquals(listOf("Recently Added in Shows", "Recently Added in Shows B - Anime"), rows.map { it.getString("title") })
+    }
+
+    @Test fun recentlyReleasedEpisodesIsNotRenamedRecentlyAdded() {
+        val hub = mixed("tv.recentlyreleased", "Recently Released Episodes")
+        val rows = service(listOf(a)) { _, _, _ -> null }.splitRecentByLibrary(hub, libs, false, true)
+        assertEquals(listOf("Recently Released Episodes"), rows.map { it.getString("title") })
+    }
 }

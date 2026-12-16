@@ -104,10 +104,13 @@ class HomeService(
      * becomes one row per library, titled "Recently Added in <library>". Rows that are not Recently Added, that
      * already hold a single library, or whose cards carry no library id stay as they are.
      */
-    private fun splitRecentByLibrary(hub: JSONObject, libraries: List<JSONObject>, many: Boolean, full: Boolean): List<JSONObject> {
+    internal fun splitRecentByLibrary(hub: JSONObject, libraries: List<JSONObject>, many: Boolean, full: Boolean): List<JSONObject> {
         val blob = listOf("identifier", "hubKey", "title").joinToString(" ") { Js.str(hub.opt(it)) }
         if (!Regex("recent", RegexOption.IGNORE_CASE).containsMatchIn(blob) ||
-            Regex("continue|ondeck|on[.\\s_-]?deck", RegexOption.IGNORE_CASE).containsMatchIn(blob)) return listOf(hub)
+            Regex("continue|ondeck|on[.\\s_-]?deck", RegexOption.IGNORE_CASE).containsMatchIn(blob) ||
+            // "Recently Released Episodes" (and other recent-but-not-added rows) is not Recently Added: splitting it renamed it
+            // "Recently Added in <library>" and showed it as a second copy of that library's row (reported 16 Dec)
+            Regex("released|airing|played|viewed|watched", RegexOption.IGNORE_CASE).containsMatchIn(blob)) return listOf(hub)
         val groups = LinkedHashMap<String, MutableList<JSONObject>>()
         for (item in Js.list(hub.opt("items"))) {
             val id = Js.str(item.opt("librarySectionID")).replace(Regex("\\D"), "")
