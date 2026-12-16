@@ -77,6 +77,14 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.921': [
+        {
+            title: 'Fixes',
+            items: [
+                'The remote can no longer end up with nothing selected: if a screen ever drops the selection, it comes straight back (on the page, or the side menu)',
+            ],
+        },
+    ],
     '1.0.920': [
         {
             title: 'Improvements',

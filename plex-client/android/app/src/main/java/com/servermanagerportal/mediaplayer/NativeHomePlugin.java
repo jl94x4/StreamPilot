@@ -1761,6 +1761,9 @@ public class NativeHomePlugin extends Plugin {
         if (!anchorView.requestFocus(0, null)) anchorView.requestFocus();
     }
 
+    /** The WebView-era focus parking spot: in the native app nothing takes the remote back from it (see NativeFocusGuard). */
+    View anchorNative() { return anchor(); }
+
     private View anchor() {
         try {
             return getBridge() == null ? null : getBridge().getAnchor();

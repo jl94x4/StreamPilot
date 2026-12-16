@@ -224,6 +224,10 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         }
+        // nothing focused (a hand-off between sections that nobody took): the press puts focus back instead of doing nothing
+        if (!PlayerBridge.get().isPlayerForeground()) {
+            if (NativeFocusGuard.onKey(this, event)) return true;
+        }
         return super.dispatchKeyEvent(event);
     }
 
