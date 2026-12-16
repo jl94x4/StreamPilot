@@ -305,7 +305,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
     fun display(locale: Locale = Locale.ENGLISH, perf: PerfFlags = PerfFlags()): JSONArray {
         val r = Rows("display", acts)
         r.heading(t("settingsSectionColourText"))
-        r.ch("theme", str("theme", "default"), pick("theme", NativeTheme.keys))
+        r.ch("theme", str("theme", "auto"), pick("theme", NativeTheme.keys))
         r.ch("accentColor", str("accentColor", "gold"), pick("accentColor", listOf("gold", "orange", "red", "pink", "purple", "blue", "teal", "green", "white")))
         r.ch("appFont", str("appFont", "inter"), pick("appFont", fonts))
         r.ch("textSize", str("textSize", "medium"), pick("textSize", listOf("small", "medium", "large")))

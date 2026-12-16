@@ -256,6 +256,8 @@ object NativeBoot {
                 NativeNavigator.hideFailPanel()
                 homeReady = true
                 startLive(activity)
+                // the release notes, once per set (after the splash has gone and the rows are up)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeWhatsNewView.maybeShow(activity) }, 1200)
                 if (isTv(context)) { ServerCopies.warmAvatars(context); NativeHero.warmBrands() }
                 // A server that was slow to answer (its libraries are missing from the side menu): ask again a few times, it is kept once it has answered
                 if (isTv(context) && needsMore(context, home)) scheduleHomeRetry(activity)

@@ -224,6 +224,7 @@ class PlayerMemory(
     fun longPressHintSeen() = store.get(key(LONG_PRESS_HINT)) == "1"
     fun markLongPressHintSeen() = store.put(key(LONG_PRESS_HINT), "1")
     fun apkWhatsNewSeen(): String = store.get(key(APK_WHATS_NEW)).orEmpty()
+    fun markApkWhatsNewSeen(fingerprint: String) = store.put(key(APK_WHATS_NEW), fingerprint)
     // ---- small app flags ----
     /** First run setup still to show (`firstRunSetupPending`). */
     fun firstRunSetupPending() = store.get(key(FIRST_RUN_SETUP)) == "pending"

@@ -217,7 +217,7 @@ public class MainActivity extends AppCompatActivity {
                     if (c.dispatchKeyEvent(event)) return true;
                     break;
                 }
-                if ((c instanceof NativeDialogView || c instanceof NativeMenuView) && c.getVisibility() == android.view.View.VISIBLE) {
+                if ((c instanceof NativeDialogView || c instanceof NativeMenuView || c instanceof NativeWhatsNewView) && c.getVisibility() == android.view.View.VISIBLE) {
                     if (c.dispatchKeyEvent(event)) return true;
                     break;
                 }

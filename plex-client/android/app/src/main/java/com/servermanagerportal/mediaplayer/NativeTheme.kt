@@ -39,7 +39,30 @@ object NativeTheme {
             gold = default.gold, accent = default.accent, snow = true, tinsel = true, lights = true,
             fadeWarm = 0xFF5C1219.toInt(), fadeCool = 0xFF103D25.toInt()),
     )
-    val keys: List<String> get() = palettes.keys.toList()
+    /** The Theme setting's choices: Auto (follows [schedule]), Default (no theme, ever) and each theme kept on until changed. */
+    val keys: List<String> get() = listOf("auto") + palettes.keys
+
+    /**
+     * When Auto turns each theme on: month and day, first to last day inclusive (a window may wrap the new year).
+     * Outside every window Auto is Default.
+     */
+    private data class Window(val theme: String, val fromMonth: Int, val fromDay: Int, val toMonth: Int, val toDay: Int)
+    private val schedule = listOf(
+        Window("christmas", 12, 1, 12, 26),
+    )
+
+    /** The theme Auto picks on [month] (1-12) / [day]: today by default. */
+    @JvmStatic fun scheduled(month: Int = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
+                             day: Int = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)): String {
+        val today = month * 100 + day
+        for (w in schedule) {
+            val from = w.fromMonth * 100 + w.fromDay
+            val to = w.toMonth * 100 + w.toDay
+            val inside = if (from <= to) today in from..to else today >= from || today <= to
+            if (inside) return w.theme
+        }
+        return "default"
+    }
 
     @Volatile @JvmField var key = "default"
     @Volatile @JvmField var surface = palettes.getValue("default").surface
@@ -55,7 +78,8 @@ object NativeTheme {
 
     /** Switch to the theme [name] (an unknown one is Default); true when it changed. */
     @JvmStatic fun apply(name: String?): Boolean {
-        val next = if (name != null && name in palettes) name else "default"
+        val wanted = if (name == null || name == "auto") scheduled() else name
+        val next = if (wanted in palettes) wanted else "default"
         if (next == key) return false
         val p = palettes.getValue(next)
         surface = p.surface; page = p.page; phoneWindow = p.phoneWindow; gold = p.gold; accent = p.accent; snow = p.snow; tinsel = p.tinsel; lights = p.lights

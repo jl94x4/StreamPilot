@@ -77,6 +77,18 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.913': [
+        {
+            title: 'TV',
+            items: [
+                'What\'s new shows again when the app updates',
+                'New setting Theme (Settings > Appearance): Auto (the default) turns the Christmas theme on from 1 to 26 December, Default never shows a theme, and Christmas keeps it on until you change it. Christmas brings falling snow, tinsel on posters, episode cards and cast photos, twinkling fairy lights round the side menu, context menus, season bar and clock, a garland along the top of every screen, and red or green page fades. Buttons keep their usual colours',
+                'The Show / Season bar on title pages sits a little lower',
+                "Home's posters no longer show the watched tick (library pages still do)",
+                'New setting Liquid glass menu (Settings > Menu & libraries, off by default): the side menu floats over the page as see-through glass that bends the picture at its edge, with a bright rim and a glass highlight on the selected row',
+            ],
+        },
+    ],
     '1.0.912': [
         {
             title: 'Fixes',
@@ -93,11 +105,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Title and episode descriptions are slightly bigger and can be selected to open the full text',
                 'Episode pages show Directed by',
                 'Movie title logos are bigger',
-                'New setting Theme (Settings > Appearance): Christmas brings falling snow, tinsel on posters, episode cards and cast photos, twinkling fairy lights round the side menu, context menus, season bar and clock, a garland along the top of every screen, and red or green page fades. Buttons keep their usual colours',
-                'The Show / Season bar on title pages sits a little lower',
-                "Home's posters no longer show the watched tick (library pages still do)",
                 'The Back button on More details and File Info closes the popup',
-                'New setting Liquid glass menu (Settings > Menu & libraries, off by default): the side menu floats over the page as see-through glass that bends the picture at its edge, with a bright rim and a glass highlight on the selected row',
                 'The "1 Season" heading above a show\'s season posters is gone',
                 'The side menu uses the same grey as the context menus',
                 'Home trailers stay put until you next open the app instead of reshuffling',

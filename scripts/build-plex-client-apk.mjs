@@ -106,6 +106,8 @@ const plexClient = path.join(root, 'plex-client');
 // The native string catalogs (assets/i18n, gitignored) come from the page's i18n sources. Without this step the app
 // shows raw keys ("mediaPlayerPage.directedByNames") for every label.
 run(node, [path.join('scripts', 'export-i18n.mjs')]);
+// The release notes for the native What's New popup (assets/whats-new.json, gitignored).
+run(node, [path.join('scripts', 'export-whats-new.mjs')]);
 
 // `.\` — with NoDefaultCurrentDirectoryInExePath set, cmd does not search cwd.
 const gradleTask = aab ? 'bundleRelease' : (release ? 'assembleRelease' : 'assembleDebug');

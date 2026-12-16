@@ -118,3 +118,4 @@ plex-client/android/**/capacitor-cordova-android-plugins/build/
 plex-client/android/app/src/main/assets/models/
 scripts/parity/out/
 plex-client/android/app/src/main/assets/i18n/
+plex-client/android/app/src/main/assets/whats-new.json
