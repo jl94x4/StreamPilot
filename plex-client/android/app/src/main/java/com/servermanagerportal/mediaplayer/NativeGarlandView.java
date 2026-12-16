@@ -39,22 +39,6 @@ final class NativeGarlandView extends Drawable {
         return PixelFormat.TRANSLUCENT;
     }
 
-    private static final int[] loc = new int[2];
-
-    /**
-     * Keep scrolled content out of the garland's strip: call at the start of a scrolling view's draw (before its scroll
-     * translate) with how far it has scrolled, in pixels. Nothing is drawn above the bottom of the lights once the content has
-     * moved, so rows go away under the tinsel rather than sliding beneath it; at rest (or with no garland up) nothing is clipped.
-     */
-    static void clipScrolled(Canvas c, android.view.View v, float scrolled) {
-        NativeGarlandView g = shown;
-        if (g == null || scrolled <= 0f) return;
-        v.getLocationInWindow(loc);
-        float top = 48f * g.density - loc[1];
-        if (top <= 0f) return;
-        c.clipRect(0f, Math.min(top, scrolled), v.getWidth(), v.getHeight());
-    }
-
     /** Hang the garland when the theme has one, take it down when not. Call on the UI thread after the theme is applied. */
     static void sync(Activity activity) {
         if (activity == null) return;
