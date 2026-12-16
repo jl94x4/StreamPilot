@@ -986,10 +986,11 @@ final class NativeBrowseGrid extends FrameLayout {
 
     /** The sidebar slid the page right by {@code layoutPx}. */
     void setShift(float layoutPx) {
-        // the whole page (grid and A-Z bar) moves with the menu; moving only the grid left a gap under the header and slid
+        // the whole page (grid and A-Z bar) moves with the menu, by Home's amount (dp, as NativeHomeView.setRowsShift: the page
+        // scale k moved it twice as far on a 1x TV and left a gap by the menu); moving only the grid left a gap under the header and slid
         // posters under the letters
         animate().cancel();
-        animate().translationX(layoutPx * k).setDuration(NativeMotion.dur(180)).setInterpolator(new DecelerateInterpolator()).start();
+        animate().translationX(layoutPx * getResources().getDisplayMetrics().density).setDuration(NativeMotion.dur(180)).setInterpolator(new DecelerateInterpolator()).start();
     }
 
     // ----- focus + scroll -------------------------------------------------------------

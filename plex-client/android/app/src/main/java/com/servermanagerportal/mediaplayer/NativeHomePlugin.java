@@ -888,7 +888,7 @@ public class NativeHomePlugin extends Plugin {
             if (view != null) { view.setRowsShift(px); view.setBlocked(blocked); }
             // a library page's header (title, tabs, Sort / Filters) moves with its grid
             if (libHeader != null) {
-                float hd = libHeader.getVisibility() == View.VISIBLE ? px * libHeader.getWidth() / 960f : 0f; // the grid's scale (layout units of a 960-wide page)
+                float hd = libHeader.getVisibility() == View.VISIBLE ? activity.getResources().getDisplayMetrics().density * px : 0f; // Home's amount (dp)
                 libHeader.animate().cancel();
                 libHeader.animate().translationX(hd).setDuration(NativeMotion.dur(180)).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             }
