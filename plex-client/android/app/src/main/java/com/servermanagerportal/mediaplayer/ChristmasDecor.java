@@ -38,6 +38,27 @@ final class ChristmasDecor {
     /** New Year bulbs: warm white, gold, silver white, champagne, soft gold. */
     private static final int[] BULBS_NY = {0xFFFFF4D6, 0xFFFFC93C, 0xFFE8EEF7, 0xFFFFE3A3, 0xFFFFB627};
 
+    /** Halloween: pumpkin orange, witch purple, slime green, cobweb grey; bulbs orange, purple, green, candle yellow, ember red. */
+    private static final int[][] TINSEL_HW = {
+        {0xFFF07A1A, 0xFFFFC08A}, {0xFF7B3FBF, 0xFFC9A6F2}, {0xFF7FCF3A, 0xFFC8F59E}, {0xFF5A5A66, 0xFFC4C4D0},
+    };
+    private static final int[] BULBS_HW = {0xFFFF8A1F, 0xFFA45CFF, 0xFF8BEA4A, 0xFFFFD36A, 0xFFFF5A2A};
+    /** Bonfire Night: copper, gold, flame, smoke silver; bulbs warm white, orange, amber, red, gold. */
+    private static final int[][] TINSEL_BF = {
+        {0xFFC46A2B, 0xFFFFC79A}, {0xFFE8B830, 0xFFFFE9A6}, {0xFFD9481F, 0xFFFF9A7A}, {0xFF9EA3AD, 0xFFE6E8EC},
+    };
+    private static final int[] BULBS_BF = {0xFFFFF1C9, 0xFFFF8A1F, 0xFFFFB627, 0xFFFF4B2B, 0xFFFFC93C};
+    /** Valentine's: pink, red, rose gold, silver; bulbs pink, red, warm white, rose, blush. */
+    private static final int[][] TINSEL_VD = {
+        {0xFFE8559A, 0xFFFFB8D8}, {0xFFC8102E, 0xFFFF7F92}, {0xFFD49A86, 0xFFFFD9CC}, {0xFFC9CED6, 0xFFFFFFFF},
+    };
+    private static final int[] BULBS_VD = {0xFFFF6FAE, 0xFFFF3B5C, 0xFFFFF1E6, 0xFFFF9EB8, 0xFFFFC8DA};
+    /** Easter: primrose, blossom pink, mint, lilac; bulbs in the same pastels and sky blue. */
+    private static final int[][] TINSEL_EA = {
+        {0xFFF2D96B, 0xFFFFF6C8}, {0xFFF2A7C3, 0xFFFFE0EC}, {0xFF8FD9B6, 0xFFDDF7EA}, {0xFFB9A3E8, 0xFFEDE4FF},
+    };
+    private static final int[] BULBS_EA = {0xFFFFE98A, 0xFFFFB3CF, 0xFF9DF0C8, 0xFFC9B5FF, 0xFFA8D8FF};
+
     private static int[][] tinsels = TINSEL;
     private static int[] bulbs = BULBS;
     private static String decorFor = "";
@@ -47,9 +68,14 @@ final class ChristmasDecor {
         String k = NativeTheme.key;
         if (k.equals(decorFor)) return;
         decorFor = k;
-        boolean ny = "newyear".equals(k);
-        tinsels = ny ? TINSEL_NY : TINSEL;
-        bulbs = ny ? BULBS_NY : BULBS;
+        switch (k) {
+            case "newyear": tinsels = TINSEL_NY; bulbs = BULBS_NY; break;
+            case "halloween": tinsels = TINSEL_HW; bulbs = BULBS_HW; break;
+            case "bonfire": tinsels = TINSEL_BF; bulbs = BULBS_BF; break;
+            case "valentines": tinsels = TINSEL_VD; bulbs = BULBS_VD; break;
+            case "easter": tinsels = TINSEL_EA; bulbs = BULBS_EA; break;
+            default: tinsels = TINSEL; bulbs = BULBS; break;
+        }
         tinselCache.clear();
         glows[0] = null;
         garland = null;
@@ -84,11 +110,117 @@ final class ChristmasDecor {
             if (tinselCache.size() > 24) tinselCache.clear();
             tinselCache.put(key, b);
         }
-        c.drawBitmap(b, 0f, -6f * density, bmp);
+        c.drawBitmap(b, 0f, (hay() ? -16f : -6f) * density, bmp); // Easter's bitmap has room above for its eggs
+    }
+
+    /** Halloween hangs cobwebs where the other themes hang tinsel. */
+    private static boolean webs() { return "halloween".equals(NativeTheme.key); }
+
+    private static final int WEB = 0xC8E4E6EE;
+
+    /**
+     * A cobweb in a corner: spokes fanning out from the corner at ([ox], [oy]) across a quarter turn, joined by sagging threads.
+     * [right] puts it in a top-right corner (fanning left and down), otherwise top-left. [size] is the longest spoke.
+     */
+    static void web(Canvas c, float ox, float oy, float size, boolean right, float d, int colour) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(colour);
+        int spokes = 6, rings = 5;
+        float[] ax = new float[spokes], ay = new float[spokes];
+        for (int i = 0; i < spokes; i++) {
+            double a = Math.toRadians(4 + 82.0 * i / (spokes - 1)); // from along the top edge round to down the side
+            ax[i] = (float) Math.cos(a) * (right ? -1 : 1);
+            ay[i] = (float) Math.sin(a);
+        }
+        p.setStrokeWidth(Math.max(1f, 0.9f * d));
+        for (int i = 0; i < spokes; i++) {
+            float len = size * (i % 2 == 0 ? 1f : 0.88f);
+            c.drawLine(ox, oy, ox + ax[i] * len, oy + ay[i] * len, p);
+        }
+        p.setStrokeWidth(Math.max(1f, 0.7f * d));
+        Path ring = new Path();
+        for (int k = 1; k <= rings; k++) {
+            float r = size * k / (rings + 0.6f);
+            ring.reset();
+            for (int i = 0; i < spokes; i++) {
+                float x = ox + ax[i] * r, y = oy + ay[i] * r;
+                if (i == 0) { ring.moveTo(x, y); continue; }
+                float px = ox + ax[i - 1] * r, py = oy + ay[i - 1] * r;
+                // each thread sags towards the corner between its two spokes
+                float mx = (px + x) / 2f, my = (py + y) / 2f;
+                ring.quadTo(mx + (ox - mx) * 0.16f, my + (oy - my) * 0.16f, x, y);
+            }
+            c.drawPath(ring, p);
+        }
+    }
+
+    /** A spider hanging on its thread from ([x], [top]) down to [y] (the garland's): body, head, eight bent legs. */
+    static void hangingSpider(Canvas c, float x, float top, float y, float size, float d) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1f, 0.8f * d));
+        p.setColor(WEB);
+        c.drawLine(x, top, x, y - size * 0.6f, p);
+        spider(c, x, y, size, 90f, 0f, d);
+    }
+
+    /**
+     * A spider at ([x], [y]) facing [heading] degrees (0 = right, 90 = down), [size] its body length, legs stepping with
+     * [stride] (radians). Dark body with a thin orange rim so it shows on dark pictures.
+     */
+    private static final Paint spiderP = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final android.graphics.RectF spiderR = new android.graphics.RectF();
+
+    static void spider(Canvas c, float x, float y, float size, float heading, float stride, float d) {
+        Paint p = spiderP; // drawn every frame by the Halloween sky: nothing allocated
+        p.setStrokeCap(Paint.Cap.ROUND);
+        c.save();
+        c.translate(x, y);
+        c.rotate(heading - 90f); // drawn facing down the y axis
+        float s = size;
+        p.setStyle(Paint.Style.STROKE);
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < 4; i++) {
+                float swing = (float) Math.sin(stride + i * 1.6f + (side > 0 ? Math.PI : 0)) * 0.22f;
+                double a = Math.toRadians(-60 + i * 40) + swing; // front legs forward, back legs back
+                float kx = side * (float) Math.cos(a) * s * 0.55f, ky = (float) Math.sin(a) * s * 0.55f + s * 0.05f;
+                float fx = side * (float) Math.cos(a) * s * 1.05f, fy = (float) Math.sin(a) * s * 1.05f + s * 0.25f;
+                p.setStrokeWidth(Math.max(1f, s * 0.11f) + 1.2f * d);
+                p.setColor(0x66FF8A1F);
+                c.drawLine(0f, 0f, kx, ky - s * 0.18f, p);
+                c.drawLine(kx, ky - s * 0.18f, fx, fy, p);
+                p.setStrokeWidth(Math.max(1f, s * 0.11f));
+                p.setColor(0xFF120C16);
+                c.drawLine(0f, 0f, kx, ky - s * 0.18f, p);
+                c.drawLine(kx, ky - s * 0.18f, fx, fy, p);
+            }
+        }
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x88FF8A1F);
+        spiderR.set(-s * 0.36f, -s * 0.66f, s * 0.36f, s * 0.12f);
+        c.drawOval(spiderR, p);
+        p.setColor(0xFF120C16);
+        spiderR.set(-s * 0.32f, -s * 0.62f, s * 0.32f, s * 0.08f);
+        c.drawOval(spiderR, p); // abdomen
+        c.drawCircle(0f, s * 0.2f, s * 0.2f, p); // head
+        p.setColor(0xFFFF6A2A);
+        c.drawCircle(-s * 0.07f, s * 0.3f, s * 0.04f, p);
+        c.drawCircle(s * 0.07f, s * 0.3f, s * 0.04f, p);
+        c.restore();
     }
 
     private static Bitmap drawTinsel(int w, float d, int colour) {
-        int h = Math.round(24f * d);
+        if (webs()) {
+            // a cobweb in one top corner of the card (alternating with the neighbours), from the card's top edge
+            int h = Math.round(Math.min(w * 0.42f, 52f * d) + 8f * d);
+            Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            boolean right = colour % 2 == 1;
+            web(new Canvas(b), right ? w - d : d, 6f * d, Math.min(w * 0.42f, 52f * d), right, d, WEB);
+            return b;
+        }
+        int h = Math.round((hay() ? 36f : 24f) * d);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         Random r = new Random(w * 31L + colour);
@@ -97,15 +229,122 @@ final class ChristmasDecor {
         int base = tinsels[colour][0];
         int glint = tinsels[colour][1];
         // Two shallow swags pinned at the corners and the middle, 6 units down from the bitmap's top (the card's own top edge).
-        float top = 6f * d;
+        float top = (hay() ? 16f : 6f) * d;
         float sag = 6f * d;
+        if (heartGarland()) {
+            // two shallow swags of ribbon with hearts on, pinned at the corners and the middle
+            Path rib = new Path();
+            rib.moveTo(0f, top);
+            rib.quadTo(w * 0.25f, top + sag * 2f, w * 0.5f, top);
+            rib.quadTo(w * 0.75f, top + sag * 2f, w, top);
+            heartString(c, rib, 15f * d, 11f * d, d, colour);
+            return b;
+        }
         int steps = Math.max(8, Math.round(w / (1.1f * d)));
         for (int i = 0; i <= steps; i++) {
             float t = i / (float) steps;
             float half = t < 0.5f ? t * 2f : (t - 0.5f) * 2f;
-            strands(c, p, r, t * w, top + (float) Math.sin(half * Math.PI) * sag, base, glint, d, 1f);
+            tuft(c, p, r, t * w, top + (float) Math.sin(half * Math.PI) * sag, base, glint, d, 1f);
+        }
+        if (hay()) {
+            // a pastel egg or two nestled in the straw
+            int eggs = w > 140f * d ? 2 : 1;
+            for (int e = 0; e < eggs; e++) {
+                float t = eggs == 1 ? 0.3f + r.nextFloat() * 0.4f : (e == 0 ? 0.2f : 0.72f) + r.nextFloat() * 0.08f;
+                float half = t < 0.5f ? t * 2f : (t - 0.5f) * 2f;
+                egg(c, t * w, top + (float) Math.sin(half * Math.PI) * sag + 5f * d, 18f * d, tinsels[(colour + e + 1) % tinsels.length][0]);
+            }
         }
         return b;
+    }
+
+    /** Valentine's hangs a ribbon strung with little hearts where the other themes hang tinsel. */
+    private static boolean heartGarland() { return "valentines".equals(NativeTheme.key); }
+
+    private static final int RIBBON = 0xFFF2A7C3;
+    private static final Path heartPath = new Path();
+
+    /** A heart centred on ([x], [y]), [size] wide, with a small shine. */
+    private static void heart(Canvas c, float x, float y, float size, int colour) {
+        Path h = heartPath;
+        h.reset();
+        float s = size;
+        h.moveTo(x, y + 0.42f * s);
+        h.cubicTo(x - 0.62f * s, y + 0.02f * s, x - 0.5f * s, y - 0.48f * s, x - 0.24f * s, y - 0.46f * s);
+        h.cubicTo(x - 0.1f * s, y - 0.45f * s, x - 0.02f * s, y - 0.36f * s, x, y - 0.25f * s);
+        h.cubicTo(x + 0.02f * s, y - 0.36f * s, x + 0.1f * s, y - 0.45f * s, x + 0.24f * s, y - 0.46f * s);
+        h.cubicTo(x + 0.5f * s, y - 0.48f * s, x + 0.62f * s, y + 0.02f * s, x, y + 0.42f * s);
+        h.close();
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0x40000000);
+        c.save();
+        c.translate(0.06f * s, 0.08f * s);
+        c.drawPath(h, p);
+        c.restore();
+        p.setColor(colour);
+        c.drawPath(h, p);
+        p.setColor(0x66FFFFFF);
+        c.drawCircle(x - 0.22f * s, y - 0.22f * s, 0.09f * s, p);
+    }
+
+    /** A ribbon along [path] with hearts every [gap] pixels along it, sizes [size] and a little smaller, colours by turn. */
+    private static void heartString(Canvas c, Path path, float gap, float size, float d, int seed) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.4f * d);
+        p.setColor(RIBBON);
+        c.drawPath(path, p);
+        PathMeasure m = new PathMeasure(path, false);
+        float len = m.getLength();
+        int k = Math.floorMod(seed, tinsels.length);
+        for (float at = gap / 2f; at < len; at += gap) {
+            m.getPosTan(at, pos, null);
+            float sz = (k % 2 == 0) ? size : size * 0.78f;
+            heart(c, pos[0], pos[1] + sz * 0.2f, sz, tinsels[k % tinsels.length][0]);
+            k++;
+        }
+    }
+
+    /** Easter lines its cards and the top of the screen with hay (with a few pastel eggs in it), not tinsel. */
+    private static boolean hay() { return "easter".equals(NativeTheme.key); }
+
+    /** Straw: golds and wheat browns. */
+    private static final int[] HAY = {0xFFE3C26B, 0xFFC9A04A, 0xFFF0DA94, 0xFFB08A3A, 0xFFD9B45A};
+
+    /** A tuft at (x, y): tinsel, or Easter's straw. */
+    private static void tuft(Canvas c, Paint p, Random r, float x, float y, int base, int glint, float d, float size) {
+        if (hay()) hayTuft(c, p, r, x, y, d, size); else strands(c, p, r, x, y, base, glint, d, size);
+    }
+
+    /** A tuft of straw: six long thin stalks lying mostly flat, as in a nest. */
+    private static void hayTuft(Canvas c, Paint p, Random r, float x, float y, float d, float size) {
+        for (int s = 0; s < 6; s++) {
+            double a = (r.nextBoolean() ? 0 : Math.PI) + (r.nextDouble() - 0.5) * 1.1;
+            float len = (5f + r.nextFloat() * 7f) * d * size;
+            p.setStrokeWidth((0.7f + r.nextFloat() * 0.6f) * d);
+            p.setColor(HAY[r.nextInt(HAY.length)]);
+            c.drawLine(x, y, x + (float) Math.cos(a) * len, y + (float) Math.sin(a) * len, p);
+        }
+    }
+
+    /** A small Easter egg sitting at ([x], [y]) (its bottom), [h] tall: pastel shell, a white band, a soft shadow. */
+    private static void egg(Canvas c, float x, float y, float h, int colour) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float w = h * 0.76f;
+        android.graphics.RectF o = new android.graphics.RectF(x - w / 2f, y - h, x + w / 2f, y);
+        p.setColor(0x40000000);
+        c.drawOval(new android.graphics.RectF(o.left + h * 0.06f, o.top + h * 0.08f, o.right + h * 0.06f, o.bottom + h * 0.08f), p);
+        p.setColor(colour);
+        c.drawOval(o, p);
+        c.save();
+        Path clip = new Path();
+        clip.addOval(o, Path.Direction.CW);
+        c.clipPath(clip);
+        p.setColor(0xCCFFFFFF);
+        c.drawRect(o.left, y - h * 0.56f, o.right, y - h * 0.44f, p);
+        p.setColor(0x55FFFFFF);
+        c.drawOval(new android.graphics.RectF(x - w * 0.3f, y - h * 0.9f, x - w * 0.02f, y - h * 0.62f), p); // shine
+        c.restore();
     }
 
     /** One tuft of tinsel at (x, y): five short shiny strands in random directions; [size] scales their length. */
@@ -134,15 +373,35 @@ final class ChristmasDecor {
             Random r = new Random(rr * 31L + colour);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setStrokeCap(Paint.Cap.ROUND);
+            if (webs()) {
+                // a cobweb strung across the photo's upper corner, from the top of the circle out to its side
+                boolean right = colour % 2 == 1;
+                float ox = right ? pad + rr * 1.72f : pad + rr * 0.28f, oy = pad + rr * 0.28f;
+                web(bc, ox, oy, rr * 0.62f, right, density, WEB);
+                if (tinselCache.size() > 24) tinselCache.clear();
+                tinselCache.put(key, b);
+                c.drawBitmap(b, cx - rr - pad, cy - rr - pad, bmp);
+                return;
+            }
             // the upper arc, from about 8 o'clock round to 4 o'clock
             float from = (float) Math.toRadians(205);
             float to = (float) Math.toRadians(335);
             int steps = Math.max(8, Math.round(radius * (to - from) / (1.1f * density)));
             for (int i = 0; i <= steps; i++) {
                 double a = from + (to - from) * i / (double) steps;
-                strands(bc, p, r, pad + rr + (float) Math.cos(a) * rr, pad + rr + (float) Math.sin(a) * rr,
+                tuft(bc, p, r, pad + rr + (float) Math.cos(a) * rr, pad + rr + (float) Math.sin(a) * rr,
                     tinsels[colour][0], tinsels[colour][1], density, 1f);
             }
+            if (heartGarland()) {
+                Path rib = new Path();
+                rib.addArc(new android.graphics.RectF(pad, pad, pad + rr * 2, pad + rr * 2), 205f, 130f);
+                heartString(bc, rib, 14f * density, 10f * density, density, colour);
+                if (tinselCache.size() > 24) tinselCache.clear();
+                tinselCache.put(key, b);
+                c.drawBitmap(b, cx - rr - pad, cy - rr - pad, bmp);
+                return;
+            }
+            if (hay()) egg(bc, pad + rr + rr * 0.5f, pad + rr * 0.3f + 6f * density, 17f * density, tinsels[(colour + 1) % tinsels.length][0]);
             if (tinselCache.size() > 24) tinselCache.clear();
             tinselCache.put(key, b);
         }
@@ -168,16 +427,63 @@ final class ChristmasDecor {
             int swags = Math.max(3, Math.round(w / (300f * d)));
             float sw = w / (float) swags;
             float sag = 22f * d;
-            // two tinsel ropes (Christmas: red behind gold; New Year: silver behind gold), each swag pinned at the very top of the screen
-            int[][] ropes = {tinsels == TINSEL_NY ? tinsels[1] : tinsels[2], tinsels[0]};
-            for (int rope = 0; rope < ropes.length; rope++) {
+            // two tinsel ropes (Christmas: red behind gold; the other themes: their second colour behind their first), each swag pinned at the very top of the screen
+            int[][] ropes = {tinsels == TINSEL ? tinsels[2] : tinsels[1], tinsels[0]};
+            if (webs()) {
+                // Halloween: cobwebs in both top corners, a sagging web strand along each swag with wisps hanging off it,
+                // and a few spiders dangling on their threads
+                Paint wp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                wp.setStyle(Paint.Style.STROKE);
+                wp.setStrokeCap(Paint.Cap.ROUND);
+                wp.setColor(0xA8E4E6EE);
+                for (int i = 0; i < swags; i++) {
+                    float x0 = i * sw, x1 = x0 + sw;
+                    Path strand = new Path();
+                    strand.moveTo(x0, 0f);
+                    strand.quadTo((x0 + x1) / 2f, sag * 2.1f, x1, 0f);
+                    wp.setStrokeWidth(1.1f * d);
+                    bc.drawPath(strand, wp);
+                    wp.setStrokeWidth(0.7f * d);
+                    for (int k = 1; k < 6; k++) { // wisps: short threads hanging from the strand
+                        float t = k / 6f;
+                        float x = x0 + sw * t, y = sag * 2.1f * 2f * t * (1f - t);
+                        bc.drawLine(x, y, x + (r.nextFloat() - 0.5f) * 6f * d, y + (5f + r.nextFloat() * 9f) * d, wp);
+                    }
+                }
+                web(bc, 0f, 0f, 62f * d, false, d, WEB);
+                web(bc, w, 0f, 62f * d, true, d, WEB);
+                for (int i = 0; i < swags; i += 2) {
+                    float x = (i + 0.5f) * sw + (r.nextFloat() - 0.5f) * sw * 0.3f;
+                    hangingSpider(bc, x, sag * 0.9f, sag * 2.2f + r.nextFloat() * 8f * d, 11f * d, d);
+                }
+            }
+            if (heartGarland()) {
+                // two ribbons of hearts in swags along the top of the screen (the back one deeper, smaller hearts)
+                for (int rope = 0; rope < 2; rope++) {
+                    float drop = rope == 0 ? sag * 1.15f : sag;
+                    Path rib = new Path();
+                    rib.moveTo(0f, 2f * d);
+                    for (int i = 0; i < swags; i++) rib.quadTo((i + 0.5f) * sw, 2f * d + drop * 2f, (i + 1) * sw, 2f * d);
+                    heartString(bc, rib, (rope == 0 ? 30f : 24f) * d, (rope == 0 ? 13f : 17f) * d, d, rope);
+                }
+            }
+            for (int rope = 0; rope < ropes.length && !webs() && !heartGarland(); rope++) {
                 float drop = rope == 0 ? sag * 1.15f : sag;
                 int steps = Math.round(w / (1.6f * d));
                 for (int i = 0; i <= steps; i++) {
                     float x = w * i / (float) steps;
                     float u = (x % sw) / sw;
                     float y = 2f * d + (float) Math.sin(u * Math.PI) * drop;
-                    strands(bc, p, r, x, y, ropes[rope][0], ropes[rope][1], d, 1.35f);
+                    tuft(bc, p, r, x, y, ropes[rope][0], ropes[rope][1], d, 1.35f);
+                }
+            }
+            if (hay()) {
+                // eggs sitting along the front rope of straw
+                int n = Math.max(4, Math.round(w / (110f * d)));
+                for (int e = 0; e < n; e++) {
+                    float x = (e + 0.5f) * w / n + (r.nextFloat() - 0.5f) * 30f * d;
+                    float u = (x % sw) / sw;
+                    egg(bc, x, 2f * d + (float) Math.sin(u * Math.PI) * sag + 8f * d, 22f * d, tinsels[e % tinsels.length][0]);
                 }
             }
             garland = b;
@@ -227,7 +533,7 @@ final class ChristmasDecor {
             }
             boolean quiet = android.os.SystemClock.uptimeMillis() - NativeSnowView.lastKey >= 450
                 && !NativeScreensaver.INSTANCE.isShowing() && !PlayerBridge.get().isPlayerForeground();
-            if (quiet && !NativeMotion.reduce) {
+            if (quiet && !NativeMotion.reduce && NativeTheme.motion) {
                 for (WeakReference<Object> w : twinklers) {
                     Object o = w.get();
                     if (o instanceof android.view.View) {

@@ -83,11 +83,11 @@ class ItemPage {
         if (tabs.isNotEmpty()) {
             // the web's season pills: a dark rounded track holding the tabs, the open one a lighter chip. Each tab hugs its label, and
             // the track is at most the web bar's max-width (52rem = 560 units) and scrolls: a show with 72 seasons keeps the same bar.
-            val inner = JSONObject().put("type", "hscroll").put("clip", true).put("gap", 4.5).put("top", 0.0).put("endPad", 3.0).put("minH", 22.0).put("children", JSONArray().also { a ->
-                a.put(JSONObject().put("type", "spacer").put("h", 1.0).put("hpad", 5.5))
+            // spacing from the web CSS (1rem = 9 units on the TV page): tabs 0 1.15rem padding, 0.15rem apart, inside the track's 0.28rem / 0.32rem padding
+            val inner = JSONObject().put("type", "hscroll").put("clip", true).put("gap", 1.35).put("top", 0.0).put("endPad", 0.4).put("minH", 22.0).put("children", JSONArray().also { a ->
                 tabs.forEach { t ->
                     val on = t.optBoolean("active", false)
-                    a.put(JSONObject().put("type", "box").put("key", "tab~" + t.optString("key")).put("pad", 5.0).put("hpad", 11.5).put("minH", 22.0).put("radius", 11.0).put("fill", if (on) (if (glass) "#40FFFFFF" else "#33FFFFFF") else "#00000000")
+                    a.put(JSONObject().put("type", "box").put("key", "tab~" + t.optString("key")).put("pad", 5.0).put("hpad", 10.35).put("minH", 22.0).put("radius", 11.0).put("fill", if (on) (if (glass) "#40FFFFFF" else "#33FFFFFF") else "#00000000")
                         .put("children", arr(text(t.optString("label"), 9.2, if (on) 700 else 500, "#FFFFFFFF", 12.0, maxLines = 1, align = "center", top = 2.2))))
                 }
             })

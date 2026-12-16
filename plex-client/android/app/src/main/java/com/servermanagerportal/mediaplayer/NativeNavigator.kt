@@ -201,11 +201,35 @@ object NativeNavigator {
     }
 
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
-    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false, keepFocus: Boolean = false, silent: Boolean = false): Boolean {
+    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false, keepFocus: Boolean = false, silent: Boolean = false, cached: JSONObject? = null): Boolean {
+        val fullLoad = !quick && cached == null
+        if (fullLoad) fullBuilds[key] = false
+        try {
+            return openBuilt(context, key, serverId, replace, focus, spotlight, quick, refresh, keepFocus, silent, cached)
+        } finally {
+            // a redraw asked for while this load ran (the server picture) is drawn from what it just built: no second load
+            if (fullLoad && fullBuilds.remove(key) == true) redrawCached(context, key, serverId)
+        }
+    }
+
+    /** Full loads under way, by title: true when a redraw is waiting for one to finish. */
+    private val fullBuilds = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** Draws the top page again from its own data (nothing loaded); a full load of it under way takes the redraw instead. */
+    private fun redrawCached(context: Context, key: String, serverId: String?) {
+        if (fullBuilds.containsKey(key)) { fullBuilds[key] = true; return }
+        val still = synchronized(stack) { stack.lastOrNull() } ?: return
+        if (still.key != key) return
+        val ex = still.extras ?: return
+        if (ex.optJSONObject("itemJson") == null) return
+        try { open(context, key, serverId, replace = true, refresh = true, cached = JSONObject(ex.toString())) } catch (e: Exception) { android.util.Log.w("NativeNav", "redraw of $key failed: ${SpLog.msg(e)}") }
+    }
+
+    private fun openBuilt(context: Context, key: String, serverId: String?, replace: Boolean, focus: String?, spotlight: String, quick: Boolean, refresh: Boolean, keepFocus: Boolean, silent: Boolean, cached: JSONObject?): Boolean {
         val quiet = silent || ghost
         val t0 = System.currentTimeMillis()
         val topAtStart = synchronized(stack) { stack.lastOrNull()?.key } // a same-title rebuild (full build, write) only lands if that page is still the one on top
-        val item = NativeItemExtras.build(context, key, serverId, skipMore = quick)
+        val item = cached ?: NativeItemExtras.build(context, key, serverId, skipMore = quick)
         lastWasItem = item != null
         val extras = item ?: NativeHubPage.build(context, key, serverId, spotlight, quick) ?: return false
         val prefs = AppPrefs(context)
@@ -217,7 +241,7 @@ object NativeNavigator {
             val parsed = ItemActions.fromJson(input)
             extras.put("actions", ItemActions.rows(parsed, key, strings, settings.optBoolean("actionButtonNames", false))).put("actionGap", 4.5)
         }
-        withServerIcon(context, extras, key, serverId, settings, warm = true)
+        withServerIcon(context, extras, key, serverId, settings, warm = cached == null)
         extras.put("glassTabs", settings.optBoolean("glassTabs", true)).put("buttonNames", settings.optBoolean("actionButtonNames", false))
         extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) })
         extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: "act~play:$key")
@@ -258,8 +282,7 @@ object NativeNavigator {
             extras.put("actions", out)
         }
         if (warm) ServerCopies.warm(context, item, key, srv) {
-            val still = synchronized(stack) { stack.lastOrNull() }
-            if (still != null && still.key == key) try { open(context, key, serverId, replace = true, refresh = true) } catch (e: Exception) { android.util.Log.w("NativeNav", "server icon redraw failed: ${SpLog.msg(e)}") }
+            redrawCached(context, key, serverId)
         }
     }
 

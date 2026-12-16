@@ -77,6 +77,27 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.924': [
+        {
+            title: 'New',
+            items: [
+                'Four new seasonal themes, switched on automatically by Theme: Auto (or pick one in Settings > Appearance > Theme)',
+                'Valentine\'s Day (7-14 February): ribbons of hearts instead of tinsel, drifting hearts and a HAPPY VALENTINE\'S banner',
+                'Easter (Palm Sunday to Easter Monday): straw with pastel eggs nestled in it, falling blossom and a HAPPY EASTER banner',
+                'Halloween (24-31 October): cobwebs on the posters, spiders crawling over the picture and dangling on threads, bats, and orange and purple lights',
+                'Bonfire Night (1-6 November): fireworks, rising embers, copper and gold tinsel',
+                'New Decorations setting (Settings > Appearance): Full, No moving effects (tinsel, lights and banners stay, nothing moves) or Lights only',
+            ],
+        },
+        {
+            title: 'Improved',
+            items: [
+                'Title pages load once instead of twice when you have more than one server (faster, and less work for the server)',
+                'Cast pages: the selected credit is highlighted in your accent colour and slides right, like before',
+                'Show and Season tabs spaced like the original design',
+            ],
+        },
+    ],
     '1.0.923': [
         {
             title: 'Fixed',

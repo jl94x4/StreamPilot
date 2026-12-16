@@ -310,7 +310,12 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
         val inner = JSONObject().put("type", "row").put("widths", widths).put("gap", 8.0).put("vcenter", true).put("children", kids)
         return JSONObject().put("type", "box").put("pad", if (phone) 3.5 else 4.5).put("radius", 8.5).put("minH", if (phone) 22.0 else 31.0)
             .put("fill", if (c.onServer) rgba(accent, 0.10) else "#08FFFFFF").put("border", 0.5).put("borderColor", if (c.onServer) rgba(accent, 0.22) else "#0FFFFFFF")
-            .put("children", arr(inner)).apply { if (c.ratingKey.isNotEmpty()) put("key", "credit~" + c.ratingKey) }
+            .put("children", arr(inner)).apply {
+                if (c.ratingKey.isEmpty()) return@apply
+                put("key", "credit~" + c.ratingKey)
+                // the web row's focus (.player-person-credit-row:focus): accent at 18% behind, accent-soft border at 95%, a glow, 4 px to the right (2 units)
+                if (!phone) put("focusFill", rgba(accent, 0.18)).put("focusBorder", rgba(accent, 0.95)).put("focusShift", 2.0)
+            }
     }
 
     companion object {

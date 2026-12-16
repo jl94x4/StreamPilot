@@ -33,6 +33,8 @@ object NativeTheme {
         val fadeCool: Int = 0,
         /** Fireworks, confetti and the year's bunting behind Home and the title pages ([NativeFireworksView]). */
         val fireworks: Boolean = false,
+        /** The theme's sky behind Home and the title pages ([NativeFireworksView]): its bunting, and its falling / flying pieces. */
+        val sky: Boolean = false,
     )
 
     private val default = Palette(surface = 0xFF060A10.toInt(), page = 0xFF07080C.toInt(), phoneWindow = 0xFF242830.toInt(),
@@ -43,10 +45,21 @@ object NativeTheme {
             gold = default.gold, accent = default.accent, snow = true, tinsel = true, lights = true,
             fadeWarm = 0xFF5C1219.toInt(), fadeCool = 0xFF103D25.toInt()),
         // midnight: deep plum for a warm picture, midnight blue otherwise
-        "newyear" to Palette(surface = default.surface, page = default.page, phoneWindow = default.phoneWindow,
-            gold = default.gold, accent = default.accent, tinsel = true, lights = true, fireworks = true,
-            fadeWarm = 0xFF3B1442.toInt(), fadeCool = 0xFF0D1B44.toInt()),
+        "newyear" to festive(fireworks = true, fadeWarm = 0xFF3B1442.toInt(), fadeCool = 0xFF0D1B44.toInt()),
+        // pumpkin for a warm picture, witching purple otherwise
+        "halloween" to festive(fadeWarm = 0xFF4A1F06.toInt(), fadeCool = 0xFF27103A.toInt()),
+        // ember red / smoky night
+        "bonfire" to festive(fireworks = true, fadeWarm = 0xFF4A160A.toInt(), fadeCool = 0xFF161B2B.toInt()),
+        // wine / dusk violet
+        "valentines" to festive(fadeWarm = 0xFF4C0D24.toInt(), fadeCool = 0xFF2D1236.toInt()),
+        // daffodil / spring sky, both kept dark enough for white text
+        "easter" to festive(fadeWarm = 0xFF3B3313.toInt(), fadeCool = 0xFF23304A.toInt()),
     )
+
+    /** A seasonal theme drawn by [NativeFireworksView] (its sky) and [ChristmasDecor] (tinsel and lights in its colours). */
+    private fun festive(fireworks: Boolean = false, fadeWarm: Int, fadeCool: Int) = Palette(surface = default.surface, page = default.page,
+        phoneWindow = default.phoneWindow, gold = default.gold, accent = default.accent, tinsel = true, lights = true,
+        fireworks = fireworks, sky = true, fadeWarm = fadeWarm, fadeCool = fadeCool)
     /** The Theme setting's choices: Auto (follows [schedule]), Default (no theme, ever) and each theme kept on until changed. */
     val keys: List<String> get() = listOf("auto") + palettes.keys
 
@@ -56,9 +69,30 @@ object NativeTheme {
      */
     private data class Window(val theme: String, val fromMonth: Int, val fromDay: Int, val toMonth: Int, val toDay: Int)
     private val schedule = listOf(
+        Window("valentines", 2, 7, 2, 14),
+        Window("halloween", 10, 24, 10, 31),
+        Window("bonfire", 11, 1, 11, 6),
         Window("christmas", 12, 1, 12, 26),
         Window("newyear", 12, 27, 1, 1),
     )
+
+    /** Easter Sunday of [year] as month * 100 + day (the Gregorian computus, "anonymous" algorithm). */
+    @JvmStatic fun easter(year: Int): Int {
+        val a = year % 19; val b = year / 100; val c = year % 100; val d = b / 4; val e = b % 4
+        val f = (b + 8) / 25; val g = (b - f + 1) / 3; val h = (19 * a + b - d - g + 15) % 30
+        val i = c / 4; val k = c % 4; val l = (32 + 2 * e + 2 * i - h - k) % 7; val m = (a + 11 * h + 22 * l) / 451
+        val month = (h + l - 7 * m + 114) / 31; val day = ((h + l - 7 * m + 114) % 31) + 1
+        return month * 100 + day
+    }
+
+    /** Auto's Easter: the week before Easter Sunday (Palm Sunday) through Easter Monday. */
+    private fun inEaster(year: Int, month: Int, day: Int): Boolean {
+        val e = easter(year)
+        val sunday = java.util.Calendar.getInstance().apply { clear(); set(year, e / 100 - 1, e % 100) }
+        val today = java.util.Calendar.getInstance().apply { clear(); set(year, month - 1, day) }
+        val diff = Math.round((today.timeInMillis - sunday.timeInMillis) / 86_400_000.0)
+        return diff in -7..1
+    }
 
     /** The year New Year's Eve celebrates on [month] / [year]: next year in December, this one in January. */
     @JvmStatic @JvmOverloads fun celebratedYear(month: Int = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
@@ -66,8 +100,10 @@ object NativeTheme {
         if (month == 12) year + 1 else year
 
     /** The theme Auto picks on [month] (1-12) / [day]: today by default. */
-    @JvmStatic fun scheduled(month: Int = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
-                             day: Int = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)): String {
+    @JvmStatic @JvmOverloads fun scheduled(month: Int = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
+                             day: Int = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH),
+                             year: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)): String {
+        if (inEaster(year, month, day)) return "easter"
         val today = month * 100 + day
         for (w in schedule) {
             val from = w.fromMonth * 100 + w.fromDay
@@ -90,16 +126,31 @@ object NativeTheme {
     @Volatile @JvmField var fadeWarm = 0
     @Volatile @JvmField var fadeCool = 0
     @Volatile @JvmField var fireworks = false
+    @Volatile @JvmField var sky = false
+    /** Decorations may move (snow, fireworks, flying pieces, twinkling lights): false on "No moving effects" and "Lights only". */
+    @Volatile @JvmField var motion = true
+    /** Settings > Appearance > Decorations: "full", "still" (no moving effects) or "lights" (the lights only). */
+    @Volatile @JvmField var strength = "full"
+    val strengths = listOf("full", "still", "lights")
 
-    /** Switch to the theme [name] (an unknown one is Default); true when it changed. */
-    @JvmStatic fun apply(name: String?): Boolean {
+    /** Switch to the theme [name] (an unknown one is Default) at decoration [level]; true when anything changed. */
+    @JvmStatic @JvmOverloads fun apply(name: String?, level: String? = strength): Boolean {
         val wanted = if (name == null || name == "auto") scheduled() else name
         val next = if (wanted in palettes) wanted else "default"
-        if (next == key) return false
+        val lvl = if (level in strengths) level!! else "full"
+        if (next == key && lvl == strength) return false
         val p = palettes.getValue(next)
-        surface = p.surface; page = p.page; phoneWindow = p.phoneWindow; gold = p.gold; accent = p.accent; snow = p.snow; tinsel = p.tinsel; lights = p.lights
-        fadeWarm = p.fadeWarm; fadeCool = p.fadeCool; fireworks = p.fireworks
+        val full = lvl == "full"; val lightsOnly = lvl == "lights"
+        surface = p.surface; page = p.page; phoneWindow = p.phoneWindow; gold = p.gold; accent = p.accent
+        lights = p.lights
+        snow = p.snow && full
+        tinsel = p.tinsel && !lightsOnly
+        fadeWarm = if (lightsOnly) 0 else p.fadeWarm; fadeCool = if (lightsOnly) 0 else p.fadeCool
+        fireworks = p.fireworks && full
+        sky = p.sky && !lightsOnly // still: the bunting stays, nothing in the sky moves
+        motion = full
         key = next
+        strength = lvl
         return true
     }
 

@@ -65,6 +65,8 @@ final class NativePageView extends FrameLayout {
         float radius;
         boolean lights; // Christmas: fairy lights round this box (the season bar)
         int fill;
+        int focusFill, focusBorder; // a box's own focused look (the cast page's credit rows): tint + border instead of the white ring
+        float focusShift;           // ...and it slides right this far (units) while focused
         float border;
         int borderColor;
         String key = "";
@@ -374,6 +376,9 @@ final class NativePageView extends FrameLayout {
         n.fill = color(o.optString("fill"), 0);
         n.border = (float) o.optDouble("border", 0);
         n.borderColor = color(o.optString("borderColor"), 0);
+        n.focusFill = color(o.optString("focusFill"), 0);
+        n.focusBorder = color(o.optString("focusBorder"), 0);
+        n.focusShift = (float) o.optDouble("focusShift", 0);
         n.key = o.optString("key");
         n.notify = o.optBoolean("notify", false);
         n.enter = o.optBoolean("enter", false);
@@ -1274,6 +1279,15 @@ final class NativePageView extends FrameLayout {
         }
 
         private void draw(Canvas canvas, Node n) {
+            boolean shift = n == focused && n.focusShift != 0f && isFocused();
+            if (!shift) { drawNode(canvas, n); return; }
+            int save = canvas.save();
+            canvas.translate(n.focusShift * k, 0f);
+            drawNode(canvas, n);
+            canvas.restoreToCount(save);
+        }
+
+        private void drawNode(Canvas canvas, Node n) {
             float top = n.y * k, bottom = (n.y + n.height) * k;
             if (bottom < scrollY - 4f || top > scrollY + getHeight() + 4f) return;
             switch (n.type) {
@@ -1340,15 +1354,27 @@ final class NativePageView extends FrameLayout {
                     }
                     rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
                     float r = n.radius * k;
-                    if (n.fill != 0) {
+                    boolean own = n.focusFill != 0 && n == focused && isFocused();
+                    if (own) {
+                        // the web's glow (0 0 22px 2px accent at 25%): a few soft strokes fading outwards
+                        fillP.setStyle(Paint.Style.STROKE);
+                        for (int g = 4; g >= 1; g--) {
+                            fillP.setStrokeWidth(g * 2.5f * k);
+                            fillP.setColor((Math.round(0x40 / (g + 1f)) << 24) | (n.focusBorder & 0xFFFFFF));
+                            canvas.drawRoundRect(rect, r, r, fillP);
+                        }
+                    }
+                    int fillC = own ? n.focusFill : n.fill;
+                    if (fillC != 0) {
                         fillP.setStyle(Paint.Style.FILL);
-                        fillP.setColor(n.fill);
+                        fillP.setColor(fillC);
                         canvas.drawRoundRect(rect, r, r, fillP);
                     }
-                    if (n.border > 0f && n.borderColor != 0) {
+                    int borderC = own ? n.focusBorder : n.borderColor;
+                    if (n.border > 0f && borderC != 0) {
                         fillP.setStyle(Paint.Style.STROKE);
-                        fillP.setStrokeWidth(Math.max(1f, n.border * k));
-                        fillP.setColor(n.borderColor);
+                        fillP.setStrokeWidth(Math.max(1f, n.border * k) * (own ? 2f : 1f));
+                        fillP.setColor(borderC);
                         canvas.drawRoundRect(rect, r, r, fillP);
                     }
                     break;
@@ -1363,7 +1389,7 @@ final class NativePageView extends FrameLayout {
                 canvas.scale(1.05f, 1.05f, n.x * k, (n.y + n.height / 2f) * k);
             }
             for (Node c : n.kids) draw(canvas, c);
-            if (n == focused && "box".equals(n.type) && isFocused()) {
+            if (n == focused && "box".equals(n.type) && isFocused() && n.focusFill == 0) {
                 int ring = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : Color.rgb(245, 245, 245);
                 fillP.setStyle(Paint.Style.STROKE);
                 fillP.setStrokeWidth(Math.max(2f, 1.5f * k));
