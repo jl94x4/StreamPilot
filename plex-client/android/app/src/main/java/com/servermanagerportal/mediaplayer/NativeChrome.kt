@@ -201,7 +201,7 @@ object NativeChrome {
 
     fun payload(expand: Boolean): JSONObject {
         val tpl = template ?: return JSONObject()
-        val root = JSONObject().put("vw", tpl.optDouble("vw", 960.0)).put("accent", tpl.optString("accent", "247 198 0")).put("hidden", covered).put("dim", false)
+        val root = JSONObject().put("vw", tpl.optDouble("vw", 960.0)).put("accent", tpl.optString("accent", NativeTheme.spaced(NativeTheme.accent))).put("hidden", covered).put("dim", false)
         val nav: JSONObject
         if (!expand) {
             nav = clone(tpl.getJSONObject("collapsed"))
@@ -317,7 +317,7 @@ object NativeChrome {
         val a = NativeHomePlugin.instance?.activity ?: return
         val s = Strings.forLocale(a.applicationContext, CapacitorPrefs(a.applicationContext).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         exitShown = true
-        NativeHomePlugin.instance?.showDialogJson(JSONObject().put("title", s.t("mediaPlayerPage.exitTitle")).put("body", s.t("mediaPlayerPage.exitBody")).put("accent", "247 198 0")
+        NativeHomePlugin.instance?.showDialogJson(JSONObject().put("title", s.t("mediaPlayerPage.exitTitle")).put("body", s.t("mediaPlayerPage.exitBody")).put("accent", NativeTheme.spaced(NativeTheme.accent))
             .put("buttons", JSONArray().put(JSONObject().put("l", s.t("mediaPlayerPage.exitConfirm")).put("k", "exit~ok")).put(JSONObject().put("l", s.t("mediaPlayerPage.exitCancel")).put("k", "exit~cancel"))).put("focus", "exit~cancel").toString())
     }
     private fun hideExit() { exitShown = false; NativeHomePlugin.instance?.showDialogJson(null); NativeHomePlugin.instance?.focusRowsNative() }

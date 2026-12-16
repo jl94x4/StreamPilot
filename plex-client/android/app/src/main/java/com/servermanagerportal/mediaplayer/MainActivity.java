@@ -192,6 +192,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         NativePerfOverlay.onKey(event);
+        if (event.getAction() == KeyEvent.ACTION_DOWN) NativeSnowView.lastKey = android.os.SystemClock.uptimeMillis();
         if (NativeMenuView.swallowSelectUp && (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER || event.getKeyCode() == KeyEvent.KEYCODE_ENTER || event.getKeyCode() == KeyEvent.KEYCODE_NUMPAD_ENTER || event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_A)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) NativeMenuView.swallowSelectUp = false; // a new press
             else { NativeMenuView.swallowSelectUp = false; return true; }

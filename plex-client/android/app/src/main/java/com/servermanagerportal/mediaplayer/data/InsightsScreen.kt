@@ -121,7 +121,7 @@ class InsightsScreen {
     fun page(items: List<JSONObject>, strings: Map<String, String>, locale: String, extras: JSONObject, nowMs: Long = System.currentTimeMillis(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): JSONObject {
         phone = extras.optBoolean("phone", false)
         val s = { k: String -> strings[k].orEmpty() }
-        val accent = extras.optString("accent", "247 198 0")
+        val accent = extras.optString("accent", NativeTheme.spaced(NativeTheme.accent))
         val ins = WatchInsights.build(items, nowMs, locale)
         val blocks = JSONArray()
         when (extras.optString("state")) {
@@ -242,7 +242,7 @@ class InsightsScreen {
     /** The failed state: the message and a Try again box (the same `retry` key the incomplete banner uses). */
     private fun failed(message: String, retry: String): JSONArray = arr(
         text(message, 11.0, 700, "#FFFFFFFF", 14.0, top = 70.0, align = "center"),
-        JSONObject().put("type", "box").put("key", "retry").put("pad", 8.0).put("radius", 6.0).put("fill", "#FFF7C600").put("hug", true).put("align", "center").put("top", 12.0)
+        JSONObject().put("type", "box").put("key", "retry").put("pad", 8.0).put("radius", 6.0).put("fill", NativeTheme.hexA(NativeTheme.gold)).put("hug", true).put("align", "center").put("top", 12.0)
             .put("children", arr(text(retry, 8.5, 700, "#FF111111", 11.0, align = "center"))))
 
     private fun wrap(blocks: JSONArray, extras: JSONObject, accent: String): JSONObject {

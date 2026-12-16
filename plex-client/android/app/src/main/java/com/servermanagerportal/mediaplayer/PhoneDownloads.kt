@@ -56,7 +56,7 @@ object PhoneDownloads {
                     if (r.optString("img").isEmpty() && r.optString("thumbPath").isNotEmpty()) r.put("img", "file://" + r.optString("thumbPath")) else r
                 }
                 val dm = c.resources.displayMetrics
-                val extras = JSONObject().put("accent", "247 198 0").put("vw", dm.widthPixels / dm.density / 2.0)
+                val extras = JSONObject().put("accent", NativeTheme.spaced(NativeTheme.accent)).put("vw", dm.widthPixels / dm.density / 2.0)
                     .put("tab", tab).put("openShow", openShow).put("openSeason", openSeason)
                 val json = DownloadsScreen().page(rows, words, extras)
                 val top = PhoneChrome.barHeight(a)

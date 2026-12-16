@@ -1,8 +1,10 @@
 package com.servermanagerportal.mediaplayer
 
 /**
- * Settings > Appearance > Theme: the colours the native screens draw with in place of fixed values. Only "default" exists
- * so far, holding exactly the colours the screens used before, so nothing looks different until another theme is added.
+ * Settings > Appearance > Theme. A theme decorates the normal look and never recolours its controls (buttons, progress bars
+ * and highlights stay white / gold whatever the theme; Christmas only swaps the artwork fade for holly red or pine green): "christmas" adds snow on Home, tinsel along the top of Home's posters
+ * and fairy lights on the side menu and the context menus ([ChristmasDecor]). The colours below are the ones every screen
+ * draws with, kept in one place; every theme so far uses Default's.
  * Screens read these fields when they bind or draw; [NativeAppearance] applies the saved theme at boot and after every save.
  * Plain bit maths only (no android.graphics.Color), so the data layer's JVM tests can read it too.
  */
@@ -18,11 +20,24 @@ object NativeTheme {
         val gold: Int,
         /** The accent a screen starts with before the user's accent reaches it. */
         val accent: Int,
+        /** Snow falls on Home ([NativeSnowView]). */
+        val snow: Boolean = false,
+        /** Tinsel along the top of Home's posters. */
+        val tinsel: Boolean = false,
+        /** Fairy lights on the side menu and the context menus. */
+        val lights: Boolean = false,
+        /** The artwork fade (Home and title pages) in these instead of the picture's colour: warm pictures, cool ones (0 = off). */
+        val fadeWarm: Int = 0,
+        val fadeCool: Int = 0,
     )
 
+    private val default = Palette(surface = 0xFF060A10.toInt(), page = 0xFF07080C.toInt(), phoneWindow = 0xFF242830.toInt(),
+        gold = 0xFFF7C600.toInt(), accent = 0xFFF7C600.toInt())
     private val palettes = mapOf(
-        "default" to Palette(surface = 0xFF060A10.toInt(), page = 0xFF07080C.toInt(), phoneWindow = 0xFF242830.toInt(),
-            gold = 0xFFF7C600.toInt(), accent = 0xFFF7C600.toInt()),
+        "default" to default,
+        "christmas" to Palette(surface = default.surface, page = default.page, phoneWindow = default.phoneWindow,
+            gold = default.gold, accent = default.accent, snow = true, tinsel = true, lights = true,
+            fadeWarm = 0xFF5C1219.toInt(), fadeCool = 0xFF103D25.toInt()),
     )
     val keys: List<String> get() = palettes.keys.toList()
 
@@ -32,21 +47,43 @@ object NativeTheme {
     @Volatile @JvmField var phoneWindow = palettes.getValue("default").phoneWindow
     @Volatile @JvmField var gold = palettes.getValue("default").gold
     @Volatile @JvmField var accent = palettes.getValue("default").accent
+    @Volatile @JvmField var snow = false
+    @Volatile @JvmField var tinsel = false
+    @Volatile @JvmField var lights = false
+    @Volatile @JvmField var fadeWarm = 0
+    @Volatile @JvmField var fadeCool = 0
 
     /** Switch to the theme [name] (an unknown one is Default); true when it changed. */
     @JvmStatic fun apply(name: String?): Boolean {
         val next = if (name != null && name in palettes) name else "default"
         if (next == key) return false
         val p = palettes.getValue(next)
-        surface = p.surface; page = p.page; phoneWindow = p.phoneWindow; gold = p.gold; accent = p.accent
+        surface = p.surface; page = p.page; phoneWindow = p.phoneWindow; gold = p.gold; accent = p.accent; snow = p.snow; tinsel = p.tinsel; lights = p.lights
+        fadeWarm = p.fadeWarm; fadeCool = p.fadeCool
         key = next
         return true
+    }
+
+    /** The fade colour taken from a picture, swapped for the theme's own (Christmas: holly red for a warm picture, pine green otherwise). */
+    @JvmStatic fun festiveFade(c: Int): Int {
+        if (fadeWarm == 0 || fadeCool == 0) return c
+        val (r, g, b) = rgbOf(c)
+        return if (r >= g && r >= b) fadeWarm else fadeCool
     }
 
     /** [c] with its alpha replaced by [a] (0-255). */
     @JvmStatic fun alpha(a: Int, c: Int): Int = (a.coerceIn(0, 255) shl 24) or (c and 0xFFFFFF)
 
     @JvmStatic fun rgbOf(c: Int): Triple<Int, Int, Int> = Triple((c shr 16) and 255, (c shr 8) and 255, c and 255)
+
+    /** "r g b", the form the screen payloads carry their accent and surface in. */
+    @JvmStatic fun spaced(c: Int): String = rgbOf(c).let { (r, g, b) -> "$r $g $b" }
+
+    /** "#RRGGBB". */
+    @JvmStatic fun hex(c: Int): String = String.format("#%06X", c and 0xFFFFFF)
+
+    /** "#AARRGGBB". */
+    @JvmStatic fun hexA(c: Int): String = String.format("#%08X", c.toLong() and 0xFFFFFFFFL)
 
     /** "rgb(r, g, b)", the form the phone payloads carry. */
     @JvmStatic fun css(c: Int): String = rgbOf(c).let { (r, g, b) -> "rgb($r, $g, $b)" }

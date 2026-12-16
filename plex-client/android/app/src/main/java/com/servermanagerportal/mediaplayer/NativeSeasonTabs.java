@@ -331,6 +331,12 @@ final class NativeSeasonTabs extends FrameLayout {
         canvas.clipPath(clip);
         super.dispatchDraw(canvas);
         canvas.restoreToCount(save);
+        if (NativeTheme.lights) { // Christmas: fairy lights round the bar
+            float d = getResources().getDisplayMetrics().density;
+            box.set(0, 0, w, h);
+            ChristmasDecor.around(canvas, box, r, 18f * d, d);
+            ChristmasDecor.twinkle(this);
+        }
     }
 
     private final class Pill extends View {

@@ -220,7 +220,7 @@ object NativeNavigator {
         }
         withServerIcon(context, extras, key, serverId, settings, warm = true)
         extras.put("glassTabs", settings.optBoolean("glassTabs", true)).put("buttonNames", settings.optBoolean("actionButtonNames", false))
-        extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" })
+        extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) })
         extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: "act~play:$key")
         if (spotlight.isNotEmpty() || (replace && focus != null) || refresh) extras.put("keep", true)
         if (refresh || (spotlight.isNotEmpty() && focus != null && replace && keepFocus)) extras.remove("focusKey")
@@ -1340,7 +1340,7 @@ object NativeNavigator {
         val backdrop = art.randomOrNull()?.let { ItemImages.backdrop(it, dev) } ?: ""
         val rail = org.json.JSONArray()
         rows.forEach { r -> rail.put(JSONObject().put("key", com.servermanagerportal.mediaplayer.data.Js.str(r.opt("ratingKey"))).put("title", r.optString("title")).put("sub", com.servermanagerportal.mediaplayer.data.Js.str(r.opt("year")).let { if (it == "null") "" else it }).put("img", ItemImages.resize(r.optString("thumb"), 220, 330, 72) ?: "")) }
-        val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
+        val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
         val extras = JSONObject().put("photo", photo).put("backdrop", backdrop).put("accent", accent).put("name", title)
             .put("initials", title.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { i, w -> if (i == 0 || i == p.size - 1) w.take(1).uppercase() else "" }.joinToString("") })
             .put("railTitle", strings.t("mediaPlayerPage.onThisServer")).put("railCount", if (rows.isEmpty()) "" else strings.t("person.creditCount", mapOf("count" to rows.size)))

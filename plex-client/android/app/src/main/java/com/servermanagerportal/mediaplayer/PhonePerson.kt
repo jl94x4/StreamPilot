@@ -52,7 +52,7 @@ object PhonePerson {
             val prefs = CapacitorPrefs(c)
             val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
             val strings = Strings.forLocale(c, locale)
-            val accent = NativeSettings(prefs).player().optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
+            val accent = NativeSettings(prefs).player().optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
             val dm = c.resources.displayMetrics
             val extras = JSONObject().put("phone", true).put("vw", dm.widthPixels / dm.density / 2.0).put("photo", thumb).put("backdrop", "").put("accent", accent).put("name", name)
                 .put("initials", name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { i, w -> if (i == 0 || i == p.size - 1) w.take(1).uppercase() else "" }.joinToString("") })
@@ -88,7 +88,7 @@ object PhonePerson {
                 val rail = JSONArray()
                 rows.forEach { r -> rail.put(JSONObject().put("key", Js.str(r.opt("ratingKey"))).put("title", r.optString("title"))
                     .put("sub", Js.str(r.opt("year")).let { if (it == "null") "" else it }).put("img", ItemImages.resize(r.optString("thumb"), 220, 330, 72) ?: "")) }
-                val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
+                val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
                 val dm = c.resources.displayMetrics
                 val extras = JSONObject().put("phone", true).put("vw", dm.widthPixels / dm.density / 2.0).put("photo", photo).put("backdrop", "").put("accent", accent).put("name", title)
                     .put("initials", title.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { i, w -> if (i == 0 || i == p.size - 1) w.take(1).uppercase() else "" }.joinToString("") })

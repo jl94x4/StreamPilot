@@ -792,6 +792,9 @@ final class NativeDetailRail extends FrameLayout {
         @Override
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
+            // Christmas tinsel; the cell's place in the rail picks its colour so neighbours differ.
+            View cell = getParent() instanceof View ? (View) getParent() : this;
+            if (NativeTheme.tinsel) ChristmasDecor.tinsel(canvas, getWidth(), density, Math.round(cell.getX() / Math.max(1, cell.getWidth())));
             if (!focusedLook) return;
             float scale = NativeHomeView.ringScale;
             ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : RING_WHITE);

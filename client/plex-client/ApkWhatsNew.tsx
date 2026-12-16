@@ -93,6 +93,8 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Title and episode descriptions are slightly bigger and can be selected to open the full text',
                 'Episode pages show Directed by',
                 'Movie title logos are bigger',
+                'New setting Theme (Settings > Appearance): Christmas brings falling snow, tinsel on posters, episode cards and cast photos, twinkling fairy lights round the side menu, context menus, season bar and clock, a garland along the top of every screen, and red or green page fades. Buttons keep their usual colours',
+                'The Show / Season bar on title pages sits a little lower',
                 "Home's posters no longer show the watched tick (library pages still do)",
                 'The Back button on More details and File Info closes the popup',
                 'New setting Liquid glass menu (Settings > Menu & libraries, off by default): the side menu floats over the page as see-through glass that bends the picture at its edge, with a bright rim and a glass highlight on the selected row',

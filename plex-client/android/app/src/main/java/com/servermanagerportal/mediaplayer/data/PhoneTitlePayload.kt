@@ -200,7 +200,7 @@ object PhoneTitlePayload {
         data.getJSONArray("chips").list().forEach { c -> chips.put(obj("key" to c.getString("key"), "label" to c.getString("label"), "icon" to icons.get("chip:" + c.getString("key").substringBefore(':')))) }
         val picker = if (data.isNull("picker")) "" else data.optString("picker")
         val page = obj(
-            "surface" to surface.ifEmpty { "7 8 12" }, "tint" to tint, "title" to data.getString("title"), "backIcon" to icons.get("back"),
+            "surface" to surface.ifEmpty { NativeTheme.spaced(NativeTheme.page) }, "tint" to tint, "title" to data.getString("title"), "backIcon" to icons.get("back"),
             "backdrop" to urls.optString("backdrop"),
             "logo" to if (logoUrl.isNotEmpty() && logoGeo != null) obj("url" to logoUrl).merge(logoGeo) else null,
             "tagline" to tagline, "taglineColor" to if (tagline.isNotEmpty()) "rgba(255, 255, 255, 0.85)" else "",

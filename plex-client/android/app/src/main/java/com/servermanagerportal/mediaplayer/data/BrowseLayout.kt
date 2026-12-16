@@ -1,5 +1,6 @@
 package com.servermanagerportal.mediaplayer.data
 
+import com.servermanagerportal.mediaplayer.NativeTheme
 import org.json.JSONObject
 
 /**
@@ -58,7 +59,7 @@ data class BrowseLayout(
          */
         fun tvCollectionTitle(text: String, eyebrow: String, menuOpen: Boolean): JSONObject = tvTitle(text, menuOpen).put("y", Js.json(19.15)).put("spacing", Js.json(-0.4))
             .put("eyebrow", JSONObject().put("text", eyebrow.uppercase()).put("x", Js.json((if (menuOpen) 166.5 else 60.75) - 0.5)).put("y", Js.json(11.65)).put("size", 5).put("line", Js.json(7.5))
-                .put("spacing", Js.json(1.25)).put("weight", 900).put("color", "#F7C600"))
+                .put("spacing", Js.json(1.25)).put("weight", 900).put("color", NativeTheme.hex(NativeTheme.gold)))
 
         /** The Collection grid: the Watchlist's columns and card sizes, starting lower (48.9) because of the two-line heading. */
         fun tvCollection(menuOpen: Boolean, landscape: Boolean = false): BrowseLayout =

@@ -195,6 +195,7 @@ object NativeBoot {
         Thread {
             try {
                 NativeAppearance.apply(context)
+                activity.runOnUiThread { NativeGarlandView.sync(activity) }
                 // The last Home this profile saw goes up at once while the fresh one loads (the rows are replaced when it lands).
                 if (!homeReady) { if (isTv(context)) paintCachedHome(activity, context) else paintCachedPhoneHome(activity, context); continueFirst(context) }
                 // The first Home of a run has no pinned rows remembered yet, so a quick pass would draw only Recently Added and the rest would follow seconds later: ask for everything at once.
@@ -940,7 +941,7 @@ object NativeBoot {
             pools["all"] = pools.values.flatten().filter { !BrowseCards.isMusic(it) }
             if (!library) NativeScreensaver.setPools(pools) // a library page must not replace the screensaver pictures
         }
-        return JSONObject().put("fresh", false).put("surface", "7 8 12").put("accent", "247 198 0")
+        return JSONObject().put("fresh", false).put("surface", NativeTheme.spaced(NativeTheme.page)).put("accent", NativeTheme.spaced(NativeTheme.accent))
             .put("tint", player.optBoolean("detailsArtworkTint", true)).put("rows", orderedRows).toString()
     }
 

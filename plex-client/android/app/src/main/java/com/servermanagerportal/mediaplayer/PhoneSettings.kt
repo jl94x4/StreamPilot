@@ -147,7 +147,7 @@ object PhoneSettings {
         last = p
         val sv = scroll ?: return
         val keep = sv.scrollY
-        accent = p.optString("accent", "247 198 0").trim().split(Regex("[ ,]+")).let { q -> try { if (q.size >= 3) android.graphics.Color.rgb(q[0].toInt(), q[1].toInt(), q[2].toInt()) else NativeTheme.gold } catch (_: Exception) { NativeTheme.gold } }
+        accent = p.optString("accent", NativeTheme.spaced(NativeTheme.accent)).trim().split(Regex("[ ,]+")).let { q -> try { if (q.size >= 3) android.graphics.Color.rgb(q[0].toInt(), q[1].toInt(), q[2].toInt()) else NativeTheme.gold } catch (_: Exception) { NativeTheme.gold } }
         val col = LinearLayout(a)
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(a, 16f), dp(a, 16f), dp(a, 16f), dp(a, 40f))

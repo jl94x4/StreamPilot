@@ -56,7 +56,7 @@ object PhoneInsights {
                 fun show(items: List<JSONObject>, extras: JSONObject) {
                     if (mine != seq || !isOpen) return
                     val trimmed = items.map { row -> JSONObject(row.toString()).put("img", row.optString("thumb")) }
-                    extras.put("accent", "247 198 0").put("phone", true).put("vw", vw).put("backLabel", strings.t("mediaPlayerPage.back"))
+                    extras.put("accent", NativeTheme.spaced(NativeTheme.accent)).put("phone", true).put("vw", vw).put("backLabel", strings.t("mediaPlayerPage.back"))
                     val json = InsightsScreen().page(trimmed, words, locale, extras)
                     activity.runOnUiThread {
                         if (mine != seq || !isOpen) return@runOnUiThread

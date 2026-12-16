@@ -177,7 +177,7 @@ object NativeSettingsScreen {
         return JSONObject().put("accent", accent()).put("editing", "").put("rows", out)
     }
 
-    private fun accent() = draft!!.draft.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
+    private fun accent() = draft!!.draft.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
 
     private fun push(first: Boolean = false) {
         if (!open) return

@@ -935,6 +935,19 @@ final class NativeChromeView extends FrameLayout {
                     paint.setStyle(Paint.Style.FILL);
                 }
             }
+            if (NativeTheme.lights) {
+                // Christmas: fairy lights all the way round the open panel; beside the icons while it is closed.
+                float d = getResources().getDisplayMetrics().density;
+                ChristmasDecor.twinkle(this);
+                if (panelColor != 0) {
+                    box.set(rootX * k, rootY * k, (rootX + rootW) * k, (rootY + rootH) * k);
+                    ChristmasDecor.around(c, box, rootRadius * k, 22f * d, d);
+                } else {
+                    // closed: on the screen-edge side of the icons, clear of the page's posters
+                    float left = Math.max(5f * d, rootX * k - 6f * d);
+                    ChristmasDecor.lights(c, left, rootY * k + 6f * d, left, (rootY + rootH) * k - 6f * d, 90f * d, 4f * d, 24f * d, d);
+                }
+            }
             c.save();
             // The web list clips at its box vertically only: icons may overhang sideways (the focus pill).
             c.clipRect(0, rootY * k, getWidth(), (rootY + rootH) * k);
@@ -1222,6 +1235,11 @@ final class NativeChromeView extends FrameLayout {
                 box.set(clkX * k, clkY * k, (clkX + clkW) * k, (clkY + clkH) * k);
                 float r = clkH / 2f * k;
                 c.drawRoundRect(box, r, r, paint);
+                if (NativeTheme.lights) { // Christmas: fairy lights round the clock pill too
+                    float d = getResources().getDisplayMetrics().density;
+                    ChristmasDecor.around(c, box, r, 16f * d, d);
+                    ChristmasDecor.twinkle(this);
+                }
             }
             text(c, clockText, (clkX + clkW / 2f) * k, (clkY + clkH / 2f) * k, clkSize, 500, clkColor, 0f, 0f, true);
         }

@@ -37,7 +37,7 @@ object NativeSearch {
         this.activity = activity; open = true; query = ""
         val c = activity.applicationContext
         strings = Strings.forLocale(c, CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
-        NativeHomePlugin.instance?.showBrowseJsonKeepFocus(JSONObject().put("items", JSONArray()).put("layout", layout().toJson()).toString(), 960.0, "6 10 16")
+        NativeHomePlugin.instance?.showBrowseJsonKeepFocus(JSONObject().put("items", JSONArray()).put("layout", layout().toJson()).toString(), 960.0, NativeTheme.spaced(NativeTheme.surface))
         push()
         showHistory()
         ui.postDelayed({ NativeHomePlugin.instance?.focusSearchNative("a") }, 300)
@@ -53,7 +53,7 @@ object NativeSearch {
         open = false; ui.removeCallbacksAndMessages(null); hideHistory()
         if (pickOpen) { pickOpen = false; NativeHomePlugin.instance?.showMenuJson(null) }
         NativeHomePlugin.instance?.hideSearchNative()
-        NativeHomePlugin.instance?.showBrowseJson(JSONObject().put("items", JSONArray()).put("layout", layout().toJson()).put("hidden", true).toString(), 960.0, "6 10 16")
+        NativeHomePlugin.instance?.showBrowseJson(JSONObject().put("items", JSONArray()).put("layout", layout().toJson()).put("hidden", true).toString(), 960.0, NativeTheme.spaced(NativeTheme.surface))
     }
 
     fun cover() { if (open) { NativeHomePlugin.instance?.hideSearchNative(); hideHistory() } }
@@ -75,7 +75,7 @@ object NativeSearch {
             keys.put(JSONObject().put("k", k).put("l", l).put("a", true).put("r", 6).put("x", i * (actW + GAP)).put("y", ay).put("w", actW).put("h", KEY_H))
         }
         val empty = query.trim().isEmpty()
-        val data = JSONObject().put("accent", "247 198 0").put("eyebrow", t("searchTitle").ifEmpty { "Search" }).put("query", query)
+        val data = JSONObject().put("accent", NativeTheme.spaced(NativeTheme.accent)).put("eyebrow", t("searchTitle").ifEmpty { "Search" }).put("query", query)
             .put("placeholder", if (empty) t("searchPlaceholder").ifEmpty { "Search movies, shows and more" } else "").put("empty", empty)
             .put("eyeX", 0).put("eyeY", 0).put("eyeH", 11).put("eyeSize", 7.38).put("qX", 0).put("qY", 21.35).put("qW", PW).put("qH", 31.5).put("qSize", 18.9)
             .put("keySize", 10.8).put("actionSize", 8.28).put("radius", 6.75).put("keys", keys)
@@ -223,7 +223,7 @@ object NativeSearch {
                 val data = JSONObject().put("items", withHeads).put("layout", layout().toJson().put("tile", true).put("headH", 32.0).put("headRowH", 32.0).put("headSize", 18.0))
                 if (cards.length() == 0 && q.length >= 2) data.put("status", JSONObject().put("title", t("searchNoResults").replace("{query}", q).ifEmpty { "No results" }).put("x", 315.0).put("w", 631.5).put("panelY", 21.15).put("panelH", 108).put("maxW", 300).put("titleSize", 11.5).put("titleLine", 15.75))
                 NativeBrowse.holdGrid(data.toString())
-                NativeHomePlugin.instance?.showBrowseJsonKeepFocus(data.toString(), 960.0, "6 10 16")
+                NativeHomePlugin.instance?.showBrowseJsonKeepFocus(data.toString(), 960.0, NativeTheme.spaced(NativeTheme.surface))
                 android.util.Log.i("NativeBoot", "search '$q' results=${cards.length()}")
                 if (cards.length() > 0) { remember(q, mine); if (focusAfter) { focusAfter = false; ui.postDelayed({ NativeBrowse.focusFirst() }, 250) } }
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "search failed: ${SpLog.msg(e)}") }

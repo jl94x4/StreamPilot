@@ -32,7 +32,7 @@ object NativeBrowse {
     /** A title page opened over the grid: the header goes with it. Back brings both back, the focus on the card it was opened from. */
     fun resume(cardKey: String) {
         val plugin = NativeHomePlugin.instance ?: return
-        plugin.showBrowseJson(lastData, 960.0, "6 10 16")
+        plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
         plugin.showLibHeaderJson(lastHeader)
         NativeChrome.cover(false)
         NativeSearch.resume(cardKey.isNotEmpty())
@@ -101,7 +101,7 @@ object NativeBrowse {
             val c = a.applicationContext
             val ids = sortIds(curType); pickerIds = ids
             val buttons = JSONArray(); ids.forEachIndexed { i, id -> buttons.put(JSONObject().put("l", sortLabel(c, id)).put("k", "pk~$i")) }
-            NativeHomePlugin.instance?.showDialogJson(JSONObject().put("title", "Sort").put("buttons", buttons).put("accent", "247 198 0").toString())
+            NativeHomePlugin.instance?.showDialogJson(JSONObject().put("title", "Sort").put("buttons", buttons).put("accent", NativeTheme.spaced(NativeTheme.accent)).toString())
             return true
         }
         if (event == "back" && pickerIds.isNotEmpty()) { pickerIds = emptyList(); NativeHomePlugin.instance?.showDialogJson(null); return true }
@@ -172,7 +172,7 @@ object NativeBrowse {
                 plugin.showLibHeaderJson(lastHeader)
                 lastData = data.toString()
                 NativeChrome.cover(false); NativeChrome.refresh()
-                plugin.showBrowseJson(lastData, 960.0, "6 10 16")
+                plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
                 android.util.Log.i("NativeBoot", "hub '$title' cards=${cards.length()}")
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "hub failed: ${SpLog.msg(e)}")
@@ -214,7 +214,7 @@ object NativeBrowse {
                 open = true
                 NativeChrome.cover(false); NativeChrome.refresh()
                 lastData = data.toString(); lastHeader = header(context, title, total, sortLabel(context, curSort)).toString()
-                plugin.showBrowseJson(lastData, 960.0, "6 10 16")
+                plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
                 plugin.showLibHeaderJson(lastHeader)
                 android.util.Log.i("NativeBoot", "browse $title total=$total")
                 if (startTab) warmRecommended(activity, key)
@@ -283,7 +283,7 @@ object NativeBrowse {
                 out.optJSONObject("status")?.let { data.put("status", it) }
                 lastData = data.toString()
                 NativeChrome.cover(false); NativeChrome.refresh()
-                plugin.showBrowseJson(lastData, 960.0, "6 10 16")
+                plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
                 android.util.Log.i("NativeBoot", "$kind cards=${out.optInt("count")}")
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "$kind failed: ${SpLog.msg(e)}")
@@ -389,7 +389,7 @@ object NativeBrowse {
         val plugin = NativeHomePlugin.instance ?: return
         val data = JSONObject().put("items", cards).put("layout", curLayout ?: JSONObject())
         lastData = data.toString(); lastHeader = header(a.applicationContext, curTitle, 0, "", active).toString(); lastCard = ""
-        a.runOnUiThread { plugin.showBrowseJson(lastData, 960.0, "6 10 16"); plugin.showLibHeaderJson(lastHeader) }
+        a.runOnUiThread { plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface)); plugin.showLibHeaderJson(lastHeader) }
     }
 
     /** The header's Browse / Collections / Studios tabs (Recommended is not wired yet). */
@@ -446,7 +446,7 @@ object NativeBrowse {
             val plugin = NativeHomePlugin.instance
             lastData = JSONObject().put("items", JSONArray()).put("layout", curLayout ?: JSONObject()).put("skeleton", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvSkeleton()).toString()
             lastHeader = header(a.applicationContext, curTitle, 0, "", "home").toString(); lastCard = ""
-            a.runOnUiThread { plugin?.showBrowseJson(lastData, 960.0, "6 10 16"); plugin?.showLibHeaderJson(lastHeader) }
+            a.runOnUiThread { plugin?.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface)); plugin?.showLibHeaderJson(lastHeader) }
         }
         Thread {
             try {
@@ -492,7 +492,7 @@ object NativeBrowse {
         subName = ""
         val plugin = NativeHomePlugin.instance ?: return
         lastData = tabData
-        plugin.showBrowseJson(lastData, 960.0, "6 10 16")
+        plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
     }
 
     fun close() {

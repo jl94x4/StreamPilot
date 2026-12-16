@@ -647,6 +647,20 @@ final class NativeMenuView extends FrameLayout {
 
     // ----- keys -----------------------------------------------------------------------
 
+    private final android.graphics.RectF lightsBox = new android.graphics.RectF();
+
+    @Override
+    protected void dispatchDraw(android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (!NativeTheme.lights || panel.getVisibility() != VISIBLE || panel.getWidth() <= 0) return;
+        // Christmas: fairy lights all the way round the menu.
+        float d = getResources().getDisplayMetrics().density;
+        float r = panel.getBackground() instanceof GradientDrawable ? ((GradientDrawable) panel.getBackground()).getCornerRadius() : 28f * d;
+        lightsBox.set(panel.getX(), panel.getY(), panel.getX() + panel.getWidth(), panel.getY() + panel.getHeight());
+        ChristmasDecor.around(canvas, lightsBox, r, 20f * d, d);
+        ChristmasDecor.twinkle(this);
+    }
+
     /** Set when a pick was made on a Select press: the activity drops that press's release. */
     static volatile boolean swallowSelectUp;
 

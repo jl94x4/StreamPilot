@@ -185,7 +185,7 @@ final class NativePhoneMenu {
         }
 
         void bind(JSONObject spec) throws Exception {
-            String rgb = spec.optString("accent", "247 198 0").trim();
+            String rgb = spec.optString("accent", NativeTheme.spaced(NativeTheme.accent)).trim();
             String[] p = rgb.split("[ ,]+");
             if (p.length >= 3) accent = Color.rgb(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
             column.removeAllViews();

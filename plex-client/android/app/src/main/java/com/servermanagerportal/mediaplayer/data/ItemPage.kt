@@ -65,7 +65,7 @@ class ItemPage {
     private val HUB_CARD_LEFT = 56.25
 
     fun page(extras: JSONObject): JSONObject {
-        val accent = rgba(extras.optString("accent", "247 198 0"))
+        val accent = rgba(extras.optString("accent", NativeTheme.spaced(NativeTheme.accent)))
         val blocks = JSONArray()
         // hero: a gap so the identity sits low on the backdrop like the web page
         val tabs = list(extras.optJSONArray("tabs"))
@@ -91,9 +91,10 @@ class ItemPage {
                         .put("children", arr(text(t.optString("label"), 9.2, if (on) 700 else 500, "#FFFFFFFF", 12.0, maxLines = 1, align = "center", top = 2.2))))
                 }
             })
-            blocks.put(JSONObject().put("type", "spacer").put("h", 9.5))
+            // 17.5 units from the top (was 9.5): the bar sat too close to the screen edge
+            blocks.put(JSONObject().put("type", "spacer").put("h", 17.5))
             blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(-3.0).put(0.0)).put("gap", 0.0).put("vcenter", false).put("children", JSONArray()
-                .put(JSONObject().put("type", "box").put("pad", 2.75).put("maxW", 560.0).put("radius", 14.0).put("fill", if (glass) "#26FFFFFF" else "#A6000000").apply { if (glass) put("border", 0.5).put("borderColor", "#33FFFFFF") }.put("children", arr(inner)))
+                .put(JSONObject().put("type", "box").put("pad", 2.75).put("maxW", 560.0).put("radius", 14.0).put("lights", true).put("fill", if (glass) "#26FFFFFF" else "#A6000000").apply { if (glass) put("border", 0.5).put("borderColor", "#33FFFFFF") }.put("children", arr(inner)))
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
         // a movie page has room: its clear logo gets a bigger box (the gap above shrinks by the same amount, so nothing below moves)

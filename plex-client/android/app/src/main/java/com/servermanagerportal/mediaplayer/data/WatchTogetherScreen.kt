@@ -35,7 +35,7 @@ class WatchTogetherScreen {
 
     fun page(data: JSONObject, strings: Map<String, String>, extras: JSONObject): JSONObject {
         val s = { k: String -> strings[k].orEmpty() }
-        val accent = rgb(extras.optString("accent", "247 198 0"))
+        val accent = rgb(extras.optString("accent", NativeTheme.spaced(NativeTheme.accent)))
         tv = extras.optBoolean("tv", false)
         f = if (tv) 1.25 else 1.0
         val vw = extras.optDouble("vw", if (tv) 960.0 else 195.0)

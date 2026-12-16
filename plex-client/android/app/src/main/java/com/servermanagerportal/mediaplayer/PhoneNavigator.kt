@@ -344,7 +344,7 @@ object PhoneNavigator {
         val t = top.inputs.strings
         val env = top.inputs.env
         val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
-        val accent = top.inputs.settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
+        val accent = top.inputs.settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
         fun children(key: String) = NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20"), "GET", q, JSONObject(), setOf("all"))
             ?.optJSONArray("children")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
         val spec = JSONObject().put("kind", "pick").put("accent", accent)

@@ -227,8 +227,8 @@ object PhoneLibrary {
         v.setPadding(dp(a, 16f), dp(a, 8f), dp(a, 16f), dp(a, 8f))
         val bg = GradientDrawable()
         bg.cornerRadius = dp(a, 40f).toFloat()
-        bg.setColor(if (selected) 0x26F7C600 else 0x0DFFFFFF)
-        bg.setStroke(Math.max(1, dp(a, 1f)), if (selected) 0x80F7C600.toInt() else BORDER)
+        bg.setColor(if (selected) NativeTheme.alpha(0x26, NativeTheme.gold) else 0x0DFFFFFF)
+        bg.setStroke(Math.max(1, dp(a, 1f)), if (selected) NativeTheme.alpha(0x80, NativeTheme.gold) else BORDER)
         v.background = bg
         v.setOnClickListener { onTap() }
         return v

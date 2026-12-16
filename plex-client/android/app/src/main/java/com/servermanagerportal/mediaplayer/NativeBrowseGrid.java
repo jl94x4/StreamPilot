@@ -664,7 +664,7 @@ final class NativeBrowseGrid extends FrameLayout {
                 eyeSize = (float) e.optDouble("size", 5);
                 eyeLine = (float) e.optDouble("line", eyeSize * 1.5);
                 eyeSpacing = (float) e.optDouble("spacing", 0);
-                try { eyePaint.setColor(Color.parseColor(e.optString("color", "#F7C600"))); } catch (Throwable t) { eyePaint.setColor(Color.WHITE); }
+                try { eyePaint.setColor(Color.parseColor(e.optString("color", NativeTheme.hex(NativeTheme.gold)))); } catch (Throwable t) { eyePaint.setColor(Color.WHITE); }
                 eyePaint.setTypeface(NativeHomeView.font(getContext(), (int) e.optDouble("weight", 900)));
             }
             paint.setTypeface(NativeHomeView.font(getContext(), (int) o.optDouble("weight", 900)));
@@ -1747,6 +1747,12 @@ final class NativeBrowseGrid extends FrameLayout {
         @Override
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
+            if (NativeTheme.tinsel) {
+                // Christmas tinsel; the cell's place in the grid picks its colour so neighbours differ.
+                View cell = getParent() instanceof View ? (View) getParent() : this;
+                ChristmasDecor.tinsel(canvas, getWidth(), getResources().getDisplayMetrics().density,
+                    Math.round(cell.getX() / Math.max(1, cell.getWidth())) + Math.round(cell.getY() / Math.max(1, cell.getHeight())));
+            }
             if (focusedLook) {
                 float scale = NativeHomeView.ringScale;
                 ring.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : RING_WHITE);

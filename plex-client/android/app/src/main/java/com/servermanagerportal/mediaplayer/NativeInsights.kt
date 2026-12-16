@@ -33,7 +33,7 @@ object NativeInsights {
                 fun show(items: List<JSONObject>, extras: JSONObject) {
                     if (!open) return
                     val trimmed = items.map { row -> JSONObject(row.toString()).put("img", row.optString("thumb")) }
-                    val json = InsightsScreen().page(trimmed, words, locale, extras.put("accent", "247 198 0"))
+                    val json = InsightsScreen().page(trimmed, words, locale, extras.put("accent", NativeTheme.spaced(NativeTheme.accent)))
                     NativeHomePlugin.instance?.showPageJson(json.toString(), false, 0)
                 }
                 show(emptyList(), JSONObject().put("state", "loading"))

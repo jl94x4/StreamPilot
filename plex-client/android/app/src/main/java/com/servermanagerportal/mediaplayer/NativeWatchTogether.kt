@@ -175,7 +175,7 @@ object NativeWatchTogether {
             for (i in 0 until roster.length()) roster.optJSONObject(i)?.let { p -> if (p.optString("name") == userName && p.optString("thumb").isEmpty() && userThumb.isNotEmpty()) p.put("thumb", userThumb) }
         }
         val settings = NativeSettings(CapacitorPrefs(ctx)).player()
-        val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else "247 198 0" }
+        val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
         val dm = ctx.resources.displayMetrics
         val extras = JSONObject().put("tv", !phone).put("vw", if (phone) dm.widthPixels / dm.density / 2.0 else 960.0).put("focus", lastKey).put("accent", accent).put("backdrop", backdrop)
         val map = strings?.let { ScreenStrings.watchTogether(it) } ?: emptyMap()

@@ -30,7 +30,7 @@ class LiveTvScreen {
 
     fun page(data: JSONObject, strings: Map<String, String>, extras: JSONObject): JSONObject {
         val s = { k: String -> strings[k].orEmpty() }
-        val accent = rgb(extras.optString("accent", "247 198 0"))
+        val accent = rgb(extras.optString("accent", NativeTheme.spaced(NativeTheme.accent)))
         val vw = extras.optDouble("vw", 195.0)
         val tab = if (extras.optString("tab") == "onnow") "onnow" else "guide"
         val state = extras.optString("state")

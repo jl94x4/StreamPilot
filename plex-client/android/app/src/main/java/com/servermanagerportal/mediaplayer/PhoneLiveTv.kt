@@ -123,7 +123,7 @@ object PhoneLiveTv {
         val words = mapOf("liveTv" to t("liveTv"), "guide" to t("liveTvGuide"), "onNow" to t("liveTvOnNow"), "onAir" to t("liveTvOnAir"), "upNext" to t("liveTvUpNext"),
             "empty" to t("liveTvEmpty"), "onNowEmpty" to t("liveTvOnNowEmpty"), "loading" to t("loading"))
         val dm = a.resources.displayMetrics
-        val extras = JSONObject().put("accent", "247 198 0").put("vw", dm.widthPixels / dm.density / 2.0).put("tab", tab).put("server", server).put("state", state).put("message", message)
+        val extras = JSONObject().put("accent", NativeTheme.spaced(NativeTheme.accent)).put("vw", dm.widthPixels / dm.density / 2.0).put("tab", tab).put("server", server).put("state", state).put("message", message)
         val json = LiveTvScreen().page(JSONObject().put("rows", rows).put("now", now).put("next", next), words, extras)
         val top = PhoneChrome.barHeight(a)
         a.runOnUiThread {

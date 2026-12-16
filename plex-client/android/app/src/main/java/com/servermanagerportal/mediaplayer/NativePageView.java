@@ -63,6 +63,7 @@ final class NativePageView extends FrameLayout {
         int cols = 1;
         float pad;
         float radius;
+        boolean lights; // Christmas: fairy lights round this box (the season bar)
         int fill;
         float border;
         int borderColor;
@@ -369,6 +370,7 @@ final class NativePageView extends FrameLayout {
         n.cols = Math.max(1, o.optInt("cols", 1));
         n.pad = (float) o.optDouble("pad", 0);
         n.radius = (float) o.optDouble("radius", 0);
+        n.lights = o.optBoolean("lights", false);
         n.fill = color(o.optString("fill"), 0);
         n.border = (float) o.optDouble("border", 0);
         n.borderColor = color(o.optString("borderColor"), 0);
@@ -1361,6 +1363,24 @@ final class NativePageView extends FrameLayout {
                 canvas.scale(1.05f, 1.05f, n.x * k, (n.y + n.height / 2f) * k);
             }
             for (Node c : n.kids) draw(canvas, c);
+            if (NativeTheme.tinsel && "box".equals(n.type) && !n.key.isEmpty() && !n.kids.isEmpty()) {
+                // Christmas: tinsel along the top of a card's picture (season posters, episode stills, rail posters; not round cast photos)
+                Node pic = n.kids.get(0);
+                float dd = getResources().getDisplayMetrics().density;
+                int seed = Math.round(pic.x / Math.max(1f, pic.w));
+                if ("image".equals(pic.type) && pic.circle && pic.w > 20f) {
+                    float rad = Math.min(pic.w, pic.height) / 2f * k; // a cast photo: tinsel follows its top curve
+                    ChristmasDecor.tinselArc(canvas, (pic.x + pic.w / 2f) * k, pic.y * k + rad, rad, dd, seed);
+                } else if ("image".equals(pic.type) && pic.w > 40f) {
+                    ChristmasDecor.tinsel(canvas, pic.x * k, pic.y * k, Math.round(pic.w * k), dd, seed);
+                }
+            }
+            if (n.lights && NativeTheme.lights && "box".equals(n.type)) {
+                float d = getResources().getDisplayMetrics().density;
+                rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
+                ChristmasDecor.around(canvas, rect, n.radius * k, 18f * d, d);
+                ChristmasDecor.twinkle(this);
+            }
             if (n == focused && "box".equals(n.type) && isFocused()) {
                 int ring = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : Color.rgb(245, 245, 245);
                 fillP.setStyle(Paint.Style.STROKE);

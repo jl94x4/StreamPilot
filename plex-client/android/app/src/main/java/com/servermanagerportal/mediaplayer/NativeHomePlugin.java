@@ -670,6 +670,7 @@ public class NativeHomePlugin extends Plugin {
         if (activity == null) return;
         activity.runOnUiThread(() -> {
             try { resetViews(activity); } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+            NativeGarlandView.sync(activity);
             NativeBoot.INSTANCE.showHome(activity);
         });
     }

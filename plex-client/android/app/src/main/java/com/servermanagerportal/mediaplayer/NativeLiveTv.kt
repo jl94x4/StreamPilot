@@ -123,7 +123,7 @@ object NativeLiveTv {
             .put("onAir", t("liveTvOnAir")).put("upNext", t("liveTvUpNext")).put("minLeft", t("liveTvMinLeft").replace("{n}", "{n}")).put("startsAt", t("liveTvStartsAt"))
             .put("starring", t("liveTvStarring")).put("isNew", t("liveTvNew")).put("empty", if (tab == "onnow") t("liveTvOnNowEmpty") else t("liveTvEmpty"))
         val data = JSONObject().put("tab", tab).put("server", base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
-            .put("accent", "247 198 0").put("start", start).put("end", end).put("at", at)
+            .put("accent", NativeTheme.spaced(NativeTheme.accent)).put("start", start).put("end", end).put("at", at)
             .put("hero", if (now.length() > 0) now.getInt(0) else if (next.length() > 0) next.getInt(0) else -1)
             .put("airs", airs).put("rows", rows).put("now", now).put("next", next)
         NativeHomePlugin.instance?.showLiveTvJson(data.toString())

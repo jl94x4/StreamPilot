@@ -558,6 +558,12 @@ final class NativeEpisodeRail extends FrameLayout {
         private Ep data;
         private int pos;
 
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            super.dispatchDraw(canvas);
+            if (NativeTheme.tinsel) ChristmasDecor.tinsel(canvas, frame.getX(), frame.getY(), frame.getWidth(), density, pos);
+        }
+
         Card(Context context) {
             super(context);
             setFocusable(true);

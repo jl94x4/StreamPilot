@@ -134,6 +134,6 @@ object PhoneChrome {
         val thumb = NativeChrome.phoneThumb()
         val initial = NativeChrome.phoneInitial().ifEmpty { "?" }
         item(s.t("mediaPlayerPage.switchUser"), "ChevronRight", false, listOf(shape("ChevronRight", WHITE40)), thumb, if (thumb.isEmpty()) initial else "").put("k", "${n - 1}|Switch User")
-        return JSONObject().put("accent", "247 198 0").put("rows", rows)
+        return JSONObject().put("accent", NativeTheme.spaced(NativeTheme.accent)).put("rows", rows)
     }
 }

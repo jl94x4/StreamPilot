@@ -236,6 +236,11 @@ final class NativeHomeView extends FrameLayout {
 
         backdropView = new BackdropView(context);
         addView(backdropView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (NativeTheme.snow) {
+            // Over the backdrop, under the copy and rows: Home and the title pages drawn over it, not Browse.
+            addView(new NativeSnowView(context, () -> !browseMode),
+                new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
 
         billboard = new NativeBillboardView(context, images);
         billboard.gate = key -> {
@@ -1346,7 +1351,7 @@ final class NativeHomeView extends FrameLayout {
             if (!raw && pick) {
                 // The fade colour comes from the picture itself (never a colour left over from another title).
                 int flat = matchEdge(src);
-                surface = flat != 0 ? tone(flat) : fadeColor(src, scale, x, w, h, surface);
+                surface = NativeTheme.festiveFade(flat != 0 ? tone(flat) : fadeColor(src, scale, x, w, h, surface));
             }
             if (outSurface != null && outSurface.length > 0) outSurface[0] = surface;
             canvas.drawColor(surface);
@@ -2202,6 +2207,7 @@ final class NativeHomeView extends FrameLayout {
         @Override
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
+            if (NativeTheme.tinsel && face == null) ChristmasDecor.tinsel(canvas, getWidth(), density, rowIndex + col);
             if (isFocused()) {
                 ring.setColor(ringColor != 0 ? ringColor : Color.rgb(245, 245, 245));
                 ring.setStrokeWidth(dp(3) * ringScale);

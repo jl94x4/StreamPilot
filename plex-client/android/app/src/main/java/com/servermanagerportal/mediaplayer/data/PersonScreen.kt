@@ -187,7 +187,7 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
     fun page(name: String, profile: JSONObject?, items: List<JSONObject>, filmography: List<JSONObject>, strings: Map<String, String>,
              locale: String, bioExpanded: Boolean, menuOpen: Boolean, extras: JSONObject = JSONObject()): JSONObject {
         phone = extras.optBoolean("phone", false)
-        val accent = extras.optString("accent", "247 198 0")
+        val accent = extras.optString("accent", NativeTheme.spaced(NativeTheme.accent))
         val accentSoft = rgba(accent, 1.0)
         val birthday = Js.str(profile?.opt("birthday")).trim()
         val deathday = Js.str(profile?.opt("deathday")).trim()
