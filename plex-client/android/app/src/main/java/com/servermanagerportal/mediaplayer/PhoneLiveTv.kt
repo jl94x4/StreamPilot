@@ -3,7 +3,7 @@ package com.servermanagerportal.mediaplayer
 import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.LiveTvScreen
@@ -52,7 +52,7 @@ object PhoneLiveTv {
         Thread {
             try {
                 val c = activity.applicationContext
-                val prefs = CapacitorPrefs(c)
+                val prefs = AppPrefs(c)
                 strings = Strings.forLocale(c, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 push("loading", "")
                 val state = MirroredPlexState(prefs)

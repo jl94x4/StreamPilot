@@ -2,7 +2,7 @@ package com.servermanagerportal.mediaplayer
 
 import android.app.Activity
 import android.view.ViewGroup
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.Strings
@@ -23,7 +23,7 @@ object PhoneCardMenu {
                 val item = NativeItemExtras.fetchItem(c, key, serverId, false)?.optJSONObject("item") ?: return@Thread
                 val type = item.optString("type")
                 if (type !in setOf("movie", "show", "season", "episode")) return@Thread
-                val strings = Strings.forLocale(c, CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val strings = Strings.forLocale(c, AppPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 fun s(k: String) = strings.t("mediaPlayerPage.$k")
                 val offset = Js.number(item.opt("viewOffsetMs")).let { if (it.isNaN()) 0.0 else it }
                 val watched = item.opt("watched") == true

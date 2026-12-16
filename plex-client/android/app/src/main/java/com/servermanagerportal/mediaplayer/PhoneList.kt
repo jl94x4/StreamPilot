@@ -9,7 +9,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import com.servermanagerportal.mediaplayer.data.ActivityPages
 import com.servermanagerportal.mediaplayer.data.BrowseCards
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
@@ -38,7 +38,7 @@ object PhoneList {
         isOpen = true
         val mine = ++seq
         val c = activity.applicationContext
-        val prefs = CapacitorPrefs(c)
+        val prefs = AppPrefs(c)
         val strings = Strings.forLocale(c, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val title = strings.t(when (kind) { "playlists" -> "mediaPlayerPage.playlists"; "history" -> "mediaPlayerPage.navHistory"; else -> "mediaPlayerPage.navWatchlist" })
         NativePhoneHomePlugin.instance?.hideRows()

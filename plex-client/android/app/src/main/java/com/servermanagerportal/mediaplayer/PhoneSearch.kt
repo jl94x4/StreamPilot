@@ -18,7 +18,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.servermanagerportal.mediaplayer.data.BrowseCards
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
@@ -61,7 +61,7 @@ object PhoneSearch {
     fun open(activity: Activity) {
         this.activity = activity
         val c = activity.applicationContext
-        strings = Strings.forLocale(c, CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        strings = Strings.forLocale(c, AppPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         isOpen = true
         PhoneChrome.active = "Search"
         NativePhoneHomePlugin.instance?.hideRows()
@@ -167,7 +167,7 @@ object PhoneSearch {
         Thread {
             try {
                 val c = a.applicationContext
-                val prefs = CapacitorPrefs(c)
+                val prefs = AppPrefs(c)
                 val state = MirroredPlexState(prefs)
                 val excluded = { NativeSettings(prefs).player().optJSONArray("searchExcludedLibraries")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.toSet() } ?: emptySet() }
                 val found = SearchService(PlexClient(state, HttpUrlTransport()), state, excluded).search(q).opt("results")

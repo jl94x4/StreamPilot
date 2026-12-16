@@ -79,7 +79,7 @@ object UserDataManifest {
         "smpNativeScreens", "smpNativeFlow", "smpNativeData", "smpNativeProfile", "smpNativeRoutes", "smpNativeHomeShadow", "smpNativeHomeSource",
     )
 
-    /** Preference file the exporter writes into, next to the auth mirror, so native reads it with [CapacitorPrefs]. */
+    /** Preference file the exporter writes into, next to the auth mirror, so native reads it with [AppPrefs]. */
     const val EXPORT_PREFIX = "smp.export.v1."
     const val EXPORT_DONE_KEY = "smp.export.v1.done"
 

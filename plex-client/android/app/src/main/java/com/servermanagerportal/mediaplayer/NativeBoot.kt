@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import com.servermanagerportal.mediaplayer.data.BrowseCards
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HomeHubs
 import com.servermanagerportal.mediaplayer.data.HeroShared
 import com.servermanagerportal.mediaplayer.data.ItemImages
@@ -58,7 +58,7 @@ object NativeBoot {
                 val routes = NativeItemExtras.routes(context)
                 val all = setOf("all")
                 val session = try { routes.handle("/api/auth/session", "GET", "", JSONObject(), all) } catch (_: Exception) { null }
-                val token = MirroredPlexState(CapacitorPrefs(context)).sessionToken()
+                val token = MirroredPlexState(AppPrefs(context)).sessionToken()
                 val authed = session?.optBoolean("authenticated") == true || (session == null && token.isNotEmpty())
                 android.util.Log.i("NativeBoot", "session authed=$authed tv=${isTv(context)}")
                 if (!authed) {
@@ -167,7 +167,7 @@ object NativeBoot {
 
     /** Home is incomplete: a server answered late (partial), or one of several enabled servers has no pinned rows in it yet. */
     private fun needsMore(context: Context, home: JSONObject): Boolean {
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val servers = MirroredPlexState(prefs).enabledServers().map { it.id }.toSet()
         if (servers.size < 2) return home.optBoolean("partial")
         // a server whose libraries are not in yet answered late; ("partial" stays set for good once a late server is remembered, so it is not asked)
@@ -400,7 +400,7 @@ object NativeBoot {
         val context = appCtx ?: return
         Thread {
             try {
-                val prefs = CapacitorPrefs(context)
+                val prefs = AppPrefs(context)
                 val state = MirroredPlexState(prefs)
                 val client = com.servermanagerportal.mediaplayer.data.PlexClient(state, com.servermanagerportal.mediaplayer.data.HttpUrlTransport())
                 val servers = state.enabledServers().sortedByDescending { it.id == serverId }
@@ -452,7 +452,7 @@ object NativeBoot {
         Thread {
             try {
                 val t0 = android.os.SystemClock.uptimeMillis()
-                val prefs = CapacitorPrefs(context)
+                val prefs = AppPrefs(context)
                 val state = MirroredPlexState(prefs)
                 val client = com.servermanagerportal.mediaplayer.data.PlexClient(state, com.servermanagerportal.mediaplayer.data.HttpUrlTransport())
                 val servers = state.enabledServers()
@@ -649,7 +649,7 @@ object NativeBoot {
 
     private fun updateCachedRows(context: Context, json: String) {
         try {
-            val prefs = CapacitorPrefs(context)
+            val prefs = AppPrefs(context)
             val old = JSONObject(prefs.get(homeCacheKey()) ?: return)
             val oldRows = try { JSONObject(old.optString("rows")).optJSONArray("rows")?.length() ?: 0 } catch (_: Exception) { 0 }
             val newRows = JSONObject(json).optJSONArray("rows")?.length() ?: 0
@@ -662,21 +662,21 @@ object NativeBoot {
     private fun saveHomeCache(context: Context, home: JSONObject, json: String) {
         try {
             // A slow pinned-rows answer gives a thinner Home (only Recently Added): it must not replace a fuller saved one.
-            val old = try { JSONObject(CapacitorPrefs(context).get(homeCacheKey()) ?: "") } catch (_: Exception) { null }
+            val old = try { JSONObject(AppPrefs(context).get(homeCacheKey()) ?: "") } catch (_: Exception) { null }
             val oldRows = old?.optString("rows")?.let { try { JSONObject(it).optJSONArray("rows")?.length() ?: 0 } catch (_: Exception) { 0 } } ?: 0
             val newRows = JSONObject(json).optJSONArray("rows")?.length() ?: 0
             val fresh = System.currentTimeMillis() - (old?.optLong("at", 0L) ?: 0L) < 24L * 3600_000L
-            if (old != null && fresh && newRows < oldRows - 1) { if (old.optJSONArray("hero") == null) CapacitorPrefs(context).put(homeCacheKey(), old.put("hero", NativeHero.snapshot(30)).toString()); return }
+            if (old != null && fresh && newRows < oldRows - 1) { if (old.optJSONArray("hero") == null) AppPrefs(context).put(homeCacheKey(), old.put("hero", NativeHero.snapshot(30)).toString()); return }
             val libs = home.optJSONArray("libraries") ?: JSONArray()
             val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
-            CapacitorPrefs(context).put(homeCacheKey(), JSONObject().put("at", System.currentTimeMillis()).put("rows", json).put("hero", NativeHero.snapshot(30)).put("libs", libs).put("thumb", me?.optString("thumb")?.takeIf { it != "null" }.orEmpty()).put("name", me?.optString("username").orEmpty()).toString())
+            AppPrefs(context).put(homeCacheKey(), JSONObject().put("at", System.currentTimeMillis()).put("rows", json).put("hero", NativeHero.snapshot(30)).put("libs", libs).put("thumb", me?.optString("thumb")?.takeIf { it != "null" }.orEmpty()).put("name", me?.optString("username").orEmpty()).toString())
         } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache save: ${SpLog.msg(e)}") }
     }
 
     /** Phone: the last Home this profile saw goes up at once (bar, menu and rows) while the fresh one loads. */
     private fun paintCachedPhoneHome(activity: Activity, context: Context) {
         try {
-            val saved = JSONObject(CapacitorPrefs(context).get(homeCacheKey()) ?: return)
+            val saved = JSONObject(AppPrefs(context).get(homeCacheKey()) ?: return)
             val rows = saved.getString("rows")
             if (JSONObject(rows).optJSONArray("rows")?.length() == 0) return
             val libs = (0 until (saved.optJSONArray("libs")?.length() ?: 0)).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
@@ -694,7 +694,7 @@ object NativeBoot {
 
     private fun paintCachedHome(activity: Activity, context: Context) {
         try {
-            val saved = JSONObject(CapacitorPrefs(context).get(homeCacheKey()) ?: return)
+            val saved = JSONObject(AppPrefs(context).get(homeCacheKey()) ?: return)
             val plugin = NativeHomePlugin.instance ?: return
             val libs = (0 until saved.optJSONArray("libs")!!.length()).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
                 .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
@@ -728,11 +728,11 @@ object NativeBoot {
     }
 
     private fun loadHome(context: Context, full: Boolean = false): JSONObject {
-        val state = MirroredPlexState(CapacitorPrefs(context))
+        val state = MirroredPlexState(AppPrefs(context))
         val transport = com.servermanagerportal.mediaplayer.data.HttpUrlTransport()
         val client = com.servermanagerportal.mediaplayer.data.PlexClient(state, transport)
-        val player = NativeSettings(CapacitorPrefs(context)).player()
-        val hero = NativeSettings(CapacitorPrefs(context)).heroConfig()
+        val player = NativeSettings(AppPrefs(context)).player()
+        val hero = NativeSettings(AppPrefs(context)).heroConfig()
         val seasonPoster = hero.optBoolean("continueWatchingSeasonPoster", false)
         val nav = player.optJSONArray("libraryNavOrder")
         val settings = com.servermanagerportal.mediaplayer.data.HomeSettings(
@@ -764,7 +764,7 @@ object NativeBoot {
 
     /** Settings > Home > Live TV On Now: what is airing now, as a row after the Watchlist (Plex Live TV only). */
     private fun onNowRow(context: Context, home: JSONObject) {
-        if (!isTv(context) || !NativeSettings(CapacitorPrefs(context)).player().optBoolean("showOnNowHome", false)) { onNowItems = null; return }
+        if (!isTv(context) || !NativeSettings(AppPrefs(context)).player().optBoolean("showOnNowHome", false)) { onNowItems = null; return }
         Thread {
             try {
                 val res = NativeItemExtras.routes(context).handle("/api/media-player/livetv/onnow", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("items")
@@ -777,7 +777,7 @@ object NativeBoot {
     }
 
     private fun watchlistRow(context: Context, home: JSONObject) {
-        if (!isTv(context) || !NativeSettings(CapacitorPrefs(context)).player().optBoolean("showWatchlist", true)) return
+        if (!isTv(context) || !NativeSettings(AppPrefs(context)).player().optBoolean("showWatchlist", true)) return
         Thread {
             try {
                 val wl = NativeItemExtras.routes(context).handle("/api/media-player/watchlist", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("items")
@@ -797,11 +797,11 @@ object NativeBoot {
                 val hubs = (0 until (home.optJSONArray("hubs")?.length() ?: 0)).mapNotNull { home.optJSONArray("hubs")?.optJSONObject(it) }
                 android.util.Log.i("NativeBoot", "hero hubs: " + hubs.filter { Js.truthy(it.opt("heroRow")) }.joinToString { it.optString("title") + "@" + it.optString("serverId") + "#" + (it.optJSONArray("items")?.length() ?: 0) } + " of " + hubs.size)
                 if (hubs.none { Js.truthy(it.opt("heroRow")) }) return@Thread
-                val state = MirroredPlexState(CapacitorPrefs(context))
+                val state = MirroredPlexState(AppPrefs(context))
                 val transport = com.servermanagerportal.mediaplayer.data.HttpUrlTransport()
                 val client = com.servermanagerportal.mediaplayer.data.PlexClient(state, transport)
                 val servers = state.enabledServers()
-                val seasonPoster = NativeSettings(CapacitorPrefs(context)).player().optBoolean("continueWatchingSeasonPoster", false)
+                val seasonPoster = NativeSettings(AppPrefs(context)).player().optBoolean("continueWatchingSeasonPoster", false)
                 val done = HashMap<JSONObject, JSONObject>()
                 for (server in servers) {
                     val mine = hubs.filter { Js.truthy(it.opt("heroRow")) && (it.optString("serverId").isEmpty() || it.optString("serverId") == server.id) }
@@ -849,7 +849,7 @@ object NativeBoot {
         if (!isTv(context)) return
         Thread {
             try {
-                val p = NativeSettings(CapacitorPrefs(context)).player()
+                val p = NativeSettings(AppPrefs(context)).player()
                 val sig = listOf("homeTrailers", "homeTrailersSources", "homeTrailersUpcomingOnly", "homeTrailersHideOwned", "homeTrailersArt").joinToString("|") { p.opt(it)?.toString().orEmpty() }
                 val kept = frozenTrailers
                 val list = if (kept != null && sig == frozenSig && kept.isNotEmpty() && NativeHomeTrailers.stillShown()) kept else NativeHomeTrailers.items(context).also { if (it.isNotEmpty()) { frozenTrailers = it; frozenSig = sig } }
@@ -873,7 +873,7 @@ object NativeBoot {
 
     internal fun homeRows(context: Context, home: JSONObject, library: Boolean = false): String {
         applyHeroMemo(home) // every redraw (watchlist, trailers, retries) keeps the covers the hero rows already got
-        val settings = NativeSettings(CapacitorPrefs(context))
+        val settings = NativeSettings(AppPrefs(context))
         val player = settings.player()
         val device = NativeItemExtras.device(context, false)
         val spoilerShows = player.optJSONArray("spoilerShows")
@@ -905,15 +905,15 @@ object NativeBoot {
         val cw = items(cwHub?.optJSONArray("items")).ifEmpty { items(home.optJSONArray("continueWatching")) }.filter { !BrowseCards.isMusic(it) }
         if (player.optBoolean("showContinueWatching", true)) row(cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" }, cwHub?.optString("title").orEmpty().ifEmpty { "Continue Watching" }, cw, false)?.let { rows.put(it) }
         if (!library && player.optString("homeTrailers", "off") != "off") trailerItems?.takeIf { it.isNotEmpty() }?.let { tr ->
-            val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+            val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, AppPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             row("home.trailers", s.t("mediaPlayerPage.homeTrailersTitle").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Trailers", tr, true)?.let { rows.put(it) }
         }
         if (!library && player.optBoolean("showWatchlist", true)) watchlistItems?.takeIf { it.isNotEmpty() }?.let { wl ->
-            val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+            val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, AppPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             row("home.watchlist", s.t("mediaPlayerPage.navWatchlist").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Watchlist", wl.filter { !BrowseCards.isMusic(it) }, false)?.let { pushViewMore(context, it, arrayOf("watchlist")); rows.put(it) }
         }
         if (!library && player.optBoolean("showOnNowHome", false)) onNowItems?.takeIf { it.isNotEmpty() }?.let { now ->
-            val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+            val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, AppPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             row("home.onnow", s.t("mediaPlayerPage.liveTvOnNow").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "On Now", now, false)?.let { rows.put(it) }
         }
         val showBecause = player.optBoolean("showBecauseYouWatched", true)
@@ -983,7 +983,7 @@ object NativeBoot {
         val items = row.optJSONArray("items") ?: return
         val key = "more~" + row.optString("id")
         moreTargets[key] = target
-        val label = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en").t("common.viewMore")
+        val label = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, AppPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en").t("common.viewMore")
         items.put(JSONObject().put("key", key).put("img", "").put("backdrop", JSONObject.NULL).put("viewMore", true).put("label", label.takeIf { !it.startsWith("common.") } ?: "View More"))
     }
 

@@ -1,7 +1,7 @@
 package com.servermanagerportal.mediaplayer
 
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.ItemChips
 import com.servermanagerportal.mediaplayer.data.ItemImages
 import com.servermanagerportal.mediaplayer.data.Js
@@ -74,7 +74,7 @@ object NativeHero {
 
     fun init(context: Context) {
         appContext = context.applicationContext
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val player = NativeSettings(prefs).player()
         dateFormat = player.optString("dateFormat", "long").ifEmpty { "long" }

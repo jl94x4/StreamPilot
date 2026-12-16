@@ -35,6 +35,34 @@ final class NativeFocusGuard {
         if (why != null) recover(a, why + " after a press");
     };
 
+    private static View rest;
+
+    /** A 1-px focusable view where Android puts the remote when nothing else will take it (window start, a screen that closed). */
+    static void addRest(ViewGroup root) {
+        rest = new View(root.getContext());
+        rest.setFocusable(true);
+        rest.setFocusableInTouchMode(true);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            rest.setDefaultFocusHighlightEnabled(false);
+            rest.setFocusedByDefault(true);
+        }
+        root.addView(rest, new ViewGroup.LayoutParams(1, 1));
+    }
+
+    static boolean resting(View f) { return f != null && f == rest; }
+
+    /**
+     * A screen let go of the remote without naming who takes it (it closed, a page left): it rests, and if no screen
+     * has picked it up a moment later, the page on screen gets it.
+     */
+    static void handBack(Activity activity) {
+        if (rest == null) return;
+        if (!rest.requestFocus(View.FOCUS_DOWN, null)) rest.requestFocus();
+        act = new java.lang.ref.WeakReference<>(activity);
+        ui.removeCallbacks(check);
+        ui.postDelayed(check, 400);
+    }
+
     private static boolean navKey(int code) {
         return code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
             || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
@@ -83,8 +111,7 @@ final class NativeFocusGuard {
         View f = a.getCurrentFocus();
         if (f == null) return "no focus";
         if (!f.isShown()) return "focus on a hidden " + f.getClass().getSimpleName();
-        NativeHomePlugin plugin = NativeHomePlugin.instance;
-        if (plugin != null && f == plugin.anchorNative()) return "stranded on the page anchor";
+        if (f == rest) return "resting";
         ViewGroup blocked = blockedSection(f);
         if (blocked != null) return "stranded in " + blocked.getClass().getSimpleName();
         return null;

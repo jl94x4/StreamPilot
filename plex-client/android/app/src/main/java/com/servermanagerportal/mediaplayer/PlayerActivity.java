@@ -101,7 +101,6 @@ import androidx.media3.ui.CaptionStyleCompat;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.SubtitleView;
 
-import com.servermanagerportal.mediaplayer.compat.JSObject;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -2068,7 +2067,7 @@ public class PlayerActivity extends AppCompatActivity {
                 }
                 toast(message);
                 showError(message);
-                JSObject data = new JSObject();
+                EventData data = new EventData();
                 data.put("message", error.getErrorCodeName());
                 PlayerBridge.get().emit("error", data);
                 // Leave the dead player. Staying here traps the remote, and falling
@@ -3600,7 +3599,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void emitSettings() {
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("skipIntroMode", skipIntroMode);
         data.put("skipCreditsMode", skipCreditsMode);
         data.put("autoSkipIntro", "auto".equals(skipIntroMode));
@@ -4696,7 +4695,7 @@ public class PlayerActivity extends AppCompatActivity {
         showOptionSheet(getString(R.string.player_speed), labels, checked, which -> {
             applySpeed(speeds[which]);
             updateChipLabels();
-            JSObject data = new JSObject();
+            EventData data = new EventData();
             data.put("speed", playbackSpeed);
             PlayerBridge.get().emit("speed", data);
         });
@@ -4968,7 +4967,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** The old route: the page does the sync and sends the answer back with a session update (only when the native lookup failed). */
     private void requestSubtitleAutoSyncFromPage() {
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("ratingKey", ratingKey == null ? "" : ratingKey);
         data.put("subtitleStreamId", subtitleStreamId == null ? "" : subtitleStreamId);
         data.put("sidecarUrl", sidecarSubtitleUrl == null ? "" : sidecarSubtitleUrl);
@@ -5110,7 +5109,7 @@ public class PlayerActivity extends AppCompatActivity {
     /** Asks the page to search (the old path, kept as the fallback when the native search fails). */
     private void requestSubtitleSearchViaPage() {
         subtitleSearchPending = true;
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("ratingKey", ratingKey == null ? "" : ratingKey);
         PlayerBridge.get().emit("subtitleSearch", data);
     }
@@ -5169,7 +5168,7 @@ public class PlayerActivity extends AppCompatActivity {
                     if (url.isEmpty()) {
                         if (json == null) {
                             // Native could not reach Plex: ask the page, which answers through sidecarResolved.
-                            JSObject data = new JSObject();
+                            EventData data = new EventData();
                             data.put("ratingKey", key);
                             data.put("id", picked.id);
                             data.put("key", picked.downloadKey);
@@ -5497,7 +5496,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void notifyTracksOnlyChange() {
         rememberAvChoice(audioStreamId, subtitleStreamId);
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("qualityId", qualityId == null ? "" : qualityId);
         data.put("audioStreamId", audioStreamId == null ? "" : audioStreamId);
         data.put("subtitleStreamId", subtitleStreamId == null ? "" : subtitleStreamId);
@@ -5727,7 +5726,7 @@ public class PlayerActivity extends AppCompatActivity {
     /** Tells the page the choice; with `src` set the stream is already swapped and the page only keeps its state in step. */
     private void emitStreamChange(String q, String a, String s, int mi, long positionMs, @Nullable String reason, @Nullable String src, @Nullable String sessionId) {
         rememberAvChoice(a, s);
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("qualityId", q == null ? "" : q);
         data.put("audioStreamId", a == null ? "" : a);
         data.put("subtitleStreamId", s == null ? "" : s);
@@ -6402,7 +6401,7 @@ public class PlayerActivity extends AppCompatActivity {
             finishWithResult(false, false); // not "ended": leaving mid-title must not mark it watched
             return;
         }
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("ratingKey", ratingKey);
         PlayerBridge.get().emit("playRelated", data);
         finishWithResult(true, false);
@@ -6515,7 +6514,7 @@ public class PlayerActivity extends AppCompatActivity {
         boolean closingStop = finishing && "stopped".equals(state);
         if (!seekBuffer && !closingStop) pingPlexTimeline(state);
         if (player == null) return;
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("state", state);
         data.put("positionMs", contentPositionMs());
         long duration = contentDurationMs();
@@ -7972,7 +7971,7 @@ public class PlayerActivity extends AppCompatActivity {
         // OSD stays hidden so the next Up/Down keeps changing channel.
         toast(getString(direction > 0 ? R.string.player_channel_up : R.string.player_channel_down));
         if (nativeLiveItem != null) { nativeLiveZap(direction > 0 ? 1 : -1); return; }
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("direction", direction > 0 ? 1 : -1);
         PlayerBridge.get().emit("liveChannel", data);
     }
@@ -8027,7 +8026,7 @@ public class PlayerActivity extends AppCompatActivity {
         long pos = contentPositionMs();
         if (dur <= 0 || dur - pos > 25_000 || dur - pos < 1_500) return;
         gaplessAskedFor = nextRatingKey;
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("ratingKey", nextRatingKey);
         PlayerBridge.get().emit("prepareNext", data);
     }
@@ -8065,7 +8064,7 @@ public class PlayerActivity extends AppCompatActivity {
             } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         });
         if (sessionJson != null && !sessionJson.isEmpty()) applySessionJson(sessionJson);
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("ratingKey", ratingKey);
         PlayerBridge.get().emit("advanced", data);
         Log.i(TAG, "Gapless: moved on to " + ratingKey);
@@ -8111,7 +8110,7 @@ public class PlayerActivity extends AppCompatActivity {
                 }
                 applyUpdateSrc(result.getStringExtra(EXTRA_URL), result.getStringExtra(EXTRA_HEADERS_JSON), 0L);
                 if (sessionJson != null && !sessionJson.isEmpty()) applySessionJson(sessionJson);
-                JSObject advanced = new JSObject();
+                EventData advanced = new EventData();
                 advanced.put("ratingKey", key);
                 PlayerBridge.get().emit("advanced", advanced);
             });
@@ -8122,7 +8121,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void requestPlayNextWithoutFinish() {
         if (nextRatingKey == null || nextRatingKey.isEmpty()) return;
         if (swapMusicNatively(nextRatingKey)) return;
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("ratingKey", nextRatingKey);
         PlayerBridge.get().emit("playNext", data);
     }
@@ -8144,7 +8143,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         minimized = true;
         PlayerBridge.get().setPlayerForeground(false);
-        JSObject data = new JSObject();
+        EventData data = new EventData();
         data.put("positionMs", contentPositionMs());
         data.put("durationMs", contentDurationMs());
         data.put("state", player != null && player.isPlaying() ? "playing" : "paused");
@@ -8191,7 +8190,7 @@ public class PlayerActivity extends AppCompatActivity {
         boolean markWatched = shouldMarkWatched(positionMs, endedOut);
         // Mark watched once: PMS already did if it accepted a timeline past the threshold.
         boolean watchedHandled = markWatched && (serverMarkedWatched() || scrobbleWatched());
-        JSObject closed = new JSObject();
+        EventData closed = new EventData();
         closed.put("ended", endedOut);
         closed.put("watchedHandled", watchedHandled);
         closed.put("positionMs", positionMs);

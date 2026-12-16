@@ -10,11 +10,6 @@ import android.view.ViewGroup;
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 
-import com.servermanagerportal.mediaplayer.compat.JSObject;
-import com.servermanagerportal.mediaplayer.compat.Plugin;
-import com.servermanagerportal.mediaplayer.compat.PluginCall;
-import com.servermanagerportal.mediaplayer.compat.PluginMethod;
-import com.servermanagerportal.mediaplayer.compat.CapacitorPlugin;
 
 import java.util.List;
 
@@ -24,8 +19,7 @@ import java.util.List;
  * the native backdrop and rows. The web app sends finished rows as JSON, and gets focus / open /
  * long-press / back / left-edge events back; the web app keeps every action.
  */
-@CapacitorPlugin(name = "NativeHome")
-public class NativeHomePlugin extends Plugin {
+public class NativeHomePlugin extends NativeScreenHost {
 
 
     /** The live plugin, so Kotlin can drive the native views without a JS call (see NativeNavigator). */
@@ -46,7 +40,7 @@ public class NativeHomePlugin extends Plugin {
         NativeNavigator.INSTANCE.setHomeHook(true);
     }
 
-    /** `setPage` without a PluginCall: a page of the shared native page container, shown now. */
+    /** A page of the shared native page container, shown now. */
     void showPageJson(final String json, final boolean touch, final int top) {
         showPageJson(json, touch, top, "");
     }
@@ -109,7 +103,7 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
-    /** `hidePage` without a PluginCall; the remote goes back to the web page. */
+    /** The remote goes back to the web page. */
     void hidePageNative() {
         lastCinematic = "";
         final Activity activity = getActivity();
@@ -124,18 +118,8 @@ public class NativeHomePlugin extends Plugin {
                 view.setVisibility(View.GONE);
             }
             setWebTransparent(false);
-            if (had) {
-                View anchorView = anchor();
-                if (anchorView != null) focusAnchor(anchorView);
-            }
+            if (had) NativeFocusGuard.handBack(activity);
         });
-    }
-
-    /** True (and the call answered) while the native navigator owns the screen: the web page underneath keeps re-publishing its own backdrop, logo, rails and buttons and must not paint over the native title. */
-    private boolean webSilenced(PluginCall call) {
-        if (!NativeNavigator.INSTANCE.getActive()) return false;
-        call.resolve();
-        return true;
     }
 
     private NativeHomeView view;
@@ -143,22 +127,6 @@ public class NativeHomePlugin extends Plugin {
     private OnBackPressedCallback backCallback;
     private NativeHomeImages images;
 
-    /** The search keyboard's mic key: the same voice input as the remote's mic button. */
-    @PluginMethod
-    public void startVoiceSearch(PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity instanceof MainActivity) activity.runOnUiThread(((MainActivity) activity)::startVoiceSearch);
-        call.resolve();
-    }
-
-    @PluginMethod
-    public void isAvailable(PluginCall call) {
-        JSObject ret = new JSObject();
-        ret.put("value", true);
-        call.resolve(ret);
-    }
-
-    /** {rows: "<json>", focus?: bool}: bind the rows and bring the native Home up. */
     /** The rows the web last bound, so the navigator can bring Home back when its last page closes. */
     private volatile String lastRows = "";
     private volatile boolean livePending;
@@ -188,10 +156,10 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
-    /** `show` without a PluginCall: Kotlin boot (no web page) puts the Home rows up. */
+    /** Kotlin boot (no web page) puts the Home rows up. */
     void showRowsJson(final String json) { showRowsJson(json, true); }
 
-    /** keep = false: the rows are a library's Recommended page, so Back-to-Home still restores the real Home rows. */
+    /** Keep = false: the rows are a library's Recommended page, so Back-to-Home still restores the real Home rows. */
     /** A quiet refresh of the rows on screen: same rows, new posters slide in; nothing resets. */
     /** Slip in only the rows that are new (see [NativeHomeView.insertRows]); true when that was done. Blocks the caller (a worker thread) briefly. */
     boolean showRowsInsert(final String json) {
@@ -263,7 +231,7 @@ public class NativeHomePlugin extends Plugin {
                 view.restoreFocus();
                 view.postDelayed(() -> {
                     if (view == null || view.getVisibility() != View.VISIBLE || view.isDetailsMode() || view.isBrowseMode()) return;
-                    if (activity.getCurrentFocus() != null && activity.getCurrentFocus() != anchor()) return;
+                    if (activity.getCurrentFocus() != null && !NativeFocusGuard.resting(activity.getCurrentFocus())) return;
                     backCallback.setEnabled(true);
                     view.restoreFocus();
                 }, 600);
@@ -273,186 +241,17 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
-    @PluginMethod
-    public void show(PluginCall call) {
-        final String json = call.getString("rows", "");
-        if (!json.isEmpty()) lastRows = json;
-        final boolean focus = !Boolean.FALSE.equals(call.getBoolean("focus", true));
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.reject("no activity");
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                // The navigator's page is up (rows finished loading behind it): keep the rows for restoreHome(), but do not
-                // bring Home's layers back over the page.
-                if (pageView != null && pageView.getVisibility() == View.VISIBLE) {
-                    call.resolve();
-                    return;
-                }
-                ensureView(activity);
-                List<NativeHomeView.Row> rows = view.parse(json);
-                view.bind(rows);
-                boolean wasHidden = view.getVisibility() != View.VISIBLE || view.isDetailsMode();
-                view.leaveDetails();
-                view.leaveBrowse();
-                view.animate().cancel();
-                if (pendingHide != null) {
-                    pendingHide.resolve();
-                    pendingHide = null;
-                }
-                if (wasHidden) view.setAlpha(0f);
-                if (wasHidden) view.beginRestore();
-                view.setVisibility(View.VISIBLE);
-                view.animate().alpha(1f).setDuration(NativeMotion.dur(wasHidden ? 220 : 0)).start();
-                setWebTransparent(true);
-                if (focus && (wasHidden || !view.hasFocusInside() || (anchor() != null && anchor().isFocused()))) {
-                    backCallback.setEnabled(true);
-                    view.restoreFocus();
-                    // Safety net: back on Home and nothing at all holds the remote (a title page's views let go after
-                    // the rows were focused, or the rows were not ready): put it back on the rows.
-                    view.postDelayed(() -> {
-                        if (view == null || view.getVisibility() != View.VISIBLE || view.isDetailsMode() || view.isBrowseMode()) return;
-                        if (activity.getCurrentFocus() != null && activity.getCurrentFocus() != anchor()) return;
-                        if (anchor() != null && anchor().isFocused()) return;
-                        backCallback.setEnabled(true);
-                        view.restoreFocus();
-                    }, 600);
-                }
-                JSObject ret = new JSObject();
-                ret.put("rows", rows.size());
-                call.resolve(ret);
-            } catch (Throwable t) {
-                call.reject(String.valueOf(t.getMessage()));
-            }
-        });
-    }
 
-    @PluginMethod
-    public void hide(PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            if (view == null || view.getVisibility() != View.VISIBLE) {
-                hideInternal();
-                call.resolve();
-                return;
-            }
-            // Fade out instead of cutting: the page opening on top (details) shows through while the Home
-            // backdrop dissolves, so there is no flash of an empty screen while it loads its own.
-            if (backCallback != null) backCallback.setEnabled(false);
-            view.animate().cancel();
-            pendingHide = call;
-            view.animate().alpha(0f).setDuration(NativeMotion.dur(280)).withEndAction(() -> {
-                if (pendingHide != call) return; // something was shown again meanwhile: leave it
-                hideInternal();
-                view.setAlpha(1f);
-                if (pendingHide == call) pendingHide = null;
-                call.resolve();
-            }).start();
-        });
-    }
-
-    private PluginCall pendingHide;
-
-    /** Movie / show page: keep the native backdrop (the picture), hide the rows. */
-    @PluginMethod
-    public void enterDetails(PluginCall call) {
-        if (webSilenced(call)) return;
-        final String url = call.getString("url", "");
-        final String rgb = call.getString("rgb", "");
-        final boolean tint = !Boolean.FALSE.equals(call.getBoolean("tint", true));
-        // false: only the backdrop changes (another episode took the spotlight). The remote stays where it is: taking it
-        // for the WebView here pulled focus off the native episode rail and the page dropped it on the "Show" tab.
-        final boolean takeFocus = !Boolean.FALSE.equals(call.getBoolean("focus", true));
-        final boolean cinematic = Boolean.TRUE.equals(call.getBoolean("cinematic", false));
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.reject("no activity");
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                ensureView(activity);
-                view.animate().cancel();
-                if (pendingHide != null) {
-                    pendingHide.resolve();
-                    pendingHide = null;
-                }
-                view.setAlpha(1f);
-                if (pendingHide != null) {
-                    pendingHide.resolve();
-                    pendingHide = null;
-                }
-                view.setVisibility(View.VISIBLE);
-                view.enterDetails(url, rgb, tint, cinematic);
-                setWebTransparent(true);
-                if (takeFocus) {
-                    if (backCallback != null) backCallback.setEnabled(false);
-                    focusWeb();
-                }
-                call.resolve();
-            } catch (Throwable t) {
-                call.reject(String.valueOf(t.getMessage()));
-            }
-        });
-    }
-
-    @PluginMethod
-    public void setDetailsScroll(PluginCall call) {
-        if (webSilenced(call)) return;
-        final double y = call.getDouble("y", 0.0);
-        final double h = call.getDouble("h", 0.0);
-        final double vw = call.getDouble("vw", 0.0);
-        final double sy = call.getDouble("sy", -1.0);
-        final Activity activity = getActivity();
-        if (activity != null && view != null) {
-            activity.runOnUiThread(() -> {
-                if (view == null) return;
-                if (h > 0 && vw > 0 && sy >= 0) {
-                    // Follow the WebView's own scroll on the UI thread (like the rails), not a bridge call a frame or two late:
-                    // the backdrop lagging the page made every row move judder.
-                    final float hh = (float) h;
-                    place("backdrop", 0f, (float) (y * h), (float) vw, hh, (float) vw, (float) sy,
-                        (rx, ry, rw, rh, rvw) -> { if (view != null) view.setDetailsScroll(ry / hh); });
-                } else {
-                    view.setDetailsScroll((float) y);
-                }
-            });
-        }
-        call.resolve();
-    }
-
-    /** {data: "<json>", vw, fresh, rgb, focus}: a library's Browse grid (cards + the page's layout numbers). */
-    @PluginMethod
-    public void setBrowse(PluginCall call) {
-        final String json = call.getString("data", "");
-        final double vw = call.getDouble("vw", 0.0);
-        final boolean fresh = Boolean.TRUE.equals(call.getBoolean("fresh", false));
-        final String rgb = call.getString("rgb", "");
-        final boolean focus = !Boolean.FALSE.equals(call.getBoolean("focus", true));
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        applyBrowse(activity, json, vw, fresh, rgb, focus, call);
-    }
-
-    /** `setBrowse` without a PluginCall (Kotlin Browse, no web page). */
+    /**. */
     void showBrowseJson(final String json, final double vw, final String rgb) {
         final Activity activity = getActivity();
-        if (activity != null) applyBrowse(activity, json, vw, true, rgb, true, null);
+        if (activity != null) applyBrowse(activity, json, vw, true, rgb, true);
     }
 
     /** The Browse grid replaced without taking the remote (Search keeps it on the keyboard while results change). */
     void showBrowseJsonKeepFocus(final String json, final double vw, final String rgb) {
         final Activity activity = getActivity();
-        if (activity != null) applyBrowse(activity, json, vw, true, rgb, false, null);
+        if (activity != null) applyBrowse(activity, json, vw, true, rgb, false);
     }
 
     void focusHeaderNative(final String key) {
@@ -467,7 +266,7 @@ public class NativeHomePlugin extends Plugin {
         activity.runOnUiThread(() -> { if (browse != null) { if (backCallback != null) backCallback.setEnabled(true); browse.focusKey(key); } });
     }
 
-    /** `setLibHeader` without a PluginCall. */
+    /** . */
     void showLibHeaderJson(final String json) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -480,21 +279,13 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
-    private void applyBrowse(final Activity activity, final String json, final double vw, final boolean fresh, final String rgb, final boolean focus, final PluginCall call) {
+    private void applyBrowse(final Activity activity, final String json, final double vw, final boolean fresh, final String rgb, final boolean focus) {
         activity.runOnUiThread(() -> {
             try {
                 ensureView(activity);
                 ensureBrowse(activity);
                 boolean wasHidden = view.getVisibility() != View.VISIBLE || !view.isBrowseMode();
                 view.animate().cancel();
-                if (pendingHide != null) {
-                    pendingHide.resolve();
-                    pendingHide = null;
-                }
-                if (pendingHide != null) {
-                    pendingHide.resolve();
-                    pendingHide = null;
-                }
                 view.leaveDetails();
                 view.enterBrowse(rgb);
                 if (wasHidden) view.setAlpha(0f);
@@ -502,87 +293,11 @@ public class NativeHomePlugin extends Plugin {
                 view.animate().alpha(1f).setDuration(NativeMotion.dur(wasHidden ? 220 : 0)).start();
                 setWebTransparent(true);
                 browse.setData(json, (float) vw, fresh);
-                if (focus && (wasHidden || !browse.hasFocusInside() || browse.needsStatusFocus() || (anchor() != null && anchor().isFocused()))) {
+                if (focus && (wasHidden || !browse.hasFocusInside() || browse.needsStatusFocus() || NativeFocusGuard.resting(activity.getCurrentFocus()))) {
                     backCallback.setEnabled(true);
                     browse.restoreFocus();
                 }
             } catch (Throwable ignored) { SpLog.swallowed(ignored); }
-            if (call != null) call.resolve();
-        });
-    }
-
-    /** Run a D-pad key through the web page ("up" | "down" | "left" | "right") after a rail hand-off. */
-    @PluginMethod
-    public void injectKey(PluginCall call) {
-        final String dir = call.getString("dir", "");
-        final Activity activity = getActivity();
-        final View anchorView = anchor();
-        if (activity == null || anchorView == null) {
-            call.resolve();
-            return;
-        }
-        int code = "up".equals(dir) ? android.view.KeyEvent.KEYCODE_DPAD_UP
-            : "down".equals(dir) ? android.view.KeyEvent.KEYCODE_DPAD_DOWN
-            : "left".equals(dir) ? android.view.KeyEvent.KEYCODE_DPAD_LEFT
-            : "right".equals(dir) ? android.view.KeyEvent.KEYCODE_DPAD_RIGHT
-            : "shift".equals(dir) ? android.view.KeyEvent.KEYCODE_SHIFT_LEFT : 0;
-        final int keyCode = code;
-        activity.runOnUiThread(() -> {
-            if (keyCode == 0) {
-                call.resolve();
-                return;
-            }
-            focusAnchor(anchorView);
-            // The page needs a beat to take window focus before it accepts keys.
-            anchorView.postDelayed(() -> {
-                long t = android.os.SystemClock.uptimeMillis();
-                anchorView.dispatchKeyEvent(new android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, keyCode, 0));
-                anchorView.postDelayed(() -> {
-                    long u = android.os.SystemClock.uptimeMillis();
-                    anchorView.dispatchKeyEvent(new android.view.KeyEvent(t, u, android.view.KeyEvent.ACTION_UP, keyCode, 0));
-                }, 40);
-                call.resolve();
-            }, 90);
-        });
-    }
-
-    /** The billboard fade colour changed with the artwork ("r g b"). */
-    @PluginMethod
-    public void setSurface(PluginCall call) {
-        final String rgb = call.getString("rgb", "");
-        final Activity activity = getActivity();
-        if (activity != null && view != null) {
-            activity.runOnUiThread(() -> view.setSurfaceColor(rgb));
-        }
-        call.resolve();
-    }
-
-    /** Settings: focus ring colour ("r g b", empty = default) and thickness factor. */
-    /** Settings: the app font for the native screens. A change drops the native views so they are rebuilt in it. */
-    @PluginMethod
-    public void setFont(PluginCall call) {
-        final String key = call.getString("key", "default");
-        final Activity activity = getActivity();
-        if (!NativeFonts.setKey(key)) {
-            call.resolve();
-            return;
-        }
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            // Any native screen showing now was built with the old font: tell the page, which reloads so every screen is
-            // rebuilt (tearing them down alone left the current screen blank - it looked like a crash).
-            boolean had = view != null || settingsView != null || detailActions != null || detailsText != null
-                || seasonTabs != null || libHeader != null || libManager != null || chromeView != null || searchView != null || rail != null
-                || !detailRails.isEmpty() || menu != null;
-            try {
-                resetViews(activity);
-            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
-            JSObject res = new JSObject();
-            res.put("reset", had);
-            call.resolve(res);
         });
     }
 
@@ -653,7 +368,6 @@ public class NativeHomePlugin extends Plugin {
             backCallback.remove();
             backCallback = null;
         }
-        pendingHide = null;
         setWebTransparent(false);
     }
 
@@ -678,61 +392,12 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
-    /** Settings -> Display look: poster corner radius (dp), row marker, text scale, View more card style. */
-    @PluginMethod
-    public void setLook(PluginCall call) {
-        NativeHomeView.radiusDp = (float) Math.max(0.0, Math.min(24.0, call.getDouble("radius", 6.0)));
-        NativeHomeView.rowMarker = call.getString("marker", "play");
-        NativeHomeView.textScale = (float) Math.max(0.5, Math.min(2.0, call.getDouble("textScale", 1.0)));
-        NativeHomeView.viewMoreStyle = call.getString("viewMore", "backdrop");
-        NativeHomeView.plexNav = call.getBoolean("plexNav", false);
-        NativePhoneTheme.setAccent(call.getString("accent", ""));
-        NativePhoneTheme.tickPosition = call.getString("tick", "bottom-left");
-        final Activity themeActivity = getActivity();
-        if (themeActivity != null) themeActivity.runOnUiThread(NativePhoneTheme::changed);
-        final Activity activity = getActivity();
-        final NativeHomeView home = view;
-        if (activity == null || home == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                home.applyLook();
-            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
-            call.resolve();
-        });
-    }
-
-    /** {data: "<json>"}: the Home billboard copy, drawn natively; clearBillboard when the page owns it again. */
-    @PluginMethod
-    public void setBillboard(PluginCall call) {
-        final String json = call.getString("data", "");
-        final Activity activity = getActivity();
-        final NativeHomeView home = view;
-        if (activity == null || home == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                // A late billboard from the web's Home must not draw over the navigator's page.
-                if (pageView != null && pageView.getVisibility() == View.VISIBLE) {
-                    call.resolve();
-                    return;
-                }
-                home.setBillboard(json);
-            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
-            call.resolve();
-        });
-    }
-
     void clearBillboardNative() {
         final Activity activity = getActivity();
         if (activity != null) activity.runOnUiThread(() -> { if (view != null) view.clearBillboard(); });
     }
 
-    /** `setBillboard` without a PluginCall (Kotlin Home, no web page). */
+    /**. */
     void showBillboardJson(final String json) {
         final Activity activity = getActivity();
         final NativeHomeView home = view;
@@ -742,22 +407,6 @@ public class NativeHomePlugin extends Plugin {
                 if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
                 home.setBillboard(json);
             } catch (Throwable err) { SpLog.swallowed(err); }
-        });
-    }
-
-    @PluginMethod
-    public void clearBillboard(PluginCall call) {
-        final Activity activity = getActivity();
-        final NativeHomeView home = view;
-        if (activity == null || home == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                home.clearBillboard();
-            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
-            call.resolve();
         });
     }
 
@@ -778,25 +427,6 @@ public class NativeHomePlugin extends Plugin {
         return libHeader;
     }
 
-    /** {data: "<json>"}: a library page's title and tabs, measured off the web page. */
-    @PluginMethod
-    public void setLibHeader(PluginCall call) {
-        final String json = call.getString("data", "");
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                org.json.JSONObject root = new org.json.JSONObject(json);
-                NativeBillboardView.headerAbove = !root.optBoolean("hidden", false);
-                ensureLibHeader(activity).setData(root);
-            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
-            call.resolve();
-        });
-    }
-
     private NativeLibManager libManager;
 
     private NativeLibManager ensureLibManager(Activity activity) {
@@ -808,23 +438,6 @@ public class NativeHomePlugin extends Plugin {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (chromeView != null) chromeView.bringToFront();
         return libManager;
-    }
-
-    /** {data: "<json>"}: the "All libraries" panel (boxes, texts, buttons), measured off the web panel. */
-    @PluginMethod
-    public void setLibManager(PluginCall call) {
-        final String json = call.getString("data", "");
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                ensureLibManager(activity).setData(new org.json.JSONObject(json));
-            } catch (Throwable err) { SpLog.swallowed(err); }
-            call.resolve();
-        });
     }
 
     private NativeChromeView chromeView;
@@ -840,31 +453,7 @@ public class NativeHomePlugin extends Plugin {
         return chromeView;
     }
 
-    /** {data: "<json>"}: the side menu and the clock, measured off the web page. */
-    @PluginMethod
-    public void setChrome(PluginCall call) {
-        final String json = call.getString("data", "");
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            boolean ok = true;
-            try {
-                ensureChrome(activity).setData(new org.json.JSONObject(json));
-            } catch (Throwable ignored) {
-                ok = false;
-                SpLog.swallowed(ignored);
-            }
-            // The page hides its own side menu and clock only while this view really draws them.
-            JSObject ret = new JSObject();
-            ret.put("ok", ok);
-            call.resolve(ret);
-        });
-    }
-
-    /** `setChrome` without a PluginCall (Kotlin side menu, no web page). */
+    /**. */
     void showChromeJson(final String json) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -934,7 +523,7 @@ public class NativeHomePlugin extends Plugin {
         return searchView;
     }
 
-    /** The search keyboard without a PluginCall (Kotlin search, no web page); rect in layout units of [vw]. */
+    /** The search keyboard; rect in layout units of [vw]. */
     void showSearchJson(final String json, final float x, final float y, final float w, final float h, final float vw) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -965,7 +554,7 @@ public class NativeHomePlugin extends Plugin {
         return (dialogView != null && dialogView.hasFocusInside()) || (menu != null && menu.getVisibility() == View.VISIBLE && menu.findFocus() != null) || (infoView != null && infoView.getVisibility() == View.VISIBLE && infoView.findFocus() != null);
     }
 
-    /** `setDialog` without a PluginCall (the navigator's menu); [json] null / empty hides it. */
+    /** (the navigator's menu); [json] null / empty hides it. */
     void showDialogJson(final String json) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -994,60 +583,7 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
-    /** {data: "<json>"}: a centred confirm box (exit, still watching). Pressed keys come back as dialogPick. */
-    @PluginMethod
-    public void setDialog(PluginCall call) {
-        final String json = call.getString("data", "");
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                if (dialogView == null) {
-                    dialogView = new NativeDialogView(activity, key -> emit("dialogPick", "", key));
-                    ViewGroup parent = activity.findViewById(android.R.id.content);
-                    parent.addView(dialogView, new android.widget.FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                }
-                dialogView.setData(new org.json.JSONObject(json));
-                dialogView.bringToFront();
-            } catch (Throwable t) {
-                SpLog.swallowed(t);
-            }
-            call.resolve();
-        });
-    }
-
     private NativeScreensaverView screensaverView;
-
-    /** {data: "<json>"}: the TV screensaver, drawn over everything. Any key comes back as screensaverPick (dismiss / up). */
-    @PluginMethod
-    public void setScreensaver(PluginCall call) {
-        final String json = call.getString("data", "");
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
-                if (screensaverView == null) {
-                    screensaverView = new NativeScreensaverView(activity, images, key -> emit("screensaverPick", "", key));
-                    ViewGroup parent = activity.findViewById(android.R.id.content);
-                    parent.addView(screensaverView, new android.widget.FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                }
-                screensaverView.setData(new org.json.JSONObject(json));
-                screensaverView.bringToFront();
-            } catch (Throwable t) {
-                SpLog.swallowed(t);
-            }
-            call.resolve();
-        });
-    }
 
     /** The native screensaver controller's entry: draw this frame over everything. */
     void showScreensaverNative(final Activity activity, final String json) {
@@ -1087,34 +623,6 @@ public class NativeHomePlugin extends Plugin {
     }
 
     private NativeAuthView authView;
-
-    /** {data: "<json>"}: the sign-in / "Who's watching?" screen, drawn over the page. Pressed keys come back as authPick. */
-    @PluginMethod
-    public void setAuth(PluginCall call) {
-        final String json = call.getString("data", "");
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                if (authView == null) {
-                    authView = new NativeAuthView(activity, key -> emit("authPick", "", key));
-                    ViewGroup parent = activity.findViewById(android.R.id.content);
-                    parent.addView(authView, new android.widget.FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                }
-                armAuthBack(activity);
-                authView.setData(new org.json.JSONObject(json));
-                authView.bringToFront();
-                if (authBack != null) authBack.setEnabled(true);
-            } catch (Throwable t) {
-                SpLog.swallowed(t);
-            }
-            call.resolve();
-        });
-    }
 
     /** The Kotlin-driven sign-in screen: [json] shows / updates it, null hides it. */
     void showAuthJson(final String json) {
@@ -1161,31 +669,7 @@ public class NativeHomePlugin extends Plugin {
         return settingsView;
     }
 
-    /** {data: "<json>"}: the Settings screen (tabs, rows, Save) scraped off the web page. */
-    @PluginMethod
-    public void setSettings(PluginCall call) {
-        final String json = call.getString("data", "");
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                ensureSettings(activity).setData(new org.json.JSONObject(json));
-            } catch (Throwable err) {
-                SpLog.swallowed(err);
-                // Reaches Settings > Logs on the device, so a TV that falls back to the web page says why.
-                StackTraceElement at = err.getStackTrace().length > 0 ? err.getStackTrace()[0] : null;
-                call.reject(err.getClass().getSimpleName() + ": " + err.getMessage()
-                    + (at != null ? " at " + at.getFileName() + ":" + at.getLineNumber() : ""));
-                return;
-            }
-            call.resolve();
-        });
-    }
-
-    /** `setSettings` + `setSettingsRect` without a PluginCall (Kotlin Settings, no web page); the Home rows go while it is up. */
+    /**; the Home rows go while it is up. */
     void showSettingsJson(final String json, final float x, final float w, final float vw) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -1224,30 +708,6 @@ public class NativeHomePlugin extends Plugin {
         final Activity activity = getActivity();
         if (activity == null) return;
         activity.runOnUiThread(() -> { if (settingsView != null) { if (backCallback != null) backCallback.setEnabled(true); settingsView.focusKey(key); } });
-    }
-
-    @PluginMethod
-    public void setSettingsRect(PluginCall call) {
-        final double x = call.getDouble("x", 0.0);
-        final double y = call.getDouble("y", 0.0);
-        final double w = call.getDouble("w", 0.0);
-        final double h = call.getDouble("h", 0.0);
-        final double vw = call.getDouble("vw", 0.0);
-        final Activity activity = getActivity();
-        if (activity != null) {
-            activity.runOnUiThread(() -> {
-                if (settingsView != null) settingsView.setRect((float) x, (float) y, (float) w, (float) h, (float) vw);
-            });
-        }
-        call.resolve();
-    }
-
-    /** The page has something to show: take the native loading screen away. */
-    @PluginMethod
-    public void hideBootSplash(PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity != null) activity.runOnUiThread(NativeBootSplash::dismiss);
-        call.resolve();
     }
 
     private NativePageView pageView;
@@ -1307,42 +767,6 @@ public class NativeHomePlugin extends Plugin {
         return pageView;
     }
 
-    /** {data: "<json>", touch?: bool, top?: px}: a page of the shared native page container (see NativePageView for the spec). `touch` is the phone: the page answers fingers and sits `top` px down, below the web header. */
-    @PluginMethod
-    public void setPage(PluginCall call) {
-        final String json = call.getString("data", "");
-        final boolean touch = Boolean.TRUE.equals(call.getBoolean("touch", false));
-        final int top = Math.max(0, call.getInt("top", 0));
-        final Activity activity = getActivity();
-        // A title opened by the native navigator owns the screen: the web page underneath (it re-publishes its own page every 30 s) must not paint over it.
-        if (!touch && NativeNavigator.INSTANCE.getActive()) {
-            call.resolve();
-            return;
-        }
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                NativePageView v = ensurePage(activity);
-                v.setTouch(touch);
-                android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
-                if (lp instanceof android.widget.FrameLayout.LayoutParams && ((android.widget.FrameLayout.LayoutParams) lp).topMargin != top) {
-                    ((android.widget.FrameLayout.LayoutParams) lp).topMargin = top;
-                    v.setLayoutParams(lp);
-                }
-                v.setData(new org.json.JSONObject(json));
-                if (!touch && !NativeChrome.INSTANCE.getMenuOpen() && !v.hasFocusInside() && !overlayHasFocus()) v.requestFocusInside(); // a rebuild landing under the open side menu must not take the remote from it
-            } catch (Throwable err) {
-                SpLog.swallowed(err);
-                call.reject(err.getClass().getSimpleName() + ": " + err.getMessage());
-                return;
-            }
-            call.resolve();
-        });
-    }
-
     private NativeLiveTvView liveTv;
 
     private NativeLiveTvView ensureLiveTv(Activity activity) {
@@ -1373,28 +797,7 @@ public class NativeHomePlugin extends Plugin {
         return liveTv;
     }
 
-    /** {data: "<json>"}: the TV Live TV screen (see NativeLiveTvView). Keys come back as liveTvKey events. */
-    @PluginMethod
-    public void setLiveTv(PluginCall call) {
-        final String json = call.getString("data", "");
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                NativeLiveTvView v = ensureLiveTv(activity);
-                v.setData(new JSONObject(json));
-                if (!v.hasFocusInside() && (dialogView == null || !dialogView.hasFocusInside())) v.requestFocusInside();
-            } catch (Throwable err) {
-                SpLog.swallowed(err);
-            }
-            call.resolve();
-        });
-    }
-
-    /** `setLiveTv` without a PluginCall (Kotlin Live TV, no web page); the Home rows go while it is up. */
+    /**; the Home rows go while it is up. */
     void showLiveTvJson(final String json) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -1423,24 +826,6 @@ public class NativeHomePlugin extends Plugin {
         if (activity != null && pageView != null) activity.runOnUiThread(() -> { if (pageView.getVisibility() == View.VISIBLE) pageView.requestFocusInside(); });
     }
 
-    @PluginMethod
-    public void hideLiveTv(PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity != null && liveTv != null) {
-            activity.runOnUiThread(() -> {
-                boolean had = liveTv.hasFocusInside();
-                liveTv.hideLiveTv();
-                if (had) {
-                    View anchorView = anchor();
-                    if (anchorView != null) focusAnchor(anchorView);
-                }
-                call.resolve();
-            });
-        } else {
-            call.resolve();
-        }
-    }
-
     private OnBackPressedCallback failBack;
 
     private void disarmFailBack() {
@@ -1454,40 +839,15 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
-    @PluginMethod
-    public void hideFailPanel(PluginCall call) {
-        disarmFailBack();
-        showManageJson(null);
-        call.resolve();
-    }
-
-    @PluginMethod
-    public void hidePage(PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity != null && pageView != null) {
-            activity.runOnUiThread(() -> {
-                boolean had = pageView.hasFocusInside();
-                pageView.clear();
-                if (had) {
-                    View anchorView = anchor();
-                    if (anchorView != null) focusAnchor(anchorView);
-                }
-                call.resolve();
-            });
-        } else {
-            call.resolve();
-        }
-    }
-
     private NativeDetailsText detailsText;
 
     private NativeMenuView menu;
 
-    /** Hands the remote to the page, unless the native menu is up (it keeps the keys until it closes). */
+    /** Lets go of the remote (the screen that had it is gone), unless the native menu is up (it keeps the keys until it closes). */
     private void focusWeb() {
         if (menu != null && menu.getVisibility() == View.VISIBLE) return;
-        View anchorView = anchor();
-        if (anchorView != null) focusAnchor(anchorView);
+        Activity activity = getActivity();
+        if (activity != null) NativeFocusGuard.handBack(activity);
     }
 
     private NativeInfoView infoView;
@@ -1522,50 +882,6 @@ public class NativeHomePlugin extends Plugin {
     private NativeManageView manageView;
     private NativeManage standaloneManage;
     private OnBackPressedCallback manageBack;
-
-    /** The phone page's Manage dialogs: the navigator's native ones, opened from JS. {view, key, serverId, item (json), title, logo}; 'manageClosed' follows (key "1" = changed). */
-    @PluginMethod
-    public void openManage(final PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.reject("no activity");
-            return;
-        }
-        activity.runOnUiThread(() -> {
-        try {
-            final org.json.JSONObject item = new org.json.JSONObject(call.getString("item", "{}"));
-            // The phone's Back gesture / button closes the dialog (and does not also leave the title page behind it).
-            if (manageBack != null) manageBack.remove();
-            if (activity instanceof androidx.activity.ComponentActivity) {
-                manageBack = new OnBackPressedCallback(true) {
-                    @Override
-                    public void handleOnBackPressed() {
-                        NativeManage m = standaloneManage;
-                        if (m != null) m.onKey("close");
-                    }
-                };
-                ((androidx.activity.ComponentActivity) activity).getOnBackPressedDispatcher().addCallback((androidx.activity.ComponentActivity) activity, manageBack);
-            }
-            standaloneManage = new NativeManage(activity, call.getString("view", "edit"), call.getString("key", ""), call.getString("serverId", ""), item,
-                call.getString("title", ""), call.getString("logo", ""), changed -> {
-                    standaloneManage = null;
-                    activity.runOnUiThread(() -> {
-                        if (manageBack != null) {
-                            manageBack.remove();
-                            manageBack = null;
-                        }
-                    });
-                    emitRaw("manageClosed", "", changed ? "1" : "0");
-                    return kotlin.Unit.INSTANCE;
-                });
-            standaloneManage.open();
-            call.resolve();
-        } catch (Throwable t) {
-            standaloneManage = null;
-            call.reject(String.valueOf(t.getMessage()));
-        }
-        });
-    }
 
     /** The navigator's Manage dialogs (artwork, metadata, match, history): [json] shows / updates it, null / empty hides it. */
     void showManageJson(final String json) {
@@ -1654,119 +970,20 @@ public class NativeHomePlugin extends Plugin {
         });
     }
 
-    /** The menu closed: remove it and give the remote back to the page. */
-    @PluginMethod
-    public void hideMenu(PluginCall call) {
-        final boolean focusWeb = !Boolean.FALSE.equals(call.getBoolean("focusWeb", true));
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            // The rows may already have taken the remote back while the menu was closing: do not pull it away again.
-            boolean rowsHaveIt = view != null && view.getVisibility() == View.VISIBLE && view.hasFocusInside();
-            if (menu != null) menu.hideMenu();
-            View anchorView = anchor();
-            if (focusWeb && anchorView != null && !rowsHaveIt) focusAnchor(anchorView);
-            call.resolve();
-        });
-    }
-
-    /** The sidebar opened (true) or closed (false) over the rows. */
-    @PluginMethod
-    public void setBlocked(PluginCall call) {
-        final boolean blocked = Boolean.TRUE.equals(call.getBoolean("blocked", false));
-        final Activity activity = getActivity();
-        if (activity != null && view != null) {
-            activity.runOnUiThread(() -> {
-                view.setBlocked(blocked);
-                if (blocked) {
-                    if (backCallback != null) backCallback.setEnabled(false);
-                    View anchorView = anchor();
-                    if (anchorView != null) focusAnchor(anchorView);
-                }
-                call.resolve();
-            });
-        } else {
-            call.resolve();
-        }
-    }
-
-    /** Sidebar open: the web page shifts right by this many px (1920 layout); the native rows follow. */
-    @PluginMethod
-    public void setRowsShift(PluginCall call) {
-        final double px = call.getDouble("px", 0.0);
-        final Activity activity = getActivity();
-        if (activity != null && view != null) activity.runOnUiThread(() -> view.setRowsShift((float) px));
-        call.resolve();
-    }
-
-    /** The web page handed focus back to the rows (Right from the sidebar). */
-    @PluginMethod
-    public void focusRows(PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity != null) {
-            activity.runOnUiThread(() -> {
-                View anchorView = anchor();
-                boolean pageHasIt = anchorView != null && anchorView.isFocused();
-                if (view != null && pendingHide == null && view.getVisibility() == View.VISIBLE && (pageHasIt || !view.hasFocusInside())) {
-                    backCallback.setEnabled(true);
-                    view.restoreFocus();
-                }
-                call.resolve();
-            });
-        } else {
-            call.resolve();
-        }
-    }
-
     // Details overlays are placed from the page's rects. The page scrolls on its own, so each rect carries the scroll
     // it was measured at and the overlay follows the WebView's scroll on the UI thread, in step with the page.
     private interface RectSetter {
         void set(float x, float y, float w, float h, float vw);
     }
 
-    private final java.util.Map<String, Runnable> anchored = new java.util.HashMap<>();
-    private boolean scrollHooked;
-    private boolean scrollSeen;
-
     private void place(String id, float x, float y, float w, float h, float vw, float sy, RectSetter setter) {
-        Runnable apply = () -> {
-            View anchorView = anchor();
-            float k = anchorView != null && vw > 0 ? anchorView.getWidth() / vw : 0f;
-            float dy = 0f;
-            if (sy >= 0f && scrollSeen && k > 0f) dy = anchorView.getScrollY() / k - sy;
-            setter.set(x, y - dy, w, h, vw);
-        };
-        anchored.put(id, apply);
-        apply.run();
-        View anchorView = anchor();
-        if (!scrollHooked && anchorView != null && sy > 0f) {
-            scrollHooked = true;
-            anchorView.setOnScrollChangeListener((v, sx, sY, ox, oY) -> {
-                if (sY != 0) scrollSeen = true;
-                for (Runnable r : new java.util.ArrayList<>(anchored.values())) r.run();
-            });
-        }
+        setter.set(x, y, w, h, vw);
     }
 
-    /**
-     * Give the WebView the remote without a direction. A plain requestFocus() is FOCUS_DOWN, and Chromium answers a
-     * directional focus with its initial-focus walk over the whole page (100ms+ on a title page, every Up / Down that
-     * hands the remote to the page) and lands on the page's first button, which then has to be put right.
-     */
-    static void focusAnchor(View anchorView) {
-        if (anchorView == null) return;
-        if (!anchorView.requestFocus(0, null)) anchorView.requestFocus();
-    }
-
-    /** The WebView-era focus parking spot: in the native app nothing takes the remote back from it (see NativeFocusGuard). */
-    View anchorNative() { return anchor(); }
-
-    private View anchor() {
+    /** The layer the web page used to be: screens are added to its parent at its index, and it paints the page colour. */
+    private View backdropView() {
         try {
-            return getBridge() == null ? null : getBridge().getAnchor();
+            return backdrop();
         } catch (Throwable t) {
             return null;
         }
@@ -1781,14 +998,14 @@ public class NativeHomePlugin extends Plugin {
         }
         if (backCallback != null) backCallback.setEnabled(false);
         setWebTransparent(false);
-        View anchorView = anchor();
-        if (anchorView != null) focusAnchor(anchorView);
+        Activity activity = getActivity();
+        if (activity != null) NativeFocusGuard.handBack(activity);
     }
 
     private void setWebTransparent(boolean transparent) {
-        View anchorView = anchor();
-        if (anchorView == null) return;
-        anchorView.setBackgroundColor(transparent ? Color.TRANSPARENT : NativeTheme.page);
+        View layerView = backdropView();
+        if (layerView == null) return;
+        layerView.setBackgroundColor(transparent ? Color.TRANSPARENT : NativeTheme.page);
     }
 
     private void ensureView(Activity activity) {
@@ -1889,12 +1106,12 @@ public class NativeHomePlugin extends Plugin {
             }
         };
         view.setVisibility(View.GONE);
-        View anchorView = anchor();
-        ViewGroup parent = anchorView != null && anchorView.getParent() instanceof ViewGroup
-            ? (ViewGroup) anchorView.getParent()
+        View layerView = backdropView();
+        ViewGroup parent = layerView != null && layerView.getParent() instanceof ViewGroup
+            ? (ViewGroup) layerView.getParent()
             : activity.findViewById(android.R.id.content);
         // Behind the WebView: the page's own layers draw over the native backdrop and rows.
-        int index = anchorView != null ? Math.max(0, parent.indexOfChild(anchorView)) : 0;
+        int index = layerView != null ? Math.max(0, parent.indexOfChild(layerView)) : 0;
         parent.addView(view, index, new ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         backCallback = new OnBackPressedCallback(false) {
@@ -1988,14 +1205,6 @@ public class NativeHomePlugin extends Plugin {
         if (PlayPrompts.offerTv(event, key)) return;
         Interceptor hook = interceptor;
         if (hook != null && hook.handle(event, rowId, key)) return;
-        emitRaw(event, rowId, key);
-    }
-
-    /** An event straight to JS, past the navigator's interceptor (a press it could not handle itself). */
-    void emitRaw(String event, String rowId, String key) {
-        JSObject data = new JSObject();
-        data.put("rowId", rowId);
-        data.put("key", key);
-        notifyListeners(event, data);
+        // nothing else listens (focus moves and the like land here every press, so no log)
     }
 }

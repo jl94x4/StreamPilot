@@ -25,8 +25,8 @@ object BrandLogo {
     private val cache = ConcurrentHashMap<String, String>()
 
     /** Setting "Coloured studio / network / streaming logos": the marks keep their own colours instead of being turned white. */
-    private fun coloured(context: Context): Boolean = try { com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(context)).player().optBoolean("colourBrandLogos", false) } catch (_: Throwable) { false }
-    private fun enabled(context: Context): Boolean = try { com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(context)).player().optBoolean("showServiceBrandLogos", true) } catch (_: Exception) { true }
+    private fun coloured(context: Context): Boolean = try { com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.AppPrefs(context)).player().optBoolean("colourBrandLogos", false) } catch (_: Throwable) { false }
+    private fun enabled(context: Context): Boolean = try { com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.AppPrefs(context)).player().optBoolean("showServiceBrandLogos", true) } catch (_: Exception) { true }
     private val facts = ConcurrentHashMap<String, Facts>()
     private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
     private val catalog get() = StudioCatalog.DISCOVER_NETWORKS + StudioCatalog.DISCOVER_NETWORKS_EXTRA + StudioCatalog.DISCOVER_STUDIOS + StudioCatalog.DISCOVER_STUDIOS_EXTRA

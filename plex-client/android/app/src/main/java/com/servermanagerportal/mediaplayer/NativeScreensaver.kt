@@ -5,7 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import com.servermanagerportal.mediaplayer.data.BrowseCards
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.Js
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,7 +36,7 @@ object NativeScreensaver {
     /** Home calls this with the pools it just built (continue, watchlist, every hub's titles by hub name). */
     fun setPools(p: Map<String, List<JSONObject>>) { pools = p; if (!tv(activity)) return; ui.post { warmSource(); ui.postDelayed({ try { warmFacts() } catch (_: Throwable) { } }, 20_000L) } }
 
-    private fun settings(): JSONObject = try { com.servermanagerportal.mediaplayer.data.NativeSettings(CapacitorPrefs(activity!!.applicationContext)).player() } catch (_: Exception) { JSONObject() }
+    private fun settings(): JSONObject = try { com.servermanagerportal.mediaplayer.data.NativeSettings(AppPrefs(activity!!.applicationContext)).player() } catch (_: Exception) { JSONObject() }
 
     private fun delayMs(): Long = settings().optInt("screensaverDelayMin", 2) * 60_000L
 
@@ -261,7 +261,7 @@ object NativeScreensaver {
             "popular" -> "Popular"; "new_releases" -> "NewReleases"; "recently_added" -> "RecentlyAdded"; "most_watched" -> "MostWatched"
             "unwatched" -> "Unwatched"; "trailers" -> "Trailers"; else -> "Random"
         }
-        return try { com.servermanagerportal.mediaplayer.data.Strings.forLocale(a.applicationContext, CapacitorPrefs(a.applicationContext).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en").t("mediaPlayerPage.screensaverSource$name") } catch (_: Exception) { "" }
+        return try { com.servermanagerportal.mediaplayer.data.Strings.forLocale(a.applicationContext, AppPrefs(a.applicationContext).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en").t("mediaPlayerPage.screensaverSource$name") } catch (_: Exception) { "" }
     }
 
     private fun show(s: JSONObject) {

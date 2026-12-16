@@ -2,7 +2,7 @@ package com.servermanagerportal.mediaplayer
 
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.ItemActions
 import com.servermanagerportal.mediaplayer.data.ItemImages
 import com.servermanagerportal.mediaplayer.data.Effect
@@ -129,7 +129,7 @@ object NativeNavigator {
             val id = key.removePrefix("person~")
             if (!active) { fromBrowse = true; fromCardKey = key }
             NativeSearch.personImg[id]?.let { personFallback[id] = it }
-            Thread { try { if (openPerson(context, id, NativeSearch.personName[id].orEmpty(), false, false)) NativeHomePlugin.instance?.emitRaw("navPage", "", "1") } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${SpLog.msg(e)}") } }.start()
+            Thread { try { openPerson(context, id, NativeSearch.personName[id].orEmpty(), false, false) } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${SpLog.msg(e)}") } }.start()
             return@Interceptor true
         }
         if ((event != "open" && !browse) || key.isEmpty()) return@Interceptor false
@@ -137,7 +137,7 @@ object NativeNavigator {
         if (event == "browseOpen" && !key.all { it.isDigit() }) return@Interceptor false
         // Settings > Home > Tap Continue Watching to resume: a press on a Continue Watching card plays it from where it stopped
         if (event == "open" && !active && personCard == null && (rowId.contains("home.continue", true) || com.servermanagerportal.mediaplayer.data.HomeHubs.continueHub(JSONObject().put("identifier", rowId).put("title", "")))
-            && NativeSettings(CapacitorPrefs(context)).player().optBoolean("continueWatchingTapResumes", false)) {
+            && NativeSettings(AppPrefs(context)).player().optBoolean("continueWatchingTapResumes", false)) {
             val it = NativeHero.item(key)
             if (it != null && (it.optString("type") == "movie" || it.optString("type") == "episode")) {
                 playFromHome(context, key, it.optString("serverId").ifEmpty { null })
@@ -151,9 +151,8 @@ object NativeNavigator {
             var threw = false
             val ok = try { openProgressive(context, ratingKey, rowServer) } catch (e: Exception) { android.util.Log.w("NativeNav", "home open $ratingKey failed: ${SpLog.msg(e)}", e); threw = true; false }
             val raw = if (personCard != null) "railOpen" else if (browse) "browseOpen" else "open"
-            if (ok && browse) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
             if (threw) retryOpen(context, ratingKey, rowServer, browse)
-            else if (!ok) NativeHomePlugin.instance?.emitRaw(raw, rowId, key)
+            else if (!ok) android.util.Log.w("NativeNav", "$raw $rowId/$key: the title did not open")
         }.start()
         true
     }
@@ -165,7 +164,6 @@ object NativeNavigator {
             Thread {
                 try {
                     if (openProgressive(context, key, serverId)) {
-                        if (browse) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
                         hideFailPanel()
                     }
                 } catch (e: Exception) {
@@ -197,7 +195,6 @@ object NativeNavigator {
         if (key.startsWith("trailer:")) { playHomeTrailer(context, key); return true }
         if (!active) { fromBrowse = true; fromCardKey = cardKey }
         val ok = openProgressive(context, key, serverId)
-        if (ok) NativeHomePlugin.instance?.emitRaw("navPage", "", "1")
         return ok
     }
 
@@ -209,7 +206,7 @@ object NativeNavigator {
         val item = NativeItemExtras.build(context, key, serverId, skipMore = quick)
         lastWasItem = item != null
         val extras = item ?: NativeHubPage.build(context, key, serverId, spotlight, quick) ?: return false
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
         val strings = Strings.forLocale(context, locale)
@@ -273,7 +270,7 @@ object NativeNavigator {
         val srv = top.serverId ?: item.optString("serverId").takeIf { it != "null" }.orEmpty()
         Thread {
             try {
-                val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 var copies = ServerCopies.cached(top.key, srv)
                 if (copies == null) {
                     ServerCopies.warm(context, item, top.key, srv) { }
@@ -316,10 +313,10 @@ object NativeNavigator {
 
     private fun syncTheme(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() }
-        val ps = NativeSettings(CapacitorPrefs(context)).player()
+        val ps = NativeSettings(AppPrefs(context)).player()
         val mode = if (top == null || top.person) 0 else if (ps.optBoolean("trailerPreview", false)) 1 else if (ps.optBoolean("trailerOnUp", false)) 2 else 0
         NativeTrailerPreview.sync(context, top?.extras?.optJSONObject("itemJson"), if (mode != 0) try { trailerOf(JSONObject(top!!.json)) } catch (_: Exception) { null } else null, top?.serverId, mode)
-        NativeThemeTune.sync(top?.extras?.optJSONObject("itemJson"), top != null && NativeSettings(CapacitorPrefs(context)).player().optBoolean("playThemeTunes", true))
+        NativeThemeTune.sync(top?.extras?.optJSONObject("itemJson"), top != null && NativeSettings(AppPrefs(context)).player().optBoolean("playThemeTunes", true))
     }
 
     /** The activity came back (the player closed): draw the page on top again, with its backdrop; the page keeps its focus. */
@@ -359,7 +356,7 @@ object NativeNavigator {
             plugin.hidePageNative()
             NativeChrome.cover(false)
             if (NativeBrowse.open) { NativeBrowse.resume(NativeBrowse.lastCard); return }
-            if (fromBrowse) { plugin.emitRaw("navPage", "", "0"); plugin.emitRaw("navBack", "", fromCardKey) } else plugin.restoreHome()
+            if (!fromBrowse) plugin.restoreHome()
         }
     }
 
@@ -377,7 +374,7 @@ object NativeNavigator {
         NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null
         plugin.hidePageNative()
         plugin.restoreHome()
-        plugin.emitRaw("navRoute", "", path)
+        android.util.Log.w("NativeNav", "Watch Together lobby did not open for $path")
     }
 
     /** A Continue Watching card with "Tap to resume" on: straight into the player, no title page and no resume question. */
@@ -470,7 +467,7 @@ object NativeNavigator {
     }
 
     private fun toastFor(context: Context, key: String, error: Boolean) {
-        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         AppToast.show(NativeHomePlugin.instance?.activity, strings.t("mediaPlayerPage.$key"), error)
     }
 
@@ -534,7 +531,7 @@ object NativeNavigator {
         val ex = top.extras ?: return
         val input = top.actions ?: return
         try {
-            val prefs = CapacitorPrefs(context)
+            val prefs = AppPrefs(context)
             val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             val e2 = JSONObject(ex.toString())
             val in2 = JSONObject(input.toString())
@@ -545,8 +542,8 @@ object NativeNavigator {
             item?.put("watched", state.watched)?.put("viewedLeafCount", state.viewedLeafCount)?.put("viewOffsetMs", state.viewOffsetMs)?.put("userRating", state.userRating)
             val rows = e2.optJSONArray("episodes")
             for (i in 0 until (rows?.length() ?: 0)) { val row = rows!!.optJSONObject(i) ?: continue; state.episodes.firstOrNull { it.key == row.optString("key") }?.let { row.put("watched", it.watched) } }
-            e2.put("actions", ItemActions.rows(ItemActions.fromJson(in2), top.key, strings, NativeSettings(CapacitorPrefs(context)).player().optBoolean("actionButtonNames", false))).put("actionGap", 4.5).put("actionsInput", in2).put("focusKey", focusKey).put("keep", true)
-            withServerIcon(context, e2, top.key, top.serverId, NativeSettings(CapacitorPrefs(context)).player())
+            e2.put("actions", ItemActions.rows(ItemActions.fromJson(in2), top.key, strings, NativeSettings(AppPrefs(context)).player().optBoolean("actionButtonNames", false))).put("actionGap", 4.5).put("actionsInput", in2).put("focusKey", focusKey).put("keep", true)
+            withServerIcon(context, e2, top.key, top.serverId, NativeSettings(AppPrefs(context)).player())
             val json = ItemPage().page(e2).toString()
             synchronized(stack) {
                 val at = stack.indexOfLast { it === top }
@@ -562,7 +559,7 @@ object NativeNavigator {
     /** "Mark this season watched?" (the web's confirm), then the reducer's SeasonConfirmed write. */
     private fun seasonConfirm(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
-        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val item = top.extras?.optJSONObject("itemJson")
         val count = Js.number(item?.opt("leafCount")).let { if (it.isNaN()) 0 else it.toInt() }
         val body = if (count > 0) strings.t("mediaPlayerPage.markSeasonWatchedBodyCount", mapOf("count" to count)) else strings.t("mediaPlayerPage.markSeasonWatchedBody")
@@ -736,7 +733,7 @@ object NativeNavigator {
                     input = JSONObject().put("type", type).put("canPlay", type == "episode").put("resumeOffered", offset > 0).put("watchlisted", false).put("watchTogether", false)
                 }
                 val ex = extras ?: return@Thread; val inp = input ?: return@Thread
-                val prefs = CapacitorPrefs(context)
+                val prefs = AppPrefs(context)
                 val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 val admin = isAdminCache ?: try {
                     NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true
@@ -823,7 +820,7 @@ object NativeNavigator {
         val input = top.actions ?: return
         Thread {
             try {
-                val prefs = CapacitorPrefs(context)
+                val prefs = AppPrefs(context)
                 val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
                 val strings = Strings.forLocale(context, locale)
                 val admin = isAdminCache ?: try {
@@ -917,7 +914,7 @@ object NativeNavigator {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         Thread {
             try {
-                val prefs = CapacitorPrefs(context)
+                val prefs = AppPrefs(context)
                 val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
                 val play = NativeItemExtras.routes(context).handle("/api/media-player/play/" + top.key, "GET", q, JSONObject(), setOf("all")) ?: return@Thread
@@ -957,7 +954,7 @@ object NativeNavigator {
             k.startsWith("v:") -> play(context, top.key, null, PlayerLauncher.Picks(k.removePrefix("v:").toIntOrNull(), null, null))
             k.startsWith("a:") || k.startsWith("s:") -> Thread {
                 try {
-                    val prefs = CapacitorPrefs(context)
+                    val prefs = AppPrefs(context)
                     val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
                     val play = NativeItemExtras.routes(context).handle("/api/media-player/play/" + top.key, "GET", q, JSONObject(), setOf("all")) ?: return@Thread
                     val item = top.extras?.optJSONObject("itemJson")
@@ -981,7 +978,7 @@ object NativeNavigator {
     private fun manageMenu(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         val plugin = NativeHomePlugin.instance ?: return
-        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val type = top.actions?.optString("type").orEmpty()
         val items = org.json.JSONArray(); val acts = ArrayList<String>()
         fun row(label: String, act: String, icon: String) { items.put(JSONObject().put("k", "row").put("label", label).put("icon", NativeTitleMenu.icon(icon)).put("chev", false).put("dis", false).put("sub", false).put("cur", false)); acts.add(act) }
@@ -1014,7 +1011,7 @@ object NativeNavigator {
 
     private fun details(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
-        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val item = top.extras?.optJSONObject("itemJson")
         val tagline = item?.optString("tagline")?.takeIf { it != "null" }.orEmpty().trim()
         val summary = item?.optString("summary")?.takeIf { it != "null" }.orEmpty().trim().ifEmpty { strings.t("mediaPlayerPage.noDescription") }
@@ -1027,7 +1024,7 @@ object NativeNavigator {
     /** File Info (web PlayerFileInfo): file, size, video, audio and subtitle lines for the chosen version. */
     private fun fileInfo(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
-        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val item = top.extras?.optJSONObject("itemJson") ?: return
         textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.fileInfo"), fileInfoBlocks(context, item, top.serverId, strings), strings)
     }
@@ -1035,7 +1032,7 @@ object NativeNavigator {
     /** The File Info text blocks (caption, text) for a title: summary, release date, server, then file / size / video / audio / subtitle lines of the chosen version. */
     fun fileInfoBlocks(context: Context, item: JSONObject, serverId: String?, strings: com.servermanagerportal.mediaplayer.data.Strings): List<Pair<String, String>> {
         val infos = item.optJSONArray("mediaInfo") ?: org.json.JSONArray()
-        val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+        val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(AppPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
         val idx = memory.readVersionChoice(item.optString("ratingKey"), item.optString("type"), null, item.optJSONArray("versions")?.length() ?: 0) ?: 0
         val media = infos.optJSONObject(Math.min(Math.max(0, idx), Math.max(0, infos.length() - 1))) ?: infos.optJSONObject(0)
         fun num(v: Any?) = com.servermanagerportal.mediaplayer.data.Js.number(v).let { if (it.isNaN()) 0.0 else it }
@@ -1088,7 +1085,7 @@ object NativeNavigator {
         if (released.isNotEmpty()) blocks.add(Pair(strings.t("mediaPlayerPage.released"), released))
         // which server owns the title (web: playerServerNameFor): the one the item came from, else the only server there is
         val serverName = run {
-            val servers = MirroredPlexState(CapacitorPrefs(context)).allServers()
+            val servers = MirroredPlexState(AppPrefs(context)).allServers()
             val id = item.optString("serverId").takeIf { it != "null" }.orEmpty().ifEmpty { serverId.orEmpty() }
             servers.firstOrNull { id.isNotEmpty() && it.id == id }?.name ?: servers.map { it.name }.distinct().singleOrNull().orEmpty()
         }.trim()
@@ -1109,7 +1106,7 @@ object NativeNavigator {
         val plugin = NativeHomePlugin.instance ?: return
         Thread {
             try {
-                val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 val q = "ratingKey=" + java.net.URLEncoder.encode(top.key, "UTF-8") + (top.serverId?.let { "&serverId=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
                 val targets = NativeItemExtras.routes(context).handle("/api/media-player/collection-targets", "GET", q, JSONObject(), setOf("all"))?.optJSONArray("items") ?: org.json.JSONArray()
                 val items = org.json.JSONArray(); val acts = ArrayList<String>()
@@ -1134,7 +1131,7 @@ object NativeNavigator {
     private fun createCollection(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         val activity = NativeHomePlugin.instance?.activity ?: return
-        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         activity.runOnUiThread {
             val input = android.widget.EditText(activity)
             input.setSingleLine(true)
@@ -1182,7 +1179,7 @@ object NativeNavigator {
     /** Delete: a full-screen question (the web's confirm: "Delete "Title" from the Plex library? This cannot be undone."), then Plex removes the title and the page closes. */
     private fun deleteConfirm(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
-        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val title = top.extras?.optJSONObject("itemJson")?.optString("title")?.takeIf { it.isNotEmpty() && it != "null" } ?: top.extras?.optString("title").orEmpty()
         deleteArmed = true
         val json = JSONObject()
@@ -1202,7 +1199,7 @@ object NativeNavigator {
         menuClosedAt = System.currentTimeMillis()
         if (key != "delete-yes") return
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
-        val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val title = top.extras?.optJSONObject("itemJson")?.optString("title")?.takeIf { it.isNotEmpty() && it != "null" } ?: top.extras?.optString("title").orEmpty()
         Thread {
             try {
@@ -1237,7 +1234,7 @@ object NativeNavigator {
         busy = true
         Thread {
             try {
-                val prefs = CapacitorPrefs(context)
+                val prefs = AppPrefs(context)
                 val store = com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(prefs, com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
                 val cur = store.read().optJSONArray("spoilerShows") ?: org.json.JSONArray()
                 val list = (0 until cur.length()).map { com.servermanagerportal.mediaplayer.data.Js.str(cur.opt(it)) }.toMutableList()
@@ -1326,7 +1323,7 @@ object NativeNavigator {
         val routes = NativeItemExtras.routes(context)
         val q = "name=" + java.net.URLEncoder.encode(name, "UTF-8")
         val bundle = routes.handle("/api/media-player/person/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20"), "GET", q, JSONObject(), setOf("all")) ?: return false
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
         val strings = Strings.forLocale(context, locale)

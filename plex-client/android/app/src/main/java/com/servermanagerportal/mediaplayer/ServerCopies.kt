@@ -9,7 +9,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Shader
 import android.util.Base64
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.ItemService
 import com.servermanagerportal.mediaplayer.data.Js
@@ -37,7 +37,7 @@ object ServerCopies {
     @Volatile private var avatarsAt = 0L
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-    private fun servers(context: Context) = MirroredPlexState(CapacitorPrefs(context)).enabledServers()
+    private fun servers(context: Context) = MirroredPlexState(AppPrefs(context)).enabledServers()
 
     fun multi(context: Context): Boolean = try { servers(context).size > 1 } catch (_: Exception) { false }
 
@@ -48,7 +48,7 @@ object ServerCopies {
     fun avatarNow(context: Context, serverId: String): String {
         avatars[serverId]?.let { return it }
         val server = servers(context).firstOrNull { it.id == serverId } ?: return avatar(context, serverId)
-        return avatarFor(server, avatarUrls(context)[serverId]).also { b -> if (avatars[serverId] == b) CapacitorPrefs(context).put("smp-server-avatar-img-" + serverId, b) }
+        return avatarFor(server, avatarUrls(context)[serverId]).also { b -> if (avatars[serverId] == b) AppPrefs(context).put("smp-server-avatar-img-" + serverId, b) }
     }
 
     /** rating key -> the title's clear logo address, filled by [infoFor]. */
@@ -61,7 +61,7 @@ object ServerCopies {
 
     fun avatar(context: Context, serverId: String): String {
         avatars[serverId]?.let { return it }
-        CapacitorPrefs(context).get("smp-server-avatar-img-" + serverId)?.takeIf { it.length > 100 }?.let { avatars[serverId] = it; return it }
+        AppPrefs(context).get("smp-server-avatar-img-" + serverId)?.takeIf { it.length > 100 }?.let { avatars[serverId] = it; return it }
         val name = servers(context).firstOrNull { it.id == serverId }?.name.orEmpty()
         return letterCircle(name)
     }
@@ -84,7 +84,7 @@ object ServerCopies {
     private fun typeNumber(type: String) = when (type) { "movie" -> 1; "show" -> 2; "season" -> 3; "episode" -> 4; else -> 0 }
 
     private fun find(context: Context, item: JSONObject, key: String, serverId: String): List<Copy> {
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val state = MirroredPlexState(prefs)
         val client = PlexClient(state, HttpUrlTransport())
         val urls = avatarUrls(context)
@@ -239,7 +239,7 @@ object ServerCopies {
     /** server id -> the owner's Plex picture, from plex.tv (the account's own picture for its own servers, the friend's for shared ones); kept a day. */
     private fun avatarUrls(context: Context): Map<String, String> {
         avatarUrls?.let { if (System.currentTimeMillis() - avatarsAt < 86_400_000L) return it }
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         try {
             val saved = JSONObject(prefs.get("smp-server-avatars-native-v2") ?: "")
             if (System.currentTimeMillis() - saved.optLong("t") < 86_400_000L) {

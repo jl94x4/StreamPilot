@@ -3,7 +3,7 @@ package com.servermanagerportal.mediaplayer
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.Strings
@@ -110,7 +110,7 @@ object NativeChrome {
 
     private fun playerSettings(): JSONObject {
         val c = appContext ?: return JSONObject()
-        return try { NativeSettings(CapacitorPrefs(c)).player() } catch (_: Exception) { JSONObject() }
+        return try { NativeSettings(AppPrefs(c)).player() } catch (_: Exception) { JSONObject() }
     }
 
     /** Settings > Side menu: the top entries in order, with the ones switched off left out (Home always stays; History sits last). */
@@ -133,7 +133,7 @@ object NativeChrome {
     private fun orderedLibs(): List<Lib> {
         // Settings > Menu & libraries hearts: an un-hearted library is left out of the menu (the settings list itself still has it)
         val picks = com.servermanagerportal.mediaplayer.data.HomeLibraries.normalizePicks(playerSettings().optJSONObject("homeLibraries"))
-        val on = try { appContext?.let { com.servermanagerportal.mediaplayer.data.MirroredPlexState(CapacitorPrefs(it)).enabledIds().toSet() } ?: emptySet() } catch (_: Exception) { emptySet<String>() }
+        val on = try { appContext?.let { com.servermanagerportal.mediaplayer.data.MirroredPlexState(AppPrefs(it)).enabledIds().toSet() } ?: emptySet() } catch (_: Exception) { emptySet<String>() }
         return inSavedOrder().filter { (on.isEmpty() || it.serverId.isEmpty() || it.serverId in on) && com.servermanagerportal.mediaplayer.data.HomeLibraries.shown(picks, it.serverId, it.key) }
     }
 
@@ -176,7 +176,7 @@ object NativeChrome {
 
     private fun settingsStr(key: String): String {
         val c = appContext ?: return ""
-        return try { NativeSettings(CapacitorPrefs(c)).player().optString(key) } catch (_: Exception) { "" }
+        return try { NativeSettings(AppPrefs(c)).player().optString(key) } catch (_: Exception) { "" }
     }
 
     /** Settings > Side menu > Icons only: the open menu keeps the rail's width, with no names, and the page stays where it is. */
@@ -272,7 +272,7 @@ object NativeChrome {
 
     /** The clock as Settings > Appearance asks: shown or not, with or without its pill, 24 or 12 hour. */
     private fun clockJson(tpl: JSONObject): JSONObject? {
-        val st = try { NativeSettings(CapacitorPrefs(appContext ?: return null)).player() } catch (_: Exception) { JSONObject() }
+        val st = try { NativeSettings(AppPrefs(appContext ?: return null)).player() } catch (_: Exception) { JSONObject() }
         if (!st.optBoolean("showClock", true)) return null
         val h24 = st.optBoolean("clock24Hour", true)
         val c = clone(tpl.getJSONObject("clock"))
@@ -324,7 +324,7 @@ object NativeChrome {
     @Volatile private var exitShown = false
     private fun showExit() {
         val a = NativeHomePlugin.instance?.activity ?: return
-        val s = Strings.forLocale(a.applicationContext, CapacitorPrefs(a.applicationContext).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val s = Strings.forLocale(a.applicationContext, AppPrefs(a.applicationContext).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         exitShown = true
         NativeHomePlugin.instance?.showDialogJson(JSONObject().put("title", s.t("mediaPlayerPage.exitTitle")).put("body", s.t("mediaPlayerPage.exitBody")).put("accent", NativeTheme.spaced(NativeTheme.accent))
             .put("buttons", JSONArray().put(JSONObject().put("l", s.t("mediaPlayerPage.exitConfirm")).put("k", "exit~ok")).put(JSONObject().put("l", s.t("mediaPlayerPage.exitCancel")).put("k", "exit~cancel"))).put("focus", "exit~cancel").toString())

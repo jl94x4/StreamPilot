@@ -1,7 +1,7 @@
 package com.servermanagerportal.mediaplayer
 
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.ItemService
 import com.servermanagerportal.mediaplayer.data.Js
@@ -96,7 +96,7 @@ object NativeHomeTrailers {
 
     /** The row's items (same item shape the other Home rows use); empty when the setting is off or Plex gave nothing. */
     fun items(context: Context): List<JSONObject> {
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val player = com.servermanagerportal.mediaplayer.data.NativeSettings(prefs).player()
         val mode = player.optString("homeTrailers", "off")
         if (mode == "off") return emptyList()
@@ -212,7 +212,7 @@ object NativeHomeTrailers {
     /** The clip's stream address and title for a shown card, or null. */
     fun stream(context: Context, key: String): Pair<String, String>? {
         val c = shown[key] ?: return null
-        val state = MirroredPlexState(CapacitorPrefs(context))
+        val state = MirroredPlexState(AppPrefs(context))
         val token = token(state).ifEmpty { return null }
         val sk = c.optString("streamKey")
         if (!Regex("^/library/metadata/[\\w-]+/extras/[\\w-]+/parts/[\\w.-]+$").matches(sk)) return null

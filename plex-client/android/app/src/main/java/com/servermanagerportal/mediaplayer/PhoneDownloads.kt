@@ -3,7 +3,7 @@ package com.servermanagerportal.mediaplayer
 import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.DownloadsScreen
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.ScreenStrings
@@ -49,7 +49,7 @@ object PhoneDownloads {
         Thread {
             try {
                 val c = a.applicationContext
-                val locale = CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+                val locale = AppPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
                 val words = ScreenStrings.downloads(Strings.forLocale(c, locale))
                 MediaDownloader.get(c) // first use in this run marks copies cut off by the app closing as failed
                 val rows = MediaDownloadsStore(c).list().map { r ->

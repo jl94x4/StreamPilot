@@ -1,7 +1,7 @@
 package com.servermanagerportal.mediaplayer
 
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -40,7 +40,7 @@ object NativeBootAuth {
         val answer = NativeItemExtras.routes(context).handle(path, "POST", "", body, setOf("all")) ?: throw IllegalStateException("Sign-in is not available")
         val w = answer.optJSONObject("_writes")
         if (w != null) {
-            val prefs = CapacitorPrefs(context)
+            val prefs = AppPrefs(context)
             for (k in w.keys()) {
                 val v = if (w.isNull(k)) null else w.optString(k)
                 if (v.isNullOrEmpty()) prefs.remove(k) else prefs.put(k, v)
@@ -76,7 +76,7 @@ object NativeBootAuth {
         enterSetup(context.applicationContext)
     }
 
-    private fun memory(context: Context) = com.servermanagerportal.mediaplayer.data.PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+    private fun memory(context: Context) = com.servermanagerportal.mediaplayer.data.PlayerMemory(AppPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
 
     fun setupPending(context: Context): Boolean = try { memory(context).firstRunSetupPending() } catch (_: Exception) { false }
 
@@ -182,7 +182,7 @@ object NativeBootAuth {
     private fun enterSetup(context: Context) {
         stage = Stage.SETUP; setupLoading = true; setupSaving = false; busy = false
         try { memory(context).setFirstRunSetupPending(true) } catch (_: Exception) { }
-        val store = com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+        val store = com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(AppPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
         setupPicks = JSONObject(store.read().optJSONObject("homeLibraries")?.toString() ?: "{}")
         render()
         val gen = generation
@@ -200,7 +200,7 @@ object NativeBootAuth {
             key == "fr-continue" -> if (!setupLoading && !setupSaving) {
                 for (l in list) { val k = pickKey(l); if (!setupPicks.has(k)) setupPicks.put(k, true) }
                 try {
-                    com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+                    com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(AppPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
                         .update(JSONObject().put("homeLibraries", setupPicks))
                 } catch (e: Exception) { android.util.Log.w("NativeBoot", "could not save the Home libraries: ${SpLog.msg(e)}") }
                 try { memory(context).setFirstRunSetupPending(false) } catch (_: Exception) { }
@@ -329,6 +329,6 @@ object NativeBootAuth {
         NativeHomePlugin.interceptor = previous
         NativeHomePlugin.instance?.showAuthJson(null)
         val done = onDone; onDone = null
-        if (done != null) done() else NativeHomePlugin.instance?.emitRaw("bootAuthDone", "", handed)
+        done?.invoke()
     }
 }

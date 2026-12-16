@@ -2,7 +2,7 @@ package com.servermanagerportal.mediaplayer
 
 import android.content.Context
 import android.content.Intent
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.PlayQueue
@@ -41,7 +41,7 @@ object PlayEntry {
             || opts.optBoolean("watchTogether") || opts.optBoolean("offlineLocal")) return Plan(Result.WEB)
         val routes = NativeItemExtras.routes(context)
         val q = if (serverId == null) "" else "server=" + enc(serverId)
-        val settings = NativeSettings(CapacitorPrefs(context)).player()
+        val settings = NativeSettings(AppPrefs(context)).player()
         val shuffle = opts.optBoolean("shuffle"); val shuffleUnwatched = opts.optBoolean("shuffleUnwatched")
         val fromHere = opts.optBoolean("playFromHere"); val unwatchedFromHere = opts.optBoolean("playUnwatchedFromHere")
         var skipResume = opts.optBoolean("skipResume")
@@ -65,7 +65,7 @@ object PlayEntry {
         }
         // A song while a native song is already playing (even minimised): swap to it inside that player.
         if (musicRunning && (targetItem?.optString("type") == "track" || type == "track")) return Plan(Result.STARTED, null, target, queue)
-        val memory = PlayerMemory(CapacitorPrefs(context), NativeUserData.dataPrefix())
+        val memory = PlayerMemory(AppPrefs(context), NativeUserData.dataPrefix())
         val inner = PlayPrompts.chooser(context)
         var closed = false // the person closed a question: that is a "no", not "cannot play natively"
         val chooser = object : PlayerLauncher.Chooser {

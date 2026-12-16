@@ -2,7 +2,7 @@ package com.servermanagerportal.mediaplayer
 
 import android.app.Activity
 import com.servermanagerportal.mediaplayer.data.ActivityPages
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.InsightsScreen
 import com.servermanagerportal.mediaplayer.data.InsightsStrings
@@ -24,7 +24,7 @@ object NativeInsights {
         Thread {
             try {
                 val c = activity.applicationContext
-                val prefs = CapacitorPrefs(c)
+                val prefs = AppPrefs(c)
                 val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
                 val words = InsightsStrings.forPage(Strings.forLocale(c, locale))
                 val state = MirroredPlexState(prefs)

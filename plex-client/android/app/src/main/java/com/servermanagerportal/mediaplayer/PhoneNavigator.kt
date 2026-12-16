@@ -1,7 +1,7 @@
 package com.servermanagerportal.mediaplayer
 
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.PhoneTitleData
 import com.servermanagerportal.mediaplayer.data.PhoneTitleGeometry
@@ -33,7 +33,7 @@ object PhoneNavigator {
     }
 
     private fun settingOn(context: Context): Boolean =
-        try { com.servermanagerportal.mediaplayer.data.NativeSettings(CapacitorPrefs(context)).player().let { if (it.optBoolean("nativePhoneUiChosen")) it.optBoolean("nativePhoneUi") else true } } catch (_: Exception) { true }
+        try { com.servermanagerportal.mediaplayer.data.NativeSettings(AppPrefs(context)).player().let { if (it.optBoolean("nativePhoneUiChosen")) it.optBoolean("nativePhoneUi") else true } } catch (_: Exception) { true }
 
     private fun homeOpen(event: String, rowId: String, key: String): Boolean {
         val context = appContext ?: return false
@@ -47,7 +47,7 @@ object PhoneNavigator {
         if (!(enabled || settingOn(context)) || key.isEmpty() || !key.all { it.isDigit() }) return false
         Thread {
             val ok = try { open(context, key, null) } catch (e: Exception) { android.util.Log.w("PhoneNav", "open $key failed: ${SpLog.msg(e)}"); false }
-            if (!ok) NativePhoneHomePlugin.instance?.emitRaw(event, rowId, key)
+            if (!ok) android.util.Log.w("PhoneNav", "$event $rowId/$key: the title did not open")
         }.start()
         return true
     }
@@ -202,7 +202,7 @@ object PhoneNavigator {
     /** A tap that could not finish (offline, server down): the web's "Something went wrong" toast, so the page never just sits there. */
     private fun failToast() {
         val context = appContext ?: return
-        val t = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val t = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, AppPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         AppToast.show(NativePhoneDetailsPlugin.instance?.activity, t.t("mediaPlayerPage.actionError", emptyMap()), true)
     }
 
@@ -297,7 +297,7 @@ object PhoneNavigator {
             "more" -> async { more(context, top) }
             "rate" -> {
                 val stars = Math.max(0, Math.min(5, Math.round(Js.number(top.inputs.item.opt("userRating")).let { if (it.isNaN()) 0.0 else it } / 2).toInt()))
-                val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, AppPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "stars").put("title", top.inputs.item.optString("title")).put("stars", stars).put("clearLabel", strings.t("mediaPlayerPage.clearRating", emptyMap())).toString())
             }
             "watchlist" -> async {
@@ -391,7 +391,7 @@ object PhoneNavigator {
     private fun more(context: Context, top: Entry) {
         trackActs = emptyList()
         val item = top.inputs.item
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val admin = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true } catch (_: Exception) { true }
         val input = JSONObject().put("type", item.optString("type")).put("canPlay", Js.truthy(item.opt("canPlay"))).put("resumeOffered", top.inputs.offerResume).put("watchlisted", Js.truthy(item.opt("watchlisted"))).put("watchTogether", true)
         val extras = JSONObject().put("itemJson", item).put("title", item.optString("title")).put("hasAudio", (top.inputs.audio != null))
@@ -472,7 +472,7 @@ object PhoneNavigator {
 
     /** Hide / show spoilers for a show: the player setting list the web keeps, then the page is built again. */
     private fun spoilerToggle(context: Context, top: Entry, show: String) = async {
-        val store = com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+        val store = com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(AppPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
         val cur = store.read().optJSONArray("spoilerShows") ?: org.json.JSONArray()
         val list = (0 until cur.length()).map { Js.str(cur.opt(it)) }.toMutableList()
         if (!list.remove(show)) list.add(show)
@@ -505,7 +505,7 @@ object PhoneNavigator {
     /** Play version / Select audio / Select subtitles: a list from the play route's own answer; a pick plays (version) or saves the track choice like the web. */
     private fun trackSheet(context: Context, top: Entry, kind: String) {
         val t = top.inputs.strings
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
         val play = NativeItemExtras.routes(context).handle("/api/media-player/play/" + top.key, "GET", q, JSONObject(), setOf("all")) ?: return
         val item = top.inputs.item
@@ -629,7 +629,7 @@ object PhoneNavigator {
     private fun applyPick(context: Context, top: Entry, k: String) {
         trackActs = emptyList()
         if (k.startsWith("v:")) { playKey(context, top.key, top.serverId, null, PlayerLauncher.Picks(k.removePrefix("v:").toIntOrNull(), null, null)); return }
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val q = top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
         val play = NativeItemExtras.routes(context).handle("/api/media-player/play/" + top.key, "GET", q, JSONObject(), setOf("all")) ?: return
         val item = top.inputs.item

@@ -8,7 +8,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.servermanagerportal.mediaplayer.data.BrowseCards
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import org.json.JSONObject
@@ -73,7 +73,7 @@ object PhoneContainer {
                 val groups = setOf("all")
                 val answer: JSONObject?
                 if (level.hint == "studio" || level.hint == "collection") {
-                    val state = com.servermanagerportal.mediaplayer.data.MirroredPlexState(CapacitorPrefs(c))
+                    val state = com.servermanagerportal.mediaplayer.data.MirroredPlexState(AppPrefs(c))
                     val pages = com.servermanagerportal.mediaplayer.data.LibraryPages(com.servermanagerportal.mediaplayer.data.PlexClient(state, com.servermanagerportal.mediaplayer.data.HttpUrlTransport()), state)
                     if (level.hint == "collection") {
                         val r = pages.collection(level.key, mapOf("section" to level.section))
@@ -120,7 +120,7 @@ object PhoneContainer {
                     lp.topMargin = top + Math.round(16 * d) + Math.round(44 * d)
                     r.addView(trackList(a, items, level.serverId), lp)
                 } else {
-                    val prefs = CapacitorPrefs(a.applicationContext)
+                    val prefs = AppPrefs(a.applicationContext)
                     val s = NativeSettings(prefs).player()
                     val cards = BrowseCards.cards(items, square, BrowseCards.watchlistCaptions(false), Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
                     val g = NativePhoneGridView(a, NativeHomeImages(a.applicationContext), object : NativePhoneGridView.Listener {

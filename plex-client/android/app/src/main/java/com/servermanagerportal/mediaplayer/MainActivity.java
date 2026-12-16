@@ -20,14 +20,11 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.servermanagerportal.mediaplayer.compat.Bridge;
-import com.servermanagerportal.mediaplayer.compat.Plugin;
 
 /**
  * The app's only launcher activity. There is no web page: the native boot ({@link NativeBoot}) signs in and draws
  * Home, and every screen after that is a native view. The native screen hosts (the TV Home host and the phone Home /
- * Details hosts) are plain objects created here; they add their views to the parent of the transparent
- * [anchor] view, which is where the web page used to sit.
+ * Details hosts) are plain objects created here; they add their views beside the full-screen [backdrop] view.
  */
 public class MainActivity extends AppCompatActivity {
     /** Layout width the TV UI was designed at (1920 units): the density is forced so pixels map to it. */
@@ -35,8 +32,8 @@ public class MainActivity extends AppCompatActivity {
     private static final int VOICE_SEARCH_REQUEST = 9173;
     private static final String GMS_SEARCH_ACTION = "com.google.android.gms.actions.SEARCH_ACTION";
 
-    private View anchor;
-    private Plugin[] hosts = new Plugin[0];
+    private View backdrop;
+    private NativeScreenHost[] hosts = new NativeScreenHost[0];
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -51,24 +48,19 @@ public class MainActivity extends AppCompatActivity {
             if (launch != null) NativeBoot.INSTANCE.setForcePicker(launch.getBooleanExtra("forcePicker", false));
         } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         FrameLayout root = new FrameLayout(this);
-        anchor = new View(this);
+        backdrop = new View(this);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(isTelevisionDevice(this) ? NativeTheme.page : NativeTheme.phoneWindow));
-        anchor.setFocusable(true);
-        anchor.setFocusableInTouchMode(true);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            anchor.setDefaultFocusHighlightEnabled(false);
-            anchor.setFocusedByDefault(true);
-        }
-        root.addView(anchor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(backdrop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // where the remote rests when no screen holds it (the focus guard hands it straight on from there)
+        NativeFocusGuard.addRest(root);
         setContentView(root);
-        Bridge bridge = new Bridge(anchor);
-        hosts = new Plugin[] {
+        hosts = new NativeScreenHost[] {
             new NativeHomePlugin(), new NativePhoneHomePlugin(), new NativePhoneDetailsPlugin()
         };
-        for (Plugin host : hosts) host.attach(this, bridge);
+        for (NativeScreenHost host : hosts) host.attach(this, backdrop);
         // Exported user data becomes the native copy only in the native-only build (see NativeUserData).
         try {
-            com.servermanagerportal.mediaplayer.data.NativeUserData.INSTANCE.onLaunch(new com.servermanagerportal.mediaplayer.data.CapacitorPrefs(this), com.servermanagerportal.mediaplayer.data.NativeUserData.NATIVE_ONLY);
+            com.servermanagerportal.mediaplayer.data.NativeUserData.INSTANCE.onLaunch(new com.servermanagerportal.mediaplayer.data.AppPrefs(this), com.servermanagerportal.mediaplayer.data.NativeUserData.NATIVE_ONLY);
         } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         // A cold start shows the app's own loading screen at once.
         if (savedInstanceState == null) NativeBootSplash.show(this, appVersionName());
@@ -77,11 +69,13 @@ public class MainActivity extends AppCompatActivity {
         // A recreated activity still holds the launch intent. Do not replay it.
         if (savedInstanceState == null) handleExternalIntent(getIntent());
         NativeBoot.INSTANCE.start(this);
+        // a device that upgraded from the WebView app still holds its files (cookies, web image cache): gone, in the background
+        if (savedInstanceState == null) WebViewLeftovers.INSTANCE.clearLater(this);
     }
 
     @Override
     protected void onDestroy() {
-        for (Plugin host : hosts) host.destroy();
+        for (NativeScreenHost host : hosts) host.destroy();
         super.onDestroy();
         // Leaving the app (Back / Exit) must end the process: the native boot and navigator keep their state in
         // process-wide objects (NativeBoot.running etc.), so a relaunch into the surviving process would sit on the

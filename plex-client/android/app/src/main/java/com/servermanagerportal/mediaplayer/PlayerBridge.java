@@ -2,7 +2,6 @@ package com.servermanagerportal.mediaplayer;
 
 import androidx.annotation.Nullable;
 
-import com.servermanagerportal.mediaplayer.compat.JSObject;
 
 import java.lang.ref.WeakReference;
 
@@ -51,7 +50,7 @@ public final class PlayerBridge {
         pendingWebViewWake = true;
     }
 
-    public void emit(String event, JSObject data) {
+    public void emit(String event, EventData data) {
         // No page listens any more.
     }
 

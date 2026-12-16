@@ -3,7 +3,7 @@ package com.servermanagerportal.mediaplayer
 import android.app.Activity
 import android.graphics.Color
 import android.view.ViewGroup
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.Strings
 import org.json.JSONArray
@@ -98,7 +98,7 @@ object PhoneChrome {
     /** The rows the old page scanned off its own menu, in the same order. */
     fun spec(activity: Activity): JSONObject {
         val context = activity.applicationContext
-        val s = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val s = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val rows = JSONArray()
         var n = 0
         fun item(title: String, icon: String, isActive: Boolean, extra: List<JSONObject> = emptyList(), av: String = "", initial: String = ""): JSONObject {

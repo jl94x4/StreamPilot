@@ -21,7 +21,7 @@ object PlayerAvChoice {
     ) {
         if (ratingKey.isNullOrEmpty()) return
         try {
-            val memory = PlayerMemory(CapacitorPrefs(context), NativeUserData.dataPrefix())
+            val memory = PlayerMemory(AppPrefs(context), NativeUserData.dataPrefix())
             memory.writeAvChoiceFromTracks(showKey, ratingKey, audioStreamId, subtitleStreamId, toTracks(audioRows), toTracks(subtitleRows))
         } catch (e: Exception) {
             android.util.Log.w("PlayerAvChoice", "not saved: ${com.servermanagerportal.mediaplayer.SpLog.msg(e)}")

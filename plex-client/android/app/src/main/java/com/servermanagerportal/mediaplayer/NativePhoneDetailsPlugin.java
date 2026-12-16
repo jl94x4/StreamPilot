@@ -27,11 +27,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.servermanagerportal.mediaplayer.compat.JSObject;
-import com.servermanagerportal.mediaplayer.compat.Plugin;
-import com.servermanagerportal.mediaplayer.compat.PluginCall;
-import com.servermanagerportal.mediaplayer.compat.PluginMethod;
-import com.servermanagerportal.mediaplayer.compat.CapacitorPlugin;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -40,8 +35,7 @@ import org.json.JSONObject;
  * Native phone title page (beta). The page keeps all the data and logic: it scrapes what it shows (text, colours,
  * icons as PNGs) and sends it here; taps go back as `action` events that the page turns into clicks on its own buttons.
  */
-@CapacitorPlugin(name = "NativePhoneDetails")
-public class NativePhoneDetailsPlugin extends Plugin {
+public class NativePhoneDetailsPlugin extends NativeScreenHost {
 
     private DetailsView view;
     private NativeHomeImages images;
@@ -61,7 +55,7 @@ public class NativePhoneDetailsPlugin extends Plugin {
         instance = this;
     }
 
-    /** Shows a page built by Kotlin (no PluginCall); `done` runs on the UI thread with whether it was drawn. */
+    /** Shows a page built by Kotlin; `done` runs on the UI thread with whether it was drawn. */
     void showNative(String json, int scrollTo, java.util.function.Consumer<Boolean> done) {
         final Activity activity = getActivity();
         if (activity == null) { done.accept(false); return; }
@@ -89,13 +83,6 @@ public class NativePhoneDetailsPlugin extends Plugin {
                 done.accept(false);
             }
         });
-    }
-
-    /** Runs a script in the page (the hand-over to a web screen). */
-    void evalJs(String js) {
-        final Activity activity = getActivity();
-        if (activity == null) return;
-        activity.runOnUiThread(() -> getBridge().eval(js, null));
     }
 
     /** Opens a bottom sheet from Kotlin (its result comes to the interceptor as "sheet:..."). */
@@ -144,70 +131,11 @@ public class NativePhoneDetailsPlugin extends Plugin {
         });
     }
 
-    @PluginMethod
-    public void show(PluginCall call) {
-        final String json = call.getString("page", "");
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.reject("no activity");
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                ensureView(activity);
-                view.bind(new JSONObject(json));
-                view.setVisibility(View.VISIBLE);
-                call.resolve();
-            } catch (Throwable t) {
-                call.reject(String.valueOf(t));
-            }
-        });
-    }
-
-    @PluginMethod
-    public void hide(PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity != null) {
-            activity.runOnUiThread(() -> {
-                if (view != null) view.setVisibility(View.GONE);
-                closeSheet();
-            });
-        }
-        call.resolve();
-    }
-
     private NativePhoneSheet sheet;
 
     private void closeSheet() {
         if (sheet != null && sheet.getParent() instanceof ViewGroup) ((ViewGroup) sheet.getParent()).removeView(sheet);
         sheet = null;
-    }
-
-    /** Opens a native bottom sheet over the title page. Its result comes back as an `action` event ("sheet:..."). */
-    @PluginMethod
-    public void sheet(PluginCall call) {
-        final String json = call.getString("spec", "");
-        final Activity activity = getActivity();
-        if (activity == null || view == null || view.getVisibility() != View.VISIBLE) {
-            call.reject("not showing");
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                closeSheet();
-                final NativePhoneSheet s = new NativePhoneSheet(activity, new JSONObject(json), images, id -> {
-                    if (sheet != null) sheet = null;
-                    emit(id);
-                });
-                sheet = s;
-                ViewGroup parent = (ViewGroup) view.getParent();
-                parent.addView(s, new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                s.open();
-                call.resolve();
-            } catch (Throwable t) {
-                call.reject(String.valueOf(t));
-            }
-        });
     }
 
     /** Decode a title page's backdrop and logo ahead of its tap, so the page paints with its pictures at once. */
@@ -230,9 +158,9 @@ public class NativePhoneDetailsPlugin extends Plugin {
         if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
         view = new DetailsView(activity);
         view.setVisibility(View.GONE);
-        android.view.View anchorView = getBridge() == null ? null : getBridge().getAnchor();
-        ViewGroup parent = anchorView != null && anchorView.getParent() instanceof ViewGroup
-            ? (ViewGroup) anchorView.getParent()
+        android.view.View layerView = backdrop();
+        ViewGroup parent = layerView != null && layerView.getParent() instanceof ViewGroup
+            ? (ViewGroup) layerView.getParent()
             : activity.findViewById(android.R.id.content);
         parent.addView(view, new ViewGroup.MarginLayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -242,9 +170,6 @@ public class NativePhoneDetailsPlugin extends Plugin {
         if (PlayPrompts.offerPhone(id)) return;
         Interceptor hook = interceptor;
         if (hook != null && hook.handle(id)) return;
-        JSObject data = new JSObject();
-        data.put("id", id);
-        notifyListeners("action", data);
     }
 
     /** "rgb(1, 2, 3)" / "rgba(1, 2, 3, 0.5)" / "1 2 3" as an ARGB int. */

@@ -14,7 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs;
+import com.servermanagerportal.mediaplayer.data.AppPrefs;
 import com.servermanagerportal.mediaplayer.data.NativeUserData;
 import com.servermanagerportal.mediaplayer.data.PlayerMemory;
 import com.servermanagerportal.mediaplayer.data.Strings;
@@ -254,11 +254,11 @@ final class NativeWhatsNewView extends FrameLayout {
             JSONObject shown = new JSONObject();
             for (String v : run) shown.put(v, notes.opt(v));
             String fingerprint = "native:" + Integer.toHexString(shown.toString().hashCode());
-            PlayerMemory memory = new PlayerMemory(new CapacitorPrefs(c), NativeUserData.INSTANCE.dataPrefix(NativeUserData.NATIVE_ONLY),
+            PlayerMemory memory = new PlayerMemory(new AppPrefs(c), NativeUserData.INSTANCE.dataPrefix(NativeUserData.NATIVE_ONLY),
                 com.servermanagerportal.mediaplayer.data.PlayerSettingsModel.INSTANCE::defaults, System::currentTimeMillis);
             if (!always && fingerprint.equals(memory.apkWhatsNewSeen())) return;
             shownThisRun = true;
-            String locale = new CapacitorPrefs(c).get(NativeUserData.INSTANCE.dataPrefix(NativeUserData.NATIVE_ONLY) + "discoverUiLocale");
+            String locale = new AppPrefs(c).get(NativeUserData.INSTANCE.dataPrefix(NativeUserData.NATIVE_ONLY) + "discoverUiLocale");
             Strings s = Strings.Companion.forLocale(c, locale != null ? locale : "en");
             java.util.Map<String, Object> none = Collections.emptyMap();
             ViewGroup content = activity.findViewById(android.R.id.content);

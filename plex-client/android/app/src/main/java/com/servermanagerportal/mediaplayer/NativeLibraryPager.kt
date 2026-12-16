@@ -1,7 +1,7 @@
 package com.servermanagerportal.mediaplayer
 
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.LibraryBrowse
 import com.servermanagerportal.mediaplayer.data.LibraryQueryState
@@ -20,12 +20,12 @@ object NativeLibraryPager {
     /** `queryJson` is the library's browse state (sort, filters, switches, media) the page sent; [start] / [size] name the window. Returns the [LibraryScreen.page] JSON, or null on a failure. */
     @JvmStatic
     fun fetch(context: Context, libraryKey: String, queryJson: String, stringsJson: String, start: Int, size: Int, letter: String = ""): String? = try {
-        val state = MirroredPlexState(CapacitorPrefs(context))
+        val state = MirroredPlexState(AppPrefs(context))
         val browse = LibraryBrowse(PlexClient(state, HttpUrlTransport()), state)
         val strings = JSONObject(stringsJson.ifEmpty { "{}" })
         val one = strings.optString("playOne", "{count} play")
         val many = strings.optString("playMany", "{count} plays")
-        val screen = LibraryScreen(browse::browse, NativeSettings(CapacitorPrefs(context))::player,
+        val screen = LibraryScreen(browse::browse, NativeSettings(AppPrefs(context))::player,
             playCount = { n -> (if (n == 1) one else many).replace("{count}", n.toString()) })
         // The library's browse state is the native one (LibraryStates, written through by the page before each draw); the query is built here.
         val query = HashMap(LibraryQueryState.query(LibraryStates.get(libraryKey) ?: JSONObject(queryJson.ifEmpty { "{}" })))

@@ -1,4 +1,4 @@
-package com.servermanagerportal.mediaplayer.compat;
+package com.servermanagerportal.mediaplayer;
 
 import androidx.annotation.Nullable;
 import java.util.ArrayList;
@@ -8,36 +8,34 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * A wrapper around JSONObject that isn't afraid to do simple
- * JSON put operations without having to throw an exception
- * for every little thing jeez
+ * A JSONObject whose put() never throws (no checked JSONException at each of the player's event fields).
  */
-public class JSObject extends JSONObject {
+public class EventData extends JSONObject {
 
-    public JSObject() {
+    public EventData() {
         super();
     }
 
-    public JSObject(String json) throws JSONException {
+    public EventData(String json) throws JSONException {
         super(json);
     }
 
-    public JSObject(JSONObject obj, String[] names) throws JSONException {
+    public EventData(JSONObject obj, String[] names) throws JSONException {
         super(obj, names);
     }
 
     /**
-     * Convert a pathetic JSONObject into a JSObject
+     * Convert a pathetic JSONObject into a EventData
      * @param obj
      */
-    public static JSObject fromJSONObject(JSONObject obj) throws JSONException {
+    public static EventData fromJSONObject(JSONObject obj) throws JSONException {
         Iterator<String> keysIter = obj.keys();
         List<String> keys = new ArrayList<>();
         while (keysIter.hasNext()) {
             keys.add(keysIter.next());
         }
 
-        return new JSObject(obj, keys.toArray(new String[keys.size()]));
+        return new EventData(obj, keys.toArray(new String[keys.size()]));
     }
 
     @Override
@@ -79,15 +77,15 @@ public class JSObject extends JSONObject {
     }
 
     @Nullable
-    public JSObject getJSObject(String name) {
+    public EventData getEventData(String name) {
         try {
-            return getJSObject(name, null);
+            return getEventData(name, null);
         } catch (JSONException e) {}
         return null;
     }
 
     @Nullable
-    public JSObject getJSObject(String name, @Nullable JSObject defaultValue) throws JSONException {
+    public EventData getEventData(String name, @Nullable EventData defaultValue) throws JSONException {
         try {
             Object obj = get(name);
             if (obj instanceof JSONObject) {
@@ -97,14 +95,14 @@ public class JSObject extends JSONObject {
                     keys.add(keysIter.next());
                 }
 
-                return new JSObject((JSONObject) obj, keys.toArray(new String[keys.size()]));
+                return new EventData((JSONObject) obj, keys.toArray(new String[keys.size()]));
             }
         } catch (JSONException ex) {}
         return defaultValue;
     }
 
     @Override
-    public JSObject put(String key, boolean value) {
+    public EventData put(String key, boolean value) {
         try {
             super.put(key, value);
         } catch (JSONException ex) {}
@@ -112,7 +110,7 @@ public class JSObject extends JSONObject {
     }
 
     @Override
-    public JSObject put(String key, int value) {
+    public EventData put(String key, int value) {
         try {
             super.put(key, value);
         } catch (JSONException ex) {}
@@ -120,7 +118,7 @@ public class JSObject extends JSONObject {
     }
 
     @Override
-    public JSObject put(String key, long value) {
+    public EventData put(String key, long value) {
         try {
             super.put(key, value);
         } catch (JSONException ex) {}
@@ -128,7 +126,7 @@ public class JSObject extends JSONObject {
     }
 
     @Override
-    public JSObject put(String key, double value) {
+    public EventData put(String key, double value) {
         try {
             super.put(key, value);
         } catch (JSONException ex) {}
@@ -136,14 +134,14 @@ public class JSObject extends JSONObject {
     }
 
     @Override
-    public JSObject put(String key, Object value) {
+    public EventData put(String key, Object value) {
         try {
             super.put(key, value);
         } catch (JSONException ex) {}
         return this;
     }
 
-    public JSObject put(String key, String value) {
+    public EventData put(String key, String value) {
         try {
             super.put(key, value);
         } catch (JSONException ex) {}

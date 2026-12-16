@@ -3,7 +3,7 @@ package com.servermanagerportal.mediaplayer
 import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.ItemImages
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.NativeSettings
@@ -49,7 +49,7 @@ object PhonePerson {
     private fun shell(a: Activity) {
         try {
             val c = a.applicationContext
-            val prefs = CapacitorPrefs(c)
+            val prefs = AppPrefs(c)
             val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
             val strings = Strings.forLocale(c, locale)
             val accent = NativeSettings(prefs).player().optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
@@ -71,7 +71,7 @@ object PhonePerson {
                 val routes = NativeItemExtras.routes(c)
                 val bundle = routes.handle("/api/media-player/person/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20"), "GET",
                     "name=" + java.net.URLEncoder.encode(name, "UTF-8"), JSONObject(), setOf("all")) ?: throw IllegalStateException("no person")
-                val prefs = CapacitorPrefs(c)
+                val prefs = AppPrefs(c)
                 val settings = NativeSettings(prefs).player()
                 val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
                 val strings = Strings.forLocale(c, locale)

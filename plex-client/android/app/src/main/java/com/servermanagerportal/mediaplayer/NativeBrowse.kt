@@ -2,7 +2,7 @@ package com.servermanagerportal.mediaplayer
 
 import android.app.Activity
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.LibraryBrowse
@@ -62,7 +62,7 @@ object NativeBrowse {
         return ids
     }
     private fun sortLabel(c: Context, id: String): String {
-        val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(c, CapacitorPrefs(c).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(c, AppPrefs(c).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val k = when (id.removeSuffix(":desc").removeSuffix(":asc")) {
             "addedAt" -> "sortAdded"; "episode.addedAt" -> "sortEpisodeAdded"; "titleSort" -> "sortTitle"; "year" -> "sortYear"; "originallyAvailableAt" -> "sortReleased"
             "audienceRating" -> "sortRating"; "rating" -> "sortCriticRating"; "lastViewedAt" -> "sortLastPlayed"; "viewCount" -> "sortPlayCount"; "duration" -> "sortDuration"
@@ -132,7 +132,7 @@ object NativeBrowse {
         Thread {
             try {
                 val context = activity.applicationContext
-                val prefs = CapacitorPrefs(context)
+                val prefs = AppPrefs(context)
                 val state = MirroredPlexState(prefs)
                 val pager = com.servermanagerportal.mediaplayer.data.HubPage(PlexClient(state, HttpUrlTransport()), state)
                 val items = ArrayList<JSONObject>()
@@ -196,9 +196,9 @@ object NativeBrowse {
         Thread {
             try {
                 val context = activity.applicationContext
-                val state = MirroredPlexState(CapacitorPrefs(context))
+                val state = MirroredPlexState(AppPrefs(context))
                 val browse = LibraryBrowse(PlexClient(state, HttpUrlTransport()), state)
-                val settings = NativeSettings(CapacitorPrefs(context))
+                val settings = NativeSettings(AppPrefs(context))
                 val screen = LibraryScreen(browse::browse, settings::player)
                 // Settings > Library default sort: a fresh visit opens with it (unless "remember", which keeps the last one used)
                 val fixedSort = settings.player().optString("libraryDefaultSort", "remember").let { if (it.isEmpty() || it == "remember") "" else it }
@@ -240,7 +240,7 @@ object NativeBrowse {
             if (kept.length() == items.length()) return
             data.put("items", kept)
             if (kept.length() == 0) {
-                val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, CapacitorPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, AppPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 val out = com.servermanagerportal.mediaplayer.data.WatchlistScreen({ JSONObject() }, { JSONObject() })
                     .empty(false, strings.t("mediaPlayerPage.navWatchlist"), strings.t("mediaPlayerPage.watchlistEmpty"))
                 data.put("layout", out.getJSONObject("layout"))
@@ -256,7 +256,7 @@ object NativeBrowse {
         Thread {
             try {
                 val context = activity.applicationContext
-                val prefs = CapacitorPrefs(context)
+                val prefs = AppPrefs(context)
                 val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, prefs.get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 val state = MirroredPlexState(prefs)
                 val transport = HttpUrlTransport()
@@ -297,7 +297,7 @@ object NativeBrowse {
     /** The "..." tab: Scan library files / Refresh all metadata (the page's library options sheet). Both start a Plex scan, so they ask the server owner's rights of the server. */
     private fun openOptions(a: Activity) {
         val c = a.applicationContext
-        val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(c, CapacitorPrefs(c).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(c, AppPrefs(c).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val scan = s.t("mediaPlayerPage.libraryScanFiles"); val refresh = s.t("mediaPlayerPage.libraryRefreshMeta")
         android.app.AlertDialog.Builder(a).setTitle(curTitle.ifEmpty { s.t("mediaPlayerPage.libraryOptions") }).setItems(arrayOf(scan, refresh)) { _, i ->
             val doRefresh = i == 1
@@ -383,7 +383,7 @@ object NativeBrowse {
 
     private fun routes(a: Activity) = NativeItemExtras.routes(a.applicationContext)
     private fun cardsOf(a: Activity, items: List<JSONObject>): JSONArray {
-        val st = NativeSettings(CapacitorPrefs(a.applicationContext)).player()
+        val st = NativeSettings(AppPrefs(a.applicationContext)).player()
         return com.servermanagerportal.mediaplayer.data.BrowseCards.cards(items, false,
             com.servermanagerportal.mediaplayer.data.BrowseCards.watchlistCaptions(st.optBoolean("showNewSeasonBadge", false)),
             Js.str(st.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
@@ -474,12 +474,12 @@ object NativeBrowse {
             try {
                 val items: List<JSONObject>
                 if (tabMode == "collections") {
-                    val state = MirroredPlexState(CapacitorPrefs(a.applicationContext))
+                    val state = MirroredPlexState(AppPrefs(a.applicationContext))
                     val pages = com.servermanagerportal.mediaplayer.data.LibraryPages(PlexClient(state, HttpUrlTransport()), state)
                     items = Js.list(pages.collection(key, mapOf("section" to curKey)).opt("children"))
                 } else {
                     val m = studioMeta[key]
-                    val state = MirroredPlexState(CapacitorPrefs(a.applicationContext))
+                    val state = MirroredPlexState(AppPrefs(a.applicationContext))
                     val pages = com.servermanagerportal.mediaplayer.data.LibraryPages(PlexClient(state, HttpUrlTransport()), state)
                     val alts = m?.optJSONArray("alts")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } } ?: emptyList()
                     items = Js.list(pages.studio(key, mapOf("name" to Js.str(m?.opt("title")), "section" to curKey, "type" to curType), alts).opt("items"))

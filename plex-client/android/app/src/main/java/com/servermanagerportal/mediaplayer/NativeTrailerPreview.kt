@@ -16,7 +16,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import org.json.JSONObject
 
 /**
@@ -90,7 +90,7 @@ object NativeTrailerPreview {
                 val play = routes.handle("/api/media-player/play/$trailerKey", "GET", PlayerLauncher.playQuery(serverId, 0L, null), JSONObject(), setOf("all")) ?: run { main.post { loading = false }; return@Thread }
                 val src = play.optString("src", "")
                 if (src.isEmpty() || src.contains("/api/media-player/")) { main.post { loading = false }; return@Thread }
-                val clientId = CapacitorPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
+                val clientId = AppPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
                 val headers = PlayerLauncher.headers(src, clientId)
                 val sid = play.optString("sessionId", "")
                 val stopBody = if (sid.isNotEmpty() && src.contains("transcode")) JSONObject().put("sessionId", sid).put("serverId", serverId ?: "").put("ratingKey", trailerKey) else null

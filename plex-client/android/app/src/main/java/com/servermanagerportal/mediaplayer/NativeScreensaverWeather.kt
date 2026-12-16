@@ -1,7 +1,7 @@
 package com.servermanagerportal.mediaplayer
 
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -40,7 +40,7 @@ object NativeScreensaverWeather {
         else -> "cloud" to "Cloudy"
     }
 
-    private fun place(prefs: CapacitorPrefs, query: String): JSONObject? {
+    private fun place(prefs: AppPrefs, query: String): JSONObject? {
         val q = query.trim()
         val stored = prefs.get(PLACE_KEY)?.let { try { JSONObject(it) } catch (_: Exception) { null } }
         val cached = stored?.takeIf { it.optString("q") == q }
@@ -60,12 +60,12 @@ object NativeScreensaverWeather {
         return out
     }
 
-    private fun cached(prefs: CapacitorPrefs, city: String): JSONObject? =
+    private fun cached(prefs: AppPrefs, city: String): JSONObject? =
         prefs.get(WEATHER_KEY)?.let { try { JSONObject(it) } catch (_: Exception) { null } }?.takeIf { it.optString("q") == city.trim() }
 
     /** The cached forecast (maybe a little old) or null; refreshes in the background when older than half an hour, then calls [done] once with the new one. */
     fun current(context: Context, city: String, done: () -> Unit): JSONObject? {
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val have = cached(prefs, city)
         if (have != null && System.currentTimeMillis() - have.optLong("at") < WEATHER_TTL) return have
         if (!busy) {

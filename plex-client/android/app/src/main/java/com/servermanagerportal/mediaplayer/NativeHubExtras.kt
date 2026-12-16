@@ -1,7 +1,7 @@
 package com.servermanagerportal.mediaplayer
 
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.ItemChips
 import com.servermanagerportal.mediaplayer.data.ItemHub
 import com.servermanagerportal.mediaplayer.data.Js
@@ -44,7 +44,7 @@ object NativeHubExtras {
             else -> Js.str((episodes.firstOrNull { !Js.truthy(it.opt("watched")) } ?: episodes.firstOrNull())?.opt("ratingKey"))
         }
         val focus = if (spot == item.optString("ratingKey")) item else (if (spot.isNotEmpty()) load(spot)?.optJSONObject("item") else null) ?: item
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
         val strings = Strings.forLocale(context, locale)
@@ -77,7 +77,7 @@ object NativeHubPage {
         val hub = NativeHubExtras.build(context, key, serverId, spotlightKey, quick) ?: return null
         val item = hub.getJSONObject("itemJson")
         val focus = hub.getJSONObject("focusJson")
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
         val strings = Strings.forLocale(context, locale)

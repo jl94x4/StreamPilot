@@ -11,13 +11,13 @@ import java.util.concurrent.ConcurrentHashMap
 object LibraryStates {
     private val states = ConcurrentHashMap<String, JSONObject>()
     private const val KEY_SORTS = "native.librarySorts"
-    @Volatile private var prefs: CapacitorPrefs? = null
+    @Volatile private var prefs: AppPrefs? = null
     @Volatile private var loaded = false
     @Volatile private var remember = true
 
     /** Open the saved sort orders: "Default sort: where I left it" has to survive the app being closed, not only the next visit. Call before the first [get]. */
     fun attach(context: android.content.Context) {
-        val p = CapacitorPrefs(context)
+        val p = AppPrefs(context)
         prefs = p
         // a fixed default sort (Settings > Library) opens every library on it, so nothing is carried over a restart
         remember = NativeSettings(p).player().optString("libraryDefaultSort", "remember").let { it.isEmpty() || it == "remember" }

@@ -1,7 +1,7 @@
 package com.servermanagerportal.mediaplayer
 
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 
 /**
@@ -17,7 +17,7 @@ object NativeAppearance {
 
     /** [draft] is an unsaved Settings draft shown live (Discard or leaving Settings applies the saved ones again); the font waits for Save. */
     fun apply(context: Context, draft: org.json.JSONObject? = null) {
-        val p = draft ?: NativeSettings(CapacitorPrefs(context)).player()
+        val p = draft ?: NativeSettings(AppPrefs(context)).player()
         val accent = p.optString("accentColor", "white").let { if (it in rgb) it else "white" }
         val entry = rgb.getValue(accent)
         val scale = when (p.optString("focusRingWidth", "normal")) { "thin" -> 1.5f; "thick" -> 3.5f; else -> 2f } / 2f

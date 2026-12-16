@@ -4,7 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlBodySender
 import com.servermanagerportal.mediaplayer.data.HttpUrlPoster
 import com.servermanagerportal.mediaplayer.data.HttpUrlSender
@@ -48,10 +48,10 @@ object NativeItemExtras {
     }
 
     internal fun routes(context: Context): PlexRoutes {
-        val state = MirroredPlexState(CapacitorPrefs(context))
+        val state = MirroredPlexState(AppPrefs(context))
         val transport = HttpUrlTransport()
         return PlexRoutes(PlexClient(state, transport), state, transport, HttpUrlSender(), HttpUrlBodySender(), HttpUrlPoster(),
-            PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken, state::homeUserId, state::portalUrl), { emptySet() }, NativeSettings(CapacitorPrefs(context)), CapacitorPrefs(context))
+            PlexRoutes.PlexTokens(state::sessionToken, state::ownerToken, state::homeUserId, state::portalUrl), { emptySet() }, NativeSettings(AppPrefs(context)), AppPrefs(context))
     }
 
     /** The extras Kotlin derives for [key] (movie / show), or null when the title is not one of those or cannot be loaded. */
@@ -136,7 +136,7 @@ object NativeItemExtras {
         val more = if (skipMore) null else routes.handle("/api/media-player/item/$enc/more", "GET", q, JSONObject(), groups)
         val tC = System.currentTimeMillis()
         val relatedRows = more?.optJSONArray("related") ?: JSONArray()
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
         val strings = Strings.forLocale(context, locale)
@@ -219,7 +219,7 @@ object NativeItemExtras {
         if (answer == null || item == null || (type != "movie" && type != "show" && type != "season" && type != "episode")) return null
         if (!skipMore) moreThread.join()
         val more = moreAnswer
-        val prefs = CapacitorPrefs(context)
+        val prefs = AppPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
         val strings = Strings.forLocale(context, locale)

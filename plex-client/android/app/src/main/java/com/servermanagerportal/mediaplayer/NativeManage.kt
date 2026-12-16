@@ -1,7 +1,7 @@
 package com.servermanagerportal.mediaplayer
 
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.Strings
 import org.json.JSONArray
@@ -24,7 +24,7 @@ class NativeManage(
     private val logo: String,
     private val onClosed: (changed: Boolean) -> Unit,
 ) {
-    private val strings = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+    private val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
     private val type = item.optString("type")
     private fun t(k: String, vars: Map<String, Any?> = emptyMap()) = strings.t("mediaPlayerPage.$k", vars)
     private val plugin get() = NativeHomePlugin.instance

@@ -2,7 +2,7 @@ package com.servermanagerportal.mediaplayer
 
 import android.content.Context
 import android.content.Intent
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.PlayerMemory
@@ -187,11 +187,11 @@ object PlayerLauncher {
         /** The page's own picks, when it made them: version index, audio stream id, subtitle stream id ("0" = off). They win over what was remembered. */
         pick: Picks? = null): Intent? {
         val routes = playerRoutes(context)
-        val settings = NativeSettings(CapacitorPrefs(context)).player()
+        val settings = NativeSettings(AppPrefs(context)).player()
         // A finished download plays from the device, as the page did.
         offlineIntent(context, ratingKey, serverId, offsetMs, settings, chooser, askResume)?.let { return it }
         // While the page exists it owns the choices; the exporter keeps a copy under this prefix (the native prefix takes over after the WebView).
-        val memory = PlayerMemory(CapacitorPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+        val memory = PlayerMemory(AppPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
         var play = routes.handle("/api/media-player/play/${enc(ratingKey)}", "GET", playQuery(serverId, offsetMs, null), JSONObject(), setOf("all")) ?: return null
         // What was chosen last time (version per show, audio / subtitle per show, matched by language), as the page did before it started a stream.
         val item0 = play.optJSONObject("item")
@@ -238,7 +238,7 @@ object PlayerLauncher {
             if (!queue.isNullOrEmpty()) queueNeighbors(routes, queue, ratingKey, serverId)
             else routes.handle("/api/media-player/neighbors/${enc(ratingKey)}", "GET", if (serverId.isNullOrBlank()) "" else "server=${enc(serverId)}", JSONObject(), setOf("all"))
         } catch (e: Exception) { null }
-        val clientId = CapacitorPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
+        val clientId = AppPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
         val sessionId = play.optString("sessionId", "")
         val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(
             nextItem = sizedItem(neighbors?.optJSONObject("next")), previousItem = sizedItem(neighbors?.optJSONObject("previous")),
@@ -317,7 +317,7 @@ object PlayerLauncher {
 
     /** A bare stream address (a Home trailer clip) as a full-screen play. */
     fun streamIntent(context: Context, url: String, title: String): Intent {
-        val settings = com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.CapacitorPrefs(context)).player()
+        val settings = com.servermanagerportal.mediaplayer.data.NativeSettings(com.servermanagerportal.mediaplayer.data.AppPrefs(context)).player()
         val play = JSONObject().put("src", url).put("offsetMs", 0).put("item", JSONObject().put("title", title).put("type", "movie").put("ratingKey", ""))
         val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(autoplayNext = false))
         return makeIntent(context, url, title, 0L, "{}", session, settings)
@@ -394,7 +394,7 @@ object PlayerLauncher {
     @JvmStatic
     fun liveStart(context: Context, item: JSONObject, previous: JSONObject?): Live? {
         val routes = playerRoutes(context)
-        val settings = NativeSettings(CapacitorPrefs(context)).player()
+        val settings = NativeSettings(AppPrefs(context)).player()
         var target = JSONObject(item.toString())
         if (target.optString("liveDvrId", "").isEmpty() || (target.optString("liveChannelId", "").isEmpty() && target.optString("liveChannelNumber", "").isEmpty())) {
             // Only a programme card: find its channel on the DVR (the page's lookup).
@@ -405,7 +405,7 @@ object PlayerLauncher {
         val play = routes.handle("/api/media-player/livetv/tune", "POST", "", tuneBody(target), setOf("all")) ?: return null
         val src = play.optString("src", "")
         if (src.isEmpty()) return null
-        val clientId = CapacitorPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
+        val clientId = AppPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
         val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(
             autoplayNext = false, live = true, liveDebug = play.optString("liveDebug", ""),
             timeline = timeline(src, play.optString("sessionId", ""), clientId)))
@@ -416,7 +416,7 @@ object PlayerLauncher {
     @JvmStatic
     fun liveIntent(context: Context, item: JSONObject): Intent? {
         val live = liveStart(context, item, null) ?: return null
-        return makeIntent(context, live.src, live.item.optString("title", item.optString("title", "Live TV")), 0L, live.headers, live.session, NativeSettings(CapacitorPrefs(context)).player())
+        return makeIntent(context, live.src, live.item.optString("title", item.optString("title", "Live TV")), 0L, live.headers, live.session, NativeSettings(AppPrefs(context)).player())
     }
 
     /** A channel change from inside the player: [steps] away from [current] (0 = the same channel again). */

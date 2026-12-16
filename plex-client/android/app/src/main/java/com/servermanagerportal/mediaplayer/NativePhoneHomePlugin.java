@@ -18,11 +18,6 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.servermanagerportal.mediaplayer.compat.JSObject;
-import com.servermanagerportal.mediaplayer.compat.Plugin;
-import com.servermanagerportal.mediaplayer.compat.PluginCall;
-import com.servermanagerportal.mediaplayer.compat.PluginMethod;
-import com.servermanagerportal.mediaplayer.compat.CapacitorPlugin;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -34,42 +29,13 @@ import java.util.List;
  * Native phone Home (beta). Touch-only poster rows drawn above the WebView, below the web header.
  * The page stays the data layer: it sends the rows and opens whatever the user taps.
  */
-@CapacitorPlugin(name = "NativePhoneHome")
-public class NativePhoneHomePlugin extends Plugin {
+public class NativePhoneHomePlugin extends NativeScreenHost {
 
 
     private PhoneHomeView view;
     private NativeHomeImages images;
 
-    /** {rows: "<json>", top: px}: bind the rows and show the view from `top` px down. */
-    @PluginMethod
-    public void show(PluginCall call) {
-        final String json = call.getString("rows", "");
-        final Integer top = call.getInt("top", 0);
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.reject("no activity");
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            try {
-                ensureView(activity);
-                view.bind(parse(json));
-                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
-                int px = Math.max(0, top == null ? 0 : top);
-                if (lp.topMargin != px) {
-                    lp.topMargin = px;
-                    view.setLayoutParams(lp);
-                }
-                view.setVisibility(View.VISIBLE);
-                call.resolve();
-            } catch (Throwable t) {
-                call.reject(String.valueOf(t.getMessage()));
-            }
-        });
-    }
-
-    /** `show` without a PluginCall: Kotlin boot (no web page) puts the phone Home rows up from [top] px. */
+    /** Kotlin boot (no web page) puts the phone Home rows up from [top] px. */
     void showRowsJson(final String json, final int top) {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -110,13 +76,6 @@ public class NativePhoneHomePlugin extends Plugin {
         return true;
     }
 
-    @PluginMethod
-    public void hide(PluginCall call) {
-        final Activity activity = getActivity();
-        if (activity != null && view != null) activity.runOnUiThread(() -> view.setVisibility(View.GONE));
-        call.resolve();
-    }
-
     private NativePhoneGridView grid;
 
     /** The live plugin and a navigation hook (PhoneNavigator): sees opens before they go to JS; true = handled. */
@@ -132,18 +91,6 @@ public class NativePhoneHomePlugin extends Plugin {
     public void load() {
         instance = this;
         PhoneNavigator.INSTANCE.init(getContext());
-    }
-
-    /** An open straight to JS, past the interceptor (a title the navigator could not draw). */
-    void emitRaw(String event, String rowId, String key) {
-        JSObject data = new JSObject();
-        if ("gridOpen".equals(event)) {
-            data.put("key", key);
-        } else {
-            data.put("rowId", rowId);
-            data.put("key", key);
-        }
-        notifyListeners(event, data);
     }
 
     private View emptyView;
@@ -229,11 +176,11 @@ public class NativePhoneHomePlugin extends Plugin {
         return out;
     }
 
-    /** The layer the phone views sit in (the anchor's parent, else the content frame). */
+    /** The layer the phone views sit in (the backdrop's parent, else the content frame). */
     static ViewGroup parentFor(Activity activity) {
         NativePhoneHomePlugin p = instance;
-        android.view.View anchorView = p == null || p.getBridge() == null ? null : p.getBridge().getAnchor();
-        return anchorView != null && anchorView.getParent() instanceof ViewGroup ? (ViewGroup) anchorView.getParent() : activity.findViewById(android.R.id.content);
+        android.view.View layerView = p == null ? null : p.backdrop();
+        return layerView != null && layerView.getParent() instanceof ViewGroup ? (ViewGroup) layerView.getParent() : activity.findViewById(android.R.id.content);
     }
 
     private void ensureView(Activity activity) {
@@ -241,9 +188,9 @@ public class NativePhoneHomePlugin extends Plugin {
         if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
         view = new PhoneHomeView(activity);
         view.setVisibility(View.GONE);
-        android.view.View anchorView = getBridge() == null ? null : getBridge().getAnchor();
-        ViewGroup parent = anchorView != null && anchorView.getParent() instanceof ViewGroup
-            ? (ViewGroup) anchorView.getParent()
+        android.view.View layerView = backdrop();
+        ViewGroup parent = layerView != null && layerView.getParent() instanceof ViewGroup
+            ? (ViewGroup) layerView.getParent()
             : activity.findViewById(android.R.id.content);
         // Above the WebView (touches must reach it); the page keeps its header above `top`.
         parent.addView(view, new ViewGroup.MarginLayoutParams(
@@ -253,19 +200,11 @@ public class NativePhoneHomePlugin extends Plugin {
     private void emit(String rowId, String key) {
         Interceptor hook = interceptor;
         if (hook != null && hook.handle("open", rowId, key)) return;
-        JSObject data = new JSObject();
-        data.put("rowId", rowId);
-        data.put("key", key);
-        notifyListeners("open", data);
     }
 
     private void emitLongPress(String rowId, String key) {
         Interceptor hook = interceptor;
         if (hook != null && hook.handle("longPress", rowId, key)) return;
-        JSObject data = new JSObject();
-        data.put("rowId", rowId);
-        data.put("key", key);
-        notifyListeners("longPress", data);
     }
 
     private final class PhoneHomeView extends FrameLayout {

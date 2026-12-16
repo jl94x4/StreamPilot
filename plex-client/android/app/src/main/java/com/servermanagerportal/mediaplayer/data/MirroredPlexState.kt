@@ -3,7 +3,7 @@ package com.servermanagerportal.mediaplayer.data
 import android.content.Context
 import org.json.JSONObject
 
-/** Read-only string store. In the app it is Capacitor's `CapacitorStorage` SharedPreferences file. */
+/** Read-only string store. In the app it is the `CapacitorStorage` SharedPreferences file (see [AppPrefs]). */
 fun interface KeyValueStore {
     fun get(key: String): String?
 }
@@ -14,8 +14,11 @@ interface KeyValueWriter : KeyValueStore {
     fun remove(key: String)
 }
 
-/** Capacitor Preferences keep each key as-is in the `CapacitorStorage` file, so native code reads what JS mirrored. */
-class CapacitorPrefs(context: Context) : KeyValueWriter {
+/**
+ * The app's key-value store: the `CapacitorStorage` SharedPreferences file. The file keeps the name the WebView app gave
+ * it, so sign-in and the imported settings on upgraded devices are read where they already are.
+ */
+class AppPrefs(context: Context) : KeyValueWriter {
     private val prefs = context.applicationContext.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE)
     override fun get(key: String): String? = prefs.getString(key, null)
     override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }

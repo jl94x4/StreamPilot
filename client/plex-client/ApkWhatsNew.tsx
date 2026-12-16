@@ -82,6 +82,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             title: 'Fixes',
             items: [
                 'The remote can no longer end up with nothing selected: if a screen ever drops the selection, it comes straight back (on the page, or the side menu)',
+                'Devices that updated from the old web-based version free up the space its leftover files used (on a well-used install, a few hundred MB of old image cache)',
             ],
         },
     ],

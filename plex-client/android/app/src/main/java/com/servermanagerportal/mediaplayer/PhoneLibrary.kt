@@ -12,7 +12,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.LibraryBrowse
 import com.servermanagerportal.mediaplayer.data.LibraryQueryState
@@ -88,11 +88,11 @@ object PhoneLibrary {
         this.activity = activity; key = libraryKey; title = libraryTitle; libType = type; letter = ""
         val c = activity.applicationContext
         LibraryStates.attach(c)
-        strings = Strings.forLocale(c, CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
-        val fixed = NativeSettings(CapacitorPrefs(c)).player().optString("libraryDefaultSort", "remember").let { if (it.isEmpty() || it == "remember") "" else it }
+        strings = Strings.forLocale(c, AppPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val fixed = NativeSettings(AppPrefs(c)).player().optString("libraryDefaultSort", "remember").let { if (it.isEmpty() || it == "remember") "" else it }
         sort = LibraryStates.get(key)?.optString("sort")?.takeIf { it.isNotEmpty() } ?: fixed.ifEmpty { "titleSort" }
         isOpen = true; PhoneChrome.active = libraryTitle
-        mode = if (NativeSettings(CapacitorPrefs(c)).player().optString("libraryStartTab") == "recommended") "home" else "browse"
+        mode = if (NativeSettings(AppPrefs(c)).player().optString("libraryStartTab") == "recommended") "home" else "browse"
         while (cards.length() > 0) cards.remove(0)
         total = 0; square = false; base = 0
         NativePhoneHomePlugin.instance?.hideRows()
@@ -373,8 +373,8 @@ object PhoneLibrary {
         Thread {
             try {
                 val c = a.applicationContext
-                val state = MirroredPlexState(CapacitorPrefs(c))
-                val screen = LibraryScreen(LibraryBrowse(PlexClient(state, HttpUrlTransport()), state)::browse, NativeSettings(CapacitorPrefs(c))::player)
+                val state = MirroredPlexState(AppPrefs(c))
+                val screen = LibraryScreen(LibraryBrowse(PlexClient(state, HttpUrlTransport()), state)::browse, NativeSettings(AppPrefs(c))::player)
                 val st = (LibraryStates.get(key) ?: JSONObject().put("media", JSONObject())).put("sort", sort)
                 val query = HashMap(LibraryQueryState.query(st, letter))
                 query["start"] = (if (reset) 0 else base + cards.length()).toString(); query["size"] = WINDOW.toString()

@@ -3,7 +3,7 @@ package com.servermanagerportal.mediaplayer
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.ItemImages
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.NativeUserData
@@ -74,7 +74,7 @@ object NativeWatchTogether {
         active = true
         enterPhone(plugin)
         if (phone && phonePrevious == null) phonePrevious = NativeHomePlugin.interceptor
-        val prefs = CapacitorPrefs(ctx)
+        val prefs = AppPrefs(ctx)
         strings = Strings.forLocale(ctx, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(event, rowId, k) }
         render()
@@ -104,7 +104,7 @@ object NativeWatchTogether {
         active = true
         enterPhone(plugin)
         if (phone && phonePrevious == null) phonePrevious = NativeHomePlugin.interceptor
-        val prefs = CapacitorPrefs(ctx)
+        val prefs = AppPrefs(ctx)
         strings = Strings.forLocale(ctx, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         WatchTogetherSession.leaveRoom()
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(event, rowId, k) }
@@ -174,7 +174,7 @@ object NativeWatchTogether {
         data.optJSONObject("room")?.optJSONArray("roster")?.let { roster ->
             for (i in 0 until roster.length()) roster.optJSONObject(i)?.let { p -> if (p.optString("name") == userName && p.optString("thumb").isEmpty() && userThumb.isNotEmpty()) p.put("thumb", userThumb) }
         }
-        val settings = NativeSettings(CapacitorPrefs(ctx)).player()
+        val settings = NativeSettings(AppPrefs(ctx)).player()
         val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
         val dm = ctx.resources.displayMetrics
         val extras = JSONObject().put("tv", !phone).put("vw", if (phone) dm.widthPixels / dm.density / 2.0 else 960.0).put("focus", lastKey).put("accent", accent).put("backdrop", backdrop)

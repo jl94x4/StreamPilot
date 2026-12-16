@@ -3,7 +3,7 @@ package com.servermanagerportal.mediaplayer
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.ItemChips
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.NativeUserData
@@ -59,7 +59,7 @@ object PlayPrompts {
         return true
     }
 
-    private fun strings(context: Context) = Strings.forLocale(context, CapacitorPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+    private fun strings(context: Context) = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
 
     private fun abs(url: String) = if (Regex("^https?://").containsMatchIn(url)) url else ""
 
@@ -189,7 +189,7 @@ object PlayPrompts {
             val got = ask(context, tv, phone)
             val picked = Regex("^v(\\d+)$").find(got)?.groupValues?.get(1)?.toIntOrNull() ?: Regex("^sheet:version:(\\d+)$").find(got)?.groupValues?.get(1)?.toIntOrNull() ?: -1
             val index = if (picked in 0 until versions.length()) versions.optJSONObject(picked)?.let { if (it.has("mediaIndex")) it.optInt("mediaIndex", picked) else picked } ?: picked else -1
-            if (index >= 0) PlayerMemory(CapacitorPrefs(context), NativeUserData.dataPrefix())
+            if (index >= 0) PlayerMemory(AppPrefs(context), NativeUserData.dataPrefix())
                 .writeVersionChoice(Js.str(it0.opt("ratingKey")), Js.str(it0.opt("type")), Js.str(it0.opt("grandparentRatingKey")), index)
             return index
         }

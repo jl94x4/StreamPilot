@@ -5,7 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import com.servermanagerportal.mediaplayer.data.BrowseCards
 import com.servermanagerportal.mediaplayer.data.BrowseLayout
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
@@ -36,7 +36,7 @@ object NativeSearch {
     fun open(activity: Activity) {
         this.activity = activity; open = true; query = ""
         val c = activity.applicationContext
-        strings = Strings.forLocale(c, CapacitorPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        strings = Strings.forLocale(c, AppPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         NativeHomePlugin.instance?.showBrowseJsonKeepFocus(JSONObject().put("items", JSONArray()).put("layout", layout().toJson()).toString(), 960.0, NativeTheme.spaced(NativeTheme.surface))
         push()
         showHistory()
@@ -86,7 +86,7 @@ object NativeSearch {
     private var historyView: android.view.View? = null
     private var focusAfter = false
 
-    private fun memory(a: Activity) = com.servermanagerportal.mediaplayer.data.PlayerMemory(CapacitorPrefs(a.applicationContext), NativeUserData.dataPrefix())
+    private fun memory(a: Activity) = com.servermanagerportal.mediaplayer.data.PlayerMemory(AppPrefs(a.applicationContext), NativeUserData.dataPrefix())
 
     private fun hideHistory() {
         val v = historyView ?: return
@@ -180,13 +180,13 @@ object NativeSearch {
                 val found = HashMap<String, List<Pair<String, String>>>()
                 val results: List<JSONObject> = if (q.length < 2) emptyList() else {
                     val c = a.applicationContext
-                    val prefs = CapacitorPrefs(c)
+                    val prefs = AppPrefs(c)
                     val state = MirroredPlexState(prefs)
                     mergeServers(byType(Js.list(SearchService(PlexClient(state, HttpUrlTransport()), state, { com.servermanagerportal.mediaplayer.data.NativeSettings(prefs).player().optJSONArray("searchExcludedLibraries")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.toSet() } ?: emptySet() }).search(q).opt("results"))), found)
                 }
                 if (mine != seq || !open) return@Thread
                 copies.clear(); copies.putAll(found)
-                val settings = NativeSettings(CapacitorPrefs(a.applicationContext)).player()
+                val settings = NativeSettings(AppPrefs(a.applicationContext)).player()
                 // each kind keeps its own shape: posters 2:3, music square, episodes 16:9
                 val cards = JSONArray()
                 fun shape(o: JSONObject) = when (o.optString("type")) { "artist", "album", "track" -> "sq"; "episode" -> "ls"; "person" -> "sq"; else -> "po" }
@@ -260,10 +260,10 @@ object NativeSearch {
         val c = a.applicationContext
         Thread {
             try {
-                val names = MirroredPlexState(CapacitorPrefs(c)).enabledServers().associate { it.id to it.name }
+                val names = MirroredPlexState(AppPrefs(c)).enabledServers().associate { it.id to it.name }
                 val items = JSONArray()
                 val acts = ArrayList<Pair<String, String>>()
-                val state = MirroredPlexState(CapacitorPrefs(c))
+                val state = MirroredPlexState(AppPrefs(c))
                 val client = PlexClient(state, HttpUrlTransport())
                 val servers = state.enabledServers().associateBy { it.id }
                 val type = typeOf[key].orEmpty()

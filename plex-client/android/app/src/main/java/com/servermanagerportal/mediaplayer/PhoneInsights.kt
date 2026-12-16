@@ -4,7 +4,7 @@ import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
 import com.servermanagerportal.mediaplayer.data.ActivityPages
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.InsightsScreen
 import com.servermanagerportal.mediaplayer.data.InsightsStrings
@@ -43,7 +43,7 @@ object PhoneInsights {
         Thread {
             try {
                 val c = activity.applicationContext
-                val prefs = CapacitorPrefs(c)
+                val prefs = AppPrefs(c)
                 val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
                 val strings = Strings.forLocale(c, locale)
                 val words = InsightsStrings.forPage(strings)

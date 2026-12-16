@@ -2,7 +2,7 @@ package com.servermanagerportal.mediaplayer
 
 import android.app.Activity
 import android.content.Context
-import com.servermanagerportal.mediaplayer.data.CapacitorPrefs
+import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.PlayerSettingsModel
@@ -44,7 +44,7 @@ object NativeSettingsScreen {
         act = activity
         Thread {
             try {
-                val prefs = CapacitorPrefs(c)
+                val prefs = AppPrefs(c)
                 val ns = NativeSettings(prefs)
                 val prefix = NativeUserData.dataPrefix()
                 strings = Strings.forLocale(c, prefs.get(prefix + "discoverUiLocale") ?: "en")
@@ -120,7 +120,7 @@ object NativeSettingsScreen {
         val c = context!!
         val v = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }
         val m = c.resources.displayMetrics
-        val names = com.servermanagerportal.mediaplayer.data.MirroredPlexState(CapacitorPrefs(c)).allServers().map { it.name }
+        val names = com.servermanagerportal.mediaplayer.data.MirroredPlexState(AppPrefs(c)).allServers().map { it.name }
         h("This device")
         p("Version " + v.ifEmpty { "unknown" })
         val kind = if (c.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) "TV" else if (m.widthPixels / m.density >= 600f) "Tablet" else "Phone"
@@ -139,7 +139,7 @@ object NativeSettingsScreen {
 
     /** The Account tab: auto sign-in and the server list write at once (device stores); the portal address is a draft until Save. */
     private fun accountInfo(): SettingsSchema.AccountInfo {
-        val c = context!!; val prefs = CapacitorPrefs(c); val state = com.servermanagerportal.mediaplayer.data.MirroredPlexState(prefs)
+        val c = context!!; val prefs = AppPrefs(c); val state = com.servermanagerportal.mediaplayer.data.MirroredPlexState(prefs)
         val ids = state.enabledIds()
         val servers = state.allServers().map { SettingsSchema.Server(it.id, it.name, ids.isEmpty() || it.id in ids) }
         val d = draft!!
@@ -153,7 +153,7 @@ object NativeSettingsScreen {
         val row = (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { o -> o.optJSONArray("keys")?.let { ks -> (0 until ks.length()).any { ks.optString(it) == key } } == true }
         if (row?.optString("k") == "input") { d.portalUrl = value; push(); return }
         val e = SettingsSchema(d.draft, strings!!).accountPress(info, key) ?: return
-        val prefs = CapacitorPrefs(c)
+        val prefs = AppPrefs(c)
         e.autoSignIn?.let { if (it) prefs.put(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN, "1") else prefs.remove(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) }
         e.serverIds?.let { ids -> com.servermanagerportal.mediaplayer.data.ServerSelection(prefs).save(JSONObject().put("enabledIds", JSONArray(ids))); changed = true; NativeChrome.refresh() }
         if (e.clearPortal) d.portalUrl = ""
@@ -234,7 +234,7 @@ object NativeSettingsScreen {
         if (key == "save") {
             Thread {
                 try {
-                    val res = SettingsSave(CapacitorPrefs(c), NativeUserData.dataPrefix()).save(d)
+                    val res = SettingsSave(AppPrefs(c), NativeUserData.dataPrefix()).save(d)
                     if (res.ok) { changed = true; NativeAppearance.apply(c); NativeChrome.refresh() }
                     status = if (res.ok) t("settingsSaved") else res.error.ifEmpty { t("settingsSaveError") }
                     statusErr = !res.ok
@@ -300,7 +300,7 @@ object NativeSettingsScreen {
             for (ms in longArrayOf(120, 400)) h.postDelayed({ if (open) NativeHomePlugin.instance?.refocusSettingsIfLost() }, ms)
         }
         if (key == "navigationSound" && value.isNotEmpty()) NativeNavSound.preview(value)
-        if (patch.immediate) try { SettingsSave(CapacitorPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); changed = true; NativeAppearance.apply(context!!); NativeChrome.refresh() } catch (ex: Exception) { SpLog.swallowed(ex) }
+        if (patch.immediate) try { SettingsSave(AppPrefs(context!!), NativeUserData.dataPrefix()).saveNow(d.draft); changed = true; NativeAppearance.apply(context!!); NativeChrome.refresh() } catch (ex: Exception) { SpLog.swallowed(ex) }
         push()
     }
 
