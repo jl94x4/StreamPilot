@@ -328,8 +328,9 @@ final class NativeLibHeader extends FrameLayout {
             focusIdx = i;
             body.invalidate();
             scheduleNotify();
-        } else if (up) {
-            // the header row is the top of the page: Up stays on it instead of dropping into the grid
+        } else if (up || right) {
+            // the header row is the top of the page: Up stays on it instead of dropping into the grid; Right off its last
+            // control stays too (handed off, nothing took it and the focus fell to a card half way down the grid)
         } else if (event.getRepeatCount() == 0) {
             handoff(dir);
         }

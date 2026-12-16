@@ -76,6 +76,9 @@ object NativeBrowse {
         if (!open || curKey.isEmpty() || NativeSearch.open) return false
         if (event == "browseHandoff" && rowId == "up") { NativeHomePlugin.instance?.focusHeaderNative(if (tabMode == "browse") "lh~library-sort" else "lh~library-tab-$tabMode"); return true }
         if (event == "railHandoff" && rowId == "down" && key.startsWith("lh~")) { NativeHomePlugin.instance?.focusBrowseKey(lastCard); return true }
+        // Left off the header's first control opens the side menu (unhandled, the focus fell to whatever card Android picked,
+        // often half way down the grid)
+        if (event == "railHandoff" && rowId == "left" && key.startsWith("lh~")) { NativeChrome.openMenu(); return true }
         val a = host ?: return false
         if (event == "edgeUp" && tabMode == "home") { NativeHomePlugin.instance?.focusHeaderNative("lh~library-tab-home"); return true }
         if (event == "back" && pickerIds.isEmpty() && subName.isNotEmpty()) { upFromSub(a); return true }
@@ -513,7 +516,16 @@ object NativeBrowse {
         .put("x", x).put("y", 19.5).put("w", w).put("h", 26).put("c", if (active) -1 else -1929379841L.toInt()).put("bg", 0)
 
     private fun header(context: Context, title: String, total: Int, sort: String = "Title", active: String = "browse"): JSONObject {
-        val tw = 113.82 * title.length / 13.0 // title width is only used for placing tabs: ~8.75 units per character at 18.5
+        // Measured in the font the header draws with (layout units, as NativeLibHeader draws them): a per-character guess was
+        // tuned for the old font and cut wider fonts off ("Movi...", "8,959 titl...").
+        fun width(text: String, size: Float, weight: Int, spacing: Float): Double {
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.typeface = NativeHomeView.font(context, weight); p.textSize = size; p.letterSpacing = spacing
+            return p.measureText(text).toDouble()
+        }
+        val tw = width(title, 18.5f, 800, -0.02f)
+        val countText = String.format(java.util.Locale.US, "%,d titles", total)
+        val countW = width(countText, 10f, 500, 0f)
         val x0 = 67.5 + tw + 22.5
         val tabs = JSONArray()
         tabs.put(tab("library-tab-home", "Recommended", x0, 97.34, active == "home"))
@@ -530,7 +542,7 @@ object NativeBrowse {
         if (active == "browse") tabs.put(button("library-filters", "Filters", 126.77 + dx, 66.37, 153.77 + dx, 28.37, 137.77 + dx, 65.75, 11.0, 2.25,
             listOf("M10 5H3", "M12 19H3", "M14 3v4", "M16 17v4", "M21 12h-9", "M21 19h-5", "M21 5h-7", "M8 10v4", "M8 12H3")))
         return JSONObject().put("vw", 960).put("follow", true).put("hidden", false).put("size", 11.5).put("weight", 700).put("sp", 0.02)
-            .put("notes", if (active != "browse") JSONArray() else JSONArray().put(JSONObject().put("t", String.format(java.util.Locale.US, "%,d titles", total)).put("x", 203.64 + dx).put("y", 63.75).put("w", 50.13).put("h", 15).put("s", 10).put("c", -2130706433)))
+            .put("notes", if (active != "browse") JSONArray() else JSONArray().put(JSONObject().put("t", countText).put("x", 203.64 + dx).put("y", 63.75).put("w", countW + 2.0).put("h", 15).put("s", 10).put("c", -2130706433)))
             .put("tabs", tabs).put("title", title).put("tx", 67.5).put("ty", 20).put("tw", tw + 8).put("th", 20).put("ts", 18.5)
     }
 }
