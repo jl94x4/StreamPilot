@@ -315,6 +315,7 @@ object NativeChrome {
         if (focusRows) {
             val pl = NativeHomePlugin.instance
             if (NativeNavigator.active) pl?.focusPageNative()
+            else if (NativeLiveTv.open) pl?.focusLiveTvNative()
             else if (NativeSettingsScreen.open) pl?.focusSettingsKey("tab:" + NativeSettingsScreen.currentTab())
             else if (NativeBrowse.open) pl?.focusBrowseKey(NativeBrowse.lastCard)
             else pl?.focusRowsNative()

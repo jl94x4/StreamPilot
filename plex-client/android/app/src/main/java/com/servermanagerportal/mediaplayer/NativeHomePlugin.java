@@ -877,6 +877,12 @@ public class NativeHomePlugin extends NativeScreenHost {
                 if (infoView == null) {
                     ensureView(activity);
                     if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+    /** Hands the remote to the Live TV screen (the side menu closed over it). */
+    void focusLiveTvNative() {
+        final Activity activity = getActivity();
+        if (activity != null && liveTv != null) activity.runOnUiThread(() -> liveTv.requestFocusInside());
+    }
+
                     infoView = new NativeInfoView(activity, images, () -> emit("infoClose", "", ""));
                     ViewGroup parent = activity.findViewById(android.R.id.content);
                     parent.addView(infoView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

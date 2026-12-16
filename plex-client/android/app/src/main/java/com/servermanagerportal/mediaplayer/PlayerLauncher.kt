@@ -406,10 +406,12 @@ object PlayerLauncher {
         val src = play.optString("src", "")
         if (src.isEmpty()) return null
         val clientId = AppPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
+        // A free channel's playlist carries its own session in the query and its CDN is not Plex: send no headers (the account token stays in the one URL) and report nothing back.
+        val free = com.servermanagerportal.mediaplayer.data.PlexFreeTv.isFreeSrc(src)
         val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(
             autoplayNext = false, live = true, liveDebug = play.optString("liveDebug", ""),
-            timeline = timeline(src, play.optString("sessionId", ""), clientId)))
-        return Live(src, headers(src, clientId).toString(), session, play.optJSONObject("item") ?: target)
+            timeline = if (free) null else timeline(src, play.optString("sessionId", ""), clientId)))
+        return Live(src, if (free) "{}" else headers(src, clientId).toString(), session, play.optJSONObject("item") ?: target)
     }
 
     /** The player intent for a live airing or channel (tunes it first); null when it cannot be tuned. */
@@ -417,6 +419,7 @@ object PlayerLauncher {
     fun liveIntent(context: Context, item: JSONObject): Intent? {
         val live = liveStart(context, item, null) ?: return null
         return makeIntent(context, live.src, live.item.optString("title", item.optString("title", "Live TV")), 0L, live.headers, live.session, NativeSettings(AppPrefs(context)).player())
+            .putExtra(PlayerActivity.EXTRA_LIVE_ITEM, live.item.toString())
     }
 
     /** A channel change from inside the player: [steps] away from [current] (0 = the same channel again). */

@@ -11,6 +11,7 @@ import com.servermanagerportal.mediaplayer.data.LiveTvService
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.PlexClient
+import com.servermanagerportal.mediaplayer.data.PlexFreeTv
 import com.servermanagerportal.mediaplayer.data.Strings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -56,7 +57,7 @@ object PhoneLiveTv {
                 strings = Strings.forLocale(c, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 push("loading", "")
                 val state = MirroredPlexState(prefs)
-                val service = LiveTvService(PlexClient(state, HttpUrlTransport()), state)
+                val service = LiveTvService(PlexClient(state, HttpUrlTransport()), state, free = PlexFreeTv.forApp(prefs))
                 val guide = service.guide(mapOf("hours" to "4"))
                 val groups = Js.list(guide.opt("guides"))
                 guideRows = groups.flatMap { Js.list(it.opt("rows")) }

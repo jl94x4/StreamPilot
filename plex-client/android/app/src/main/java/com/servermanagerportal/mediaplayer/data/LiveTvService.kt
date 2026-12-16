@@ -13,6 +13,8 @@ class LiveTvService(
     private val client: PlexClient,
     private val state: PlexState,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Plex's free channels, shown after the DVR's; null when this caller has none. */
+    private val free: PlexFreeTv? = null,
 ) {
     companion object {
         private class Hit(val prefix: String, val query: Int)
@@ -63,10 +65,14 @@ class LiveTvService(
     }
 
     fun sources(): JSONObject {
-        val all = state.enabledServers().flatMap { server -> try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() } }
+        val dvrs = state.enabledServers().flatMap { server -> try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() } }
+        val all = dvrs + listOfNotNull(freeSource())
         return JSONObject().put("sources", JSONArray(all))
             .put("available", all.any { Js.list(it.opt("channels")).isNotEmpty() })
     }
+
+    private fun freeSource(): JSONObject? = try { free?.source() } catch (_: Exception) { null }
+    private fun freeWanted(query: Map<String, String>): Boolean { val w = query["server"].orEmpty(); return w.isEmpty() || w == PlexFreeTv.SOURCE_ID }
 
     // ---- guide ----
 
@@ -121,6 +127,12 @@ class LiveTvService(
                         }))
                     })))
             }
+        }
+        if (free != null && freeWanted(query)) {
+            val rows = try { free.guideRows(startsAt, endsAt) } catch (_: Exception) { emptyList() }
+            if (rows.isNotEmpty()) guides.add(JSONObject()
+                .put("source", JSONObject().put("id", PlexFreeTv.SOURCE_ID).put("serverId", PlexFreeTv.SOURCE_ID).put("serverName", PlexFreeTv.SOURCE_NAME).put("tuners", JSONObject.NULL))
+                .put("startsAt", startsAt).put("endsAt", endsAt).put("rows", JSONArray(rows)))
         }
         return JSONObject().put("startsAt", startsAt).put("endsAt", endsAt).put("guides", JSONArray(guides))
     }
@@ -194,6 +206,7 @@ class LiveTvService(
                 items.addAll(enrichWithLibraryArt(airings, server))
             }
         }
+        if (free != null && freeWanted(query)) items.addAll(try { free.onNow() } catch (_: Exception) { emptyList() })
         return JSONObject().put("items", JSONArray(items))
     }
 }

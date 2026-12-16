@@ -121,6 +121,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("plexNavigation")
         r.tg("showWatchlist")
         r.tg("showOnNowHome")
+        r.tg("showFreeChannels", on = settings.optBoolean("showFreeChannels", true))
         val trailers = str("homeTrailers", "off")
         r.ch("homeTrailers", trailers, pick("homeTrailers", listOf("off", "tv", "movies", "both")))
         if (trailers != "off") {

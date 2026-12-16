@@ -9,6 +9,7 @@ import com.servermanagerportal.mediaplayer.data.LiveTvService
 import com.servermanagerportal.mediaplayer.data.MirroredPlexState
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.PlexClient
+import com.servermanagerportal.mediaplayer.data.PlexFreeTv
 import com.servermanagerportal.mediaplayer.data.Strings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,6 +32,8 @@ object NativeLiveTv {
     private var onNowItems: List<JSONObject> = emptyList()
     private var strings: Strings? = null
     private var error = ""
+    private var airings = ArrayList<JSONObject>()
+    private var busy = false
 
     fun open(activity: Activity) {
         this.activity = activity
@@ -41,7 +44,7 @@ object NativeLiveTv {
                 val prefs = AppPrefs(c)
                 strings = Strings.forLocale(c, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 val state = MirroredPlexState(prefs)
-                val service = LiveTvService(PlexClient(state, HttpUrlTransport()), state)
+                val service = LiveTvService(PlexClient(state, HttpUrlTransport()), state, free = PlexFreeTv.forApp(prefs))
                 push(loading = true)
                 val guide = service.guide(mapOf("hours" to "4"))
                 val groups = Js.list(guide.opt("guides"))
@@ -52,6 +55,27 @@ object NativeLiveTv {
                 if (guideRows.isEmpty()) error = t("liveTvEmpty")
             } catch (e: Exception) { error = e.message ?: t("liveTvError"); guideRows = emptyList() }
             push(loading = false)
+        }.start()
+    }
+
+    /** Tunes the airing's channel (the DVR's, or a free Plex channel) and opens the native player on it. */
+    private fun play(item: JSONObject) {
+        val a = activity ?: return
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                val intent = PlayerLauncher.liveIntent(a.applicationContext, item)
+                if (intent == null) { a.runOnUiThread { AppToast.show(a, "Could not tune that channel.", false) }; return@Thread }
+                a.runOnUiThread {
+                    PlayerBridge.get().setPlayerForeground(true)
+                    a.startActivity(intent)
+                    a.overridePendingTransition(0, 0)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("NativeLiveTv", "tune failed: ${SpLog.msg(e)}")
+                a.runOnUiThread { AppToast.show(a, "Could not tune that channel.", false) }
+            } finally { busy = false }
         }.start()
     }
 
@@ -85,7 +109,9 @@ object NativeLiveTv {
             .ifEmpty { onNowItems }
         val nextRow = guideRows.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") > at }?.let { withCh(it, row) } }
         val airs = JSONArray()
+        airings = ArrayList()
         fun add(a: JSONObject): Int {
+            airings.add(a)
             val cast = Js.list(a.opt("cast")).take(3).map { s(it.opt("name")) }.filter { it.isNotEmpty() }
             val from = a.optLong("liveStartsAt"); val to = a.optLong("liveEndsAt")
             val isShow = s(a.opt("showTitle")).isNotEmpty() || s(a.opt("episodeTitle")).isNotEmpty()
@@ -136,7 +162,7 @@ object NativeLiveTv {
             "liveTvKey" -> {
                 val kind = key.substringBefore(':'); val arg = key.substringAfter(':', "")
                 if (kind == "lt-tab") { tab = if (arg == "onnow") "onnow" else "guide"; push(false) }
-                else if (kind == "lt-open" || kind == "lt-watch") activity?.let { AppToast.show(it, "Playing live TV needs the web page for now.", false) }
+                else if (kind == "lt-open" || kind == "lt-watch") airings.getOrNull(arg.toIntOrNull() ?: -1)?.let { play(it) }
                 return true
             }
             "back" -> { close(); NativeHomePlugin.instance?.restoreHome(); NativeChrome.setActive("Home"); return true }
