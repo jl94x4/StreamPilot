@@ -153,7 +153,7 @@ object NativeLiveTv {
         if (tab == "guide" && !hasLocal && hasFree) tab = "plex"
         if (tab == "plex" && !hasFree) tab = "guide"
         val tabs = JSONArray()
-        if (hasLocal || !hasFree) tabs.put(JSONObject().put("id", "guide").put("label", t("liveTvGuide")))
+        if (hasLocal || !hasFree) tabs.put(JSONObject().put("id", "guide").put("label", if (hasFree) "Local" else t("liveTvGuide")))
         if (hasFree) tabs.put(JSONObject().put("id", "plex").put("label", PlexFreeTv.SOURCE_NAME))
         tabs.put(JSONObject().put("id", "onnow").put("label", t("liveTvOnNow")))
         val visible = when (tab) { "plex" -> guideRows.filter(isFree); "guide" -> guideRows.filterNot(isFree); else -> guideRows }
