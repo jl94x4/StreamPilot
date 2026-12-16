@@ -54,6 +54,12 @@ object NativeTheme {
         "valentines" to festive(fadeWarm = 0xFF4C0D24.toInt(), fadeCool = 0xFF2D1236.toInt()),
         // daffodil / spring sky, both kept dark enough for white text
         "easter" to festive(fadeWarm = 0xFF3B3313.toInt(), fadeCool = 0xFF23304A.toInt()),
+        // gold-flecked olive / shamrock green (clover garland, falling shamrocks)
+        "stpatricks" to festive(fadeWarm = 0xFF3A3510.toInt(), fadeCool = 0xFF0E3B24.toInt()),
+        // lantern red / deep plum night (red paper lanterns, gold fireworks)
+        "lunar" to festive(fireworks = true, fadeWarm = 0xFF4E0B13.toInt(), fadeCool = 0xFF2B0F26.toInt()),
+        // sunlit amber / sea teal (bunting flags, drifting bubbles)
+        "summer" to festive(fadeWarm = 0xFF4A3008.toInt(), fadeCool = 0xFF0B3A4C.toInt()),
     )
 
     /** A seasonal theme drawn by [NativeFireworksView] (its sky) and [ChristmasDecor] (tinsel and lights in its colours). */
@@ -72,6 +78,8 @@ object NativeTheme {
         Window("valentines", 2, 7, 2, 14),
         Window("halloween", 10, 24, 10, 31),
         Window("bonfire", 11, 1, 11, 6),
+        Window("stpatricks", 3, 10, 3, 17),
+        Window("summer", 6, 21, 8, 31),
         Window("christmas", 12, 1, 12, 26),
         Window("newyear", 12, 27, 1, 1),
     )
@@ -83,6 +91,19 @@ object NativeTheme {
         val i = c / 4; val k = c % 4; val l = (32 + 2 * e + 2 * i - h - k) % 7; val m = (a + 11 * h + 22 * l) / 451
         val month = (h + l - 7 * m + 114) / 31; val day = ((h + l - 7 * m + 114) % 31) + 1
         return month * 100 + day
+    }
+
+    /** Lunar New Year's Day (the new moon's date) of each year, as month * 100 + day. Outside the table there is no Lunar New Year window. */
+    private val lunarDays = mapOf(2026 to 217, 2027 to 206, 2028 to 126, 2029 to 213, 2030 to 203, 2031 to 123, 2032 to 211,
+        2033 to 131, 2034 to 219, 2035 to 208, 2036 to 128, 2037 to 215, 2038 to 204, 2039 to 124, 2040 to 212)
+
+    /** Auto's Lunar New Year: the day before New Year's Day through the Lantern Festival week (the 7 days after). */
+    private fun inLunar(year: Int, month: Int, day: Int): Boolean {
+        val d = lunarDays[year] ?: return false
+        val ny = java.util.Calendar.getInstance().apply { clear(); set(year, d / 100 - 1, d % 100) }
+        val today = java.util.Calendar.getInstance().apply { clear(); set(year, month - 1, day) }
+        val diff = Math.round((today.timeInMillis - ny.timeInMillis) / 86_400_000.0)
+        return diff in -1..7
     }
 
     /** Auto's Easter: the week before Easter Sunday (Palm Sunday) through Easter Monday. */
@@ -104,6 +125,8 @@ object NativeTheme {
                              day: Int = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH),
                              year: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)): String {
         if (inEaster(year, month, day)) return "easter"
+        // Valentine's Day itself (13-14 Feb) keeps its theme when the two windows meet
+        if (inLunar(year, month, day) && !(month == 2 && day >= 13)) return "lunar"
         val today = month * 100 + day
         for (w in schedule) {
             val from = w.fromMonth * 100 + w.fromDay

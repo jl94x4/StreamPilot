@@ -25,20 +25,37 @@ class NativeThemeTest {
     }
 
     @Test fun theSettingOffersAutoDefaultAndEverySeasonalTheme() {
-        assertEquals(listOf("auto", "default", "christmas", "newyear", "halloween", "bonfire", "valentines", "easter"), NativeTheme.keys)
+        assertEquals(listOf("auto", "default", "christmas", "newyear", "halloween", "bonfire", "valentines", "easter", "stpatricks", "lunar", "summer"), NativeTheme.keys)
     }
 
     @Test fun autoRunsValentinesHalloweenAndBonfireNightOnTheirDates() {
-        assertEquals("default", NativeTheme.scheduled(2, 6, 2027))
-        assertEquals("valentines", NativeTheme.scheduled(2, 7, 2027))
-        assertEquals("valentines", NativeTheme.scheduled(2, 14, 2027))
-        assertEquals("default", NativeTheme.scheduled(2, 15, 2027))
+        assertEquals("default", NativeTheme.scheduled(2, 6, 2028))
+        assertEquals("valentines", NativeTheme.scheduled(2, 7, 2028))
+        assertEquals("valentines", NativeTheme.scheduled(2, 14, 2028))
+        assertEquals("default", NativeTheme.scheduled(2, 15, 2028))
         assertEquals("default", NativeTheme.scheduled(10, 23, 2027))
         assertEquals("halloween", NativeTheme.scheduled(10, 24, 2027))
         assertEquals("halloween", NativeTheme.scheduled(10, 31, 2027))
         assertEquals("bonfire", NativeTheme.scheduled(11, 1, 2027))
         assertEquals("bonfire", NativeTheme.scheduled(11, 6, 2027))
         assertEquals("default", NativeTheme.scheduled(11, 7, 2027))
+    }
+
+    @Test fun autoRunsStPatricksLunarNewYearAndSummer() {
+        assertEquals("default", NativeTheme.scheduled(3, 9, 2027))
+        assertEquals("stpatricks", NativeTheme.scheduled(3, 10, 2027))
+        assertEquals("stpatricks", NativeTheme.scheduled(3, 17, 2027))
+        assertEquals("default", NativeTheme.scheduled(3, 18, 2027))
+        // 2027: Lunar New Year is 6 February, the window runs the day before to 7 days after
+        assertEquals("default", NativeTheme.scheduled(2, 4, 2027))
+        assertEquals("lunar", NativeTheme.scheduled(2, 5, 2027))
+        assertEquals("lunar", NativeTheme.scheduled(2, 12, 2027))
+        assertEquals("valentines", NativeTheme.scheduled(2, 13, 2027)) // Valentine's Day keeps its theme
+        assertEquals("valentines", NativeTheme.scheduled(2, 14, 2027))
+        assertEquals("default", NativeTheme.scheduled(6, 20, 2027))
+        assertEquals("summer", NativeTheme.scheduled(6, 21, 2027))
+        assertEquals("summer", NativeTheme.scheduled(8, 31, 2027))
+        assertEquals("default", NativeTheme.scheduled(9, 1, 2027))
     }
 
     @Test fun easterSundayFollowsTheComputus() {

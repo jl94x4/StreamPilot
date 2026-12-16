@@ -104,7 +104,8 @@ final class NativeGarlandView extends Drawable {
             shown = null;
             host = null;
         }
-        if (!want || shown != null) return;
+        if (!want) return;
+        if (shown != null) { shown.invalidateSelf(); return; } // the theme changed under a hung garland (Settings' preview): draw it again
         float d = activity.getResources().getDisplayMetrics().density;
         NativeGarlandView g = new NativeGarlandView(d);
         Runnable place = () -> g.setBounds(0, 0, content.getWidth(), Math.round(70f * d));

@@ -43,6 +43,9 @@ final class NativeMenuView extends FrameLayout {
 
         /** Any key: the page's idle timer (screensaver) cannot see native keys. */
         void onActivity();
+
+        /** The highlight moved to row [index] (Settings previews a theme as the list is walked). */
+        default void onFocusRow(int index) {}
     }
 
     /** All menu text (title, items, values, stars) is drawn 10% under its base size. */
@@ -624,7 +627,9 @@ final class NativeMenuView extends FrameLayout {
     private void select(int at, boolean smooth) {
         if (at < 0 || at >= cells.size()) return;
         if (sel >= 0 && sel < cells.size()) paint(cells.get(sel), false);
+        int before = sel;
         sel = at;
+        if (before != at) listener.onFocusRow(at);
         Cell cell = cells.get(at);
         paint(cell, true);
         final View v = cell.view;

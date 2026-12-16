@@ -20,7 +20,7 @@ import java.util.Random;
  * A seasonal theme's sky, behind Home and the title pages (over the backdrop, under the copy and rows, like the snow): the
  * theme's bunting hung across the top right of the picture, its moving pieces ([Spec]) and, for New Year and Bonfire Night,
  * fireworks bursting across the upper part of the screen (New Year: every few bursts one writes the year in gold sparks).
- * New Year: confetti; Halloween: bats; Bonfire Night: rising embers; Valentine's: drifting hearts; Easter: blossom and eggs.
+ * New Year: confetti; Halloween: bats; Bonfire Night: rising embers; Valentine's: drifting hearts; Easter: blossom and eggs; St Patrick's: shamrocks; Lunar New Year: gold and red confetti with fireworks; Summer: bubbles.
  * On "No moving effects" (NativeTheme.motion off) only the bunting is drawn.
  *
  * Kept cheap for the Fire TV the same way as [NativeSnowView]: it redraws only itself, at about 30 frames a second, holds
@@ -65,6 +65,17 @@ final class NativeFireworksView extends View {
                 return new Spec("HAPPY EASTER", '✿', new int[] {0xFFF2D96B, 0xFFF2A7C3, 0xFF8FD9B6, 0xFFB9A3E8, 0xFFA8D8FF},
                     new int[] {0xFF3A2F4F, 0xFF3A2F4F, 0xFF3A2F4F, 0xFF3A2F4F, 0xFF3A2F4F},
                     false, false, null, "blossom", 34, new int[] {0xFFFFE98A, 0xFFFFC2D8, 0xFFB5F2D5, 0xFFD9C9FF, 0xFFFFFFFF, 0xFFBFE3FF});
+            case "stpatricks":
+                return new Spec("ST PATRICK'S DAY", '♣', new int[] {0xFF2FA85A, 0xFFF2F5EE, 0xFFE8B830}, new int[] {0xFFFFFFFF, 0xFF1B7F45, 0xFF1B3A22},
+                    false, false, null, "clover", 26, new int[] {0xFF3FBF6A, 0xFF2FA85A, 0xFF7FE0A0, 0xFFE8B830, 0xFFFFE08A});
+            case "lunar":
+                return new Spec("HAPPY LUNAR NEW YEAR", '✦', new int[] {0xFFD6212E, 0xFFE8B830, 0xFFB3121F}, new int[] {0xFFFFE9A6, 0xFF7A1018, 0xFFFFE9A6},
+                    true, false, new int[] {0xFFFFC93C, 0xFFFF3B3B, 0xFFFFE3A3, 0xFFFF8A1F, 0xFFF2F5FF, 0xFFE8B830},
+                    "confetti", 30, new int[] {0xFFE8B830, 0xFFD6212E, 0xFFFFE08A, 0xFFFF5A4A, 0xFFFFC93C});
+            case "summer":
+                return new Spec("HELLO SUMMER", '✦', new int[] {0xFFFF6F61, 0xFFFFD23F, 0xFF2EC4B6, 0xFF4DA8FF},
+                    new int[] {0xFFFFFFFF, 0xFF5A4300, 0xFFFFFFFF, 0xFFFFFFFF},
+                    false, false, null, "bubbles", 24, new int[] {0xFFFFFFFF, 0xFFBFEFFF, 0xFFA6F2EA, 0xFFFFF0A8});
             default: // newyear
                 return new Spec(null, '✦', new int[] {0xFFE8B830, 0xFF151C33, 0xFFD5DAE3}, new int[] {0xFF151C33, 0xFFFFD36A, 0xFF151C33},
                     true, true, new int[] {0xFFFFC93C, 0xFFF2F5FF, 0xFFFF5FA2, 0xFF3FE0D0, 0xFFA98BFF, 0xFFFFE3A3},
@@ -246,6 +257,23 @@ final class NativeFireworksView extends View {
                 ccol[i] = c;
                 return;
             }
+            case "bubbles": {
+                // drifting up from the bottom edge, wobbling, translucent
+                cw[i] = (6f + depth * 12f) * d;
+                ch[i] = cw[i];
+                cvy[i] = -(14f + depth * 26f) * d;
+                csway[i] = (8f + random.nextFloat() * 16f) * d;
+                cx[i] = random.nextFloat() * w;
+                cy[i] = first ? random.nextFloat() * h : h + cw[i] + random.nextFloat() * 40f * d;
+                ccol[i] = ((90 + Math.round(depth * 100f)) << 24) | (c & 0xFFFFFF);
+                return;
+            }
+            case "clover":
+                cw[i] = (12f + depth * 10f) * d;
+                ch[i] = cw[i];
+                cvy[i] = (16f + depth * 26f) * d;
+                csway[i] = (12f + random.nextFloat() * 22f) * d;
+                break;
             case "hearts":
                 cw[i] = (14f + depth * 12f) * d;
                 ch[i] = cw[i];
@@ -329,6 +357,11 @@ final class NativeFireworksView extends View {
                     cy[i] += cvy[i] * dt;
                     cphase[i] += dt * 2.2f;
                     if (cy[i] < ch[i]) place(i, w, h, false);
+                    break;
+                case "bubbles":
+                    cy[i] += cvy[i] * dt;
+                    cphase[i] += dt * 1.3f;
+                    if (cy[i] + ch[i] < 0) place(i, w, h, false);
                     break;
                 default:
                     cy[i] += cvy[i] * dt;
@@ -495,6 +528,8 @@ final class NativeFireworksView extends View {
                 case "embers": drawEmber(canvas, i); break;
                 case "hearts": drawHeart(canvas, i); break;
                 case "blossom": drawBlossom(canvas, i); break;
+                case "clover": drawClover(canvas, i); break;
+                case "bubbles": drawBubble(canvas, i); break;
                 default: drawConfetti(canvas, i); break;
             }
         }
@@ -579,6 +614,41 @@ final class NativeFireworksView extends View {
         paint.setColor(ccol[i]);
         canvas.drawPath(heart, paint);
         canvas.restore();
+    }
+
+    /** A shamrock turning as it falls: three round leaves and a stem. */
+    private void drawClover(Canvas canvas, int i) {
+        canvas.save();
+        canvas.translate(cx[i] + (float) Math.sin(cphase[i]) * csway[i], cy[i]);
+        canvas.rotate((float) Math.sin(cphase[i] * 0.6f) * 40f + crot[i] * 0.15f);
+        float s = cw[i], r = 0.27f * s;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(ccol[i]);
+        canvas.drawCircle(0f, -0.2f * s, r, paint);
+        canvas.drawCircle(-0.22f * s, 0.07f * s, r, paint);
+        canvas.drawCircle(0.22f * s, 0.07f * s, r, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(Math.max(1f, 0.09f * s));
+        canvas.drawLine(0f, 0.02f * s, 0.06f * s, 0.55f * s, paint);
+        paint.setStyle(Paint.Style.FILL);
+        canvas.restore();
+    }
+
+    /** A soap bubble drifting up: a faint disc, a brighter rim and a shine. */
+    private void drawBubble(Canvas canvas, int i) {
+        float x = cx[i] + (float) Math.sin(cphase[i]) * csway[i];
+        int a = ccol[i] >>> 24;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor((Math.round(a * 0.3f) << 24) | (ccol[i] & 0xFFFFFF));
+        canvas.drawCircle(x, cy[i], cw[i], paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1f, 0.9f * d));
+        paint.setColor((Math.min(255, a + 60) << 24) | (ccol[i] & 0xFFFFFF));
+        canvas.drawCircle(x, cy[i], cw[i], paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x99FFFFFF);
+        canvas.drawCircle(x - cw[i] * 0.35f, cy[i] - cw[i] * 0.35f, Math.max(1f, cw[i] * 0.16f), paint);
     }
 
     /** A blossom petal turning as it falls; every seventh piece is a small striped egg. */

@@ -653,6 +653,55 @@ public class NativeHomePlugin extends NativeScreenHost {
 
     private NativeSettingsView settingsView;
 
+    // ----- Settings > Appearance > Theme: a theme is shown behind Settings while its row is highlighted in the list -----
+    private String previewBaseKey, previewBaseLevel;
+    private View previewSnow, previewSky;
+
+    /** Show theme [name] at decoration [level] now (garland, side-menu lights and its sky over Settings' backdrop); [endThemePreview] puts the real one back. */
+    void previewThemeNative(final String name, final String level) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        if (previewBaseKey == null) { previewBaseKey = NativeTheme.key; previewBaseLevel = NativeTheme.strength; }
+        NativeTheme.apply(name, level);
+        activity.runOnUiThread(() -> {
+            try {
+                removePreviewViews();
+                NativeGarlandView.sync(activity);
+                if (settingsView != null && settingsView.bgView != null && settingsView.bgView.getParent() instanceof ViewGroup) {
+                    ViewGroup parent = (ViewGroup) settingsView.bgView.getParent();
+                    int at = parent.indexOfChild(settingsView.bgView) + 1;
+                    ViewGroup.LayoutParams match = new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                    if (NativeTheme.snow) { previewSnow = new NativeSnowView(activity, () -> true); parent.addView(previewSnow, at++, match); }
+                    if (NativeTheme.sky) { previewSky = new NativeFireworksView(activity, () -> true); parent.addView(previewSky, at, match); }
+                }
+                NativeChrome.INSTANCE.refresh();
+            } catch (Throwable t) { SpLog.swallowed(t); }
+        });
+    }
+
+    /** Take the previewed theme down. [restore]: also bring back the theme that was on before it (the statics are put back at once, on this thread). */
+    void endThemePreview(final boolean restore) {
+        final Activity activity = getActivity();
+        if (restore && previewBaseKey != null) {
+            NativeTheme.apply(previewBaseKey, previewBaseLevel);
+            previewBaseKey = null;
+            previewBaseLevel = null;
+        }
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                removePreviewViews();
+                if (restore) { NativeGarlandView.sync(activity); NativeChrome.INSTANCE.refresh(); }
+            } catch (Throwable t) { SpLog.swallowed(t); }
+        });
+    }
+
+    private void removePreviewViews() {
+        for (View v : new View[] {previewSnow, previewSky}) if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+        previewSnow = null;
+        previewSky = null;
+    }
+
     private NativeSettingsView ensureSettings(Activity activity) {
         if (settingsView != null) return settingsView;
         ensureView(activity);
@@ -828,6 +877,12 @@ public class NativeHomePlugin extends NativeScreenHost {
         if (activity != null && liveTv != null) activity.runOnUiThread(() -> liveTv.hideLiveTv());
     }
 
+    /** Hands the remote to the Live TV screen (the side menu closed over it). */
+    void focusLiveTvNative() {
+        final Activity activity = getActivity();
+        if (activity != null && liveTv != null) activity.runOnUiThread(() -> liveTv.requestFocusInside());
+    }
+
     /** Gives the remote to the native page (a TV screen drawn by the page container) once the web has stopped taking it back. */
     /** Hands the remote back to the title page (the side menu closed over it). */
     void focusPageNative() {
@@ -877,12 +932,6 @@ public class NativeHomePlugin extends NativeScreenHost {
                 if (infoView == null) {
                     ensureView(activity);
                     if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
-    /** Hands the remote to the Live TV screen (the side menu closed over it). */
-    void focusLiveTvNative() {
-        final Activity activity = getActivity();
-        if (activity != null && liveTv != null) activity.runOnUiThread(() -> liveTv.requestFocusInside());
-    }
-
                     infoView = new NativeInfoView(activity, images, () -> emit("infoClose", "", ""));
                     ViewGroup parent = activity.findViewById(android.R.id.content);
                     parent.addView(infoView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -957,6 +1006,11 @@ public class NativeHomePlugin extends NativeScreenHost {
             @Override
             public void onActivity() {
                 emit("activity", "", "");
+            }
+
+            @Override
+            public void onFocusRow(int index) {
+                emit("menuFocus", String.valueOf(index), "");
             }
         });
         ViewGroup parent = activity.findViewById(android.R.id.content);

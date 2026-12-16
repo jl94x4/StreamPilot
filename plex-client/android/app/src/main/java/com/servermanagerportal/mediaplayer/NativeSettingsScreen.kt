@@ -96,6 +96,7 @@ object NativeSettingsScreen {
     fun close() {
         if (!open) return
         open = false
+        NativeHomePlugin.instance?.endThemePreview(true)
         context?.let { try { NativeAppearance.apply(it) } catch (ex: Exception) { SpLog.swallowed(ex) } } // unsaved previews are dropped
         NativeHomePlugin.instance?.hideSettingsNative()
     }
@@ -204,9 +205,21 @@ object NativeSettingsScreen {
         when (event) {
             "dialogPick" -> { pick(key); return true }
             "menuPick" -> { if (pickerKeys.isEmpty()) return false; pick("pk~" + rowId); return true }
-            "menuBack" -> { if (pickerKeys.isEmpty()) return false; closePicker(); return true }
+            "menuBack" -> { if (pickerKeys.isEmpty()) return false; closePicker(); NativeHomePlugin.instance?.endThemePreview(true); return true }
+            "menuFocus" -> {
+                // walking the Theme (or Decorations) list shows that choice behind Settings straight away
+                val isTheme = "christmas" in pickerKeys
+                val isLevel = !isTheme && "still" in pickerKeys && "lights" in pickerKeys
+                if (!isTheme && !isLevel) return false
+                val value = rowId.toIntOrNull()?.let { pickerKeys.getOrNull(it) } ?: return true
+                val d = draft ?: return true
+                val theme = if (isTheme) value else d.draft.optString("theme", "auto")
+                val level = if (isLevel) value else d.draft.optString("themeDecorations", "full")
+                NativeHomePlugin.instance?.previewThemeNative(theme, level)
+                return true
+            }
             "back" -> {
-                if (pickerKeys.isNotEmpty()) { closePicker(); return true }
+                if (pickerKeys.isNotEmpty()) { closePicker(); NativeHomePlugin.instance?.endThemePreview(true); return true }
                 val rebuild = changed; changed = false
                 val a = act
                 close(); NativeHomePlugin.instance?.restoreHome(); NativeChrome.setActive("Home"); NativeChrome.cover(false)
@@ -235,6 +248,7 @@ object NativeSettingsScreen {
             Thread {
                 try {
                     val res = SettingsSave(AppPrefs(c), NativeUserData.dataPrefix()).save(d)
+                    NativeHomePlugin.instance?.endThemePreview(true) // the saved theme is applied below, from the theme that was on before the preview
                     if (res.ok) { changed = true; NativeAppearance.apply(c); NativeChrome.refresh() }
                     status = if (res.ok) t("settingsSaved") else res.error.ifEmpty { t("settingsSaveError") }
                     statusErr = !res.ok
@@ -243,7 +257,7 @@ object NativeSettingsScreen {
             }.start()
             return
         }
-        if (key == "discard") { d.discard(); try { NativeAppearance.apply(context!!) } catch (ex: Exception) { SpLog.swallowed(ex) }; status = ""; push(); return }
+        if (key == "discard") { d.discard(); NativeHomePlugin.instance?.endThemePreview(true); try { NativeAppearance.apply(context!!) } catch (ex: Exception) { SpLog.swallowed(ex) }; status = ""; push(); return }
         when (rowKind(key)) {
             "input" -> {
                 val a = act ?: return
@@ -313,6 +327,7 @@ object NativeSettingsScreen {
         val row = pickerRow
         val value = at?.let { pickerKeys.getOrNull(it) }
         closePicker()
+        if (value == null) NativeHomePlugin.instance?.endThemePreview(true)
         if (value != null) apply(row, value)
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHomePlugin.instance?.focusSettingsKey(row) }, 120)
     }

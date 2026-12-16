@@ -59,6 +59,22 @@ final class ChristmasDecor {
     };
     private static final int[] BULBS_EA = {0xFFFFE98A, 0xFFFFB3CF, 0xFF9DF0C8, 0xFFC9B5FF, 0xFFA8D8FF};
 
+    /** St Patrick's Day: shamrock green, emerald, gold, white; bulbs green, gold, white, light green, amber. */
+    private static final int[][] TINSEL_SP = {
+        {0xFF2FA85A, 0xFF9DF0B8}, {0xFF1B7F45, 0xFF7FD9A2}, {0xFFE8B830, 0xFFFFE9A6}, {0xFFF2F5EE, 0xFFFFFFFF},
+    };
+    private static final int[] BULBS_SP = {0xFF5CE08A, 0xFFFFC93C, 0xFFF4FFF0, 0xFF9DF0B8, 0xFFFFB627};
+    /** Lunar New Year: lantern red, gold, crimson, amber; bulbs red, gold, warm white, orange, deep red. */
+    private static final int[][] TINSEL_LN = {
+        {0xFFD6212E, 0xFFFF8A94}, {0xFFE8B830, 0xFFFFE9A6}, {0xFFB3121F, 0xFFFF6F7C}, {0xFFF0A02A, 0xFFFFD58A},
+    };
+    private static final int[] BULBS_LN = {0xFFFF3B3B, 0xFFFFC93C, 0xFFFFF1C9, 0xFFFF8A1F, 0xFFE0242F};
+    /** Summer: coral, sun yellow, turquoise, sky blue; bulbs the same, brightened. */
+    private static final int[][] TINSEL_SU = {
+        {0xFFFF6F61, 0xFFFFB8B0}, {0xFFFFD23F, 0xFFFFF0A8}, {0xFF2EC4B6, 0xFFA6F2EA}, {0xFF4DA8FF, 0xFFB8DCFF},
+    };
+    private static final int[] BULBS_SU = {0xFFFF8A7A, 0xFFFFE066, 0xFF5CE8DA, 0xFF7DBEFF, 0xFFFFFFFF};
+
     private static int[][] tinsels = TINSEL;
     private static int[] bulbs = BULBS;
     private static String decorFor = "";
@@ -74,6 +90,9 @@ final class ChristmasDecor {
             case "bonfire": tinsels = TINSEL_BF; bulbs = BULBS_BF; break;
             case "valentines": tinsels = TINSEL_VD; bulbs = BULBS_VD; break;
             case "easter": tinsels = TINSEL_EA; bulbs = BULBS_EA; break;
+            case "stpatricks": tinsels = TINSEL_SP; bulbs = BULBS_SP; break;
+            case "lunar": tinsels = TINSEL_LN; bulbs = BULBS_LN; break;
+            case "summer": tinsels = TINSEL_SU; bulbs = BULBS_SU; break;
             default: tinsels = TINSEL; bulbs = BULBS; break;
         }
         tinselCache.clear();
@@ -220,7 +239,7 @@ final class ChristmasDecor {
             web(new Canvas(b), right ? w - d : d, 6f * d, Math.min(w * 0.42f, 52f * d), right, d, WEB);
             return b;
         }
-        int h = Math.round((hay() ? 36f : 24f) * d);
+        int h = Math.round((hay() ? 36f : heartGarland() && !"valentines".equals(NativeTheme.key) ? 32f : 24f) * d);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         Random r = new Random(w * 31L + colour);
@@ -258,8 +277,112 @@ final class ChristmasDecor {
         return b;
     }
 
-    /** Valentine's hangs a ribbon strung with little hearts where the other themes hang tinsel. */
-    private static boolean heartGarland() { return "valentines".equals(NativeTheme.key); }
+    /**
+     * Valentine's hangs a ribbon strung with little hearts where the other themes hang tinsel; St Patrick's a vine of
+     * shamrocks, Lunar New Year a string of paper lanterns and Summer a line of bunting flags (all drawn by [motif]).
+     */
+    private static boolean heartGarland() {
+        String k = NativeTheme.key;
+        return "valentines".equals(k) || "stpatricks".equals(k) || "lunar".equals(k) || "summer".equals(k);
+    }
+
+    /** The ribbon (or vine, cord, rope) the theme's shapes hang from. */
+    private static int ribbon() {
+        switch (NativeTheme.key) {
+            case "stpatricks": return 0xFF2E8B57;
+            case "lunar": return 0xFFE8B830;
+            case "summer": return 0xFFF2E3C0;
+            default: return 0xFFF2A7C3;
+        }
+    }
+
+    /** One shape of the theme's garland at ([x], [y]) on its string, [size] across. */
+    private static void motif(Canvas c, float x, float y, float size, int colour, float d) {
+        switch (NativeTheme.key) {
+            case "stpatricks": clover(c, x, y, size, colour); break;
+            case "lunar": lantern(c, x, y, size, colour, d); break;
+            case "summer": pennant(c, x, y, size, colour); break;
+            default: heart(c, x, y, size, colour); break;
+        }
+    }
+
+    private static final Paint motifP = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** A shamrock: three round leaves round a point, a short curved stem, a small shine. */
+    private static void clover(Canvas c, float x, float y, float s, int colour) {
+        Paint p = motifP;
+        p.setStyle(Paint.Style.FILL);
+        float r = 0.27f * s;
+        float[][] leaf = {{0f, -0.2f * s}, {-0.22f * s, 0.07f * s}, {0.22f * s, 0.07f * s}};
+        p.setColor(0x40000000);
+        for (float[] l : leaf) c.drawCircle(x + l[0] + 0.05f * s, y + l[1] + 0.07f * s, r, p);
+        p.setColor(colour);
+        for (float[] l : leaf) c.drawCircle(x + l[0], y + l[1], r, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(Math.max(1f, 0.09f * s));
+        p.setColor(shade(colour, 0.7f));
+        c.drawLine(x, y + 0.02f * s, x + 0.06f * s, y + 0.55f * s, p);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x55FFFFFF);
+        c.drawCircle(x - 0.1f * s, y - 0.3f * s, 0.07f * s, p);
+    }
+
+    /** A paper lantern hanging from ([x], [y]): gold caps, a ribbed round body in [colour], a tassel. */
+    private static void lantern(Canvas c, float x, float y, float s, int colour, float d) {
+        Paint p = motifP;
+        float w = 0.74f * s, h = 0.82f * s;
+        float top = y + 0.06f * s;
+        p.setStyle(Paint.Style.FILL);
+        android.graphics.RectF body = new android.graphics.RectF(x - w / 2f, top + 0.1f * s, x + w / 2f, top + 0.1f * s + h);
+        p.setColor(0x40000000);
+        c.drawOval(new android.graphics.RectF(body.left + 0.05f * s, body.top + 0.07f * s, body.right + 0.05f * s, body.bottom + 0.07f * s), p);
+        boolean gold = Color.red(colour) > 200 && Color.green(colour) > 150;
+        p.setColor(colour);
+        c.drawOval(body, p);
+        p.setStyle(Paint.Style.STROKE); // ribs
+        p.setStrokeWidth(Math.max(1f, 0.05f * s));
+        p.setColor(gold ? 0x88A8501A : 0x66FFB8B0);
+        c.drawOval(new android.graphics.RectF(x - w * 0.22f, body.top, x + w * 0.22f, body.bottom), p);
+        c.drawLine(x, body.top, x, body.bottom, p);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(gold ? 0xFFB8741A : 0xFFE8B830);
+        c.drawRect(x - w * 0.2f, top, x + w * 0.2f, top + 0.12f * s, p); // top cap
+        c.drawRect(x - w * 0.16f, body.bottom - 0.02f * s, x + w * 0.16f, body.bottom + 0.08f * s, p); // bottom cap
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(Math.max(1f, 0.07f * s));
+        c.drawLine(x, body.bottom + 0.08f * s, x, body.bottom + 0.3f * s, p); // tassel
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x55FFFFFF);
+        c.drawCircle(x - w * 0.22f, body.top + h * 0.3f, 0.06f * s, p);
+    }
+
+    private static final Path flag = new Path();
+
+    /** A bunting flag hanging by its top edge from ([x], [y]): a triangle point down with a pale stripe. */
+    private static void pennant(Canvas c, float x, float y, float s, int colour) {
+        Paint p = motifP;
+        p.setStyle(Paint.Style.FILL);
+        Path f = flag;
+        f.reset();
+        f.moveTo(x - 0.5f * s, y);
+        f.lineTo(x + 0.5f * s, y);
+        f.lineTo(x, y + 1.05f * s);
+        f.close();
+        p.setColor(0x40000000);
+        c.save();
+        c.translate(0.05f * s, 0.07f * s);
+        c.drawPath(f, p);
+        c.restore();
+        p.setColor(colour);
+        c.drawPath(f, p);
+        p.setColor(0x66FFFFFF);
+        c.save();
+        c.clipPath(f);
+        c.drawRect(x - 0.5f * s, y + 0.3f * s, x + 0.5f * s, y + 0.42f * s, p);
+        c.restore();
+    }
 
     private static final int RIBBON = 0xFFF2A7C3;
     private static final Path heartPath = new Path();
@@ -292,7 +415,7 @@ final class ChristmasDecor {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1.4f * d);
-        p.setColor(RIBBON);
+        p.setColor(ribbon());
         c.drawPath(path, p);
         PathMeasure m = new PathMeasure(path, false);
         float len = m.getLength();
@@ -300,7 +423,7 @@ final class ChristmasDecor {
         for (float at = gap / 2f; at < len; at += gap) {
             m.getPosTan(at, pos, null);
             float sz = (k % 2 == 0) ? size : size * 0.78f;
-            heart(c, pos[0], pos[1] + sz * 0.2f, sz, tinsels[k % tinsels.length][0]);
+            motif(c, pos[0], "valentines".equals(NativeTheme.key) || "stpatricks".equals(NativeTheme.key) ? pos[1] + sz * 0.2f : pos[1], sz, tinsels[k % tinsels.length][0], d);
             k++;
         }
     }
