@@ -282,7 +282,13 @@ final class NativeBrowseGrid extends FrameLayout {
         setVisibility(GONE);
         setFocusable(false);
 
-        rv = new RecyclerView(context);
+        rv = new RecyclerView(context) {
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                NativeGarlandView.scrolled(this, lastScrollY > 0f);
+                super.dispatchDraw(canvas);
+            }
+        };
         lm = new GridLayoutManager(context, 8) {
             @Override
             public boolean requestChildRectangleOnScreen(@NonNull RecyclerView parent, @NonNull View child,

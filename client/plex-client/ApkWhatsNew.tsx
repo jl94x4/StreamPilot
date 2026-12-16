@@ -77,6 +77,20 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.925': [
+        {
+            title: 'Improved',
+            items: [
+                'Theme decorations: the tinsel, lights and banner step aside while you scroll down a page, and come back at the top',
+            ],
+        },
+        {
+            title: 'Fixed',
+            items: [
+                'Trailer on Up: pressing Up on a scrolled-down title page goes back to the top first instead of starting the trailer',
+            ],
+        },
+    ],
     '1.0.924': [
         {
             title: 'New',

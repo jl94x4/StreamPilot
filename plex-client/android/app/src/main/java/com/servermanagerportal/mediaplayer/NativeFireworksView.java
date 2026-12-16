@@ -657,6 +657,7 @@ final class NativeFireworksView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        NativeGarlandView.sky(this);
         if (NativeMotion.reduce) return;
         ensureYearShape();
         if (!NativeTheme.motion) { invalidate(); return; } // the bunting only: drawn once, nothing to tick

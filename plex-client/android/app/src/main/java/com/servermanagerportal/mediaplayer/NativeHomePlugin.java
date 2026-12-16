@@ -728,6 +728,15 @@ public class NativeHomePlugin extends NativeScreenHost {
         return pageView != null && pageView.hasKeyPrefix("syn~");
     }
 
+    /** The title page is scrolled down: Up takes it back to its top first (then Up again plays the trailer). */
+    boolean pageScrolledDown() {
+        return pageView != null && pageView.getVisibility() == View.VISIBLE && pageView.scrolledDown();
+    }
+
+    void pageScrollToTop() {
+        if (pageView != null) pageView.scrollToTop();
+    }
+
     String pageFocusedKey() {
         return pageView == null || pageView.getVisibility() != View.VISIBLE || !pageView.hasFocusInside() ? "" : pageView.focusedKeyOrEmpty();
     }

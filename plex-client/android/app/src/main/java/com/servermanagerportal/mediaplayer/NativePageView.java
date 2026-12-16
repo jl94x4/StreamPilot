@@ -614,6 +614,15 @@ final class NativePageView extends FrameLayout {
     }
 
     /** True when a focusable block with this key prefix is on the page. */
+    /** Scrolled down from the page's top: Up from its first row scrolls back there before anything else (the trailer on Up). */
+    boolean scrolledDown() {
+        return scrollY > 0.5f;
+    }
+
+    void scrollToTop() {
+        scrollTo(0f, true);
+    }
+
     boolean hasKeyPrefix(String prefix) {
         for (Node c : focusables) if (c.key.startsWith(prefix)) return true;
         return false;
@@ -1271,6 +1280,7 @@ final class NativePageView extends FrameLayout {
         @Override
         protected void onDraw(Canvas canvas) {
             if (scrollListener != null && scrollY != reportedScrollY) { reportedScrollY = scrollY; scrollListener.onScroll(scrollY); }
+            NativeGarlandView.scrolled(this, scrollY > 0f);
             canvas.save();
             canvas.translate(0f, -scrollY);
             drawBackdrop(canvas);

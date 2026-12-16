@@ -835,6 +835,7 @@ final class NativeSettingsView extends FrameLayout {
             }
             float top = scrollY;
             float bot = scrollY + getHeight();
+            NativeGarlandView.scrolled(this, scrollY > 0f);
             c.save();
             c.translate(0, -scrollY);
             for (int i = 0; i < rows.size(); i++) {

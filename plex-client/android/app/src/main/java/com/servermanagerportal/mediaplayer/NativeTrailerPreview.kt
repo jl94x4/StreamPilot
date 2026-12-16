@@ -234,6 +234,9 @@ object NativeTrailerPreview {
         if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && visible && trailerUp) {
             if (!down) return true
             if (event.repeatCount > 0) return true
+            // still scrolled down (the title and logo are off the top): this Up goes back to the top, the next one plays the trailer
+            val plugin = NativeHomePlugin.instance
+            if (plugin != null && plugin.pageScrolledDown()) { plugin.pageScrollToTop(); return true }
             if (player != null) { setExpanded(true); return true }
             if (manual && !loading) {
                 loading = true

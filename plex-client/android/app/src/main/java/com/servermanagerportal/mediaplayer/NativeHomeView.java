@@ -284,6 +284,12 @@ final class NativeHomeView extends FrameLayout {
         // half hidden under the billboard: once things settle, snap it to the top.
         rowsView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                // past the first row: the theme's garland and banner step aside (see NativeGarlandView.scrolled)
+                NativeGarlandView.scrolled(recyclerView, rowsLm.findFirstVisibleItemPosition() > 0);
+            }
+
+            @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                 if (newState != RecyclerView.SCROLL_STATE_IDLE || detailsMode || browseMode || rows.isEmpty()) return;
                 if (findFocus() == null || lastRow < 0 || lastRow >= rows.size()) return;
