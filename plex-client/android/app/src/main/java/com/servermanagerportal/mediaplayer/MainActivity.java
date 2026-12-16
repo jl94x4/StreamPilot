@@ -128,6 +128,7 @@ public class MainActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (NativeWhatsNewView.closeIfOpen(MainActivity.this)) return;
                 if (PhoneChrome.INSTANCE.handleBack()) return;
                 if (PhoneCardMenu.INSTANCE.handleBack()) return;
                 if (NativeWatchTogether.INSTANCE.handleBack()) return;

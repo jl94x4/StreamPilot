@@ -177,6 +177,20 @@ final class NativeWhatsNewView extends FrameLayout {
 
     private boolean closed;
 
+    /** Back: close the notes if they are open; true when they were. */
+    static boolean closeIfOpen(Activity activity) {
+        ViewGroup content = activity == null ? null : activity.findViewById(android.R.id.content);
+        if (content == null) return false;
+        for (int i = content.getChildCount() - 1; i >= 0; i--) {
+            View c = content.getChildAt(i);
+            if (c instanceof NativeWhatsNewView) {
+                ((NativeWhatsNewView) c).close();
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void close() {
         if (closed) return;
         closed = true;
@@ -219,7 +233,16 @@ final class NativeWhatsNewView extends FrameLayout {
 
     /** Show the notes if this set has not been closed before. Call on the UI thread once Home is up. */
     static void maybeShow(Activity activity) {
-        if (activity == null || shownThisRun) return;
+        open(activity, false);
+    }
+
+    /** Settings > Account > What's new: show the notes now, seen or not. */
+    static void show(Activity activity) {
+        open(activity, true);
+    }
+
+    private static void open(Activity activity, boolean always) {
+        if (activity == null || (!always && shownThisRun)) return;
         try {
             Context c = activity.getApplicationContext();
             String version = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
@@ -233,13 +256,14 @@ final class NativeWhatsNewView extends FrameLayout {
             String fingerprint = "native:" + Integer.toHexString(shown.toString().hashCode());
             PlayerMemory memory = new PlayerMemory(new CapacitorPrefs(c), NativeUserData.INSTANCE.dataPrefix(NativeUserData.NATIVE_ONLY),
                 com.servermanagerportal.mediaplayer.data.PlayerSettingsModel.INSTANCE::defaults, System::currentTimeMillis);
-            if (fingerprint.equals(memory.apkWhatsNewSeen())) return;
+            if (!always && fingerprint.equals(memory.apkWhatsNewSeen())) return;
             shownThisRun = true;
             String locale = new CapacitorPrefs(c).get(NativeUserData.INSTANCE.dataPrefix(NativeUserData.NATIVE_ONLY) + "discoverUiLocale");
             Strings s = Strings.Companion.forLocale(c, locale != null ? locale : "en");
             java.util.Map<String, Object> none = Collections.emptyMap();
             ViewGroup content = activity.findViewById(android.R.id.content);
             if (content == null) return;
+            for (int i = 0; i < content.getChildCount(); i++) if (content.getChildAt(i) instanceof NativeWhatsNewView) return; // already open
             final View[] before = {activity.getCurrentFocus()};
             NativeWhatsNewView view = new NativeWhatsNewView(activity, version, run, notes,
                 s.t("mediaPlayerPage.apkWhatsNewTitle", none), s.t("mediaPlayerPage.apkWhatsNewContinue", none), () -> {

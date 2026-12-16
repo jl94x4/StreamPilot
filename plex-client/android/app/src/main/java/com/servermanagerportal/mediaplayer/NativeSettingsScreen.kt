@@ -103,7 +103,13 @@ object NativeSettingsScreen {
     private fun t(key: String) = strings!!.t("mediaPlayerPage.$key")
 
     private fun schema() = SettingsSchema(draft!!.draft, strings!!)
-    private fun rows(): JSONArray = if (tab == "logs") logsRows() else if (tab == "account") schema().account(accountInfo()) else schema().rows(tab, libs, draft!!.cwSeasonPoster) ?: JSONArray()
+    private fun rows(): JSONArray = if (tab == "logs") logsRows() else if (tab == "account") schema().account(accountInfo()).also { aboutRows(it) } else schema().rows(tab, libs, draft!!.cwSeasonPoster) ?: JSONArray()
+
+    /** The end of the Account tab: a button that opens the release notes (What's new) on demand (the version shows under the tabs). */
+    private fun aboutRows(out: JSONArray) {
+        val label = t("apkWhatsNewTitle")
+        out.put(JSONObject().put("k", "btn").put("t", label).put("style", "").put("keys", JSONArray().put("app~whatsnew")).put("labels", JSONArray().put(label)).put("dis", JSONArray().put(false)))
+    }
 
     /** The Logs tab: this device, Home loads, server problems and other events from this launch (NativeAppLog), and Clear logs. */
     private fun logsRows(): JSONArray {
@@ -282,6 +288,7 @@ object NativeSettingsScreen {
 
     private fun apply(key: String, value: String) {
         if (tab == "logs") { if (key == "logs~clear") { NativeAppLog.clear(); push() }; return }
+        if (key == "app~whatsnew") { NativeHomePlugin.instance?.activity?.let { NativeWhatsNewView.show(it) }; return }
         if (tab == "account") { accountApply(key, value); return }
         val d = draft ?: return
         val patch = schema().press(tab, key, value, libs, d.cwSeasonPoster) ?: return

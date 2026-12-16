@@ -1888,6 +1888,7 @@ public class NativeHomePlugin extends Plugin {
         backCallback = new OnBackPressedCallback(false) {
             @Override
             public void handleOnBackPressed() {
+                if (NativeWhatsNewView.closeIfOpen(activity)) return; // the release notes are over the page
                 emit("back", "", "");
             }
         };
