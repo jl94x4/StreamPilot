@@ -97,6 +97,8 @@ object NativeNavigator {
 
     private fun homeInterceptor(context: Context) = NativeHomePlugin.Interceptor { event, rowId, key ->
         // the context menu on a held card owns Back and its own picks while it is up
+        if (homeMenuPending && (event == "menuBack" || event == "back")) { homeMenuPending = false; homeMenuClose(); return@Interceptor true }
+        if (homeMenuPending && event == "menuPick") return@Interceptor true
         if (homeMenuOpen && (event == "menuBack" || event == "back")) { homeMenuClose(); return@Interceptor true }
         if (homeMenuOpen && event == "menuPick") { homeMenuPick(context, rowId.toIntOrNull() ?: -1, key); return@Interceptor true }
         // The no-page side menu (A4) hears its own events first.
@@ -707,6 +709,10 @@ object NativeNavigator {
     private var homeMenuPos = intArrayOf(0, 0)
     /** The top of the stack is a page built only to run a menu pick for a card on Home / a grid: nothing of it is on screen. */
     @Volatile private var ghost = false
+    /** A Home menu row that needs the title (Manage, Play version...) is being built: the menu stays on screen, rows swap in place once it is ready. */
+    @Volatile private var homeMenuPending = false
+    /** The Home menu's page work is under way (the focus guard leaves the remote alone meanwhile; the card gets it back at the end). */
+    @JvmStatic val ghostBusy: Boolean get() = ghost || homeMenuPending
 
     private fun homeMenuClose(refocus: Boolean = true) {
         homeMenuOpen = false
@@ -754,13 +760,23 @@ object NativeNavigator {
         val key = homeMenuKey; val server = homeMenuServer
         // rows that are submenus or need the page (manage, collections, pickers, details...): the title page opens and shows its own menu
         val direct = act == "play" || act == "start-over" || act == "cw-remove" || act == "stars" || act == "watchlist" || act == "watched:1" || act == "watched:0" || act == "play-next" || act.startsWith("open:")
-        homeMenuClose(refocus = direct && act != "play" && act != "start-over" && !act.startsWith("open:"))
+        if (direct) homeMenuClose(refocus = act != "play" && act != "start-over" && !act.startsWith("open:"))
         if (!direct) {
+            // the menu stays where it is: what the row opens (a sub-list, a picker, a dialog) takes its place once the title is ready
+            homeMenuOpen = false
+            homeMenuPending = true
             val browse = homeMenuBrowse; val acts = homeMenuActs; val pos = homeMenuPos
             Thread {
                 try {
-                    if (!open(context, key, server, silent = true)) return@Thread
+                    val built = open(context, key, server, quick = true, silent = true)
+                    if (!homeMenuPending) { // Back closed the menu while the title was loading
+                        if (built) synchronized(stack) { if (stack.isNotEmpty() && stack.last().key == key) stack.removeAt(stack.size - 1) }
+                        if (!active) restoreInterceptor()
+                        return@Thread
+                    }
+                    if (!built) { homeMenuPending = false; homeMenuClose(); return@Thread }
                     ghost = true
+                    homeMenuPending = false
                     menuActs = acts
                     menuPick(context, row, sub)
                     // the page behind the pick goes once what the pick opened (a list, a dialog, a card) is closed
@@ -774,9 +790,10 @@ object NativeNavigator {
                     synchronized(stack) { if (ghost && stack.isNotEmpty() && stack.last().key == key) stack.removeAt(stack.size - 1) }
                     ghost = false
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        if (!active) restoreInterceptor() // Home's own card hook again (the title page's would ignore everything with no page)
                         if (!active) { if (browse) NativeHomePlugin.instance?.focusBrowseKey(NativeBrowse.lastCard) else NativeHomePlugin.instance?.focusPosNative(pos[0], pos[1]) }
                     }
-                } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu act $act on $key failed: ${SpLog.msg(e)}"); ghost = false }
+                } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu act $act on $key failed: ${SpLog.msg(e)}"); ghost = false; if (homeMenuPending) { homeMenuPending = false; homeMenuClose() } }
             }.start()
             return
         }
@@ -873,7 +890,8 @@ object NativeNavigator {
             act == "details" -> details(context)
             act == "file-info" -> fileInfo(context)
             act == "season-watched" -> seasonWatched(context)
-            else -> android.util.Log.i("NativeNav", "menu row '$act' is not native yet")
+            act == "watch-together" -> watchTogether(context, top.key)
+            else -> android.util.Log.w("NativeNav", "menu row '$act' has no action")
         }
     }
 
@@ -1359,6 +1377,8 @@ object NativeNavigator {
 
     private fun handle(context: Context, event: String, rowId: String, key: String): Boolean {
         if (!active) return false
+        if (homeMenuPending && (event == "menuBack" || event == "back")) { homeMenuPending = false; homeMenuClose(); return true }
+        if (homeMenuPending && event == "menuPick") return true
         if (homeMenuOpen && (event == "menuBack" || event == "back")) { homeMenuClose(refocus = false); return true }
         if (homeMenuOpen && event == "menuPick") { homeMenuPick(context, rowId.toIntOrNull() ?: -1, key); return true }
         // The side menu stays on a title page: Left off the first card opens it, and while it is open it takes the keys

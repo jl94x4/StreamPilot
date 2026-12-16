@@ -71,7 +71,8 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             if (canPlay) {
                 row(strings.t("mediaPlayerPage.playNext"), "play-next", "list-video")
                 if (input.optBoolean("watchTogether")) row(strings.t("mediaPlayerPage.watchTogether"), "watch-together", "users")
-                row(strings.t("mediaPlayerPage.playVersion"), "play-version", "layers")
+                // only a title with two or more files has a version to choose
+                if ((item.optJSONArray("versions")?.length() ?: 0) > 1) row(strings.t("mediaPlayerPage.playVersion"), "play-version", "layers")
             }
             if (type == "episode" || type == "season") {
                 if (showKey.isNotEmpty()) row(strings.t("mediaPlayerPage.goToShow"), "open:$showKey", "tv")

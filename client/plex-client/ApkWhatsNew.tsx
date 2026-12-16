@@ -77,6 +77,17 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.923': [
+        {
+            title: 'Fixed',
+            items: [
+                'Holding Select on a poster: rows like Manage, Select Audio and More details now open inside the same menu instead of it vanishing and coming back',
+                'Play version only shows for titles with more than one file',
+                'Watch Together in a title\'s menu now opens the lobby',
+                'Back could stop working on a title page after using a poster\'s menu on Home',
+            ],
+        },
+    ],
     '1.0.922': [
         {
             title: 'New',

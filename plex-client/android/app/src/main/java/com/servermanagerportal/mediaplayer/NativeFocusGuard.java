@@ -100,6 +100,7 @@ final class NativeFocusGuard {
     /** Why focus counts as lost, or null when it is fine (or something else has the remote now). */
     private static String lost(Activity a) {
         if (PlayerBridge.get().isPlayerForeground()) return null;
+        if (NativeNavigator.getGhostBusy()) return null; // a Home menu row is at work: the card gets the remote back when it is done
         ViewGroup content = a.findViewById(android.R.id.content);
         if (content == null) return null;
         for (int i = 0; i < content.getChildCount(); i++) {
