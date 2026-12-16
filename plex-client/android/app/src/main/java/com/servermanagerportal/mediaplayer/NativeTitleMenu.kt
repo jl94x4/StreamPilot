@@ -33,7 +33,7 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
         }
 
-        fun build(strings: com.servermanagerportal.mediaplayer.data.Strings, extras: JSONObject, input: JSONObject, isAdmin: Boolean, allowDelete: Boolean, spoilerShows: JSONArray? = null): NativeTitleMenu {
+        fun build(strings: com.servermanagerportal.mediaplayer.data.Strings, extras: JSONObject, input: JSONObject, isAdmin: Boolean, allowDelete: Boolean, spoilerShows: JSONArray? = null, continueWatching: Boolean = false): NativeTitleMenu {
             val item = extras.optJSONObject("itemJson") ?: JSONObject()
             val type = input.optString("type")
             val items = JSONArray()
@@ -58,6 +58,8 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             val showKey = key(if (type == "season") item.opt("parentRatingKey") else if (type == "episode") item.opt("grandparentRatingKey") else null)
             val seasonKey = if (type == "episode") key(item.opt("parentRatingKey")) else ""
             val watchlisted = input.optBoolean("watchlisted")
+            // a Continue Watching poster's menu: take it off that row (first of the list rows, above the watchlist)
+            if (continueWatching) row(strings.t("mediaPlayerPage.removeFromContinueWatching"), "cw-remove", "x-circle")
             if (type == "movie" || type == "show" || ((type == "episode" || type == "season") && showKey.isNotEmpty()))
                 row(strings.t(if (watchlisted) "mediaPlayerPage.removeFromWatchlist" else "mediaPlayerPage.addToWatchlist"), "watchlist", if (watchlisted) "bookmark-check" else "bookmark")
             val spoilerKey = com.servermanagerportal.mediaplayer.data.Js.str(when (type) { "show" -> item.opt("ratingKey"); "season" -> item.opt("parentRatingKey"); "episode" -> item.opt("grandparentRatingKey"); else -> null }).takeIf { it != "null" }.orEmpty()

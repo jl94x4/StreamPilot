@@ -77,6 +77,14 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.920': [
+        {
+            title: 'Improvements',
+            items: [
+                'Press and hold a Continue Watching poster to remove it from Continue Watching (top of the list, above Add to Watchlist)',
+            ],
+        },
+    ],
     '1.0.919': [
         {
             title: 'Fixes',

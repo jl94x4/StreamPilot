@@ -121,7 +121,7 @@ object NativeNavigator {
             }
         }
         // Press and hold on a Home / grid card: the title's context menu over the page it is on (the title is not opened)
-        if ((event == "longPress" || event == "browseLongPress") && !active && key.isNotEmpty() && key.all { it.isDigit() }) { homeMenu(context, key, event == "browseLongPress"); return@Interceptor true }
+        if ((event == "longPress" || event == "browseLongPress") && !active && key.isNotEmpty() && key.all { it.isDigit() }) { homeMenu(context, key, event == "browseLongPress", Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(rowId)); return@Interceptor true }
         // Settings > Home > On Now: a press on an airing opens Live TV (an airing is not a library title)
         if (event == "open" && rowId.endsWith("home.onnow")) { NativeHomePlugin.instance?.activity?.let { NativeLiveTv.open(it) }; return@Interceptor true }
         // A person in the search results: the person page, back to the results
@@ -718,7 +718,7 @@ object NativeNavigator {
         if (refocus) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!active) { if (homeMenuBrowse) NativeHomePlugin.instance?.focusBrowseKey(NativeBrowse.lastCard) else NativeHomePlugin.instance?.focusPosNative(homeMenuPos[0], homeMenuPos[1]) } }, 80)
     }
 
-    private fun homeMenu(context: Context, key: String, browse: Boolean) {
+    private fun homeMenu(context: Context, key: String, browse: Boolean, continueWatching: Boolean = false) {
         val server = NativeHero.item(key)?.optString("serverId")?.ifEmpty { null }
         homeMenuPos = NativeHomePlugin.instance?.homePosNative() ?: intArrayOf(0, 0)
         Thread {
@@ -742,7 +742,7 @@ object NativeNavigator {
                     NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true
                 } catch (_: Exception) { true }.also { isAdminCache = it }
                 val player = NativeSettings(prefs).player()
-                val built = NativeTitleMenu.build(strings, ex, inp, admin, player.optBoolean("allowMenuDelete", true), player.optJSONArray("spoilerShows"))
+                val built = NativeTitleMenu.build(strings, ex, inp, admin, player.optBoolean("allowMenuDelete", true), player.optJSONArray("spoilerShows"), continueWatching)
                 homeMenuActs = built.acts; homeMenuKey = key; homeMenuServer = server; homeMenuBrowse = browse
                 homeMenuWatchlisted = inp.optBoolean("watchlisted")
                 homeMenuOpen = true
@@ -756,7 +756,7 @@ object NativeNavigator {
         if (act == "noop") return
         val key = homeMenuKey; val server = homeMenuServer
         // rows that are submenus or need the page (manage, collections, pickers, details...): the title page opens and shows its own menu
-        val direct = act == "play" || act == "start-over" || act == "stars" || act == "watchlist" || act == "watched:1" || act == "watched:0" || act == "play-next" || act.startsWith("open:")
+        val direct = act == "play" || act == "start-over" || act == "cw-remove" || act == "stars" || act == "watchlist" || act == "watched:1" || act == "watched:0" || act == "play-next" || act.startsWith("open:")
         homeMenuClose(refocus = direct && act != "play" && act != "start-over" && !act.startsWith("open:"))
         if (!direct) {
             val browse = homeMenuBrowse; val acts = homeMenuActs; val pos = homeMenuPos
@@ -794,6 +794,11 @@ object NativeNavigator {
                 try {
                     val routes = NativeItemExtras.routes(context)
                     when {
+                        act == "cw-remove" -> {
+                            // Plex's own remove (then progress cleared, see PlexWrites.removeProgress); the card leaves the row at once
+                            routes.handle("/api/media-player/progress/$enc", "DELETE", q, JSONObject(), setOf("all"))
+                            NativeBoot.watchedChanged(key)
+                        }
                         act == "stars" -> routes.handle("/api/media-player/item/$enc/rate", "POST", q, JSONObject().put("rating", if (sub == "clear") 0 else (sub.toIntOrNull() ?: return@Thread) * 2), setOf("all"))
                         act == "watchlist" -> {
                             val add = !homeMenuWatchlisted

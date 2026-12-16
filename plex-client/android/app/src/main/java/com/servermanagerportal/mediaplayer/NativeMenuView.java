@@ -447,6 +447,17 @@ final class NativeMenuView extends FrameLayout {
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         cell.label = label;
+        // a label a little too long for the row ("Remove from Continue Watching") shrinks to fit, down to 85%, before it is cut off
+        final float fullSize = label.getTextSize();
+        label.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int room = r - l - label.getPaddingLeft() - label.getPaddingRight();
+            if (room <= 0 || r - l == or - ol && label.getTextSize() != fullSize) return;
+            android.graphics.Paint p = new android.graphics.Paint(label.getPaint());
+            p.setTextSize(fullSize);
+            float w = p.measureText(label.getText().toString());
+            float size = w > room ? Math.max(fullSize * 0.85f, fullSize * room / w) : fullSize;
+            if (Math.abs(size - label.getTextSize()) > 0.5f) label.post(() -> label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size));
+        });
         String val = it.optString("val", "");
         if (!val.isEmpty()) {
             cell.valueDim = it.optBoolean("valDim", false);
