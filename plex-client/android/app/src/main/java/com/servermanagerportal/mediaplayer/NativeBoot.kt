@@ -712,6 +712,8 @@ object NativeBoot {
             NativeHero.init(context)
             plugin.showRowsJson(lastDrawn)
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 500)
+            // the release notes as soon as the saved Home is up, not after every server has answered (that could take a while)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeWhatsNewView.maybeShow(activity) }, 900)
             NativeChrome.open = { title -> menuOpen(activity, title) }
             NativeChrome.start(context, libs, saved.optString("thumb"), saved.optString("name"))
             chromeFromCache = true

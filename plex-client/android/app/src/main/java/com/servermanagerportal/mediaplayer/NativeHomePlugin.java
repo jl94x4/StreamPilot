@@ -886,6 +886,12 @@ public class NativeHomePlugin extends Plugin {
         if (activity == null) return;
         activity.runOnUiThread(() -> {
             if (view != null) { view.setRowsShift(px); view.setBlocked(blocked); }
+            // a library page's header (title, tabs, Sort / Filters) moves with its grid
+            if (libHeader != null) {
+                float hd = libHeader.getVisibility() == View.VISIBLE ? px * libHeader.getWidth() / 960f : 0f; // the grid's scale (layout units of a 960-wide page)
+                libHeader.animate().cancel();
+                libHeader.animate().translationX(hd).setDuration(NativeMotion.dur(180)).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            }
             // a title page slides over with the menu too (it used to sit under it)
             if (pageView != null) {
                 float d = pageView.getVisibility() == View.VISIBLE ? activity.getResources().getDisplayMetrics().density * px : 0f;

@@ -287,13 +287,21 @@ object NativeChrome {
     }
 
     private fun expand() {
-        if (!on || expanded) return
+        if (!on) return
+        if (expanded) {
+            // Already open by our count but asked again (the page has just let go of the remote): put the focus on it, or
+            // nothing holds focus and every Left after that does nothing.
+            push()
+            val k = payload(true).getJSONObject("nav").getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optBoolean("a") } ?: a.getJSONObject(0) }.getString("k")
+            ui.postDelayed({ NativeHomePlugin.instance?.focusChromeKey(k) }, 60)
+            return
+        }
         expanded = true; scrollY = 0.0
         push()
         NativeSettingsScreen.menu(true)
-        // The liquid glass menu floats over the page (it shows what is behind it); the plain panel pushes the page right, except
-        // on a library page: only its poster grid moved (the header and A-Z bar stay), which left a big gap and slid posters under the letters.
-        NativeHomePlugin.instance?.setRowsShiftNative(if (iconsOnly() || NativeBrowse.open || playerSettings().optBoolean("navGlass", false)) 0f else 235f, true)
+        // The liquid glass menu floats over the page (it shows what is behind it); the plain panel pushes the page right (a library
+        // page's header, grid and A-Z bar all move together).
+        NativeHomePlugin.instance?.setRowsShiftNative(if (iconsOnly() || playerSettings().optBoolean("navGlass", false)) 0f else 235f, true)
         val key = payload(true).getJSONObject("nav").getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optBoolean("a") } ?: a.getJSONObject(0) }.getString("k")
         ui.postDelayed({ NativeHomePlugin.instance?.focusChromeKey(key) }, 60)
     }
