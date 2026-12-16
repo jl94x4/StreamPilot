@@ -243,6 +243,9 @@ public class NativeHomePlugin extends Plugin {
         activity.runOnUiThread(() -> {
             try {
                 if (pageView != null && pageView.getVisibility() == View.VISIBLE) return;
+                // Home's own rows landing late (a slow server, a retry) while a library page is open: kept for Back to Home, not
+                // drawn (they replaced the grid under the library's header, reported 16 Dec)
+                if (keep && NativeBrowse.INSTANCE.getOpen()) return;
                 ensureView(activity);
                 List<NativeHomeView.Row> rows = view.parse(json);
                 view.setRowsTopDp(-1f); // a library's Recommended tab lays its rows out as Home does, hero text and all

@@ -77,6 +77,15 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.917': [
+        {
+            title: 'Fixes',
+            items: [
+                'Opening the side menu on a library page no longer pushes the posters across and leaves a big gap',
+                'A library page opened while Home is still loading no longer turns into Home\'s rows under the library\'s header',
+            ],
+        },
+    ],
     '1.0.916': [
         {
             title: 'Fixes',
