@@ -1272,6 +1272,7 @@ final class NativePageView extends FrameLayout {
         protected void onDraw(Canvas canvas) {
             if (scrollListener != null && scrollY != reportedScrollY) { reportedScrollY = scrollY; scrollListener.onScroll(scrollY); }
             canvas.save();
+            NativeGarlandView.clipScrolled(canvas, this, scrollY);
             canvas.translate(0f, -scrollY);
             drawBackdrop(canvas);
             for (Node n : roots) draw(canvas, n);
