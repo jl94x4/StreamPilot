@@ -173,6 +173,28 @@ class XtreamClient(
         }
     }
 
+    /**
+     * Past programmes of a channel that the provider still holds (catch-up): the full guide table, newest first, limited to those that have
+     * ended, started within [days] days and (when the provider says) are archived. Playlist accounts have no catch-up.
+     */
+    fun archiveEpg(streamId: Long, days: Int, nowSec: Long = System.currentTimeMillis() / 1000): List<EpgEntry> {
+        if (account.isPlaylist || days <= 0) return emptyList()
+        val j = try { JSONObject(raw("get_simple_data_table", mapOf("stream_id" to streamId.toString()))) } catch (_: Exception) { return emptyList() }
+        val a = j.optJSONArray("epg_listings") ?: return emptyList()
+        val from = nowSec - days * 86400L
+        return a.mapObjects {
+            val start = X.l(it.opt("start_timestamp")); val end = X.l(it.opt("stop_timestamp"))
+            val flag = it.opt("has_archive")
+            if (start == 0L || end <= start || end > nowSec || start < from || (flag != null && !X.b(flag))) null else EpgEntry(unb64(X.s(it.opt("title"))), unb64(X.s(it.opt("description"))), start, end)
+        }.sortedByDescending { it.start }
+    }
+
+    /** The catch-up address for a past programme (the panel wants the length in whole minutes, rounded up). */
+    fun timeshiftUrl(streamId: Long, e: EpgEntry): String {
+        val (u, p) = streamLogin()
+        return XtreamStreams.timeshift(streamServer(), u, p, streamId, e.start * 1000, ((e.end - e.start + 59) / 60).toInt())
+    }
+
     /** Plain base64 (own decoder: android.util.Base64 is not available to the JVM tests and java.util.Base64 needs API 26). */
     private fun unb64(s: String): String {
         if (s.isEmpty()) return ""

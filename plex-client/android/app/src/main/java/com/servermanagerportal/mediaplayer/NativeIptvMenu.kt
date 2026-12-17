@@ -16,9 +16,10 @@ object NativeIptvMenu {
     private fun rules(c: android.content.Context) = IptvRuleStore(AppPrefs(c))
 
     /** A live channel: favourite, hide, rename, add to / remove from a list. [inList] is the list being shown ("" for a category). */
-    fun channel(a: Activity, accountId: String, id: Long, name: String, favorite: Boolean, inList: String, onFavorite: () -> Unit, onChanged: () -> Unit) {
+    fun channel(a: Activity, accountId: String, id: Long, name: String, favorite: Boolean, inList: String, onFavorite: () -> Unit, onChanged: () -> Unit, onCatchUp: (() -> Unit)? = null) {
         val c = a.applicationContext
         val labels = ArrayList<String>(); val acts = ArrayList<() -> Unit>()
+        if (onCatchUp != null) { labels.add("Catch-up (watch an earlier programme)"); acts.add(onCatchUp) }
         labels.add(if (favorite) "Remove from favourites" else "Add to favourites"); acts.add(onFavorite)
         labels.add("Hide this channel"); acts.add { rules(c).save(accountId, IptvItemEdits.hide(rules(c).rules(accountId), "live", id)); onChanged() }
         labels.add("Rename..."); acts.add { ask(a, "Rename channel", name) { n -> rules(c).save(accountId, IptvItemEdits.rename(rules(c).rules(accountId), "live", id, n)); onChanged() } }

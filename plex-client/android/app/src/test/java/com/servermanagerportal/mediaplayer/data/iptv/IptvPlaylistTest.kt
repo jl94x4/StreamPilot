@@ -45,6 +45,19 @@ http://s.example/d.ts
         assertThrows(XtreamException::class.java) { bad.status() }
     }
 
+    @Test fun catchUpListsEndedProgrammesInsideTheArchiveWindow() {
+        val now = 1_800_000_000L
+        fun row(s: Long, e: Long, a: Int) = """{"title":"VGl0bGU=","description":"","start_timestamp":"$s","stop_timestamp":"$e","has_archive":$a}"""
+        val body = """{"epg_listings":[${row(now - 7200, now - 3600, 1)},${row(now - 3600, now - 1800, 0)},${row(now - 1800, now + 1800, 1)},${row(now - 5 * 86400, now - 5 * 86400 + 1800, 1)},${row(now - 90000, now - 88200, 1)}]}"""
+        val c = XtreamClient(XtreamAccount("x", "X", listOf("http://s.example:80"), "u", "p"), PlexTransport { _, _, _ -> body })
+        val list = c.archiveEpg(7, 3, now)
+        assertEquals(listOf(now - 7200, now - 90000), list.map { it.start }) // not archived, still airing and older than 3 days are left out; newest first
+        assertEquals("Title", list[0].title)
+        assertTrue(c.archiveEpg(7, 0, now).isEmpty())
+        val url = c.timeshiftUrl(7, EpgEntry("t", "", 1_766_000_000L, 1_766_000_000L + 3601))
+        assertTrue(url, url.startsWith("http://s.example:80/timeshift/u/p/61/2025-12-17:") && url.endsWith("/7.ts"))
+    }
+
     @Test fun xmltvKeepsOnlyTheWindowAndReadsZonesAndEntities() {
         val xml = """<?xml version="1.0"?><tv>
 <programme start="20261217180000 +0100" stop="20261217190000 +0100" channel="BBC1.uk"><title lang="en">News &amp; Weather</title><desc>It&apos;s <![CDATA[live]]></desc></programme>

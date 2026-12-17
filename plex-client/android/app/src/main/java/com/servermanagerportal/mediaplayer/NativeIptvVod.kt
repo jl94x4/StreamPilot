@@ -116,6 +116,25 @@ object NativeIptvVod {
         }.start()
     }
 
+    /** Lists the programmes the provider still holds for the channel and plays the one picked, from its start. */
+    private fun catchUp(item: VodItem) {
+        val a = activity ?: return; val v = vod ?: return
+        AppToast.show(a, "Looking for earlier programmes...", false)
+        Thread {
+            val list = try { v.archive(item) } catch (_: Exception) { emptyList() }
+            a.runOnUiThread {
+                if (!open) return@runOnUiThread
+                if (list.isEmpty()) { AppToast.show(a, "No earlier programmes are available for this channel.", false); return@runOnUiThread }
+                val fmt = java.text.SimpleDateFormat("EEE d MMM  HH:mm", java.util.Locale.getDefault())
+                val labels = list.take(120).map { fmt.format(java.util.Date(it.start * 1000)) + "   " + it.title }.toTypedArray()
+                android.app.AlertDialog.Builder(a).setTitle(item.title + " - catch-up").setItems(labels) { _, i ->
+                    val e = list[i]
+                    launch(v.archiveUrl(item, e), item.title + "  " + e.title, "iptv:c:" + item.id, 0L)
+                }.setNegativeButton(android.R.string.cancel, null).show()
+            }
+        }.start()
+    }
+
     /** Tunes the channel and opens the player on it (the provider is asked now, and only now). */
     private fun playChannel(item: VodItem) {
         val a = activity ?: return
@@ -201,6 +220,7 @@ object NativeIptvVod {
     fun onPlayed(ratingKey: String, positionMs: Long, ended: Boolean) {
         val p = progress ?: return
         val parts = ratingKey.split(':')
+        if (parts.getOrNull(1) == "c") return // catch-up: nothing is remembered
         val id = parts.getOrNull(2)?.toLongOrNull() ?: return
         p.record(parts[1], id, positionMs, ended)
         ui.post { if (open) { adapter.notifyDataSetChanged(); (detail?.tag as? Runnable)?.run() } }
@@ -297,7 +317,7 @@ object NativeIptvVod {
                         val key = favKey(item.id)
                         NativeIptvMenu.channel(a, acc.id, item.id, item.title, key in favs(a.applicationContext), cur, {
                             com.servermanagerportal.mediaplayer.data.PlexFreeTv.toggleFavorite(AppPrefs(a.applicationContext), key); loadCategories(true)
-                        }, { loadCategories(true) })
+                        }, { loadCategories(true) }, if (item.ext.isNotEmpty()) ({ catchUp(item) }) else null)
                     } else NativeIptvMenu.item(a, acc.id, mode, item.id, item.title) { loadCategories(true) }
                 }
                 true

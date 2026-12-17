@@ -47,7 +47,7 @@ class IptvVod(
             val hit = cache[kind]
             if (hit != null && hit.accountId == account.id && now() - hit.at < TTL_MS) return hit
         }
-        val loaded = if (kind == VodKind.LIVE) Raw(now(), account.id, client.liveCategories(), client.liveChannels().map { VodItem(it.streamId, it.name, absolute(it.icon), "", it.categoryId, "", it.epgId) })
+        val loaded = if (kind == VodKind.LIVE) Raw(now(), account.id, client.liveCategories(), client.liveChannels().map { VodItem(it.streamId, it.name, absolute(it.icon), "", it.categoryId, if (it.archive && it.archiveDays > 0) it.archiveDays.toString() else "", it.epgId) })
         else if (kind == VodKind.MOVIES) Raw(now(), account.id, client.movieCategories(), client.movies().map { VodItem(it.streamId, it.name, absolute(it.icon), it.rating, it.categoryId, it.ext, "") })
         else Raw(now(), account.id, client.seriesCategories(), client.series().map { VodItem(it.seriesId, it.name, absolute(it.cover), it.rating, it.categoryId, "", it.plot) })
         synchronized(cache) { cache[kind] = loaded }
@@ -79,6 +79,10 @@ class IptvVod(
     fun items(kind: VodKind, categoryId: String): List<VodItem> =
         if (categoryId.startsWith(LIST_PREFIX)) { val ids = lists()[categoryId.removePrefix(LIST_PREFIX)].orEmpty(); view(kind).second.filter { it.id in ids } }
         else view(kind).second.filter { it.categoryId == categoryId }
+
+    /** Past programmes of a live channel that can be played again (empty when the channel has no catch-up). */
+    fun archive(item: VodItem): List<EpgEntry> = client.archiveEpg(item.id, item.ext.toIntOrNull() ?: 0, now() / 1000)
+    fun archiveUrl(item: VodItem, e: EpgEntry): String = client.timeshiftUrl(item.id, e)
 
     /** The channel's stream address (live). */
     fun liveUrl(item: VodItem): String = client.liveUrl(LiveChannel(item.id, 0, item.title, "", item.plot, item.categoryId, false, 0))

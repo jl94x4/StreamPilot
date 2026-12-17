@@ -77,14 +77,15 @@ const account = (u, p) => {
   return { user_info: { username: u, password: p, message: "Welcome (mock)", auth: 1, status: expired ? "Expired" : "Active", exp_date: String(expired ? 1600000000 : 2000000000), is_trial: "0", active_cons: String([...active.values()].filter((x) => x === u).length), created_at: "1600000000", max_connections: String(MAX_CONN), allowed_output_formats: ["m3u8", "ts"] }, server_info: { url: "mock", port: String(PORT), https_port: "", server_protocol: "http", rtmp_port: "", timezone: "UTC", timestamp_now: Math.floor(Date.now() / 1000), time_now: new Date().toISOString() } };
 };
 
-const epgFor = (id, limit) => {
+const epgFor = (id, limit, past = 0) => {
   const now = Math.floor((Date.now() + SKEW) / 1000);
   const slot = 1800;
   const start = Math.floor(now / slot) * slot;
   const out = [];
-  for (let k = 0; k < limit; k++) {
+  const archived = (liveStreams[id - 1] || {}).tv_archive === 1;
+  for (let k = -past; k < limit; k++) {
     const s = start + k * slot;
-    out.push({ id: String(id * 1000 + k), epg_id: String(id), title: b64(`Show ${id}-${k + (Math.floor(now / 86400) % 7)}`), lang: "en", start: new Date(s * 1000).toISOString().replace("T", " ").slice(0, 19), end: new Date((s + slot) * 1000).toISOString().replace("T", " ").slice(0, 19), description: b64(`An invented programme on channel ${id}.`), channel_id: `ch${id}.mock`, start_timestamp: String(s), stop_timestamp: String(s + slot), now_playing: k === 0 ? 1 : 0, has_archive: 0 });
+    out.push({ id: String(id * 1000 + k), epg_id: String(id), title: b64(`Show ${id}-${k + (Math.floor(now / 86400) % 7)}`), lang: "en", start: new Date(s * 1000).toISOString().replace("T", " ").slice(0, 19), end: new Date((s + slot) * 1000).toISOString().replace("T", " ").slice(0, 19), description: b64(`An invented programme on channel ${id}.`), channel_id: `ch${id}.mock`, start_timestamp: String(s), stop_timestamp: String(s + slot), now_playing: k === 0 ? 1 : 0, has_archive: k < 0 && archived ? 1 : 0 });
   }
   return out;
 };
@@ -126,7 +127,7 @@ function handler(isPrimary) {
         case "get_series": return send(res, 200, byCat(series));
         case "get_series_info": return send(res, 200, seriesInfo(Number(url.searchParams.get("series_id"))));
         case "get_short_epg": return send(res, 200, { epg_listings: epgFor(Number(url.searchParams.get("stream_id")), Number(url.searchParams.get("limit") || 4)) });
-        case "get_simple_data_table": return send(res, 200, { epg_listings: epgFor(Number(url.searchParams.get("stream_id")), 24) });
+        case "get_simple_data_table": return send(res, 200, { epg_listings: epgFor(Number(url.searchParams.get("stream_id")), 24, 96) });
         default: return send(res, 200, []);
       }
     }
