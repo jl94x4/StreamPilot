@@ -94,7 +94,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             title: 'New',
             items: [
                 'IPTV (developer mode: press Build number five times in Settings, Logs): sign in with an Xtream Codes login or an M3U playlist, with its own page for Live, Sports, Movies and Series, a playlist sorter, catch-up and a PIN for adult content',
-                'IPTV Sports: leagues and live or upcoming games found in your guide, with club and league logos; pick a game to see every channel showing it',
+                'IPTV Sports: a sports tracker. Every game of the next few days for football (all leagues), Formula 1, NBA, NFL and hockey, with club and league logos, the home ground behind each card and the UK channel it is on; pick a game to find the channels in your playlist that show it. Hold OK on a game or a league to add it to your Favourites, which opens first',
             ],
         },
     ],

@@ -210,7 +210,7 @@ Feedback from two testers: the idea of a sports section is good, but the page sh
 - A. (done 17 Dec) Fixtures-first page: list every fixture (not only ones with channels); show UK channel names from the listings; no guide work to draw it. Cards keep the crest layout and ground photos.
 - B. (basic version done with A: channels are found when a game is opened; a game with no channel says so) Find channels on open: per-game search (UK listing, guide window, playlist names) with the themed chooser; cache per game for the session.
 - C. (done 17 Dec: leagues and teams, hold OK on a game or a league chip; Favourites chip first and the page opens on it; stored on the device) Favourites: store, star in the card and chip menus, Favourites chip and view, first-open behaviour.
-- D. Polish: live-now ordering, 'nothing on' messages, optional extra sports, What's New note.
+- D. (done 17 Dec, extra sports not added: the owner limited Sports to the five on purpose; live games already sort first, games searched once open instantly, What's New updated) Polish: live-now ordering, 'nothing on' messages, optional extra sports, What's New note.
 
 **Decisions to confirm with the owner**
 - Cards no longer show 'N ch' (the count needs the full match); they show the UK channel name instead. OK?

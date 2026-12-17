@@ -71,6 +71,7 @@ object NativeIptvVod {
     private var games: List<SportsGame> = emptyList()
     private var sFavs = com.servermanagerportal.mediaplayer.data.iptv.SportsFavs() // the leagues and teams followed on the Sports page
     private val FAV_ID = "__favourites"
+    private val channelsFound = HashMap<String, SportsGame>() // games already searched this visit, so opening one again is instant
     private var sportsToken = 0
     private var logos: SportsLogos? = null
     private fun footy(c: Context): FootyLogos? = try { FootyLogos(c.assets.open("footylogos-slugs.txt").bufferedReader().use { it.readLines() }) } catch (_: Exception) { null }
@@ -251,7 +252,7 @@ object NativeIptvVod {
     private fun loadSports(keepCat: Boolean, retry: Boolean = false) {
         val a = activity ?: return; val c = a.applicationContext
         val token = ++sportsToken; ++gen
-        if (!retry) { status("Looking for games..."); title.text = "IPTV"; cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged() } // the last mode's chips and cards go; a retry leaves the text alone (it flashed)
+        if (!retry) { channelsFound.clear(); status("Looking for games..."); title.text = "IPTV"; cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged() } // the last mode's chips and cards go; a retry leaves the text alone (it flashed)
         Thread {
             val res = try { XtreamSource.forStore(AppPrefs(c), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(c) }).sportsFixtures() } catch (_: Exception) { null }
             a.runOnUiThread {
@@ -315,6 +316,7 @@ object NativeIptvVod {
     /** The channels showing a game, best picture first; one channel plays at once. */
     private fun chooseChannel(game: SportsGame) {
         val a = activity ?: return
+        channelsFound[game.title + game.start]?.let { showChannels(it); return }
         android.widget.Toast.makeText(a, "Finding channels...", android.widget.Toast.LENGTH_SHORT).show()
         val c = a.applicationContext
         Thread {
@@ -322,7 +324,7 @@ object NativeIptvVod {
             a.runOnUiThread {
                 if (!open || mode != "sports") return@runOnUiThread
                 if (found == null || (found.channels.isEmpty() && found.unconfirmed.isEmpty())) android.widget.Toast.makeText(a, "No channel in your playlist shows this game.", android.widget.Toast.LENGTH_LONG).show()
-                else showChannels(found)
+                else { channelsFound[game.title + game.start] = found; showChannels(found) }
             }
         }.start()
     }
