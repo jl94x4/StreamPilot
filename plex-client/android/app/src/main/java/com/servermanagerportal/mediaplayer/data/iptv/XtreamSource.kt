@@ -56,7 +56,7 @@ class XtreamSource(
         @Volatile private var guideState: GuideState? = null
         @Volatile private var guideLoading = false
         @Volatile private var sportsDone: Triple<String, Long, Sports>? = null // account, when, result: the matched page is kept 5 minutes
-        private const val GUIDE_TTL_MS = 6 * 3600_000L
+        private const val GUIDE_TTL_MS = 3600_000L
         private const val GUIDE_RETRY_MS = 90_000L
         fun clearCaches() { sportsDone = null; lists = null; epg.clear(); guideState = null; XmltvFetch.clear(); IptvVod.clearCaches() }
 

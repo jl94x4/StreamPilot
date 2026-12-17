@@ -10,14 +10,14 @@ import java.util.zip.GZIPInputStream
 
 /**
  * Gets an XMLTV file (plain or gzip, by header or by `.gz` in the address) into [XmltvGuide.parse]; the file is never held whole in memory.
- * The download is kept in the app's cache folder for 5 hours, so opening the app again does not ask the provider for the whole file again
+ * The download is kept in the app's cache folder for 1 hour, so opening the app again does not ask the provider for the whole file again
  * (many providers refuse a second download within minutes, which used to leave the guide, and so Sports, empty). When a download fails
  * and an older copy exists, the older copy is used.
  */
 object XmltvFetch {
     /** Set by the app to its cache folder; null (tests) streams straight from the address. */
     @Volatile var cacheDir: File? = null
-    private const val FRESH_MS = 5 * 3600_000L
+    private const val FRESH_MS = 3600_000L
 
     fun load(url: String, userAgent: String, timeoutMs: Int, from: Long, to: Long): XmltvGuide? {
         if (!url.startsWith("http", true)) return null
