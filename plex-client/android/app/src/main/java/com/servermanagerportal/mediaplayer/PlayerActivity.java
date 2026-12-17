@@ -310,7 +310,8 @@ public class PlayerActivity extends AppCompatActivity {
 
         @Override
         public boolean chromeVisible() {
-            return chromeVisible;
+            // a run of channel changes keeps counting as "OSD hidden" so Up / Down go on changing channel
+            return chromeVisible && !(nativeLiveItem != null && android.os.SystemClock.uptimeMillis() - liveZapAt < 5000L);
         }
 
         @Override
@@ -7970,8 +7971,12 @@ public class PlayerActivity extends AppCompatActivity {
             player.stop();
         } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         // OSD stays hidden so the next Up/Down keeps changing channel.
-        if (nativeLiveItem != null) LiveBanner.changing(this, direction);
-        else toast(getString(direction > 0 ? R.string.player_channel_up : R.string.player_channel_down));
+        if (nativeLiveItem != null) {
+            // the OSD stays out of the way while changing channel, and Up / Down keep changing it (not moving to the seek bar)
+            liveZapAt = android.os.SystemClock.uptimeMillis();
+            setChromeVisible(false);
+            LiveBanner.changing(this, direction);
+        } else toast(getString(direction > 0 ? R.string.player_channel_up : R.string.player_channel_down));
         if (nativeLiveItem != null) { nativeLiveZap(direction > 0 ? 1 : -1); return; }
         EventData data = new EventData();
         data.put("direction", direction > 0 ? 1 : -1);
@@ -7986,6 +7991,7 @@ public class PlayerActivity extends AppCompatActivity {
     /** Each tune starts a tuner and a transcode on the server, so a run of presses costs one: wait for the last, then tune. */
     private void nativeLiveZap(int direction) {
         liveZapSteps += direction;
+        previewLiveBanner(liveZapSteps);
         final int gen = ++liveZapGen;
         mainHandler.postDelayed(() -> {
             if (gen != liveZapGen || finishing || nativeLiveItem == null) return;
@@ -8009,39 +8015,99 @@ public class PlayerActivity extends AppCompatActivity {
         }, 700);
     }
 
-    /** The channel banner (channel, now, next) for the live item: looks up its guide off the main thread. */
+    // ---- channel banner: cache of now / next for the channels around the current one ----
+    private final java.util.HashMap<String, LiveBanner.Info> bannerCache = new java.util.HashMap<>();
+    private int bannerPrefetchGen;
+    private long liveZapAt;
+
+    private static String bannerKey(JSONObject item) { return item.optString("liveDvrId", "") + "|" + item.optString("liveChannelId", ""); }
+
+    private static LiveBanner.Info basicBanner(JSONObject item) {
+        LiveBanner.Info i = new LiveBanner.Info();
+        i.number = item.optString("liveChannelNumber", "");
+        i.name = item.optString("liveChannelTitle", "");
+        i.logo = item.optString("thumb", "");
+        return i;
+    }
+
+    /** A cached banner that still describes what is on now. */
+    private LiveBanner.Info cachedBanner(JSONObject item) {
+        long nowSec = System.currentTimeMillis() / 1000;
+        synchronized (bannerCache) {
+            LiveBanner.Info i = bannerCache.get(bannerKey(item));
+            return i != null && i.nowTo > nowSec && nowSec - i.at < 1200 ? i : null;
+        }
+    }
+
+    /** Looks the channel's now / next up (caching it); null when the guide has none. */
+    private LiveBanner.Info lookupBanner(android.content.Context app, JSONObject item) {
+        LiveBanner.Info i = LiveBanner.infoFrom(PlayerLauncher.liveNowNext(app, item), System.currentTimeMillis() / 1000);
+        if (i != null && i.nowTo > 0) synchronized (bannerCache) { bannerCache.put(bannerKey(item), i); }
+        return i;
+    }
+
+    /** While zapping: the channel being stepped to, with what is on it when that is already known, before it has tuned. */
+    private void previewLiveBanner(final int steps) {
+        final String current = nativeLiveItem;
+        if (current == null) return;
+        final android.content.Context app = getApplicationContext();
+        SEEK_EXECUTOR.execute(() -> {
+            try {
+                JSONObject target = PlayerLauncher.liveTarget(app, new JSONObject(current), steps);
+                if (target == null || finishing || steps != liveZapSteps) return;
+                LiveBanner.Info cached = cachedBanner(target);
+                LiveBanner.show(PlayerActivity.this, cached != null ? cached : basicBanner(target), 10_000L);
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+        });
+    }
+
+    /** The channel banner (channel, now, next) for the live item: from the cache when the neighbours were already loaded. */
     private void showLiveBanner(final String itemJson) {
         final android.content.Context app = getApplicationContext();
-        long wait = 0L;
+        boolean plexFree = false;
         try {
-            // Plex's free channels share one rate-limited host for the guide and the stream: show the channel at once, let the stream
-            // start first, and look up now / next afterwards (a lookup beside the stream request got it refused with a 429)
             JSONObject first = new JSONObject(itemJson);
-            if ("plexfree".equals(first.optString("liveDvrId", ""))) {
-                LiveBanner.Info basic = new LiveBanner.Info();
-                basic.number = first.optString("liveChannelNumber", "");
-                basic.name = first.optString("liveChannelTitle", "");
-                basic.logo = first.optString("thumb", "");
-                LiveBanner.show(this, basic);
-                wait = 4000L;
+            plexFree = "plexfree".equals(first.optString("liveDvrId", ""));
+            LiveBanner.Info cached = cachedBanner(first);
+            if (cached != null) LiveBanner.show(this, cached);
+            else if (plexFree) {
+                // Plex's free channels share one rate-limited host for the guide and the stream: show the channel at once, let the
+                // stream start first, and look up now / next afterwards (a lookup beside the stream request got a 429)
+                LiveBanner.show(this, basicBanner(first));
             }
+            if (cached != null) { prefetchBanners(itemJson, plexFree ? 5000L : 1500L, plexFree); return; }
         } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+        final boolean slow = plexFree;
         mainHandler.postDelayed(() -> SEEK_EXECUTOR.execute(() -> {
             try {
                 if (finishing || !itemJson.equals(nativeLiveItem)) return;
                 JSONObject item = new JSONObject(itemJson);
-                JSONObject answer = PlayerLauncher.liveNowNext(app, item);
-                LiveBanner.Info info = LiveBanner.infoFrom(answer, System.currentTimeMillis() / 1000);
-                if (info == null) {
-                    info = new LiveBanner.Info();
-                    info.number = item.optString("liveChannelNumber", "");
-                    info.name = item.optString("liveChannelTitle", "");
-                    info.logo = item.optString("thumb", "");
-                }
+                LiveBanner.Info info = lookupBanner(app, item);
+                if (info == null) info = basicBanner(item);
                 if (finishing) return;
                 LiveBanner.show(PlayerActivity.this, info);
             } catch (Throwable ignored) { SpLog.swallowed(ignored); }
-        }), wait);
+            prefetchBanners(itemJson, slow ? 1500L : 800L, slow);
+        }), plexFree ? 4000L : 0L);
+    }
+
+    /** Loads now / next for the five channels either side, nearest first, so a change of channel shows its banner at once. */
+    private void prefetchBanners(final String itemJson, final long delay, final boolean slow) {
+        final int gen = ++bannerPrefetchGen;
+        final android.content.Context app = getApplicationContext();
+        mainHandler.postDelayed(() -> SEEK_EXECUTOR.execute(() -> {
+            try {
+                if (gen != bannerPrefetchGen || finishing || !itemJson.equals(nativeLiveItem)) return;
+                org.json.JSONArray around = PlayerLauncher.liveNeighbours(app, new JSONObject(itemJson), 5);
+                for (int k = 0; around != null && k < around.length(); k++) {
+                    if (gen != bannerPrefetchGen || finishing || !itemJson.equals(nativeLiveItem)) return;
+                    JSONObject target = around.optJSONObject(k);
+                    if (target == null || cachedBanner(target) != null) continue;
+                    lookupBanner(app, target);
+                    try { Thread.sleep(slow ? 700L : 250L); } catch (InterruptedException e) { return; }
+                }
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+        }), delay);
     }
 
     /** The tuner is held until it is stopped: let go of it when the player closes. */

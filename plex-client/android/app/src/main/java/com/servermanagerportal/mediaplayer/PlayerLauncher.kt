@@ -380,6 +380,21 @@ object PlayerLauncher {
         .put("channelId", item.optString("liveChannelId", "").ifEmpty { item.optString("liveChannelNumber", "") })
         .put("channelNumber", item.optString("liveChannelNumber", "")).put("title", item.optString("title", "")).put("item", item)
 
+    /** The channel [steps] away from [item] as a live item (nothing tuned); null when there is no channel list. */
+    @JvmStatic
+    fun liveTarget(context: Context, item: JSONObject, steps: Int): JSONObject? = try {
+        stepChannel(playerRoutes(context).handle("/api/media-player/livetv/sources", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("sources"), item, steps)
+    } catch (ex: Exception) { SpLog.swallowed(ex); null }
+
+    /** The channels up to [span] either side of [item], nearest first (up before down), as live items. */
+    @JvmStatic
+    fun liveNeighbours(context: Context, item: JSONObject, span: Int): JSONArray? = try {
+        val sources = playerRoutes(context).handle("/api/media-player/livetv/sources", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("sources")
+        val out = JSONArray()
+        for (d in 1..span) for (s in listOf(d, -d)) stepChannel(sources, item, s)?.let { out.put(it) }
+        out
+    } catch (ex: Exception) { SpLog.swallowed(ex); null }
+
     /** A live channel's now / next answer (`/livetv/nownext`) for the channel banner; blocking, null when there is none. */
     @JvmStatic
     fun liveNowNext(context: Context, item: JSONObject): JSONObject? = try {

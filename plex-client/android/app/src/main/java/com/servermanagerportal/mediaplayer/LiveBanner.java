@@ -37,6 +37,7 @@ final class LiveBanner extends View {
         String nowTitle = "", nowSub = "", nextTitle = "", laterTitle = "";
         long nowFrom, nowTo, nextFrom, nextTo, laterFrom;
         boolean loading;
+        long at;
     }
 
     private final float u;
@@ -67,7 +68,7 @@ final class LiveBanner extends View {
 
     static void show(Activity activity, Info info) { show(activity, info, SHOW_MS); }
 
-    private static void show(Activity activity, Info info, long hideAfter) {
+    static void show(Activity activity, Info info, long hideAfter) {
         if (activity == null || activity.isFinishing()) return;
         activity.runOnUiThread(() -> {
             try {
@@ -119,6 +120,7 @@ final class LiveBanner extends View {
         JSONObject channel = answer == null ? null : answer.optJSONObject("channel");
         if (channel == null) return null;
         Info i = new Info();
+        i.at = nowSec;
         i.number = str(channel.opt("number"));
         i.name = str(channel.opt("title"));
         if (i.name.isEmpty()) i.name = str(channel.opt("callSign"));
