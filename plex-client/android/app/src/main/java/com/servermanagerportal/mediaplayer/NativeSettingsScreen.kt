@@ -35,9 +35,14 @@ object NativeSettingsScreen {
     private var pickerKeys: List<String> = emptyList()
     private var pickerRow = ""
     private var pickerAt = 0L
-    private val tabs = listOf("home" to "settingsTabHome", "livetv" to "settingsTabLiveTv", "layout" to "settingsTabMenuLibraries", "playback" to "settingsTabPlayback",
+    private val baseTabs = listOf("home" to "settingsTabHome", "livetv" to "settingsTabLiveTv", "layout" to "settingsTabMenuLibraries", "playback" to "settingsTabPlayback",
         "audio" to "settingsTabAudioSubtitles", "titles" to "settingsTabTitlePages", "display" to "settingsTabAppearance", "screensaver" to "settingsTabScreensaver",
         "account" to "settingsTabAccount", "logs" to "settingsTabLogs")
+    /** Developer mode adds the IPTV tab (before Logs). */
+    private val tabs: List<Pair<String, String>> get() {
+        val on = context?.let { com.servermanagerportal.mediaplayer.data.iptv.DevMode(AppPrefs(it)).enabled() } == true
+        return if (on) baseTabs.flatMap { if (it.first == "logs") listOf("iptv" to "settingsTabIptv", it) else listOf(it) } else baseTabs
+    }
 
     fun open(activity: Activity, libraries: List<NativeChrome.Lib>, startTab: String = "home") {
         val c = activity.applicationContext
@@ -104,7 +109,7 @@ object NativeSettingsScreen {
     private fun t(key: String) = strings!!.t("mediaPlayerPage.$key")
 
     private fun schema() = SettingsSchema(draft!!.draft, strings!!)
-    private fun rows(): JSONArray = if (tab == "logs") logsRows() else if (tab == "account") schema().account(accountInfo()).also { aboutRows(it) } else schema().rows(tab, libs, draft!!.cwSeasonPoster) ?: JSONArray()
+    private fun rows(): JSONArray = if (tab == "logs") logsRows() else if (tab == "iptv") NativeIptvSettings.rows(context!!) else if (tab == "account") schema().account(accountInfo()).also { aboutRows(it) } else schema().rows(tab, libs, draft!!.cwSeasonPoster) ?: JSONArray()
 
     /** The end of the Account tab: a button that opens the release notes (What's new) on demand (the version shows under the tabs). */
     private fun aboutRows(out: JSONArray) {
@@ -121,7 +126,7 @@ object NativeSettingsScreen {
         val toast = { text: String -> NativeHomePlugin.instance?.activity?.let { AppToast.show(it, text, false) } }
         when (val r = devMode(c).press()) {
             is com.servermanagerportal.mediaplayer.data.iptv.DevMode.Result.AlreadyOn -> toast("Developer mode is already on")
-            is com.servermanagerportal.mediaplayer.data.iptv.DevMode.Result.Unlocked -> { toast("Developer mode unlocked"); push() }
+            is com.servermanagerportal.mediaplayer.data.iptv.DevMode.Result.Unlocked -> { toast("Developer mode unlocked"); push(); NativeChrome.refresh() }
             is com.servermanagerportal.mediaplayer.data.iptv.DevMode.Result.Counting -> if (r.announce) toast("" + r.left + " more press" + (if (r.left == 1) "" else "es") + " to unlock developer mode")
         }
     }
@@ -192,7 +197,7 @@ object NativeSettingsScreen {
         out.put(JSONObject().put("k", "tabs").put("keys", keys).put("labels", labels).put("sel", sel).put("dis", dis))
         val r = rows()
         for (i in 0 until r.length()) out.put(r.get(i))
-        if (tab == "logs") return JSONObject().put("accent", accent()).put("editing", "").put("rows", out)
+        if (tab == "logs" || tab == "iptv") return JSONObject().put("accent", accent()).put("editing", "").put("rows", out)
         val msg = if (d.dirty) t("unsavedSettings") else status
         if (msg.isNotEmpty()) out.put(JSONObject().put("k", "status").put("t", msg).put("err", !d.dirty && statusErr))
         out.put(JSONObject().put("k", "save").put("keys", JSONArray().put("save").put("discard")).put("labels", JSONArray().put(t("saveSettings")).put(t("discardChanges")))
@@ -280,7 +285,7 @@ object NativeSettingsScreen {
             "input" -> {
                 val a = act ?: return
                 val row = (0 until rows().length()).map { rows().getJSONObject(it) }.firstOrNull { it.optJSONArray("keys")?.optString(0) == key }
-                val current = row?.optString("v").orEmpty().let { if (it == "null") "" else it }
+                val current = (if (row?.has("ev") == true) row.optString("ev") else row?.optString("v")).orEmpty().let { if (it == "null") "" else it }
                 val label = row?.optString("t").orEmpty()
                 val hint = row?.optString("d").orEmpty().let { if (it == "null") "" else it }
                 a.runOnUiThread {
@@ -319,10 +324,11 @@ object NativeSettingsScreen {
     }
 
     private fun apply(key: String, value: String) {
+        if (tab == "iptv") { NativeIptvSettings.apply(context!!, key, value) { push() }; return }
         if (tab == "logs") {
             if (key == "logs~clear") { NativeAppLog.clear(); push() }
             else if (key == "logs~build") buildPressed()
-            else if (key == "logs~devoff") { context?.let { devMode(it).set(false) }; push() }
+            else if (key == "logs~devoff") { context?.let { devMode(it).set(false) }; NativeIptvSettings.reset(); push(); NativeChrome.refresh() }
             return
         }
         if (key == "app~whatsnew") { NativeHomePlugin.instance?.activity?.let { NativeWhatsNewView.show(it) }; return }

@@ -1,6 +1,6 @@
 # IPTV (dev mode): Xtream Codes client and playlist sorter
 
-Status: written 17 Dec 2026 on the `native` branch. **Phases 0, 1 and 2 are built** (mock server, dev mode, Xtream client with backup failover, encrypted account store; 11 JVM tests). Phases 3 onward (the screens) are not started.
+Status: written 17 Dec 2026 on the `native` branch. **Phases 0 to 3 are built** (mock server, dev mode, Xtream client with backup failover, encrypted account store, Settings > IPTV accounts screen and the IPTV side-menu entry). Phase 3 differences from the plan: backup servers use the main login (the client supports a separate login per backup, but the form has no fields for it yet), and the side-menu IPTV entry opens Settings > IPTV until the IPTV page exists (phase 4). Phase 4 onward is not started.
 
 **About the "mock" server:** it is only a test stand-in used while building, because we have no provider account to test against. The app itself never contains or uses it: it talks to whatever real server, username and password the user enters in Settings > IPTV, exactly like any IPTV player.
 

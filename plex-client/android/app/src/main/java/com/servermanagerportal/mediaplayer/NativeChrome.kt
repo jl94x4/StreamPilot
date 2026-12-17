@@ -123,6 +123,7 @@ object NativeChrome {
         if (!off("watchlist")) out.add("Watchlist")
         if (!off("history")) out.add("Insights")
         if (!off("livetv")) out.add("Live TV")
+        if (appContext?.let { com.servermanagerportal.mediaplayer.data.iptv.DevMode(AppPrefs(it)).enabled() } == true) out.add("IPTV") // developer mode
         if (!off("search")) out.add("Search")
         if (st.optBoolean("showHistory", true)) out.add("History")
         return out
@@ -150,12 +151,15 @@ object NativeChrome {
         return out
     }
 
-    private fun historyItem(src: JSONObject, y: Double): JSONObject {
+    private val HISTORY_ICON = listOf("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2")
+    private val IPTV_ICON = listOf("M2 9a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z", "M17 2l-5 5-5-5")
+
+    /** An item cloned from the template's sixth-slot shape with its own label and icon (History, and IPTV in developer mode). */
+    private fun historyItem(src: JSONObject, y: Double, label: String = "History", icon: List<String> = HISTORY_ICON): JSONObject {
         val o = clone(src)
-        o.put("l", if (src.optString("l").isEmpty()) "" else "History").put("y", y).put("a", active == "History").put("lw", if (src.optString("l").isEmpty()) 0.0 else 32.0)
+        o.put("l", if (src.optString("l").isEmpty()) "" else label).put("y", y).put("a", active == label).put("lw", if (src.optString("l").isEmpty()) 0.0 else if (label == "History") 32.0 else 30.0)
         val sh = o.optJSONArray("sh")
-        if (sh != null && sh.length() > 0) sh.getJSONObject(0).put("y", y + 7.5)
-            .put("d", JSONArray().put("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8").put("M3 3v5h5").put("M12 7v5l4 2"))
+        if (sh != null && sh.length() > 0) sh.getJSONObject(0).put("y", y + 7.5).put("d", JSONArray(icon))
         return o
     }
 
@@ -219,7 +223,7 @@ object NativeChrome {
                 val out = JSONArray()
                 titles.forEachIndexed { n, t ->
                     val y = y0 + n * step
-                    val o = if (t == "History") historyItem(src[2], y) else src.first { it.getString("k").substringAfter('|') == t }.also { shiftY(it, y - it.getDouble("y")) }
+                    val o = if (t == "History") historyItem(src[2], y) else if (t == "IPTV") historyItem(src[2], y, "IPTV", IPTV_ICON) else src.first { it.getString("k").substringAfter('|') == t }.also { shiftY(it, y - it.getDouble("y")) }
                     out.put(o)
                 }
                 val delta = (titles.size - 5) * step
@@ -239,6 +243,7 @@ object NativeChrome {
             titles.forEachIndexed { n, title ->
                 val y = ty0 + n * tstep
                 if (title == "History") items.put(historyItem(top.getJSONObject(2), y).also { it.put("k", "${index++}|History") })
+                else if (title == "IPTV") items.put(historyItem(top.getJSONObject(2), y, "IPTV", IPTV_ICON).also { it.put("k", "${index++}|IPTV") })
                 else { val t = (0 until top.length()).map { top.getJSONObject(it) }.first { it.getString("l") == title }; items.put(item(t, index, title, y)); index++ }
             }
             val hist = titles.size > 5

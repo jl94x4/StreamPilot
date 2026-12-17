@@ -308,6 +308,7 @@ object NativeBoot {
         if (title == "Search") { NativeSearch.open(activity); return }
         if (title == "Insights") { NativeInsights.open(activity); return }
         if (title == "Live TV") { NativeLiveTv.open(activity); return }
+        if (title == "IPTV") { NativeSettingsScreen.open(activity, NativeChrome.libraries(), "iptv"); return } // the IPTV page itself comes in a later phase
         if (title == "History") { NativeBrowse.openList(activity, "history"); return }
         if (title == "Switch User") { switchUser(activity); return }
         if (title == "Watchlist") { NativeBrowse.openList(activity, "watchlist"); return }

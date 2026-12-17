@@ -778,6 +778,7 @@ export const en = {
         settingsTabHome: 'Home',
         settingsTabLiveTv: 'Live TV',
         settingsSectionLiveTvChannels: 'Channels',
+        settingsTabIptv: 'IPTV',
         settingsSectionLiveTvGuide: 'Guide',
         settingsSectionLiveTvPlayback: 'Playback',
         settingsTabHomeLayout: 'Home layout',
