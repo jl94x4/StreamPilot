@@ -10,6 +10,7 @@ import com.servermanagerportal.mediaplayer.data.MirroredPlexState
 import com.servermanagerportal.mediaplayer.data.NativeUserData
 import com.servermanagerportal.mediaplayer.data.PlexClient
 import com.servermanagerportal.mediaplayer.data.FreeTv
+import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.PlexFreeTv
 import com.servermanagerportal.mediaplayer.data.PlutoTv
 import com.servermanagerportal.mediaplayer.data.Strings
@@ -146,6 +147,7 @@ object NativeLiveTv {
     private fun push(loading: Boolean) {
         if (!open) return
         val nowSec = System.currentTimeMillis() / 1000
+        val thin = activity?.let { try { NativeSettings(AppPrefs(it.applicationContext)).player().optBoolean("liveTvThinGuide", false) } catch (_: Exception) { false } } ?: false
         val at = nowSec / 60 * 60
         val start = base.optLong("start"); val end = base.optLong("end")
         fun withCh(a: JSONObject, row: JSONObject): JSONObject {
@@ -215,7 +217,7 @@ object NativeLiveTv {
         val st = JSONObject().put("title", t("liveTv")).put("guide", t("liveTvGuide")).put("onNow", t("liveTvOnNow")).put("live", t("liveTvLive")).put("now", t("liveTvNow"))
             .put("onAir", t("liveTvOnAir")).put("upNext", t("liveTvUpNext")).put("minLeft", t("liveTvMinLeft").replace("{n}", "{n}")).put("startsAt", t("liveTvStartsAt"))
             .put("starring", t("liveTvStarring")).put("isNew", t("liveTvNew")).put("empty", if (tab == "onnow") t("liveTvOnNowEmpty") else t("liveTvEmpty"))
-        val data = JSONObject().put("tab", tab).put("tabs", tabs).put("genres", JSONArray(if (genreList.isEmpty()) emptyList() else listOf("") + genreList)).put("genre", genre).put("server", if (tab in freeIds) freeGroups.firstOrNull { it.optString("id") == tab }?.optString("serverName").orEmpty() else base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
+        val data = JSONObject().put("thin", thin).put("tab", tab).put("tabs", tabs).put("genres", JSONArray(if (genreList.isEmpty()) emptyList() else listOf("") + genreList)).put("genre", genre).put("server", if (tab in freeIds) freeGroups.firstOrNull { it.optString("id") == tab }?.optString("serverName").orEmpty() else base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
             .put("accent", NativeTheme.spaced(NativeTheme.accent)).put("start", start).put("end", end).put("at", at)
             .put("hero", if (now.length() > 0) now.getInt(0) else if (next.length() > 0) next.getInt(0) else -1)
             .put("airs", airs).put("rows", rows).put("now", now).put("next", next)

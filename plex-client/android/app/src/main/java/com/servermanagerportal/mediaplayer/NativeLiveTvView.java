@@ -231,6 +231,7 @@ final class NativeLiveTvView extends FrameLayout {
     }
 
     private void parse(JSONObject o) {
+        thinGuide = o.optBoolean("thin", false);
         JSONArray gl = o.optJSONArray("genres");
         genres = new String[gl == null ? 0 : gl.length()];
         for (int i = 0; i < genres.length; i++) genres[i] = gl.optString(i);
@@ -482,13 +483,24 @@ final class NativeLiveTvView extends FrameLayout {
     private static final float CHAN_W = 280f;
     private static final float TRACK_X = 416f;
     private static final float TRACK_W = 1473f;
-    private static final float ROW_H = 100f;
-    private static final float GUIDE_TOP = 551.1f;
-    private static final float ROWS_TOP = 608.1f;
     private static final float GUIDE_BOTTOM = 1047f;
+
+    // Settings > Home > Streamlined TV guide: a slim hero and short rows, so about ten channels fit instead of five.
+    private boolean thinGuide;
+
+    private boolean thin() { return thinGuide && !onNowTab; }
+
+    private float rowH() { return thin() ? 62f : 100f; }
+
+    private float cellH() { return thin() ? 50f : 83f; }
+
+    private float guideTop() { return thin() ? HERO_TOP + 170f + 16f + (genreBar() ? 62f : 0f) : 551.1f; }
+
+    private float rowsTop() { return guideTop() + 57f; }
 
     private float heroHeight(boolean compact) {
         // with the genre chips there is a row between the hero and the guide, so the hero gives up the room
+        if (thin()) return 170f;
         return (compact ? 354.8f : 391f) - (genreBar() ? 62f : 0f);
     }
 
@@ -672,7 +684,7 @@ final class NativeLiveTvView extends FrameLayout {
 
         // poster on the right
         float inH = h - 2;
-        float ph = compact ? inH - 48f : inH - 64f;
+        float ph = thin() ? inH - 24f : compact ? inH - 48f : inH - 64f;
         float pw = ph * 2f / 3f;
         float px = r - 1 - 48f - pw;
         float py = t + 1 + (inH - ph) / 2f;
@@ -684,24 +696,26 @@ final class NativeLiveTvView extends FrameLayout {
         else box(c, px, py, px + pw, py + ph, 19, Color.rgb(21, 26, 35));
 
         // copy, bottom aligned
+        boolean thinHero = thin();
         float padX = compact ? 44f : 52f;
-        float padB = compact ? 34f : 40f;
+        float padB = thinHero ? 20f : compact ? 34f : 40f;
         float gap = compact ? 9f : 12f;
         int copyW = (int) (1008 - 2 * padX);
         boolean live = onAir(a.from, a.to, nowSec);
         List<Object[]> items = new ArrayList<>(); // {type, height}
         items.add(new Object[] {"eyebrow", 28.5f});
-        StaticLayout titleL = layout(a.title, compact ? 47f : 58f, 800, Color.WHITE, compact ? -0.015f : -0.015f, copyW, compact ? 1 : 2, 0);
-        float titleLine = (compact ? 47f : 58f) * 1.02f;
+        float titleSize = thinHero ? 36f : compact ? 47f : 58f;
+        StaticLayout titleL = layout(a.title, titleSize, 800, Color.WHITE, -0.015f, copyW, compact ? 1 : 2, 0);
+        float titleLine = titleSize * 1.02f;
         float titleH = titleL.getLineCount() * titleLine;
         items.add(new Object[] {"title", titleH});
-        if (!a.episode.isEmpty()) items.add(new Object[] {"episode", 33.6f - 2f});
+        if (!a.episode.isEmpty() && !thinHero) items.add(new Object[] {"episode", 33.6f - 2f});
         if (!a.pills.isEmpty()) items.add(new Object[] {"pills", 37f});
-        StaticLayout sumL = a.summary.isEmpty() ? null : layout(a.summary, 20.8f, 400, alpha(Color.WHITE, 0.66f), 0, Math.min(920, copyW), 2, 0);
+        StaticLayout sumL = a.summary.isEmpty() || thinHero ? null : layout(a.summary, 20.8f, 400, alpha(Color.WHITE, 0.66f), 0, Math.min(920, copyW), 2, 0);
         float sumH = sumL == null ? 0 : sumL.getLineCount() * 29.58f;
         if (sumL != null) items.add(new Object[] {"summary", sumH + 3f});
-        if (!a.cast.isEmpty()) items.add(new Object[] {"cast", 28.5f});
-        if (live) items.add(new Object[] {"progress", 27.6f + 7f});
+        if (!a.cast.isEmpty() && !thinHero) items.add(new Object[] {"cast", 28.5f});
+        if (live && !thinHero) items.add(new Object[] {"progress", 27.6f + 7f});
         float total = 0;
         for (Object[] it : items) total += (Float) it[1];
         total += gap * (items.size() - 1);
@@ -778,7 +792,7 @@ final class NativeLiveTvView extends FrameLayout {
 
     // ---- guide -------------------------------------------------------------------------------
     private float rowsViewH() {
-        return GUIDE_BOTTOM - ROWS_TOP - 1;
+        return GUIDE_BOTTOM - rowsTop() - 1;
     }
 
     private float cellX(long from) {
@@ -791,12 +805,13 @@ final class NativeLiveTvView extends FrameLayout {
         long to = Math.min(gEnd, cell.to > 0 ? cell.to : gEnd);
         float left = TRACK_X + TRACK_W * pct(from, gStart, gEnd) / 100f;
         float w = TRACK_W * Math.max(2f, pct(to, gStart, gEnd) - pct(from, gStart, gEnd)) / 100f - 9f;
-        float top = ROWS_TOP + r * ROW_H + 8f - rowScroll;
-        return new float[] {left, top, w, 83f};
+        float top = rowsTop() + r * rowH() + (thin() ? 6f : 8f) - rowScroll;
+        return new float[] {left, top, w, cellH()};
     }
 
     private void drawGuide(Canvas c) {
-        float l = GUIDE_LEFT, t = GUIDE_TOP, r = GUIDE_LEFT + GUIDE_W, b = GUIDE_BOTTOM;
+        float l = GUIDE_LEFT, t = guideTop(), r = GUIDE_LEFT + GUIDE_W, b = GUIDE_BOTTOM;
+        final float rowH = rowH(), rowsTop = rowsTop();
         box(c, l, t, r, b, 24, Color.argb(6, 255, 255, 255));
         c.save();
         clip.reset();
@@ -807,21 +822,21 @@ final class NativeLiveTvView extends FrameLayout {
         box(c, l + 1, t + 1, r - 1, t + 57, 0, Color.argb(153, 8, 11, 17));
         box(c, l + 1, t + 56, r - 1, t + 57, 0, alpha(Color.WHITE, 0.08f));
         boolean nowIn = nowSec >= gStart && nowSec < gEnd;
-        if (nowIn) text(c, sNow.toUpperCase(), 136 + 22, 552.1f + (55 - 24f) / 2f, 16, 700, plex, 0.16f, 240, 1, 24f);
+        if (nowIn) text(c, sNow.toUpperCase(), 136 + 22, t + 1f + (55 - 24f) / 2f, 16, 700, plex, 0.16f, 240, 1, 24f);
         for (long tick = ((gStart + 1799) / 1800) * 1800; tick < gEnd; tick += 1800) {
             float x = cellX(tick);
-            box(c, x, 552.1f + 55f / 2f - 14.25f - 18f, x + 1, 552.1f + 55f / 2f + 14.25f + 18f, 0, alpha(Color.WHITE, 0.1f));
-            text(c, clock(tick), x + 10, 565.4f, 19, 500, alpha(Color.WHITE, 0.7f), 0, 120, 1, 28.5f);
+            box(c, x, t + 1f + 55f / 2f - 14.25f - 18f, x + 1, t + 1f + 55f / 2f + 14.25f + 18f, 0, alpha(Color.WHITE, 0.1f));
+            text(c, clock(tick), x + 10, t + 14.3f, 19, 500, alpha(Color.WHITE, 0.7f), 0, 120, 1, 28.5f);
         }
         // rows
         c.save();
-        c.clipRect(l + 1, ROWS_TOP, r - 1, b - 1);
-        int first = Math.max(0, (int) (rowScroll / ROW_H));
-        int lastRow = Math.min(rows.size() - 1, (int) ((rowScroll + rowsViewH()) / ROW_H) + 1);
+        c.clipRect(l + 1, rowsTop, r - 1, b - 1);
+        int first = Math.max(0, (int) (rowScroll / rowH));
+        int lastRow = Math.min(rows.size() - 1, (int) ((rowScroll + rowsViewH()) / rowH) + 1);
         if (loading && rows.isEmpty()) {
             for (int i = 0; i < 5; i++) {
-                float ry = ROWS_TOP + i * ROW_H;
-                box(c, l + 1, ry, l + 1 + CHAN_W - 1, ry + ROW_H - 1, 0, Color.argb(115, 8, 11, 17));
+                float ry = rowsTop + i * rowH;
+                box(c, l + 1, ry, l + 1 + CHAN_W - 1, ry + rowH - 1, 0, Color.argb(115, 8, 11, 17));
                 box(c, 156, ry + 17.5f, 220, ry + 81.5f, 14, Color.argb(15, 255, 255, 255));
                 box(c, TRACK_X, ry + 8, TRACK_X + TRACK_W * 0.62f, ry + 91, 15, Color.argb(15, 255, 255, 255));
             }
@@ -830,8 +845,8 @@ final class NativeLiveTvView extends FrameLayout {
         // now line
         if (nowIn) {
             float nx = TRACK_X + TRACK_W * pct(nowSec, gStart, gEnd) / 100f - 0.6f;
-            box(c, nx - 5, ROWS_TOP, nx + 7, b - 1, 0, alpha(plex, 0.12f));
-            box(c, nx, ROWS_TOP, nx + 2, b - 1, 0, plex);
+            box(c, nx - 5, rowsTop, nx + 7, b - 1, 0, alpha(plex, 0.12f));
+            box(c, nx, rowsTop, nx + 2, b - 1, 0, plex);
         }
         // focused cell on top
         if (region == 1 && body.hasFocus() && rowIdx < rows.size() && cellIdx < rows.get(rowIdx).cells.size()) drawCell(c, rowIdx, cellIdx, true);
@@ -839,26 +854,35 @@ final class NativeLiveTvView extends FrameLayout {
         c.restore();
         outline(c, l, t, r, b, 24, 1, alpha(Color.WHITE, 0.08f));
         if (rows.isEmpty() && !loading && !sEmpty.isEmpty()) {
-            text(c, sEmpty, l + 40, ROWS_TOP + 40, 22, 500, alpha(Color.WHITE, 0.7f), 0, 1600, 2, 30);
+            text(c, sEmpty, l + 40, rowsTop + 40, 22, 500, alpha(Color.WHITE, 0.7f), 0, 1600, 2, 30);
         }
     }
 
     private void drawRow(Canvas c, int i) {
         Row row = rows.get(i);
-        float ry = ROWS_TOP + i * ROW_H - rowScroll;
-        box(c, 136, ry, 136 + CHAN_W, ry + ROW_H - 1, 0, Color.argb(115, 8, 11, 17));
+        float rowH = rowH();
+        float ry = rowsTop() + i * rowH - rowScroll;
+        box(c, 136, ry, 136 + CHAN_W, ry + rowH - 1, 0, Color.argb(115, 8, 11, 17));
         // logo
-        float lx = 156, ly = ry + 17.5f;
-        box(c, lx, ly, lx + 64, ly + 64, 14, Color.argb(15, 255, 255, 255));
+        boolean th = thin();
+        float ls = th ? 42f : 64f;
+        float lx = 156, ly = ry + (rowH - 1 - ls) / 2f;
+        box(c, lx, ly, lx + ls, ly + ls, th ? 10 : 14, Color.argb(15, 255, 255, 255));
         Bitmap lb = bitmap(row.logo, 128, 128);
-        if (lb != null) imageRound(c, lb, new RectF(lx, ly, lx + 64, ly + 64), 14, 0.5f, 0.5f, true);
-        text(c, row.num, 236, ry + 21.8f, 20, 700, Color.WHITE, 0, 160, 1, 30);
-        text(c, row.name, 236, ry + 49.8f, 17, 500, alpha(Color.WHITE, 0.6f), 0, 160, 1, 25.5f);
+        if (lb != null) imageRound(c, lb, new RectF(lx, ly, lx + ls, ly + ls), th ? 10 : 14, 0.5f, 0.5f, true);
+        float tx = th ? 212f : 236f;
+        if (th) {
+            text(c, row.num, tx, ry + 7f, 17, 700, Color.WHITE, 0, 190, 1, 25);
+            text(c, row.name, tx, ry + 31f, 15, 500, alpha(Color.WHITE, 0.6f), 0, 190, 1, 22);
+        } else {
+            text(c, row.num, tx, ry + 21.8f, 20, 700, Color.WHITE, 0, 160, 1, 30);
+            text(c, row.name, tx, ry + 49.8f, 17, 500, alpha(Color.WHITE, 0.6f), 0, 160, 1, 25.5f);
+        }
         for (int k = 0; k < row.cells.size(); k++) {
             if (region == 1 && body.hasFocus() && i == rowIdx && k == cellIdx) continue;
             drawCell(c, i, k, false);
         }
-        box(c, 136, ry + ROW_H - 1, 136 + 1753, ry + ROW_H, 0, alpha(Color.WHITE, 0.05f));
+        box(c, 136, ry + rowH - 1, 136 + 1753, ry + rowH, 0, alpha(Color.WHITE, 0.05f));
     }
 
     private void drawCell(Canvas c, int i, int k, boolean focused) {
@@ -886,15 +910,19 @@ final class NativeLiveTvView extends FrameLayout {
         rect.set(l, t, r, b);
         clip.addRoundRect(rect, 15, 15, Path.Direction.CW);
         c.clipPath(clip);
-        int tw = (int) Math.max(8, g[2] - 38);
-        // title (up to two lines, 1.12 line height at 20px) centred with the time line
-        StaticLayout tl = layout(a.title, 20, 500, titleColor, 0, tw, 2, 0);
+        boolean th = thin();
+        int tw = (int) Math.max(8, g[2] - (th ? 26 : 38));
+        // title (up to two lines, 1.12 line height at 20px) centred with the time line; the streamlined guide has one of each
+        float tSize = th ? 17f : 20f, tLine = th ? 20f : 24f, sSize = th ? 14f : 16.4f, sLine = th ? 18f : 24.6f;
+        int maxLines = th ? 1 : 2;
+        StaticLayout tl = layout(a.title, tSize, 500, titleColor, 0, tw, maxLines, 0);
         int lines = tl.getLineCount();
-        float titleH = lines * 24f, timeH = 24.6f, gap = 3f;
+        float titleH = lines * tLine, timeH = sLine, gap = th ? 1f : 3f;
         float top = t + (g[3] - (titleH + gap + timeH)) / 2f;
-        if (g[2] - 38 > 2) {
-        text(c, a.title, l + 19, top - 2f, 20, 500, titleColor, 0, tw, 2, 24f);
-        text(c, cell.time, l + 19, top + titleH + gap - 2f, 16.4f, 500, timeColor, 0, tw, 1, 24.6f);
+        float padX = th ? 13f : 19f;
+        if (g[2] - 2 * padX > 2) {
+        text(c, a.title, l + padX, top - 2f, tSize, 500, titleColor, 0, tw, maxLines, tLine);
+        text(c, cell.time, l + padX, top + titleH + gap - 2f, sSize, 500, timeColor, 0, tw, 1, sLine);
         }
         if (live) {
             float pw = (g[2]) * pct(nowSec, cell.from, cell.to) / 100f;
@@ -1157,8 +1185,8 @@ final class NativeLiveTvView extends FrameLayout {
 
     private void revealRow() {
         float view = rowsViewH();
-        float max = Math.max(0f, rows.size() * ROW_H - view);
-        float target = rowIdx * ROW_H - (view - ROW_H) / 2f;
+        float max = Math.max(0f, rows.size() * rowH() - view);
+        float target = rowIdx * rowH() - (view - rowH()) / 2f;
         rowScroll = Math.max(0f, Math.min(max, target));
     }
 }
