@@ -123,7 +123,8 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
     fun randomStadium(seed: String): String {
         load()
         val pool = mem.entries.filter { it.key.startsWith("stadium:") && it.value.isNotEmpty() }.map { it.value }.distinct().sorted()
-        return if (pool.size < 8) "" else // with only a few grounds known, every card would show the same one: plain until there are enough pool[(seed.hashCode() and 0x7fffffff) % pool.size]
+        // with only a few grounds known, every card would show the same one: plain until there are enough
+        return if (pool.size < 8) "" else pool[(seed.hashCode() and 0x7fffffff) % pool.size]
     }
 
     private fun leagueBadge(name: String): String? {
