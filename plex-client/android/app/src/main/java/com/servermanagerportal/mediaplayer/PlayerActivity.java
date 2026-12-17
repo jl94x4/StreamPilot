@@ -1087,6 +1087,7 @@ public class PlayerActivity extends AppCompatActivity {
 
             Intent intent = getIntent();
             nativeLiveItem = intent.getStringExtra(EXTRA_LIVE_ITEM);
+            if (nativeLiveItem != null) showLiveBanner(nativeLiveItem);
             currentUrl = intent.getStringExtra(EXTRA_URL);
             String title = intent.getStringExtra(EXTRA_TITLE);
             titleText = title == null ? "" : title.trim();
@@ -7969,7 +7970,8 @@ public class PlayerActivity extends AppCompatActivity {
             player.stop();
         } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         // OSD stays hidden so the next Up/Down keeps changing channel.
-        toast(getString(direction > 0 ? R.string.player_channel_up : R.string.player_channel_down));
+        if (nativeLiveItem != null) LiveBanner.changing(this, direction);
+        else toast(getString(direction > 0 ? R.string.player_channel_up : R.string.player_channel_down));
         if (nativeLiveItem != null) { nativeLiveZap(direction > 0 ? 1 : -1); return; }
         EventData data = new EventData();
         data.put("direction", direction > 0 ? 1 : -1);
@@ -8001,9 +8003,30 @@ public class PlayerActivity extends AppCompatActivity {
                     nativeLiveItem = result.getItem().toString();
                     applySessionJson(result.getSession().toString());
                     applyUpdateSrc(result.getSrc(), result.getHeaders(), 0L);
+                    showLiveBanner(nativeLiveItem);
                 });
             });
         }, 700);
+    }
+
+    /** The channel banner (channel, now, next) for the live item: looks up its guide off the main thread. */
+    private void showLiveBanner(final String itemJson) {
+        final android.content.Context app = getApplicationContext();
+        SEEK_EXECUTOR.execute(() -> {
+            try {
+                JSONObject item = new JSONObject(itemJson);
+                JSONObject answer = PlayerLauncher.liveNowNext(app, item);
+                LiveBanner.Info info = LiveBanner.infoFrom(answer, System.currentTimeMillis() / 1000);
+                if (info == null) {
+                    info = new LiveBanner.Info();
+                    info.number = item.optString("liveChannelNumber", "");
+                    info.name = item.optString("liveChannelTitle", "");
+                    info.logo = item.optString("thumb", "");
+                }
+                if (finishing) return;
+                LiveBanner.show(PlayerActivity.this, info);
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+        });
     }
 
     /** The tuner is held until it is stopped: let go of it when the player closes. */

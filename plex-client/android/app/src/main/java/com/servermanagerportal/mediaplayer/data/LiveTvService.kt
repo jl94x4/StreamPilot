@@ -168,6 +168,35 @@ class LiveTvService(
         return JSONObject().put("startsAt", startsAt).put("endsAt", endsAt).put("guides", JSONArray(guides))
     }
 
+    /**
+     * `GET /livetv/nownext?dvrId=&channelId=`: one channel with what is on it now and what follows (the channel banner in the
+     * player). Answers `{channel, airings}` with the airings of the next few hours in order, or an empty object.
+     */
+    fun nowNext(query: Map<String, String>): JSONObject {
+        val dvrId = query["dvrId"].orEmpty(); val channelId = query["channelId"].orEmpty()
+        if (dvrId.isEmpty() || channelId.isEmpty()) return JSONObject()
+        val from = now() / 1000; val to = from + 4 * 3600
+        val servers = state.enabledServers()
+        val dvrSources = ArrayList<JSONObject>()
+        val perServer = servers.map { server -> server to (try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() }).also { dvrSources.addAll(it) } }
+        val f = free.firstOrNull { it.id == dvrId }
+        if (f != null) {
+            val numberFrom = freeStarts(dvrSources)[f.id] ?: 1
+            val index = f.channels(numberFrom).indexOfFirst { Js.str(it.opt("id")) == channelId }
+            if (index < 0) return JSONObject()
+            val row = f.guideRows(from, to, numberFrom, index, 1).firstOrNull() ?: return JSONObject()
+            return JSONObject().put("channel", row.opt("channel")).put("airings", row.opt("airings") ?: JSONArray())
+        }
+        for ((server, sources) in perServer) for (source in sources) {
+            if (Js.str(source.opt("id")) != dvrId) continue
+            val row = loadLiveGuide(server, source, from, to).firstOrNull { Js.str(it.optJSONObject("channel")?.opt("id")) == channelId } ?: continue
+            val channel = JSONObject(row.getJSONObject("channel").toString())
+            channel.put("thumb", img(server, channel.opt("thumb"), 120, 120) ?: channel.opt("thumb") ?: JSONObject.NULL)
+            return JSONObject().put("channel", channel).put("airings", JSONArray(Js.list(row.opt("airings"))))
+        }
+        return JSONObject()
+    }
+
     // ---- on now ----
 
     private fun libraryArtForLiveTitle(title: String, year: Any?, preferShow: Boolean, server: PlexServer): String? {

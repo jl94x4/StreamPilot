@@ -380,6 +380,13 @@ object PlayerLauncher {
         .put("channelId", item.optString("liveChannelId", "").ifEmpty { item.optString("liveChannelNumber", "") })
         .put("channelNumber", item.optString("liveChannelNumber", "")).put("title", item.optString("title", "")).put("item", item)
 
+    /** A live channel's now / next answer (`/livetv/nownext`) for the channel banner; blocking, null when there is none. */
+    @JvmStatic
+    fun liveNowNext(context: Context, item: JSONObject): JSONObject? = try {
+        val q = "dvrId=" + java.net.URLEncoder.encode(item.optString("liveDvrId", ""), "UTF-8") + "&channelId=" + java.net.URLEncoder.encode(item.optString("liveChannelId", ""), "UTF-8")
+        playerRoutes(context).handle("/api/media-player/livetv/nownext", "GET", q, JSONObject(), setOf("all"))?.takeIf { it.has("channel") }
+    } catch (ex: Exception) { SpLog.swallowed(ex); null }
+
     /** Frees the tuner an earlier channel holds (a single-tuner DVR refuses a second channel). */
     @JvmStatic
     fun liveStop(context: Context, item: JSONObject) {

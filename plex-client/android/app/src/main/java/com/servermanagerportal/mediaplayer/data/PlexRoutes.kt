@@ -267,6 +267,7 @@ class PlexRoutes(
                 get && seg.getOrNull(1) == "sources" -> return live.sources()
                 get && seg.getOrNull(1) == "guide" -> return live.guide(q)
                 get && seg.getOrNull(1) == "onnow" -> return live.onNow(q)
+                get && seg.getOrNull(1) == "nownext" -> return live.nowNext(q)
                 get && seg.getOrNull(1) == "backdrop" -> return backdrops.backdrop(q)
                 m == "POST" && seg.getOrNull(1) == "tune" && freeSources.any { it.id == body.optString("dvrId") } -> return freeSources.first { it.id == body.optString("dvrId") }.tune(body)
                 m == "POST" && seg.getOrNull(1) == "tune" -> return LiveTvTune(client, state, transport, poster).tune(body, server)
