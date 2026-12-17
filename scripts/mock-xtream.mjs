@@ -10,6 +10,17 @@
 // On the Android emulator use http://10.0.2.2:<port>.  --backup-port serves the same account on a second port, so failover can be
 // tested by stopping and starting only the primary (pass --primary-down-after <seconds> to have the primary refuse after a delay).
 import http from "node:http";
+import zlib from "node:zlib";
+
+// a plain coloured poster (200x300 PNG) so the grids have pictures to draw
+function poster(n) {
+  const w = 200, h = 300, hue = (n * 47) % 360, c = (k) => Math.round(80 + 100 * Math.sin((hue + k) * Math.PI / 180) ** 2);
+  const row = Buffer.alloc(1 + w * 3); for (let x = 0; x < w; x++) { row[1 + x * 3] = c(0); row[2 + x * 3] = c(120); row[3 + x * 3] = c(240); }
+  const raw = Buffer.concat(Array.from({ length: h }, () => row));
+  const chunk = (t, d) => { const b = Buffer.alloc(12 + d.length); b.writeUInt32BE(d.length, 0); b.write(t, 4); d.copy(b, 8); b.writeUInt32BE(zlib.crc32(b.subarray(4, 8 + d.length)) >>> 0, 8 + d.length); return b; };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, all) => (v.startsWith("--") ? [...acc, [v.slice(2), all[i + 1] && !all[i + 1].startsWith("--") ? all[i + 1] : "true"]] : acc), []));
 const PORT = Number(args.port || 8081);
@@ -19,6 +30,7 @@ const N_MOVIES = Number(args.movies || 3000);
 const N_SERIES = Number(args.series || 400);
 const LATENCY = Number(args.latency || 0);
 const STREAM_URL = args["stream-url"] || "";
+const EXT = (list) => (STREAM_URL ? STREAM_URL.split("?")[0].split(".").pop() : list); // a redirected stream is announced with its real container
 const SKEW = Number(args["clock-skew"] || 0) * 1000; // ms added to the server clock (an emulator whose date is off)
 const LOG = args.log === "true"; // print each request (path and action only, never the login)
 const DOWN_AFTER = Number(args["primary-down-after"] || 0);
@@ -48,7 +60,7 @@ if (liveStreams.length > 2) { liveStreams[1].name = "####### SEPARATOR #######";
 
 const vodCats = ["Action", "Comedy", "Drama", "Thriller", "Family", "Documentary"].map((n, i) => ({ category_id: String(100 + i), category_name: n, parent_id: 0 }));
 const vods = [];
-for (let i = 1; i <= N_MOVIES; i++) vods.push({ num: i, name: `${pick(WORDS)} ${pick(WORDS)} (${1980 + (i % 45)})`, stream_type: "movie", stream_id: 10000 + i, stream_icon: `ICON/${i % 50}.png`, rating: (4 + rnd() * 5).toFixed(1), rating_5based: 3, added: String(1700000000 + i), category_id: pick(vodCats).category_id, container_extension: pick(["mkv", "mp4"]), custom_sid: "", direct_source: "" });
+for (let i = 1; i <= N_MOVIES; i++) vods.push({ num: i, name: `${pick(WORDS)} ${pick(WORDS)} (${1980 + (i % 45)})`, stream_type: "movie", stream_id: 10000 + i, stream_icon: `ICON/${i % 50}.png`, rating: (4 + rnd() * 5).toFixed(1), rating_5based: 3, added: String(1700000000 + i), category_id: pick(vodCats).category_id, container_extension: STREAM_URL ? EXT() : pick(["mkv", "mp4"]), custom_sid: "", direct_source: "" });
 const serCats = ["Crime", "Sci-Fi", "Reality", "Kids"].map((n, i) => ({ category_id: String(200 + i), category_name: n, parent_id: 0 }));
 const series = [];
 for (let i = 1; i <= N_SERIES; i++) series.push({ num: i, name: `${pick(WORDS)} ${pick(WORDS)}`, series_id: 20000 + i, cover: `ICON/${i % 50}.png`, plot: "An invented series for testing.", cast: "A. Actor, B. Actor", director: "C. Director", genre: "Drama", releaseDate: `${2000 + (i % 25)}-01-01`, last_modified: String(1700000000 + i), rating: "7.5", rating_5based: 3.5, backdrop_path: [], youtube_trailer: "", episode_run_time: "45", category_id: pick(serCats).category_id });
@@ -80,13 +92,13 @@ const epgFor = (id, limit) => {
 const seriesInfo = (id) => {
   const base = series.find((s) => s.series_id === id) || series[0];
   const episodes = {};
-  for (let s = 1; s <= 3; s++) episodes[String(s)] = Array.from({ length: 6 }, (_, e) => ({ id: String(id * 100 + s * 10 + e), episode_num: e + 1, title: `${base.name} S${s}E${e + 1}`, container_extension: "mkv", info: { duration_secs: 2700, duration: "00:45:00", plot: "An invented episode.", movie_image: "" }, season: s }));
+  for (let s = 1; s <= 3; s++) episodes[String(s)] = Array.from({ length: 6 }, (_, e) => ({ id: String(id * 100 + s * 10 + e), episode_num: e + 1, title: `${base.name} S${s}E${e + 1}`, container_extension: STREAM_URL ? EXT() : "mkv", info: { duration_secs: 2700, duration: "00:45:00", plot: "An invented episode.", movie_image: "" }, season: s }));
   return { seasons: [1, 2, 3].map((n) => ({ season_number: n, name: `Season ${n}`, episode_count: 6, air_date: "2020-01-01" })), info: { ...base, backdrop_path: [] }, episodes };
 };
 
 // ---- http ------------------------------------------------------------------------------------------------
 const startedAt = Date.now();
-const send = (res, code, body, type = "application/json") => { res.writeHead(code, { "content-type": type, "access-control-allow-origin": "*" }); res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
+const send = (res, code, body, type = "application/json") => { res.writeHead(code, { "content-type": type, "access-control-allow-origin": "*" }); const text = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body).replaceAll("ICON/", "http://" + res.req.headers.host + "/ICON/"); res.end(text); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function handler(isPrimary) {
@@ -96,6 +108,7 @@ function handler(isPrimary) {
     const url = new URL(req.url, "http://x");
     const parts = url.pathname.split("/").filter(Boolean);
     if (LOG) console.log(new Date().toISOString().slice(11, 19), isPrimary ? "primary" : "backup", parts[0] || "", url.searchParams.get("action") || "", url.searchParams.get("stream_id") || "");
+    if (parts[0] === "ICON") return send(res, 200, poster(parseInt(parts[1]) || 0), "image/png");
     if (url.pathname === "/player_api.php") {
       const acc = account(url.searchParams.get("username") || "", url.searchParams.get("password") || "");
       if (!acc) return send(res, 200, { user_info: { auth: 0 } });

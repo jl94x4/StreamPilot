@@ -1,0 +1,447 @@
+package com.servermanagerportal.mediaplayer
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.text.TextUtils
+import android.util.LruCache
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.servermanagerportal.mediaplayer.data.AppPrefs
+import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
+import com.servermanagerportal.mediaplayer.data.iptv.Episode
+import com.servermanagerportal.mediaplayer.data.iptv.IptvAccounts
+import com.servermanagerportal.mediaplayer.data.iptv.IptvProgress
+import com.servermanagerportal.mediaplayer.data.iptv.IptvVod
+import com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher
+import com.servermanagerportal.mediaplayer.data.iptv.LiveCategory
+import com.servermanagerportal.mediaplayer.data.iptv.VodInfo
+import com.servermanagerportal.mediaplayer.data.iptv.VodItem
+import com.servermanagerportal.mediaplayer.data.iptv.VodKind
+import com.servermanagerportal.mediaplayer.data.iptv.XtreamAccount
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+
+/**
+ * The IPTV page (developer mode): Movies and Series from the user's own Xtream account as poster grids with category chips, a title
+ * page (Play / Resume, seasons and episodes) and playback in the native player. "Live" hands over to the IPTV tab of Live TV.
+ * Where each title was left is kept on this device only ([IptvProgress]). English only; nothing here is logged with a login.
+ */
+object NativeIptvVod {
+    @Volatile var open = false
+        private set
+    private var activity: Activity? = null
+    private var root: Root? = null
+    private var mode = "movies"
+    private var u = 1f
+
+    private var account: XtreamAccount? = null
+    private var vod: IptvVod? = null
+    private var progress: IptvProgress? = null
+    private var cats: List<LiveCategory> = emptyList()
+    private var catId = ""
+    private var shown: List<VodItem> = emptyList()
+    private var gen = 0
+    private var detail: View? = null
+    private var detailItem: VodItem? = null
+    private var gridPos = 0
+    private val ui = Handler(Looper.getMainLooper())
+
+    private lateinit var title: TextView
+    private lateinit var pills: LinearLayout
+    private lateinit var chipRow: LinearLayout
+    private lateinit var chipScroll: HorizontalScrollView
+    private lateinit var status: TextView
+    private lateinit var grid: RecyclerView
+    private lateinit var adapter: CardAdapter
+
+    private fun px(n: Float) = (n * u).toInt().coerceAtLeast(1)
+    private fun kind() = if (mode == "series") VodKind.SERIES else VodKind.MOVIES
+    private fun accent() = NativeTheme.accent
+
+    fun open(activity: Activity, startMode: String = "movies") {
+        val c = activity.applicationContext
+        val acc = IptvAccounts(AppPrefs(c), KeystoreCipher()).active()
+        if (acc == null) { NativeSettingsScreen.open(activity, NativeChrome.libraries(), "iptv"); return }
+        this.activity = activity
+        u = activity.resources.displayMetrics.widthPixels / 1920f
+        account = acc
+        val rulesKey = "iptv.rules." + acc.id
+        vod = IptvVod(acc, HttpUrlTransport(), { AppPrefs(c).get(rulesKey).orEmpty() })
+        progress = IptvProgress(AppPrefs(c), acc.id)
+        if (root == null || root?.context !== activity) root = build(activity)
+        mode = startMode; open = true; detail?.let { (root as ViewGroup).removeView(it) }; detail = null
+        NativeHomePlugin.instance?.showExternalScreen(root)
+        restylePills(); loadCategories(false)
+    }
+
+    fun close() { if (!open) return; open = false; root?.visibility = View.GONE; detail = null }
+
+    /** Back: the title page first, then the page itself. */
+    fun handle(event: String, key: String): Boolean {
+        if (!open) return false
+        if (event == "back") {
+            if (detail != null) { closeDetail(); return true }
+            close(); NativeHomePlugin.instance?.restoreHome(); NativeChrome.setActive("Home"); return true
+        }
+        return false
+    }
+
+    /** The remote goes back to the page (the side menu closed over it). */
+    fun focus() { ui.post { (detail?.findViewWithTag<View>("first") ?: grid.getChildAt(0) ?: chipRow.getChildAt(0) ?: pills.getChildAt(0))?.requestFocus() } }
+
+    // ---- data ----
+
+    private fun loadCategories(keepCat: Boolean) {
+        val v = vod ?: return
+        val g = ++gen
+        val prefKey = "iptv.vodCat.$mode"
+        status("Loading " + mode + "...")
+        title.text = "IPTV"
+        Thread {
+            try {
+                val list = v.categories(kind())
+                val saved = if (keepCat) catId else AppPrefs(activity!!.applicationContext).get(prefKey).orEmpty()
+                val sel = list.firstOrNull { it.id == saved } ?: list.firstOrNull()
+                val items = if (sel == null) emptyList() else v.items(kind(), sel.id)
+                activity?.runOnUiThread { if (g == gen && open) { cats = list; catId = sel?.id.orEmpty(); shown = items; drawChips(); adapter.notifyDataSetChanged(); status(if (list.isEmpty()) "Nothing here. The provider has no " + mode + ", or your rules hide them all." else ""); focusFirstCard() } }
+            } catch (e: Exception) {
+                activity?.runOnUiThread { if (g == gen && open) { cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("Could not load " + mode + " from the server.") } }
+            }
+        }.start()
+    }
+
+    private fun pickCategory(id: String) {
+        val v = vod ?: return
+        val g = ++gen
+        catId = id
+        for (i in 0 until chipRow.childCount) (chipRow.getChildAt(i) as Pill).let { p -> p.chosen = p.tag == id; p.restyle() } // the chips stay, so the remote stays on the one pressed
+        AppPrefs(activity!!.applicationContext).put("iptv.vodCat.$mode", id)
+        Thread {
+            val items = v.items(kind(), id)
+            activity?.runOnUiThread { if (g == gen && open) { shown = items; adapter.notifyDataSetChanged(); grid.scrollToPosition(0); status(if (items.isEmpty()) "Empty category." else "") } }
+        }.start()
+    }
+
+    fun onPlayed(ratingKey: String, positionMs: Long, ended: Boolean) {
+        val p = progress ?: return
+        val parts = ratingKey.split(':')
+        val id = parts.getOrNull(2)?.toLongOrNull() ?: return
+        p.record(parts[1], id, positionMs, ended)
+        ui.post { if (open) { adapter.notifyDataSetChanged(); (detail?.tag as? Runnable)?.run() } }
+    }
+
+    // ---- views ----
+
+    private class Root(c: Context) : FrameLayout(c) {
+        override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+            if (e.action == KeyEvent.ACTION_DOWN && e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && detail == null) {
+                val f = findFocus()
+                val n = f?.focusSearch(View.FOCUS_LEFT)
+                if (f != null && (n == null || !isDescendant(n))) { NativeChrome.handle("edgeLeft", "", ""); return true }
+            }
+            return super.dispatchKeyEvent(e)
+        }
+        private fun isDescendant(v: View): Boolean { var p: View? = v; while (p != null) { if (p === this) return true; p = p.parent as? View }; return false }
+    }
+
+    private class Pill(c: Context, label: String, val onPress: () -> Unit) : TextView(c) {
+        var chosen = false
+        var big = false
+        init {
+            text = label; isFocusable = true; isClickable = true; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setOnClickListener { onPress() }
+            onFocusChangeListener = View.OnFocusChangeListener { _, _ -> restyle() }
+            restyle()
+        }
+        fun restyle() {
+            val f = isFocused
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, px(if (big) 26f else 24f).toFloat())
+            setTextColor(if (f) Color.parseColor("#101114") else Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = px(40f).toFloat()
+                setColor(if (f) Color.WHITE else Color.argb(40, 255, 255, 255))
+                if (chosen && !f) setStroke(px(3f), accent())
+            }
+            setPadding(px(26f), px(11f), px(26f), px(11f))
+        }
+    }
+
+    private class Card(c: Context) : LinearLayout(c) {
+        val img = ImageView(c)
+        val name = TextView(c)
+        val mark = TextView(c)
+        init {
+            orientation = VERTICAL; isFocusable = true; isClickable = true
+            img.scaleType = ImageView.ScaleType.CENTER_CROP
+            img.background = GradientDrawable().apply { cornerRadius = px(10f).toFloat(); setColor(Color.argb(60, 255, 255, 255)) }
+            img.clipToOutline = true
+            val frame = FrameLayout(c); frame.addView(img, FrameLayout.LayoutParams(-1, -1))
+            mark.setTextColor(Color.WHITE); mark.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(22f).toFloat()); mark.typeface = Typeface.DEFAULT_BOLD
+            mark.setPadding(px(10f), px(2f), px(10f), px(2f)); mark.background = GradientDrawable().apply { cornerRadius = px(8f).toFloat(); setColor(Color.argb(210, 0, 0, 0)) }
+            frame.addView(mark, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, px(8f), px(8f), 0) })
+            addView(frame, LayoutParams(-1, 0, 1f))
+            name.setTextColor(Color.WHITE); name.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(21f).toFloat()); name.maxLines = 2; name.ellipsize = TextUtils.TruncateAt.END
+            name.setPadding(px(4f), px(8f), px(4f), 0)
+            addView(name, LayoutParams(-1, px(64f)))
+            setPadding(px(6f), px(6f), px(6f), px(6f))
+            onFocusChangeListener = View.OnFocusChangeListener { _, f ->
+                background = if (f) GradientDrawable().apply { cornerRadius = px(14f).toFloat(); setStroke(px(4f), Color.WHITE); setColor(Color.argb(30, 255, 255, 255)) } else null
+                animate().scaleX(if (f) 1.05f else 1f).scaleY(if (f) 1.05f else 1f).setDuration(120).start()
+            }
+        }
+    }
+
+    private class VH(val card: Card) : RecyclerView.ViewHolder(card)
+
+    private class CardAdapter : RecyclerView.Adapter<VH>() {
+        override fun getItemCount() = shown.size
+        override fun onCreateViewHolder(parent: ViewGroup, t: Int): VH {
+            val c = Card(parent.context)
+            c.layoutParams = RecyclerView.LayoutParams(px(1730f) / 7, px(1730f) / 7 * 3 / 2 + px(64f) + px(12f))
+            return VH(c)
+        }
+        override fun onBindViewHolder(h: VH, pos: Int) {
+            val item = shown[pos]; val c = h.card
+            c.name.text = item.title
+            Images.load(item.image, c.img, px(260f))
+            val p = progress?.get(if (mode == "series") "s" else "m", item.id) ?: 0L
+            c.mark.text = if (p == IptvProgress.WATCHED) "✓" else "Resume"
+            c.mark.visibility = if (mode == "movies" && p != 0L) View.VISIBLE else View.GONE
+            c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); openDetail(item) }
+        }
+    }
+
+    private fun build(a: Activity): Root {
+        val r = Root(a)
+        r.setBackgroundColor(NativeTheme.surface)
+        val col = LinearLayout(a); col.orientation = LinearLayout.VERTICAL; col.setPadding(px(130f), px(54f), px(60f), px(10f))
+        val head = LinearLayout(a); head.gravity = Gravity.CENTER_VERTICAL
+        title = TextView(a); title.text = "IPTV"; title.setTextColor(Color.WHITE); title.typeface = Typeface.DEFAULT_BOLD; title.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(56f).toFloat())
+        head.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        pills = LinearLayout(a)
+        for ((id, label) in listOf("live" to "Live", "movies" to "Movies", "series" to "Series")) {
+            val p = Pill(a, label) { setMode(id) }; p.tag = id; p.big = true
+            pills.addView(p, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(14f) })
+        }
+        head.addView(pills)
+        col.addView(head, LinearLayout.LayoutParams(-1, -2))
+        chipScroll = HorizontalScrollView(a); chipScroll.isHorizontalScrollBarEnabled = false; chipScroll.overScrollMode = View.OVER_SCROLL_NEVER
+        chipRow = LinearLayout(a); chipRow.setPadding(0, px(16f), 0, px(16f)); chipScroll.addView(chipRow)
+        col.addView(chipScroll, LinearLayout.LayoutParams(-1, -2))
+        status = TextView(a); status.setTextColor(Color.argb(180, 255, 255, 255)); status.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(26f).toFloat()); status.setPadding(px(6f), px(20f), 0, 0)
+        col.addView(status, LinearLayout.LayoutParams(-1, -2))
+        adapter = CardAdapter()
+        grid = RecyclerView(a); grid.layoutManager = GridLayoutManager(a, 7); grid.adapter = adapter; grid.clipToPadding = false; grid.setPadding(0, px(6f), 0, px(40f))
+        grid.itemAnimator = null; grid.setHasFixedSize(true); grid.isFocusable = false
+        col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        r.addView(col, FrameLayout.LayoutParams(-1, -1))
+        r.visibility = View.GONE
+        return r
+    }
+
+    private fun status(t: String) { status.text = t; status.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE }
+
+    private fun restylePills() { for (i in 0 until pills.childCount) (pills.getChildAt(i) as Pill).let { it.chosen = it.tag == mode; it.restyle() } }
+
+    private fun setMode(id: String) {
+        val a = activity ?: return
+        if (id == "live") { close(); NativeLiveTv.open(a, com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID); return }
+        if (id == mode) return
+        mode = id; shown = emptyList(); adapter.notifyDataSetChanged(); restylePills(); loadCategories(false)
+    }
+
+    private fun drawChips() {
+        chipRow.removeAllViews()
+        for (c in cats.take(80)) {
+            val p = Pill(activity!!, c.name) { pickCategory(c.id) }; p.tag = c.id; p.chosen = c.id == catId; p.restyle()
+            chipRow.addView(p, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = px(12f) })
+        }
+    }
+
+    private fun focusFirstCard() { ui.postDelayed({ if (open && detail == null) (grid.getChildAt(0) ?: chipRow.getChildAt(0))?.requestFocus() }, 500) }
+
+    // ---- the title page ----
+
+    private fun text(c: Context, size: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(c).apply { setTextColor(color); setTextSize(TypedValue.COMPLEX_UNIT_PX, px(size).toFloat()); if (bold) typeface = Typeface.DEFAULT_BOLD }
+
+    private fun openDetail(item: VodItem) {
+        val a = activity ?: return
+        val r = root ?: return
+        val isSeries = mode == "series"
+        val ov = FrameLayout(a); ov.setBackgroundColor(NativeTheme.surface)
+        val row = LinearLayout(a); row.setPadding(px(130f), px(70f), px(70f), px(30f))
+        val poster = ImageView(a); poster.scaleType = ImageView.ScaleType.CENTER_CROP; poster.clipToOutline = true
+        poster.background = GradientDrawable().apply { cornerRadius = px(14f).toFloat(); setColor(Color.argb(60, 255, 255, 255)) }
+        Images.load(item.image, poster, px(420f))
+        row.addView(poster, LinearLayout.LayoutParams(px(330f), px(495f)))
+        val info = LinearLayout(a); info.orientation = LinearLayout.VERTICAL; info.setPadding(px(50f), 0, 0, 0)
+        val name = text(a, 46f, bold = true); name.text = item.title; name.maxLines = 2; name.ellipsize = TextUtils.TruncateAt.END
+        val meta = text(a, 24f, Color.argb(190, 255, 255, 255)); meta.setPadding(0, px(10f), 0, 0)
+        val plot = text(a, 26f, Color.argb(225, 255, 255, 255)); plot.maxLines = 6; plot.ellipsize = TextUtils.TruncateAt.END; plot.setPadding(0, px(18f), 0, px(18f)); plot.text = item.plot
+        info.addView(name); info.addView(meta); info.addView(plot)
+        meta.text = if (item.rating.isNotEmpty() && item.rating != "0") "Rating " + item.rating else ""
+        val kindKey = if (isSeries) "s" else "m"
+        val buttons = LinearLayout(a)
+        info.addView(buttons)
+        val v = vod
+        if (!isSeries) {
+            fun refresh() {
+                buttons.removeAllViews()
+                val pos = progress?.get("m", item.id) ?: 0L
+                val resume = pos > 0
+                val play = Pill(a, if (resume) "Resume " + clock(pos) else "Play") { playMovie(item, if (resume) pos else 0L) }; play.big = true; play.tag = "first"
+                buttons.addView(play)
+                if (resume) buttons.addView(Pill(a, "Start over") { playMovie(item, 0L) }.also { it.big = true }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(14f) })
+                val w = pos == IptvProgress.WATCHED
+                buttons.addView(Pill(a, if (w) "Mark unwatched" else "Mark watched") { progress?.set("m", item.id, if (w) 0L else IptvProgress.WATCHED); refresh(); adapter.notifyDataSetChanged() }.also { it.big = true }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(14f) })
+                play.post { play.requestFocus() }
+            }
+            ov.tag = Runnable { refresh() }
+            refresh()
+            Thread {
+                val i: VodInfo = v?.movieInfo(item.id) ?: return@Thread
+                activity?.runOnUiThread {
+                    if (detail === ov) {
+                        if (i.plot.isNotEmpty()) plot.text = i.plot
+                        val bits = listOf(i.year, i.genre, if (i.durationSec > 0) (i.durationSec / 60).toString() + " min" else "", meta.text.toString()).filter { it.isNotEmpty() }
+                        meta.text = bits.joinToString("  ·  ")
+                        if (i.cast.isNotEmpty()) plot.text = plot.text.toString() + "\n\nCast: " + i.cast
+                    }
+                }
+            }.start()
+        } else {
+            val seasonRow = HorizontalScrollView(a); seasonRow.isHorizontalScrollBarEnabled = false
+            val seasons = LinearLayout(a); seasonRow.addView(seasons)
+            info.addView(seasonRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6f); bottomMargin = px(6f) })
+            val list = RecyclerView(a); list.layoutManager = LinearLayoutManager(a); list.isFocusable = false
+            info.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+            val loading = text(a, 26f, Color.argb(180, 255, 255, 255)); loading.text = "Loading episodes..."; buttons.addView(loading)
+            Thread {
+                val map = try { v?.seasons(item.id) ?: emptyMap() } catch (_: Exception) { emptyMap() }
+                activity?.runOnUiThread {
+                    if (detail !== ov) return@runOnUiThread
+                    buttons.removeAllViews()
+                    if (map.isEmpty()) { loading.text = "No episodes were listed for this series."; buttons.addView(loading); return@runOnUiThread }
+                    var cur = map.keys.first()
+                    // open on the season of the first episode that is not watched yet
+                    map.entries.firstOrNull { (_, eps) -> eps.any { (progress?.get("e", it.id) ?: 0L) != IptvProgress.WATCHED } }?.let { cur = it.key }
+                    var adapterEps: EpisodeAdapter? = null
+                    fun show(s: Int) {
+                        cur = s
+                        for (i in 0 until seasons.childCount) (seasons.getChildAt(i) as Pill).let { p -> p.chosen = p.tag == s; p.restyle() }
+                        adapterEps = EpisodeAdapter(item, map[s].orEmpty()); list.adapter = adapterEps
+                        list.post { (list.getChildAt(adapterEps!!.firstOpen())?.let { it } ?: list.getChildAt(0))?.requestFocus() }
+                    }
+                    for (s in map.keys) seasons.addView(Pill(a, "Season $s") { show(s) }.also { it.tag = s }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = px(12f) })
+                    ov.tag = Runnable { adapterEps?.notifyDataSetChanged() }
+                    show(cur)
+                }
+            }.start()
+        }
+        row.addView(info, LinearLayout.LayoutParams(0, -1, 1f))
+        ov.addView(row, FrameLayout.LayoutParams(-1, -1))
+        (r as ViewGroup).addView(ov, FrameLayout.LayoutParams(-1, -1))
+        detail = ov; detailItem = item
+        grid.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        chipScroll.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        pills.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+    }
+
+    private fun closeDetail() {
+        val d = detail ?: return
+        (root as ViewGroup).removeView(d); detail = null; detailItem = null
+        grid.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        chipScroll.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        pills.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        ui.post { (grid.findViewHolderForAdapterPosition(gridPos)?.itemView ?: grid.getChildAt(0))?.requestFocus() }
+    }
+
+    private class EpisodeAdapter(val series: VodItem, val eps: List<Episode>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        fun firstOpen(): Int = eps.indexOfFirst { (progress?.get("e", it.id) ?: 0L) != IptvProgress.WATCHED }.coerceAtLeast(0)
+        override fun getItemCount() = eps.size
+        override fun onCreateViewHolder(parent: ViewGroup, t: Int): RecyclerView.ViewHolder {
+            val p = Pill(parent.context, "") {}
+            p.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            p.layoutParams = RecyclerView.LayoutParams(-1, px(76f)).apply { bottomMargin = px(8f) }
+            return object : RecyclerView.ViewHolder(p) {}
+        }
+        override fun onBindViewHolder(h: RecyclerView.ViewHolder, pos: Int) {
+            val e = eps[pos]; val p = h.itemView as Pill
+            val saved = progress?.get("e", e.id) ?: 0L
+            val tail = when { saved == IptvProgress.WATCHED -> "  ✓"; saved > 0 -> "  ·  Resume " + clock(saved); e.durationSec > 0 -> "  ·  " + (e.durationSec / 60) + " min"; else -> "" }
+            p.text = "E" + e.number + "   " + e.title.ifEmpty { "Episode " + e.number } + tail
+            p.setOnClickListener { playEpisode(series, e, if (saved > 0) saved else 0L) }
+        }
+    }
+
+    // ---- playing ----
+
+    private fun clock(ms: Long): String { val s = ms / 1000; return if (s >= 3600) String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) else String.format("%d:%02d", s / 60, s % 60) }
+
+    private fun playMovie(m: VodItem, resumeMs: Long) {
+        val v = vod ?: return
+        launch(v.movieUrl(m), m.title, "iptv:m:" + m.id, resumeMs)
+    }
+
+    private fun playEpisode(series: VodItem, e: Episode, resumeMs: Long) {
+        val v = vod ?: return
+        launch(v.episodeUrl(e), series.title + "  S" + e.season + " E" + e.number + (if (e.title.isNotEmpty()) "  " + e.title else ""), "iptv:e:" + e.id, resumeMs)
+    }
+
+    private fun launch(url: String, name: String, ratingKey: String, resumeMs: Long) {
+        val a = activity ?: return
+        val intent = PlayerLauncher.directIntent(a.applicationContext, url, name, ratingKey, resumeMs)
+        PlayerBridge.get().setPlayerForeground(true)
+        a.startActivity(intent)
+        a.overridePendingTransition(0, 0)
+    }
+
+    // ---- pictures ----
+
+    private object Images {
+        private val cache = object : LruCache<String, Bitmap>(40 * 1024 * 1024) { override fun sizeOf(k: String, b: Bitmap) = b.byteCount }
+        private val pool = Executors.newFixedThreadPool(3) { r -> Thread(r, "iptv-img").also { it.isDaemon = true } }
+        private val main = Handler(Looper.getMainLooper())
+        fun load(url: String, iv: ImageView, targetW: Int) {
+            iv.tag = url
+            if (url.isEmpty()) { iv.setImageDrawable(null); return }
+            cache.get(url)?.let { iv.setImageBitmap(it); return }
+            iv.setImageDrawable(null)
+            pool.execute {
+                val bmp = try {
+                    val c = URL(url).openConnection() as HttpURLConnection
+                    c.connectTimeout = 6000; c.readTimeout = 8000
+                    val out = ByteArrayOutputStream()
+                    c.inputStream.use { s -> val b = ByteArray(8192); var n: Int; while (s.read(b).also { n = it } > 0) { out.write(b, 0, n); if (out.size() > 4_000_000) break } }
+                    val bytes = out.toByteArray()
+                    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+                    var sample = 1; while (o.outWidth / (sample * 2) >= targetW) sample *= 2
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                } catch (_: Exception) { null }
+                if (bmp != null) { cache.put(url, bmp); main.post { if (iv.tag == url) iv.setImageBitmap(bmp) } }
+            }
+        }
+    }
+}

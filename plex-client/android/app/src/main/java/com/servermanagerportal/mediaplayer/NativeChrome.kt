@@ -321,6 +321,7 @@ object NativeChrome {
             val pl = NativeHomePlugin.instance
             if (NativeNavigator.active) pl?.focusPageNative()
             else if (NativeLiveTv.open) pl?.focusLiveTvNative()
+            else if (NativeIptvVod.open) NativeIptvVod.focus()
             else if (NativeSettingsScreen.open) pl?.focusSettingsKey("tab:" + NativeSettingsScreen.currentTab())
             else if (NativeBrowse.open) pl?.focusBrowseKey(NativeBrowse.lastCard)
             else pl?.focusRowsNative()
@@ -345,6 +346,7 @@ object NativeChrome {
         if (NativeSearch.open && NativeSearch.handle(event, rowId, key)) return true
         if (NativeInsights.open && NativeInsights.handle(event)) return true
         if (NativeLiveTv.open && NativeLiveTv.handle(event, key)) return true
+        if (NativeIptvVod.open && NativeIptvVod.handle(event, key)) return true
         if (!on) return false
         when (event) {
             "dialogPick" -> { if (!exitShown) return false; hideExit(); if (key == "exit~ok") NativeHomePlugin.instance?.activity?.finish(); return true }
@@ -373,6 +375,7 @@ object NativeChrome {
                 NativeBrowse.close()
                 NativeSettingsScreen.close()
                 NativeLiveTv.close()
+                NativeIptvVod.close()
                 NativeInsights.close()
                 NativeSearch.close()
                 active = title

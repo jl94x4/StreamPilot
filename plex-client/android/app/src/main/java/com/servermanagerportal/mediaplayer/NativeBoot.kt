@@ -310,8 +310,8 @@ object NativeBoot {
         if (title == "Live TV") { NativeLiveTv.open(activity); return }
         if (title == "IPTV") {
             // with an account: the IPTV channels (their own tab in Live TV); without one: the screen to add it
-            val has = com.servermanagerportal.mediaplayer.data.iptv.IptvAccounts(AppPrefs(activity.applicationContext), com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher()).list().isNotEmpty()
-            if (has) NativeLiveTv.open(activity, com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID) else NativeSettingsScreen.open(activity, NativeChrome.libraries(), "iptv")
+            // with an account: the IPTV page (Live / Movies / Series); without one: the screen to add it
+            NativeIptvVod.open(activity)
             return
         }
         if (title == "History") { NativeBrowse.openList(activity, "history"); return }
@@ -529,6 +529,7 @@ object NativeBoot {
     fun playbackStopped(key: String, positionMs: Long, durationMs: Long, ended: Boolean, serverId: String = "") {
         playedAt = android.os.SystemClock.uptimeMillis()
         if (key.isEmpty()) return
+        if (key.startsWith("iptv:")) { NativeIptvVod.onPlayed(key, positionMs, ended || (durationMs > 0 && positionMs >= durationMs * 0.95)); return } // an IPTV film or episode: kept on this device only
         val done0 = ended || (durationMs > 0 && positionMs >= durationMs * 0.95)
         playedKey = key; playedFraction = if (done0) -1.0 else if (durationMs > 0) positionMs.toDouble() / durationMs else 0.0
         liveUi.post {

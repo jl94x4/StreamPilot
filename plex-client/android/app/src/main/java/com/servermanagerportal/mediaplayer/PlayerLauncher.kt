@@ -345,6 +345,16 @@ object PlayerLauncher {
             putExtra(PlayerActivity.EXTRA_NATIVE_LAUNCH, true)
         }
 
+    /** The player intent for a plain address (an IPTV film or episode): no Plex session, no headers, nothing reported back. */
+    @JvmStatic
+    fun directIntent(context: Context, src: String, title: String, ratingKey: String, offsetMs: Long): Intent {
+        val settings = NativeSettings(AppPrefs(context)).player()
+        val play = JSONObject().put("src", src).put("offsetMs", offsetMs).put("live", false).put("free", true).put("canDirectPlay", true).put("playbackMode", "direct")
+            .put("client", "android").put("qualities", JSONArray()).put("item", JSONObject().put("ratingKey", ratingKey).put("title", title).put("type", "movie"))
+        val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(autoplayNext = false, timeline = null))
+        return makeIntent(context, src, title, offsetMs, "{}", session, settings).putExtra(PlayerActivity.EXTRA_AUTOPLAY_NEXT, false)
+    }
+
     // ---- Live TV ----
 
     /** What a tuned channel needs to start playing. */

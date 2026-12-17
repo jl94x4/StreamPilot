@@ -876,6 +876,25 @@ public class NativeHomePlugin extends NativeScreenHost {
         });
     }
 
+    /** A Kotlin-built screen (the IPTV page): the Home rows go, the screen is added over the content and takes the remote. */
+    void showExternalScreen(final View v) {
+        final Activity activity = getActivity();
+        if (activity == null || v == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                ensureView(activity);
+                if (view.getVisibility() == View.VISIBLE) { view.leaveBrowse(); view.setVisibility(View.INVISIBLE); }
+                setWebTransparent(true);
+                ViewGroup parent = activity.findViewById(android.R.id.content);
+                if (v.getParent() == null) parent.addView(v, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                v.setVisibility(View.VISIBLE);
+                v.bringToFront();
+                if (chromeView != null) chromeView.bringToFront();
+                if (backCallback != null) backCallback.setEnabled(true);
+            } catch (Throwable err) { SpLog.swallowed(err); }
+        });
+    }
+
     void hideLiveTvNative() {
         final Activity activity = getActivity();
         if (activity != null && liveTv != null) activity.runOnUiThread(() -> liveTv.hideLiveTv());

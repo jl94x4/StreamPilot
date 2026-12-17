@@ -116,6 +116,9 @@ class XtreamClient(
             else SeriesItem(id, X.s(it.opt("name")), X.s(it.opt("cover")), X.s(it.opt("plot")), X.s(it.opt("rating")), X.s(it.opt("category_id")))
         }
 
+    /** `get_vod_info` as the panel sent it (empty text when it failed). */
+    fun vodInfoRaw(id: Long): String = try { raw("get_vod_info", mapOf("vod_id" to id.toString())) } catch (_: Exception) { "" }
+
     /** Seasons map to their episodes; the panel keys `episodes` by season number and sometimes sends an array instead. */
     fun episodes(seriesId: Long): List<Episode> {
         val j = try { JSONObject(raw("get_series_info", mapOf("series_id" to seriesId.toString()))) } catch (_: Exception) { return emptyList() }
