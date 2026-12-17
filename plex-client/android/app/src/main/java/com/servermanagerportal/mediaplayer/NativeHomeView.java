@@ -285,8 +285,9 @@ final class NativeHomeView extends FrameLayout {
         rowsView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                // past the first row: the theme's garland and banner step aside (see NativeGarlandView.scrolled)
-                NativeGarlandView.scrolled(recyclerView, rowsLm.findFirstVisibleItemPosition() > 0);
+                // Home always keeps the theme's tinsel, lights and banner, whichever row is focused (other pages let them step
+                // aside while scrolled down, see NativeGarlandView.scrolled); this also brings them back if a page hid them
+                NativeGarlandView.scrolled(recyclerView, false);
             }
 
             @Override
