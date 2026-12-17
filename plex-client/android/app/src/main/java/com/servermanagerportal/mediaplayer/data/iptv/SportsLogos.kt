@@ -49,7 +49,7 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
         try { val j = JSONObject(); for ((a, b) in mem) j.put(a, b); store.put(CACHE, j.toString()) } catch (_: Exception) {}
     }
 
-    private fun json(url: String): JSONObject? = try { transport.get(url, mapOf("Accept" to "application/json"), 12_000)?.let { JSONObject(it) } } catch (_: Exception) { null }
+    private fun json(url: String): JSONObject? = try { transport.get(url, mapOf("Accept" to "application/json"), 12_000)?.let { JSONObject(it) } } catch (e: Exception) { try { android.util.Log.w("SportsLogos", "request failed: " + e) } catch (_: Throwable) {}; null }
 
     private fun small(url: String) = if (url.isEmpty()) "" else url.trimEnd('/') + "/small"
 
@@ -103,7 +103,7 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
      */
     fun resolve(items: List<Triple<String, String, String>>, stop: () -> Boolean, changed: () -> Unit) {
         load()
-        var asked = false
+        var asked = false; var failures = 0
         for ((kind, name, league) in items.distinct()) {
             if (stop()) return
             val k = key(kind, name, league)
@@ -111,7 +111,9 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
             if (asked) sleep(GAP_MS)
             if (stop()) return
             asked = true
-            val badge = (if (kind == "league") leagueBadge(name) else teamBadge(name, league)) ?: return
+            val badge = (if (kind == "league") leagueBadge(name) else teamBadge(name, league))
+            if (badge == null) { if (++failures >= 6) return; continue } // one failed request is skipped (asked again next visit); six in a row end the run
+            failures = 0
             remember(k, badge); changed()
         }
     }

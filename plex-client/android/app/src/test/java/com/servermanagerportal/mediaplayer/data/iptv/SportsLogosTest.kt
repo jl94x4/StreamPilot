@@ -58,7 +58,7 @@ class SportsLogosTest {
         val again = SportsLogos(st, tr, {})
         again.resolve(listOf(Triple("team", "Arsenal", "Football"), Triple("team", "Unknown FC", "Football"), Triple("team", "Villa", "Football")), { false }) {}
         assertEquals("https://x/arsenal.png/small", again.peek("team", "Arsenal", "Football"))
-        assertEquals(1, seen.size) // Arsenal was not asked again; Unknown FC failed (null) and ended the run
-        assertNull(again.peek("team", "Unknown FC", "Football")); assertNull(again.peek("team", "Villa", "Football"))
+        assertEquals(2, seen.size) // Arsenal was not asked again; Unknown FC failed (null, skipped); Villa was asked
+        assertNull(again.peek("team", "Unknown FC", "Football")); assertEquals("https://x/villa.png/small", again.peek("team", "Villa", "Football"))
     }
 }

@@ -82,7 +82,7 @@ object NativeIptvVod {
         val l = logos ?: SportsLogos(AppPrefs(c), HttpUrlTransport()).also { logos = it }
         val token = sportsToken; val cur = catId
         // the section on screen first, then every other section, so a club is known before it is scrolled to
-        val items = leagues.sortedByDescending { it.name == cur }.flatMap { l -> l.games.map { it.league }.distinct().map { Triple("league", it, "") } + l.games.flatMap { g -> listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, l.name) } } }
+        val items = leagues.sortedByDescending { it.name == cur }.flatMap { l -> l.games.map { it.league }.distinct().map { Triple("league", it, "") } + l.games.flatMap { g -> listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, g.sport) } } }
         Thread { l.resolve(items, { !open || mode != "sports" || token != sportsToken || false }) { ui.post { if (open && mode == "sports" && token == sportsToken) adapter.notifyDataSetChanged() } } }.also { it.isDaemon = true; it.name = "iptv-logos" }.start()
     }
     private var detail: View? = null
@@ -210,7 +210,7 @@ object NativeIptvVod {
 
     private fun loadCategories(keepCat: Boolean) {
         val v = vod ?: return
-        (grid.layoutManager as GridLayoutManager).spanCount = if (mode == "sports") 4 else 7
+        (grid.layoutManager as GridLayoutManager).spanCount = if (mode == "sports") 5 else 7
         if (mode == "sports") { loadSports(keepCat); return }
         val g = ++gen
         val prefKey = "iptv.vodCat.$mode"
@@ -380,6 +380,7 @@ object NativeIptvVod {
             onFocusChangeListener = View.OnFocusChangeListener { _, f ->
                 background = if (f) GradientDrawable().apply { cornerRadius = px(13f).toFloat(); setStroke(px(3f), Color.WHITE) } else null
                 animate().scaleX(if (f) 1.04f else 1f).scaleY(if (f) 1.04f else 1f).setDuration(120).start()
+                translationZ = if (f) 20f else 0f // drawn over its neighbours, so the ring is never cut off
             }
         }
     }
@@ -406,7 +407,7 @@ object NativeIptvVod {
         override fun getItemViewType(position: Int) = if (mode == "sports") 1 else 0
         override fun onCreateViewHolder(parent: ViewGroup, t: Int): VH {
             val c = Card(parent.context)
-            c.layoutParams = if (mode == "sports") RecyclerView.LayoutParams(px(1730f) / 4, px(1730f) / 4 * 9 / 16 + px(64f) + px(12f)) else RecyclerView.LayoutParams(px(1730f) / 7, px(1730f) / 7 * 3 / 2 + px(64f) + px(12f))
+            c.layoutParams = if (mode == "sports") RecyclerView.LayoutParams(px(1730f) / 5, px(1730f) / 5 * 9 / 16 + px(64f) + px(12f)) else RecyclerView.LayoutParams(px(1730f) / 7, px(1730f) / 7 * 3 / 2 + px(64f) + px(12f))
             return VH(c)
         }
         override fun onBindViewHolder(h: VH, pos: Int) {
@@ -414,7 +415,7 @@ object NativeIptvVod {
             if (mode == "sports") {
                 val g = games.getOrNull(item.id.toInt()) ?: return
                 val live = g.live(System.currentTimeMillis() / 1000)
-                val section = catId
+                val section = g.sport
                 c.big.visibility = View.GONE; c.game.visibility = View.VISIBLE
                 c.img.setImageDrawable(null); c.img.tag = null
                 val accent = accent()
@@ -484,7 +485,7 @@ object NativeIptvVod {
         status = TextView(a); status.setTextColor(Color.argb(180, 255, 255, 255)); status.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(26f).toFloat()); status.setPadding(px(6f), px(20f), 0, 0)
         col.addView(status, LinearLayout.LayoutParams(-1, -2))
         adapter = CardAdapter()
-        grid = RecyclerView(a); grid.layoutManager = GridLayoutManager(a, 7); grid.adapter = adapter; grid.clipToPadding = false; grid.setPadding(0, px(6f), 0, px(40f))
+        grid = RecyclerView(a); grid.layoutManager = GridLayoutManager(a, 7); grid.adapter = adapter; grid.clipToPadding = false; grid.clipChildren = false; grid.setPadding(0, px(6f), 0, px(40f))
         grid.itemAnimator = null; grid.setHasFixedSize(true); grid.isFocusable = false
         col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
         r.addView(col, FrameLayout.LayoutParams(-1, -1))

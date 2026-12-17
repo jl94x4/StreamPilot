@@ -28,14 +28,14 @@ class IptvSportsTest {
             5L to listOf(e("NBA: Lakers @ Celtics", now - 900), e("NHL: Bruins v Rangers", now + 600), e("NFL: Chiefs v Bills", now + 1200), e("Warriors v Suns", now + 3600)),
         )
         val sections = IptvSports.build(cats, chans, { guide[it.streamId].orEmpty() }, now)
-        assertEquals(listOf("Football", "Formula 1", "NBA", "NFL", "Hockey"), sections.map { it.name })
-        val football = sections[0].games
+        assertEquals(listOf("Premier League", "Champions League", "Football", "Formula 1", "NBA", "NFL", "Hockey"), sections.map { it.name }) // each football league has its own section
+        val football = sections.take(3).flatMap { it.games }.sortedBy { it.start }
         assertEquals(listOf("Arsenal v Chelsea", "Inter v Porto", "Lyon v Roma", "Benfica v Sporting"), football.map { it.title }) // rugby, tennis and UFC are not here
         assertEquals(listOf("Premier League", "Champions League", "Champions League", "Football"), football.map { it.league }) // no league named: just Football
         assertTrue(football[0].live(now)); assertFalse(football[1].live(now))
         assertEquals(listOf(2L, 1L), football[0].channels.map { it.streamId }) // 4K before HD
-        assertEquals("Monaco Grand Prix".let { "Formula 1: $it" }, sections[1].games[0].title)
-        assertEquals(listOf("Lakers v Celtics", "Warriors v Suns"), sections[2].games.map { it.title })
+        assertEquals("Monaco Grand Prix".let { "Formula 1: $it" }, sections[3].games[0].title)
+        assertEquals(listOf("Lakers v Celtics", "Warriors v Suns"), sections[4].games.map { it.title })
     }
 
     @Test fun anUnlabelledGameOnAnOtherwiseNonSportChannelIsNotFootball() {

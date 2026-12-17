@@ -117,7 +117,9 @@ object IptvSports {
                 acc.chans.putIfAbsent(ch.streamId, SportsChannel(ch.streamId, ch.name, quality(rawName(ch))))
             }
         }
-        val bySport = games.map { a -> SportsGame(a.game.sport, a.game.league, a.game.title, a.game.home, a.game.away, a.game.start, a.game.end, a.chans.values.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() })) }.groupBy { it.sport }
-        return SPORTS.mapNotNull { sp -> bySport[sp]?.let { list -> SportsLeague(sp, list.sortedWith(compareByDescending<SportsGame> { it.live(now) }.thenBy { it.start }.thenBy { it.league }.thenBy { it.title })) } }
+        // one section per football league (games with no league named go in "Football"), and one each for Formula 1, NBA, NFL and Hockey
+        val all = games.map { a -> SportsGame(a.game.sport, a.game.league, a.game.title, a.game.home, a.game.away, a.game.start, a.game.end, a.chans.values.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() })) }
+        val sections = all.groupBy { if (it.sport == "Football") it.league else it.sport }.map { (name, list) -> SportsLeague(name, list.sortedWith(compareByDescending<SportsGame> { it.live(now) }.thenBy { it.start }.thenBy { it.title })) }
+        return sections.sortedWith(compareBy<SportsLeague> { SPORTS.indexOf(if (it.games[0].sport == "Football") "Football" else it.name) }.thenByDescending { it.liveCount(now) > 0 }.thenByDescending { it.games.size }.thenBy { it.name })
     }
 }
