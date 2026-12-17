@@ -57,4 +57,14 @@ class UkListingsTest {
         assertEquals(listOf("Sky Sports Football"), crewe.ukChannels); assertTrue(crewe.channels.isEmpty()); assertEquals("Mornflake Stadium|Crewe", crewe.venue)
         assertTrue(games.first { it.home == "Walsall" }.ukChannels.isEmpty())
     }
+
+    @Test fun skyFootballListingAlsoCoversTheSky4kChannels() {
+        val j = JSONObject("""{"leagues":[{"abbreviation":"EFL League Two"}],"events":[{"date":"2026-12-17T20:00Z","status":{"type":{"state":"pre"}},"competitions":[{"competitors":[
+            {"homeAway":"home","team":{"displayName":"Crewe Alexandra","shortDisplayName":"Crewe","name":"Crewe Alexandra","location":"Crewe","abbreviation":"CRE","logo":"c"}},
+            {"homeAway":"away","team":{"displayName":"Salford City","shortDisplayName":"Salford City","name":"Salford City","location":"Salford","abbreviation":"SAL","logo":"s"}}]}]}]}""")
+        fun ch(id: Long, n: String) = LiveChannel(id, 0, n, "", "", "1", false, 0)
+        val chans = listOf(ch(1, "UK: Sky Sports Football HD"), ch(2, "UK: Sky Sports 1 4K"), ch(3, "UK: Sky Sports Main Event 4K"), ch(4, "UK: Sky Sports Cricket 4K"), ch(5, "UK: Sky Sports 2 HD"), ch(6, "UK: TNT Sports 1 4K"))
+        val g = IptvSports.matchFeed(SportsFeed.parse(j, "Football", 7200), chans, { emptyList() }, now, emptyList(), UkListings.parseFootball(football, now)).single().games.single()
+        assertEquals(setOf(1L, 2L, 3L), g.channels.map { it.streamId }.toSet()) // not the cricket one, the HD 2, or TNT
+    }
 }

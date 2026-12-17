@@ -23,6 +23,9 @@ object IptvSports {
     private val VERSUS = Regex("""\s(?:v|vs\.?|versus|@)\s""", RegexOption.IGNORE_CASE)
     private val NOT_LIVE = Regex("""(?i)\b(highlights?|replay|re-?air|classic|review|preview|round-?up|rewind|magazine|best of|goals|condensed|archive|recap|show|news|weekly|daily|extra|reaction|studio|analysis|build-?up|story of|documentary)\b""")
     private val OTHER_SPORT = Regex("""(?i)\b(rugby|cricket|tennis|golf|boxing|ufc|mma|wwe|baseball|mlb|darts|snooker|netball|volleyball|handball|motogp|nascar|athletics|cycling|swimming|euroleague|wnba|ncaa|college|nrl|afl|lacrosse|futsal|beach soccer|esports?|wimbledon|atp|wta|roland garros|us open|australian open|grand slam|ryder cup|olympics?)\b""")
+    private val SKY_SIMULCAST = Regex("""sky sports (football|main event|premier league)""")
+    private val SKY_OTHER = Regex("""cricket|golf|f1|formula|racing|news|darts|tennis|box office""")
+    private val FOUR_K = Regex("""(?i)\b(4k|uhd)\b""")
     private val TAGS = Regex("""\([^)]*\)|\[[^\]]*]""")
 
     /** Known leagues: the first one named in the title, the category or the channel decides (the sport follows from the league). */
@@ -161,8 +164,11 @@ object IptvSports {
         // UK listings (which channel shows which game): a listing names the game and a channel; the playlist channels called that are added as confirmed
         if (listings.isNotEmpty()) {
             val byKey = channels.groupBy { UkListings.channelKey(it.name) }
+            val sky4k = channels.filter { UkListings.channelKey(it.name).startsWith("sky sports") && FOUR_K.containsMatchIn(rawName(it) + " " + it.name) && !SKY_OTHER.containsMatchIn(UkListings.channelKey(it.name)) }
             for (l in listings) {
-                val chs = byKey[UkListings.channelKey(l.channel)] ?: continue
+                val key = UkListings.channelKey(l.channel)
+                // a Sky Sports Football / Main Event / Premier League game is also on the 4K Sky Sports channels (Sky Sports 1 4K, 2 4K, Main Event 4K...), which the listings never name
+                val chs = (byKey[key].orEmpty() + (if (SKY_SIMULCAST.matches(key)) sky4k else emptyList())).distinctBy { it.streamId }.ifEmpty { continue }
                 val padded = " " + SportsFeed.words((l.title + " " + l.sub).replace(TAGS, " ")) + " "
                 val sides = sidesOf(if (l.sub.isNotEmpty()) l.sub else l.title) ?: sidesOf(l.title)
                 var i = java.util.Arrays.binarySearch(starts, l.start - 1800).let { if (it < 0) -it - 1 else it }
