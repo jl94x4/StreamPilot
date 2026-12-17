@@ -43,9 +43,9 @@ object NativeLiveTv {
     private var service: LiveTvService? = null
     private var loadGen = 0
 
-    fun open(activity: Activity) {
+    fun open(activity: Activity, startTab: String = "guide") {
         this.activity = activity
-        tab = "guide"; error = ""; open = true
+        tab = startTab; error = ""; open = true
         load(true)
     }
 
@@ -93,7 +93,18 @@ object NativeLiveTv {
     }
 
     private var freeGroups: List<JSONObject> = emptyList()
-    private val freeIds = setOf(PlexFreeTv.SOURCE_ID, PlutoTv.SOURCE_ID, SamsungTv.SOURCE_ID)
+    private val freeIds = setOf(PlexFreeTv.SOURCE_ID, PlutoTv.SOURCE_ID, SamsungTv.SOURCE_ID, com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID)
+
+    /** A category chip on the IPTV tab: remember it and load that category's channels. */
+    private fun pickCategory(group: JSONObject, name: String) {
+        val act = activity ?: return
+        val cats = group.optJSONArray("categories") ?: return
+        val id = (0 until cats.length()).mapNotNull { cats.optJSONObject(it) }.firstOrNull { it.optString("name") == name }?.optString("id") ?: return
+        Thread {
+            AppPrefs(act.applicationContext).put(com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.KEY_CATEGORY, id)
+            load(false)
+        }.start()
+    }
 
     private fun favorite(arg: String) {
         val a = airings.getOrNull(arg.toIntOrNull() ?: return) ?: return
@@ -171,10 +182,14 @@ object NativeLiveTv {
         // Genre chips above the Plex guide: a channel carries the genres of what it airs; the commonest ones become chips.
         val genreOf = { row: JSONObject -> Js.list(row.opt("airings")).flatMap { a -> a.optJSONArray("genres")?.let { g -> (0 until g.length()).map { i -> g.opt(i).let { x -> if (x is JSONObject) s(x.opt("tag")) else s(x) } } } ?: emptyList() }.filter { it.isNotEmpty() }.toSet() }
         val freeRows = guideRows.filter { dvrOf(it) == tab }
-        val genreList = if (tab !in freeIds) emptyList() else freeRows.flatMap { genreOf(it) }.groupingBy { it }.eachCount().filter { it.value >= 3 }
+        // An IPTV account's chips are its categories (one at a time is shown); the other services' are the genres their channels air.
+        val iptvInfo = if (tab == com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID) freeGroups.firstOrNull { it.optString("id") == tab && it.has("categories") } else null
+        val iptvCats = iptvInfo?.optJSONArray("categories")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+        if (iptvInfo != null) genre = iptvInfo.optString("categoryName")
+        val genreList = if (iptvInfo != null) iptvCats.map { it.optString("name") }.take(60) else if (tab !in freeIds) emptyList() else freeRows.flatMap { genreOf(it) }.groupingBy { it }.eachCount().filter { it.value >= 3 }
             .entries.sortedByDescending { it.value }.take(14).map { it.key }
         if (genre.isNotEmpty() && genre !in genreList) genre = ""
-        val visible = when (tab) { "guide" -> guideRows.filterNot(isFree); "onnow" -> guideRows; else -> freeRows.filter { genre.isEmpty() || genre in genreOf(it) } }
+        val visible = when (tab) { "guide" -> guideRows.filterNot(isFree); "onnow" -> guideRows; else -> freeRows.filter { iptvInfo != null || genre.isEmpty() || genre in genreOf(it) } }
         val nowRow = visible.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") <= at && it.optLong("liveEndsAt") > at }?.let { withCh(it, row) } }
             .ifEmpty { onNowItems }
         val nextRow = visible.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") > at }?.let { withCh(it, row) } }
@@ -218,7 +233,7 @@ object NativeLiveTv {
         val st = JSONObject().put("title", t("liveTv")).put("guide", t("liveTvGuide")).put("onNow", t("liveTvOnNow")).put("live", t("liveTvLive")).put("now", t("liveTvNow"))
             .put("onAir", t("liveTvOnAir")).put("upNext", t("liveTvUpNext")).put("minLeft", t("liveTvMinLeft").replace("{n}", "{n}")).put("startsAt", t("liveTvStartsAt"))
             .put("starring", t("liveTvStarring")).put("isNew", t("liveTvNew")).put("empty", if (tab == "onnow") t("liveTvOnNowEmpty") else t("liveTvEmpty"))
-        val data = JSONObject().put("thin", thin).put("tab", tab).put("tabs", tabs).put("genres", JSONArray(if (genreList.isEmpty()) emptyList() else listOf("") + genreList)).put("genre", genre).put("server", if (tab in freeIds) freeGroups.firstOrNull { it.optString("id") == tab }?.optString("serverName").orEmpty() else base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
+        val data = JSONObject().put("thin", thin).put("tab", tab).put("tabs", tabs).put("genres", JSONArray(if (genreList.isEmpty()) emptyList() else if (iptvInfo != null) genreList else listOf("") + genreList)).put("genre", genre).put("server", if (tab in freeIds) freeGroups.firstOrNull { it.optString("id") == tab }?.optString("serverName").orEmpty() else base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
             .put("accent", NativeTheme.spaced(NativeTheme.accent)).put("start", start).put("end", end).put("at", at)
             .put("hero", if (now.length() > 0) now.getInt(0) else if (next.length() > 0) next.getInt(0) else -1)
             .put("airs", airs).put("rows", rows).put("now", now).put("next", next)
@@ -231,7 +246,11 @@ object NativeLiveTv {
         when (event) {
             "liveTvKey" -> {
                 val kind = key.substringBefore(':'); val arg = key.substringAfter(':', "")
-                if (kind == "lt-genre") { genre = arg; push(false) }
+                if (kind == "lt-genre") {
+                    val iptv = freeGroups.firstOrNull { it.optString("id") == tab && it.has("categories") }
+                    if (iptv != null) { pickCategory(iptv, arg); return true }
+                    genre = arg; push(false)
+                }
                 else if (kind == "lt-tab") { tab = if (arg == "onnow" || arg in freeIds) arg else "guide"; genre = ""; push(false) }
                 else if (kind == "lt-fav") favorite(arg)
                 else if (kind == "lt-open" || kind == "lt-watch") airings.getOrNull(arg.toIntOrNull() ?: -1)?.let { play(it) }

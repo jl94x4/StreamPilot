@@ -162,7 +162,8 @@ class LiveTvService(
             val numberFrom = starts[f.id] ?: 1
             val rows = try { f.guideRows(startsAt, endsAt, numberFrom, 0, PlexFreeTv.GUIDE_CHANNELS) } catch (_: Exception) { emptyList() }
             if (rows.isNotEmpty()) guides.add(JSONObject()
-                .put("source", JSONObject().put("numberFrom", numberFrom).put("channelCount", try { f.channelCount() } catch (_: Exception) { 0 }).put("id", f.id).put("serverId", f.id).put("serverName", f.name).put("tuners", JSONObject.NULL))
+                .put("source", JSONObject().put("numberFrom", numberFrom).put("channelCount", try { f.channelCount() } catch (_: Exception) { 0 }).put("id", f.id).put("serverId", f.id).put("serverName", f.name).put("tuners", JSONObject.NULL)
+                    .also { s -> (f as? com.servermanagerportal.mediaplayer.data.iptv.XtreamSource)?.categoryInfo()?.let { ci -> ci.keys().forEach { k -> s.put(k, ci.get(k)) } } })
                 .put("startsAt", startsAt).put("endsAt", endsAt).put("rows", JSONArray(rows)))
         }
         return JSONObject().put("startsAt", startsAt).put("endsAt", endsAt).put("guides", JSONArray(guides))

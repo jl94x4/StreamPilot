@@ -4,7 +4,7 @@
 // All names, channels and titles are invented. No dependencies.
 //
 //   node scripts/mock-xtream.mjs [--port 8081] [--backup-port 8082] [--channels 20000] [--movies 3000] [--series 400]
-//                                [--latency 0] [--stream-url <http(s) url to redirect every stream to>]
+//                                [--latency 0] [--clock-skew <seconds>] [--log] [--stream-url <http(s) url to redirect every stream to>]
 //
 // Accounts:  demo / demo (active, 2 connections)   expired / demo (expired)   anything else -> auth 0
 // On the Android emulator use http://10.0.2.2:<port>.  --backup-port serves the same account on a second port, so failover can be
@@ -19,6 +19,8 @@ const N_MOVIES = Number(args.movies || 3000);
 const N_SERIES = Number(args.series || 400);
 const LATENCY = Number(args.latency || 0);
 const STREAM_URL = args["stream-url"] || "";
+const SKEW = Number(args["clock-skew"] || 0) * 1000; // ms added to the server clock (an emulator whose date is off)
+const LOG = args.log === "true"; // print each request (path and action only, never the login)
 const DOWN_AFTER = Number(args["primary-down-after"] || 0);
 const MAX_CONN = 2;
 
@@ -64,7 +66,7 @@ const account = (u, p) => {
 };
 
 const epgFor = (id, limit) => {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor((Date.now() + SKEW) / 1000);
   const slot = 1800;
   const start = Math.floor(now / slot) * slot;
   const out = [];
@@ -93,6 +95,7 @@ function handler(isPrimary) {
     if (LATENCY) await wait(LATENCY);
     const url = new URL(req.url, "http://x");
     const parts = url.pathname.split("/").filter(Boolean);
+    if (LOG) console.log(new Date().toISOString().slice(11, 19), isPrimary ? "primary" : "backup", parts[0] || "", url.searchParams.get("action") || "", url.searchParams.get("stream_id") || "");
     if (url.pathname === "/player_api.php") {
       const acc = account(url.searchParams.get("username") || "", url.searchParams.get("password") || "");
       if (!acc) return send(res, 200, { user_info: { auth: 0 } });

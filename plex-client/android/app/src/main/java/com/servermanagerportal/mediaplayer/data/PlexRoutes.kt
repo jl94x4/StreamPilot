@@ -38,7 +38,11 @@ class PlexRoutes(
     private val plexFree by lazy { PlexFreeTv.create(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }, { authStore?.let { PlexFreeTv.readFavorites(it) } ?: emptySet() }) { nativeSettings } }
     private val pluto by lazy { PlutoTv(transport, { nativeSettings?.player()?.optBoolean("showPlutoChannels", true) != false }, { authStore?.let { PlexFreeTv.readFavorites(it) } ?: emptySet() }) }
     private val samsung by lazy { SamsungTv(transport, { nativeSettings?.player()?.optBoolean("showSamsungChannels", true) != false }, { authStore?.let { PlexFreeTv.readFavorites(it) } ?: emptySet() }) }
-    private val freeSources: List<FreeTvSource> by lazy { listOf(plexFree, pluto, samsung) }
+    private val iptv by lazy {
+        com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.forStore(authStore ?: KeyValueStore { null }, com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher(), transport,
+            { authStore?.get(com.servermanagerportal.mediaplayer.data.iptv.DevMode.KEY) == "1" }, { authStore?.let { PlexFreeTv.readFavorites(it) } ?: emptySet() })
+    }
+    private val freeSources: List<FreeTvSource> by lazy { listOf(plexFree, pluto, samsung, iptv) }
     private val live by lazy { LiveTvService(client, state, free = freeSources) }
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
     private val people by lazy { PersonProfiles(transport, state::clientId, tokens.session) }

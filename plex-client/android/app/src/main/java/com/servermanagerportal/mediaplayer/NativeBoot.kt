@@ -308,7 +308,12 @@ object NativeBoot {
         if (title == "Search") { NativeSearch.open(activity); return }
         if (title == "Insights") { NativeInsights.open(activity); return }
         if (title == "Live TV") { NativeLiveTv.open(activity); return }
-        if (title == "IPTV") { NativeSettingsScreen.open(activity, NativeChrome.libraries(), "iptv"); return } // the IPTV page itself comes in a later phase
+        if (title == "IPTV") {
+            // with an account: the IPTV channels (their own tab in Live TV); without one: the screen to add it
+            val has = com.servermanagerportal.mediaplayer.data.iptv.IptvAccounts(AppPrefs(activity.applicationContext), com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher()).list().isNotEmpty()
+            if (has) NativeLiveTv.open(activity, com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID) else NativeSettingsScreen.open(activity, NativeChrome.libraries(), "iptv")
+            return
+        }
         if (title == "History") { NativeBrowse.openList(activity, "history"); return }
         if (title == "Switch User") { switchUser(activity); return }
         if (title == "Watchlist") { NativeBrowse.openList(activity, "watchlist"); return }

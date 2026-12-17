@@ -40,5 +40,7 @@ object FreeTv {
     fun isFreeSrc(src: String): Boolean = PlexFreeTv.isFreeSrc(src) || PlutoTv.isFreeSrc(src) || SamsungTv.isFreeSrc(src)
 
     /** The app's free sources, in tab order; each has its own Settings switch. */
-    fun forApp(prefs: AppPrefs): List<FreeTvSource> = listOf(PlexFreeTv.forApp(prefs), PlutoTv.forApp(prefs), SamsungTv.forApp(prefs))
+    fun forApp(prefs: AppPrefs): List<FreeTvSource> = listOf(PlexFreeTv.forApp(prefs), PlutoTv.forApp(prefs), SamsungTv.forApp(prefs),
+        com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.forStore(prefs, com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher(), HttpUrlTransport(),
+            { prefs.get(com.servermanagerportal.mediaplayer.data.iptv.DevMode.KEY) == "1" }, { PlexFreeTv.readFavorites(prefs) }))
 }

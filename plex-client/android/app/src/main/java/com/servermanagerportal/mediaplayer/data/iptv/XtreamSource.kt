@@ -1,0 +1,192 @@
+package com.servermanagerportal.mediaplayer.data.iptv
+
+import com.servermanagerportal.mediaplayer.data.FreeTvSource
+import com.servermanagerportal.mediaplayer.data.Js
+import com.servermanagerportal.mediaplayer.data.KeyValueStore
+import com.servermanagerportal.mediaplayer.data.KeyValueWriter
+import com.servermanagerportal.mediaplayer.data.LiveTv
+import com.servermanagerportal.mediaplayer.data.PlexFreeTv
+import com.servermanagerportal.mediaplayer.data.PlexHttpException
+import com.servermanagerportal.mediaplayer.data.PlexTransport
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+
+/**
+ * The user's own Xtream Codes account as a Live TV source (developer mode). A provider can list tens of thousands of channels, so
+ * the guide shows one **category** at a time (the one picked in the chips above it; [KEY_CATEGORY] remembers it) and loads each
+ * channel's now / next from the provider only for the rows being drawn. A stream is only opened when a channel is tuned, so the
+ * account's connection limit is never used up by the guide, the banner or its preloading.
+ */
+class XtreamSource(
+    private val account: () -> XtreamAccount?,
+    private val transport: PlexTransport,
+    private val enabled: () -> Boolean,
+    private val category: () -> String,
+    private val favorites: () -> Set<String> = { emptySet() },
+    private val now: () -> Long = System::currentTimeMillis,
+) : FreeTvSource {
+    override val id = SOURCE_ID
+    override val name = SOURCE_NAME
+
+    companion object {
+        const val SOURCE_ID = "iptv"
+        const val SOURCE_NAME = "IPTV"
+        const val KEY_CATEGORY = "iptv.liveCategory"
+        /** Most channels one category shows (the guide draws at most this many rows anyway). */
+        const val MAX_CHANNELS = 480
+        private const val LIST_TTL_MS = 60 * 60_000L
+        private const val EPG_TTL_MS = 10 * 60_000L
+        private const val EPG_EMPTY_TTL_MS = 2 * 60_000L
+
+        private class Lists(val at: Long, val accountId: String, val categories: List<LiveCategory>, val channels: List<LiveChannel>)
+        private class Epg(val at: Long, val entries: List<EpgEntry>)
+
+        @Volatile private var lists: Lists? = null
+        private val epg = java.util.concurrent.ConcurrentHashMap<String, Epg>()
+        private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "iptv-epg").also { it.isDaemon = true } }
+        fun clearCaches() { lists = null; epg.clear() }
+
+        fun forStore(store: KeyValueStore, cipher: SecretCipher, transport: PlexTransport, enabled: () -> Boolean, favorites: () -> Set<String>): XtreamSource {
+            val readOnly = object : KeyValueWriter {
+                override fun get(key: String) = store.get(key)
+                override fun put(key: String, value: String) {}
+                override fun remove(key: String) {}
+            }
+            return XtreamSource({ IptvAccounts(readOnly, cipher).active() }, transport, enabled, { store.get(KEY_CATEGORY).orEmpty() }, favorites)
+        }
+
+        private fun s(v: Any?) = Js.str(v).let { if (it == "null") "" else it }
+    }
+
+    private var clientFor: Pair<String, XtreamClient>? = null
+
+    private fun client(a: XtreamAccount): XtreamClient {
+        val cached = clientFor
+        if (cached != null && cached.first == a.id + a.servers.joinToString() + a.userAgent) return cached.second
+        return XtreamClient(a, transport, now).also { clientFor = (a.id + a.servers.joinToString() + a.userAgent) to it }
+    }
+
+    private fun on(): XtreamAccount? = if (enabled()) account() else null
+
+    private fun load(a: XtreamAccount): Lists? {
+        val cached = lists
+        if (cached != null && cached.accountId == a.id && now() - cached.at < LIST_TTL_MS) return cached
+        return try {
+            val c = client(a)
+            val channels = c.liveChannels().filter { it.name.isNotBlank() && !it.name.trim().startsWith("###") }
+            val used = channels.groupingBy { it.categoryId }.eachCount()
+            val cats = c.liveCategories().filter { (used[it.id] ?: 0) > 0 && !it.name.trim().startsWith("###") }
+            Lists(now(), a.id, cats, channels).also { lists = it }
+        } catch (_: Exception) { cached?.takeIf { it.accountId == a.id } } // a failed refresh keeps the last list
+    }
+
+    /** The category being shown: the remembered one, else the biggest. */
+    private fun selected(l: Lists): LiveCategory? {
+        val want = category()
+        return l.categories.firstOrNull { it.id == want } ?: l.categories.maxByOrNull { c -> l.channels.count { it.categoryId == c.id } }
+    }
+
+    private fun inCategory(l: Lists, cat: LiveCategory?): List<LiveChannel> =
+        if (cat == null) l.channels.take(MAX_CHANNELS) else l.channels.filter { it.categoryId == cat.id }.take(MAX_CHANNELS)
+
+    private fun ordered(l: Lists, cat: LiveCategory?): List<LiveChannel> {
+        val fav = favorites()
+        val list = inCategory(l, cat)
+        return list.filter { FreeTv_key(it) in fav } + list.filter { FreeTv_key(it) !in fav }
+    }
+
+    private fun FreeTv_key(c: LiveChannel) = com.servermanagerportal.mediaplayer.data.FreeTv.favoriteKey(SOURCE_ID, c.streamId.toString())
+
+    private fun json(c: LiveChannel, number: Int, catName: String, fav: Boolean): JSONObject {
+        val id = c.streamId.toString()
+        return JSONObject().put("id", id).put("channelKey", id).put("number", number.toString()).put("callSign", c.name).put("title", c.name)
+            .put("thumb", c.icon.ifEmpty { null } ?: JSONObject.NULL).put("summary", "").put("group", catName)
+            .put("dvrId", SOURCE_ID).put("serverId", SOURCE_ID).put("enabled", true).put("favorite", fav)
+    }
+
+    override fun channels(numberFrom: Int): List<JSONObject> {
+        val a = on() ?: return emptyList()
+        val l = load(a) ?: return emptyList()
+        val cat = selected(l)
+        val fav = favorites()
+        return ordered(l, cat).mapIndexed { i, c -> json(c, numberFrom + i, cat?.name.orEmpty(), FreeTv_key(c) in fav) }
+    }
+
+    override fun channelCount(): Int {
+        val a = on() ?: return 0
+        val l = load(a) ?: return 0
+        return inCategory(l, selected(l)).size
+    }
+
+    /** The categories (with how many channels each) and the one in view, for the chips above the guide. */
+    fun categoryInfo(): JSONObject? {
+        val a = on() ?: return null
+        val l = load(a) ?: return null
+        val sel = selected(l)
+        val counts = l.channels.groupingBy { it.categoryId }.eachCount()
+        return JSONObject().put("category", sel?.id.orEmpty()).put("categoryName", sel?.name.orEmpty())
+            .put("categories", JSONArray(l.categories.sortedByDescending { counts[it.id] ?: 0 }.map { JSONObject().put("id", it.id).put("name", it.name).put("count", counts[it.id] ?: 0) }))
+    }
+
+    override fun source(numberFrom: Int): JSONObject? {
+        val channels = channels(numberFrom)
+        if (channels.isEmpty()) return null
+        return JSONObject().put("id", SOURCE_ID).put("serverId", SOURCE_ID).put("serverName", SOURCE_NAME).put("free", true)
+            .put("tuners", JSONObject.NULL).put("epgPrefix", "").put("epgPrefixes", JSONArray()).put("channels", JSONArray(channels))
+    }
+
+    /** One channel's coming programmes from the provider (cached; an empty answer is remembered for a short while). */
+    private fun epgOf(c: XtreamClient, streamId: Long): List<EpgEntry> {
+        val key = streamId.toString()
+        val hit = epg[key]
+        if (hit != null && now() - hit.at < (if (hit.entries.isEmpty()) EPG_EMPTY_TTL_MS else EPG_TTL_MS)) return hit.entries
+        val got = try { c.shortEpg(streamId, 8) } catch (_: Exception) { emptyList() }
+        epg[key] = Epg(now(), got)
+        return got
+    }
+
+    private fun airings(channel: JSONObject, entries: List<EpgEntry>, startsAt: Long, endsAt: Long): List<JSONObject> =
+        entries.filter { it.start < endsAt && it.end > startsAt }.sortedBy { it.start }.map { e ->
+            val raw = JSONObject().put("beginsAt", e.start).put("endsAt", e.end).put("ratingKey", "${s(channel.opt("id"))}:${e.start}")
+                .put("title", e.title).put("summary", e.description)
+            LiveTv.mapLiveTvAiring(raw, channel, LiveTv.Extras(dvrId = SOURCE_ID, serverId = SOURCE_ID))
+        }
+
+    override fun guideRows(startsAt: Long, endsAt: Long, numberFrom: Int, skip: Int, take: Int): List<JSONObject> {
+        val a = on() ?: return emptyList()
+        val page = channels(numberFrom).drop(skip).take(take)
+        if (page.isEmpty()) return emptyList()
+        val c = client(a)
+        // The provider is asked for the visible rows only, four at a time.
+        val jobs = page.map { ch -> pool.submit(Callable { epgOf(c, s(ch.opt("id")).toLong()) }) }
+        return page.mapIndexed { i, ch ->
+            val entries = try { jobs[i].get() } catch (_: Exception) { emptyList() }
+            JSONObject().put("channel", ch).put("airings", JSONArray(airings(ch, entries, startsAt, endsAt)))
+        }
+    }
+
+    /** Not listed on On Now: that needs every channel's guide, which a provider's list is too big for. */
+    override fun onNow(numberFrom: Int): List<JSONObject> = emptyList()
+
+    override fun tune(body: JSONObject): JSONObject {
+        val a = on() ?: throw PlexHttpException(0, "No IPTV account.")
+        val wanted = listOf(body.opt("channelId"), body.opt("channelKey"), body.optJSONObject("item")?.opt("liveChannelId")).map { s(it).trim() }.firstOrNull { it.isNotEmpty() }
+            ?: throw PlexHttpException(0, "Pick a channel.")
+        val l = load(a) ?: throw PlexHttpException(0, "The IPTV server did not answer.")
+        val ch = l.channels.firstOrNull { it.streamId.toString() == wanted }
+            ?: throw PlexHttpException(0, "That channel is not in the account.")
+        val c = client(a)
+        val given = body.optJSONObject("item")
+        val item = JSONObject(given?.toString() ?: "{}")
+        val number = s(given?.opt("liveChannelNumber")).ifEmpty { s(body.opt("channelNumber")) }
+        item.put("ratingKey", "live:$SOURCE_ID:${ch.streamId}").put("title", s(Js.first(given?.opt("title"), body.opt("title"))).ifEmpty { ch.name })
+            .put("type", "liveAiring").put("canPlay", true).put("serverId", SOURCE_ID).put("liveDvrId", SOURCE_ID)
+            .put("liveChannelId", ch.streamId.toString()).put("liveChannelNumber", number).put("liveChannelTitle", ch.name)
+        if (s(item.opt("thumb")).isEmpty() && ch.icon.isNotEmpty()) item.put("thumb", ch.icon)
+        return JSONObject().put("sessionId", "").put("item", item).put("src", c.liveUrl(ch)).put("offsetMs", 0).put("live", true).put("free", true)
+            .put("canDirectPlay", true).put("playbackMode", "direct").put("client", "android").put("qualities", JSONArray())
+            .put("liveDebug", "iptv channel " + ch.streamId)
+    }
+}
