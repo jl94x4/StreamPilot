@@ -84,7 +84,7 @@ object NativeIptvVod {
         val l = logos ?: SportsLogos(AppPrefs(c), HttpUrlTransport(), { Thread.sleep(it) }, footy(c)).also { logos = it }
         val token = sportsToken; val cur = catId
         // the section on screen first, then every other section, so a club is known before it is scrolled to
-        val items = leagues.sortedByDescending { it.name == cur }.flatMap { l -> l.games.map { it.league }.distinct().map { Triple("league", it, "") } + l.games.flatMap { g -> listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, g.sport) } } }
+        val items = leagues.sortedByDescending { it.name == cur }.flatMap { l -> l.games.filter { it.leagueLogo.isEmpty() }.map { it.league }.distinct().map { Triple("league", it, "") } + l.games.filter { it.homeLogo.isEmpty() }.flatMap { g -> listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, g.sport) } } }
         Thread { l.resolve(items, { !open || mode != "sports" || token != sportsToken || false }) { ui.post { if (open && mode == "sports" && token == sportsToken) adapter.notifyDataSetChanged() } } }.also { it.isDaemon = true; it.name = "iptv-logos" }.start()
     }
     private var detail: View? = null
@@ -422,13 +422,13 @@ object NativeIptvVod {
                 c.img.setImageDrawable(null); c.img.tag = null
                 val accent = accent()
                 c.img.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.argb(if (live) 95 else 70, 255, 255, 255), Color.argb(if (live) 55 else 28, 255, 255, 255))).apply { cornerRadius = px(10f).toFloat() }
-                Images.load(logo("league", g.league), c.gLeagueImg, px(60f)); c.gLeagueImg.visibility = if (logo("league", g.league).isEmpty()) View.GONE else View.VISIBLE
+                val lu = g.leagueLogo.ifEmpty { logo("league", g.league) }; Images.load(lu, c.gLeagueImg, px(60f)); c.gLeagueImg.visibility = if (lu.isEmpty()) View.GONE else View.VISIBLE
                 if (g.home.isNotEmpty()) {
                     c.gV.visibility = View.VISIBLE
-                    for ((iv, nm) in listOf(c.gHomeImg to g.home, c.gAwayImg to g.away)) { val u = logo("team", nm, section); Images.load(u, iv, px(160f)); if (u.isEmpty()) iv.setImageDrawable(Initials(nm)); iv.visibility = View.VISIBLE }
+                    for ((iv, nm) in listOf(c.gHomeImg to g.home, c.gAwayImg to g.away)) { val u = (if (iv === c.gHomeImg) g.homeLogo else g.awayLogo).ifEmpty { logo("team", nm, section) }; Images.load(u, iv, px(160f)); if (u.isEmpty()) iv.setImageDrawable(Initials(nm)); iv.visibility = View.VISIBLE }
                     c.gAwayImg.visibility = View.VISIBLE
                 } else { // an event with no two sides (a race): the league badge, big, in the middle
-                    c.gV.visibility = View.GONE; Images.load(logo("league", g.league), c.gHomeImg, px(200f)); c.gHomeImg.visibility = View.VISIBLE; c.gAwayImg.visibility = View.GONE
+                    c.gV.visibility = View.GONE; Images.load(g.leagueLogo.ifEmpty { logo("league", g.league) }, c.gHomeImg, px(200f)); c.gHomeImg.visibility = View.VISIBLE; c.gAwayImg.visibility = View.GONE
                 }
                 c.mark.visibility = View.VISIBLE; c.mark.text = if (live) "LIVE" else whenText(g)
                 c.mark.setTextColor(if (live) Color.rgb(17, 17, 17) else Color.WHITE)

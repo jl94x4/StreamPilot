@@ -4,7 +4,7 @@ package com.servermanagerportal.mediaplayer.data.iptv
 data class SportsChannel(val streamId: Long, val name: String, val quality: Int)
 
 /** A game (or race) found in the guide: its sport, league, when it is on and every channel of the playlist that carries it. */
-data class SportsGame(val sport: String, val league: String, val title: String, val home: String, val away: String, val start: Long, val end: Long, val channels: List<SportsChannel>) {
+data class SportsGame(val sport: String, val league: String, val title: String, val home: String, val away: String, val start: Long, val end: Long, val channels: List<SportsChannel>, val homeLogo: String = "", val awayLogo: String = "", val leagueLogo: String = "") {
     fun live(now: Long) = start <= now && end > now
 }
 
@@ -118,8 +118,55 @@ object IptvSports {
             }
         }
         // one section per football league (games with no league named go in "Football"), and one each for Formula 1, NBA, NFL and Hockey
-        val all = games.map { a -> SportsGame(a.game.sport, a.game.league, a.game.title, a.game.home, a.game.away, a.game.start, a.game.end, a.chans.values.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() })) }
+        return sections(games.map { a -> SportsGame(a.game.sport, a.game.league, a.game.title, a.game.home, a.game.away, a.game.start, a.game.end, a.chans.values.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() })) }, now)
+    }
+
+    private fun sections(all: List<SportsGame>, now: Long): List<SportsLeague> {
         val sections = all.groupBy { if (it.sport == "Football") it.league else it.sport }.map { (name, list) -> SportsLeague(name, list.sortedWith(compareByDescending<SportsGame> { it.live(now) }.thenBy { it.start }.thenBy { it.title })) }
         return sections.sortedWith(compareBy<SportsLeague> { SPORTS.indexOf(if (it.games[0].sport == "Football") "Football" else it.name) }.thenByDescending { it.liveCount(now) > 0 }.thenByDescending { it.games.size }.thenBy { it.name })
+    }
+
+    /**
+     * Matches the feed's real fixtures to the playlist: a fixture is on a channel when one of the channel's programmes starts around the
+     * kick-off and its title names both sides (Formula 1: names the race and says Formula 1 or Grand Prix). Only fixtures with at least one
+     * channel are listed, so a game the playlist does not carry never shows. The page is then built from real leagues, clubs and crests.
+     */
+    fun matchFeed(fixtures: List<Fixture>, channels: List<LiveChannel>, guide: (LiveChannel) -> List<EpgEntry>, now: Long, rawName: (LiveChannel) -> String = { it.name }): List<SportsLeague> {
+        val sorted = fixtures.sortedBy { it.start }
+        val found = LinkedHashMap<Fixture, LinkedHashMap<Long, SportsChannel>>()
+        val starts = LongArray(sorted.size) { sorted[it].start }
+        for (ch in channels) {
+            for (e in guide(ch)) {
+                if (e.end <= now || e.start > now + 3 * 86400) continue
+                val len = e.end - e.start
+                if (len < 40 * 60 || len > 12 * 3600 || e.title.length > 160) continue
+                var lo = java.util.Arrays.binarySearch(starts, e.start - 5400)
+                if (lo < 0) lo = -lo - 1
+                var padded: String? = null
+                var i = lo
+                while (i < sorted.size && sorted[i].start <= e.end - 1200) {
+                    val f = sorted[i]; i++
+                    if (padded == null) padded = " " + SportsFeed.words(e.title.replace(TAGS, " ")) + " "
+                    if (!hit(f, padded)) continue
+                    found.getOrPut(f) { LinkedHashMap() }.putIfAbsent(ch.streamId, SportsChannel(ch.streamId, ch.name, quality(rawName(ch))))
+                }
+            }
+        }
+        return sections(found.map { (f, chans) ->
+            SportsGame(f.sport, f.league, f.title, f.home?.name.orEmpty(), f.away?.name.orEmpty(), f.start, f.end, chans.values.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() }),
+                f.home?.logo.orEmpty(), f.away?.logo.orEmpty(), f.leagueLogo)
+        }, now)
+    }
+
+    private val F1_SKIP = setOf("grand", "prix", "formula", "airways", "gran", "premio", "etihad", "qatar", "aramco", "heineken", "pirelli", "crypto", "com", "of", "the", "and", "de", "des", "stati", "uniti", "united", "states")
+
+    private fun hit(f: Fixture, padded: String): Boolean {
+        val h = f.home; val a = f.away
+        if (h == null || a == null) { // a Formula 1 session
+            if (!(padded.contains(" formula ") || padded.contains(" f1 ") || padded.contains(" grand prix ") || padded.contains(" gp "))) return false
+            val place = SportsFeed.words(f.title.substringBefore(" \u00B7 ")).split(' ').filter { it.length >= 4 && it !in F1_SKIP }
+            return place.isNotEmpty() && place.any { padded.contains(" $it ") }
+        }
+        return h.keys.any { padded.contains(" $it ") } && a.keys.any { padded.contains(" $it ") }
     }
 }

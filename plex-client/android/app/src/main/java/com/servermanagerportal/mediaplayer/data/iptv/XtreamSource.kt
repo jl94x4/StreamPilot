@@ -131,7 +131,11 @@ class XtreamSource(
         val guide = guideFor(a, c)
         if (guide == null) { val g = guideState; return Sports(if (g != null && g.accountId == a.id) "none" else "loading", emptyList()) }
         val raw = l.rawChannels.associate { it.streamId to it.name }
-        return Sports("ready", IptvSports.build(v.categories, v.channels, { guide.forChannel(it.epgId) }, now() / 1000, { raw[it.streamId] ?: it.name }))
+        val t = now() / 1000
+        // real fixtures first (leagues, clubs and crests come from the sports feed); when the feed cannot be reached the guide's own titles are used
+        val fixtures = try { SportsFeed(transport).fixtures(t) } catch (_: Exception) { null }
+        if (fixtures != null) return Sports("ready", IptvSports.matchFeed(fixtures, v.channels, { guide.forChannel(it.epgId) }, t) { raw[it.streamId] ?: it.name })
+        return Sports("ready", IptvSports.build(v.categories, v.channels, { guide.forChannel(it.epgId) }, t, { raw[it.streamId] ?: it.name }))
     }
 
     /** Forgets what was sorted so the next look applies the saved rules. */
