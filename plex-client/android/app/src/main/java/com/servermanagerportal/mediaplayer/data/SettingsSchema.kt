@@ -120,10 +120,6 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.heading(t("settingsSectionHomeRows"))
         r.tg("plexNavigation")
         r.tg("showWatchlist")
-        r.tg("showOnNowHome")
-        r.tg("showFreeChannels", on = settings.optBoolean("showFreeChannels", true))
-        r.tg("showPlutoChannels", on = settings.optBoolean("showPlutoChannels", true))
-        r.tg("liveTvThinGuide", on = settings.optBoolean("liveTvThinGuide", false))
         val trailers = str("homeTrailers", "off")
         r.ch("homeTrailers", trailers, pick("homeTrailers", listOf("off", "tv", "movies", "both")))
         if (trailers != "off") {
@@ -397,9 +393,22 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         return out
     }
 
+    /** The Live TV tab on a TV: which channels show and how the guide looks. */
+    fun liveTv(): JSONArray {
+        val r = Rows("livetv", acts)
+        r.heading(t("settingsSectionLiveTvChannels"))
+        r.tg("showOnNowHome")
+        r.tg("showFreeChannels", on = settings.optBoolean("showFreeChannels", true))
+        r.tg("showPlutoChannels", on = settings.optBoolean("showPlutoChannels", true))
+        r.heading(t("settingsSectionLiveTvGuide"))
+        r.tg("liveTvThinGuide", on = settings.optBoolean("liveTvThinGuide", false))
+        return r.out
+    }
+
     /** The rows of any covered tab (null for one that is not built). */
     fun rows(tab: String, libraries: List<Library> = emptyList(), cwSeasonPoster: Boolean = false, locale: Locale = Locale.ENGLISH, perf: PerfFlags = PerfFlags()): JSONArray? = when (tab) {
         "home" -> home(cwSeasonPoster)
+        "livetv" -> liveTv()
         "layout" -> layout(libraries)
         "playback" -> playback()
         "audio" -> audio()

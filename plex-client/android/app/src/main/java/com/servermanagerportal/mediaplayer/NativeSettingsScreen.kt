@@ -35,7 +35,7 @@ object NativeSettingsScreen {
     private var pickerKeys: List<String> = emptyList()
     private var pickerRow = ""
     private var pickerAt = 0L
-    private val tabs = listOf("home" to "settingsTabHome", "layout" to "settingsTabMenuLibraries", "playback" to "settingsTabPlayback",
+    private val tabs = listOf("home" to "settingsTabHome", "livetv" to "settingsTabLiveTv", "layout" to "settingsTabMenuLibraries", "playback" to "settingsTabPlayback",
         "audio" to "settingsTabAudioSubtitles", "titles" to "settingsTabTitlePages", "display" to "settingsTabAppearance", "screensaver" to "settingsTabScreensaver",
         "account" to "settingsTabAccount", "logs" to "settingsTabLogs")
 
