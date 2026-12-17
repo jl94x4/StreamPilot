@@ -209,7 +209,6 @@ object NativeIptvVod {
 
     private fun loadCategories(keepCat: Boolean) {
         val v = vod ?: return
-        (grid.layoutManager as GridLayoutManager).spanCount = if (mode == "sports") 3 else 7
         if (mode == "sports") { loadSports(keepCat); return }
         val g = ++gen
         val prefKey = "iptv.vodCat.$mode"
@@ -335,8 +334,7 @@ object NativeIptvVod {
             setTextColor(if (f) Color.parseColor("#101114") else Color.WHITE)
             background = GradientDrawable().apply {
                 cornerRadius = px(40f).toFloat()
-                setColor(if (f) Color.WHITE else Color.argb(40, 255, 255, 255))
-                if (chosen && !f) setStroke(px(3f), accent())
+                setColor(if (f) Color.WHITE else if (chosen) Color.argb(95, 255, 255, 255) else Color.argb(32, 255, 255, 255)) // the chosen one stays lit, the focused one goes white
             }
             setPadding(px(26f), px(11f), px(26f), px(11f))
         }
@@ -354,9 +352,9 @@ object NativeIptvVod {
         private fun team(img: ImageView, txt: TextView): LinearLayout = LinearLayout(context).apply {
             orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             img.scaleType = ImageView.ScaleType.FIT_CENTER
-            addView(img, LayoutParams(px(96f), px(96f)))
-            txt.setTextColor(Color.WHITE); txt.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(27f).toFloat()); txt.typeface = Typeface.DEFAULT_BOLD; txt.gravity = Gravity.CENTER; txt.maxLines = 2; txt.ellipsize = TextUtils.TruncateAt.END
-            addView(txt, LayoutParams(-1, -2).apply { topMargin = px(6f) })
+            addView(img, LayoutParams(px(92f), px(92f)))
+            txt.setTextColor(Color.WHITE); txt.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(23f).toFloat()); txt.typeface = Typeface.DEFAULT_BOLD; txt.gravity = Gravity.CENTER; txt.maxLines = 1; txt.ellipsize = TextUtils.TruncateAt.END
+            addView(txt, LayoutParams(-1, -2).apply { topMargin = px(4f) })
         }
         init {
             orientation = VERTICAL; isFocusable = true; isClickable = true
@@ -369,15 +367,12 @@ object NativeIptvVod {
             big.setTextColor(Color.WHITE); big.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(34f).toFloat()); big.typeface = Typeface.DEFAULT_BOLD; big.gravity = Gravity.CENTER; big.maxLines = 4; big.ellipsize = TextUtils.TruncateAt.END; big.visibility = View.GONE
             big.setPadding(px(16f), px(40f), px(16f), px(16f))
             frame.addView(big, FrameLayout.LayoutParams(-1, -1))
-            val top = LinearLayout(c); top.gravity = Gravity.CENTER_VERTICAL
-            gLeagueImg.scaleType = ImageView.ScaleType.FIT_CENTER; top.addView(gLeagueImg, LinearLayout.LayoutParams(px(36f), px(36f)).apply { rightMargin = px(10f) })
-            gLeagueTxt.setTextColor(Color.argb(210, 255, 255, 255)); gLeagueTxt.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(23f).toFloat()); gLeagueTxt.typeface = Typeface.DEFAULT_BOLD; gLeagueTxt.maxLines = 1; gLeagueTxt.ellipsize = TextUtils.TruncateAt.END
-            top.addView(gLeagueTxt)
-            game.addView(top, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(px(18f), px(14f), px(120f), 0) })
-            val mid = LinearLayout(c); mid.gravity = Gravity.CENTER
-            gV.text = "v"; gV.setTextColor(Color.argb(170, 255, 255, 255)); gV.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(30f).toFloat()); gV.gravity = Gravity.CENTER
-            mid.addView(team(gHomeImg, gHomeTxt), LinearLayout.LayoutParams(0, -2, 1f)); mid.addView(gV, LinearLayout.LayoutParams(px(46f), -2)); mid.addView(team(gAwayImg, gAwayTxt), LinearLayout.LayoutParams(0, -2, 1f))
-            mid.setPadding(px(12f), px(46f), px(12f), 0)
+            gLeagueImg.scaleType = ImageView.ScaleType.FIT_CENTER
+            game.addView(gLeagueImg, FrameLayout.LayoutParams(px(38f), px(38f), Gravity.TOP or Gravity.START).apply { setMargins(px(10f), px(8f), 0, 0) })
+            val mid = LinearLayout(c); mid.orientation = VERTICAL; mid.gravity = Gravity.CENTER
+            gV.text = "v"; gV.setTextColor(Color.argb(170, 255, 255, 255)); gV.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(24f).toFloat()); gV.gravity = Gravity.CENTER
+            mid.addView(team(gHomeImg, gHomeTxt), LayoutParams(-1, -2)); mid.addView(gV, LayoutParams(-1, -2)); mid.addView(team(gAwayImg, gAwayTxt), LayoutParams(-1, -2))
+            mid.setPadding(px(8f), px(50f), px(8f), px(8f))
             game.addView(mid, FrameLayout.LayoutParams(-1, -1)); game.visibility = View.GONE
             frame.addView(game, FrameLayout.LayoutParams(-1, -1))
             frame.addView(mark, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, px(8f), px(8f), 0) })
@@ -387,8 +382,8 @@ object NativeIptvVod {
             addView(name, LayoutParams(-1, px(64f)))
             setPadding(px(6f), px(6f), px(6f), px(6f))
             onFocusChangeListener = View.OnFocusChangeListener { _, f ->
-                background = if (f) GradientDrawable().apply { cornerRadius = px(14f).toFloat(); setStroke(px(4f), Color.WHITE); setColor(Color.argb(30, 255, 255, 255)) } else null
-                animate().scaleX(if (f) 1.05f else 1f).scaleY(if (f) 1.05f else 1f).setDuration(120).start()
+                background = if (f) GradientDrawable().apply { cornerRadius = px(13f).toFloat(); setStroke(px(3f), Color.WHITE) } else null
+                animate().scaleX(if (f) 1.04f else 1f).scaleY(if (f) 1.04f else 1f).setDuration(120).start()
             }
         }
     }
@@ -412,10 +407,9 @@ object NativeIptvVod {
 
     private class CardAdapter : RecyclerView.Adapter<VH>() {
         override fun getItemCount() = shown.size
-        override fun getItemViewType(position: Int) = if (mode == "sports") 1 else 0
         override fun onCreateViewHolder(parent: ViewGroup, t: Int): VH {
             val c = Card(parent.context)
-            c.layoutParams = if (t == 1) RecyclerView.LayoutParams(px(1730f) / 3, px(250f) + px(64f) + px(12f)) else RecyclerView.LayoutParams(px(1730f) / 7, px(1730f) / 7 * 3 / 2 + px(64f) + px(12f))
+            c.layoutParams = RecyclerView.LayoutParams(px(1730f) / 7, px(1730f) / 7 * 3 / 2 + px(64f) + px(12f))
             return VH(c)
         }
         override fun onBindViewHolder(h: VH, pos: Int) {
@@ -426,7 +420,7 @@ object NativeIptvVod {
                 c.big.visibility = View.GONE; c.game.visibility = View.VISIBLE
                 c.img.setImageDrawable(null); c.img.tag = null
                 val accent = accent()
-                c.img.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.argb(if (live) 95 else 70, 255, 255, 255), Color.argb(if (live) 55 else 28, 255, 255, 255))).apply { cornerRadius = px(14f).toFloat(); if (live) setStroke(px(2f), Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent))) }
+                c.img.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.argb(if (live) 95 else 70, 255, 255, 255), Color.argb(if (live) 55 else 28, 255, 255, 255))).apply { cornerRadius = px(10f).toFloat() }
                 c.gLeagueTxt.text = g.league; Images.load(logo("league", g.league), c.gLeagueImg, px(60f)); c.gLeagueImg.visibility = if (logo("league", g.league).isEmpty()) View.GONE else View.VISIBLE
                 if (g.home.isNotEmpty()) {
                     c.gV.visibility = View.VISIBLE; c.gHomeTxt.text = g.home; c.gAwayTxt.text = g.away
@@ -438,7 +432,7 @@ object NativeIptvVod {
                 c.mark.visibility = View.VISIBLE; c.mark.text = if (live) "LIVE" else whenText(g)
                 c.mark.setTextColor(if (live) Color.rgb(17, 17, 17) else Color.WHITE)
                 c.mark.background = GradientDrawable().apply { cornerRadius = px(8f).toFloat(); setColor(if (live) accent else Color.argb(210, 0, 0, 0)) }
-                c.name.text = (if (live) "On now" else whenText(g)) + "  \u00B7  " + g.channels.size + (if (g.channels.size == 1) " channel" else " channels")
+                c.name.text = (if (g.league.length <= 18) g.league + "\n" else "") + g.channels.size + (if (g.channels.size == 1) " channel" else " channels")
                 c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); chooseChannel(g) }
                 c.setOnLongClickListener(null); c.isLongClickable = false
                 return
