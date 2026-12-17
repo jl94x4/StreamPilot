@@ -167,9 +167,9 @@ class XtreamSource(
         val l = load(a) ?: return null
         val v = view(l)
         var guide = guideFor(a, client(a))
-        // the guide is what links a game to the playlist's channels: while it is still being read (first look after the app starts) wait for it, up to two minutes, rather than answer with almost nothing
+        // the guide is what links a game to the playlist's channels: while it is still being read (first look after the app starts) wait for it, up to five minutes, rather than answer with almost nothing
         var waited = 0
-        while (guide == null && guideLoading && waited < 120) { try { Thread.sleep(1000) } catch (_: Exception) { break }; waited++; guide = guideFor(a, client(a)) }
+        while (guide == null && guideLoading && waited < 300) { try { Thread.sleep(1000) } catch (_: Exception) { break }; waited++; guide = guideFor(a, client(a)) }
         val raw = l.rawChannels.associate { it.streamId to it.name }
         val t = now() / 1000
         val uk = try { UkListings(transport).listings(t) } catch (_: Exception) { emptyList() }
