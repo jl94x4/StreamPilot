@@ -69,6 +69,8 @@ object NativeIptvVod {
     private var gen = 0
     private var leagues: List<SportsLeague> = emptyList()
     private var games: List<SportsGame> = emptyList()
+    private var sFavs = com.servermanagerportal.mediaplayer.data.iptv.SportsFavs() // the leagues and teams followed on the Sports page
+    private val FAV_ID = "__favourites"
     private var sportsToken = 0
     private var logos: SportsLogos? = null
     private fun footy(c: Context): FootyLogos? = try { FootyLogos(c.assets.open("footylogos-slugs.txt").bufferedReader().use { it.readLines() }) } catch (_: Exception) { null }
@@ -233,13 +235,15 @@ object NativeIptvVod {
     }
 
     private fun showLeague(id: String) {
-        val l = leagues.firstOrNull { it.name == id } ?: leagues.firstOrNull()
-        catId = l?.name.orEmpty(); games = l?.games.orEmpty()
+        val now = System.currentTimeMillis() / 1000
+        val l = if (id == FAV_ID) null else leagues.firstOrNull { it.name == id } ?: leagues.firstOrNull()
+        catId = if (id == FAV_ID) FAV_ID else l?.name.orEmpty()
+        games = if (id == FAV_ID) leagues.flatMap { it.games }.filter { sFavs.matches(it) }.sortedWith(compareByDescending<SportsGame> { it.live(now) }.thenBy { it.start }.thenBy { it.title }) else l?.games.orEmpty()
         shown = games.mapIndexed { i, g -> VodItem(i.toLong(), g.title, "", "", catId, "", "") }
         AppPrefs(activity!!.applicationContext).put("iptv.vodCat.sports", catId)
         for (i in 0 until chipRow.childCount) (chipRow.getChildAt(i) as Pill).let { p -> p.chosen = p.tag == catId; p.restyle() }
         adapter.notifyDataSetChanged(); grid.scrollToPosition(0)
-        status(if (shown.isEmpty()) "No games in this league." else "")
+        status(if (shown.isEmpty()) (if (catId == FAV_ID) "No games coming up for your favourites." else "No games in this league.") else "")
         resolveLogos()
     }
 
@@ -258,15 +262,45 @@ object NativeIptvVod {
                     else -> {
                         val now = System.currentTimeMillis() / 1000
                         leagues = res.leagues
-                        cats = leagues.map { LiveCategory(it.name, (if (it.liveCount(now) > 0) "\u25CF " else "") + it.name + "  " + it.games.size) }
-                        val saved = if (keepCat) catId else AppPrefs(c).get("iptv.vodCat.sports").orEmpty()
-                        catId = leagues.firstOrNull { it.name == saved }?.name ?: leagues.firstOrNull()?.name.orEmpty()
+                        sFavs = com.servermanagerportal.mediaplayer.data.iptv.SportsFavs.parse(AppPrefs(c).get("iptv.sportsFavs"))
+                        cats = sportsCats(now)
+                        val saved = if (keepCat) catId else if (!sFavs.isEmpty) FAV_ID else AppPrefs(c).get("iptv.vodCat.sports").orEmpty()
+                        catId = if (saved == FAV_ID && !sFavs.isEmpty) FAV_ID else leagues.firstOrNull { it.name == saved }?.name ?: leagues.firstOrNull()?.name.orEmpty()
+                        if (sFavs.isEmpty && leagues.isNotEmpty() && AppPrefs(c).get("iptv.sportsFavHint").isNullOrEmpty()) { AppPrefs(c).put("iptv.sportsFavHint", "1"); android.widget.Toast.makeText(a, "Tip: hold OK on a game or a league to add it to your Favourites", android.widget.Toast.LENGTH_LONG).show() }
                         drawChips(); showLeague(catId)
                         if (leagues.isEmpty()) status("No games coming up in the next few days.") else focusFirstCard()
                     }
                 }
             }
         }.start()
+    }
+
+    /** The league chips: Favourites first once anything is followed, a star on followed leagues, a dot on leagues with a game on now. */
+    private fun sportsCats(now: Long): List<LiveCategory> {
+        val base = leagues.map { LiveCategory(it.name, (if (it.name in sFavs.leagues) "\u2605 " else "") + (if (it.liveCount(now) > 0) "\u25CF " else "") + it.name + "  " + it.games.size) }
+        if (sFavs.isEmpty) return base
+        return listOf(LiveCategory(FAV_ID, "\u2605 Favourites  " + leagues.sumOf { l -> l.games.count { sFavs.matches(it) } })) + base
+    }
+
+    /** Follows or stops following a league or team, then redraws the chips and the list (focus stays on [focusId] when it is a chip). */
+    private fun changeFavs(next: com.servermanagerportal.mediaplayer.data.iptv.SportsFavs, focusId: String? = null) {
+        val a = activity ?: return
+        sFavs = next
+        AppPrefs(a.applicationContext).put("iptv.sportsFavs", next.toJson())
+        if (catId == FAV_ID && next.isEmpty) catId = leagues.firstOrNull()?.name.orEmpty()
+        cats = sportsCats(System.currentTimeMillis() / 1000)
+        drawChips(); showLeague(catId)
+        if (focusId != null) (0 until chipRow.childCount).map { chipRow.getChildAt(it) }.firstOrNull { it.tag == focusId }?.requestFocus()
+    }
+
+    /** Hold OK on a game: follow or unfollow its league or either team. */
+    private fun favMenu(g: SportsGame) {
+        val a = activity ?: return
+        val sec = com.servermanagerportal.mediaplayer.data.iptv.SportsFavs.sectionOf(g)
+        val opts = ArrayList<Pair<String, () -> Unit>>()
+        opts.add((if (sec in sFavs.leagues) "Remove " + sec + " from favourites" else "\u2605 Favourite " + sec) to { changeFavs(sFavs.toggleLeague(sec)) })
+        for (t in listOf(g.home, g.away).filter { it.isNotEmpty() }) opts.add((if (sFavs.isTeam(t)) "Remove " + t + " from favourites" else "\u2605 Favourite " + t) to { changeFavs(sFavs.toggleTeam(t)) })
+        NativeIptvDialog.list(a, g.title, opts.map { it.first }) { i -> opts[i].second() }
     }
 
     private fun whenText(g: SportsGame): String {
@@ -458,9 +492,9 @@ object NativeIptvVod {
                 c.mark.visibility = View.VISIBLE; c.mark.text = if (live) "LIVE" else whenText(g)
                 c.mark.setTextColor(if (live) Color.rgb(17, 17, 17) else Color.WHITE)
                 c.mark.background = GradientDrawable().apply { cornerRadius = px(8f).toFloat(); setColor(if (live) accent else Color.argb(210, 0, 0, 0)) }
-                c.name.text = g.title + "\n" + g.league + (if (g.ukChannels.isNotEmpty()) "  \u00B7  " + g.ukChannels[0] + (if (g.ukChannels.size > 1) " +" + (g.ukChannels.size - 1) else "") else "")
+                c.name.text = (if (sFavs.matches(g)) "\u2605 " else "") + g.title + "\n" + g.league + (if (g.ukChannels.isNotEmpty()) "  \u00B7  " + g.ukChannels[0] + (if (g.ukChannels.size > 1) " +" + (g.ukChannels.size - 1) else "") else "")
                 c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); chooseChannel(g) }
-                c.setOnLongClickListener(null); c.isLongClickable = false
+                c.setOnLongClickListener { favMenu(g); true }
                 return
             }
             c.img.clearColorFilter()
@@ -542,6 +576,7 @@ object NativeIptvVod {
             val p = Pill(activity!!, c.name) { pickCategory(c.id) }; p.tag = c.id; p.chosen = c.id == catId; p.restyle()
             // Up from any chip goes to the Live / Sports / Movies / Series buttons (the current mode's one)
             p.setOnKeyListener { _, k, e -> if (k == KeyEvent.KEYCODE_DPAD_UP && e.action == KeyEvent.ACTION_DOWN) { (0 until pills.childCount).map { pills.getChildAt(it) }.firstOrNull { it.tag == mode }?.requestFocus() ?: pills.getChildAt(0)?.requestFocus(); true } else false }
+            if (mode == "sports" && c.id != FAV_ID) p.setOnLongClickListener { changeFavs(sFavs.toggleLeague(c.id), c.id); true } // hold OK on a league chip to follow it
             chipRow.addView(p, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = px(12f) })
         }
     }
