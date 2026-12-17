@@ -85,7 +85,7 @@ object NativeIptvVod {
         val token = sportsToken; val cur = catId
         // the section on screen first, then every other section, so a club is known before it is scrolled to
         val items = leagues.sortedByDescending { it.name == cur }.flatMap { l -> l.games.filter { it.leagueLogo.isEmpty() }.map { it.league }.distinct().map { Triple("league", it, "") } + l.games.flatMap { g -> (if (g.homeLogo.isEmpty()) listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, g.sport) } else emptyList()) + (if (g.home.isNotEmpty()) listOf(Triple("stadium", g.home, g.sport)) else emptyList()) } }
-        Thread { l.resolve(items, { !open || mode != "sports" || token != sportsToken || false }) { ui.post { if (open && mode == "sports" && token == sportsToken) adapter.notifyDataSetChanged() } } }.also { it.isDaemon = true; it.name = "iptv-logos" }.start()
+        Thread { l.resolve(items, { !open }) { ui.post { if (open && mode == "sports") adapter.notifyDataSetChanged() } } }.also { it.isDaemon = true; it.name = "iptv-logos" }.start()
     }
     private var detail: View? = null
     private var detailItem: VodItem? = null

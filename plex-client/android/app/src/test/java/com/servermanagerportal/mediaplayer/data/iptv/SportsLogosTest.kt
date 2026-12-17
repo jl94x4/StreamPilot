@@ -77,6 +77,6 @@ class SportsLogosTest {
         l.resolve(listOf(Triple("stadium", "Brentford", "Football"), Triple("stadium", "Nowhere", "Football")), { false }) {}
         assertEquals("https://w/640px-b.jpg", l.peek("stadium", "Brentford", "Football"))
         assertEquals("", l.peek("stadium", "Nowhere", "Football")) // the page is about a road, not a ground
-        assertEquals("https://w/640px-b.jpg", l.randomStadium("anything")) // a card with no ground of its own borrows a known one
+        assertEquals("", l.randomStadium("anything")) // with fewer than 8 grounds known no ground is borrowed (every card would show the same one)
     }
 }

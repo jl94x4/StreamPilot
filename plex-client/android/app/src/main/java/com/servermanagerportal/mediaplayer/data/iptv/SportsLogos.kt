@@ -28,6 +28,9 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
             "UFC" to 4443, "Formula 1" to 4370, "Champions League" to 4480, "Europa League" to 4481)
 
         private val mem = ConcurrentHashMap<String, String>()
+        private val lock = Any()
+        @Volatile private var running = false
+        @Volatile private var limited = false // the last request was refused as "too many requests"
         @Volatile private var loaded = false
         private fun norm(s: String) = s.lowercase().replace(Regex("""\b(fc|afc|cf|sc|the|ufc|uefa|english|spanish|italian|german|french|scottish|american)\b"""), "").replace(Regex("""[^a-z0-9]"""), "")
         fun forgetMemory() { mem.clear(); loaded = false }
@@ -50,7 +53,7 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
         try { val j = JSONObject(); for ((a, b) in mem) j.put(a, b); store.put(CACHE, j.toString()) } catch (_: Exception) {}
     }
 
-    private fun json(url: String): JSONObject? = try { transport.get(url, mapOf("Accept" to "application/json"), 12_000)?.let { JSONObject(it) } } catch (e: Exception) { try { android.util.Log.w("SportsLogos", "request failed: " + e) } catch (_: Throwable) {}; null }
+    private fun json(url: String): JSONObject? = try { transport.get(url, mapOf("Accept" to "application/json"), 12_000)?.let { JSONObject(it) } } catch (e: Exception) { if (e is PlexHttpException && e.status == 429) limited = true; try { android.util.Log.w("SportsLogos", "request failed: " + e.toString().take(120)) } catch (_: Throwable) {}; null }
 
     private fun small(url: String) = if (url.isEmpty()) "" else url.trimEnd('/') + "/small"
 
@@ -119,8 +122,8 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
     /** A stadium photo already known, picked by [seed] (so a card without its own ground still gets a faded stadium, the same one each time). */
     fun randomStadium(seed: String): String {
         load()
-        val pool = mem.entries.filter { it.key.startsWith("stadium:") && it.value.isNotEmpty() }.map { it.value }.sorted()
-        return if (pool.isEmpty()) "" else pool[(seed.hashCode() and 0x7fffffff) % pool.size]
+        val pool = mem.entries.filter { it.key.startsWith("stadium:") && it.value.isNotEmpty() }.map { it.value }.distinct().sorted()
+        return if (pool.size < 8) "" else // with only a few grounds known, every card would show the same one: plain until there are enough pool[(seed.hashCode() and 0x7fffffff) % pool.size]
     }
 
     private fun leagueBadge(name: String): String? {
@@ -138,6 +141,11 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
      */
     fun resolve(items: List<Triple<String, String, String>>, stop: () -> Boolean, changed: () -> Unit) {
         load()
+        synchronized(lock) { if (running) return; running = true } // one run at a time: several at once got the service to refuse us
+        try { run(items, stop, changed) } finally { running = false }
+    }
+
+    private fun run(items: List<Triple<String, String, String>>, stop: () -> Boolean, changed: () -> Unit) {
         var asked = false; var failures = 0
         for ((kind, name, league) in items.distinct()) {
             if (stop()) return
@@ -146,7 +154,10 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
             if (asked) sleep(GAP_MS)
             if (stop()) return
             asked = true
-            val badge = when (kind) { "league" -> leagueBadge(name); "stadium" -> stadiumPhoto(name, league); else -> teamBadge(name, league) }
+            fun ask(): String? = when (kind) { "league" -> leagueBadge(name); "stadium" -> stadiumPhoto(name, league); else -> teamBadge(name, league) }
+            limited = false
+            var badge = ask()
+            if (badge == null && limited) { sleep(32_000); if (stop()) return; limited = false; badge = ask() } // "wait 30 seconds", then the same name again
             if (badge == null) { if (++failures >= 6) return; continue } // one failed request is skipped (asked again next visit); six in a row end the run
             failures = 0
             remember(k, badge); changed()
