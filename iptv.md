@@ -194,3 +194,25 @@ We have no IPTV account and will not use anyone's. Phase 0's mock server is the 
 - **Secrets in logs and URLs:** the single most important thing to get right; redaction is a phase 2 deliverable with unit tests, not a later cleanup.
 - **Store policy and legality** (open question 6): the app ships no content or providers, but the feature is only as legitimate as the service the user connects it to.
 - **Maintenance:** the Xtream API is informal and varies by panel version; keep the client small and the parsing tolerant.
+
+## 14. Sports 2.0: a tracker first, channels only when you open a game (plan, 17 Dec 2026)
+
+Feedback from two testers: the idea of a sports section is good, but the page should work like a sports tracker app. All sports and games are always there, you favourite what you follow, and the app only looks for channels when you open a game. Today the page does the opposite: it reads the whole guide and matches every game to every channel up front (slow, and minutes on a weak device).
+
+**What changes**
+1. **Fixtures first.** The page shows ESPN's fixtures straight away (a few small requests, seconds not minutes). A card shows the teams, league, time, LIVE state and, where tvguideuk.com lists it, the UK channel name (for example "Sky Sports Football"). The guide is no longer parsed to draw the page.
+2. **Channels found on open.** Selecting a game runs the channel search for that one game: UK-listing channel names first, then the guide programmes around kick-off, then the playlist channels whose names match (including the 'no guide data' sports channels). The result is the same chooser as now, with the best quality first, and it is remembered for the game. The guide parse moves to the background and only feeds this search.
+3. **Favourites.** A star on a league chip or a game card (menu: 'Favourite this league / this team'). Stored on the device. A **Favourites** chip always sits first on the row and is where the page opens when there are favourites. It lists the favourite leagues' games plus any game with a favourite team, in time order, with LIVE games first. Nothing favourited shows a short hint and the full list.
+4. **Browse everything.** The league chips stay, so every league is reachable. The list of sports can grow later (tennis, rugby, cricket, UFC) because a game no longer needs a matching channel to be listed.
+5. **Keep both uses.** Some people follow teams; others just look at what is on and pick. The all-games view stays the default for anyone with no favourites, the Favourites chip is the tracker.
+
+**Phases**
+- A. Fixtures-first page: list every fixture (not only ones with channels); show UK channel names from the listings; no guide work to draw it. Cards keep the crest layout and ground photos.
+- B. Find channels on open: per-game search (UK listing, guide window, playlist names) with the themed chooser; cache per game for the session.
+- C. Favourites: store, star in the card and chip menus, Favourites chip and view, first-open behaviour.
+- D. Polish: live-now ordering, 'nothing on' messages, optional extra sports, What's New note.
+
+**Decisions to confirm with the owner**
+- Cards no longer show 'N ch' (the count needs the full match); they show the UK channel name instead. OK?
+- Favourite teams as well as leagues, or leagues only to start?
+- Add more sports (tennis, rugby, cricket, UFC) in phase D, or keep the five?
