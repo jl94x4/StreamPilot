@@ -89,6 +89,15 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             ],
         },
     ],
+    '1.0.927': [
+        {
+            title: 'New',
+            items: [
+                'IPTV (developer mode: press Build number five times in Settings, Logs): sign in with an Xtream Codes login or an M3U playlist, with its own page for Live, Sports, Movies and Series, a playlist sorter, catch-up and a PIN for adult content',
+                'IPTV Sports: leagues and live or upcoming games found in your guide, with club and league logos; pick a game to see every channel showing it',
+            ],
+        },
+    ],
     '1.0.926': [
         {
             title: 'New',

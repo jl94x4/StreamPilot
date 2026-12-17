@@ -32,6 +32,7 @@ import com.servermanagerportal.mediaplayer.data.iptv.IptvAdult
 import com.servermanagerportal.mediaplayer.data.iptv.XtreamSource
 import com.servermanagerportal.mediaplayer.data.iptv.IptvProgress
 import com.servermanagerportal.mediaplayer.data.iptv.SportsGame
+import com.servermanagerportal.mediaplayer.data.iptv.SportsLogos
 import com.servermanagerportal.mediaplayer.data.iptv.SportsLeague
 import com.servermanagerportal.mediaplayer.data.iptv.IptvVod
 import com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher
@@ -68,6 +69,21 @@ object NativeIptvVod {
     private var leagues: List<SportsLeague> = emptyList()
     private var games: List<SportsGame> = emptyList()
     private var sportsToken = 0
+    private var logos: SportsLogos? = null
+    private fun logo(kind: String, name: String, league: String = ""): String {
+        val c = activity?.applicationContext ?: return ""
+        return if (SportsLogos.enabled(AppPrefs(c))) logos?.peek(kind, name, league).orEmpty() else ""
+    }
+
+    /** Looks up badges for the league on screen in the background (a name is only ever asked once); the cards refill as answers arrive. */
+    private fun resolveLogos() {
+        val c = activity?.applicationContext ?: return
+        if (!SportsLogos.enabled(AppPrefs(c))) return
+        val l = logos ?: SportsLogos(AppPrefs(c), HttpUrlTransport()).also { logos = it }
+        val token = sportsToken; val cur = catId
+        val items = listOf(Triple("league", cur, "")) + games.flatMap { g -> listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, cur) } }
+        Thread { l.resolve(items, { !open || mode != "sports" || token != sportsToken || catId != cur }) { ui.post { if (open && mode == "sports" && token == sportsToken) adapter.notifyDataSetChanged() } } }.also { it.isDaemon = true; it.name = "iptv-logos" }.start()
+    }
     private var detail: View? = null
     private var detailItem: VodItem? = null
     private var gridPos = 0
@@ -220,6 +236,7 @@ object NativeIptvVod {
         for (i in 0 until chipRow.childCount) (chipRow.getChildAt(i) as Pill).let { p -> p.chosen = p.tag == catId; p.restyle() }
         adapter.notifyDataSetChanged(); grid.scrollToPosition(0)
         status(if (shown.isEmpty()) "No games in this league." else "")
+        resolveLogos()
     }
 
     /** The Sports page: leagues as chips, games as cards; OK on a game lists the channels showing it. The guide file is read in the background, so this asks again while it is loading. */
@@ -330,6 +347,17 @@ object NativeIptvVod {
         val name = TextView(c)
         val mark = TextView(c)
         val big = TextView(c)
+        // the game panel: league badge and name on top, the two clubs (badge over name) either side of a "v"
+        val game = FrameLayout(c)
+        val gLeagueImg = ImageView(c); val gLeagueTxt = TextView(c)
+        val gHomeImg = ImageView(c); val gHomeTxt = TextView(c); val gAwayImg = ImageView(c); val gAwayTxt = TextView(c); val gV = TextView(c)
+        private fun team(img: ImageView, txt: TextView): LinearLayout = LinearLayout(context).apply {
+            orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            img.scaleType = ImageView.ScaleType.FIT_CENTER
+            addView(img, LayoutParams(px(96f), px(96f)))
+            txt.setTextColor(Color.WHITE); txt.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(27f).toFloat()); txt.typeface = Typeface.DEFAULT_BOLD; txt.gravity = Gravity.CENTER; txt.maxLines = 2; txt.ellipsize = TextUtils.TruncateAt.END
+            addView(txt, LayoutParams(-1, -2).apply { topMargin = px(6f) })
+        }
         init {
             orientation = VERTICAL; isFocusable = true; isClickable = true
             img.scaleType = ImageView.ScaleType.CENTER_CROP
@@ -341,6 +369,17 @@ object NativeIptvVod {
             big.setTextColor(Color.WHITE); big.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(34f).toFloat()); big.typeface = Typeface.DEFAULT_BOLD; big.gravity = Gravity.CENTER; big.maxLines = 4; big.ellipsize = TextUtils.TruncateAt.END; big.visibility = View.GONE
             big.setPadding(px(16f), px(40f), px(16f), px(16f))
             frame.addView(big, FrameLayout.LayoutParams(-1, -1))
+            val top = LinearLayout(c); top.gravity = Gravity.CENTER_VERTICAL
+            gLeagueImg.scaleType = ImageView.ScaleType.FIT_CENTER; top.addView(gLeagueImg, LinearLayout.LayoutParams(px(36f), px(36f)).apply { rightMargin = px(10f) })
+            gLeagueTxt.setTextColor(Color.argb(210, 255, 255, 255)); gLeagueTxt.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(23f).toFloat()); gLeagueTxt.typeface = Typeface.DEFAULT_BOLD; gLeagueTxt.maxLines = 1; gLeagueTxt.ellipsize = TextUtils.TruncateAt.END
+            top.addView(gLeagueTxt)
+            game.addView(top, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(px(18f), px(14f), px(120f), 0) })
+            val mid = LinearLayout(c); mid.gravity = Gravity.CENTER
+            gV.text = "v"; gV.setTextColor(Color.argb(170, 255, 255, 255)); gV.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(30f).toFloat()); gV.gravity = Gravity.CENTER
+            mid.addView(team(gHomeImg, gHomeTxt), LinearLayout.LayoutParams(0, -2, 1f)); mid.addView(gV, LinearLayout.LayoutParams(px(46f), -2)); mid.addView(team(gAwayImg, gAwayTxt), LinearLayout.LayoutParams(0, -2, 1f))
+            mid.setPadding(px(12f), px(46f), px(12f), 0)
+            game.addView(mid, FrameLayout.LayoutParams(-1, -1)); game.visibility = View.GONE
+            frame.addView(game, FrameLayout.LayoutParams(-1, -1))
             frame.addView(mark, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, px(8f), px(8f), 0) })
             addView(frame, LayoutParams(-1, 0, 1f))
             name.setTextColor(Color.WHITE); name.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(21f).toFloat()); name.maxLines = 2; name.ellipsize = TextUtils.TruncateAt.END
@@ -352,6 +391,21 @@ object NativeIptvVod {
                 animate().scaleX(if (f) 1.05f else 1f).scaleY(if (f) 1.05f else 1f).setDuration(120).start()
             }
         }
+    }
+
+    /** A club with no badge (yet): a soft circle with its initials, so the cards keep their shape. */
+    private class Initials(name: String) : android.graphics.drawable.Drawable() {
+        private val text = name.split(' ').filter { it.isNotEmpty() }.let { w -> if (w.size >= 2) w.take(2).map { it[0] }.joinToString("") else name.take(3) }.uppercase()
+        private val bg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 255, 255, 255) }
+        private val fg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD; textAlign = android.graphics.Paint.Align.CENTER }
+        override fun draw(c: android.graphics.Canvas) {
+            val b = bounds; val r = minOf(b.width(), b.height()) / 2f
+            c.drawCircle(b.exactCenterX(), b.exactCenterY(), r * 0.86f, bg)
+            fg.textSize = r * 0.62f; c.drawText(text, b.exactCenterX(), b.exactCenterY() + fg.textSize * 0.35f, fg)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
 
     private class VH(val card: Card) : RecyclerView.ViewHolder(card)
@@ -369,16 +423,28 @@ object NativeIptvVod {
             if (mode == "sports") {
                 val g = games.getOrNull(item.id.toInt()) ?: return
                 val live = g.live(System.currentTimeMillis() / 1000)
-                c.big.visibility = View.VISIBLE; c.big.text = if (g.home.isNotEmpty()) g.home + "\nv\n" + g.away else g.title
+                c.big.visibility = View.GONE; c.game.visibility = View.VISIBLE
                 c.img.setImageDrawable(null); c.img.tag = null
-                c.img.background = GradientDrawable().apply { cornerRadius = px(10f).toFloat(); setColor(if (live) Color.argb(110, 200, 40, 40) else Color.argb(60, 255, 255, 255)) }
-                c.mark.visibility = View.VISIBLE; c.mark.text = if (live) "LIVE" else whenText(g); c.mark.setTextColor(if (live) Color.rgb(255, 110, 110) else Color.WHITE)
+                val accent = accent()
+                c.img.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.argb(if (live) 95 else 70, 255, 255, 255), Color.argb(if (live) 55 else 28, 255, 255, 255))).apply { cornerRadius = px(14f).toFloat(); if (live) setStroke(px(2f), Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent))) }
+                c.gLeagueTxt.text = g.league; Images.load(logo("league", g.league), c.gLeagueImg, px(60f)); c.gLeagueImg.visibility = if (logo("league", g.league).isEmpty()) View.GONE else View.VISIBLE
+                if (g.home.isNotEmpty()) {
+                    c.gV.visibility = View.VISIBLE; c.gHomeTxt.text = g.home; c.gAwayTxt.text = g.away
+                    for ((iv, nm) in listOf(c.gHomeImg to g.home, c.gAwayImg to g.away)) { val u = logo("team", nm, g.league); Images.load(u, iv, px(160f)); if (u.isEmpty()) iv.setImageDrawable(Initials(nm)); iv.visibility = View.VISIBLE }
+                    c.gAwayTxt.visibility = View.VISIBLE; c.gAwayImg.visibility = View.VISIBLE
+                } else { // an event with no two sides: the title in the middle
+                    c.gV.visibility = View.GONE; c.gHomeTxt.text = g.title; Images.load("", c.gHomeImg, 1); c.gHomeImg.visibility = View.GONE; c.gAwayTxt.text = ""; c.gAwayTxt.visibility = View.GONE; c.gAwayImg.visibility = View.GONE
+                }
+                c.mark.visibility = View.VISIBLE; c.mark.text = if (live) "LIVE" else whenText(g)
+                c.mark.setTextColor(if (live) Color.rgb(17, 17, 17) else Color.WHITE)
+                c.mark.background = GradientDrawable().apply { cornerRadius = px(8f).toFloat(); setColor(if (live) accent else Color.argb(210, 0, 0, 0)) }
                 c.name.text = (if (live) "On now" else whenText(g)) + "  \u00B7  " + g.channels.size + (if (g.channels.size == 1) " channel" else " channels")
                 c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); chooseChannel(g) }
                 c.setOnLongClickListener(null); c.isLongClickable = false
                 return
             }
-            c.big.visibility = View.GONE; c.mark.setTextColor(Color.WHITE)
+            c.big.visibility = View.GONE; c.game.visibility = View.GONE; c.mark.setTextColor(Color.WHITE)
+            c.mark.background = GradientDrawable().apply { cornerRadius = px(8f).toFloat(); setColor(Color.argb(210, 0, 0, 0)) }
             c.img.background = GradientDrawable().apply { cornerRadius = px(10f).toFloat(); setColor(Color.argb(60, 255, 255, 255)) }
             val live = mode == "live"
             c.name.text = if (live) ((if (favKey(item.id) in favs(c.context)) "\u2605 " else "") + item.title + (nowOn[item.id]?.let { "\n" + it } ?: "")) else item.title
