@@ -164,6 +164,9 @@ public class PlayerActivity extends AppCompatActivity {
     public static final String EXTRA_QUEUE = "nativeQueue";
     /** Native Live TV launch: the tuned channel as JSON, so channel changes and the stop on close stay in Kotlin. */
     public static final String EXTRA_LIVE_ITEM = "nativeLiveItem";
+    /** 1 / 0: a free live channel starts on its best quality or not (Settings > Live TV); absent (-1) otherwise. */
+    public static final String EXTRA_LIVE_BEST = "nativeLiveBest";
+    private int liveBestExtra = -1;
 
     private ExoPlayer player;
     private DefaultHttpDataSource.Factory httpFactory;
@@ -1088,6 +1091,7 @@ public class PlayerActivity extends AppCompatActivity {
 
             Intent intent = getIntent();
             nativeLiveItem = intent.getStringExtra(EXTRA_LIVE_ITEM);
+            liveBestExtra = intent.getIntExtra(EXTRA_LIVE_BEST, -1);
             if (nativeLiveItem != null) showLiveBanner(nativeLiveItem);
             currentUrl = intent.getStringExtra(EXTRA_URL);
             String title = intent.getStringExtra(EXTRA_TITLE);
@@ -1314,7 +1318,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
 
             // Home trailers are an adaptive HLS ladder: start on the best rendition, not the lowest the estimator guesses
-            if (currentUrl != null && currentUrl.contains("provider.plex.tv")) {
+            if (liveBestExtra == 1 || (liveBestExtra != 0 && currentUrl != null && currentUrl.contains("provider.plex.tv"))) {
                 trackSelector.setParameters(trackSelector.buildUponParameters()
                     .setForceHighestSupportedBitrate(true).setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE).setMaxVideoBitrate(Integer.MAX_VALUE));
             }
@@ -8007,6 +8011,7 @@ public class PlayerActivity extends AppCompatActivity {
                     if (gen != liveZapGen || finishing || player == null) return;
                     if (result == null) { toast("Could not change channel."); return; }
                     nativeLiveItem = result.getItem().toString();
+                    applyLiveBest(result.getBest());
                     applySessionJson(result.getSession().toString());
                     applyUpdateSrc(result.getSrc(), result.getHeaders(), 0L);
                     showLiveBanner(nativeLiveItem);
@@ -8059,6 +8064,17 @@ public class PlayerActivity extends AppCompatActivity {
                 LiveBanner.show(PlayerActivity.this, cached != null ? cached : basicBanner(target), 10_000L);
             } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         });
+    }
+
+    /** A change of channel can cross between a free channel and a local one: set the start-on-best-quality choice for the new one. */
+    private void applyLiveBest(int best) {
+        if (player == null) return;
+        try {
+            TrackSelector selector = player.getTrackSelector();
+            if (!(selector instanceof DefaultTrackSelector)) return;
+            DefaultTrackSelector dts = (DefaultTrackSelector) selector;
+            dts.setParameters(dts.buildUponParameters().setForceHighestSupportedBitrate(best == 1));
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
     /** The channel banner (channel, now, next) for the live item: from the cache when the neighbours were already loaded. */

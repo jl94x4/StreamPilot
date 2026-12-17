@@ -348,7 +348,7 @@ object PlayerLauncher {
     // ---- Live TV ----
 
     /** What a tuned channel needs to start playing. */
-    class Live(val src: String, val headers: String, val session: JSONObject, val item: JSONObject)
+    class Live(val src: String, val headers: String, val session: JSONObject, val item: JSONObject, val best: Int = -1)
 
     /** The channel `steps` away from the one [item] is on (wrapping round), as a tunable live item; null when there is no channel list. Mirrors the page's `liveChannelStepItem`. */
     fun stepChannel(sources: JSONArray?, item: JSONObject, steps: Int): JSONObject? {
@@ -433,7 +433,9 @@ object PlayerLauncher {
         val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(
             autoplayNext = false, live = true, liveDebug = play.optString("liveDebug", ""),
             timeline = if (free) null else timeline(src, play.optString("sessionId", ""), clientId)))
-        return Live(src, if (free) "{}" else headers(src, clientId).toString(), session, play.optJSONObject("item") ?: target)
+        // 1 / 0: a free channel starts on its best quality (Settings > Live TV) or not; -1: not a free channel
+        val best = if (!free) -1 else if (settings.optBoolean("liveTvBestQuality", true)) 1 else 0
+        return Live(src, if (free) "{}" else headers(src, clientId).toString(), session, play.optJSONObject("item") ?: target, best)
     }
 
     /** The player intent for a live airing or channel (tunes it first); null when it cannot be tuned. */
@@ -442,6 +444,7 @@ object PlayerLauncher {
         val live = liveStart(context, item, null) ?: return null
         return makeIntent(context, live.src, live.item.optString("title", item.optString("title", "Live TV")), 0L, live.headers, live.session, NativeSettings(AppPrefs(context)).player())
             .putExtra(PlayerActivity.EXTRA_LIVE_ITEM, live.item.toString())
+            .putExtra(PlayerActivity.EXTRA_LIVE_BEST, live.best)
     }
 
     /** A channel change from inside the player: [steps] away from [current] (0 = the same channel again). */

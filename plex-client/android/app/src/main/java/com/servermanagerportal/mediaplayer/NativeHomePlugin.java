@@ -606,7 +606,11 @@ public class NativeHomePlugin extends NativeScreenHost {
 
     void hideScreensaverNative() {
         final Activity activity = getActivity();
-        if (activity != null && screensaverView != null) activity.runOnUiThread(() -> screensaverView.clear());
+        if (activity != null && screensaverView != null) activity.runOnUiThread(() -> {
+            screensaverView.clear();
+            // the screensaver held the remote: give it back to Live TV when that is what is open
+            if (liveTv != null && liveTv.getVisibility() == View.VISIBLE && (dialogView == null || !dialogView.hasFocusInside())) liveTv.requestFocusInside();
+        });
     }
 
     private OnBackPressedCallback authBack;

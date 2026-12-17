@@ -403,6 +403,8 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("showSamsungChannels", on = settings.optBoolean("showSamsungChannels", true))
         r.heading(t("settingsSectionLiveTvGuide"))
         r.tg("liveTvThinGuide", on = settings.optBoolean("liveTvThinGuide", false))
+        r.heading(t("settingsSectionLiveTvPlayback"))
+        r.tg("liveTvBestQuality", on = settings.optBoolean("liveTvBestQuality", true))
         return r.out
     }
 

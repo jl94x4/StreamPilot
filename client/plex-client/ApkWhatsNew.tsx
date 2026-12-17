@@ -83,6 +83,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             items: [
                 'Samsung TV Plus channels: a Samsung tab in Live TV with about 260 free UK channels, its own genre chips and guide, and a Settings switch (Settings, Live TV); it relies on a community mirror of Samsung\'s lineup, so it can stop working if that goes away',
                 'Channel banner in the Live TV player: changing channel shows a cable-style strip with the channel logo and number, what is on now with a progress bar and time left, and what is next',
+                'Best quality for free channels (Settings, Live TV, on by default): Plex, Pluto and Samsung channels start on the highest quality they offer instead of working up to it',
                 'Settings now has a Live TV tab holding the On Now, Plex, Pluto and Samsung channel switches',
                 'Streamlined TV guide (Settings, Live TV): a slimmer Live TV guide with a smaller header and shorter rows, so about ten channels fit on screen instead of five',
             ],

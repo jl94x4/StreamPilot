@@ -149,6 +149,19 @@ final class NativeLiveTvView extends FrameLayout {
         addView(body, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
+    /** The remote is lost when the focused view goes away (the screensaver closing, a dialog, coming back from the player): take it back. */
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (hasWindowFocus) ui.postDelayed(this::rescueFocus, 200);
+    }
+
+    void rescueFocus() {
+        if (getVisibility() != VISIBLE || body.hasFocus()) return;
+        View focused = getRootView() == null ? null : getRootView().findFocus();
+        if (focused == null || focused.getVisibility() != VISIBLE) body.requestFocus();
+    }
+
     boolean hasFocusInside() {
         return getVisibility() == VISIBLE && body.hasFocus();
     }
