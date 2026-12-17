@@ -1,0 +1,192 @@
+# IPTV (dev mode): Xtream Codes client and playlist sorter
+
+Status: **plan only, nothing built.** Written 17 Dec 2026 on the `native` branch.
+
+## 1. What we are building
+
+A hidden, opt-in section of the native TV app for people who have their own IPTV subscription:
+
+1. **Dev mode.** Settings > Logs > "Build number" becomes a button. Five presses unlock it (like Android's own developer options).
+2. **IPTV** appears as a new tab in Settings and a new entry in the side menu, only while dev mode is on.
+3. The IPTV page logs in to one or more **Xtream Codes** accounts (server URL, username, password), and shows **Live**, **Movies** and **Series** from them.
+4. A **playlist sorter**: filters, renames, ordering, hiding, favourites, custom groups and de-duplication of the provider's (usually messy, tens of thousands of entries) lists, saved as reusable rules.
+5. Playback in the existing native player, with the same channel banner, zapping and prefetch we built for Live TV.
+
+**Is it achievable? Yes.** Xtream's API is plain HTTP and JSON, the player already plays MPEG-TS / HLS, and Live TV already has the guide, banner and zapping we need. The work is mostly (a) data volume, (b) the sorter and its UI, and (c) VOD/series screens. Nothing needs a new native library.
+
+### Ground rules
+
+- **No content, no providers, no default lists ship with the app.** The user types in their own provider details. The app is a generic client, like any IPTV player.
+- Hidden behind dev mode; no What's New note, no Settings text mentioning it until unlocked.
+- Credentials are secrets (section 8): never logged, never exported, never sent anywhere but the provider they belong to, never written into a doc or commit.
+- Same rules as the rest of the app: native-only (no WebView), TV performance first (nothing heavy on the key-press frame), English-only strings until translations are done, `native-everything-plan.md` updated in the same commit as each change.
+
+## 2. How Xtream Codes works (what we call)
+
+All calls are `GET http(s)://<host:port>/player_api.php?username=U&password=P[&action=...]`.
+
+| Purpose | Call |
+| --- | --- |
+| Login / account | no `action`: returns `user_info` (status, `exp_date`, `max_connections`, `active_cons`, `is_trial`) and `server_info` (url, port, `server_protocol`, timezone) |
+| Live categories | `action=get_live_categories` |
+| Live channels | `action=get_live_streams[&category_id=N]` (`stream_id`, `name`, `stream_icon`, `epg_channel_id`, `category_id`, `num`, `tv_archive`, `tv_archive_duration`) |
+| Short EPG (one channel) | `action=get_short_epg&stream_id=ID&limit=N` (titles and descriptions are **base64**) |
+| Full EPG (one channel) | `action=get_simple_data_table&stream_id=ID` |
+| Whole EPG | `GET /xmltv.php?username=U&password=P` (XMLTV, can be 50-200 MB, usually gzip-able) |
+| Movies | `get_vod_categories`, `get_vod_streams[&category_id]`, `get_vod_info&vod_id=ID` |
+| Series | `get_series_categories`, `get_series[&category_id]`, `get_series_info&series_id=ID` (seasons and episodes) |
+| M3U playlist | `GET /get.php?username=U&password=P&type=m3u_plus&output=ts` (same data as a file) |
+
+Stream URLs are built, not returned:
+
+- Live: `<base>/live/U/P/<stream_id>.ts` (or `.m3u8` for HLS; prefer HLS when the account allows it, `.ts` otherwise)
+- Movie: `<base>/movie/U/P/<id>.<container_extension>`
+- Episode: `<base>/series/U/P/<id>.<container_extension>`
+- Catch-up (when `tv_archive` is set): `<base>/timeshift/U/P/<minutes>/<YYYY-MM-DD:HH-mm>/<stream_id>.ts` (later phase)
+
+Realities to design for:
+
+- **Size.** `get_live_streams` for a big provider is 10-30k channels (10-30 MB of JSON). VOD lists can be larger. Parsing with `org.json` would be slow and memory hungry: use `android.util.JsonReader` (streaming) and write straight to local storage.
+- **Connection limits.** Accounts allow 1-5 simultaneous streams (`max_connections`). Only the playing stream counts. We must never open a second stream to "preload" a channel: our prefetch is EPG calls only, and a stream is closed when the player closes or zaps.
+- **Cleartext HTTP.** Most providers are `http://`. The manifest already allows cleartext traffic.
+- **Provider quirks.** Some need a specific `User-Agent`, some rate limit, some return strings where numbers are expected, `epg_channel_id` is often empty or wrong. Parse leniently, set a configurable UA (default a generic player UA).
+- **Bad names.** Category and channel names carry prefixes and tags (`UK| BBC One FHD`, `|UK| Sky Sports ᴴᴰ`, `####### SPORT #######` separator rows). The sorter exists mainly to clean this up.
+
+## 3. Dev mode unlock
+
+- `NativeSettingsScreen` Logs tab (`logsRows()`) already shows `Version x.y.z`. Add a **Build number** row as a focusable button showing the build code (e.g. `926`).
+- Press OK on it. Counting rules (copying Android): after the 2nd press show a toast "3 more presses to unlock developer mode"; at 5, toast "Developer mode unlocked" and set the flag; presses further apart than ~3 s reset the count. Already unlocked: "Developer mode is already on."
+- Stored in the native prefs as `devMode` (boolean). Not part of `PlayerSettingsModel`, not exported to the user-data export, not synced.
+- Settings > Logs gains **Developer mode** switch (to turn it off again, which hides the IPTV tab and nav entry; the accounts and rules stay stored).
+- Everything IPTV checks `devMode` before showing a tab, menu entry or route. With it off the code path is dead: no network calls, no background work.
+
+Acceptance: five presses within 3 s unlock; four do not; the toast counts down; turning it off removes both entries without a restart.
+
+## 4. Architecture
+
+Everything below is native Kotlin under `plex-client/android/app/src/main/java/com/servermanagerportal/mediaplayer/`, matching the Live TV code.
+
+```
+data/iptv/
+  XtreamClient.kt      HTTP: login + every call in section 2 (injectable PlexTransport-style interface, so it is unit-testable)
+  XtreamModels.kt      Account, Category, LiveChannel, Movie, Series, Episode, EpgEntry (plain data classes)
+  XtreamStreams.kt     stream URL builder (live / movie / episode / timeshift), container + .ts/.m3u8 choice
+  IptvStore.kt         accounts + cached lists + rules on disk (see 5)
+  IptvRepository.kt    "give me the lists for account A": cache first, refresh in the background, never on the main thread
+  IptvRules.kt         the sorter: rule model + engine (see 6)
+  M3uParser.kt         #EXTINF parser (tvg-id, tvg-name, tvg-logo, group-title) for plain playlist URLs / files
+  IptvEpg.kt           short EPG on demand, XMLTV import (optional)
+NativeIptv.kt          controller (like NativeLiveTv.kt): tabs, data pushes, key actions
+NativeIptvView.java    canvas view for the page (like NativeLiveTvView.java)
+NativeIptvManage.kt    accounts and rules screens (settings-style rows via SettingsSchema where possible)
+```
+
+Hooks into existing code:
+
+- **Settings:** `NativeSettingsScreen.tabs` gets `"iptv" to "settingsTabIptv"` only when `devMode`; its rows come from a new `SettingsSchema.iptv()` (accounts list, add account, active account, the default quality / container / UA, cache controls, "Clear IPTV data").
+- **Side menu:** `NativeChrome` adds an "IPTV" item after Live TV when `devMode` (same way `off("livetv")` gates Live TV).
+- **Player:** live channels reuse the free-source path. Make `XtreamSource : FreeTvSource` per account (`id = "iptv:<accountId>"`): it then gets the guide rows, tune, On Now, favourites, the channel banner, zapping and the 5-ahead / 5-behind prefetch with no player changes (`PlayerLauncher.liveStart` already sends no headers and reports nothing for free sources; `FreeTv.isFreeSrc` gets one more check). Movies and episodes are ordinary `PlayerLauncher.intent`-style launches with a direct URL, local resume position only (never written to any Plex server).
+- **Do not** add IPTV channels to the normal Live TV tabs by default. A later option can surface "an IPTV tab inside Live TV" once the sorter has trimmed the list to something sane.
+
+## 5. Storage
+
+| What | Where | Notes |
+| --- | --- | --- |
+| Account list (host, user, password, name, UA override) | Android Keystore backed encryption (AES-GCM, key in the Keystore, ciphertext in app-private prefs) | needs no new library: `javax.crypto` + `AndroidKeyStore`. Password never in plain prefs |
+| Rules and favourites | JSON in app-private files, one per account | small, human-readable for debugging, **no secrets** |
+| Cached lists (categories, channels, movies, series) | files or SQLite under `cacheDir/iptv/<accountId>/` | streamed in with `JsonReader`; SQLite (via `android.database`, no dependency) recommended once lists pass ~5k rows, for category-filtered and searched queries without loading everything |
+| EPG | SQLite (programmes by channel and time) when XMLTV is on; otherwise short EPG only, in memory with a short TTL | |
+| Resume positions (VOD / episodes) | prefs, keyed `iptv:<account>:<id>` | local only |
+
+TTLs: categories 1 h, channel and VOD lists 6 h (or manual refresh), short EPG 10 min, account info on open. A stale cache is shown first and refreshed behind it.
+
+## 6. The playlist sorter (rules)
+
+The point of the feature. Rules are per account (and optionally "applies to all") and are applied in order to the provider's raw lists to produce the lists the UI shows. Raw data is never modified; turning a rule off restores it.
+
+**Rule types**
+
+1. **Category rules:** hide / show, rename, reorder (manual or alphabetical), merge several categories into one, pin to top, "only show these".
+2. **Name clean-up:** strip prefixes and suffixes by pattern (`UK|`, `|UK|`, `[UK]`, trailing `FHD`/`HD`/`SD`/`4K`/`ᴴᴰ`), collapse repeated spaces, title-case, drop separator rows (`####`, `----`, empty names). Presets plus a free "find / replace (regex)" rule with a live preview.
+3. **Include / exclude filters:** keyword or regex on channel name, category name, or `epg_channel_id`; by country or language tag; by container (`ts`, `m3u8`, `mkv`...); "hide channels with no EPG id"; "hide adult" (category keywords, off by default, with PIN).
+4. **Quality handling:** detect quality from the name (4K / FHD / HD / SD / RAW), then **de-duplicate**: group channels that are the same station (normalised name + country) and keep the best, or keep all and show the quality as a chip, or keep the one the user ranks first.
+5. **Ordering:** by provider `num`, name, category then name, favourites first, recently watched first, custom order (move up / down with the remote).
+6. **Custom groups ("My lists"):** named collections of channels or titles the user builds by pressing a key on an item (same gesture as Live TV favourites: hold OK), reorderable, shown as a category.
+7. **EPG mapping:** when `epg_channel_id` is missing or wrong, pick a channel to take its guide from (remembered per channel).
+8. **Numbering:** keep provider numbers, renumber 1..N after filtering, or start at a chosen number.
+
+**Engine**
+
+- Rules are a list of typed JSON objects (`{"type":"hideCategory","match":{"name":"regex"...}}`) evaluated by a pure Kotlin function `apply(raw, rules) -> view` with no Android dependencies, so it is fully unit-testable (the test suite already runs on the JVM for the schema and settings code).
+- Output is stable and cached per `(account, rules hash, raw list version)`, so the UI never recomputes on a key press.
+- Rule sets can be **exported / imported as a text file** (no credentials in them) so they can be shared between devices.
+- A **dry-run counter** beside every rule: "hides 4,212 of 18,930 channels", so the user sees the effect before saving.
+
+**On-page customisation** (the "highly customisable page"): a filter bar over the list (search box via the on-screen keyboard, category chip row, quality chips, "favourites only", "has EPG", sort selector), plus a long-press / hold-OK menu on any item (favourite, hide this channel, hide this category, add to list, map EPG, rename). Hide and rename from there just create rules, so the sorter and the page are one system.
+
+## 7. Screens
+
+All drawn like the Live TV page (canvas view, 1920-unit layout, same fonts, gold focus ring, tab pill, no `<button>` or WebView).
+
+- **IPTV home:** account switcher (top left), tab pill **Live / Movies / Series / Lists / Manage**.
+- **Live:** reuses the Live TV guide look: category chips along the top, channel rows with logo, number, name, now/next cells from short EPG (loaded for the visible rows only, 20 at a time, with the same rate-limit care as Plex free channels). Banner and zapping come from the player.
+- **Movies / Series:** poster grids with category chips (the Library grid view is the model), title page with plot, rating, cast, duration (`get_vod_info`), Play / Resume. Series: season picker and episode list (`get_series_info`), next-episode autoplay through the existing queue mechanism.
+- **Lists:** the user's custom groups.
+- **Manage:** accounts (add / edit / delete / test connection / account status: expiry date, connections used, trial), rules (list, reorder, add, preview, import / export), cache (size, refresh, clear), advanced (user agent, preferred container, HLS vs TS, timeout, EPG source).
+- **Add account** is a form using the existing on-screen text input rows (server URL, username, password with show / hide), then "Test connection" which shows status, expiry and max connections before saving.
+
+## 8. Security and privacy
+
+- Credentials are encrypted at rest (section 5), held in memory only while needed, and **redacted wherever they could leak**: stream URLs contain the username and password, so `SpLog` / `NativeAppLog` must mask `/live/U/P/`, `/movie/`, `/series/` and `username=`/`password=` in anything written, including the "Logs" screen, ExoPlayer error text ("Playback error ... plex free channel" style lines print the URL today for some errors; the IPTV path must not), and crash reports.
+- Excluded from `userDataExport` / any sync, backup (`android:allowBackup` rules), screenshots in docs, notes and commits. The test provider used in development is a local mock (section 11), never a real account.
+- Requests go only to the account's own host. No analytics, no third-party lookups, nothing about the Plex account or server is ever sent to an IPTV host and vice versa.
+- Player headers: a configurable User-Agent only; never the Plex token (the free-source path already guarantees no Plex headers).
+- Adult-content categories hidden by default and, if shown, behind a PIN.
+- Because many Xtream services are unlicensed resellers, the app stays a neutral client: no bundled lists, no provider names in the UI, no recommendations, no discovery. The feature is unadvertised (hidden behind dev mode) and not in release notes.
+
+## 9. Performance
+
+- All parsing and sorting on background threads; the UI only ever receives an already-sorted page (a few hundred rows at most) and loads more by paging, as the free-channel guide does.
+- Streaming parse and SQLite keep memory flat for 30k-row lists. Never hold the raw list as an `org.json` tree.
+- Images: logos come from provider URLs of widely varying quality and many fail; reuse `NativeHomeImages` (disk + memory LRU) with a short failure cache like Live TV, and tiny decode sizes for rows.
+- Nothing on the key-press frame: no sorting, regex or EPG work in `onKeyDown`; defer to idle.
+- A first load of a big account may take tens of seconds: show progress per list, make everything usable as each list lands, and keep the cache so later opens are instant.
+
+## 10. Phases
+
+Each phase ends in a commit with its `native-everything-plan.md` bullet, and is checked on the emulator against the mock server (section 11).
+
+| # | Phase | Delivers | Check |
+| --- | --- | --- | --- |
+| 0 | Mock server | `scripts/mock-xtream.mjs`: serves every call in section 2 from fixture JSON (200 categories, 20k channels with messy names, movies, series, EPG, an `xmltv.php`), enforces `max_connections`, can simulate slow, wrong-password and expired accounts | `curl` smoke tests; emulator reaches it at `10.0.2.2` |
+| 1 | Dev mode | Build number button, 5-press unlock, Developer mode switch, `devMode` flag | unit test for the counter; emulator |
+| 2 | Client and storage | `XtreamClient`, models, stream URLs, encrypted account store, streamed caches | JVM unit tests against the mock fixtures (login, parse a 20k list, base64 EPG, URL building) |
+| 3 | Accounts UI | IPTV Settings tab, add / test / delete account, account status, side menu entry | add the mock account on the emulator, wrong password shows an error, status shows expiry and connections |
+| 4 | Live | IPTV Live page with categories, rows, short EPG, play, banner, zapping, favourites via `XtreamSource : FreeTvSource` | play a mock channel, zap, banner shows now/next, connection count never exceeds 1 |
+| 5 | Sorter v1 | rule engine + unit tests, category hide / rename / reorder, include / exclude, name clean-up presets, dry-run counts, rules screen | 20k messy channels become a clean list; rules survive restart |
+| 6 | Movies and Series | grids, title pages, play / resume, seasons and episodes, next episode | play, resume, finish an episode and roll into the next |
+| 7 | Sorter v2 | quality de-duplication, custom lists, on-page hold-OK menu (hide / rename / list / EPG map), export / import rules | duplicates collapse; a rule file round-trips between emulator installs |
+| 8 | EPG and polish | XMLTV import to SQLite (optional), catch-up links where `tv_archive` is set, M3U / playlist URL accounts, PIN for adult, cache controls, translations stub | full-guide view for a category; M3U file loads through the same sorter |
+
+Rough size: phases 0-4 are the core of "log in and watch live TV" (about as much work as the Samsung / Pluto sources plus the banner); 5 is the largest single piece (engine and UI); 6 is comparable to a Library plus title page; 7-8 are refinements. Each phase can be shipped on its own.
+
+## 11. Testing without a real provider
+
+We have no IPTV account and will not use anyone's. Phase 0's mock server is the test provider: deterministic fixtures, adjustable size and latency, a counter for simultaneous streams, `.ts` and `.m3u8` endpoints that serve a short looping test clip. It runs locally (`node scripts/mock-xtream.mjs`), is checked in with only generated fake data (invented channel names), and the emulator uses `http://10.0.2.2:<port>`. Unit tests (JVM) cover the client, the stream URL builder, the M3U parser, the rule engine and the unlock counter; emulator checks cover screens and playback. `npm test` stays skipped as instructed; the Kotlin unit tests for new code are run with Gradle directly.
+
+## 12. Open questions for the owner
+
+1. **Entry point:** separate IPTV page as above (recommended), or also let one account's sorted channels appear as an "IPTV" tab inside Live TV?
+2. **Which providers' quirks matter?** Without a real account we only handle the documented API. If you test with your own provider later, we will add per-provider fixes (UA, odd JSON) as they show up.
+3. **VOD resume and watched state:** local only (recommended) or mirrored somewhere?
+4. **Phone:** TV only at first (recommended, like Live TV tabs and the streamlined guide), phone later?
+5. **Catch-up / timeshift and recording:** out of scope for the first pass; do you want them planned?
+6. **Distribution:** dev mode keeps this out of sight, but a Play Store build of an IPTV client has policy limits. Keep it in the sideloaded build only (a build flag `IPTV_ENABLED`, default on for the APK and off for the AAB), or ship in both?
+
+## 13. Risks
+
+- **Provider variety** is the main unknown: malformed JSON, numbers as strings, throttling, geo or UA locks. Mitigation: lenient parsing, fixtures covering known oddities, per-account advanced settings.
+- **Scale:** 30k channels in a canvas list needs paging and category-first navigation; the guide must load EPG only for visible rows.
+- **Secrets in logs and URLs:** the single most important thing to get right; redaction is a phase 2 deliverable with unit tests, not a later cleanup.
+- **Store policy and legality** (open question 6): the app ships no content or providers, but the feature is only as legitimate as the service the user connects it to.
+- **Maintenance:** the Xtream API is informal and varies by panel version; keep the client small and the parsing tolerant.
