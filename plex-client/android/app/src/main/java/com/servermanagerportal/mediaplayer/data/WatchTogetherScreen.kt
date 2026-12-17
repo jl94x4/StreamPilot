@@ -33,12 +33,77 @@ class WatchTogetherScreen {
         JSONObject().put("type", "box").put("pad", u(pad)).put("radius", u(9.0)).put("fill", "#0AFFFFFF").put("border", 0.5).put("borderColor", "#1AFFFFFF").put("top", u(top))
             .put("children", arr(*kids))
 
+    /**
+     * TV, once the room is up: Plex's own Watch Together look. The title's artwork dimmed on the left, a dark rounded panel on the right with the
+     * title's logo, "Watching Together", the invite code, a row of round avatars (an Invite circle first, then each person with a green dot and
+     * "Ready", the host marked) and two pills at the bottom: Start Watching and Leave Session.
+     */
+    private fun panel(data: JSONObject, s: (String) -> String, extras: JSONObject, accent: String): JSONObject {
+        val room = data.optJSONObject("room")!!
+        val kids = JSONArray()
+        val logo = extras.optString("logo")
+        if (logo.startsWith("http")) kids.put(JSONObject().put("type", "image").put("url", logo).put("iw", u(150.0)).put("ih", u(42.0)))
+        else kids.put(text(data.optString("title"), 12.0, 800, white, 15.0, maxLines = 2))
+        kids.put(text("Watching Together", 7.6, 700, white, 10.0, top = 5.0))
+        kids.put(text(s("inviteCode") + "  " + room.optString("code"), 6.4, 500, "#FF9CA3AF", 9.0, top = 2.0))
+        room.optString("note").takeIf { it.isNotEmpty() }?.let { kids.put(text(it, 6.4, 400, if (room.optBoolean("noteOk")) "#FF6EE7B7" else "#FFFCD34D", 9.0, top = 3.0)) }
+
+        val people = ArrayList<JSONObject>()
+        // the Invite circle first: a button that copies the room code
+        people.add(JSONObject().put("type", "box").put("key", "wt-copy").put("pad", u(2.0)).put("radius", u(8.0)).put("children", arr(
+            JSONObject().put("type", "box").put("pad", u(3.0)).put("radius", u(13.0)).put("minH", u(26.0)).put("fill", "#FF3A3A3C").put("children", arr(text("+", 11.0, 400, white, 20.0, align = "center"))),
+            text(s("copyCode").ifEmpty { "Invite" }.let { if (it.length > 9) "Invite" else it }, 5.8, 500, "#FFD1D5DB", 8.0, top = 3.0, maxLines = 1, align = "center"))))
+        val roster = room.optJSONArray("roster")
+        for (i in 0 until (roster?.length() ?: 0)) {
+            val p = roster!!.getJSONObject(i)
+            val name = p.optString("name"); val thumb = p.optString("thumb")
+            val avatar = if (thumb.startsWith("http")) JSONObject().put("type", "image").put("url", thumb).put("iw", u(26.0)).put("ih", u(26.0)).put("radius", u(13.0)).put("align", "center")
+                else JSONObject().put("type", "box").put("pad", u(3.0)).put("radius", u(13.0)).put("minH", u(26.0)).put("fill", accent.replace("#FF", "#33")).put("children", arr(text(name.take(1).uppercase().ifEmpty { "?" }, 10.0, 800, accent, 20.0, align = "center")))
+            people.add(JSONObject().put("type", "box").put("pad", u(2.0)).put("children", arr(avatar,
+                text(name, 6.2, 600, white, 8.5, top = 3.0, maxLines = 1, align = "center"),
+                text("\u25CF  " + (if (p.optBoolean("host")) s("host").ifEmpty { "Host" } else "Ready"), 5.4, 600, "#FF34D399", 7.5, top = 1.0, maxLines = 1, align = "center"))))
+        }
+        // four to a row, as Plex lays them out
+        var idx = 0
+        while (idx < people.size) {
+            val row = people.subList(idx, minOf(idx + 4, people.size)).toMutableList()
+            while (row.size < 4) row.add(JSONObject().put("type", "spacer").put("h", u(1.0)))
+            kids.put(JSONObject().put("type", "row").put("widths", JSONArray().put(0.0).put(0.0).put(0.0).put(0.0)).put("gap", u(4.0)).put("top", u(if (idx == 0) 12.0 else 6.0)).put("children", arr(*row.toTypedArray())))
+            idx += 4
+        }
+
+        val offer = data.optJSONObject("offer")
+        if (offer != null) {
+            val btn = { key: String, label: String, fill: String, ink: String ->
+                JSONObject().put("type", "box").put("key", key).put("pad", u(5.0)).put("radius", u(14.0)).put("fill", fill).put("children", arr(text(label, 6.8, 700, ink, 9.5, align = "center")))
+            }
+            kids.put(text(offer.optString("text"), 6.6, 600, "#FFFCD34D", 9.5, top = 12.0))
+            kids.put(JSONObject().put("type", "row").put("widths", JSONArray().put(0.0).put(0.0)).put("gap", u(5.0)).put("top", u(5.0)).put("children", arr(btn("wt-offer-yes", s("offerYes"), "#FFFFFFFF", "#FF18181B"), btn("wt-offer-no", s("offerNo"), "#26FFFFFF", white))))
+        }
+        data.optString("error").takeIf { it.isNotEmpty() }?.let { kids.put(text(it, 6.6, 600, "#FFFECACA", 9.5, top = 10.0)) }
+
+        val pill = { key: String, label: String, fill: String, ink: String ->
+            JSONObject().put("type", "box").put("key", key).put("pad", u(5.5)).put("radius", u(16.0)).put("fill", fill).put("children", arr(text(label, 6.8, 700, ink, 9.5, align = "center")))
+        }
+        val startLabel = s("start").ifEmpty { "Start Watching" }.let { if (it.equals("Start watching", true)) "Start Watching" else it }
+        val buttons = arrayListOf<JSONObject>()
+        if (offer == null && !data.optBoolean("declined")) buttons.add(pill("wt-start", startLabel, if (data.optBoolean("busy")) "#80FFFFFF" else "#FFFFFFFF", "#FF18181B"))
+        buttons.add(pill("wt-back", "Leave Session", "#33FFFFFF", white))
+        kids.put(JSONObject().put("type", "row").put("widths", JSONArray().apply { buttons.forEach { put(0.0) } }).put("gap", u(5.0)).put("top", u(26.0)).put("children", arr(*buttons.toTypedArray())))
+
+        val box = JSONObject().put("type", "box").put("pad", u(12.0)).put("radius", u(11.0)).put("fill", "#F21C1C1E").put("border", 0.5).put("borderColor", "#1FFFFFFF").put("maxW", 300.0).put("children", kids)
+        val root = JSONObject().put("focus", extras.optString("focus").ifEmpty { "wt-start" }).put("vw", extras.optDouble("vw", 960.0)).put("padL", 560.0).put("padT", 40.0).put("padR", 40.0).put("bottomPad", 40.0).put("gap", 0).put("accent", accent).put("blocks", arr(box))
+        extras.optString("backdrop").takeIf { it.isNotEmpty() }?.let { root.put("backdrop", JSONObject().put("url", it)) }
+        return root
+    }
+
     fun page(data: JSONObject, strings: Map<String, String>, extras: JSONObject): JSONObject {
         val s = { k: String -> strings[k].orEmpty() }
         val accent = rgb(extras.optString("accent", NativeTheme.spaced(NativeTheme.accent)))
         tv = extras.optBoolean("tv", false)
         f = if (tv) 1.25 else 1.0
         val vw = extras.optDouble("vw", if (tv) 960.0 else 195.0)
+        if (tv && data.optJSONObject("room") != null) return panel(data, s, extras, accent)
         val blocks = JSONArray()
 
         val back = JSONObject().put("type", "box").put("key", "wt-back").put("pad", u(4.0)).put("radius", u(9.0)).put("minH", u(22.0)).put("fill", "#0DFFFFFF").put("border", 0.5)

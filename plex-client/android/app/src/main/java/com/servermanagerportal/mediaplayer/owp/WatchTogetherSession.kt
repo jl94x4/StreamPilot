@@ -116,10 +116,18 @@ object WatchTogetherSession {
         return if (c is PartyException) (c.message ?: c.code) else (c.message ?: c.javaClass.simpleName)
     }
 
+    /** Set by the player while it is open: gets "Alex paused" when someone else in the room pauses, resumes or skips. */
+    @Volatile var peerAction: ((String) -> Unit)? = null
+
     private fun watch(p: OwpParty, onChange: () -> Unit) {
         unsubscribe?.invoke(); unsubscribeEvents?.invoke()
         unsubscribe = p.onState { onChange() }
         unsubscribeEvents = p.onEvent { ev ->
+            if (ev is OwpEvent.Action && !ev.byMe) {
+                val who = ev.by?.name?.takeIf { it.isNotEmpty() } ?: "Someone"
+                val what = when (ev.kind) { "pause" -> "paused"; "play" -> "resumed"; "seek" -> "skipped"; else -> "" }
+                if (what.isNotEmpty()) try { peerAction?.invoke("$who $what") } catch (_: Exception) {}
+            }
             if (ev is OwpEvent.Error) lastError = describeError(ev.error)
             if (ev is OwpEvent.Ended && ev.reason != "left") lastError = ev.error?.let { describeError(it) } ?: ("The room ended: " + ev.reason)
             onChange()

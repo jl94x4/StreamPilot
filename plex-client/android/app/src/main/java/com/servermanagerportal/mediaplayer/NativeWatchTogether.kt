@@ -28,6 +28,7 @@ object NativeWatchTogether {
     private var serverId = ""
     private var title = ""
     private var backdrop = ""
+    private var logo = ""
     private var positionMs = 0L
     private var userName = "Guest"
     private var userThumb = ""
@@ -86,6 +87,7 @@ object NativeWatchTogether {
                 positionMs = item.optLong("viewOffsetMs", item.optLong("viewOffset", 0L))
                 val dev = NativeItemExtras.device(ctx, NativeSettings(prefs).player().optBoolean("liteBillboard"))
                 backdrop = ItemImages.backdrop(item.optString("art").takeIf { it != "null" }, dev).orEmpty()
+                logo = ItemImages.logo(item.optString("logo").takeIf { it != "null" }).orEmpty()
                 val me = try { NativeItemExtras.routes(ctx).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
                 userName = me?.optString("username").orEmpty().trim().ifEmpty { "Guest" }
                 userThumb = me?.optString("thumb").orEmpty().takeIf { it.startsWith("http") }.orEmpty()
@@ -177,7 +179,7 @@ object NativeWatchTogether {
         val settings = NativeSettings(AppPrefs(ctx)).player()
         val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
         val dm = ctx.resources.displayMetrics
-        val extras = JSONObject().put("tv", !phone).put("vw", if (phone) dm.widthPixels / dm.density / 2.0 else 960.0).put("focus", lastKey).put("accent", accent).put("backdrop", backdrop)
+        val extras = JSONObject().put("tv", !phone).put("vw", if (phone) dm.widthPixels / dm.density / 2.0 else 960.0).put("focus", lastKey).put("accent", accent).put("backdrop", backdrop).put("logo", logo)
         val map = strings?.let { ScreenStrings.watchTogether(it) } ?: emptyMap()
         val json = WatchTogetherScreen().page(data, map, extras).toString()
         if (phone) {

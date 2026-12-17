@@ -2122,6 +2122,7 @@ public class PlayerActivity extends AppCompatActivity {
             String raw = getIntent().getStringExtra(EXTRA_SESSION_JSON);
             if (raw != null && !raw.isEmpty()) serverId = new JSONObject(raw).optString("serverId", "");
             com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.playerReady(this, player, ratingKey, serverId);
+            com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.setPeerAction(text -> { runOnUiThread(() -> AppToast.show(this, text, false)); return kotlin.Unit.INSTANCE; });
         } catch (Throwable ignored) { SpLog.swallowed(ignored); }
     }
 
@@ -8480,6 +8481,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.setPeerAction(null);
         com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.playerGone();
         nativeLiveRelease();
         unregisterPipReceiver();
