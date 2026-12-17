@@ -584,8 +584,11 @@ final class NativeLiveTvView extends FrameLayout {
             float[] r = tabRect(i);
             boolean on = tabIds[i].equals(tabId);
             boolean focused = region == 0 && tabIdx == i && body.hasFocus();
-            if (on || focused) box(c, r[0], r[1], r[0] + r[2], r[1] + r[3], 28, Color.WHITE);
-            int color = (on || focused) ? Color.rgb(11, 11, 13) : alpha(Color.WHITE, 0.78f);
+            // the open tab is a white pill; the focused one gets a gold ring, so a focused open tab is still easy to find
+            if (on) box(c, r[0], r[1], r[0] + r[2], r[1] + r[3], 28, Color.WHITE);
+            else if (focused) box(c, r[0], r[1], r[0] + r[2], r[1] + r[3], 28, alpha(Color.WHITE, 0.16f));
+            if (focused) outline(c, r[0] - 3f, r[1] - 3f, r[0] + r[2] + 3f, r[1] + r[3] + 3f, 31, 3f, plex);
+            int color = on ? Color.rgb(11, 11, 13) : focused ? Color.WHITE : alpha(Color.WHITE, 0.78f);
             text(c, labels[i], r[0] + 27, r[1] + (r[3] - 30.6f) / 2f, 20.4f, 500, color, 0, 400, 1, 30.6f);
         }
     }
