@@ -113,6 +113,19 @@ object NativeSettingsScreen {
     }
 
     /** The Logs tab: this device, Home loads, server problems and other events from this launch (NativeAppLog), and Clear logs. */
+    private var devModeHolder: com.servermanagerportal.mediaplayer.data.iptv.DevMode? = null
+    private fun devMode(c: android.content.Context) = devModeHolder ?: com.servermanagerportal.mediaplayer.data.iptv.DevMode(AppPrefs(c)).also { devModeHolder = it }
+
+    private fun buildPressed() {
+        val c = context ?: return
+        val toast = { text: String -> NativeHomePlugin.instance?.activity?.let { AppToast.show(it, text, false) } }
+        when (val r = devMode(c).press()) {
+            is com.servermanagerportal.mediaplayer.data.iptv.DevMode.Result.AlreadyOn -> toast("Developer mode is already on")
+            is com.servermanagerportal.mediaplayer.data.iptv.DevMode.Result.Unlocked -> { toast("Developer mode unlocked"); push() }
+            is com.servermanagerportal.mediaplayer.data.iptv.DevMode.Result.Counting -> if (r.announce) toast("" + r.left + " more press" + (if (r.left == 1) "" else "es") + " to unlock developer mode")
+        }
+    }
+
     private fun logsRows(): JSONArray {
         val out = JSONArray()
         fun h(x: String) = out.put(JSONObject().put("k", "h").put("t", x))
@@ -124,6 +137,11 @@ object NativeSettingsScreen {
         val names = com.servermanagerportal.mediaplayer.data.MirroredPlexState(AppPrefs(c)).allServers().map { it.name }
         h("This device")
         p("Version " + v.ifEmpty { "unknown" })
+        // Build number: press it five times to unlock developer mode (Android's own gesture). Once on, the same row shows the state and a button turns it off.
+        val code = try { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(c.packageManager.getPackageInfo(c.packageName, 0)).toString() } catch (_: Exception) { "?" }
+        val dev = devMode(c).enabled()
+        out.put(JSONObject().put("k", "btn").put("t", "Build number " + code + if (dev) " (developer mode on)" else "").put("style", "").put("keys", JSONArray().put("logs~build")).put("labels", JSONArray().put("Build number " + code)).put("dis", JSONArray().put(false)))
+        if (dev) out.put(JSONObject().put("k", "btn").put("t", "Turn developer mode off").put("style", "").put("keys", JSONArray().put("logs~devoff")).put("labels", JSONArray().put("Turn developer mode off")).put("dis", JSONArray().put(false)))
         val kind = if (c.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) "TV" else if (m.widthPixels / m.density >= 600f) "Tablet" else "Phone"
         p(kind + if (names.isNotEmpty()) ", servers: " + names.joinToString(", ") else "")
         p("Screen " + m.widthPixels + "x" + m.heightPixels + " px, density " + m.density + ", no web page")
@@ -301,7 +319,12 @@ object NativeSettingsScreen {
     }
 
     private fun apply(key: String, value: String) {
-        if (tab == "logs") { if (key == "logs~clear") { NativeAppLog.clear(); push() }; return }
+        if (tab == "logs") {
+            if (key == "logs~clear") { NativeAppLog.clear(); push() }
+            else if (key == "logs~build") buildPressed()
+            else if (key == "logs~devoff") { context?.let { devMode(it).set(false) }; push() }
+            return
+        }
         if (key == "app~whatsnew") { NativeHomePlugin.instance?.activity?.let { NativeWhatsNewView.show(it) }; return }
         if (tab == "account") { accountApply(key, value); return }
         val d = draft ?: return
