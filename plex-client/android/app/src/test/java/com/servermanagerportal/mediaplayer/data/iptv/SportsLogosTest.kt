@@ -61,4 +61,22 @@ class SportsLogosTest {
         assertEquals(2, seen.size) // Arsenal was not asked again; Unknown FC failed (null, skipped); Villa was asked
         assertNull(again.peek("team", "Unknown FC", "Football")); assertEquals("https://x/villa.png/small", again.peek("team", "Villa", "Football"))
     }
+
+    @Test fun aHomeGroundPhotoComesFromTheClubsStadiumNameThenWikipedia() {
+        SportsLogos.forgetMemory()
+        val tr3 = PlexTransport { url, _, _ ->
+            when {
+                "searchteams.php?t=Brentford" in url -> """{"teams":[{"strTeam":"Brentford","strSport":"Soccer","strLeague":"English Premier League","strBadge":"https://x/b.png","strStadium":"Brentford Community Stadium"}]}"""
+                "page/summary/Brentford_Community_Stadium" in url -> """{"type":"standard","description":"Football stadium in London","extract":"The Gtech Community Stadium","thumbnail":{"source":"https://w/330px-b.jpg"},"originalimage":{"width":4000}}"""
+                "searchteams.php?t=Nowhere" in url -> """{"teams":[{"strTeam":"Nowhere","strSport":"Soccer","strLeague":"English Premier League","strBadge":"https://x/n.png","strStadium":"Some Road"}]}"""
+                "page/summary/Some_Road" in url -> """{"type":"standard","description":"Road in Leeds","extract":"A road","thumbnail":{"source":"https://w/road.jpg"}}"""
+                else -> throw com.servermanagerportal.mediaplayer.data.PlexHttpException(404, "not found")
+            }
+        }
+        val l = SportsLogos(Mem(), tr3, {})
+        l.resolve(listOf(Triple("stadium", "Brentford", "Football"), Triple("stadium", "Nowhere", "Football")), { false }) {}
+        assertEquals("https://w/640px-b.jpg", l.peek("stadium", "Brentford", "Football"))
+        assertEquals("", l.peek("stadium", "Nowhere", "Football")) // the page is about a road, not a ground
+        assertEquals("https://w/640px-b.jpg", l.randomStadium("anything")) // a card with no ground of its own borrows a known one
+    }
 }

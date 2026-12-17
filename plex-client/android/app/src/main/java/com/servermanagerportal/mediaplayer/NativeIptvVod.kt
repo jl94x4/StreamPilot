@@ -84,7 +84,7 @@ object NativeIptvVod {
         val l = logos ?: SportsLogos(AppPrefs(c), HttpUrlTransport(), { Thread.sleep(it) }, footy(c)).also { logos = it }
         val token = sportsToken; val cur = catId
         // the section on screen first, then every other section, so a club is known before it is scrolled to
-        val items = leagues.sortedByDescending { it.name == cur }.flatMap { l -> l.games.filter { it.leagueLogo.isEmpty() }.map { it.league }.distinct().map { Triple("league", it, "") } + l.games.filter { it.homeLogo.isEmpty() }.flatMap { g -> listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, g.sport) } } }
+        val items = leagues.sortedByDescending { it.name == cur }.flatMap { l -> l.games.filter { it.leagueLogo.isEmpty() }.map { it.league }.distinct().map { Triple("league", it, "") } + l.games.flatMap { g -> (if (g.homeLogo.isEmpty()) listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, g.sport) } else emptyList()) + (if (g.home.isNotEmpty()) listOf(Triple("stadium", g.home, g.sport)) else emptyList()) } }
         Thread { l.resolve(items, { !open || mode != "sports" || token != sportsToken || false }) { ui.post { if (open && mode == "sports" && token == sportsToken) adapter.notifyDataSetChanged() } } }.also { it.isDaemon = true; it.name = "iptv-logos" }.start()
     }
     private var detail: View? = null
@@ -428,6 +428,10 @@ object NativeIptvVod {
                 val section = g.sport
                 c.big.visibility = View.GONE; c.game.visibility = View.VISIBLE
                 c.img.setImageDrawable(null); c.img.tag = null
+                // behind the crests: the home ground, faded (another ground when this one is not known, so the card is never plain grey)
+                val on = SportsLogos.enabled(AppPrefs(c.context))
+                val ground = if (!on) "" else (if (g.home.isNotEmpty()) logos?.peek("stadium", g.home, g.sport).orEmpty() else "").ifEmpty { logos?.randomStadium(g.title).orEmpty() }
+                if (ground.isNotEmpty()) { Images.load(ground, c.img, px(420f)); c.img.setColorFilter(Color.argb(175, 8, 10, 14), android.graphics.PorterDuff.Mode.SRC_ATOP) } else c.img.clearColorFilter()
                 val accent = accent()
                 c.img.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.argb(if (live) 95 else 70, 255, 255, 255), Color.argb(if (live) 55 else 28, 255, 255, 255))).apply { cornerRadius = px(10f).toFloat() }
                 val lu = g.leagueLogo.ifEmpty { logo("league", g.league) }; Images.load(lu, c.gLeagueImg, px(60f)); c.gLeagueImg.visibility = if (lu.isEmpty()) View.GONE else View.VISIBLE
@@ -446,6 +450,7 @@ object NativeIptvVod {
                 c.setOnLongClickListener(null); c.isLongClickable = false
                 return
             }
+            c.img.clearColorFilter()
             c.big.visibility = View.GONE; c.game.visibility = View.GONE; c.mark.setTextColor(Color.WHITE)
             c.mark.background = GradientDrawable().apply { cornerRadius = px(8f).toFloat(); setColor(Color.argb(210, 0, 0, 0)) }
             c.img.background = GradientDrawable().apply { cornerRadius = px(10f).toFloat(); setColor(Color.argb(60, 255, 255, 255)) }
