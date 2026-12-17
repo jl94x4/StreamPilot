@@ -18,6 +18,37 @@ import android.widget.TextView
 
 /** A list to choose from, in the app's own look (dark rounded panel, white focus pill like the IPTV buttons) instead of the system dialog. */
 object NativeIptvDialog {
+    /** A small box with [text] and animated dots while something loads; Back or Cancel closes it and calls [onCancel]. Dismiss the returned dialog when the work is done. */
+    fun busy(a: Activity, title: String, text: String, onCancel: () -> Unit): Dialog {
+        val u = a.resources.displayMetrics.widthPixels / 1920f
+        fun px(n: Float) = (n * u).toInt().coerceAtLeast(1)
+        val dlg = Dialog(a)
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val panel = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { cornerRadius = px(22f).toFloat(); setColor(Color.rgb(22, 23, 27)); setStroke(px(2f), Color.argb(46, 255, 255, 255)) }
+            setPadding(px(26f), px(24f), px(26f), px(18f))
+        }
+        panel.addView(TextView(a).apply { this.text = title; setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_PX, px(30f).toFloat()); typeface = Typeface.DEFAULT_BOLD; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(px(10f), 0, px(10f), px(10f)) })
+        val line = TextView(a).apply { this.text = text; setTextColor(Color.argb(220, 255, 255, 255)); setTextSize(TypedValue.COMPLEX_UNIT_PX, px(26f).toFloat()); setPadding(px(10f), px(8f), px(10f), px(16f)) }
+        panel.addView(line)
+        val cancel = TextView(a).apply {
+            this.text = "Cancel"; isFocusable = true; isClickable = true; gravity = Gravity.CENTER_VERTICAL; typeface = Typeface.DEFAULT_BOLD; setPadding(px(22f), px(13f), px(22f), px(13f))
+            fun style(f: Boolean) { setTextSize(TypedValue.COMPLEX_UNIT_PX, px(26f).toFloat()); setTextColor(if (f) Color.parseColor("#101114") else Color.WHITE); background = GradientDrawable().apply { cornerRadius = px(40f).toFloat(); setColor(if (f) Color.WHITE else Color.TRANSPARENT) } }
+            style(false); onFocusChangeListener = View.OnFocusChangeListener { _, f -> style(f) }
+            setOnClickListener { dlg.cancel() }
+        }
+        panel.addView(cancel, LinearLayout.LayoutParams(-1, -2))
+        dlg.setContentView(panel)
+        dlg.window?.apply { setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); setDimAmount(0.65f); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); setLayout(px(700f), WindowManager.LayoutParams.WRAP_CONTENT); setGravity(Gravity.CENTER) }
+        dlg.setOnCancelListener { onCancel() }
+        var n = 0
+        val tick = object : Runnable { override fun run() { if (!dlg.isShowing) return; n = (n + 1) % 4; line.text = text + ".".repeat(n) + " ".repeat(3 - n); line.postDelayed(this, 400) } }
+        dlg.setOnShowListener { cancel.requestFocus(); line.postDelayed(tick, 400) }
+        dlg.show()
+        return dlg
+    }
+
     fun list(a: Activity, title: String, labels: List<String>, onPick: (Int) -> Unit) {
         val u = a.resources.displayMetrics.widthPixels / 1920f
         fun px(n: Float) = (n * u).toInt().coerceAtLeast(1)

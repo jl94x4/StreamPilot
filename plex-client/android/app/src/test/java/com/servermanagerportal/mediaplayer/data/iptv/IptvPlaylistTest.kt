@@ -76,7 +76,7 @@ http://s.example/d.ts
     @Test fun xmltvIsReadFromSmallChunks() {
         val sb = StringBuilder("<tv>"); for (i in 0 until 2000) sb.append("<programme start=\"20261217180000 +0000\" stop=\"20261217190000 +0000\" channel=\"c$i\"><title>T$i</title></programme>"); sb.append("</tv>")
         val slow = object : java.io.Reader() { val r = StringReader(sb.toString()); override fun read(b: CharArray, o: Int, l: Int) = r.read(b, o, minOf(l, 37)); override fun close() {} }
-        val g = XmltvGuide.parse(slow, 0, Long.MAX_VALUE / 2)
+        val g = XmltvGuide.parse(slow, XmltvGuide.time("20261217120000 +0000"), Long.MAX_VALUE / 2)
         assertEquals(2000, g.channelCount); assertEquals("T1999", g.forChannel("c1999")[0].title)
     }
 

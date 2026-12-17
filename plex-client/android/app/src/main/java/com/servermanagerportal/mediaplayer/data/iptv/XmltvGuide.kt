@@ -16,6 +16,8 @@ class XmltvGuide(private val byChannel: Map<String, List<EpgEntry>>) {
             val buf = CharArray(64 * 1024)
             val pending = StringBuilder()
             val open = Regex("""<programme\b([^>]*)>""")
+            val near = from + 38 * 3600 // beyond this only programmes that look like a game are kept, and without their text: three days of everything was too much memory for a small device
+            val sporty = Regex("""(?i)\s(v|vs\.?|versus|@)\s|\blive\b|grand prix|formula""")
             while (count < MAX) {
                 val n = reader.read(buf); if (n < 0) break
                 pending.append(buf, 0, n)
@@ -31,7 +33,9 @@ class XmltvGuide(private val byChannel: Map<String, List<EpgEntry>>) {
                     val ch = attr(attrs, "channel"); val st = time(attr(attrs, "start")); val en = time(attr(attrs, "stop"))
                     if (ch.isEmpty() || st == 0L || en <= st || en <= from || st >= to) continue
                     val body = block.substring(m.range.last + 1)
-                    out.getOrPut(ch.lowercase()) { ArrayList() }.add(EpgEntry(tag(body, "title"), tag(body, "desc"), st, en)); count++
+                    val title = tag(body, "title")
+                    if (st >= near && !sporty.containsMatchIn(title)) continue
+                    out.getOrPut(ch.lowercase()) { ArrayList() }.add(EpgEntry(title, tag(body, "desc").take(240), st, en)); count++
                 }
             }
             return XmltvGuide(out.mapValues { (_, v) -> v.sortedBy { it.start } })

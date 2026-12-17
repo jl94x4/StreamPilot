@@ -317,11 +317,14 @@ object NativeIptvVod {
     private fun chooseChannel(game: SportsGame) {
         val a = activity ?: return
         channelsFound[game.title + game.start]?.let { showChannels(it); return }
-        android.widget.Toast.makeText(a, "Finding channels...", android.widget.Toast.LENGTH_SHORT).show()
+        var cancelled = false
+        val box = NativeIptvDialog.busy(a, game.title, "Finding channels") { cancelled = true }
         val c = a.applicationContext
         Thread {
             val found = try { XtreamSource.forStore(AppPrefs(c), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(c) }).channelsFor(game) } catch (_: Exception) { null }
             a.runOnUiThread {
+                if (cancelled) return@runOnUiThread
+                try { box.dismiss() } catch (_: Exception) {}
                 if (!open || mode != "sports") return@runOnUiThread
                 if (found == null || (found.channels.isEmpty() && found.unconfirmed.isEmpty())) android.widget.Toast.makeText(a, "No channel in your playlist shows this game.", android.widget.Toast.LENGTH_LONG).show()
                 else { channelsFound[game.title + game.start] = found; showChannels(found) }
