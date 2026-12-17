@@ -212,7 +212,8 @@ object NativeBrowse {
                 val data = JSONObject().put("items", page.getJSONArray("cards")).put("layout", page.getJSONObject("layout"))
                     .put("pager", JSONObject().put("key", key) // the library itself: a suffix here made every later window read another section (or a bogus "section::3" on several servers).put("query", st.toString()).put("size", WINDOW).put("lead", 4)
                         .put("strings", "{\"playOne\":\"{count} play\",\"playMany\":\"{count} plays\"}").put("offset", 0).put("total", total))
-                    .put("alpha", alpha())
+                val alphaOn = curSort == "titleSort" // a letter jump searches a title-sorted list; any other sort (date added, rating, Z-A...) has no A-Z bar
+                if (alphaOn) data.put("alpha", alpha())
                 val plugin = NativeHomePlugin.instance ?: return@Thread
                 open = true
                 NativeChrome.cover(false); NativeChrome.refresh()
