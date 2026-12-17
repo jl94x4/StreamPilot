@@ -381,7 +381,8 @@ object NativeIptvVod {
             setPadding(px(6f), px(6f), px(6f), px(6f))
             onFocusChangeListener = View.OnFocusChangeListener { _, f ->
                 background = if (f) GradientDrawable().apply { cornerRadius = px(13f).toFloat(); setStroke(px(3f), Color.WHITE) } else null
-                animate().scaleX(if (f) 1.04f else 1f).scaleY(if (f) 1.04f else 1f).setDuration(120).start()
+                val z = if (f && mode != "sports") 1.04f else 1f // the Sports cards are wide and close to the edges: the ring is drawn inside them instead of growing
+                animate().scaleX(z).scaleY(z).setDuration(120).start()
                 translationZ = if (f) 20f else 0f // drawn over its neighbours, so the ring is never cut off
             }
         }
@@ -487,9 +488,9 @@ object NativeIptvVod {
         status = TextView(a); status.setTextColor(Color.argb(180, 255, 255, 255)); status.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(26f).toFloat()); status.setPadding(px(6f), px(20f), 0, 0)
         col.addView(status, LinearLayout.LayoutParams(-1, -2))
         adapter = CardAdapter()
-        grid = RecyclerView(a); grid.layoutManager = GridLayoutManager(a, 7); grid.adapter = adapter; grid.clipToPadding = false; grid.clipChildren = false; grid.setPadding(0, px(6f), 0, px(40f))
+        grid = RecyclerView(a); grid.layoutManager = GridLayoutManager(a, 7); grid.adapter = adapter; grid.clipToPadding = false; grid.clipChildren = false; grid.setPadding(px(8f), px(10f), px(8f), px(40f))
         grid.itemAnimator = null; grid.setHasFixedSize(true); grid.isFocusable = false
-        col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        col.clipChildren = false; col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
         r.addView(col, FrameLayout.LayoutParams(-1, -1))
         r.visibility = View.GONE
         return r
