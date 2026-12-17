@@ -4,7 +4,7 @@ package com.servermanagerportal.mediaplayer.data.iptv
 data class SportsChannel(val streamId: Long, val name: String, val quality: Int)
 
 /** A game (or race) found in the guide: its sport, league, when it is on and every channel of the playlist that carries it. */
-data class SportsGame(val sport: String, val league: String, val title: String, val home: String, val away: String, val start: Long, val end: Long, val channels: List<SportsChannel>, val homeLogo: String = "", val awayLogo: String = "", val leagueLogo: String = "") {
+data class SportsGame(val sport: String, val league: String, val title: String, val home: String, val away: String, val start: Long, val end: Long, val channels: List<SportsChannel>, val homeLogo: String = "", val awayLogo: String = "", val leagueLogo: String = "", val unconfirmed: List<SportsChannel> = emptyList()) {
     fun live(now: Long) = start <= now && end > now
 }
 
@@ -131,12 +131,16 @@ object IptvSports {
      * kick-off and its title names both sides (Formula 1: names the race and says Formula 1 or Grand Prix). Only fixtures with at least one
      * channel are listed, so a game the playlist does not carry never shows. The page is then built from real leagues, clubs and crests.
      */
-    fun matchFeed(fixtures: List<Fixture>, channels: List<LiveChannel>, guide: (LiveChannel) -> List<EpgEntry>, now: Long, rawName: (LiveChannel) -> String = { it.name }): List<SportsLeague> {
+    fun matchFeed(fixtures: List<Fixture>, channels: List<LiveChannel>, guide: (LiveChannel) -> List<EpgEntry>, now: Long, categories: List<LiveCategory> = emptyList(), rawName: (LiveChannel) -> String = { it.name }): List<SportsLeague> {
+        val catName = categories.associate { it.id to it.name }
         val sorted = fixtures.sortedBy { it.start }
         val found = LinkedHashMap<Fixture, LinkedHashMap<Long, SportsChannel>>()
         val starts = LongArray(sorted.size) { sorted[it].start }
+        val noGuide = ArrayList<SportsChannel>() // sports channels the guide says nothing about (such as the UK Sky Sports channels of some providers): offered as "more channels", not as confirmed
         for (ch in channels) {
-            for (e in guide(ch)) {
+            val entries = guide(ch)
+            if (entries.isEmpty() && (SPORT_CHANNEL.containsMatchIn(catName[ch.categoryId].orEmpty()) || SPORT_CHANNEL.containsMatchIn(ch.name)) && noGuide.size < 400) noGuide.add(SportsChannel(ch.streamId, ch.name, quality(rawName(ch))))
+            for (e in entries) {
                 if (e.end <= now || e.start > now + 3 * 86400) continue
                 val len = e.end - e.start
                 if (len < 40 * 60 || len > 12 * 3600 || e.title.length > 160) continue
@@ -154,9 +158,10 @@ object IptvSports {
                 }
             }
         }
+        val extra = noGuide.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() }).take(120)
         return sections(found.map { (f, chans) ->
             SportsGame(f.sport, f.league, f.title, f.home?.name.orEmpty(), f.away?.name.orEmpty(), f.start, f.end, chans.values.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() }),
-                f.home?.logo.orEmpty(), f.away?.logo.orEmpty(), f.leagueLogo)
+                f.home?.logo.orEmpty(), f.away?.logo.orEmpty(), f.leagueLogo, extra)
         }, now)
     }
 

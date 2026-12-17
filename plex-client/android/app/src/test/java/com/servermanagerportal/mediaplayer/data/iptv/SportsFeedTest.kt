@@ -87,4 +87,14 @@ class SportsFeedTest {
         val s = IptvSports.matchFeed(SportsFeed.parse(j, "Football", 7200), listOf(ch(1, "Canal")), { listOf(EpgEntry("Paris SG v Marseille", "", k, k + 7200)) }, k - 3600)
         assertEquals(1, s.single().games.size)
     }
+
+    @Test fun sportsChannelsWithNoGuideAreOfferedAsMoreChannelsNotAsConfirmed() {
+        val fixtures = SportsFeed.parse(soccer, "Football", 7200)
+        val k = t(2026, 12, 19, 12, 30)
+        val chans = listOf(ch(1, "Sky Sports Main Event 4K"), ch(2, "Sky Sports Football HD"), ch(3, "Kids TV"), ch(4, "Arena Sport 1"))
+        val guide = mapOf(4L to listOf(EpgEntry("Brentford v Newcastle", "", k, k + 7200)))
+        val g = IptvSports.matchFeed(fixtures, chans, { guide[it.streamId].orEmpty() }, k - 3600).single().games.single()
+        assertEquals(listOf(4L), g.channels.map { it.streamId })
+        assertEquals(listOf(1L, 2L), g.unconfirmed.map { it.streamId }) // no guide for them; Kids TV is not a sports channel
+    }
 }

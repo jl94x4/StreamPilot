@@ -150,11 +150,11 @@ object NativeIptvVod {
                 if (!open) return@runOnUiThread
                 if (list.isEmpty()) { AppToast.show(a, "No earlier programmes are available for this channel.", false); return@runOnUiThread }
                 val fmt = java.text.SimpleDateFormat("EEE d MMM  HH:mm", java.util.Locale.getDefault())
-                val labels = list.take(120).map { fmt.format(java.util.Date(it.start * 1000)) + "   " + it.title }.toTypedArray()
-                android.app.AlertDialog.Builder(a).setTitle(item.title + " - catch-up").setItems(labels) { _, i ->
+                val labels = list.take(120).map { fmt.format(java.util.Date(it.start * 1000)) + "   " + it.title }
+                NativeIptvDialog.list(a, item.title + " - catch-up", labels) { i ->
                     val e = list[i]
                     launch(v.archiveUrl(item, e), item.title + "  " + e.title, "iptv:c:" + item.id, 0L)
-                }.setNegativeButton(android.R.string.cancel, null).show()
+                }
             }
         }.start()
     }
@@ -283,8 +283,14 @@ object NativeIptvVod {
     private fun chooseChannel(g: SportsGame) {
         val a = activity ?: return
         fun play(i: Int) { val ch = g.channels[i]; playChannel(VodItem(ch.streamId, ch.name, "", "", "", "", "")) }
-        if (g.channels.size == 1) { play(0); return }
-        android.app.AlertDialog.Builder(a).setTitle(g.title + "  \u00B7  " + whenText(g)).setItems(g.channels.map { it.name }.toTypedArray()) { _, i -> play(i) }.setNegativeButton(android.R.string.cancel, null).show()
+        val more = g.unconfirmed.isNotEmpty()
+        if (g.channels.size == 1 && !more) { play(0); return }
+        val title = g.title + "  \u00B7  " + whenText(g)
+        val labels = g.channels.map { it.name } + (if (more) listOf("More sports channels (no guide data)...") else emptyList())
+        NativeIptvDialog.list(a, title, labels) { i ->
+            if (i < g.channels.size) play(i)
+            else NativeIptvDialog.list(a, "Sports channels with no guide data", g.unconfirmed.map { it.name }) { j -> val ch = g.unconfirmed[j]; playChannel(VodItem(ch.streamId, ch.name, "", "", "", "", "")) }
+        }
     }
 
     private fun pickCategory(id: String) {
