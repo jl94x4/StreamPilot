@@ -131,7 +131,7 @@ object IptvSports {
      * kick-off and its title names both sides (Formula 1: names the race and says Formula 1 or Grand Prix). Only fixtures with at least one
      * channel are listed, so a game the playlist does not carry never shows. The page is then built from real leagues, clubs and crests.
      */
-    fun matchFeed(fixtures: List<Fixture>, channels: List<LiveChannel>, guide: (LiveChannel) -> List<EpgEntry>, now: Long, categories: List<LiveCategory> = emptyList(), rawName: (LiveChannel) -> String = { it.name }): List<SportsLeague> {
+    fun matchFeed(fixtures: List<Fixture>, channels: List<LiveChannel>, guide: (LiveChannel) -> List<EpgEntry>, now: Long, categories: List<LiveCategory> = emptyList(), listings: List<UkListing> = emptyList(), rawName: (LiveChannel) -> String = { it.name }): List<SportsLeague> {
         val catName = categories.associate { it.id to it.name }
         val sorted = fixtures.sortedBy { it.start }
         val found = LinkedHashMap<Fixture, LinkedHashMap<Long, SportsChannel>>()
@@ -155,6 +155,22 @@ object IptvSports {
                     if (!sidesDone) { sides = sidesOf(e.title); sidesDone = true }
                     if (!hit(f, padded, sides)) continue
                     found.getOrPut(f) { LinkedHashMap() }.putIfAbsent(ch.streamId, SportsChannel(ch.streamId, ch.name, quality(rawName(ch))))
+                }
+            }
+        }
+        // UK listings (which channel shows which game): a listing names the game and a channel; the playlist channels called that are added as confirmed
+        if (listings.isNotEmpty()) {
+            val byKey = channels.groupBy { UkListings.channelKey(it.name) }
+            for (l in listings) {
+                val chs = byKey[UkListings.channelKey(l.channel)] ?: continue
+                val padded = " " + SportsFeed.words((l.title + " " + l.sub).replace(TAGS, " ")) + " "
+                val sides = sidesOf(if (l.sub.isNotEmpty()) l.sub else l.title) ?: sidesOf(l.title)
+                var i = java.util.Arrays.binarySearch(starts, l.start - 1800).let { if (it < 0) -it - 1 else it }
+                while (i < sorted.size && sorted[i].start <= l.start + 7200) {
+                    val f = sorted[i]; i++
+                    if (!hit(f, padded, sides)) continue
+                    val m = found.getOrPut(f) { LinkedHashMap() }
+                    for (c in chs) m.putIfAbsent(c.streamId, SportsChannel(c.streamId, c.name, quality(rawName(c))))
                 }
             }
         }

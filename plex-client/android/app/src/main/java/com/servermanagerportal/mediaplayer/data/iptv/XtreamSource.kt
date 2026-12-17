@@ -136,7 +136,8 @@ class XtreamSource(
         sportsDone?.let { if (it.first == a.id && t - it.second < 300) return it.third }
         // real fixtures first (leagues, clubs and crests come from the sports feed); when the feed cannot be reached the guide's own titles are used
         val fixtures = try { SportsFeed(transport).fixtures(t) } catch (_: Exception) { null }
-        if (fixtures != null) return Sports("ready", IptvSports.matchFeed(fixtures, v.channels, { guide.forChannel(it.epgId) }, t, v.categories) { raw[it.streamId] ?: it.name }).also { sportsDone = Triple(a.id, t, it) }
+        val uk = try { UkListings(transport).listings(t) } catch (_: Exception) { emptyList() }
+        if (fixtures != null) return Sports("ready", IptvSports.matchFeed(fixtures, v.channels, { guide.forChannel(it.epgId) }, t, v.categories, uk) { raw[it.streamId] ?: it.name }).also { sportsDone = Triple(a.id, t, it) }
         return Sports("ready", IptvSports.build(v.categories, v.channels, { guide.forChannel(it.epgId) }, t, { raw[it.streamId] ?: it.name }))
     }
 
