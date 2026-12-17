@@ -4,7 +4,7 @@ package com.servermanagerportal.mediaplayer.data.iptv
 data class SportsChannel(val streamId: Long, val name: String, val quality: Int)
 
 /** A game (or race) found in the guide: its sport, league, when it is on and every channel of the playlist that carries it. */
-data class SportsGame(val sport: String, val league: String, val title: String, val home: String, val away: String, val start: Long, val end: Long, val channels: List<SportsChannel>, val homeLogo: String = "", val awayLogo: String = "", val leagueLogo: String = "", val unconfirmed: List<SportsChannel> = emptyList(), val venue: String = "") {
+data class SportsGame(val sport: String, val league: String, val title: String, val home: String, val away: String, val start: Long, val end: Long, val channels: List<SportsChannel>, val homeLogo: String = "", val awayLogo: String = "", val leagueLogo: String = "", val unconfirmed: List<SportsChannel> = emptyList(), val venue: String = "", val ukChannels: List<String> = emptyList(), val fixture: Fixture? = null) {
     fun live(now: Long) = start <= now && end > now
 }
 
@@ -131,7 +131,7 @@ object IptvSports {
      * kick-off and its title names both sides (Formula 1: names the race and says Formula 1 or Grand Prix). Only fixtures with at least one
      * channel are listed, so a game the playlist does not carry never shows. The page is then built from real leagues, clubs and crests.
      */
-    fun matchFeed(fixtures: List<Fixture>, channels: List<LiveChannel>, guide: (LiveChannel) -> List<EpgEntry>, now: Long, categories: List<LiveCategory> = emptyList(), listings: List<UkListing> = emptyList(), rawName: (LiveChannel) -> String = { it.name }): List<SportsLeague> {
+    fun matchFeed(fixtures: List<Fixture>, channels: List<LiveChannel>, guide: (LiveChannel) -> List<EpgEntry>, now: Long, categories: List<LiveCategory> = emptyList(), listings: List<UkListing> = emptyList(), keepAll: Boolean = false, rawName: (LiveChannel) -> String = { it.name }): List<SportsLeague> {
         val catName = categories.associate { it.id to it.name }
         val sorted = fixtures.sortedBy { it.start }
         val found = LinkedHashMap<Fixture, LinkedHashMap<Long, SportsChannel>>()
@@ -175,9 +175,29 @@ object IptvSports {
             }
         }
         val extra = noGuide.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() }).take(120)
-        return sections(found.map { (f, chans) ->
+        val rows: List<Pair<Fixture, Map<Long, SportsChannel>>> = if (keepAll) sorted.map { it to (found[it] ?: emptyMap()) } else found.map { it.key to it.value }
+        return sections(rows.map { (f, chans) ->
             SportsGame(f.sport, f.league, f.title, f.home?.name.orEmpty(), f.away?.name.orEmpty(), f.start, f.end, chans.values.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() }),
-                f.home?.logo.orEmpty(), f.away?.logo.orEmpty(), f.leagueLogo, extra, f.venue)
+                f.home?.logo.orEmpty(), f.away?.logo.orEmpty(), f.leagueLogo, extra, f.venue, emptyList(), f)
+        }, now)
+    }
+
+    /**
+     * The tracker view: every real fixture of the next few days (live ones included), whether or not the playlist carries it, each with the UK
+     * channel names the listings give. Nothing is read from the guide, so this is quick; the channels of one game are found when it is opened.
+     */
+    fun fromFixtures(fixtures: List<Fixture>, listings: List<UkListing>, now: Long): List<SportsLeague> {
+        val sorted = fixtures.filter { it.end > now && it.start <= now + 4 * 86400 }.sortedBy { it.start }
+        val starts = LongArray(sorted.size) { sorted[it].start }
+        val uk = HashMap<Fixture, LinkedHashSet<String>>()
+        for (l in listings) {
+            val padded = " " + SportsFeed.words((l.title + " " + l.sub).replace(TAGS, " ")) + " "
+            val sides = sidesOf(if (l.sub.isNotEmpty()) l.sub else l.title) ?: sidesOf(l.title)
+            var i = java.util.Arrays.binarySearch(starts, l.start - 1800).let { if (it < 0) -it - 1 else it }
+            while (i < sorted.size && sorted[i].start <= l.start + 7200) { val f = sorted[i]; i++; if (hit(f, padded, sides)) uk.getOrPut(f) { LinkedHashSet() }.add(l.channel) }
+        }
+        return sections(sorted.map { f ->
+            SportsGame(f.sport, f.league, f.title, f.home?.name.orEmpty(), f.away?.name.orEmpty(), f.start, f.end, emptyList(), f.home?.logo.orEmpty(), f.away?.logo.orEmpty(), f.leagueLogo, emptyList(), f.venue, uk[f]?.toList().orEmpty(), f)
         }, now)
     }
 

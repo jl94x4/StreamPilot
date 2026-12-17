@@ -247,15 +247,14 @@ object NativeIptvVod {
     private fun loadSports(keepCat: Boolean, retry: Boolean = false) {
         val a = activity ?: return; val c = a.applicationContext
         val token = ++sportsToken; ++gen
-        if (!retry) { status("Looking for games... (reading today's fixtures and matching them to your channels, up to a minute the first time)"); title.text = "IPTV"; cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged() } // the last mode's chips and cards go; a retry leaves the text alone (it flashed)
+        if (!retry) { status("Looking for games..."); title.text = "IPTV"; cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged() } // the last mode's chips and cards go; a retry leaves the text alone (it flashed)
         Thread {
-            val res = try { XtreamSource.forStore(AppPrefs(c), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(c) }).sports() } catch (_: Exception) { null }
+            val res = try { XtreamSource.forStore(AppPrefs(c), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(c) }).sportsFixtures() } catch (_: Exception) { null }
             a.runOnUiThread {
                 if (!open || mode != "sports" || token != sportsToken) return@runOnUiThread
                 when {
                     res == null -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("Could not load the channel list from the server.") }
-                    res.state == "loading" -> { status("Reading the guide file... this can take a minute with a big provider."); ui.postDelayed({ if (open && mode == "sports" && token == sportsToken) loadSports(keepCat, true) }, 5000) }
-                    res.state == "none" -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("The guide file could not be loaded (the provider may refuse a second download within a few minutes, or the account has none). Press Sports again in a minute, or add a guide address in Settings > IPTV.") }
+                    res.state == "offline" -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("Could not reach the sports feed. Check the connection and open Sports again.") }
                     else -> {
                         val now = System.currentTimeMillis() / 1000
                         leagues = res.leagues
@@ -263,7 +262,7 @@ object NativeIptvVod {
                         val saved = if (keepCat) catId else AppPrefs(c).get("iptv.vodCat.sports").orEmpty()
                         catId = leagues.firstOrNull { it.name == saved }?.name ?: leagues.firstOrNull()?.name.orEmpty()
                         drawChips(); showLeague(catId)
-                        if (leagues.isEmpty()) status("No games found in the guide for the next 36 hours.") else focusFirstCard()
+                        if (leagues.isEmpty()) status("No games coming up in the next few days.") else focusFirstCard()
                     }
                 }
             }
@@ -280,7 +279,21 @@ object NativeIptvVod {
     }
 
     /** The channels showing a game, best picture first; one channel plays at once. */
-    private fun chooseChannel(g: SportsGame) {
+    private fun chooseChannel(game: SportsGame) {
+        val a = activity ?: return
+        android.widget.Toast.makeText(a, "Finding channels...", android.widget.Toast.LENGTH_SHORT).show()
+        val c = a.applicationContext
+        Thread {
+            val found = try { XtreamSource.forStore(AppPrefs(c), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(c) }).channelsFor(game) } catch (_: Exception) { null }
+            a.runOnUiThread {
+                if (!open || mode != "sports") return@runOnUiThread
+                if (found == null || (found.channels.isEmpty() && found.unconfirmed.isEmpty())) android.widget.Toast.makeText(a, "No channel in your playlist shows this game.", android.widget.Toast.LENGTH_LONG).show()
+                else showChannels(found)
+            }
+        }.start()
+    }
+
+    private fun showChannels(g: SportsGame) {
         val a = activity ?: return
         fun play(i: Int) { val ch = g.channels[i]; playChannel(VodItem(ch.streamId, ch.name, "", "", "", "", "")) }
         val more = g.unconfirmed.isNotEmpty()
@@ -445,7 +458,7 @@ object NativeIptvVod {
                 c.mark.visibility = View.VISIBLE; c.mark.text = if (live) "LIVE" else whenText(g)
                 c.mark.setTextColor(if (live) Color.rgb(17, 17, 17) else Color.WHITE)
                 c.mark.background = GradientDrawable().apply { cornerRadius = px(8f).toFloat(); setColor(if (live) accent else Color.argb(210, 0, 0, 0)) }
-                c.name.text = g.title + "\n" + g.league + "  \u00B7  " + g.channels.size + (if (g.channels.size == 1) " ch" else " ch")
+                c.name.text = g.title + "\n" + g.league + (if (g.ukChannels.isNotEmpty()) "  \u00B7  " + g.ukChannels[0] + (if (g.ukChannels.size > 1) " +" + (g.ukChannels.size - 1) else "") else "")
                 c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); chooseChannel(g) }
                 c.setOnLongClickListener(null); c.isLongClickable = false
                 return
@@ -483,7 +496,7 @@ object NativeIptvVod {
     private fun build(a: Activity): Root {
         com.servermanagerportal.mediaplayer.data.iptv.XmltvFetch.cacheDir = a.applicationContext.cacheDir
         // start reading the guide file in the background a few seconds after the page opens, so Sports is ready (or nearly) when it is pressed
-        Thread { try { Thread.sleep(4000); XtreamSource.forStore(AppPrefs(a.applicationContext), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(a.applicationContext) }).sports() } catch (_: Exception) {} }.also { it.isDaemon = true; it.name = "iptv-guide-warm" }.start()
+        Thread { try { Thread.sleep(4000); XtreamSource.forStore(AppPrefs(a.applicationContext), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(a.applicationContext) }).warmGuide() } catch (_: Exception) {} }.also { it.isDaemon = true; it.name = "iptv-guide-warm" }.start()
         val r = Root(a)
         r.setBackgroundColor(NativeTheme.surface)
         val col = LinearLayout(a); col.orientation = LinearLayout.VERTICAL; col.setPadding(px(130f), px(54f), px(60f), px(10f))

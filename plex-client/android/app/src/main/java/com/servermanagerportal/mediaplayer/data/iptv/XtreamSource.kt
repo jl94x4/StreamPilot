@@ -58,7 +58,8 @@ class XtreamSource(
         @Volatile private var sportsDone: Triple<String, Long, Sports>? = null // account, when, result: the matched page is kept 5 minutes
         private const val GUIDE_TTL_MS = 3600_000L
         private const val GUIDE_RETRY_MS = 90_000L
-        fun clearCaches() { sportsDone = null; lists = null; epg.clear(); guideState = null; XmltvFetch.clear(); IptvVod.clearCaches() }
+        @Volatile private var fixturesDone: Pair<Long, Sports>? = null
+        fun clearCaches() { sportsDone = null; fixturesDone = null; lists = null; epg.clear(); guideState = null; XmltvFetch.clear(); IptvVod.clearCaches() }
 
         /** What the cache holds, for Settings > IPTV > Cache. */
         fun cacheInfo(): String {
@@ -139,6 +140,32 @@ class XtreamSource(
         val uk = try { UkListings(transport).listings(t) } catch (_: Exception) { emptyList() }
         if (fixtures != null) return Sports("ready", IptvSports.matchFeed(fixtures, v.channels, { guide.forChannel(it.epgId) }, t, v.categories, uk) { raw[it.streamId] ?: it.name }).also { sportsDone = Triple(a.id, t, it) }
         return Sports("ready", IptvSports.build(v.categories, v.channels, { guide.forChannel(it.epgId) }, t, { raw[it.streamId] ?: it.name }))
+    }
+
+    /** The tracker page: every fixture of the next days with its UK channel names; no guide is read. State "offline" when the sports feed cannot be reached. */
+    fun sportsFixtures(): Sports? {
+        on() ?: return null
+        val t = now() / 1000
+        fixturesDone?.let { if (t - it.first < 300) return it.second }
+        val fixtures = try { SportsFeed(transport).fixtures(t) } catch (_: Exception) { null } ?: return Sports("offline", emptyList())
+        val uk = try { UkListings(transport).listings(t) } catch (_: Exception) { emptyList() }
+        return Sports("ready", IptvSports.fromFixtures(fixtures, uk, t)).also { fixturesDone = t to it }
+    }
+
+    /** Starts reading the guide file in the background (it is only needed to find a game's channels). */
+    fun warmGuide() { val a = on() ?: return; guideFor(a, client(a)) }
+
+    /** The playlist's channels for one game, found when it is opened: UK listing, then the guide around kick-off (when it has been read), then sports channels by name. */
+    fun channelsFor(g: SportsGame): SportsGame? {
+        val f = g.fixture ?: return g
+        val a = on() ?: return null
+        val l = load(a) ?: return null
+        val v = view(l)
+        val guide = guideFor(a, client(a))
+        val raw = l.rawChannels.associate { it.streamId to it.name }
+        val t = now() / 1000
+        val uk = try { UkListings(transport).listings(t) } catch (_: Exception) { emptyList() }
+        return IptvSports.matchFeed(listOf(f), v.channels, { c -> guide?.forChannel(c.epgId).orEmpty() }, t, v.categories, uk, true) { raw[it.streamId] ?: it.name }.firstOrNull()?.games?.firstOrNull()?.copy(ukChannels = g.ukChannels)
     }
 
     /** Forgets what was sorted so the next look applies the saved rules. */

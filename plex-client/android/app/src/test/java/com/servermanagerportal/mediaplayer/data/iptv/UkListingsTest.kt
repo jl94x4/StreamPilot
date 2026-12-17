@@ -42,4 +42,19 @@ class UkListingsTest {
         val g = s.single().games.single()
         assertEquals(listOf(2L, 1L), g.channels.map { it.streamId }) // both Sky Sports Football channels, 4K first; Main Event does not show it
     }
+
+    @Test fun trackerListsEveryFixtureWithItsUkChannelNames() {
+        val j = JSONObject("""{"leagues":[{"abbreviation":"EFL League Two"}],"events":[
+            {"date":"2026-12-17T20:00Z","status":{"type":{"state":"pre"}},"competitions":[{"venue":{"fullName":"Mornflake Stadium","address":{"city":"Crewe"}},"competitors":[
+            {"homeAway":"home","team":{"displayName":"Crewe Alexandra","shortDisplayName":"Crewe","name":"Crewe Alexandra","location":"Crewe","abbreviation":"CRE","logo":"c"}},
+            {"homeAway":"away","team":{"displayName":"Salford City","shortDisplayName":"Salford City","name":"Salford City","location":"Salford","abbreviation":"SAL","logo":"s"}}]}]},
+            {"date":"2026-12-17T20:00Z","status":{"type":{"state":"pre"}},"competitions":[{"competitors":[
+            {"homeAway":"home","team":{"displayName":"Walsall","shortDisplayName":"Walsall","name":"Walsall","location":"Walsall","abbreviation":"WAL","logo":"w"}},
+            {"homeAway":"away","team":{"displayName":"Barnet","shortDisplayName":"Barnet","name":"Barnet","location":"Barnet","abbreviation":"BAR","logo":"b"}}]}]}]}""")
+        val games = IptvSports.fromFixtures(SportsFeed.parse(j, "Football", 7200), UkListings.parseFootball(football, now), now).single().games
+        assertEquals(2, games.size)
+        val crewe = games.first { it.home.startsWith("Crewe") }
+        assertEquals(listOf("Sky Sports Football"), crewe.ukChannels); assertTrue(crewe.channels.isEmpty()); assertEquals("Mornflake Stadium|Crewe", crewe.venue)
+        assertTrue(games.first { it.home == "Walsall" }.ukChannels.isEmpty())
+    }
 }
