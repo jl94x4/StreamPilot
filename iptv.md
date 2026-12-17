@@ -49,6 +49,7 @@ Realities to design for:
 - **Size.** `get_live_streams` for a big provider is 10-30k channels (10-30 MB of JSON). VOD lists can be larger. Parsing with `org.json` would be slow and memory hungry: use `android.util.JsonReader` (streaming) and write straight to local storage.
 - **Connection limits.** Accounts allow 1-5 simultaneous streams (`max_connections`). Only the playing stream counts. We must never open a second stream to "preload" a channel: our prefetch is EPG calls only, and a stream is closed when the player closes or zaps.
 - **Cleartext HTTP.** Most providers are `http://`. The manifest already allows cleartext traffic.
+- **Backup servers.** Providers often run several hostnames for one account. Failover rules: API calls and stream starts use the first reachable server (connect timeout 6 s, then an HTTP 5xx, refused or DNS failure moves to the next); the working server is remembered for the session and used for every stream URL built from then on; the primary is retried in the background every few minutes and wins again as soon as it answers; a 401 / "account expired" answer is **not** a reason to fail over (every host shares the account); a mid-stream failure on a live channel retries once on the next server before showing an error. Cached lists are keyed by account, not host, so failing over does not refetch them.
 - **Provider quirks.** Some need a specific `User-Agent`, some rate limit, some return strings where numbers are expected, `epg_channel_id` is often empty or wrong. Parse leniently, set a configurable UA (default a generic player UA).
 - **Bad names.** Category and channel names carry prefixes and tags (`UK| BBC One FHD`, `|UK| Sky Sports ᴴᴰ`, `####### SPORT #######` separator rows). The sorter exists mainly to clean this up.
 
@@ -92,7 +93,7 @@ Hooks into existing code:
 
 | What | Where | Notes |
 | --- | --- | --- |
-| Account list (host, user, password, name, UA override) | Android Keystore backed encryption (AES-GCM, key in the Keystore, ciphertext in app-private prefs) | needs no new library: `javax.crypto` + `AndroidKeyStore`. Password never in plain prefs |
+| Account list (primary and backup hosts, user, password, name, UA override) | Android Keystore backed encryption (AES-GCM, key in the Keystore, ciphertext in app-private prefs) | needs no new library: `javax.crypto` + `AndroidKeyStore`. Password never in plain prefs |
 | Rules and favourites | JSON in app-private files, one per account | small, human-readable for debugging, **no secrets** |
 | Cached lists (categories, channels, movies, series) | files or SQLite under `cacheDir/iptv/<accountId>/` | streamed in with `JsonReader`; SQLite (via `android.database`, no dependency) recommended once lists pass ~5k rows, for category-filtered and searched queries without loading everything |
 | EPG | SQLite (programmes by channel and time) when XMLTV is on; otherwise short EPG only, in memory with a short TTL | |
@@ -133,7 +134,8 @@ All drawn like the Live TV page (canvas view, 1920-unit layout, same fonts, gold
 - **Movies / Series:** poster grids with category chips (the Library grid view is the model), title page with plot, rating, cast, duration (`get_vod_info`), Play / Resume. Series: season picker and episode list (`get_series_info`), next-episode autoplay through the existing queue mechanism.
 - **Lists:** the user's custom groups.
 - **Manage:** accounts (add / edit / delete / test connection / account status: expiry date, connections used, trial), rules (list, reorder, add, preview, import / export), cache (size, refresh, clear), advanced (user agent, preferred container, HLS vs TS, timeout, EPG source).
-- **Add account** is a form using the existing on-screen text input rows (server URL, username, password with show / hide), then "Test connection" which shows status, expiry and max connections before saving.
+- **Where the login lives: Settings > IPTV (dev mode only).** That tab is the single home for accounts, like every other configuration in the app; the IPTV page's **Manage** tab just opens it (no second copy of the form). An IPTV page with no account shows one "Add an account" button that opens the same form.
+- **Add / edit account form** (existing on-screen text rows): **Name**, **Server URL** (`http://host:port`), **Username**, **Password** (show / hide), **Backup server URLs** (a list, "Add backup server" adds a row, reorder with up / down, same credentials unless a backup has its own username / password), and under Advanced the **User agent**, **preferred container** (HLS or TS) and **timeout**. A **Test connection** button tries the primary then each backup and shows, per server: reachable or not, account status, expiry date, connections used / allowed, before saving.
 
 ## 8. Security and privacy
 
@@ -158,15 +160,16 @@ Each phase ends in a commit with its `native-everything-plan.md` bullet, and is 
 
 | # | Phase | Delivers | Check |
 | --- | --- | --- | --- |
-| 0 | Mock server | `scripts/mock-xtream.mjs`: serves every call in section 2 from fixture JSON (200 categories, 20k channels with messy names, movies, series, EPG, an `xmltv.php`), enforces `max_connections`, can simulate slow, wrong-password and expired accounts | `curl` smoke tests; emulator reaches it at `10.0.2.2` |
+| 0 | Mock server | `scripts/mock-xtream.mjs`: serves every call in section 2 from fixture JSON (200 categories, 20k channels with messy names, movies, series, EPG, an `xmltv.php`), enforces `max_connections`, can simulate slow, wrong-password and expired accounts, and a second "backup" port that serves the same account so failover can be tested by killing the primary | `curl` smoke tests; emulator reaches it at `10.0.2.2` |
 | 1 | Dev mode | Build number button, 5-press unlock, Developer mode switch, `devMode` flag | unit test for the counter; emulator |
-| 2 | Client and storage | `XtreamClient`, models, stream URLs, encrypted account store, streamed caches | JVM unit tests against the mock fixtures (login, parse a 20k list, base64 EPG, URL building) |
+| 2 | Client and storage | `XtreamClient`, models, stream URLs, encrypted account store, streamed caches | JVM unit tests against the mock fixtures (login, parse a 20k list, base64 EPG, URL building, primary-down failover to a backup and back) |
 | 3 | Accounts UI | IPTV Settings tab, add / test / delete account, account status, side menu entry | add the mock account on the emulator, wrong password shows an error, status shows expiry and connections |
 | 4 | Live | IPTV Live page with categories, rows, short EPG, play, banner, zapping, favourites via `XtreamSource : FreeTvSource` | play a mock channel, zap, banner shows now/next, connection count never exceeds 1 |
 | 5 | Sorter v1 | rule engine + unit tests, category hide / rename / reorder, include / exclude, name clean-up presets, dry-run counts, rules screen | 20k messy channels become a clean list; rules survive restart |
 | 6 | Movies and Series | grids, title pages, play / resume, seasons and episodes, next episode | play, resume, finish an episode and roll into the next |
 | 7 | Sorter v2 | quality de-duplication, custom lists, on-page hold-OK menu (hide / rename / list / EPG map), export / import rules | duplicates collapse; a rule file round-trips between emulator installs |
 | 8 | EPG and polish | XMLTV import to SQLite (optional), catch-up links where `tv_archive` is set, M3U / playlist URL accounts, PIN for adult, cache controls, translations stub | full-guide view for a category; M3U file loads through the same sorter |
+| 9 | Catch-up | `tv_archive` channels: pick a past programme in the guide, play it through the timeshift URL, show the archive window per channel | play a mock programme from 2 h ago; channels without archive show no option |
 
 Rough size: phases 0-4 are the core of "log in and watch live TV" (about as much work as the Samsung / Pluto sources plus the banner); 5 is the largest single piece (engine and UI); 6 is comparable to a Library plus title page; 7-8 are refinements. Each phase can be shipped on its own.
 
@@ -174,14 +177,13 @@ Rough size: phases 0-4 are the core of "log in and watch live TV" (about as much
 
 We have no IPTV account and will not use anyone's. Phase 0's mock server is the test provider: deterministic fixtures, adjustable size and latency, a counter for simultaneous streams, `.ts` and `.m3u8` endpoints that serve a short looping test clip. It runs locally (`node scripts/mock-xtream.mjs`), is checked in with only generated fake data (invented channel names), and the emulator uses `http://10.0.2.2:<port>`. Unit tests (JVM) cover the client, the stream URL builder, the M3U parser, the rule engine and the unlock counter; emulator checks cover screens and playback. `npm test` stays skipped as instructed; the Kotlin unit tests for new code are run with Gradle directly.
 
-## 12. Open questions for the owner
+## 12. Decisions (owner, 17 Dec 2026) and what they mean
 
-1. **Entry point:** separate IPTV page as above (recommended), or also let one account's sorted channels appear as an "IPTV" tab inside Live TV?
-2. **Which providers' quirks matter?** Without a real account we only handle the documented API. If you test with your own provider later, we will add per-provider fixes (UA, odd JSON) as they show up.
-3. **VOD resume and watched state:** local only (recommended) or mirrored somewhere?
-4. **Phone:** TV only at first (recommended, like Live TV tabs and the streamlined guide), phone later?
-5. **Catch-up / timeshift and recording:** out of scope for the first pass; do you want them planned?
-6. **Distribution:** dev mode keeps this out of sight, but a Play Store build of an IPTV client has policy limits. Keep it in the sideloaded build only (a build flag `IPTV_ENABLED`, default on for the APK and off for the AAB), or ship in both?
+1. **Entry point: both.** A separate IPTV page is the main home. An optional **"IPTV" tab inside Live TV** (Settings > IPTV switch, off by default) shows one chosen account's sorted channels there too, once the sorter has trimmed them.
+2. **TV only.** No phone screens, no phone settings rows.
+3. **Watched state and resume: local only, per account.** Stored in app-private prefs keyed `iptv:<account>:<id>`, removed when the account is deleted. Reasons: these titles are not in the Plex library, so Plex has nothing to attach progress to; writing them to the user's Plex server would pollute it (the app never writes to the server for free or external content); and local state needs no extra account or network. Later, an optional "export / import progress" file can move it between devices.
+4. **Catch-up / timeshift: planned.** Added as phase 9 (needs `tv_archive` channels and a way to pick a past programme from the guide; no recording, only provider-side archive).
+5. **Distribution: both builds (APK and AAB).** Still hidden behind dev mode in both. Note the risk plainly: a Play Store listing that contains an IPTV client can fall foul of store policy depending on how the store reviewer sees it, and we cannot control what services users connect. Mitigation kept in the plan: no bundled content or provider names, no mention in store text or What's New, and a single build flag `IPTV_ENABLED` so the AAB can drop the feature in one line if the store objects.
 
 ## 13. Risks
 
