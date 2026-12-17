@@ -13,6 +13,7 @@ import com.servermanagerportal.mediaplayer.data.FreeTv
 import com.servermanagerportal.mediaplayer.data.NativeSettings
 import com.servermanagerportal.mediaplayer.data.PlexFreeTv
 import com.servermanagerportal.mediaplayer.data.PlutoTv
+import com.servermanagerportal.mediaplayer.data.SamsungTv
 import com.servermanagerportal.mediaplayer.data.Strings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -92,7 +93,7 @@ object NativeLiveTv {
     }
 
     private var freeGroups: List<JSONObject> = emptyList()
-    private val freeIds = setOf(PlexFreeTv.SOURCE_ID, PlutoTv.SOURCE_ID)
+    private val freeIds = setOf(PlexFreeTv.SOURCE_ID, PlutoTv.SOURCE_ID, SamsungTv.SOURCE_ID)
 
     private fun favorite(arg: String) {
         val a = airings.getOrNull(arg.toIntOrNull() ?: return) ?: return

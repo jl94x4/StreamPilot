@@ -407,7 +407,7 @@ object PlayerLauncher {
         if (src.isEmpty()) return null
         val clientId = AppPrefs(context).get("plexClient.plexClientId")?.takeIf { it.isNotEmpty() } ?: "streampilot-android"
         // A free channel's playlist carries its own session in the query and its CDN is not Plex: send no headers (the account token stays in the one URL) and report nothing back.
-        val free = com.servermanagerportal.mediaplayer.data.FreeTv.isFreeSrc(src)
+        val free = play.optBoolean("free", false) || com.servermanagerportal.mediaplayer.data.FreeTv.isFreeSrc(src)
         val session = PlayerSessionPayload.build(play, settings, PlayerSessionPayload.Extras(
             autoplayNext = false, live = true, liveDebug = play.optString("liveDebug", ""),
             timeline = if (free) null else timeline(src, play.optString("sessionId", ""), clientId)))

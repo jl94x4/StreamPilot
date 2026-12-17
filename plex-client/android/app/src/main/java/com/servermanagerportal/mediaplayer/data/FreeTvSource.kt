@@ -37,8 +37,8 @@ object FreeTv {
     fun favoriteKey(sourceId: String, channelId: String) = "$sourceId:$channelId"
 
     /** Whether an address is one of the free services' streams (no headers go with it, nothing is reported back). */
-    fun isFreeSrc(src: String): Boolean = PlexFreeTv.isFreeSrc(src) || PlutoTv.isFreeSrc(src)
+    fun isFreeSrc(src: String): Boolean = PlexFreeTv.isFreeSrc(src) || PlutoTv.isFreeSrc(src) || SamsungTv.isFreeSrc(src)
 
     /** The app's free sources, in tab order; each has its own Settings switch. */
-    fun forApp(prefs: AppPrefs): List<FreeTvSource> = listOf(PlexFreeTv.forApp(prefs), PlutoTv.forApp(prefs))
+    fun forApp(prefs: AppPrefs): List<FreeTvSource> = listOf(PlexFreeTv.forApp(prefs), PlutoTv.forApp(prefs), SamsungTv.forApp(prefs))
 }
