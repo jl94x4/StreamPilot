@@ -34,6 +34,7 @@ object NativeLiveTv {
     private var error = ""
     private var airings = ArrayList<JSONObject>()
     private var busy = false
+    private var genre = ""
 
     private var service: LiveTvService? = null
     private var loadGen = 0
@@ -156,7 +157,13 @@ object NativeLiveTv {
         if (hasLocal || !hasFree) tabs.put(JSONObject().put("id", "guide").put("label", if (hasFree) "Local" else t("liveTvGuide")))
         if (hasFree) tabs.put(JSONObject().put("id", "plex").put("label", PlexFreeTv.SOURCE_NAME))
         tabs.put(JSONObject().put("id", "onnow").put("label", t("liveTvOnNow")))
-        val visible = when (tab) { "plex" -> guideRows.filter(isFree); "guide" -> guideRows.filterNot(isFree); else -> guideRows }
+        // Genre chips above the Plex guide: a channel carries the genres of what it airs; the commonest ones become chips.
+        val genreOf = { row: JSONObject -> Js.list(row.opt("airings")).flatMap { a -> a.optJSONArray("genres")?.let { g -> (0 until g.length()).map { i -> g.opt(i).let { x -> if (x is JSONObject) s(x.opt("tag")) else s(x) } } } ?: emptyList() }.filter { it.isNotEmpty() }.toSet() }
+        val freeRows = guideRows.filter(isFree)
+        val genreList = if (tab != "plex") emptyList() else freeRows.flatMap { genreOf(it) }.groupingBy { it }.eachCount().filter { it.value >= 3 }
+            .entries.sortedByDescending { it.value }.take(14).map { it.key }
+        if (genre.isNotEmpty() && genre !in genreList) genre = ""
+        val visible = when (tab) { "plex" -> freeRows.filter { genre.isEmpty() || genre in genreOf(it) }; "guide" -> guideRows.filterNot(isFree); else -> guideRows }
         val nowRow = visible.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") <= at && it.optLong("liveEndsAt") > at }?.let { withCh(it, row) } }
             .ifEmpty { onNowItems }
         val nextRow = visible.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") > at }?.let { withCh(it, row) } }
@@ -200,7 +207,7 @@ object NativeLiveTv {
         val st = JSONObject().put("title", t("liveTv")).put("guide", t("liveTvGuide")).put("onNow", t("liveTvOnNow")).put("live", t("liveTvLive")).put("now", t("liveTvNow"))
             .put("onAir", t("liveTvOnAir")).put("upNext", t("liveTvUpNext")).put("minLeft", t("liveTvMinLeft").replace("{n}", "{n}")).put("startsAt", t("liveTvStartsAt"))
             .put("starring", t("liveTvStarring")).put("isNew", t("liveTvNew")).put("empty", if (tab == "onnow") t("liveTvOnNowEmpty") else t("liveTvEmpty"))
-        val data = JSONObject().put("tab", tab).put("tabs", tabs).put("server", if (tab == "plex") PlexFreeTv.SOURCE_NAME else base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
+        val data = JSONObject().put("tab", tab).put("tabs", tabs).put("genres", JSONArray(if (genreList.isEmpty()) emptyList() else listOf("") + genreList)).put("genre", genre).put("server", if (tab == "plex") PlexFreeTv.SOURCE_NAME else base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
             .put("accent", NativeTheme.spaced(NativeTheme.accent)).put("start", start).put("end", end).put("at", at)
             .put("hero", if (now.length() > 0) now.getInt(0) else if (next.length() > 0) next.getInt(0) else -1)
             .put("airs", airs).put("rows", rows).put("now", now).put("next", next)
@@ -213,7 +220,8 @@ object NativeLiveTv {
         when (event) {
             "liveTvKey" -> {
                 val kind = key.substringBefore(':'); val arg = key.substringAfter(':', "")
-                if (kind == "lt-tab") { tab = if (arg == "onnow" || arg == "plex") arg else "guide"; push(false) }
+                if (kind == "lt-genre") { genre = arg; push(false) }
+                else if (kind == "lt-tab") { tab = if (arg == "onnow" || arg == "plex") arg else "guide"; push(false) }
                 else if (kind == "lt-fav") favorite(arg)
                 else if (kind == "lt-open" || kind == "lt-watch") airings.getOrNull(arg.toIntOrNull() ?: -1)?.let { play(it) }
                 return true

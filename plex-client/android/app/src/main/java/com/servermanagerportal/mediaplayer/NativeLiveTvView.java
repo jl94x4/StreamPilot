@@ -94,6 +94,22 @@ final class NativeLiveTvView extends FrameLayout {
     }
 
     private boolean onNowTab;
+    private String[] genres = new String[0];
+    private String genre = "";
+    private int chipIdx;
+    private float chipScroll;
+
+    private boolean genreBar() { return !onNowTab && genres.length > 1; }
+
+    private String chipLabel(int i) { return genres[i].isEmpty() ? "All" : genres[i]; }
+
+    private float chipW(int i) { return textWidth(chipLabel(i), 19, 500, 0) + 40f; }
+
+    private float chipX(int i) {
+        float x = GUIDE_LEFT;
+        for (int k = 0; k < i; k++) x += chipW(k) + 10f;
+        return x;
+    }
     private String tabId = "guide";
     private String[] tabIds = {"guide", "onnow"};
     private String[] tabLabels = {"Guide", "On Now"};
@@ -211,9 +227,14 @@ final class NativeLiveTvView extends FrameLayout {
         if (region == 1 && rows.isEmpty()) region = 0;
         if (region == 2 && nowRow.isEmpty()) region = 0;
         if (region == 3 && nextRow.isEmpty()) region = 0;
+        if (region == 4 && !genreBar()) region = 0;
     }
 
     private void parse(JSONObject o) {
+        JSONArray gl = o.optJSONArray("genres");
+        genres = new String[gl == null ? 0 : gl.length()];
+        for (int i = 0; i < genres.length; i++) genres[i] = gl.optString(i);
+        genre = o.optString("genre", "");
         tabId = o.optString("tab", "guide");
         onNowTab = "onnow".equals(tabId);
         JSONArray tl = o.optJSONArray("tabs");
@@ -467,7 +488,8 @@ final class NativeLiveTvView extends FrameLayout {
     private static final float GUIDE_BOTTOM = 1047f;
 
     private float heroHeight(boolean compact) {
-        return compact ? 354.8f : 391f;
+        // with the genre chips there is a row between the hero and the guide, so the hero gives up the room
+        return (compact ? 354.8f : 391f) - (genreBar() ? 62f : 0f);
     }
 
     // ---- the canvas ------------------------------------------------------------------------
@@ -521,6 +543,7 @@ final class NativeLiveTvView extends FrameLayout {
         }
         drawHero(c, compact);
         c.restore();
+        if (genreBar()) drawChips(c);
         if (onNowTab) {
             c.save();
             c.translate(0, -scroll);
@@ -565,6 +588,41 @@ final class NativeLiveTvView extends FrameLayout {
             int color = (on || focused) ? Color.rgb(11, 11, 13) : alpha(Color.WHITE, 0.78f);
             text(c, labels[i], r[0] + 27, r[1] + (r[3] - 30.6f) / 2f, 20.4f, 500, color, 0, 400, 1, 30.6f);
         }
+    }
+
+    private void drawChips(Canvas c) {
+        float top = HERO_TOP + heroHeight(true) + 12f, h = 50f;
+        c.save();
+        c.clipRect(GUIDE_LEFT - 4, top - 4, GUIDE_LEFT + GUIDE_W + 4, top + h + 4);
+        c.translate(-chipScroll, 0);
+        for (int i = 0; i < genres.length; i++) {
+            float l = chipX(i), r = l + chipW(i);
+            boolean on = genres[i].equals(genre);
+            boolean focused = region == 4 && chipIdx == i && body.hasFocus();
+            if (focused) box(c, l, top, r, top + h, 25, Color.WHITE);
+            else if (on) box(c, l, top, r, top + h, 25, alpha(plex, 0.22f));
+            else box(c, l, top, r, top + h, 25, Color.argb(120, 8, 11, 17));
+            if (!focused) outline(c, l, top, r, top + h, 25, 1, on ? alpha(plex, 0.9f) : alpha(Color.WHITE, 0.1f));
+            text(c, chipLabel(i), l + 20, top + (h - 28.5f) / 2f, 19, 500, focused ? Color.rgb(11, 11, 13) : on ? Color.WHITE : alpha(Color.WHITE, 0.78f), 0, 400, 1, 28.5f);
+        }
+        c.restore();
+    }
+
+    private void revealChip() {
+        float l = chipX(chipIdx), r = l + chipW(chipIdx);
+        if (r - chipScroll > GUIDE_LEFT + GUIDE_W) chipScroll = r - (GUIDE_LEFT + GUIDE_W);
+        if (l - chipScroll < GUIDE_LEFT) chipScroll = Math.max(0f, l - GUIDE_LEFT);
+    }
+
+    private void enterGuide() {
+        region = 1;
+        rowIdx = 0;
+        Row r = rows.get(0);
+        int first = 0;
+        for (int i = 0; i < r.cells.size(); i++) if (onAir(r.cells.get(i).from, r.cells.get(i).to, nowSec)) { first = i; break; }
+        cellIdx = first;
+        revealRow();
+        focusHeroFor();
     }
 
     // ---- hero --------------------------------------------------------------------------------
@@ -961,6 +1019,8 @@ final class NativeLiveTvView extends FrameLayout {
     private void activate() {
         if (region == 0) {
             listener.onKey("lt-tab:" + tabIds[Math.min(tabIdx, tabIds.length - 1)]);
+        } else if (region == 4) {
+            if (chipIdx < genres.length) listener.onKey("lt-genre:" + genres[chipIdx]);
         } else if (region == 1) {
             if (rowIdx < rows.size() && cellIdx < rows.get(rowIdx).cells.size()) listener.onKey("lt-open:" + rows.get(rowIdx).cells.get(cellIdx).a);
         } else if (region == 2) {
@@ -1010,21 +1070,31 @@ final class NativeLiveTvView extends FrameLayout {
             } else if (right) {
                 if (tabIdx < tabIds.length - 1) tabIdx++;
             } else if (dn) {
-                if (!onNowTab && !rows.isEmpty()) {
-                    region = 1;
-                    rowIdx = 0;
-                    Row r = rows.get(0);
-                    int first = 0;
-                    for (int i = 0; i < r.cells.size(); i++) if (onAir(r.cells.get(i).from, r.cells.get(i).to, nowSec)) { first = i; break; }
-                    cellIdx = first;
-                    revealRow();
-                    focusHeroFor();
+                if (genreBar()) {
+                    region = 4;
+                    chipIdx = Math.max(0, Math.min(chipIdx, genres.length - 1));
+                    revealChip();
+                } else if (!onNowTab && !rows.isEmpty()) {
+                    enterGuide();
                 } else if (onNowTab && !nowRow.isEmpty()) {
                     region = 2;
                     postIdx = 0;
                     focusHeroFor();
                 }
             }
+        } else if (region == 4) {
+            if (left) {
+                if (chipIdx > 0) chipIdx--;
+                else if (repeat == 0) listener.onEdgeLeft();
+            } else if (right) {
+                if (chipIdx < genres.length - 1) chipIdx++;
+            } else if (up) {
+                region = 0;
+                tabIdx = Math.max(0, java.util.Arrays.asList(tabIds).indexOf(tabId));
+            } else if (dn && !rows.isEmpty()) {
+                enterGuide();
+            }
+            revealChip();
         } else if (region == 1) {
             Row row = rows.get(rowIdx);
             if (left) {
@@ -1034,7 +1104,11 @@ final class NativeLiveTvView extends FrameLayout {
                 if (cellIdx < row.cells.size() - 1) cellIdx++;
             } else if (up || dn) {
                 int nr = rowIdx + (up ? -1 : 1);
-                if (nr < 0) {
+                if (nr < 0 && genreBar()) {
+                    region = 4;
+                    chipIdx = Math.max(0, java.util.Arrays.asList(genres).indexOf(genre));
+                    revealChip();
+                } else if (nr < 0) {
                     region = 0;
                     tabIdx = Math.max(0, java.util.Arrays.asList(tabIds).indexOf(tabId));
                 } else if (nr < rows.size()) {

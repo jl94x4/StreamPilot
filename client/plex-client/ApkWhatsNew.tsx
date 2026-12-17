@@ -82,6 +82,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             title: 'New',
             items: [
                 'Plex free channels in Live TV: the free, ad-supported channels now sit after your own tuner in the guide and On Now, and play in the app with their ads (turn them off in Settings, Home)',
+                'Genre chips above the Plex guide (Sports, Crime, Kids, Movies and more) narrow the free channels to one kind of programme; the first tab is now called Local, and free channels show their proper posters in the header',
                 'Favourite free channels: hold OK on a free channel in the Live TV guide to star it; starred channels move to the top',
             ],
         },

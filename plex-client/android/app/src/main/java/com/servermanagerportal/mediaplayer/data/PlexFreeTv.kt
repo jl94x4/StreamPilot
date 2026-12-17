@@ -111,6 +111,13 @@ class PlexFreeTv(
             raw.put("beginsAt", begins).put("endsAt", ends).put("premiere", media.optBoolean("premiere", false))
                 .put("videoResolution", s(media.opt("videoResolution")))
                 .put("ratingKey", "${s(meta.opt("ratingKey"))}:${s(channel.opt("id"))}:$begins")
+            // Plex's `thumb` here is a 16:9 still. The 2:3 poster is the `coverPoster` image (or the show's thumb), and the wide
+            // picture for the header is the background / cover art, so say so instead of letting the still stand in as the poster.
+            val images = Js.list(meta.opt("Image")).associate { s(it.opt("type")) to s(it.opt("url")) }
+            val poster = listOf(images["coverPoster"], s(meta.opt("grandparentThumb")), s(meta.opt("thumb"))).firstOrNull { !it.isNullOrEmpty() }
+            val art = listOf(images["background"], images["coverArt"], s(meta.opt("grandparentArt")), s(meta.opt("art"))).firstOrNull { !it.isNullOrEmpty() }
+            if (poster != null) raw.put("thumb", poster)
+            if (art != null) raw.put("art", art)
             return LiveTv.mapLiveTvAiring(raw, channel, LiveTv.Extras(dvrId = SOURCE_ID, serverId = SOURCE_ID))
         }
     }
