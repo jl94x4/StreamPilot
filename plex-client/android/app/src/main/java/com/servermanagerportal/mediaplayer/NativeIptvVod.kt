@@ -243,17 +243,17 @@ object NativeIptvVod {
     }
 
     /** The Sports page: leagues as chips, games as cards; OK on a game lists the channels showing it. The guide file is read in the background, so this asks again while it is loading. */
-    private fun loadSports(keepCat: Boolean) {
+    private fun loadSports(keepCat: Boolean, retry: Boolean = false) {
         val a = activity ?: return; val c = a.applicationContext
         val token = ++sportsToken; ++gen
-        status("Looking for games..."); title.text = "IPTV"
+        if (!retry) { status("Looking for games... (reading today's fixtures and matching them to your channels, up to a minute the first time)"); title.text = "IPTV"; cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged() } // the last mode's chips and cards go; a retry leaves the text alone (it flashed)
         Thread {
             val res = try { XtreamSource.forStore(AppPrefs(c), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(c) }).sports() } catch (_: Exception) { null }
             a.runOnUiThread {
                 if (!open || mode != "sports" || token != sportsToken) return@runOnUiThread
                 when {
                     res == null -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("Could not load the channel list from the server.") }
-                    res.state == "loading" -> { status("Reading the guide file... this can take a minute with a big provider."); ui.postDelayed({ if (open && mode == "sports" && token == sportsToken) loadSports(keepCat) }, 5000) }
+                    res.state == "loading" -> { status("Reading the guide file... this can take a minute with a big provider."); ui.postDelayed({ if (open && mode == "sports" && token == sportsToken) loadSports(keepCat, true) }, 5000) }
                     res.state == "none" -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("The guide file could not be loaded (the provider may refuse a second download within a few minutes, or the account has none). Press Sports again in a minute, or add a guide address in Settings > IPTV.") }
                     else -> {
                         val now = System.currentTimeMillis() / 1000
@@ -470,6 +470,8 @@ object NativeIptvVod {
 
     private fun build(a: Activity): Root {
         com.servermanagerportal.mediaplayer.data.iptv.XmltvFetch.cacheDir = a.applicationContext.cacheDir
+        // start reading the guide file in the background a few seconds after the page opens, so Sports is ready (or nearly) when it is pressed
+        Thread { try { Thread.sleep(4000); XtreamSource.forStore(AppPrefs(a.applicationContext), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(a.applicationContext) }).sports() } catch (_: Exception) {} }.also { it.isDaemon = true; it.name = "iptv-guide-warm" }.start()
         val r = Root(a)
         r.setBackgroundColor(NativeTheme.surface)
         val col = LinearLayout(a); col.orientation = LinearLayout.VERTICAL; col.setPadding(px(130f), px(54f), px(60f), px(10f))

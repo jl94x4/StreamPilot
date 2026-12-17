@@ -55,9 +55,10 @@ class XtreamSource(
         private class GuideState(val accountId: String, val at: Long, val guide: XmltvGuide?)
         @Volatile private var guideState: GuideState? = null
         @Volatile private var guideLoading = false
+        @Volatile private var sportsDone: Triple<String, Long, Sports>? = null // account, when, result: the matched page is kept 5 minutes
         private const val GUIDE_TTL_MS = 6 * 3600_000L
         private const val GUIDE_RETRY_MS = 90_000L
-        fun clearCaches() { lists = null; epg.clear(); guideState = null; XmltvFetch.clear(); IptvVod.clearCaches() }
+        fun clearCaches() { sportsDone = null; lists = null; epg.clear(); guideState = null; XmltvFetch.clear(); IptvVod.clearCaches() }
 
         /** What the cache holds, for Settings > IPTV > Cache. */
         fun cacheInfo(): String {
@@ -132,9 +133,10 @@ class XtreamSource(
         if (guide == null) { val g = guideState; return Sports(if (g != null && g.accountId == a.id) "none" else "loading", emptyList()) }
         val raw = l.rawChannels.associate { it.streamId to it.name }
         val t = now() / 1000
+        sportsDone?.let { if (it.first == a.id && t - it.second < 300) return it.third }
         // real fixtures first (leagues, clubs and crests come from the sports feed); when the feed cannot be reached the guide's own titles are used
         val fixtures = try { SportsFeed(transport).fixtures(t) } catch (_: Exception) { null }
-        if (fixtures != null) return Sports("ready", IptvSports.matchFeed(fixtures, v.channels, { guide.forChannel(it.epgId) }, t) { raw[it.streamId] ?: it.name })
+        if (fixtures != null) return Sports("ready", IptvSports.matchFeed(fixtures, v.channels, { guide.forChannel(it.epgId) }, t) { raw[it.streamId] ?: it.name }).also { sportsDone = Triple(a.id, t, it) }
         return Sports("ready", IptvSports.build(v.categories, v.channels, { guide.forChannel(it.epgId) }, t, { raw[it.streamId] ?: it.name }))
     }
 
