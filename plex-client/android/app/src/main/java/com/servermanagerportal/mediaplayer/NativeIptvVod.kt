@@ -304,6 +304,15 @@ object NativeIptvVod {
         NativeIptvDialog.list(a, g.title, opts.map { it.first }) { i -> opts[i].second() }
     }
 
+    /** Puts the focus on card [p], scrolling to it first when it is not on screen. */
+    private fun focusCard(p: Int) {
+        gridPos = p
+        val v = grid.findViewHolderForAdapterPosition(p)?.itemView
+        if (v != null) { v.requestFocus(); return }
+        grid.scrollToPosition(p)
+        grid.post { grid.findViewHolderForAdapterPosition(p)?.itemView?.requestFocus() ?: grid.post { grid.findViewHolderForAdapterPosition(p)?.itemView?.requestFocus() } }
+    }
+
     private var refreshQueued = false
     /** A logo or ground photo arrived: redraw the cards on screen in place (never rebuild the grid, which would drop the remote's focus), at most twice a second. */
     private fun refreshVisible() {
@@ -512,6 +521,20 @@ object NativeIptvVod {
                 c.name.text = (if (sFavs.matches(g)) "\u2605 " else "") + g.title + "\n" + g.league + (if (g.ukChannels.isNotEmpty()) "  \u00B7  " + g.ukChannels[0] + (if (g.ukChannels.size > 1) " +" + (g.ukChannels.size - 1) else "") else "")
                 c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); chooseChannel(g) }
                 c.setOnLongClickListener { favMenu(g); true }
+                // the remote moves by the grid's own arithmetic, never by a focus search (which lost the focus at the last row and at the end of a row)
+                c.setOnKeyListener { _, k, e ->
+                    if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                    val pos = h.bindingAdapterPosition; if (pos < 0) return@setOnKeyListener false
+                    val span = (grid.layoutManager as GridLayoutManager).spanCount; val last = shown.size - 1
+                    val target = when (k) {
+                        KeyEvent.KEYCODE_DPAD_DOWN -> if (pos + span <= last) pos + span else if (pos / span < last / span) last else return@setOnKeyListener true
+                        KeyEvent.KEYCODE_DPAD_UP -> if (pos - span >= 0) pos - span else return@setOnKeyListener false
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> if (pos < last && (pos + 1) % span != 0) pos + 1 else return@setOnKeyListener true
+                        KeyEvent.KEYCODE_DPAD_LEFT -> if (pos % span != 0) pos - 1 else return@setOnKeyListener false
+                        else -> return@setOnKeyListener false
+                    }
+                    focusCard(target); true
+                }
                 return
             }
             c.img.clearColorFilter()
@@ -526,6 +549,7 @@ object NativeIptvVod {
             val p = progress?.get(if (mode == "series") "s" else "m", item.id) ?: 0L
             c.mark.text = if (p == IptvProgress.WATCHED) "✓" else "Resume"
             c.mark.visibility = if (mode == "movies" && p != 0L) View.VISIBLE else View.GONE
+            c.setOnKeyListener(null)
             c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); if (live) playChannel(item) else openDetail(item) }
             c.setOnLongClickListener {
                 val a = activity; val acc = account
