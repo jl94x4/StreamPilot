@@ -25,6 +25,7 @@ object IptvSports {
     private val OTHER_SPORT = Regex("""(?i)\b(rugby|cricket|tennis|golf|boxing|ufc|mma|wwe|baseball|mlb|darts|snooker|netball|volleyball|handball|motogp|nascar|athletics|cycling|swimming|euroleague|wnba|ncaa|college|nrl|afl|lacrosse|futsal|beach soccer|esports?|wimbledon|atp|wta|roland garros|us open|australian open|grand slam|ryder cup|olympics?)\b""")
     private val SKY_SIMULCAST = Regex("""sky sports (football|main event|premier league)""")
     private val SKY_OTHER = Regex("""cricket|golf|f1|formula|racing|news|darts|tennis|box office""")
+    private val TNT_ULTIMATE = Regex("""ultimate""")
     private val FOUR_K = Regex("""(?i)\b(4k|uhd)\b""")
     private val TAGS = Regex("""\([^)]*\)|\[[^\]]*]""")
 
@@ -165,10 +166,12 @@ object IptvSports {
         if (listings.isNotEmpty()) {
             val byKey = channels.groupBy { UkListings.channelKey(it.name) }
             val sky4k = channels.filter { UkListings.channelKey(it.name).startsWith("sky sports") && FOUR_K.containsMatchIn(rawName(it) + " " + it.name) && !SKY_OTHER.containsMatchIn(UkListings.channelKey(it.name)) }
+            // a TNT Sports game is also on TNT Ultimate and the TNT Sports 4K channels
+            val tnt4k = channels.filter { val k = UkListings.channelKey(it.name); k.startsWith("tnt ") && (TNT_ULTIMATE.containsMatchIn(k) || FOUR_K.containsMatchIn(rawName(it) + " " + it.name)) }
             for (l in listings) {
                 val key = UkListings.channelKey(l.channel)
                 // a Sky Sports Football / Main Event / Premier League game is also on the 4K Sky Sports channels (Sky Sports 1 4K, 2 4K, Main Event 4K...), which the listings never name
-                val chs = (byKey[key].orEmpty() + (if (SKY_SIMULCAST.matches(key)) sky4k else emptyList())).distinctBy { it.streamId }.ifEmpty { continue }
+                val chs = (byKey[key].orEmpty() + (if (SKY_SIMULCAST.matches(key)) sky4k else if (key.startsWith("tnt ")) tnt4k else emptyList())).distinctBy { it.streamId }.ifEmpty { continue }
                 val padded = " " + SportsFeed.words((l.title + " " + l.sub).replace(TAGS, " ")) + " "
                 val sides = sidesOf(if (l.sub.isNotEmpty()) l.sub else l.title) ?: sidesOf(l.title)
                 var i = java.util.Arrays.binarySearch(starts, l.start - 1800).let { if (it < 0) -it - 1 else it }

@@ -67,4 +67,14 @@ class UkListingsTest {
         val g = IptvSports.matchFeed(SportsFeed.parse(j, "Football", 7200), chans, { emptyList() }, now, emptyList(), UkListings.parseFootball(football, now)).single().games.single()
         assertEquals(setOf(1L, 2L, 3L), g.channels.map { it.streamId }.toSet()) // not the cricket one, the HD 2, or TNT
     }
+
+    @Test fun tntListingAlsoCoversUltimateAndTheTnt4kChannels() {
+        val j = JSONObject("""{"leagues":[{"abbreviation":"UEFA Conference League"}],"events":[{"date":"2026-12-17T20:00Z","status":{"type":{"state":"pre"}},"competitions":[{"competitors":[
+            {"homeAway":"home","team":{"displayName":"Panathinaikos","shortDisplayName":"Panathinaikos","name":"Panathinaikos","location":"Athens","abbreviation":"PAN","logo":"p"}},
+            {"homeAway":"away","team":{"displayName":"Brighton & Hove Albion","shortDisplayName":"Brighton","name":"Brighton","location":"Brighton","abbreviation":"BHA","logo":"b"}}]}]}]}""")
+        fun ch(id: Long, n: String) = LiveChannel(id, 0, n, "", "", "1", false, 0)
+        val chans = listOf(ch(1, "UK: TNT Sports 1 HD"), ch(2, "UK: TNT Ultimate"), ch(3, "UK: TNT Sports 4K"), ch(4, "UK: TNT Sports 5 HD"), ch(5, "UK: Sky Sports 1 4K"))
+        val g = IptvSports.matchFeed(SportsFeed.parse(j, "Football", 7200), chans, { emptyList() }, now, emptyList(), UkListings.parseFootball(football, now)).single().games.single()
+        assertEquals(setOf(2L, 3L), g.channels.map { it.streamId }.toSet()) // the listing names TNT Sports 2, which this playlist lacks; Ultimate and the 4K one join, plain TNT HD channels and Sky do not
+    }
 }
