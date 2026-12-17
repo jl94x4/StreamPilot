@@ -12,7 +12,7 @@ import java.util.concurrent.Executors
 class FeedTeam(val name: String, val logo: String, val keys: List<String>, val short: List<String> = emptyList())
 
 /** A real fixture from the sports feed: [home] and [away] are null for a Formula 1 session. Times are in seconds. */
-class Fixture(val sport: String, val league: String, val leagueLogo: String, val title: String, val home: FeedTeam?, val away: FeedTeam?, val start: Long, val end: Long, val live: Boolean)
+class Fixture(val sport: String, val league: String, val leagueLogo: String, val title: String, val home: FeedTeam?, val away: FeedTeam?, val start: Long, val end: Long, val live: Boolean, val venue: String = "")
 
 /**
  * The Sports page's list of real games: ESPN's public scoreboard pages (no key, not an official service) give every league's fixtures with
@@ -36,6 +36,13 @@ class SportsFeed(private val transport: PlexTransport, private val threads: Int 
 
         @Volatile private var cache: Pair<Long, List<Fixture>>? = null
         fun forget() { cache = null }
+
+        /** "Parken Stadium|Copenhagen": where the game is played, as the feed names it. */
+        private fun venueOf(e: JSONObject): String {
+            val v = e.optJSONArray("competitions")?.optJSONObject(0)?.optJSONObject("venue") ?: return ""
+            val n = v.optString("fullName"); if (n.isEmpty()) return ""
+            return n + "|" + v.optJSONObject("address")?.optString("city").orEmpty()
+        }
 
         internal fun parse(json: JSONObject, sport: String, gameLen: Long): List<Fixture> {
             val league = json.optJSONArray("leagues")?.optJSONObject(0)
@@ -74,7 +81,7 @@ class SportsFeed(private val transport: PlexTransport, private val threads: Int 
                     if (s.optString("homeAway") == "away") away = team else home = team
                 }
                 if (home == null || away == null) continue
-                out.add(Fixture(sport, leagueName, leagueLogo, home.name + " v " + away.name, home, away, start, start + gameLen.let { if (it == 0L) 7200L else it }, e.optJSONObject("status")?.optJSONObject("type")?.optString("state") == "in"))
+                out.add(Fixture(sport, leagueName, leagueLogo, home.name + " v " + away.name, home, away, start, start + gameLen.let { if (it == 0L) 7200L else it }, e.optJSONObject("status")?.optJSONObject("type")?.optString("state") == "in", venueOf(e)))
             }
             return out
         }

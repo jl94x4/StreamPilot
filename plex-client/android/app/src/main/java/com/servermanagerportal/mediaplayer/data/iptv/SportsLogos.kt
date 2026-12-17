@@ -93,7 +93,17 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
         return ""
     }
 
-    /** The home ground's photo: the club's stadium name from TheSportsDB, then that stadium's picture from Wikipedia (free, public). "" when there is none, null when a service did not answer. */
+    /** The ground's photo from Wikipedia (free, public) for a venue the feed named ("Name|City"). "" when there is none, null when the service did not answer. */
+    private fun venuePhoto(venue: String): String? {
+        val name = venue.substringBefore('|').trim(); val city = venue.substringAfter('|', "").trim()
+        if (name.length < 3) return ""
+        val direct = wikiPhoto(name) ?: return null
+        if (direct.isNotEmpty()) return direct
+        val found = try { transport.get("https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&format=json&search=" + URLEncoder.encode("$name $city".trim(), "UTF-8"), mapOf("User-Agent" to "StreamPilot/1.0 (Android TV media player)"), 12_000)?.let { org.json.JSONArray(it).optJSONArray(1)?.optString(0) } } catch (_: PlexHttpException) { "" } catch (_: Exception) { return null }
+        return if (found.isNullOrEmpty() || found.equals(name, true)) "" else wikiPhoto(found)
+    }
+
+    /** Old route (a club's ground from TheSportsDB); no longer used. */
     private fun stadiumPhoto(name: String, sportName: String): String? {
         if (norm(name).length < 3) return ""
         val sport = SPORT_OF[sportName].orEmpty()
@@ -122,7 +132,7 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
     /** A stadium photo already known, picked by [seed] (so a card without its own ground still gets a faded stadium, the same one each time). */
     fun randomStadium(seed: String): String {
         load()
-        val pool = mem.entries.filter { it.key.startsWith("stadium:") && it.value.isNotEmpty() }.map { it.value }.distinct().sorted()
+        val pool = mem.entries.filter { it.key.startsWith("venue:") && it.value.isNotEmpty() }.map { it.value }.distinct().sorted()
         // with only a few grounds known, every card would show the same one: plain until there are enough
         return if (pool.size < 8) "" else pool[(seed.hashCode() and 0x7fffffff) % pool.size]
     }
@@ -152,10 +162,10 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
             if (stop()) return
             val k = key(kind, name, league)
             if (mem.containsKey(k)) continue
-            if (asked) sleep(GAP_MS)
+            if (asked) sleep(if (kind == "venue") 300 else GAP_MS)
             if (stop()) return
             asked = true
-            fun ask(): String? = when (kind) { "league" -> leagueBadge(name); "stadium" -> stadiumPhoto(name, league); else -> teamBadge(name, league) }
+            fun ask(): String? = when (kind) { "league" -> leagueBadge(name); "venue" -> venuePhoto(name); "stadium" -> stadiumPhoto(name, league); else -> teamBadge(name, league) }
             limited = false
             var badge = ask()
             if (badge == null && limited) { sleep(32_000); if (stop()) return; limited = false; badge = ask() } // "wait 30 seconds", then the same name again

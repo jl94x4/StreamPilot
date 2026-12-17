@@ -4,7 +4,7 @@ package com.servermanagerportal.mediaplayer.data.iptv
 data class SportsChannel(val streamId: Long, val name: String, val quality: Int)
 
 /** A game (or race) found in the guide: its sport, league, when it is on and every channel of the playlist that carries it. */
-data class SportsGame(val sport: String, val league: String, val title: String, val home: String, val away: String, val start: Long, val end: Long, val channels: List<SportsChannel>, val homeLogo: String = "", val awayLogo: String = "", val leagueLogo: String = "", val unconfirmed: List<SportsChannel> = emptyList()) {
+data class SportsGame(val sport: String, val league: String, val title: String, val home: String, val away: String, val start: Long, val end: Long, val channels: List<SportsChannel>, val homeLogo: String = "", val awayLogo: String = "", val leagueLogo: String = "", val unconfirmed: List<SportsChannel> = emptyList(), val venue: String = "") {
     fun live(now: Long) = start <= now && end > now
 }
 
@@ -177,7 +177,7 @@ object IptvSports {
         val extra = noGuide.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() }).take(120)
         return sections(found.map { (f, chans) ->
             SportsGame(f.sport, f.league, f.title, f.home?.name.orEmpty(), f.away?.name.orEmpty(), f.start, f.end, chans.values.sortedWith(compareByDescending<SportsChannel> { it.quality }.thenBy { it.name.lowercase() }),
-                f.home?.logo.orEmpty(), f.away?.logo.orEmpty(), f.leagueLogo, extra)
+                f.home?.logo.orEmpty(), f.away?.logo.orEmpty(), f.leagueLogo, extra, f.venue)
         }, now)
     }
 
