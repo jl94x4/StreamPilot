@@ -13,10 +13,10 @@ import java.util.concurrent.ConcurrentHashMap
  * the free service allows about 30 requests a minute, so lookups are spaced out and the page fills in as they arrive. Turned off with
  * Settings > IPTV > Sports logos.
  */
-class SportsLogos(private val store: KeyValueWriter, private val transport: PlexTransport, private val sleep: (Long) -> Unit = { Thread.sleep(it) }) {
+class SportsLogos(private val store: KeyValueWriter, private val transport: PlexTransport, private val sleep: (Long) -> Unit = { Thread.sleep(it) }, private val footy: FootyLogos? = null) {
     companion object {
         const val ON = "iptv.sportsLogos"
-        private const val CACHE = "iptv.sportsLogos.cache2"
+        private const val CACHE = "iptv.sportsLogos.cache3"
         private const val BASE = "https://www.thesportsdb.com/api/v1/json/123/"
         const val GAP_MS = 2200L
         fun enabled(store: KeyValueStore) = store.get(ON) != "0"
@@ -77,6 +77,7 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
     /** [sport] is the Sports page section (Football, NBA, NFL, Hockey). Tries the name as given, then without FC/Club/CD style words, then the main word. */
     private fun teamBadge(name: String, sportName: String): String? {
         if (norm(name).length < 3) return ""
+        if (sportName == "Football") footy?.find(name)?.let { return it } // footylogos.com first (matched offline), TheSportsDB for what it lacks
         val sport = SPORT_OF[sportName].orEmpty()
         val trimmed = name.replace(Regex("""(?i)\b(fc|afc|cf|sc|cd|ac|as|fk|sk|bk|if|club|de|calcio|the)\b"""), " ").replace(Regex("""\s+"""), " ").trim()
         val tries = listOf(name, trimmed, trimmed.split(' ').filter { it.length >= 4 }.maxByOrNull { it.length }.orEmpty()).filter { it.length >= 3 }.distinct()

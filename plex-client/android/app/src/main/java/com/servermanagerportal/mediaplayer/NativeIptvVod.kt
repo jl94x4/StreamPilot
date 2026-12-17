@@ -34,6 +34,7 @@ import com.servermanagerportal.mediaplayer.data.iptv.IptvProgress
 import com.servermanagerportal.mediaplayer.data.iptv.SportsGame
 import com.servermanagerportal.mediaplayer.data.iptv.SportsLogos
 import com.servermanagerportal.mediaplayer.data.iptv.SportsLeague
+import com.servermanagerportal.mediaplayer.data.iptv.FootyLogos
 import com.servermanagerportal.mediaplayer.data.iptv.IptvVod
 import com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher
 import com.servermanagerportal.mediaplayer.data.iptv.LiveCategory
@@ -70,6 +71,7 @@ object NativeIptvVod {
     private var games: List<SportsGame> = emptyList()
     private var sportsToken = 0
     private var logos: SportsLogos? = null
+    private fun footy(c: Context): FootyLogos? = try { FootyLogos(c.assets.open("footylogos-slugs.txt").bufferedReader().use { it.readLines() }) } catch (_: Exception) { null }
     private fun logo(kind: String, name: String, league: String = ""): String {
         val c = activity?.applicationContext ?: return ""
         return if (SportsLogos.enabled(AppPrefs(c))) logos?.peek(kind, name, league).orEmpty() else ""
@@ -79,7 +81,7 @@ object NativeIptvVod {
     private fun resolveLogos() {
         val c = activity?.applicationContext ?: return
         if (!SportsLogos.enabled(AppPrefs(c))) return
-        val l = logos ?: SportsLogos(AppPrefs(c), HttpUrlTransport()).also { logos = it }
+        val l = logos ?: SportsLogos(AppPrefs(c), HttpUrlTransport(), { Thread.sleep(it) }, footy(c)).also { logos = it }
         val token = sportsToken; val cur = catId
         // the section on screen first, then every other section, so a club is known before it is scrolled to
         val items = leagues.sortedByDescending { it.name == cur }.flatMap { l -> l.games.map { it.league }.distinct().map { Triple("league", it, "") } + l.games.flatMap { g -> listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, g.sport) } } }
