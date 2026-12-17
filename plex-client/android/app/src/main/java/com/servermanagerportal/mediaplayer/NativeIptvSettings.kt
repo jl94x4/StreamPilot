@@ -3,6 +3,7 @@ package com.servermanagerportal.mediaplayer
 import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.iptv.IptvAccounts
+import com.servermanagerportal.mediaplayer.data.iptv.IptvAdult
 import com.servermanagerportal.mediaplayer.data.iptv.IptvLists
 import com.servermanagerportal.mediaplayer.data.iptv.IptvSorterFile
 import com.servermanagerportal.mediaplayer.data.iptv.IptvRule
@@ -29,7 +30,8 @@ import java.util.Date
  */
 object NativeIptvSettings {
     private class Form(var id: String = "", var name: String = "", var server: String = "", var user: String = "", var pass: String = "",
-                       var backups: MutableList<String> = ArrayList(), var hls: Boolean = true, var userAgent: String = "")
+                       var backups: MutableList<String> = ArrayList(), var hls: Boolean = true, var userAgent: String = "",
+                       var playlist: Boolean = false, var epgUrl: String = "")
 
     /** null: the account list; otherwise the form. */
     private var form: Form? = null
@@ -39,6 +41,10 @@ object NativeIptvSettings {
     private var messageErr = false
     private var testing = false
     private var testLines: List<String> = emptyList()
+    private var pinMsg = ""
+    private var cacheCleared = false
+    private var pinAsk = false
+    private fun pinLocked(p: AppPrefs) = IptvAdult.hasPin(p) && !IptvAdult.shown(p)
 
     // ---- Playlist sorter (rules) ----
     private var sorter = false
@@ -246,14 +252,29 @@ object NativeIptvSettings {
             if (all.isEmpty()) p(out, "No account yet. Add your own Xtream Codes login (server address, username and password).")
             for (a in all) btn(out, a.name.ifEmpty { host(a.servers.firstOrNull().orEmpty()) } + "  \u00b7  " + host(a.servers.firstOrNull().orEmpty()) + if (a.id == active) "  (in use)" else "", "iptv~edit:" + a.id)
             btn(out, "Add account", "iptv~new")
+            btn(out, "Add a playlist (M3U address)", "iptv~newm3u")
             if (active != null) { h(out, "Playlist"); btn(out, "Playlist sorter (hide, rename and order channels)", "iptv~sorter") }
+            h(out, "Adult content")
+            val prefs = AppPrefs(c)
+            btn(out, "Adult categories and channels: " + (if (IptvAdult.shown(prefs)) "shown" else "hidden") + " (press to change)", "iptv~adult")
+            input(out, "PIN to show adult content (4+ digits, empty to remove)", if (IptvAdult.hasPin(prefs)) "set" else "not set", "", "iptv~pinset", "e.g. 1234")
+            if (pinAsk) input(out, "Enter the PIN to show adult content", "", "", "iptv~pincheck", "PIN")
+            if (pinMsg.isNotEmpty()) p(out, pinMsg, true)
+            h(out, "Cache")
+            p(out, XtreamSource.cacheInfo())
+            btn(out, if (cacheCleared) "Cleared. Lists reload on the next look" else "Clear cached lists and guide", "iptv~cache")
             if (message.isNotEmpty()) p(out, message, messageErr)
             p(out, "Your login is stored encrypted on this device and is only ever sent to the server you enter. Nothing is included with the app.")
             return out
         }
         btn(out, "Back to accounts", "iptv~back")
-        h(out, if (isNew) "New account" else "Edit account")
+        h(out, (if (isNew) "New " else "Edit ") + (if (f.playlist) "playlist" else "account"))
         input(out, "Name", f.name, f.name, "iptv~in:name", "My IPTV")
+        if (f.playlist) {
+            input(out, "Playlist address (M3U)", f.server, f.server, "iptv~in:server", "http://example.com/playlist.m3u")
+            input(out, "Guide address (XMLTV, optional)", f.epgUrl, f.epgUrl, "iptv~in:epg", "Leave empty to use the playlist's own")
+            p(out, "A playlist gives live channels only. It goes through the same sorter and guide as an Xtream account.")
+        } else {
         input(out, "Server address", f.server, f.server, "iptv~in:server", "http://example.com:8080")
         input(out, "Username", f.user, f.user, "iptv~in:user", "")
         input(out, "Password", if (f.pass.isEmpty()) "" else "\u2022".repeat(minOf(f.pass.length, 12)), f.pass, "iptv~in:pass", "")
@@ -261,8 +282,10 @@ object NativeIptvSettings {
         p(out, "Tried in order when the main server cannot be reached. They use the same username and password.")
         f.backups.forEachIndexed { i, b -> input(out, "Backup server " + (i + 1), b, b, "iptv~in:bk$i", "http://backup.example.com:8080") }
         if (f.backups.size < 4) input(out, "Add backup server", "", "", "iptv~in:bk" + f.backups.size, "http://backup.example.com:8080")
+        input(out, "Guide address (XMLTV, optional)", f.epgUrl, f.epgUrl, "iptv~in:epg", "Leave empty to use the server's xmltv.php")
         h(out, "Playback")
         btn(out, "Live format: " + (if (f.hls) "HLS (m3u8)" else "MPEG-TS") + " (press to change)", "iptv~hls")
+        }
         input(out, "User agent (optional)", f.userAgent, f.userAgent, "iptv~in:ua", "Leave empty for the default")
         h(out, "Check and save")
         btn(out, if (testing) "Testing..." else "Test connection", "iptv~test")
@@ -280,13 +303,18 @@ object NativeIptvSettings {
         message = ""; testLines = emptyList(); confirmDelete = false
         if (id == null) { form = Form(id = accounts(c).newId()); isNew = true; return }
         val a = accounts(c).get(id) ?: return
-        form = Form(a.id, a.name, a.servers.firstOrNull().orEmpty(), a.username, a.password, a.servers.drop(1).toMutableList(), a.preferHls, a.userAgent); isNew = false
+        form = Form(a.id, a.name, a.servers.firstOrNull().orEmpty(), a.username, a.password, a.servers.drop(1).toMutableList(), a.preferHls, a.userAgent, a.isPlaylist, a.epgUrl); isNew = false
     }
 
     private fun build(f: Form): XtreamAccount? {
+        if (f.playlist) {
+            val u = f.server.trim().let { if (it.contains("://")) it else "http://$it" }
+            if (!Regex("^https?://[^/\\s]+", RegexOption.IGNORE_CASE).containsMatchIn(u)) return null
+            return XtreamAccount(f.id, f.name.trim().ifEmpty { host(u) }, listOf(u), "", "", userAgent = f.userAgent.trim(), kind = "m3u", epgUrl = f.epgUrl.trim())
+        }
         val primary = cleanServer(f.server) ?: return null
         val servers = listOf(primary) + f.backups.mapNotNull { cleanServer(it) }.filter { it != primary }
-        return XtreamAccount(f.id, f.name.trim().ifEmpty { host(primary) }, servers, f.user.trim(), f.pass, userAgent = f.userAgent.trim(), preferHls = f.hls)
+        return XtreamAccount(f.id, f.name.trim().ifEmpty { host(primary) }, servers, f.user.trim(), f.pass, userAgent = f.userAgent.trim(), preferHls = f.hls, epgUrl = f.epgUrl.trim())
     }
 
     private fun say(text: String, err: Boolean = false) { message = text; messageErr = err }
@@ -298,6 +326,25 @@ object NativeIptvSettings {
         if (key.startsWith("iptv~r") || key.startsWith("iptv~l") || key == "iptv~sorter") { sorterApply(c, key, value); push(); return }
         when {
             key == "iptv~new" -> open(c, null)
+            key == "iptv~newm3u" -> { open(c, null); form?.playlist = true }
+            key == "iptv~adult" -> {
+                val prefs = AppPrefs(c)
+                if (IptvAdult.shown(prefs)) { prefs.put(IptvAdult.KEY_SHOWN, "0"); XtreamSource.clearCaches(); NativeIptvVod.reload() }
+                else if (!IptvAdult.hasPin(prefs)) { prefs.put(IptvAdult.KEY_SHOWN, "1"); XtreamSource.clearCaches(); NativeIptvVod.reload() }
+                else pinAsk = true
+                pinMsg = ""
+            }
+            key == "iptv~pincheck" -> {
+                val prefs = AppPrefs(c)
+                if (IptvAdult.check(prefs.get(IptvAdult.KEY_PIN).orEmpty(), value.trim())) { prefs.put(IptvAdult.KEY_SHOWN, "1"); pinAsk = false; pinMsg = ""; XtreamSource.clearCaches(); NativeIptvVod.reload() } else pinMsg = "That PIN is not right."
+            }
+            key == "iptv~pinset" -> {
+                val prefs = AppPrefs(c); val v = value.trim()
+                if (pinLocked(prefs)) pinMsg = "Show adult content with the PIN first, then you can change or remove it."
+                else if (v.isNotEmpty() && (v.length < 4 || !v.all { it.isDigit() })) pinMsg = "Use 4 or more digits."
+                else { prefs.put(IptvAdult.KEY_PIN, IptvAdult.encodePin(v, java.util.UUID.randomUUID().toString().take(8))); pinMsg = if (v.isEmpty()) "PIN removed." else "PIN saved." }
+            }
+            key == "iptv~cache" -> { XtreamSource.clearCaches(); NativeIptvVod.reload(); cacheCleared = true }
             key.startsWith("iptv~edit:") -> open(c, key.removePrefix("iptv~edit:"))
             key == "iptv~back" && sorter -> { sorter = false; sel = -1; adding = false }
             key == "iptv~back" -> { form = null; message = ""; testLines = emptyList(); confirmDelete = false }
@@ -309,6 +356,7 @@ object NativeIptvSettings {
                     "user" -> f.user = value
                     "pass" -> f.pass = value
                     "ua" -> f.userAgent = value
+                    "epg" -> f.epgUrl = value
                     else -> field.removePrefix("bk").toIntOrNull()?.let { i ->
                         if (value.isEmpty()) { if (i < f.backups.size) f.backups.removeAt(i) }
                         else if (i < f.backups.size) f.backups[i] = value else f.backups.add(value)
@@ -320,7 +368,7 @@ object NativeIptvSettings {
             key == "iptv~test" -> {
                 if (testing) return
                 val acc = build(f)
-                if (acc == null || acc.username.isEmpty() || acc.password.isEmpty()) { testLines = emptyList(); say("Enter a server address, username and password first.", true) }
+                if (acc == null || (!acc.isPlaylist && (acc.username.isEmpty() || acc.password.isEmpty()))) { testLines = emptyList(); say("Enter a server address, username and password first.", true) }
                 else {
                     testing = true; testLines = listOf("Contacting " + acc.servers.size + " server" + if (acc.servers.size > 1) "s" else "" + "...")
                     Thread {
@@ -347,7 +395,7 @@ object NativeIptvSettings {
                 val acc = build(f)
                 when {
                     acc == null -> say("Enter a valid server address, for example http://example.com:8080", true)
-                    acc.username.isEmpty() || acc.password.isEmpty() -> say("Enter the username and password.", true)
+                    !acc.isPlaylist && (acc.username.isEmpty() || acc.password.isEmpty()) -> say("Enter the username and password.", true)
                     else -> { accounts(c).save(acc); form = null; say("Saved " + acc.name); testLines = emptyList(); NativeChrome.refresh() }
                 }
             }
@@ -361,5 +409,5 @@ object NativeIptvSettings {
         push()
     }
 
-    fun reset() { lsel = ""; fileMsg = ""; sorter = false; sel = -1; adding = false; raw = null; preview = null; form = null; message = ""; testLines = emptyList(); confirmDelete = false }
+    fun reset() { pinAsk = false; pinMsg = ""; cacheCleared = false; lsel = ""; fileMsg = ""; sorter = false; sel = -1; adding = false; raw = null; preview = null; form = null; message = ""; testLines = emptyList(); confirmDelete = false }
 }

@@ -60,6 +60,7 @@ class XtreamClient(
     }
 
     private fun raw(action: String, params: Map<String, String> = emptyMap(), server: Int? = null): String {
+        if (account.isPlaylist) return ""
         val body = if (server != null) {
             transport.get(apiUrl(server, action, params), headers(), if (action.isEmpty()) CONNECT_MS else account.timeoutSec * 1000)
         } else over { transport.get(apiUrl(it, action, params), headers(), if (action.isEmpty()) CONNECT_MS else account.timeoutSec * 1000) }
@@ -72,6 +73,7 @@ class XtreamClient(
 
     /** Login check; with [server] only that server is asked (the Test connection button checks each one). */
     fun status(server: Int? = null): XtreamStatus {
+        if (account.isPlaylist) { val pl = playlist(); return XtreamStatus(true, "Active", 0, 0, 0, false, pl.channels.size.toString() + " channels", emptyList(), 0) }
         val text = if (server != null) raw("", server = server) else raw("")
         val used = if (server != null) server else current
         val j = try { JSONObject(text) } catch (_: Exception) { throw XtreamException("The server did not answer like an Xtream Codes panel") }
@@ -94,10 +96,35 @@ class XtreamClient(
         return out
     }
 
-    fun liveCategories() = array("get_live_categories").mapObjects { LiveCategory(X.s(it.opt("category_id")), X.s(it.opt("category_name"))) }
+    // ---- Playlist (M3U) accounts: the same lists, read from one file ----
+    @Volatile private var playlistCache: Pair<Long, M3uPlaylist>? = null
+
+    /** The playlist, cached for a minute so the categories and channels calls read one download. */
+    fun playlist(): M3uPlaylist {
+        playlistCache?.let { if (now() - it.first < 60_000L) return it.second }
+        var failure: Exception? = null
+        for (s in account.servers) {
+            try {
+                val text = transport.get(s, headers(), account.timeoutSec * 1000)
+                if (!text.isNullOrBlank() && text.contains("#EXT", true)) return M3uParser.parse(text).also { playlistCache = now() to it }
+                failure = XtreamException("That address is not a playlist (no #EXTM3U)")
+            } catch (e: Exception) { failure = e }
+        }
+        throw XtreamException("Could not read the playlist" + (failure?.message?.let { ": " + XtreamStreams.redact(it) } ?: ""))
+    }
+
+    /** Where this account's XMLTV guide is, or empty. */
+    fun guideUrl(): String {
+        if (account.epgUrl.isNotEmpty()) return account.epgUrl
+        if (account.isPlaylist) return try { playlist().epgUrl } catch (_: Exception) { "" }
+        val (u, p) = streamLogin()
+        return streamServer().trimEnd('/') + "/xmltv.php?username=" + enc(u) + "&password=" + enc(p)
+    }
+
+    fun liveCategories(): List<LiveCategory> = if (account.isPlaylist) playlist().categories else array("get_live_categories").mapObjects { LiveCategory(X.s(it.opt("category_id")), X.s(it.opt("category_name"))) }
 
     fun liveChannels(categoryId: String? = null): List<LiveChannel> =
-        array("get_live_streams", if (categoryId == null) emptyMap() else mapOf("category_id" to categoryId)).mapObjects {
+        if (account.isPlaylist) playlist().channels.filter { categoryId == null || it.categoryId == categoryId } else array("get_live_streams", if (categoryId == null) emptyMap() else mapOf("category_id" to categoryId)).mapObjects {
             val id = X.l(it.opt("stream_id")); if (id == 0L) null
             else LiveChannel(id, X.i(it.opt("num")), X.s(it.opt("name")), X.s(it.opt("stream_icon")), X.s(it.opt("epg_channel_id")), X.s(it.opt("category_id")), X.b(it.opt("tv_archive")), X.i(it.opt("tv_archive_duration")))
         }
@@ -137,6 +164,7 @@ class XtreamClient(
 
     /** Short EPG for one channel. Titles and descriptions arrive base64 encoded. */
     fun shortEpg(streamId: Long, limit: Int = 4): List<EpgEntry> {
+        if (account.isPlaylist) return emptyList()
         val j = try { JSONObject(raw("get_short_epg", mapOf("stream_id" to streamId.toString(), "limit" to limit.toString()))) } catch (_: Exception) { return emptyList() }
         val a = j.optJSONArray("epg_listings") ?: return emptyList()
         return a.mapObjects {
@@ -159,7 +187,7 @@ class XtreamClient(
         return String(out.toByteArray(), Charsets.UTF_8)
     }
 
-    fun liveUrl(c: LiveChannel): String { val (u, p) = streamLogin(); return XtreamStreams.live(streamServer(), u, p, c.streamId, account.preferHls) }
+    fun liveUrl(c: LiveChannel): String { if (account.isPlaylist) return playlist().urls[c.streamId] ?: throw XtreamException("That channel is no longer in the playlist"); val (u, p) = streamLogin(); return XtreamStreams.live(streamServer(), u, p, c.streamId, account.preferHls) }
     fun movieUrl(m: Movie): String { val (u, p) = streamLogin(); return XtreamStreams.movie(streamServer(), u, p, m.streamId, m.ext) }
     fun episodeUrl(e: Episode): String { val (u, p) = streamLogin(); return XtreamStreams.episode(streamServer(), u, p, e.id, e.ext) }
 }

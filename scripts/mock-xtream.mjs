@@ -133,9 +133,9 @@ function handler(isPrimary) {
     if (url.pathname === "/xmltv.php") {
       const rows = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv generator-info-name=\"mock\">"];
       for (let i = 1; i <= Math.min(N_CH, 200); i++) rows.push(`<channel id="ch${i}.mock"><display-name>Mock ${i}</display-name></channel>`);
-      const now = Math.floor(Date.now() / 1800000) * 1800;
+      const now = Math.floor((Date.now() + SKEW) / 1800000) * 1800;
       const f = (s) => new Date(s * 1000).toISOString().replace(/[-:T]/g, "").slice(0, 14) + " +0000";
-      for (let i = 1; i <= Math.min(N_CH, 200); i++) for (let k = 0; k < 6; k++) rows.push(`<programme start="${f(now + k * 1800)}" stop="${f(now + (k + 1) * 1800)}" channel="ch${i}.mock"><title>Show ${i}-${k}</title><desc>Invented.</desc></programme>`);
+      for (const c of liveStreams.slice(0, 2000)) for (let k = 0; k < 6; k++) rows.push(`<programme start="${f(now + k * 1800)}" stop="${f(now + (k + 1) * 1800)}" channel="${c.epg_channel_id}"><title>Guide ${c.stream_id}-${k}</title><desc>Invented.</desc></programme>`);
       rows.push("</tv>");
       return send(res, 200, rows.join("\n"), "application/xml");
     }

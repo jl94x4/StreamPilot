@@ -28,6 +28,8 @@ import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.iptv.Episode
 import com.servermanagerportal.mediaplayer.data.iptv.IptvAccounts
+import com.servermanagerportal.mediaplayer.data.iptv.IptvAdult
+import com.servermanagerportal.mediaplayer.data.iptv.XtreamSource
 import com.servermanagerportal.mediaplayer.data.iptv.IptvProgress
 import com.servermanagerportal.mediaplayer.data.iptv.IptvVod
 import com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher
@@ -43,7 +45,7 @@ import java.util.concurrent.Executors
 
 /**
  * The IPTV page (developer mode): Movies and Series from the user's own Xtream account as poster grids with category chips, a title
- * page (Play / Resume, seasons and episodes) and playback in the native player. "Live" hands over to the IPTV tab of Live TV.
+ * page (Play / Resume, seasons and episodes) and playback in the native player. Live channels (with the provider or XMLTV guide, favourites, lists and the hold-OK menu) are the first pill; IPTV is not in Live TV at all.
  * Where each title was left is kept on this device only ([IptvProgress]). English only; nothing here is logged with a login.
  */
 object NativeIptvVod {
@@ -75,10 +77,61 @@ object NativeIptvVod {
     private lateinit var adapter: CardAdapter
 
     private fun px(n: Float) = (n * u).toInt().coerceAtLeast(1)
-    private fun kind() = if (mode == "series") VodKind.SERIES else VodKind.MOVIES
+    private fun kind() = when (mode) { "series" -> VodKind.SERIES; "live" -> VodKind.LIVE; else -> VodKind.MOVIES }
+    private var nowOn: Map<Long, String> = emptyMap()
+    private fun favs(c: Context) = com.servermanagerportal.mediaplayer.data.PlexFreeTv.readFavorites(AppPrefs(c))
+    private fun favKey(id: Long) = com.servermanagerportal.mediaplayer.data.FreeTv.favoriteKey(XtreamSource.SOURCE_ID, id.toString())
+
+    /** Favourite channels first (the list keeps its own order otherwise). */
+    private fun decorate(items: List<VodItem>): List<VodItem> {
+        if (mode != "live") return items
+        val f = favs(activity?.applicationContext ?: return items)
+        return items.filter { favKey(it.id) in f } + items.filter { favKey(it.id) !in f }
+    }
+
+    /** What is on now for the first channels on screen, read in the background (a playlist's XMLTV file or the provider's short guide). */
+    private fun loadNow(g: Int) {
+        if (mode != "live") return
+        val a = activity ?: return; val c = a.applicationContext; val cat = catId
+        Thread {
+            try {
+                AppPrefs(c).put(XtreamSource.KEY_CATEGORY, cat)
+                val src = XtreamSource.forStore(AppPrefs(c), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(c) })
+                val t = System.currentTimeMillis() / 1000
+                val out = HashMap<Long, String>()
+                // the XMLTV file is read in the background on the first ask, so ask again a few times
+                for (attempt in 0 until 4) {
+                    for (row in src.guideRows(t, t + 3600, 1, 0, 40)) {
+                        val id = row.optJSONObject("channel")?.optString("id")?.toLongOrNull() ?: continue
+                        val air = row.optJSONArray("airings")?.optJSONObject(0) ?: continue
+                        fun f(k: String) = air.optString(k).takeIf { it != "null" }.orEmpty()
+                        val title = if (f("showTitle").isNotEmpty() && f("episodeTitle").isNotEmpty()) f("showTitle") else f("episodeTitle").ifEmpty { f("title") }
+                        if (title.isNotEmpty()) out[id] = title
+                    }
+                    if (out.isNotEmpty() || g != gen || !open) break
+                    Thread.sleep(6000)
+                }
+                if (out.isNotEmpty()) a.runOnUiThread { if (g == gen && open && mode == "live") { nowOn = out; adapter.notifyDataSetChanged() } }
+            } catch (_: Exception) {}
+        }.start()
+    }
+
+    /** Tunes the channel and opens the player on it (the provider is asked now, and only now). */
+    private fun playChannel(item: VodItem) {
+        val a = activity ?: return
+        Thread {
+            try {
+                val json = org.json.JSONObject().put("type", "liveAiring").put("liveDvrId", XtreamSource.SOURCE_ID).put("serverId", XtreamSource.SOURCE_ID)
+                    .put("liveChannelId", item.id.toString()).put("liveChannelNumber", "").put("liveChannelTitle", item.title).put("title", item.title).put("thumb", item.image)
+                val intent = PlayerLauncher.liveIntent(a.applicationContext, json)
+                if (intent == null) { a.runOnUiThread { AppToast.show(a, "Could not tune that channel.", false) }; return@Thread }
+                a.runOnUiThread { PlayerBridge.get().setPlayerForeground(true); a.startActivity(intent); a.overridePendingTransition(0, 0) }
+            } catch (e: Exception) { a.runOnUiThread { AppToast.show(a, "Could not tune that channel.", false) } }
+        }.start()
+    }
     private fun accent() = NativeTheme.accent
 
-    fun open(activity: Activity, startMode: String = "movies") {
+    fun open(activity: Activity, startMode: String = "live") {
         val c = activity.applicationContext
         val acc = IptvAccounts(AppPrefs(c), KeystoreCipher()).active()
         if (acc == null) { NativeSettingsScreen.open(activity, NativeChrome.libraries(), "iptv"); return }
@@ -86,13 +139,16 @@ object NativeIptvVod {
         u = activity.resources.displayMetrics.widthPixels / 1920f
         account = acc
         val rulesKey = "iptv.rules." + acc.id
-        vod = IptvVod(acc, HttpUrlTransport(), { AppPrefs(c).get(rulesKey).orEmpty() })
+        vod = IptvVod(acc, HttpUrlTransport(), { IptvAdult.withFilter(AppPrefs(c).get(rulesKey).orEmpty(), IptvAdult.shown(AppPrefs(c))) }, lists = { val l = com.servermanagerportal.mediaplayer.data.iptv.IptvLists(AppPrefs(c), acc.id); l.names().associateWith { l.ids(it).toSet() } })
         progress = IptvProgress(AppPrefs(c), acc.id)
         if (root == null || root?.context !== activity) root = build(activity)
         mode = startMode; open = true; detail?.let { (root as ViewGroup).removeView(it) }; detail = null
         NativeHomePlugin.instance?.showExternalScreen(root)
         restylePills(); loadCategories(false)
     }
+
+    /** The lists changed (cache cleared, adult switch): read them again if the page is on screen. */
+    fun reload() { if (open) loadCategories(true) }
 
     fun close() { if (!open) return; open = false; root?.visibility = View.GONE; detail = null }
 
@@ -122,8 +178,8 @@ object NativeIptvVod {
                 val list = v.categories(kind())
                 val saved = if (keepCat) catId else AppPrefs(activity!!.applicationContext).get(prefKey).orEmpty()
                 val sel = list.firstOrNull { it.id == saved } ?: list.firstOrNull()
-                val items = if (sel == null) emptyList() else v.items(kind(), sel.id)
-                activity?.runOnUiThread { if (g == gen && open) { cats = list; catId = sel?.id.orEmpty(); shown = items; drawChips(); adapter.notifyDataSetChanged(); status(if (list.isEmpty()) "Nothing here. The provider has no " + mode + ", or your rules hide them all." else ""); focusFirstCard() } }
+                val items = decorate(if (sel == null) emptyList() else v.items(kind(), sel.id))
+                activity?.runOnUiThread { if (g == gen && open) { cats = list; catId = sel?.id.orEmpty(); shown = items; nowOn = emptyMap(); loadNow(g); drawChips(); adapter.notifyDataSetChanged(); status(if (list.isEmpty()) "Nothing here. The provider has no " + mode + ", or your rules hide them all." else ""); focusFirstCard() } }
             } catch (e: Exception) {
                 activity?.runOnUiThread { if (g == gen && open) { cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("Could not load " + mode + " from the server.") } }
             }
@@ -137,8 +193,8 @@ object NativeIptvVod {
         for (i in 0 until chipRow.childCount) (chipRow.getChildAt(i) as Pill).let { p -> p.chosen = p.tag == id; p.restyle() } // the chips stay, so the remote stays on the one pressed
         AppPrefs(activity!!.applicationContext).put("iptv.vodCat.$mode", id)
         Thread {
-            val items = v.items(kind(), id)
-            activity?.runOnUiThread { if (g == gen && open) { shown = items; adapter.notifyDataSetChanged(); grid.scrollToPosition(0); status(if (items.isEmpty()) "Empty category." else "") } }
+            val items = decorate(v.items(kind(), id))
+            activity?.runOnUiThread { if (g == gen && open) { shown = items; nowOn = emptyMap(); loadNow(g); adapter.notifyDataSetChanged(); grid.scrollToPosition(0); status(if (items.isEmpty()) "Empty category." else "") } }
         }.start()
     }
 
@@ -223,15 +279,27 @@ object NativeIptvVod {
         }
         override fun onBindViewHolder(h: VH, pos: Int) {
             val item = shown[pos]; val c = h.card
-            c.name.text = item.title
+            val live = mode == "live"
+            c.name.text = if (live) ((if (favKey(item.id) in favs(c.context)) "\u2605 " else "") + item.title + (nowOn[item.id]?.let { "\n" + it } ?: "")) else item.title
+            c.img.scaleType = if (live) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            c.img.setPadding(if (live) px(24f) else 0, if (live) px(24f) else 0, if (live) px(24f) else 0, if (live) px(24f) else 0)
             Images.load(item.image, c.img, px(260f))
             val p = progress?.get(if (mode == "series") "s" else "m", item.id) ?: 0L
             c.mark.text = if (p == IptvProgress.WATCHED) "✓" else "Resume"
             c.mark.visibility = if (mode == "movies" && p != 0L) View.VISIBLE else View.GONE
-            c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); openDetail(item) }
+            c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); if (live) playChannel(item) else openDetail(item) }
             c.setOnLongClickListener {
                 val a = activity; val acc = account
-                if (a != null && acc != null) { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); NativeIptvMenu.item(a, acc.id, mode, item.id, item.title) { loadCategories(true) } }
+                if (a != null && acc != null) {
+                    gridPos = h.bindingAdapterPosition.coerceAtLeast(0)
+                    if (live) {
+                        val cur = if (catId.startsWith(IptvVod.LIST_PREFIX)) catId.removePrefix(IptvVod.LIST_PREFIX) else ""
+                        val key = favKey(item.id)
+                        NativeIptvMenu.channel(a, acc.id, item.id, item.title, key in favs(a.applicationContext), cur, {
+                            com.servermanagerportal.mediaplayer.data.PlexFreeTv.toggleFavorite(AppPrefs(a.applicationContext), key); loadCategories(true)
+                        }, { loadCategories(true) })
+                    } else NativeIptvMenu.item(a, acc.id, mode, item.id, item.title) { loadCategories(true) }
+                }
                 true
             }
         }
@@ -271,7 +339,7 @@ object NativeIptvVod {
 
     private fun setMode(id: String) {
         val a = activity ?: return
-        if (id == "live") { close(); NativeLiveTv.open(a, com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID); return }
+        if (a == null) return
         if (id == mode) return
         mode = id; shown = emptyList(); adapter.notifyDataSetChanged(); restylePills(); loadCategories(false)
     }

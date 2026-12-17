@@ -28,6 +28,8 @@ class XtreamSource(
     private val rules: () -> String = { "" },
     private val userLists: () -> Map<String, Set<Long>> = { emptyMap() },
     private val now: () -> Long = System::currentTimeMillis,
+    /** Reads an XMLTV address into the programmes between two times (epoch seconds); the app passes [XmltvFetch], tests pass a stub. */
+    private val guideLoader: (String, String, Long, Long) -> XmltvGuide? = { u, ua, f, t -> XmltvFetch.load(u, ua, 60_000, f, t) },
 ) : FreeTvSource {
     override val id = SOURCE_ID
     override val name = SOURCE_NAME
@@ -50,7 +52,19 @@ class XtreamSource(
         @Volatile private var lists: Lists? = null
         private val epg = java.util.concurrent.ConcurrentHashMap<String, Epg>()
         private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "iptv-epg").also { it.isDaemon = true } }
-        fun clearCaches() { lists = null; epg.clear() }
+        private class GuideState(val accountId: String, val at: Long, val guide: XmltvGuide?)
+        @Volatile private var guideState: GuideState? = null
+        @Volatile private var guideLoading = false
+        private const val GUIDE_TTL_MS = 6 * 3600_000L
+        private const val GUIDE_RETRY_MS = 10 * 60_000L
+        fun clearCaches() { lists = null; epg.clear(); guideState = null; IptvVod.clearCaches() }
+
+        /** What the cache holds, for Settings > IPTV > Cache. */
+        fun cacheInfo(): String {
+            val l = lists; val g = guideState
+            return (if (l == null) "Channel lists: not loaded" else "Channel lists: " + l.rawChannels.size + " channels in " + l.rawCategories.size + " categories") + "\n" +
+                (if (g?.guide == null) "Guide file (XMLTV): not loaded" else "Guide file (XMLTV): " + g.guide.channelCount + " channels")
+        }
 
         fun forStore(store: KeyValueStore, cipher: SecretCipher, transport: PlexTransport, enabled: () -> Boolean, favorites: () -> Set<String>): XtreamSource {
             val ruleKey = { IptvAccounts(object : KeyValueWriter { override fun get(key: String) = store.get(key); override fun put(key: String, value: String) {}; override fun remove(key: String) {} }, cipher).active()?.id?.let { "iptv.rules.$it" } }
@@ -59,7 +73,7 @@ class XtreamSource(
                 override fun put(key: String, value: String) {}
                 override fun remove(key: String) {}
             }
-            return XtreamSource({ IptvAccounts(readOnly, cipher).active() }, transport, enabled, { store.get(KEY_CATEGORY).orEmpty() }, favorites, { ruleKey()?.let { store.get(it) }.orEmpty() }, { activeLists(store, cipher) })
+            return XtreamSource({ IptvAccounts(readOnly, cipher).active() }, transport, enabled, { store.get(KEY_CATEGORY).orEmpty() }, favorites, { IptvAdult.withFilter(ruleKey()?.let { store.get(it) }.orEmpty(), IptvAdult.shown(store)) }, { activeLists(store, cipher) })
         }
 
         private fun activeLists(store: KeyValueStore, cipher: SecretCipher): Map<String, Set<Long>> {
@@ -180,6 +194,24 @@ class XtreamSource(
     }
 
     /** One channel's coming programmes from the provider (cached; an empty answer is remembered for a short while). */
+    /** The XMLTV guide, read once in the background (a first look shows the provider's short guide, or nothing, until it is in). */
+    private fun guideFor(a: XtreamAccount, c: XtreamClient): XmltvGuide? {
+        val g = guideState
+        if (g != null && g.accountId == a.id && now() - g.at < (if (g.guide == null) GUIDE_RETRY_MS else GUIDE_TTL_MS)) return g.guide
+        if (!guideLoading) {
+            guideLoading = true
+            Thread {
+                try {
+                    val url = try { c.guideUrl() } catch (_: Exception) { "" }
+                    val t = now() / 1000
+                    val got = if (url.isEmpty()) null else try { guideLoader(url, a.userAgent, t - 2 * 3600, t + 36 * 3600) } catch (_: Exception) { null }
+                    guideState = GuideState(a.id, now(), got)
+                } finally { guideLoading = false }
+            }.also { it.isDaemon = true; it.name = "iptv-xmltv" }.start()
+        }
+        return if (g != null && g.accountId == a.id) g.guide else null
+    }
+
     private fun epgOf(c: XtreamClient, streamId: Long): List<EpgEntry> {
         val key = streamId.toString()
         val hit = epg[key]
@@ -203,8 +235,11 @@ class XtreamSource(
         val c = client(a)
         // The provider is asked for the visible rows only, four at a time.
         val jobs = page.map { ch -> pool.submit(Callable { epgOf(c, s(ch.opt("id")).toLong()) }) }
+        val guide = guideFor(a, c)
+        val epgIds = if (guide == null) emptyMap() else (load(a)?.let { l -> view(l).channels.associate { it.streamId.toString() to it.epgId } } ?: emptyMap())
         return page.mapIndexed { i, ch ->
-            val entries = try { jobs[i].get() } catch (_: Exception) { emptyList() }
+            var entries = try { jobs[i].get() } catch (_: Exception) { emptyList() }
+            if (entries.isEmpty() && guide != null) entries = guide.forChannel(epgIds[s(ch.opt("id"))].orEmpty())
             JSONObject().put("channel", ch).put("airings", JSONArray(airings(ch, entries, startsAt, endsAt)))
         }
     }

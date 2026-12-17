@@ -11,7 +11,7 @@ data class VodItem(val id: Long, val title: String, val image: String, val ratin
 /** What a film's page shows beyond the list entry (from `get_vod_info`; empty when the panel has none). */
 data class VodInfo(val plot: String, val year: String, val genre: String, val cast: String, val durationSec: Int)
 
-enum class VodKind { MOVIES, SERIES }
+enum class VodKind { LIVE, MOVIES, SERIES }
 
 /**
  * The account's films and series (developer mode). The lists are fetched once and kept an hour, then the user's sorter rules run on
@@ -22,8 +22,11 @@ class IptvVod(
     private val transport: PlexTransport,
     private val rules: () -> String = { "" },
     private val now: () -> Long = System::currentTimeMillis,
+    /** The user's own channel lists (name to channel ids), shown as star categories in the Live grid. */
+    private val lists: () -> Map<String, Set<Long>> = { emptyMap() },
 ) {
     companion object {
+        const val LIST_PREFIX = "list:"
         private const val TTL_MS = 60 * 60_000L
         private class Raw(val at: Long, val accountId: String, val categories: List<LiveCategory>, val items: List<VodItem>) { var raw: String? = null; var view: Pair<List<LiveCategory>, List<VodItem>>? = null }
         private val cache = HashMap<VodKind, Raw>()
@@ -44,7 +47,8 @@ class IptvVod(
             val hit = cache[kind]
             if (hit != null && hit.accountId == account.id && now() - hit.at < TTL_MS) return hit
         }
-        val loaded = if (kind == VodKind.MOVIES) Raw(now(), account.id, client.movieCategories(), client.movies().map { VodItem(it.streamId, it.name, absolute(it.icon), it.rating, it.categoryId, it.ext, "") })
+        val loaded = if (kind == VodKind.LIVE) Raw(now(), account.id, client.liveCategories(), client.liveChannels().map { VodItem(it.streamId, it.name, absolute(it.icon), "", it.categoryId, "", it.epgId) })
+        else if (kind == VodKind.MOVIES) Raw(now(), account.id, client.movieCategories(), client.movies().map { VodItem(it.streamId, it.name, absolute(it.icon), it.rating, it.categoryId, it.ext, "") })
         else Raw(now(), account.id, client.seriesCategories(), client.series().map { VodItem(it.seriesId, it.name, absolute(it.cover), it.rating, it.categoryId, "", it.plot) })
         synchronized(cache) { cache[kind] = loaded }
         return loaded
@@ -58,15 +62,26 @@ class IptvVod(
         val user = IptvRule.listFromJson(text)
         val all = if (user.any { it.enabled && it.type == IptvRule.SORT_CATEGORIES }) user else listOf(IptvRule(IptvRule.SORT_CATEGORIES, JSONObject().put("by", "count"))) + user
         // the rules work on channel-shaped rows: pass the id and name through and read them back
-        val rows = l.items.map { LiveChannel(it.id, 0, it.title, "", "x", it.categoryId, false, 0) }
-        val sorted = IptvRules.apply(l.categories, rows, all)
+        val rows = l.items.map { LiveChannel(it.id, 0, it.title, "", if (kind == VodKind.LIVE) it.plot else "x", it.categoryId, false, 0) }
+        val sorted = IptvRules.apply(l.categories, rows, all, kind.name.lowercase())
         val byId = l.items.associateBy { it.id }
         val items = sorted.channels.mapNotNull { r -> byId[r.streamId]?.copy(title = r.name, categoryId = r.categoryId) }
         return (sorted.categories to items).also { l.view = it; l.raw = text }
     }
 
-    fun categories(kind: VodKind): List<LiveCategory> = view(kind).first
-    fun items(kind: VodKind, categoryId: String): List<VodItem> = view(kind).second.filter { it.categoryId == categoryId }
+    private fun listCategories(kind: VodKind): List<LiveCategory> {
+        if (kind != VodKind.LIVE) return emptyList()
+        val present = view(kind).second.map { it.id }.toSet()
+        return lists().filter { (_, ids) -> ids.any { it in present } }.keys.sortedBy { it.lowercase() }.map { LiveCategory(LIST_PREFIX + it, "\u2605 " + it) }
+    }
+
+    fun categories(kind: VodKind): List<LiveCategory> = listCategories(kind) + view(kind).first
+    fun items(kind: VodKind, categoryId: String): List<VodItem> =
+        if (categoryId.startsWith(LIST_PREFIX)) { val ids = lists()[categoryId.removePrefix(LIST_PREFIX)].orEmpty(); view(kind).second.filter { it.id in ids } }
+        else view(kind).second.filter { it.categoryId == categoryId }
+
+    /** The channel's stream address (live). */
+    fun liveUrl(item: VodItem): String = client.liveUrl(LiveChannel(item.id, 0, item.title, "", item.plot, item.categoryId, false, 0))
     fun count(kind: VodKind, categoryId: String): Int = view(kind).second.count { it.categoryId == categoryId }
 
     fun movieInfo(id: Long): VodInfo {

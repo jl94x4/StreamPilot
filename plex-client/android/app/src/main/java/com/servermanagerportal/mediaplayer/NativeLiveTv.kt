@@ -64,7 +64,7 @@ object NativeLiveTv {
                 val guide = service.guide(mapOf("hours" to "4"))
                 val groups = Js.list(guide.opt("guides"))
                 guideRows = groups.flatMap { Js.list(it.opt("rows")) }
-                freeGroups = groups.mapNotNull { it.optJSONObject("source") }.filter { it.optString("id") in freeIds }
+                freeGroups = groups.mapNotNull { it.optJSONObject("source") }.filter { it.optString("id") in freeIds && it.optString("id") != com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID } // IPTV has its own page
                 base = JSONObject().put("start", guide.optLong("startsAt")).put("end", guide.optLong("endsAt"))
                     .put("server", groups.firstOrNull()?.optJSONObject("source")?.optString("serverName").orEmpty())
                 onNowItems = try { Js.list(service.onNow(emptyMap()).opt("items")) } catch (_: Exception) { emptyList() }

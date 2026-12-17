@@ -53,7 +53,7 @@ class IptvAccounts(private val store: KeyValueWriter, private val cipher: Secret
             .put("id", acc.id).put("name", acc.name).put("servers", JSONArray(acc.servers))
             .put("secret", cipher.encrypt(JSONObject().put("u", acc.username).put("p", acc.password)
                 .put("alt", JSONObject().also { m -> acc.altLogins.forEach { (k, v) -> m.put(k.toString(), JSONArray().put(v.first).put(v.second)) } }).toString()))
-            .put("ua", acc.userAgent).put("hls", acc.preferHls).put("timeout", acc.timeoutSec))
+            .put("ua", acc.userAgent).put("hls", acc.preferHls).put("timeout", acc.timeoutSec).put("kind", acc.kind).put("epg", acc.epgUrl))
         store.put(KEY, a.toString())
     }
 
@@ -63,6 +63,6 @@ class IptvAccounts(private val store: KeyValueWriter, private val cipher: Secret
         val alt = HashMap<Int, Pair<String, String>>()
         secret.optJSONObject("alt")?.let { m -> m.keys().forEach { k -> m.optJSONArray(k)?.let { v -> alt[k.toInt()] = v.optString(0) to v.optString(1) } } }
         return XtreamAccount(o.getString("id"), o.optString("name"), servers, secret.optString("u"), secret.optString("p"), alt,
-            o.optString("ua"), o.optBoolean("hls", true), o.optInt("timeout", 15))
+            o.optString("ua"), o.optBoolean("hls", true), o.optInt("timeout", 15), o.optString("kind", "xtream"), o.optString("epg"))
     }
 }

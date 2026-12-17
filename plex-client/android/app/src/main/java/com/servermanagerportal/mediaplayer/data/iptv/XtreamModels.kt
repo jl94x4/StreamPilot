@@ -14,7 +14,11 @@ data class XtreamAccount(
     val userAgent: String = "",
     val preferHls: Boolean = true,
     val timeoutSec: Int = 15,
-)
+    /** "xtream" (a panel) or "m3u" (a playlist address in [servers]; the login is not used). */
+    val kind: String = "xtream",
+    /** Where the guide (XMLTV) comes from when the playlist or panel has none of its own; empty uses the panel's xmltv.php or the playlist's url-tvg. */
+    val epgUrl: String = "",
+) { val isPlaylist get() = kind == "m3u" }
 
 data class XtreamStatus(
     val ok: Boolean,
