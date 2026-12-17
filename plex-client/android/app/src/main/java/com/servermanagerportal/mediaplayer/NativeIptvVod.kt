@@ -88,7 +88,7 @@ object NativeIptvVod {
         val token = sportsToken; val cur = catId
         // the section on screen first, then every other section, so a club is known before it is scrolled to
         val items = leagues.sortedByDescending { it.name == cur }.flatMap { l -> l.games.filter { it.leagueLogo.isEmpty() }.map { it.league }.distinct().map { Triple("league", it, "") } + l.games.flatMap { g -> (if (g.homeLogo.isEmpty()) listOf(g.home, g.away).filter { it.isNotEmpty() }.map { Triple("team", it, g.sport) } else emptyList()) + (if (g.venue.isNotEmpty()) listOf(Triple("venue", g.venue, "")) else emptyList()) } }
-        Thread { l.resolve(items, { !open }) { ui.post { if (open && mode == "sports") adapter.notifyDataSetChanged() } } }.also { it.isDaemon = true; it.name = "iptv-logos" }.start()
+        Thread { l.resolve(items, { !open }) { ui.post { if (open && mode == "sports") refreshVisible() } } }.also { it.isDaemon = true; it.name = "iptv-logos" }.start()
     }
     private var detail: View? = null
     private var detailItem: VodItem? = null
@@ -302,6 +302,18 @@ object NativeIptvVod {
         opts.add((if (sec in sFavs.leagues) "Remove " + sec + " from favourites" else "\u2605 Favourite " + sec) to { changeFavs(sFavs.toggleLeague(sec)) })
         for (t in listOf(g.home, g.away).filter { it.isNotEmpty() }) opts.add((if (sFavs.isTeam(t)) "Remove " + t + " from favourites" else "\u2605 Favourite " + t) to { changeFavs(sFavs.toggleTeam(t)) })
         NativeIptvDialog.list(a, g.title, opts.map { it.first }) { i -> opts[i].second() }
+    }
+
+    private var refreshQueued = false
+    /** A logo or ground photo arrived: redraw the cards on screen in place (never rebuild the grid, which would drop the remote's focus), at most twice a second. */
+    private fun refreshVisible() {
+        if (refreshQueued) return
+        refreshQueued = true
+        ui.postDelayed({
+            refreshQueued = false
+            if (!open || mode != "sports") return@postDelayed
+            for (i in 0 until grid.childCount) { val v = grid.getChildAt(i); val h = grid.getChildViewHolder(v) as? VH ?: continue; val p = h.bindingAdapterPosition; if (p >= 0) adapter.onBindViewHolder(h, p) }
+        }, 500)
     }
 
     private fun whenText(g: SportsGame): String {
@@ -558,9 +570,9 @@ object NativeIptvVod {
         status = TextView(a); status.setTextColor(Color.argb(180, 255, 255, 255)); status.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(26f).toFloat()); status.setPadding(px(6f), px(20f), 0, 0)
         col.addView(status, LinearLayout.LayoutParams(-1, -2))
         adapter = CardAdapter()
-        grid = RecyclerView(a); grid.layoutManager = GridLayoutManager(a, 7); grid.adapter = adapter; grid.clipToPadding = false; grid.clipChildren = false; grid.setPadding(px(8f), px(10f), px(8f), px(40f))
+        grid = RecyclerView(a); grid.layoutManager = GridLayoutManager(a, 7); grid.adapter = adapter; grid.clipToPadding = false; grid.setPadding(px(8f), px(10f), px(8f), px(40f))
         grid.itemAnimator = null; grid.setHasFixedSize(true); grid.isFocusable = false
-        col.clipChildren = false; col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
         r.addView(col, FrameLayout.LayoutParams(-1, -1))
         r.visibility = View.GONE
         return r
