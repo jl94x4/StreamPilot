@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
 class SportsLogos(private val store: KeyValueWriter, private val transport: PlexTransport, private val sleep: (Long) -> Unit = { Thread.sleep(it) }) {
     companion object {
         const val ON = "iptv.sportsLogos"
-        private const val CACHE = "iptv.sportsLogos.cache"
+        private const val CACHE = "iptv.sportsLogos.cache2"
         private const val BASE = "https://www.thesportsdb.com/api/v1/json/123/"
         const val GAP_MS = 2200L
         fun enabled(store: KeyValueStore) = store.get(ON) != "0"
@@ -53,31 +53,39 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
 
     private fun small(url: String) = if (url.isEmpty()) "" else url.trimEnd('/') + "/small"
 
-    private val SPORT_OF = mapOf("NBA" to "Basketball", "NFL" to "American Football", "NHL" to "Ice Hockey", "MLB" to "Baseball", "Rugby" to "Rugby", "Cricket" to "Cricket", "Tennis" to "Tennis")
-    private val SOCCER = setOf("Premier League", "Championship", "Scottish Premiership", "Bundesliga", "Serie A", "Ligue 1", "La Liga", "Eredivisie", "MLS", "Champions League", "Europa League", "Conference League", "FA Cup", "EFL Cup")
+    private val SPORT_OF = mapOf("Football" to "Soccer", "NBA" to "Basketball", "NFL" to "American Football", "Hockey" to "Ice Hockey")
+    private val BIG = Regex("""(?i)premier league|la liga|primera|serie a|bundesliga|ligue 1|champions|europa|eredivisie|primeira|championship|scottish|super lig|mls|saudi|liga mx|world cup|nations""")
 
-    private fun teamBadge(name: String, league: String): String? {
-        val j = json(BASE + "searchteams.php?t=" + URLEncoder.encode(name, "UTF-8")) ?: return null
-        val arr = j.optJSONArray("teams") ?: return ""
+    /** One search for [query]; the club whose name fits [name] best (the game's sport; never a women's or youth side). null = the service did not answer. */
+    private fun search(query: String, name: String, sport: String): Pair<String?, Boolean>? {
+        val j = json(BASE + "searchteams.php?t=" + URLEncoder.encode(query, "UTF-8")) ?: return null
+        val arr = j.optJSONArray("teams") ?: return Pair(null, true)
         val want = norm(name)
-        if (want.length < 3) return ""
         val teams = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
         fun names(t: JSONObject) = listOf(t.optString("strTeam"), t.optString("strTeamShort")) + t.optString("strTeamAlternate").split(',')
         fun badge(t: JSONObject) = t.optString("strBadge").takeIf { it != "null" }.orEmpty()
-        val sport = if (league in SOCCER) "Soccer" else SPORT_OF[league].orEmpty()
         val side = Regex("""(?i)\b(women|ladies|u\d\d|reserves|youth|academy|ii)\b""")
-        val wantLeague = norm(league)
-        fun inLeague(t: JSONObject) = wantLeague.isNotEmpty() && (listOf("strLeague") + (2..8).map { "strLeague$it" }).any { val n = norm(t.optString(it)); n.isNotEmpty() && (n.contains(wantLeague) || wantLeague.contains(n)) }
-        // a name that fits (exactly, or one holds the other: Villa / Aston Villa), never a women's or youth side; the club in the game's league first, then the right sport
-        val fits = teams.filter { t -> badge(t).isNotEmpty() && !side.containsMatchIn(t.optString("strTeam")) && names(t).any { val n = norm(it); n == want || (n.length >= 4 && want.length >= 4 && (n.contains(want) || want.contains(n))) } }
         fun exact(t: JSONObject) = names(t).any { norm(it) == want }
-        fun leagueIs(t: JSONObject) = wantLeague.isNotEmpty() && (listOf("strLeague") + (2..8).map { "strLeague$it" }).any { norm(t.optString(it)) == wantLeague }
-        val ranked = fits.sortedWith(compareByDescending<JSONObject> { leagueIs(it) }.thenByDescending { inLeague(it) }.thenByDescending { sport.isNotEmpty() && it.optString("strSport") == sport }.thenByDescending { exact(it) })
-        val best = ranked.firstOrNull() ?: return ""
-        // a known league needs a club that plays in it (there are many clubs called Villa or Wolves); otherwise the right sport at least; else no badge
-        if (league in SOCCER && !inLeague(best)) return ""
-        if (sport.isNotEmpty() && !inLeague(best) && best.optString("strSport") != sport) return ""
-        return small(badge(best))
+        fun leagues(t: JSONObject) = (listOf("strLeague") + (2..8).map { "strLeague$it" }).map { t.optString(it) }
+        fun big(t: JSONObject) = leagues(t).any { it in setOf("NBA", "NFL", "NHL") || BIG.containsMatchIn(it) }
+        val fits = teams.filter { t -> badge(t).isNotEmpty() && !side.containsMatchIn(t.optString("strTeam")) && (sport.isEmpty() || t.optString("strSport") == sport) &&
+            names(t).any { val n = norm(it); n == want || (n.length >= 4 && want.length >= 4 && (n.contains(want) || want.contains(n))) } }
+        val best = fits.sortedWith(compareByDescending<JSONObject> { exact(it) }.thenByDescending { big(it) }).firstOrNull()
+        return Pair(best?.let { small(badge(it)) }, true)
+    }
+
+    /** [sport] is the Sports page section (Football, NBA, NFL, Hockey). Tries the name as given, then without FC/Club/CD style words, then the main word. */
+    private fun teamBadge(name: String, sportName: String): String? {
+        if (norm(name).length < 3) return ""
+        val sport = SPORT_OF[sportName].orEmpty()
+        val trimmed = name.replace(Regex("""(?i)\b(fc|afc|cf|sc|cd|ac|as|fk|sk|bk|if|club|de|calcio|the)\b"""), " ").replace(Regex("""\s+"""), " ").trim()
+        val tries = listOf(name, trimmed, trimmed.split(' ').filter { it.length >= 4 }.maxByOrNull { it.length }.orEmpty()).filter { it.length >= 3 }.distinct()
+        for ((i, q) in tries.withIndex()) {
+            if (i > 0) sleep(GAP_MS)
+            val (badge, ok) = search(q, name, sport) ?: return null
+            if (ok && badge != null) return badge
+        }
+        return ""
     }
 
     private fun leagueBadge(name: String): String? {

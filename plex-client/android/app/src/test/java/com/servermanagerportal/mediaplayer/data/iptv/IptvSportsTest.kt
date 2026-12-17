@@ -5,7 +5,7 @@ import org.junit.Test
 
 class IptvSportsTest {
     private val now = 1_800_000_000L
-    private val cats = listOf(LiveCategory("1", "UK| SPORT"), LiveCategory("2", "UK| ENTERTAINMENT"))
+    private val cats = listOf(LiveCategory("1", "UK| SPORT"), LiveCategory("2", "UK| ENTERTAINMENT"), LiveCategory("3", "US| NBA"))
     private fun ch(id: Long, name: String, cat: String) = LiveChannel(id, 0, name, "", "e$id", cat, false, 0)
     private fun e(title: String, start: Long, mins: Long = 120) = EpgEntry(title, "", start, start + mins * 60)
 
@@ -17,29 +17,37 @@ class IptvSportsTest {
         assertNull(IptvSports.parseVersus("A very long name that goes on v B"))
     }
 
-    @Test fun gamesAreGroupedByLeagueAndEachListsEveryChannelCarryingIt() {
-        val chans = listOf(ch(1, "Sky Sports Main Event HD", "1"), ch(2, "Sky Sports Main Event 4K", "1"), ch(3, "ITV4", "2"), ch(4, "Kids TV", "2"))
+    @Test fun onlyFiveSportsAreKeptAndFootballTakesEveryLeague() {
+        val chans = listOf(ch(1, "Sky Sports Main Event HD", "1"), ch(2, "Sky Sports Main Event 4K", "1"), ch(3, "ITV4", "2"), ch(4, "Kids TV", "2"), ch(5, "NBA TV", "3"))
         val guide = mapOf(
-            1L to listOf(e("Premier League: Arsenal v Chelsea", now - 1800), e("Premier League: Spurs v Villa", now + 7200)),
+            1L to listOf(e("Premier League: Arsenal v Chelsea", now - 1800), e("Champions League: Inter v Porto", now + 3600), e("Benfica v Sporting", now + 7200),
+                e("Rugby Union: Saracens v Leicester", now), e("Wimbledon: Djokovic v Alcaraz", now), e("UFC 300: Pereira v Hill", now), e("Formula 1: Monaco Grand Prix", now - 600, 150)),
             2L to listOf(e("Premier League: Arsenal v Chelsea", now - 1700)), // starts a little later on another channel: still the same game
-            3L to listOf(e("Premier League Highlights: Arsenal v Chelsea", now - 1800, 60), e("Champions League: Inter v Porto", now + 3600)),
+            3L to listOf(e("Premier League Highlights: Arsenal v Chelsea", now - 1800, 60), e("Champions League: Lyon v Roma", now + 3600)),
             4L to listOf(e("Cartoon v Cartoon", now), e("Football Focus", now, 30)),
+            5L to listOf(e("NBA: Lakers @ Celtics", now - 900), e("NHL: Bruins v Rangers", now + 600), e("NFL: Chiefs v Bills", now + 1200), e("Warriors v Suns", now + 3600)),
         )
-        val leagues = IptvSports.build(cats, chans, { guide[it.streamId].orEmpty() }, now)
-        assertEquals(listOf("Premier League", "Champions League"), leagues.map { it.name }) // the league with a live game comes first
-        val pl = leagues[0].games
-        assertEquals(listOf("Arsenal v Chelsea", "Spurs v Villa"), pl.map { it.title })
-        assertTrue(pl[0].live(now)); assertFalse(pl[1].live(now))
-        assertEquals(listOf(2L, 1L), pl[0].channels.map { it.streamId }) // 4K before HD
-        assertEquals(1, leagues[1].games.size) // the highlights, the kids cartoon and the studio show are not games
+        val sections = IptvSports.build(cats, chans, { guide[it.streamId].orEmpty() }, now)
+        assertEquals(listOf("Football", "Formula 1", "NBA", "NFL", "Hockey"), sections.map { it.name })
+        val football = sections[0].games
+        assertEquals(listOf("Arsenal v Chelsea", "Inter v Porto", "Lyon v Roma", "Benfica v Sporting"), football.map { it.title }) // rugby, tennis and UFC are not here
+        assertEquals(listOf("Premier League", "Champions League", "Champions League", "Football"), football.map { it.league }) // no league named: just Football
+        assertTrue(football[0].live(now)); assertFalse(football[1].live(now))
+        assertEquals(listOf(2L, 1L), football[0].channels.map { it.streamId }) // 4K before HD
+        assertEquals("Monaco Grand Prix".let { "Formula 1: $it" }, sections[1].games[0].title)
+        assertEquals(listOf("Lakers v Celtics", "Warriors v Suns"), sections[2].games.map { it.title })
     }
 
-    @Test fun eventsOfAKnownKindNeedNoTeamsAndOldOrFarAwayGamesAreLeftOut() {
-        val chans = listOf(ch(1, "Eurosport 1", "1"))
-        val guide = listOf(e("Formula 1: Monaco Grand Prix", now - 600, 150), e("Premier League: Old v Game", now - 9000), e("Premier League: Far v Away", now + 3 * 86400))
-        val leagues = IptvSports.build(cats, chans, { guide }, now)
-        assertEquals(listOf("Formula 1"), leagues.map { it.name })
-        assertEquals("Formula 1: Monaco Grand Prix", leagues[0].games[0].title)
+    @Test fun anUnlabelledGameOnAnOtherwiseNonSportChannelIsNotFootball() {
+        val chans = listOf(ch(3, "ITV4", "2"))
+        val sections = IptvSports.build(cats, chans, { listOf(e("Dr Who v The Daleks", now)) }, now)
+        assertTrue(sections.isEmpty())
+    }
+
+    @Test fun oldOrFarAwayGamesAreLeftOut() {
+        val chans = listOf(ch(1, "Sky Sports 1", "1"))
+        val guide = listOf(e("Premier League: Old v Game", now - 9000), e("Premier League: Far v Away", now + 3 * 86400))
+        assertTrue(IptvSports.build(cats, chans, { guide }, now).isEmpty())
     }
 
     @Test fun qualityScoreReadsTheNameTags() {
