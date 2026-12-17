@@ -510,6 +510,8 @@ object NativeIptvVod {
         chipRow.removeAllViews()
         for (c in cats.take(80)) {
             val p = Pill(activity!!, c.name) { pickCategory(c.id) }; p.tag = c.id; p.chosen = c.id == catId; p.restyle()
+            // Up from any chip goes to the Live / Sports / Movies / Series buttons (the current mode's one)
+            p.setOnKeyListener { _, k, e -> if (k == KeyEvent.KEYCODE_DPAD_UP && e.action == KeyEvent.ACTION_DOWN) { (0 until pills.childCount).map { pills.getChildAt(it) }.firstOrNull { it.tag == mode }?.requestFocus() ?: pills.getChildAt(0)?.requestFocus(); true } else false }
             chipRow.addView(p, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = px(12f) })
         }
     }
