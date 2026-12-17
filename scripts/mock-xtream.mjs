@@ -136,7 +136,17 @@ function handler(isPrimary) {
       for (let i = 1; i <= Math.min(N_CH, 200); i++) rows.push(`<channel id="ch${i}.mock"><display-name>Mock ${i}</display-name></channel>`);
       const now = Math.floor((Date.now() + SKEW) / 1800000) * 1800;
       const f = (s) => new Date(s * 1000).toISOString().replace(/[-:T]/g, "").slice(0, 14) + " +0000";
-      for (const c of liveStreams.slice(0, 2000)) for (let k = 0; k < 6; k++) rows.push(`<programme start="${f(now + k * 1800)}" stop="${f(now + (k + 1) * 1800)}" channel="${c.epg_channel_id}"><title>Guide ${c.stream_id}-${k}</title><desc>Invented.</desc></programme>`);
+      // sport channels get two-hour games ("League: A v B"); channels with the same id modulo 8 carry the same games, so a game is on several channels
+      const TEAMS = ["Arsenal", "Chelsea", "Everton", "Fulham", "Leeds", "Wolves", "Spurs", "Villa"], LEAGUES = ["Premier League", "Champions League", "NBA"];
+      const sportCat = new Set(liveCats.filter((x) => /SPORT/.test(x.category_name)).map((x) => x.category_id));
+      const g2 = Math.floor((Date.now() + SKEW) / 7200000) * 7200;
+      for (const c of liveStreams.slice(0, 2000)) if (sportCat.has(c.category_id) && c.epg_channel_id) {
+        for (let k = -1; k < 18; k++) {
+          const n = (k + 5) * 8 + (c.stream_id % 8), home = TEAMS[n % 8], away = TEAMS[(n * 5 + 3) % 8 === n % 8 ? (n + 1) % 8 : (n * 5 + 3) % 8];
+          rows.push(`<programme start="${f(g2 + k * 7200)}" stop="${f(g2 + (k + 1) * 7200)}" channel="${c.epg_channel_id}"><title>${LEAGUES[n % 3]}: ${home} v ${away}</title><desc>Invented game.</desc></programme>`);
+        }
+      }
+      for (const c of liveStreams.slice(0, 2000)) if (!sportCat.has(c.category_id)) for (let k = 0; k < 6; k++) rows.push(`<programme start="${f(now + k * 1800)}" stop="${f(now + (k + 1) * 1800)}" channel="${c.epg_channel_id}"><title>Guide ${c.stream_id}-${k}</title><desc>Invented.</desc></programme>`);
       rows.push("</tv>");
       return send(res, 200, rows.join("\n"), "application/xml");
     }

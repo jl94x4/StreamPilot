@@ -31,6 +31,8 @@ import com.servermanagerportal.mediaplayer.data.iptv.IptvAccounts
 import com.servermanagerportal.mediaplayer.data.iptv.IptvAdult
 import com.servermanagerportal.mediaplayer.data.iptv.XtreamSource
 import com.servermanagerportal.mediaplayer.data.iptv.IptvProgress
+import com.servermanagerportal.mediaplayer.data.iptv.SportsGame
+import com.servermanagerportal.mediaplayer.data.iptv.SportsLeague
 import com.servermanagerportal.mediaplayer.data.iptv.IptvVod
 import com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher
 import com.servermanagerportal.mediaplayer.data.iptv.LiveCategory
@@ -63,6 +65,9 @@ object NativeIptvVod {
     private var catId = ""
     private var shown: List<VodItem> = emptyList()
     private var gen = 0
+    private var leagues: List<SportsLeague> = emptyList()
+    private var games: List<SportsGame> = emptyList()
+    private var sportsToken = 0
     private var detail: View? = null
     private var detailItem: VodItem? = null
     private var gridPos = 0
@@ -188,6 +193,8 @@ object NativeIptvVod {
 
     private fun loadCategories(keepCat: Boolean) {
         val v = vod ?: return
+        (grid.layoutManager as GridLayoutManager).spanCount = if (mode == "sports") 3 else 7
+        if (mode == "sports") { loadSports(keepCat); return }
         val g = ++gen
         val prefKey = "iptv.vodCat.$mode"
         status("Loading " + mode + "...")
@@ -205,7 +212,62 @@ object NativeIptvVod {
         }.start()
     }
 
+    private fun showLeague(id: String) {
+        val l = leagues.firstOrNull { it.name == id } ?: leagues.firstOrNull()
+        catId = l?.name.orEmpty(); games = l?.games.orEmpty()
+        shown = games.mapIndexed { i, g -> VodItem(i.toLong(), g.title, "", "", catId, "", "") }
+        AppPrefs(activity!!.applicationContext).put("iptv.vodCat.sports", catId)
+        for (i in 0 until chipRow.childCount) (chipRow.getChildAt(i) as Pill).let { p -> p.chosen = p.tag == catId; p.restyle() }
+        adapter.notifyDataSetChanged(); grid.scrollToPosition(0)
+        status(if (shown.isEmpty()) "No games in this league." else "")
+    }
+
+    /** The Sports page: leagues as chips, games as cards; OK on a game lists the channels showing it. The guide file is read in the background, so this asks again while it is loading. */
+    private fun loadSports(keepCat: Boolean) {
+        val a = activity ?: return; val c = a.applicationContext
+        val token = ++sportsToken; ++gen
+        status("Looking for games..."); title.text = "IPTV"
+        Thread {
+            val res = try { XtreamSource.forStore(AppPrefs(c), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(c) }).sports() } catch (_: Exception) { null }
+            a.runOnUiThread {
+                if (!open || mode != "sports" || token != sportsToken) return@runOnUiThread
+                when {
+                    res == null -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("Could not load the channel list from the server.") }
+                    res.state == "loading" -> { status("Reading the guide file... this can take a minute with a big provider."); ui.postDelayed({ if (open && mode == "sports" && token == sportsToken) loadSports(keepCat) }, 5000) }
+                    res.state == "none" -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("This account has no guide file (XMLTV), so games cannot be matched. Add a guide address in Settings > IPTV.") }
+                    else -> {
+                        val now = System.currentTimeMillis() / 1000
+                        leagues = res.leagues
+                        cats = leagues.map { LiveCategory(it.name, (if (it.liveCount(now) > 0) "\u25CF " else "") + it.name + "  " + it.games.size) }
+                        val saved = if (keepCat) catId else AppPrefs(c).get("iptv.vodCat.sports").orEmpty()
+                        catId = leagues.firstOrNull { it.name == saved }?.name ?: leagues.firstOrNull()?.name.orEmpty()
+                        drawChips(); showLeague(catId)
+                        if (leagues.isEmpty()) status("No games found in the guide for the next 36 hours.") else focusFirstCard()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun whenText(g: SportsGame): String {
+        val now = System.currentTimeMillis() / 1000
+        if (g.live(now)) return "On now"
+        val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+        val d = java.util.Date(g.start * 1000)
+        val t = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(d)
+        return if (day.format(d) == day.format(java.util.Date())) "Today $t" else java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault()).format(d)
+    }
+
+    /** The channels showing a game, best picture first; one channel plays at once. */
+    private fun chooseChannel(g: SportsGame) {
+        val a = activity ?: return
+        fun play(i: Int) { val ch = g.channels[i]; playChannel(VodItem(ch.streamId, ch.name, "", "", "", "", "")) }
+        if (g.channels.size == 1) { play(0); return }
+        android.app.AlertDialog.Builder(a).setTitle(g.title + "  \u00B7  " + whenText(g)).setItems(g.channels.map { it.name }.toTypedArray()) { _, i -> play(i) }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun pickCategory(id: String) {
+        if (mode == "sports") { showLeague(id); return }
         val v = vod ?: return
         val g = ++gen
         catId = id
@@ -267,6 +329,7 @@ object NativeIptvVod {
         val img = ImageView(c)
         val name = TextView(c)
         val mark = TextView(c)
+        val big = TextView(c)
         init {
             orientation = VERTICAL; isFocusable = true; isClickable = true
             img.scaleType = ImageView.ScaleType.CENTER_CROP
@@ -275,6 +338,9 @@ object NativeIptvVod {
             val frame = FrameLayout(c); frame.addView(img, FrameLayout.LayoutParams(-1, -1))
             mark.setTextColor(Color.WHITE); mark.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(22f).toFloat()); mark.typeface = Typeface.DEFAULT_BOLD
             mark.setPadding(px(10f), px(2f), px(10f), px(2f)); mark.background = GradientDrawable().apply { cornerRadius = px(8f).toFloat(); setColor(Color.argb(210, 0, 0, 0)) }
+            big.setTextColor(Color.WHITE); big.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(34f).toFloat()); big.typeface = Typeface.DEFAULT_BOLD; big.gravity = Gravity.CENTER; big.maxLines = 4; big.ellipsize = TextUtils.TruncateAt.END; big.visibility = View.GONE
+            big.setPadding(px(16f), px(40f), px(16f), px(16f))
+            frame.addView(big, FrameLayout.LayoutParams(-1, -1))
             frame.addView(mark, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, px(8f), px(8f), 0) })
             addView(frame, LayoutParams(-1, 0, 1f))
             name.setTextColor(Color.WHITE); name.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(21f).toFloat()); name.maxLines = 2; name.ellipsize = TextUtils.TruncateAt.END
@@ -292,13 +358,28 @@ object NativeIptvVod {
 
     private class CardAdapter : RecyclerView.Adapter<VH>() {
         override fun getItemCount() = shown.size
+        override fun getItemViewType(position: Int) = if (mode == "sports") 1 else 0
         override fun onCreateViewHolder(parent: ViewGroup, t: Int): VH {
             val c = Card(parent.context)
-            c.layoutParams = RecyclerView.LayoutParams(px(1730f) / 7, px(1730f) / 7 * 3 / 2 + px(64f) + px(12f))
+            c.layoutParams = if (t == 1) RecyclerView.LayoutParams(px(1730f) / 3, px(250f) + px(64f) + px(12f)) else RecyclerView.LayoutParams(px(1730f) / 7, px(1730f) / 7 * 3 / 2 + px(64f) + px(12f))
             return VH(c)
         }
         override fun onBindViewHolder(h: VH, pos: Int) {
             val item = shown[pos]; val c = h.card
+            if (mode == "sports") {
+                val g = games.getOrNull(item.id.toInt()) ?: return
+                val live = g.live(System.currentTimeMillis() / 1000)
+                c.big.visibility = View.VISIBLE; c.big.text = if (g.home.isNotEmpty()) g.home + "\nv\n" + g.away else g.title
+                c.img.setImageDrawable(null); c.img.tag = null
+                c.img.background = GradientDrawable().apply { cornerRadius = px(10f).toFloat(); setColor(if (live) Color.argb(110, 200, 40, 40) else Color.argb(60, 255, 255, 255)) }
+                c.mark.visibility = View.VISIBLE; c.mark.text = if (live) "LIVE" else whenText(g); c.mark.setTextColor(if (live) Color.rgb(255, 110, 110) else Color.WHITE)
+                c.name.text = (if (live) "On now" else whenText(g)) + "  \u00B7  " + g.channels.size + (if (g.channels.size == 1) " channel" else " channels")
+                c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); chooseChannel(g) }
+                c.setOnLongClickListener(null); c.isLongClickable = false
+                return
+            }
+            c.big.visibility = View.GONE; c.mark.setTextColor(Color.WHITE)
+            c.img.background = GradientDrawable().apply { cornerRadius = px(10f).toFloat(); setColor(Color.argb(60, 255, 255, 255)) }
             val live = mode == "live"
             c.name.text = if (live) ((if (favKey(item.id) in favs(c.context)) "\u2605 " else "") + item.title + (nowOn[item.id]?.let { "\n" + it } ?: "")) else item.title
             c.img.scaleType = if (live) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
@@ -333,7 +414,7 @@ object NativeIptvVod {
         title = TextView(a); title.text = "IPTV"; title.setTextColor(Color.WHITE); title.typeface = Typeface.DEFAULT_BOLD; title.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(56f).toFloat())
         head.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         pills = LinearLayout(a)
-        for ((id, label) in listOf("live" to "Live", "movies" to "Movies", "series" to "Series")) {
+        for ((id, label) in listOf("live" to "Live", "sports" to "Sports", "movies" to "Movies", "series" to "Series")) {
             val p = Pill(a, label) { setMode(id) }; p.tag = id; p.big = true
             pills.addView(p, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(14f) })
         }

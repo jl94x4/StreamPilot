@@ -119,6 +119,21 @@ class XtreamSource(
     /** The provider's untouched lists, for the sorter's preview. Null when the account did not answer. */
     fun rawLists(): Pair<List<LiveCategory>, List<LiveChannel>>? { val a = on() ?: return null; val l = load(a) ?: return null; return l.rawCategories to l.rawChannels }
 
+    /** What the Sports section shows: [state] is "ready", "loading" (the guide file is still being read) or "none" (the account has no guide file). */
+    class Sports(val state: String, val leagues: List<SportsLeague>)
+
+    /** Games found in the guide, by league (after the sorter's hides and renames). Reads the guide in the background the first time, so call again while it says loading. */
+    fun sports(): Sports? {
+        val a = on() ?: return null
+        val l = load(a) ?: return null
+        val v = view(l)
+        val c = client(a)
+        val guide = guideFor(a, c)
+        if (guide == null) { val g = guideState; return Sports(if (g != null && g.accountId == a.id) "none" else "loading", emptyList()) }
+        val raw = l.rawChannels.associate { it.streamId to it.name }
+        return Sports("ready", IptvSports.build(v.categories, v.channels, { guide.forChannel(it.epgId) }, now() / 1000, { raw[it.streamId] ?: it.name }))
+    }
+
     /** Forgets what was sorted so the next look applies the saved rules. */
     fun resort() { lists?.view = null }
 
