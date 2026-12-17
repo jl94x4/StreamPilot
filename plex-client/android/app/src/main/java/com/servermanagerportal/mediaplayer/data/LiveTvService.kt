@@ -13,8 +13,8 @@ class LiveTvService(
     private val client: PlexClient,
     private val state: PlexState,
     private val now: () -> Long = System::currentTimeMillis,
-    /** Plex's free channels, shown after the DVR's; null when this caller has none. */
-    private val free: PlexFreeTv? = null,
+    /** The free services (Plex, Pluto ...), shown after the DVR's, one tab each; empty when this caller has none. */
+    private val free: List<FreeTvSource> = emptyList(),
 ) {
     companion object {
         private class Hit(val prefix: String, val query: Int)
@@ -66,23 +66,39 @@ class LiveTvService(
 
     fun sources(): JSONObject {
         val dvrs = state.enabledServers().flatMap { server -> try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() } }
-        val all = dvrs + listOfNotNull(freeSource(numberAfter(dvrs)))
+        val all = dvrs + freeSources(numberAfter(dvrs))
         return JSONObject().put("sources", JSONArray(all))
             .put("available", all.any { Js.list(it.opt("channels")).isNotEmpty() })
     }
 
-    private fun freeSource(numberFrom: Int): JSONObject? = try { free?.source(numberFrom) } catch (_: Exception) { null }
+    private fun freeSources(from: Int): List<JSONObject> {
+        var n = from
+        val out = ArrayList<JSONObject>()
+        for (f in free) {
+            val src = try { f.source(n) } catch (_: Exception) { null } ?: continue
+            out.add(src)
+            n += Js.list(src.opt("channels")).size
+        }
+        return out
+    }
+
+    /** The first channel number each free service takes: they follow the DVR's and each other, so no number repeats. */
+    private fun freeStarts(dvrSources: List<JSONObject>): Map<String, Int> {
+        var n = numberAfter(dvrSources)
+        val out = LinkedHashMap<String, Int>()
+        for (f in free) { out[f.id] = n; n += try { f.channelCount() } catch (_: Exception) { 0 } }
+        return out
+    }
 
     /** The first number the free channels take: one past the highest numeric DVR channel, so the two lists never repeat a number. */
     private fun numberAfter(dvrSources: List<JSONObject>): Int =
         (dvrSources.flatMap { Js.list(it.opt("channels")) }.mapNotNull { Js.str(it.opt("number")).trim().toIntOrNull() }.maxOrNull() ?: 0) + 1
 
     /** More free guide rows, behind the first page: channels [skip] on. */
-    fun freeGuidePage(startsAt: Long, endsAt: Long, numberFrom: Int, skip: Int): List<JSONObject> =
-        try { free?.guideRows(startsAt, endsAt, numberFrom, skip, PlexFreeTv.GUIDE_PAGE) ?: emptyList() } catch (_: Exception) { emptyList() }
+    fun freeGuidePage(sourceId: String, startsAt: Long, endsAt: Long, numberFrom: Int, skip: Int): List<JSONObject> =
+        try { free.firstOrNull { it.id == sourceId }?.guideRows(startsAt, endsAt, numberFrom, skip, PlexFreeTv.GUIDE_PAGE) ?: emptyList() } catch (_: Exception) { emptyList() }
 
-    fun freeChannelCount(): Int = try { free?.channelCount() ?: 0 } catch (_: Exception) { 0 }
-    private fun freeWanted(query: Map<String, String>): Boolean { val w = query["server"].orEmpty(); return w.isEmpty() || w == PlexFreeTv.SOURCE_ID }
+    private fun freeWanted(query: Map<String, String>, id: String): Boolean { val w = query["server"].orEmpty(); return w.isEmpty() || w == id }
 
     // ---- guide ----
 
@@ -140,11 +156,13 @@ class LiveTvService(
                     })))
             }
         }
-        if (free != null && freeWanted(query)) {
-            val numberFrom = numberAfter(dvrSources)
-            val rows = try { free.guideRows(startsAt, endsAt, numberFrom) } catch (_: Exception) { emptyList() }
+        val starts = freeStarts(dvrSources)
+        for (f in free) {
+            if (!freeWanted(query, f.id)) continue
+            val numberFrom = starts[f.id] ?: 1
+            val rows = try { f.guideRows(startsAt, endsAt, numberFrom, 0, PlexFreeTv.GUIDE_CHANNELS) } catch (_: Exception) { emptyList() }
             if (rows.isNotEmpty()) guides.add(JSONObject()
-                .put("source", JSONObject().put("numberFrom", numberFrom).put("channelCount", free.channelCount()).put("id", PlexFreeTv.SOURCE_ID).put("serverId", PlexFreeTv.SOURCE_ID).put("serverName", PlexFreeTv.SOURCE_NAME).put("tuners", JSONObject.NULL))
+                .put("source", JSONObject().put("numberFrom", numberFrom).put("channelCount", try { f.channelCount() } catch (_: Exception) { 0 }).put("id", f.id).put("serverId", f.id).put("serverName", f.name).put("tuners", JSONObject.NULL))
                 .put("startsAt", startsAt).put("endsAt", endsAt).put("rows", JSONArray(rows)))
         }
         return JSONObject().put("startsAt", startsAt).put("endsAt", endsAt).put("guides", JSONArray(guides))
@@ -221,7 +239,8 @@ class LiveTvService(
                 items.addAll(enrichWithLibraryArt(airings, server))
             }
         }
-        if (free != null && freeWanted(query)) items.addAll(try { free.onNow(numberAfter(dvrSeen)) } catch (_: Exception) { emptyList() })
+        val onNowStarts = freeStarts(dvrSeen)
+        for (f in free) if (freeWanted(query, f.id)) items.addAll(try { f.onNow(onNowStarts[f.id] ?: 1) } catch (_: Exception) { emptyList() })
         return JSONObject().put("items", JSONArray(items))
     }
 }

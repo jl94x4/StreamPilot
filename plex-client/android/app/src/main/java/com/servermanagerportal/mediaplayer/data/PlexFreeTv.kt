@@ -31,7 +31,10 @@ class PlexFreeTv(
     /** Channel ids the person starred (hold OK on a channel in the guide); they sort first. */
     private val favorites: () -> Set<String> = { emptySet() },
     private val now: () -> Long = System::currentTimeMillis,
-) {
+) : FreeTvSource {
+    override val id = SOURCE_ID
+    override val name = SOURCE_NAME
+
     companion object {
         const val SOURCE_ID = "plexfree"
         const val HOST = "https://epg.provider.plex.tv"
@@ -138,7 +141,7 @@ class PlexFreeTv(
      * The region's channels, featured ones first, numbered 1..n. Empty when the region has none (or Plex refused the account),
      * so the source hides itself; a failed lookup is retried after a few minutes rather than on every screen.
      */
-    fun channels(numberFrom: Int = 1): List<JSONObject> {
+    override fun channels(numberFrom: Int): List<JSONObject> {
         val base = lineupChannels()
         if (base.isEmpty()) return base
         val fav = favorites()
@@ -163,7 +166,7 @@ class PlexFreeTv(
     }
 
     /** The source as `/livetv/sources` lists a DVR; null when there are no channels. */
-    fun source(numberFrom: Int = 1): JSONObject? {
+    override fun source(numberFrom: Int): JSONObject? {
         val channels = channels(numberFrom)
         if (channels.isEmpty()) return null
         return JSONObject().put("id", SOURCE_ID).put("serverId", SOURCE_ID).put("serverName", SOURCE_NAME).put("free", true)
@@ -180,10 +183,10 @@ class PlexFreeTv(
         return metas.mapNotNull { mapAiring(it, channel) }
     }
 
-    fun channelCount(): Int = lineupChannels().size
+    override fun channelCount(): Int = lineupChannels().size
 
     /** Guide rows for channels [skip] until [skip] + [take] (the first page comes with the guide, the rest load behind it). */
-    fun guideRows(startsAt: Long, endsAt: Long, numberFrom: Int = 1, skip: Int = 0, take: Int = GUIDE_CHANNELS): List<JSONObject> {
+    override fun guideRows(startsAt: Long, endsAt: Long, numberFrom: Int, skip: Int, take: Int): List<JSONObject> {
         val all = channels(numberFrom)
         if (all.isEmpty()) return emptyList()
         val dayKeys = gridDays(startsAt, endsAt)
@@ -198,7 +201,7 @@ class PlexFreeTv(
     }
 
     /** What the curated "What's On Now" hub lists, as airings on their channels. */
-    fun onNow(numberFrom: Int = 1): List<JSONObject> {
+    override fun onNow(numberFrom: Int): List<JSONObject> {
         val byId = channels(numberFrom).associateBy { s(it.opt("id")) }
         if (byId.isEmpty()) return emptyList()
         val rows = Js.list(PlexClient.containerOf(get("/hubs/sections/home/whatsOnNow", 12000)).opt("Metadata"))
@@ -213,7 +216,7 @@ class PlexFreeTv(
      * `POST /livetv/tune` for a free channel: the playlist address with the account token in the query, and the item the player
      * shows. There is no session to start or stop on any server, and nothing is reported back while it plays.
      */
-    fun tune(body: JSONObject): JSONObject {
+    override fun tune(body: JSONObject): JSONObject {
         val wanted = listOf(body.opt("channelId"), body.opt("channelKey"), body.optJSONObject("item")?.opt("liveChannelId")).map { s(it).trim() }.firstOrNull { it.isNotEmpty() }
             ?: throw PlexHttpException(0, "Pick a channel.")
         val channel = channels().firstOrNull { s(it.opt("id")) == wanted || s(it.opt("number")) == wanted }

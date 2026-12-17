@@ -122,6 +122,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("showWatchlist")
         r.tg("showOnNowHome")
         r.tg("showFreeChannels", on = settings.optBoolean("showFreeChannels", true))
+        r.tg("showPlutoChannels", on = settings.optBoolean("showPlutoChannels", true))
         val trailers = str("homeTrailers", "off")
         r.ch("homeTrailers", trailers, pick("homeTrailers", listOf("off", "tv", "movies", "both")))
         if (trailers != "off") {

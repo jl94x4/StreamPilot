@@ -35,8 +35,10 @@ class PlexRoutes(
     private val sub by lazy { ItemSubRoutes(client, state, items, transport = transport, sender = sender) }
     private val activity by lazy { ActivityPages(client, state, transport, accountToken = tokens.session) }
     private val writes by lazy { PlexWrites(client, state, transport, sender, accountToken = tokens.session) }
-    private val free by lazy { PlexFreeTv.create(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }, { authStore?.let { PlexFreeTv.readFavorites(it) } ?: emptySet() }) { nativeSettings } }
-    private val live by lazy { LiveTvService(client, state, free = free) }
+    private val plexFree by lazy { PlexFreeTv.create(transport, state::clientId, { tokens.session().ifEmpty { tokens.owner() } }, { authStore?.let { PlexFreeTv.readFavorites(it) } ?: emptySet() }) { nativeSettings } }
+    private val pluto by lazy { PlutoTv(transport, { nativeSettings?.player()?.optBoolean("showPlutoChannels", true) != false }, { authStore?.let { PlexFreeTv.readFavorites(it) } ?: emptySet() }) }
+    private val freeSources: List<FreeTvSource> by lazy { listOf(plexFree, pluto) }
+    private val live by lazy { LiveTvService(client, state, free = freeSources) }
     private val manage by lazy { ManageService(client, state, transport, sender, bodySender) }
     private val people by lazy { PersonProfiles(transport, state::clientId, tokens.session) }
     private val portalClient by lazy { PortalClient(tokens.portal, tokens.session, transport) }
@@ -265,7 +267,7 @@ class PlexRoutes(
                 get && seg.getOrNull(1) == "guide" -> return live.guide(q)
                 get && seg.getOrNull(1) == "onnow" -> return live.onNow(q)
                 get && seg.getOrNull(1) == "backdrop" -> return backdrops.backdrop(q)
-                m == "POST" && seg.getOrNull(1) == "tune" && body.optString("dvrId") == PlexFreeTv.SOURCE_ID -> return free.tune(body)
+                m == "POST" && seg.getOrNull(1) == "tune" && freeSources.any { it.id == body.optString("dvrId") } -> return freeSources.first { it.id == body.optString("dvrId") }.tune(body)
                 m == "POST" && seg.getOrNull(1) == "tune" -> return LiveTvTune(client, state, transport, poster).tune(body, server)
                 m == "POST" && seg.getOrNull(1) == "stop" -> return LiveTvTune(client, state, transport, poster).stop(body, server)
             }
