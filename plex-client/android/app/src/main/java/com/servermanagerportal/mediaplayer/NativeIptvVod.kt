@@ -254,7 +254,7 @@ object NativeIptvVod {
                 when {
                     res == null -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("Could not load the channel list from the server.") }
                     res.state == "loading" -> { status("Reading the guide file... this can take a minute with a big provider."); ui.postDelayed({ if (open && mode == "sports" && token == sportsToken) loadSports(keepCat) }, 5000) }
-                    res.state == "none" -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("This account has no guide file (XMLTV), so games cannot be matched. Add a guide address in Settings > IPTV.") }
+                    res.state == "none" -> { leagues = emptyList(); cats = emptyList(); shown = emptyList(); drawChips(); adapter.notifyDataSetChanged(); status("The guide file could not be loaded (the provider may refuse a second download within a few minutes, or the account has none). Press Sports again in a minute, or add a guide address in Settings > IPTV.") }
                     else -> {
                         val now = System.currentTimeMillis() / 1000
                         leagues = res.leagues
@@ -469,6 +469,7 @@ object NativeIptvVod {
     }
 
     private fun build(a: Activity): Root {
+        com.servermanagerportal.mediaplayer.data.iptv.XmltvFetch.cacheDir = a.applicationContext.cacheDir
         val r = Root(a)
         r.setBackgroundColor(NativeTheme.surface)
         val col = LinearLayout(a); col.orientation = LinearLayout.VERTICAL; col.setPadding(px(130f), px(54f), px(60f), px(10f))

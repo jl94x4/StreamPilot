@@ -56,8 +56,8 @@ class XtreamSource(
         @Volatile private var guideState: GuideState? = null
         @Volatile private var guideLoading = false
         private const val GUIDE_TTL_MS = 6 * 3600_000L
-        private const val GUIDE_RETRY_MS = 10 * 60_000L
-        fun clearCaches() { lists = null; epg.clear(); guideState = null; IptvVod.clearCaches() }
+        private const val GUIDE_RETRY_MS = 90_000L
+        fun clearCaches() { lists = null; epg.clear(); guideState = null; XmltvFetch.clear(); IptvVod.clearCaches() }
 
         /** What the cache holds, for Settings > IPTV > Cache. */
         fun cacheInfo(): String {
