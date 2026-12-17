@@ -185,7 +185,8 @@ object NativeIptvVod {
         vod = IptvVod(acc, HttpUrlTransport(), { IptvAdult.withFilter(AppPrefs(c).get(rulesKey).orEmpty(), IptvAdult.shown(AppPrefs(c))) }, lists = { val l = com.servermanagerportal.mediaplayer.data.iptv.IptvLists(AppPrefs(c), acc.id); l.names().associateWith { l.ids(it).toSet() } })
         progress = IptvProgress(AppPrefs(c), acc.id)
         if (root == null || root?.context !== activity) root = build(activity)
-        mode = startMode; open = true; detail?.let { (root as ViewGroup).removeView(it) }; detail = null
+        mode = AppPrefs(c).get("iptv.lastMode").orEmpty().takeIf { it in setOf("live", "sports", "movies", "series") } ?: startMode // the tab you were last on
+        open = true; detail?.let { (root as ViewGroup).removeView(it) }; detail = null
         NativeHomePlugin.instance?.showExternalScreen(root)
         restylePills(); loadCategories(false)
     }
@@ -507,7 +508,8 @@ object NativeIptvVod {
         val a = activity ?: return
         if (a == null) return
         if (id == mode) return
-        mode = id; shown = emptyList(); adapter.notifyDataSetChanged(); restylePills(); loadCategories(false)
+        mode = id; activity?.let { AppPrefs(it.applicationContext).put("iptv.lastMode", id) }
+        shown = emptyList(); adapter.notifyDataSetChanged(); restylePills(); loadCategories(false)
     }
 
     private fun drawChips() {
