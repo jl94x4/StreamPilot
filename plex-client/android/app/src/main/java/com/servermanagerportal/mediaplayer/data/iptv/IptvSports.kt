@@ -187,7 +187,7 @@ object IptvSports {
      * channel names the listings give. Nothing is read from the guide, so this is quick; the channels of one game are found when it is opened.
      */
     fun fromFixtures(fixtures: List<Fixture>, listings: List<UkListing>, now: Long): List<SportsLeague> {
-        val sorted = fixtures.filter { it.end > now && it.start <= now + 4 * 86400 }.sortedBy { it.start }
+        val sorted = fixtures.filter { it.end > now && it.start <= now + 3 * 86400 }.sortedBy { it.start }
         val starts = LongArray(sorted.size) { sorted[it].start }
         val uk = HashMap<Fixture, LinkedHashSet<String>>()
         for (l in listings) {

@@ -335,7 +335,7 @@ object NativeIptvVod {
         val more = g.unconfirmed.isNotEmpty()
         if (g.channels.size == 1 && !more) { play(0); return }
         val title = g.title + "  \u00B7  " + whenText(g)
-        val labels = g.channels.map { it.name } + (if (more) listOf("More sports channels (no guide data)...") else emptyList())
+        val labels = g.channels.map { it.name } + (if (more) listOf(if (g.channels.isEmpty()) "Sports channels (no guide listing for this game yet)..." else "More sports channels (no guide data)...") else emptyList())
         NativeIptvDialog.list(a, title, labels) { i ->
             if (i < g.channels.size) play(i)
             else NativeIptvDialog.list(a, "Sports channels with no guide data", g.unconfirmed.map { it.name }) { j -> val ch = g.unconfirmed[j]; playChannel(VodItem(ch.streamId, ch.name, "", "", "", "", "")) }
@@ -532,7 +532,10 @@ object NativeIptvVod {
     private fun build(a: Activity): Root {
         com.servermanagerportal.mediaplayer.data.iptv.XmltvFetch.cacheDir = a.applicationContext.cacheDir
         // start reading the guide file in the background a few seconds after the page opens, so Sports is ready (or nearly) when it is pressed
-        Thread { try { Thread.sleep(4000); XtreamSource.forStore(AppPrefs(a.applicationContext), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(a.applicationContext) }).warmGuide() } catch (_: Exception) {} }.also { it.isDaemon = true; it.name = "iptv-guide-warm" }.start()
+        // then again as often as Settings > IPTV > Refresh says while the page stays open, so the guide and channel list stay current
+        fun warm() { Thread { try { XtreamSource.forStore(AppPrefs(a.applicationContext), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(a.applicationContext) }).warmGuide() } catch (_: Exception) {} }.also { it.isDaemon = true; it.name = "iptv-refresh" }.start() }
+        fun again() { ui.postDelayed({ if (open) { warm(); again() } }, maxOf(15L, XtreamSource.refreshMinutes(AppPrefs(a.applicationContext))) * 60_000L) }
+        ui.postDelayed({ if (open) { warm(); again() } }, 4000)
         val r = Root(a)
         r.setBackgroundColor(NativeTheme.surface)
         val col = LinearLayout(a); col.orientation = LinearLayout.VERTICAL; col.setPadding(px(130f), px(54f), px(60f), px(10f))

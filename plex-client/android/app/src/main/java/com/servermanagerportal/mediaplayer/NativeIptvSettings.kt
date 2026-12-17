@@ -263,10 +263,9 @@ object NativeIptvSettings {
             h(out, "Sports")
             btn(out, "Club and league logos: " + (if (com.servermanagerportal.mediaplayer.data.iptv.SportsLogos.enabled(prefs)) "on" else "off") + " (press to change)", "iptv~logos")
             p(out, "Logos come from TheSportsDB, a free public sports database. Only team and league names are sent, never your login or channels. Answers are kept on this device.", false)
-            h(out, "Sports")
-            btn(out, "Club and league logos: " + (if (com.servermanagerportal.mediaplayer.data.iptv.SportsLogos.enabled(prefs)) "on" else "off") + " (press to change)", "iptv~logos")
-            p(out, "Logos come from TheSportsDB, a free public sports database. Only team and league names are sent, never your login or channels. Answers are kept on this device.", false)
             h(out, "Cache")
+            btn(out, "Refresh the guide and channels: " + XtreamSource.refreshLabel(XtreamSource.refreshMinutes(prefs)) + " (press to change)", "iptv~refresh")
+            p(out, "How old the channel list and guide may get before they are fetched again. Providers may refuse downloads that come too often, so a longer time is safer.", false)
             p(out, XtreamSource.cacheInfo())
             btn(out, if (cacheCleared) "Cleared. Lists reload on the next look" else "Clear cached lists and guide", "iptv~cache")
             if (message.isNotEmpty()) p(out, message, messageErr)
@@ -334,7 +333,7 @@ object NativeIptvSettings {
             key == "iptv~new" -> open(c, null)
             key == "iptv~newm3u" -> { open(c, null); form?.playlist = true }
             key == "iptv~logos" -> { val prefs = AppPrefs(c); prefs.put(com.servermanagerportal.mediaplayer.data.iptv.SportsLogos.ON, if (com.servermanagerportal.mediaplayer.data.iptv.SportsLogos.enabled(prefs)) "0" else "1"); NativeIptvVod.reload() }
-            key == "iptv~logos" -> { val prefs = AppPrefs(c); prefs.put(com.servermanagerportal.mediaplayer.data.iptv.SportsLogos.ON, if (com.servermanagerportal.mediaplayer.data.iptv.SportsLogos.enabled(prefs)) "0" else "1"); NativeIptvVod.reload() }
+            key == "iptv~refresh" -> { val prefs = AppPrefs(c); val all = XtreamSource.REFRESH_MINUTES; val cur = XtreamSource.refreshMinutes(prefs); prefs.put(XtreamSource.KEY_REFRESH, all[(all.indexOf(cur) + 1) % all.size].toString()); push() }
             key == "iptv~adult" -> {
                 val prefs = AppPrefs(c)
                 if (IptvAdult.shown(prefs)) { prefs.put(IptvAdult.KEY_SHOWN, "0"); XtreamSource.clearCaches(); NativeIptvVod.reload() }

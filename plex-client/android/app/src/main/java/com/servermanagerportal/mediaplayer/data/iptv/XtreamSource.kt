@@ -40,7 +40,12 @@ class XtreamSource(
         const val KEY_CATEGORY = "iptv.liveCategory"
         /** Most channels one category shows (the guide draws at most this many rows anyway). */
         const val MAX_CHANNELS = 480
-        private const val LIST_TTL_MS = 60 * 60_000L
+        /** How long channel lists and the guide are kept before they are fetched again; set from Settings > IPTV (every time IPTV opens = 5 minutes, then 1, 2, 3 or 6 hours). */
+        @Volatile var refreshMs = 60 * 60_000L
+        const val KEY_REFRESH = "iptv.refreshMin"
+        val REFRESH_MINUTES = listOf(5L, 60L, 120L, 180L, 360L)
+        fun refreshMinutes(store: KeyValueStore): Long = store.get(KEY_REFRESH)?.toLongOrNull()?.takeIf { it in REFRESH_MINUTES } ?: 60L
+        fun refreshLabel(m: Long) = when (m) { 5L -> "each time IPTV is opened"; 60L -> "every hour"; else -> "every " + (m / 60) + " hours" }
         private const val EPG_TTL_MS = 10 * 60_000L
         private const val EPG_EMPTY_TTL_MS = 2 * 60_000L
 
@@ -56,7 +61,6 @@ class XtreamSource(
         @Volatile private var guideState: GuideState? = null
         @Volatile private var guideLoading = false
         @Volatile private var sportsDone: Triple<String, Long, Sports>? = null // account, when, result: the matched page is kept 5 minutes
-        private const val GUIDE_TTL_MS = 3600_000L
         private const val GUIDE_RETRY_MS = 90_000L
         @Volatile private var fixturesDone: Pair<Long, Sports>? = null
         fun clearCaches() { sportsDone = null; fixturesDone = null; lists = null; epg.clear(); guideState = null; XmltvFetch.clear(); IptvVod.clearCaches() }
@@ -69,6 +73,7 @@ class XtreamSource(
         }
 
         fun forStore(store: KeyValueStore, cipher: SecretCipher, transport: PlexTransport, enabled: () -> Boolean, favorites: () -> Set<String>): XtreamSource {
+            refreshMs = refreshMinutes(store) * 60_000L; XmltvFetch.freshMs = refreshMs
             val ruleKey = { IptvAccounts(object : KeyValueWriter { override fun get(key: String) = store.get(key); override fun put(key: String, value: String) {}; override fun remove(key: String) {} }, cipher).active()?.id?.let { "iptv.rules.$it" } }
             val readOnly = object : KeyValueWriter {
                 override fun get(key: String) = store.get(key)
@@ -102,7 +107,7 @@ class XtreamSource(
 
     private fun load(a: XtreamAccount): Lists? {
         val cached = lists
-        if (cached != null && cached.accountId == a.id && now() - cached.at < LIST_TTL_MS) return cached
+        if (cached != null && cached.accountId == a.id && now() - cached.at < refreshMs) return cached
         return try {
             val c = client(a)
             Lists(now(), a.id, c.liveCategories(), c.liveChannels()).also { lists = it }
@@ -153,7 +158,7 @@ class XtreamSource(
     }
 
     /** Starts reading the guide file in the background (it is only needed to find a game's channels). */
-    fun warmGuide() { val a = on() ?: return; guideFor(a, client(a)) }
+    fun warmGuide() { val a = on() ?: return; load(a); guideFor(a, client(a)) }
 
     /** The playlist's channels for one game, found when it is opened: UK listing, then the guide around kick-off (when it has been read), then sports channels by name. */
     fun channelsFor(g: SportsGame): SportsGame? {
@@ -246,14 +251,14 @@ class XtreamSource(
     /** The XMLTV guide, read once in the background (a first look shows the provider's short guide, or nothing, until it is in). */
     private fun guideFor(a: XtreamAccount, c: XtreamClient): XmltvGuide? {
         val g = guideState
-        if (g != null && g.accountId == a.id && now() - g.at < (if (g.guide == null) GUIDE_RETRY_MS else GUIDE_TTL_MS)) return g.guide
+        if (g != null && g.accountId == a.id && now() - g.at < (if (g.guide == null) GUIDE_RETRY_MS else refreshMs)) return g.guide
         if (!guideLoading) {
             guideLoading = true
             Thread {
                 try {
                     val url = try { c.guideUrl() } catch (_: Exception) { "" }
                     val t = now() / 1000
-                    val got = if (url.isEmpty()) null else try { guideLoader(url, a.userAgent, t - 2 * 3600, t + 36 * 3600) } catch (_: Exception) { null }
+                    val got = if (url.isEmpty()) null else try { guideLoader(url, a.userAgent, t - 2 * 3600, t + 72 * 3600) } catch (_: Exception) { null }
                     guideState = GuideState(a.id, now(), got)
                 } finally { guideLoading = false }
             }.also { it.isDaemon = true; it.name = "iptv-xmltv" }.start()

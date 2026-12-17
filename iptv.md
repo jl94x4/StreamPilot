@@ -216,3 +216,5 @@ Feedback from two testers: the idea of a sports section is good, but the page sh
 - Cards no longer show 'N ch' (the count needs the full match); they show the UK channel name instead. OK?
 - Favourite teams as well as leagues, or leagues only to start?
 - Add more sports (tennis, rugby, cricket, UFC) in phase D, or keep the five?
+
+**Refresh and reach (17 Dec, tester feedback):** a game three days away has no guide listing yet, so the guide window is now 72 hours and the Sports page lists the next three days; a game still without a listing offers all sports channels as 'no guide listing for this game yet'. Settings > IPTV > Cache has 'Refresh the guide and channels': each time IPTV opens (5 minutes at most), or every 1, 2, 3 or 6 hours (default 1 hour); while the page stays open it refreshes in the background on that schedule. The saved guide file and channel lists use the same age. Fixed a duplicated 'Sports' block in the IPTV settings.

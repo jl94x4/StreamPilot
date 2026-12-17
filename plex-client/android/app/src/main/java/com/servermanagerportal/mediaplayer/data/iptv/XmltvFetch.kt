@@ -17,13 +17,14 @@ import java.util.zip.GZIPInputStream
 object XmltvFetch {
     /** Set by the app to its cache folder; null (tests) streams straight from the address. */
     @Volatile var cacheDir: File? = null
-    private const val FRESH_MS = 3600_000L
+    /** How old the saved guide file may be before it is downloaded again (Settings > IPTV: Refresh). */
+    @Volatile var freshMs = 3600_000L
 
     fun load(url: String, userAgent: String, timeoutMs: Int, from: Long, to: Long): XmltvGuide? {
         if (!url.startsWith("http", true)) return null
         val dir = cacheDir ?: return stream(url, userAgent, timeoutMs, from, to)
         val f = File(dir, "xmltv-" + Integer.toHexString(url.hashCode()) + ".bin")
-        if (f.exists() && System.currentTimeMillis() - f.lastModified() < FRESH_MS) fromFile(f, from, to)?.let { return it }
+        if (f.exists() && System.currentTimeMillis() - f.lastModified() < freshMs) fromFile(f, from, to)?.let { return it }
         val ok = try { download(url, userAgent, timeoutMs, f) } catch (e: Exception) { log("download failed: $e"); false }
         if (!ok && f.exists()) log("using the older saved copy")
         return if (f.exists()) fromFile(f, from, to) else null
