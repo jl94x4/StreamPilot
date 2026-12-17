@@ -17,8 +17,8 @@ class XtreamSourceTest {
             else -> "{}"
         }
     }
-    private fun source(category: String = "", on: Boolean = true, fav: Set<String> = emptySet()) =
-        XtreamSource({ acc }, tr, { on }, { category }, { fav }, { 1500_000L })
+    private fun source(category: String = "", on: Boolean = true, fav: Set<String> = emptySet(), rules: String = "") =
+        XtreamSource({ acc }, tr, { on }, { category }, { fav }, { rules }, { 1500_000L })
 
     @Test fun showsOneCategoryAtATimeAndSkipsSeparatorsAndEmptyOnes() {
         val s = source("2")
@@ -29,6 +29,13 @@ class XtreamSourceTest {
         assertEquals(listOf("News", "Sport"), (0 until info.getJSONArray("categories").length()).map { info.getJSONArray("categories").getJSONObject(it).getString("name") })
         assertEquals("Sport", info.getString("categoryName"))
         assertEquals(2, source("").channelCount()) // no choice yet: the biggest category
+    }
+
+    @Test fun sorterRulesRenameAndHideWhatTheGuideShows() {
+        val rules = IptvRule.listToJson(listOf(IptvRule(IptvRule.HIDE_CATEGORY, JSONObject().put("match", "sport")), IptvRule(IptvRule.REMOVE_TEXT, JSONObject().put("match", "On"))))
+        val s = source("", rules = rules)
+        assertEquals(listOf("1"), (0 until s.categoryInfo()!!.getJSONArray("categories").length()).map { s.categoryInfo()!!.getJSONArray("categories").getJSONObject(it).getString("id") })
+        assertEquals(listOf("e", "Two"), s.channels().map { it.getString("title") })
     }
 
     @Test fun favouritesComeFirstAndSwitchedOffIsEmpty() {

@@ -25,6 +25,7 @@ class XtreamSource(
     private val enabled: () -> Boolean,
     private val category: () -> String,
     private val favorites: () -> Set<String> = { emptySet() },
+    private val rules: () -> String = { "" },
     private val now: () -> Long = System::currentTimeMillis,
 ) : FreeTvSource {
     override val id = SOURCE_ID
@@ -40,7 +41,9 @@ class XtreamSource(
         private const val EPG_TTL_MS = 10 * 60_000L
         private const val EPG_EMPTY_TTL_MS = 2 * 60_000L
 
-        private class Lists(val at: Long, val accountId: String, val categories: List<LiveCategory>, val channels: List<LiveChannel>)
+        private class Lists(val at: Long, val accountId: String, val rawCategories: List<LiveCategory>, val rawChannels: List<LiveChannel>) {
+            var rulesRaw: String? = null; var view: SortedLists? = null
+        }
         private class Epg(val at: Long, val entries: List<EpgEntry>)
 
         @Volatile private var lists: Lists? = null
@@ -49,12 +52,13 @@ class XtreamSource(
         fun clearCaches() { lists = null; epg.clear() }
 
         fun forStore(store: KeyValueStore, cipher: SecretCipher, transport: PlexTransport, enabled: () -> Boolean, favorites: () -> Set<String>): XtreamSource {
+            val ruleKey = { IptvAccounts(object : KeyValueWriter { override fun get(key: String) = store.get(key); override fun put(key: String, value: String) {}; override fun remove(key: String) {} }, cipher).active()?.id?.let { "iptv.rules.$it" } }
             val readOnly = object : KeyValueWriter {
                 override fun get(key: String) = store.get(key)
                 override fun put(key: String, value: String) {}
                 override fun remove(key: String) {}
             }
-            return XtreamSource({ IptvAccounts(readOnly, cipher).active() }, transport, enabled, { store.get(KEY_CATEGORY).orEmpty() }, favorites)
+            return XtreamSource({ IptvAccounts(readOnly, cipher).active() }, transport, enabled, { store.get(KEY_CATEGORY).orEmpty() }, favorites, { ruleKey()?.let { store.get(it) }.orEmpty() })
         }
 
         private fun s(v: Any?) = Js.str(v).let { if (it == "null") "" else it }
@@ -75,21 +79,33 @@ class XtreamSource(
         if (cached != null && cached.accountId == a.id && now() - cached.at < LIST_TTL_MS) return cached
         return try {
             val c = client(a)
-            val channels = c.liveChannels().filter { it.name.isNotBlank() && !it.name.trim().startsWith("###") }
-            val used = channels.groupingBy { it.categoryId }.eachCount()
-            val cats = c.liveCategories().filter { (used[it.id] ?: 0) > 0 && !it.name.trim().startsWith("###") }
-            Lists(now(), a.id, cats, channels).also { lists = it }
+            Lists(now(), a.id, c.liveCategories(), c.liveChannels()).also { lists = it }
         } catch (_: Exception) { cached?.takeIf { it.accountId == a.id } } // a failed refresh keeps the last list
     }
 
-    /** The category being shown: the remembered one, else the biggest. */
+    /** The provider's lists after the user's sorter rules (kept until the rules or the lists change). Without a sort rule categories go biggest first. */
+    private fun view(l: Lists): SortedLists {
+        val raw = rules()
+        l.view?.let { if (l.rulesRaw == raw) return it }
+        val user = IptvRule.listFromJson(raw)
+        val all = if (user.any { it.enabled && it.type == IptvRule.SORT_CATEGORIES }) user else listOf(IptvRule(IptvRule.SORT_CATEGORIES, JSONObject().put("by", "count"))) + user
+        return IptvRules.apply(l.rawCategories, l.rawChannels, all).also { l.view = it; l.rulesRaw = raw }
+    }
+
+    /** The provider's untouched lists, for the sorter's preview. Null when the account did not answer. */
+    fun rawLists(): Pair<List<LiveCategory>, List<LiveChannel>>? { val a = on() ?: return null; val l = load(a) ?: return null; return l.rawCategories to l.rawChannels }
+
+    /** Forgets what was sorted so the next look applies the saved rules. */
+    fun resort() { lists?.view = null }
+
+    /** The category being shown: the remembered one, else the first (the biggest unless a rule says otherwise). */
     private fun selected(l: Lists): LiveCategory? {
-        val want = category()
-        return l.categories.firstOrNull { it.id == want } ?: l.categories.maxByOrNull { c -> l.channels.count { it.categoryId == c.id } }
+        val want = category(); val cats = view(l).categories
+        return cats.firstOrNull { it.id == want } ?: cats.firstOrNull()
     }
 
     private fun inCategory(l: Lists, cat: LiveCategory?): List<LiveChannel> =
-        if (cat == null) l.channels.take(MAX_CHANNELS) else l.channels.filter { it.categoryId == cat.id }.take(MAX_CHANNELS)
+        view(l).channels.let { all -> if (cat == null) all.take(MAX_CHANNELS) else all.filter { it.categoryId == cat.id }.take(MAX_CHANNELS) }
 
     private fun ordered(l: Lists, cat: LiveCategory?): List<LiveChannel> {
         val fav = favorites()
@@ -125,9 +141,10 @@ class XtreamSource(
         val a = on() ?: return null
         val l = load(a) ?: return null
         val sel = selected(l)
-        val counts = l.channels.groupingBy { it.categoryId }.eachCount()
+        val v = view(l)
+        val counts = v.channels.groupingBy { it.categoryId }.eachCount()
         return JSONObject().put("category", sel?.id.orEmpty()).put("categoryName", sel?.name.orEmpty())
-            .put("categories", JSONArray(l.categories.sortedByDescending { counts[it.id] ?: 0 }.map { JSONObject().put("id", it.id).put("name", it.name).put("count", counts[it.id] ?: 0) }))
+            .put("categories", JSONArray(v.categories.map { JSONObject().put("id", it.id).put("name", it.name).put("count", counts[it.id] ?: 0) }))
     }
 
     override fun source(numberFrom: Int): JSONObject? {
@@ -175,7 +192,7 @@ class XtreamSource(
         val wanted = listOf(body.opt("channelId"), body.opt("channelKey"), body.optJSONObject("item")?.opt("liveChannelId")).map { s(it).trim() }.firstOrNull { it.isNotEmpty() }
             ?: throw PlexHttpException(0, "Pick a channel.")
         val l = load(a) ?: throw PlexHttpException(0, "The IPTV server did not answer.")
-        val ch = l.channels.firstOrNull { it.streamId.toString() == wanted }
+        val ch = view(l).channels.firstOrNull { it.streamId.toString() == wanted } ?: l.rawChannels.firstOrNull { it.streamId.toString() == wanted }
             ?: throw PlexHttpException(0, "That channel is not in the account.")
         val c = client(a)
         val given = body.optJSONObject("item")
