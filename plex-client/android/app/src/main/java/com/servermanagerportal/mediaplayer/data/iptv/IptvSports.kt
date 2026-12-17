@@ -143,11 +143,13 @@ object IptvSports {
                 var lo = java.util.Arrays.binarySearch(starts, e.start - 5400)
                 if (lo < 0) lo = -lo - 1
                 var padded: String? = null
+                var sides: Pair<String, String>? = null; var sidesDone = false
                 var i = lo
                 while (i < sorted.size && sorted[i].start <= e.end - 1200) {
                     val f = sorted[i]; i++
                     if (padded == null) padded = " " + SportsFeed.words(e.title.replace(TAGS, " ")) + " "
-                    if (!hit(f, padded)) continue
+                    if (!sidesDone) { sides = sidesOf(e.title); sidesDone = true }
+                    if (!hit(f, padded, sides)) continue
                     found.getOrPut(f) { LinkedHashMap() }.putIfAbsent(ch.streamId, SportsChannel(ch.streamId, ch.name, quality(rawName(ch))))
                 }
             }
@@ -160,13 +162,53 @@ object IptvSports {
 
     private val F1_SKIP = setOf("grand", "prix", "formula", "airways", "gran", "premio", "etihad", "qatar", "aramco", "heineken", "pirelli", "crypto", "com", "of", "the", "and", "de", "des", "stati", "uniti", "united", "states")
 
-    private fun hit(f: Fixture, padded: String): Boolean {
+    private val SPLIT = Regex("""\s+(?:v|vs\.?|versus|@|x|-|\u2013|\u2014)\s+""", RegexOption.IGNORE_CASE)
+
+    /** The two sides of a programme title ("League: A v B (Live)" gives A and B), or null when it does not have two. */
+    internal fun sidesOf(title: String): Pair<String, String>? {
+        val t = title.replace(TAGS, " ").let { if (it.contains(':') && SPLIT.containsMatchIn(it.substringAfter(':'))) it.substringAfter(':') else it }
+        val parts = t.split(SPLIT).map { it.trim() }.filter { it.isNotEmpty() }
+        return if (parts.size >= 2 && parts[0].length <= 40 && parts[1].length <= 40) Pair(parts[0], parts[1]) else null
+    }
+
+    private fun lev(a: String, b: String): Int {
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) { val cur = IntArray(b.length + 1); cur[0] = i; for (j in 1..b.length) cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1); prev = cur }
+        return prev[b.length]
+    }
+
+    private fun subsequence(small: String, big: String): Boolean { var k = 0; for (c in big) if (k < small.length && small[k] == c) k++; return k == small.length }
+
+    /** How well a side of a title ("Man Utd", "Sund'land", "Paris SG") names a team, 0 to 1: shared words (prefixes count), likeness of the letters, short forms. */
+    internal fun sideScore(side: String, team: FeedTeam): Double {
+        val seg = SportsFeed.words(side); if (seg.isEmpty()) return 0.0
+        val segC = seg.replace(" ", ""); val sw = seg.split(' ')
+        var best = 0.0
+        if (segC.length >= 3 && segC in team.short) best = 0.95
+        for (key in team.keys) {
+            val keyC = key.replace(" ", ""); val kw = key.split(' ')
+            if (seg == key) return 1.0
+            if (segC[0] != keyC[0]) continue
+            fun same(x: String, y: String) = x == y || (x.length >= 3 && y.startsWith(x)) || (y.length >= 3 && x.startsWith(y)) || (x.length >= 5 && y.length >= 5 && 1.0 - lev(x, y).toDouble() / maxOf(x.length, y.length) >= 0.8)
+            val tokens = minOf(sw.count { a -> kw.any { same(a, it) } }.toDouble() / sw.size, kw.count { b -> sw.any { same(it, b) } }.toDouble() / kw.size)
+            val chars = 1.0 - lev(segC, keyC).toDouble() / maxOf(segC.length, keyC.length)
+            val sub = if (segC.length >= 5 && keyC.length > segC.length && keyC.startsWith(segC.take(3)) && subsequence(segC, keyC)) 0.8 else 0.0
+            best = maxOf(best, tokens, chars, sub)
+        }
+        return best
+    }
+
+    private fun hit(f: Fixture, padded: String, sides: Pair<String, String>?): Boolean {
         val h = f.home; val a = f.away
         if (h == null || a == null) { // a Formula 1 session
             if (!(padded.contains(" formula ") || padded.contains(" f1 ") || padded.contains(" grand prix ") || padded.contains(" gp "))) return false
             val place = SportsFeed.words(f.title.substringBefore(" \u00B7 ")).split(' ').filter { it.length >= 4 && it !in F1_SKIP }
             return place.isNotEmpty() && place.any { padded.contains(" $it ") }
         }
-        return h.keys.any { padded.contains(" $it ") } && a.keys.any { padded.contains(" $it ") }
+        if (h.keys.any { padded.contains(" $it ") } && a.keys.any { padded.contains(" $it ") }) return true
+        if (sides == null) return false
+        // the names differ (PSG, Man Utd, Sund'land): each side must be close enough to one team (70-80 % alike), either way round
+        val s1 = sideScore(sides.first, h) to sideScore(sides.second, a); val s2 = sideScore(sides.first, a) to sideScore(sides.second, h)
+        return (s1.first >= 0.75 && s1.second >= 0.75) || (s2.first >= 0.75 && s2.second >= 0.75)
     }
 }

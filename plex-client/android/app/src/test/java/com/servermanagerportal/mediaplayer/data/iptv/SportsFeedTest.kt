@@ -62,4 +62,29 @@ class SportsFeedTest {
         assertEquals(listOf("Formula 1"), sections.map { it.name })
         assertEquals(1, sections[0].games.size); assertTrue(sections[0].games[0].title.endsWith("Qualifying"))
     }
+
+    private fun team(display: String, short: String, abbr: String) = SportsFeed.parse(JSONObject("""{"leagues":[{"abbreviation":"L"}],"events":[{"date":"2026-12-19T12:30Z","status":{"type":{"state":"pre"}},"competitions":[{"competitors":[
+        {"homeAway":"home","team":{"displayName":"$display","shortDisplayName":"$short","name":"$short","location":"$display","abbreviation":"$abbr","logo":"x"}},
+        {"homeAway":"away","team":{"displayName":"Other Side","shortDisplayName":"Other","name":"Other","location":"Other Side","abbreviation":"OTH","logo":"y"}}]}]}]}"""), "Football", 7200)[0].home!!
+
+    @Test fun differentSpellingsOfATeamScoreHighAndDifferentTeamsDoNot() {
+        val psg = team("Paris Saint-Germain", "PSG", "PSG"); val mu = team("Manchester United", "Man United", "MUN"); val sun = team("Sunderland", "Sunderland", "SUN"); val mc = team("Manchester City", "Man City", "MCI")
+        for (n in listOf("PSG", "Paris SG", "Paris Saint Germain", "Paris St Germain")) assertTrue(n, IptvSports.sideScore(n, psg) >= 0.75)
+        for (n in listOf("Man Utd", "Man United", "Manchester Utd", "Manchester United FC")) assertTrue(n, IptvSports.sideScore(n, mu) >= 0.75)
+        for (n in listOf("Sund'land", "Sunderland AFC", "Sunderlnd")) assertTrue(n, IptvSports.sideScore(n, sun) >= 0.75)
+        assertTrue(IptvSports.sideScore("Man City", mu) < 0.75); assertTrue(IptvSports.sideScore("Man United", mc) < 0.75); assertTrue(IptvSports.sideScore("TBC", psg) < 0.75)
+        assertTrue(IptvSports.sideScore("Real Sociedad", team("Real Madrid", "Real Madrid", "RMA")) < 0.75)
+    }
+
+    @Test fun titleSidesAreSplitAndAProgrammeWithVariantNamesMatches() {
+        assertEquals(Pair("Man Utd", "Sund'land"), IptvSports.sidesOf("Premier League: Man Utd v Sund'land (Live)"))
+        assertEquals(Pair("PSG", "Marseille"), IptvSports.sidesOf("PSG - Marseille"))
+        assertNull(IptvSports.sidesOf("Match of the Day"))
+        val j = JSONObject("""{"leagues":[{"abbreviation":"Ligue 1"}],"events":[{"date":"2026-12-19T20:00Z","status":{"type":{"state":"pre"}},"competitions":[{"competitors":[
+            {"homeAway":"home","team":{"displayName":"Paris Saint-Germain","shortDisplayName":"PSG","name":"Paris Saint-Germain","location":"Paris","abbreviation":"PSG","logo":"p"}},
+            {"homeAway":"away","team":{"displayName":"Olympique de Marseille","shortDisplayName":"Marseille","name":"Marseille","location":"Marseille","abbreviation":"MAR","logo":"m"}}]}]}]}""")
+        val k = t(2026, 12, 19, 20, 0)
+        val s = IptvSports.matchFeed(SportsFeed.parse(j, "Football", 7200), listOf(ch(1, "Canal")), { listOf(EpgEntry("Paris SG v Marseille", "", k, k + 7200)) }, k - 3600)
+        assertEquals(1, s.single().games.size)
+    }
 }

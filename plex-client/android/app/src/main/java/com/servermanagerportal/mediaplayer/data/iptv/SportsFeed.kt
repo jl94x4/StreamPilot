@@ -9,7 +9,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 /** A side in a fixture: its name, crest address and the names a guide might call it by (already lower-cased, words separated by one space). */
-class FeedTeam(val name: String, val logo: String, val keys: List<String>)
+class FeedTeam(val name: String, val logo: String, val keys: List<String>, val short: List<String> = emptyList())
 
 /** A real fixture from the sports feed: [home] and [away] are null for a Formula 1 session. Times are in seconds. */
 class Fixture(val sport: String, val league: String, val leagueLogo: String, val title: String, val home: FeedTeam?, val away: FeedTeam?, val start: Long, val end: Long, val live: Boolean)
@@ -67,7 +67,10 @@ class SportsFeed(private val transport: PlexTransport, private val threads: Int 
                     val s = sides.optJSONObject(k) ?: continue
                     val t = s.optJSONObject("team") ?: continue
                     val keys = listOf("displayName", "shortDisplayName", "name", "location").map { words(t.optString(it)) }.filter { it.length >= 4 }.distinct()
-                    val team = FeedTeam(t.optString("shortDisplayName").ifEmpty { t.optString("displayName") }, t.optString("logo"), keys)
+                    // short forms: the feed's own abbreviation (PSG, MUN) and the initials of a long name (Paris Saint-Germain gives psg)
+                    val initials = words(t.optString("displayName")).split(' ').filter { it.isNotEmpty() }.let { w -> if (w.size >= 3) w.map { it[0] }.joinToString("") else "" }
+                    val short = listOf(t.optString("abbreviation").lowercase(), initials).filter { it.length >= 3 }.distinct()
+                    val team = FeedTeam(t.optString("shortDisplayName").ifEmpty { t.optString("displayName") }, t.optString("logo"), keys, short)
                     if (s.optString("homeAway") == "away") away = team else home = team
                 }
                 if (home == null || away == null) continue
