@@ -17,8 +17,8 @@ class XtreamSourceTest {
             else -> "{}"
         }
     }
-    private fun source(category: String = "", on: Boolean = true, fav: Set<String> = emptySet(), rules: String = "") =
-        XtreamSource({ acc }, tr, { on }, { category }, { fav }, { rules }, { 1500_000L })
+    private fun source(category: String = "", on: Boolean = true, fav: Set<String> = emptySet(), rules: String = "", lists: Map<String, Set<Long>> = emptyMap()) =
+        XtreamSource({ acc }, tr, { on }, { category }, { fav }, { rules }, { lists }, { 1500_000L })
 
     @Test fun showsOneCategoryAtATimeAndSkipsSeparatorsAndEmptyOnes() {
         val s = source("2")
@@ -36,6 +36,15 @@ class XtreamSourceTest {
         val s = source("", rules = rules)
         assertEquals(listOf("1"), (0 until s.categoryInfo()!!.getJSONArray("categories").length()).map { s.categoryInfo()!!.getJSONArray("categories").getJSONObject(it).getString("id") })
         assertEquals(listOf("e", "Two"), s.channels().map { it.getString("title") })
+    }
+
+    @Test fun myListsShowAsChipsAndHoldTheirChannels() {
+        val s = source("list:Mix", lists = mapOf("Mix" to setOf(11L, 20L), "Gone" to setOf(999L)))
+        val info = s.categoryInfo()!!; val cats = info.getJSONArray("categories")
+        assertEquals("list:Mix", cats.getJSONObject(0).getString("id")); assertEquals(2, cats.getJSONObject(0).getInt("count"))
+        assertEquals("★ Mix", info.getString("categoryName"))
+        assertEquals(listOf("Two", "Three"), s.channels().map { it.getString("title") })
+        assertFalse((0 until cats.length()).any { cats.getJSONObject(it).getString("id") == "list:Gone" }) // a list with nothing left is not shown
     }
 
     @Test fun favouritesComeFirstAndSwitchedOffIsEmpty() {

@@ -106,11 +106,31 @@ object NativeLiveTv {
         }.start()
     }
 
+    /** Hold-OK on an IPTV channel: favourite, hide, rename, lists. */
+    private fun iptvMenu(act: Activity, a: JSONObject) {
+        val acc = com.servermanagerportal.mediaplayer.data.iptv.IptvAccounts(AppPrefs(act.applicationContext), com.servermanagerportal.mediaplayer.data.iptv.KeystoreCipher()).active() ?: return
+        val cid = Js.str(a.opt("liveChannelId")); val id = cid.toLongOrNull() ?: return
+        val name = Js.str(a.opt("liveChannelTitle")).ifEmpty { Js.str(a.opt("title")) }
+        val key = FreeTv.favoriteKey(com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID, cid)
+        val fav = key in PlexFreeTv.readFavorites(AppPrefs(act.applicationContext))
+        val cur = genre.removePrefix("\u2605 ").takeIf { genre.startsWith("\u2605 ") }.orEmpty()
+        act.runOnUiThread {
+            NativeIptvMenu.channel(act, acc.id, id, name, fav, cur, {
+                Thread {
+                    val on = PlexFreeTv.toggleFavorite(AppPrefs(act.applicationContext), key)
+                    act.runOnUiThread { AppToast.show(act, if (on) "Added to favourites" else "Removed from favourites", false) }
+                    load(false)
+                }.start()
+            }, { load(false) })
+        }
+    }
+
     private fun favorite(arg: String) {
         val a = airings.getOrNull(arg.toIntOrNull() ?: return) ?: return
         val src = Js.str(a.opt("liveDvrId"))
         if (src !in freeIds) return
         val act = activity ?: return
+        if (src == com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID) { iptvMenu(act, a); return }
         Thread {
             // Plex's channels keep their bare id (as first shipped); the other services are starred as <service>:<id>
             val id = Js.str(a.opt("liveChannelId")).let { if (src == PlexFreeTv.SOURCE_ID) it else FreeTv.favoriteKey(src, it) }

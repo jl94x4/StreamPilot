@@ -26,6 +26,7 @@ class XtreamSource(
     private val category: () -> String,
     private val favorites: () -> Set<String> = { emptySet() },
     private val rules: () -> String = { "" },
+    private val userLists: () -> Map<String, Set<Long>> = { emptyMap() },
     private val now: () -> Long = System::currentTimeMillis,
 ) : FreeTvSource {
     override val id = SOURCE_ID
@@ -58,8 +59,17 @@ class XtreamSource(
                 override fun put(key: String, value: String) {}
                 override fun remove(key: String) {}
             }
-            return XtreamSource({ IptvAccounts(readOnly, cipher).active() }, transport, enabled, { store.get(KEY_CATEGORY).orEmpty() }, favorites, { ruleKey()?.let { store.get(it) }.orEmpty() })
+            return XtreamSource({ IptvAccounts(readOnly, cipher).active() }, transport, enabled, { store.get(KEY_CATEGORY).orEmpty() }, favorites, { ruleKey()?.let { store.get(it) }.orEmpty() }, { activeLists(store, cipher) })
         }
+
+        private fun activeLists(store: KeyValueStore, cipher: SecretCipher): Map<String, Set<Long>> {
+            val ro = object : KeyValueWriter { override fun get(key: String) = store.get(key); override fun put(key: String, value: String) {}; override fun remove(key: String) {} }
+            val id = IptvAccounts(ro, cipher).active()?.id ?: return emptyMap()
+            val l = IptvLists(ro, id)
+            return l.names().associateWith { l.ids(it).toSet() }
+        }
+
+        const val LIST_PREFIX = "list:"
 
         private fun s(v: Any?) = Js.str(v).let { if (it == "null") "" else it }
     }
@@ -101,11 +111,23 @@ class XtreamSource(
     /** The category being shown: the remembered one, else the first (the biggest unless a rule says otherwise). */
     private fun selected(l: Lists): LiveCategory? {
         val want = category(); val cats = view(l).categories
-        return cats.firstOrNull { it.id == want } ?: cats.firstOrNull()
+        return listCategories(l).firstOrNull { it.id == want } ?: cats.firstOrNull { it.id == want } ?: cats.firstOrNull()
+    }
+
+    /** "My lists" as chips (only those with a channel still in the account after the rules). */
+    private fun listCategories(l: Lists): List<LiveCategory> {
+        val all = view(l).channels.map { it.streamId }.toSet()
+        return userLists().filter { (_, ids) -> ids.any { it in all } }.keys.sortedBy { it.lowercase() }.map { LiveCategory(LIST_PREFIX + it, "\u2605 " + it) }
     }
 
     private fun inCategory(l: Lists, cat: LiveCategory?): List<LiveChannel> =
-        view(l).channels.let { all -> if (cat == null) all.take(MAX_CHANNELS) else all.filter { it.categoryId == cat.id }.take(MAX_CHANNELS) }
+        view(l).channels.let { all ->
+            when {
+                cat == null -> all.take(MAX_CHANNELS)
+                cat.id.startsWith(LIST_PREFIX) -> { val ids = userLists()[cat.id.removePrefix(LIST_PREFIX)].orEmpty(); all.filter { it.streamId in ids }.take(MAX_CHANNELS) }
+                else -> all.filter { it.categoryId == cat.id }.take(MAX_CHANNELS)
+            }
+        }
 
     private fun ordered(l: Lists, cat: LiveCategory?): List<LiveChannel> {
         val fav = favorites()
@@ -143,8 +165,11 @@ class XtreamSource(
         val sel = selected(l)
         val v = view(l)
         val counts = v.channels.groupingBy { it.categoryId }.eachCount()
+        val present = v.channels.map { it.streamId }.toSet()
+        val rows = listCategories(l).map { c -> JSONObject().put("id", c.id).put("name", c.name).put("count", userLists()[c.id.removePrefix(LIST_PREFIX)]?.count { it in present } ?: 0) } +
+            v.categories.map { JSONObject().put("id", it.id).put("name", it.name).put("count", counts[it.id] ?: 0) }
         return JSONObject().put("category", sel?.id.orEmpty()).put("categoryName", sel?.name.orEmpty())
-            .put("categories", JSONArray(v.categories.map { JSONObject().put("id", it.id).put("name", it.name).put("count", counts[it.id] ?: 0) }))
+            .put("categories", JSONArray(rows))
     }
 
     override fun source(numberFrom: Int): JSONObject? {

@@ -229,6 +229,11 @@ object NativeIptvVod {
             c.mark.text = if (p == IptvProgress.WATCHED) "✓" else "Resume"
             c.mark.visibility = if (mode == "movies" && p != 0L) View.VISIBLE else View.GONE
             c.setOnClickListener { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); openDetail(item) }
+            c.setOnLongClickListener {
+                val a = activity; val acc = account
+                if (a != null && acc != null) { gridPos = h.bindingAdapterPosition.coerceAtLeast(0); NativeIptvMenu.item(a, acc.id, mode, item.id, item.title) { loadCategories(true) } }
+                true
+            }
         }
     }
 

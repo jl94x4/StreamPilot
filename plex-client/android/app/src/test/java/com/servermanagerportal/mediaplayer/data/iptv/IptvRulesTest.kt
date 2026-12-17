@@ -58,6 +58,42 @@ class IptvRulesTest {
         assertEquals(byName.categories.map { it.name }, byName.categories.map { it.name }.sortedBy { it.lowercase() })
     }
 
+    @Test fun duplicatesCollapseKeepingTheBestOrLowestQualityWhateverTheOrderOfRules() {
+        val c = listOf(LiveCategory("1", "News"), LiveCategory("2", "Other"))
+        val l = listOf(ch(1, "UK| BBC One HD", "1"), ch(2, "UK| BBC One 4K", "1"), ch(3, "BBC One SD", "1"), ch(4, "ITV", "1"), ch(5, "BBC One HD", "2"))
+        val best = IptvRules.apply(c, l, listOf(rule(IptvRule.STRIP_QUALITY), rule(IptvRule.DEDUPE))) // names lose their tags first, the choice still uses the originals
+        assertEquals(listOf(2L, 4L, 5L), best.channels.map { it.streamId }) // another category keeps its own copy
+        val low = IptvRules.apply(c, l, listOf(rule(IptvRule.DEDUPE, "keep" to "lowest")))
+        assertEquals(listOf(3L, 4L, 5L), low.channels.map { it.streamId })
+    }
+
+    @Test fun itemEditsAreRulesOfTheirOwnKind() {
+        val c = listOf(LiveCategory("1", "A")); val l = listOf(ch(1, "One", "1"), ch(2, "Two", "1"))
+        var rules = IptvItemEdits.hide(emptyList(), "live", 1); rules = IptvItemEdits.rename(rules, "live", 2, "Deux"); rules = IptvItemEdits.hide(rules, "live", 1)
+        assertEquals(2, rules.size); assertEquals(1, rules[0].params.getJSONArray("ids").length())
+        assertEquals(listOf("Deux"), IptvRules.apply(c, l, rules).channels.map { it.name })
+        assertEquals(listOf("One", "Two"), IptvRules.apply(c, l, rules, "movies").channels.map { it.name }) // a live edit never touches films
+        assertEquals(listOf("Two"), IptvRules.apply(c, l, IptvItemEdits.rename(rules, "live", 2, "")).channels.map { it.name })
+    }
+
+    @Test fun categoriesCanBeRenamed() {
+        val out = IptvRules.apply(listOf(LiveCategory("1", "news")), listOf(ch(1, "a", "1")), listOf(rule(IptvRule.RENAME_CATEGORY, "from" to "NEWS", "to" to "Headlines")))
+        assertEquals(listOf("Headlines"), out.categories.map { it.name })
+    }
+
+    @Test fun listsAndTheSharedFileRoundTrip() {
+        val m = HashMap<String, String>()
+        val s = object : com.servermanagerportal.mediaplayer.data.KeyValueWriter { override fun get(key: String) = m[key]; override fun put(key: String, value: String) { m[key] = value }; override fun remove(key: String) { m.remove(key) } }
+        val l = IptvLists(s, "a"); l.add("Kids", 7); l.add("Kids", 7); l.add("News", 9); l.remove("News", 9)
+        assertEquals(listOf("Kids", "News"), l.names()); assertEquals(listOf(7L), l.ids("Kids")); assertTrue(l.ids("News").isEmpty())
+        l.rename("Kids", "Little"); assertEquals(listOf(7L), l.ids("Little")); l.delete("News"); assertEquals(listOf("Little"), l.names())
+        val text = IptvSorterFile.encode(listOf(rule(IptvRule.HIDE_CATEGORY, "match" to "xxx")), l.toJson())
+        assertFalse(text.contains("http")) // no server address in it
+        val back = IptvSorterFile.decode(text)!!
+        assertEquals("xxx", back.first[0].params.getString("match")); assertEquals(1, back.second.getJSONArray("Little").length())
+        assertNull(IptvSorterFile.decode("{}")); assertNull(IptvSorterFile.decode("nope"))
+    }
+
     @Test fun rulesRoundTripAsJson() {
         val rules = listOf(rule(IptvRule.HIDE_CATEGORY, "match" to "kids"), IptvRule(IptvRule.TIDY, JSONObject(), false))
         val back = IptvRule.listFromJson(IptvRule.listToJson(rules))

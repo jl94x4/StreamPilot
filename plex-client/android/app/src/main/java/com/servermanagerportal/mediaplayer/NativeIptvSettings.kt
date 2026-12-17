@@ -3,6 +3,8 @@ package com.servermanagerportal.mediaplayer
 import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.HttpUrlTransport
 import com.servermanagerportal.mediaplayer.data.iptv.IptvAccounts
+import com.servermanagerportal.mediaplayer.data.iptv.IptvLists
+import com.servermanagerportal.mediaplayer.data.iptv.IptvSorterFile
 import com.servermanagerportal.mediaplayer.data.iptv.IptvRule
 import com.servermanagerportal.mediaplayer.data.iptv.IptvRuleStore
 import com.servermanagerportal.mediaplayer.data.iptv.IptvRules
@@ -53,7 +55,12 @@ object NativeIptvSettings {
         IptvRule.TIDY to "Tidy spaces / Title Case", IptvRule.REMOVE_TEXT to "Remove text from names...",
         IptvRule.HIDE_CATEGORY to "Hide categories containing...", IptvRule.ONLY_CATEGORY to "Only show categories containing...",
         IptvRule.HIDE_CHANNEL to "Hide channels containing...", IptvRule.HIDE_NO_EPG to "Hide channels with no guide",
-        IptvRule.PIN_CATEGORY to "Put categories containing... first", IptvRule.SORT_CATEGORIES to "Sort categories")
+        IptvRule.PIN_CATEGORY to "Put categories containing... first", IptvRule.SORT_CATEGORIES to "Sort categories",
+        IptvRule.DEDUPE to "Merge duplicate channels (HD / FHD / 4K)", IptvRule.RENAME_CATEGORY to "Rename a category...")
+    private var lsel = ""
+    private var lconfirm = false
+    private var fileMsg = ""
+    private fun sorterFile(c: android.content.Context) = java.io.File(c.getExternalFilesDir(null), "iptv-sorter.json")
     private fun textRule(t: String) = t == IptvRule.REMOVE_TEXT || t == IptvRule.HIDE_CATEGORY || t == IptvRule.ONLY_CATEGORY || t == IptvRule.HIDE_CHANNEL || t == IptvRule.PIN_CATEGORY
     private fun ruleStore(c: android.content.Context) = IptvRuleStore(AppPrefs(c))
     private fun activeId(c: android.content.Context) = accounts(c).active()?.id.orEmpty()
@@ -86,6 +93,15 @@ object NativeIptvSettings {
     private fun sorterRows(c: android.content.Context): JSONArray {
         val out = JSONArray()
         val rules = ruleStore(c).rules(activeId(c))
+        if (lsel.isNotEmpty()) {
+            val lists = IptvLists(AppPrefs(c), activeId(c))
+            btn(out, "Back to the rules", "iptv~lback")
+            h(out, "List: " + lsel + "  (" + lists.ids(lsel).size + " channels)")
+            input(out, "Name", lsel, lsel, "iptv~lname", "")
+            btn(out, if (lconfirm) "Press again to delete this list" else "Delete this list", "iptv~ldel")
+            p(out, "Hold OK on a channel while this list is showing to take it out of the list.")
+            return out
+        }
         btn(out, "Back to accounts", "iptv~back")
         h(out, "Playlist sorter")
         p(out, "Rules run top to bottom on your provider's lists. Your provider's data is never changed, only how it is shown in the IPTV tab of Live TV.")
@@ -114,6 +130,12 @@ object NativeIptvSettings {
                 input(out, "Text to match", m, m, "iptv~rmatch", "words separated by commas, e.g. adult, xxx")
                 btn(out, "Matching: " + (if (rule.params.optBoolean("regex", false)) "regular expression" else "words, any of them") + " (press to change)", "iptv~ropt")
             }
+            if (rule.type == IptvRule.RENAME_CATEGORY) {
+                val f = rule.params.optString("from"); val t = rule.params.optString("to")
+                input(out, "Category name to find", f, f, "iptv~rfrom", "e.g. NEWS")
+                input(out, "New name", t, t, "iptv~rto", "e.g. Headlines")
+            }
+            if (rule.type == IptvRule.DEDUPE) btn(out, "Keep the: " + (if (rule.params.optString("keep", "best") == "lowest") "lowest quality" else "best quality") + " (press to change)", "iptv~ropt")
             if (rule.type == IptvRule.TIDY) btn(out, "Title Case: " + (if (rule.params.optBoolean("titleCase", false)) "on" else "off") + " (press to change)", "iptv~ropt")
             if (rule.type == IptvRule.SORT_CATEGORIES) btn(out, "Sort by: " + when (rule.params.optString("by", "name")) { "count" -> "size, biggest first"; "provider" -> "provider order"; else -> "name" } + " (press to change)", "iptv~ropt")
             if (sel > 0) btn(out, "Move up", "iptv~rup")
@@ -128,6 +150,15 @@ object NativeIptvSettings {
         }
         btn(out, "Add a rule", "iptv~radd")
         if (rules.isEmpty()) btn(out, "Quick clean-up (prefixes, quality tags, spaces)", "iptv~rpreset")
+        val lists = IptvLists(AppPrefs(c), activeId(c))
+        h(out, "My lists")
+        if (lists.names().isEmpty()) p(out, "No lists yet. Hold OK on a channel in the IPTV tab of Live TV and choose Add to a list.")
+        for (n in lists.names()) btn(out, "\u2605 " + n + "  (" + lists.ids(n).size + ")", "iptv~lsel:" + n)
+        h(out, "Share these rules")
+        btn(out, "Save the rules and lists to a file", "iptv~rsave")
+        btn(out, "Load the rules and lists from the file", "iptv~rload")
+        p(out, "File: " + sorterFile(c).absolutePath + "  (no login is in it)")
+        if (fileMsg.isNotEmpty()) p(out, fileMsg)
         val ex = preview?.third.orEmpty()
         if (ex.isNotEmpty()) { h(out, "Examples of renamed channels"); for (e in ex) p(out, e) }
         return out
@@ -138,6 +169,19 @@ object NativeIptvSettings {
         fun save() { store.save(id, rules); XtreamSource.clearCaches() }
         when {
             key == "iptv~sorter" -> { sorter = true; sel = -1; adding = false; raw = null; rawState = ""; preview = null }
+            key == "iptv~rsave" -> {
+                fileMsg = try { sorterFile(c).writeText(IptvSorterFile.encode(rules, IptvLists(AppPrefs(c), id).toJson())); "Saved " + rules.size + " rules." } catch (e: Exception) { "Could not write the file." }
+            }
+            key == "iptv~rload" -> {
+                val f = sorterFile(c)
+                val got = try { if (f.exists()) IptvSorterFile.decode(f.readText()) else null } catch (_: Exception) { null }
+                if (got == null) fileMsg = "There is no valid rules file at that path."
+                else { rules.clear(); rules.addAll(got.first); save(); IptvLists(AppPrefs(c), id).replaceAll(got.second); fileMsg = "Loaded " + got.first.size + " rules and " + got.second.length() + " lists." }
+            }
+            key.startsWith("iptv~lsel:") -> { lsel = key.removePrefix("iptv~lsel:"); lconfirm = false }
+            key == "iptv~lback" -> lsel = ""
+            key == "iptv~lname" && lsel.isNotEmpty() -> { val n = value.trim(); if (n.isNotEmpty()) { IptvLists(AppPrefs(c), id).rename(lsel, n); lsel = n } }
+            key == "iptv~ldel" && lsel.isNotEmpty() -> { if (!lconfirm) { lconfirm = true; return } else { IptvLists(AppPrefs(c), id).delete(lsel); lsel = ""; lconfirm = false } }
             key == "iptv~radd" -> adding = true
             key == "iptv~radd0" -> adding = false
             key.startsWith("iptv~rnew:") -> {
@@ -150,9 +194,12 @@ object NativeIptvSettings {
             sel !in rules.indices -> {}
             key == "iptv~rtoggle" -> { rules[sel] = rules[sel].copy(enabled = !rules[sel].enabled); save() }
             key == "iptv~rmatch" -> { rules[sel] = rules[sel].copy(params = JSONObject(rules[sel].params.toString()).put("match", value.trim())); save() }
+            key == "iptv~rfrom" -> { rules[sel] = rules[sel].copy(params = JSONObject(rules[sel].params.toString()).put("from", value.trim())); save() }
+            key == "iptv~rto" -> { rules[sel] = rules[sel].copy(params = JSONObject(rules[sel].params.toString()).put("to", value.trim())); save() }
             key == "iptv~ropt" -> {
                 val r = rules[sel]; val p = JSONObject(r.params.toString())
                 when (r.type) {
+                    IptvRule.DEDUPE -> p.put("keep", if (p.optString("keep", "best") == "lowest") "best" else "lowest")
                     IptvRule.TIDY -> p.put("titleCase", !p.optBoolean("titleCase", false))
                     IptvRule.SORT_CATEGORIES -> p.put("by", when (p.optString("by", "name")) { "name" -> "count"; "count" -> "provider"; else -> "name" })
                     else -> p.put("regex", !p.optBoolean("regex", false))
@@ -248,7 +295,7 @@ object NativeIptvSettings {
     fun apply(c: android.content.Context, key: String, value: String, push: () -> Unit) {
         val f = form
         lastPush = push
-        if (key.startsWith("iptv~r") || key == "iptv~sorter") { sorterApply(c, key, value); push(); return }
+        if (key.startsWith("iptv~r") || key.startsWith("iptv~l") || key == "iptv~sorter") { sorterApply(c, key, value); push(); return }
         when {
             key == "iptv~new" -> open(c, null)
             key.startsWith("iptv~edit:") -> open(c, key.removePrefix("iptv~edit:"))
@@ -314,5 +361,5 @@ object NativeIptvSettings {
         push()
     }
 
-    fun reset() { sorter = false; sel = -1; adding = false; raw = null; preview = null; form = null; message = ""; testLines = emptyList(); confirmDelete = false }
+    fun reset() { lsel = ""; fileMsg = ""; sorter = false; sel = -1; adding = false; raw = null; preview = null; form = null; message = ""; testLines = emptyList(); confirmDelete = false }
 }
