@@ -8012,8 +8012,23 @@ public class PlayerActivity extends AppCompatActivity {
     /** The channel banner (channel, now, next) for the live item: looks up its guide off the main thread. */
     private void showLiveBanner(final String itemJson) {
         final android.content.Context app = getApplicationContext();
-        SEEK_EXECUTOR.execute(() -> {
+        long wait = 0L;
+        try {
+            // Plex's free channels share one rate-limited host for the guide and the stream: show the channel at once, let the stream
+            // start first, and look up now / next afterwards (a lookup beside the stream request got it refused with a 429)
+            JSONObject first = new JSONObject(itemJson);
+            if ("plexfree".equals(first.optString("liveDvrId", ""))) {
+                LiveBanner.Info basic = new LiveBanner.Info();
+                basic.number = first.optString("liveChannelNumber", "");
+                basic.name = first.optString("liveChannelTitle", "");
+                basic.logo = first.optString("thumb", "");
+                LiveBanner.show(this, basic);
+                wait = 4000L;
+            }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+        mainHandler.postDelayed(() -> SEEK_EXECUTOR.execute(() -> {
             try {
+                if (finishing || !itemJson.equals(nativeLiveItem)) return;
                 JSONObject item = new JSONObject(itemJson);
                 JSONObject answer = PlayerLauncher.liveNowNext(app, item);
                 LiveBanner.Info info = LiveBanner.infoFrom(answer, System.currentTimeMillis() / 1000);
@@ -8026,7 +8041,7 @@ public class PlayerActivity extends AppCompatActivity {
                 if (finishing) return;
                 LiveBanner.show(PlayerActivity.this, info);
             } catch (Throwable ignored) { SpLog.swallowed(ignored); }
-        });
+        }), wait);
     }
 
     /** The tuner is held until it is stopped: let go of it when the player closes. */
