@@ -737,10 +737,13 @@ object NativeNavigator {
     /** A Home menu row that needs the title (Manage, Play version...) is being built: the menu stays on screen, rows swap in place once it is ready. */
     @Volatile private var homeMenuPending = false
     /** The Home menu's page work is under way (the focus guard leaves the remote alone meanwhile; the card gets it back at the end). */
-    @JvmStatic val ghostBusy: Boolean get() = ghost || homeMenuPending
+    /** The menu is loading or has just closed and the card is about to get the remote back: the guard must not read that gap as lost focus (it opened the side menu). */
+    @Volatile private var homeMenuHoldUntil = 0L
+    @JvmStatic val ghostBusy: Boolean get() = ghost || homeMenuPending || homeMenuOpen || System.currentTimeMillis() < homeMenuHoldUntil
 
     private fun homeMenuClose(refocus: Boolean = true) {
         homeMenuOpen = false
+        homeMenuHoldUntil = System.currentTimeMillis() + 1500
         NativeHomePlugin.instance?.showMenuJson(null)
         // the remote goes back to the card the menu was opened from (the menu's own close hands it to the title page, which is not showing)
         if (refocus) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!active) { if (homeMenuBrowse) NativeHomePlugin.instance?.focusBrowseKey(NativeBrowse.lastCard) else NativeHomePlugin.instance?.focusPosNative(homeMenuPos[0], homeMenuPos[1]) } }, 80)
@@ -749,6 +752,7 @@ object NativeNavigator {
     private fun homeMenu(context: Context, key: String, browse: Boolean, continueWatching: Boolean = false) {
         val server = NativeHero.item(key)?.optString("serverId")?.ifEmpty { null }
         homeMenuPos = NativeHomePlugin.instance?.homePosNative() ?: intArrayOf(0, 0)
+        homeMenuHoldUntil = System.currentTimeMillis() + 4000
         Thread {
             try {
                 // a movie / show has its page model; an episode or season (Continue Watching, Recently Added) is built from the item itself
