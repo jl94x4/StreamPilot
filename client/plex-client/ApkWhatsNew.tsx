@@ -77,6 +77,24 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.931': [
+        {
+            title: 'New',
+            items: [
+                'What to Watch opens on shelves made from your own libraries: "Gathering dust", "Critics got these wrong", "So close to finished", "Left halfway", more with an actor or director you keep watching, and picks that suit the time of day. It has the same logo, ratings and description as Home',
+                'A "Quick picks" row at the top: Duel (pick between two posters, round after round, and the winner opens), one-press moods like Make me laugh, Date night and Scary night, and the full mood, length and filters page',
+                'Three new seasonal themes, each with its own garland instead of tinsel: St Patrick\'s Day (clovers), Lunar New Year (lanterns) and Summer (bunting and bubbles)',
+                'Settings now previews a theme live as you move along the list, and puts it back if you leave without saving',
+            ],
+        },
+        {
+            title: 'Changed',
+            items: [
+                'What to Watch is off in the side menu until you turn it on in Settings > Side menu',
+                'Posters on the What to Watch page are smaller, eight across',
+            ],
+        },
+    ],
     '1.0.930': [
         {
             title: 'New',
