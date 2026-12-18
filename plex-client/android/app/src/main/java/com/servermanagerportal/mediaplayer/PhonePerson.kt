@@ -29,11 +29,16 @@ object PhonePerson {
     private var name = ""
     private var thumb = ""
     private var expanded = false
+    private var tab = "server"
+    private var res = ""
+    private var focusKey = ""
+    private var bundleCache: JSONObject? = null
     private var seq = 0
 
     fun open(activity: Activity, id: String, name: String, thumb: String) {
         closeQuiet()
         this.activity = activity; this.id = id; this.name = name; this.thumb = thumb; expanded = false
+        tab = "server"; res = ""; focusKey = ""; bundleCache = null
         isOpen = true
         val parent = NativePhoneHomePlugin.parentFor(activity)
         val bd = View(activity); bd.setBackgroundColor(NativeTheme.page); bd.isClickable = true
@@ -62,15 +67,15 @@ object PhonePerson {
         } catch (e: Exception) { android.util.Log.w("PhonePerson", "shell failed: ${SpLog.msg(e)}") }
     }
 
-    private fun load() {
+    private fun load(refetch: Boolean = true) {
         val a = activity ?: return
         val mine = ++seq
         Thread {
             try {
                 val c = a.applicationContext
                 val routes = NativeItemExtras.routes(c)
-                val bundle = routes.handle("/api/media-player/person/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20"), "GET",
-                    "name=" + java.net.URLEncoder.encode(name, "UTF-8"), JSONObject(), setOf("all")) ?: throw IllegalStateException("no person")
+                val bundle = bundleCache.takeIf { !refetch } ?: (routes.handle("/api/media-player/person/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20"), "GET",
+                    "name=" + java.net.URLEncoder.encode(name, "UTF-8"), JSONObject(), setOf("all")) ?: throw IllegalStateException("no person")).also { bundleCache = it }
                 val prefs = AppPrefs(c)
                 val settings = NativeSettings(prefs).player()
                 val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
@@ -85,15 +90,13 @@ object PhonePerson {
                     path.isNotEmpty() -> if (path.startsWith("http")) path else "https://image.tmdb.org/t/p/h632" + (if (path.startsWith("/")) path else "/$path")
                     else -> ItemImages.resize(bundle.optJSONObject("person")?.takeIf { !it.isNull("thumb") }?.optString("thumb"), 600, 600, 72) ?: thumb
                 }
-                val rail = JSONArray()
-                rows.forEach { r -> rail.put(JSONObject().put("key", Js.str(r.opt("ratingKey"))).put("title", r.optString("title"))
-                    .put("sub", Js.str(r.opt("year")).let { if (it == "null") "" else it }).put("img", ItemImages.resize(r.optString("thumb"), 220, 330, 72) ?: "")) }
+                val rail = PersonScreen.railCards(rows) { r -> ItemImages.resize(r.optString("thumb"), 220, 330, 72) ?: "" }
                 val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
                 val dm = c.resources.displayMetrics
                 val extras = JSONObject().put("phone", true).put("vw", dm.widthPixels / dm.density / 2.0).put("photo", photo).put("backdrop", "").put("accent", accent).put("name", title)
                     .put("initials", title.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { i, w -> if (i == 0 || i == p.size - 1) w.take(1).uppercase() else "" }.joinToString("") })
                     .put("railTitle", strings.t("mediaPlayerPage.onThisServer")).put("railCount", if (rows.isEmpty()) "" else strings.t("person.creditCount", mapOf("count" to rows.size)))
-                    .put("rail", rail).put("backLabel", strings.t("mediaPlayerPage.back"))
+                    .put("rail", rail).put("backLabel", strings.t("mediaPlayerPage.back")).put("tab", tab).put("res", res).put("focusKey", focusKey)
                 val json = PersonScreen().page(title, profile, rows, emptyList(), words, locale, expanded, false, extras).toString()
                 val top = PhoneChrome.barHeight(a)
                 a.runOnUiThread {
@@ -115,7 +118,9 @@ object PhonePerson {
         val k = key.removePrefix("page~")
         when {
             k == "person-back" -> handleBack()
-            k == "person-bio-more" -> { expanded = !expanded; load() }
+            k == "person-bio-more" -> { expanded = !expanded; focusKey = k; load(false) }
+            k == "person-tab-server" || k == "person-tab-about" -> { tab = k.removePrefix("person-tab-"); focusKey = k; load(false) }
+            k.startsWith("person-res-") -> { res = k.removePrefix("person-res-").let { if (it == "all") "" else it }; focusKey = k; load(false) }
             k.startsWith("rail~") || k.startsWith("credit~") -> {
                 val rk = k.substringAfter('~')
                 if (rk.all { it.isDigit() } && rk.isNotEmpty()) { closeQuiet(); Thread { PhoneNavigator.open(a.applicationContext, rk, null) }.start() }

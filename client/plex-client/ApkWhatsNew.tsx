@@ -81,6 +81,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
         {
             title: 'New',
             items: [
+                'Cleaner cast and crew pages: tap a performer and their titles on your server come first as a poster grid with the year and picture quality under each, with 4K, 1080p and 720p chips to narrow it; the biography and facts moved to an About tab',
                 'Samsung TV Plus channels: a Samsung tab in Live TV with about 260 free UK channels, its own genre chips and guide, and a Settings switch (Settings, Live TV); it relies on a community mirror of Samsung\'s lineup, so it can stop working if that goes away',
                 'Channel banner in the Live TV player: changing channel shows a cable-style strip with the channel logo and number, what is on now with a progress bar and time left, and what is next',
                 'Best quality for free channels (Settings, Live TV, on by default): Plex, Pluto and Samsung channels start on the highest quality they offer instead of working up to it',

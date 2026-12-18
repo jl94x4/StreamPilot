@@ -1350,20 +1350,35 @@ object NativeNavigator {
     }
 
     private var bioOpen = false
+    private var personTab = "server"
+    private var personRes = ""
+    private var personBundle: Pair<String, JSONObject>? = null
     /** The photo on the cast card that opened a person, for when the person has no thumb of their own. */
     private val personFallback = HashMap<String, String>()
     private fun bio(context: Context) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         if (!top.person || busy) return
         busy = true
-        Thread { try { openPerson(context, top.key.removePrefix("person:"), top.extras?.optString("name") ?: "", !bioOpen, true, "person-bio-more") } finally { busy = false } }.start()
+        Thread { try { openPerson(context, top.key.removePrefix("person:"), top.extras?.optString("name") ?: "", !bioOpen, true, "person-bio-more", true) } finally { busy = false } }.start()
+    }
+
+    /** The person page's own switches: the On this server / About tabs and the 4K / 1080p / 720p chips (the page is drawn again from the loaded person). */
+    private fun personSwitch(context: Context, k: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        if (!top.person || busy) return
+        if (k == "person-tab-server" || k == "person-tab-about") personTab = k.removePrefix("person-tab-")
+        else personRes = k.removePrefix("person-res-").let { if (it == "all") "" else it }
+        busy = true
+        Thread { try { openPerson(context, top.key.removePrefix("person:"), top.extras?.optString("name") ?: "", bioOpen, true, k, true) } finally { busy = false } }.start()
     }
 
     /** The Person page from Kotlin's own load of the person (items on the server and the profile); no filmography (it comes from TMDB credits). */
-    fun openPerson(context: Context, id: String, name: String, expanded: Boolean, replace: Boolean, focus: String? = null): Boolean {
+    fun openPerson(context: Context, id: String, name: String, expanded: Boolean, replace: Boolean, focus: String? = null, reuse: Boolean = false): Boolean {
+        if (!reuse) { personTab = "server"; personRes = "" }
         val routes = NativeItemExtras.routes(context)
         val q = "name=" + java.net.URLEncoder.encode(name, "UTF-8")
-        val bundle = routes.handle("/api/media-player/person/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20"), "GET", q, JSONObject(), setOf("all")) ?: return false
+        val bundle = personBundle?.takeIf { reuse && it.first == id }?.second
+            ?: (routes.handle("/api/media-player/person/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20"), "GET", q, JSONObject(), setOf("all")) ?: return false).also { personBundle = id to it }
         val prefs = AppPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
@@ -1381,13 +1396,12 @@ object NativeNavigator {
         }
         val art = rows.map { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("art")) }.filter { it.isNotEmpty() }.ifEmpty { rows.map { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("thumb")) }.filter { it.isNotEmpty() } }
         val backdrop = art.randomOrNull()?.let { ItemImages.backdrop(it, dev) } ?: ""
-        val rail = org.json.JSONArray()
-        rows.forEach { r -> rail.put(JSONObject().put("key", com.servermanagerportal.mediaplayer.data.Js.str(r.opt("ratingKey"))).put("title", r.optString("title")).put("sub", com.servermanagerportal.mediaplayer.data.Js.str(r.opt("year")).let { if (it == "null") "" else it }).put("img", ItemImages.resize(r.optString("thumb"), 220, 330, 72) ?: "")) }
+        val rail = com.servermanagerportal.mediaplayer.data.PersonScreen.railCards(rows) { r -> ItemImages.resize(r.optString("thumb"), 220, 330, 72) ?: "" }
         val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
         val extras = JSONObject().put("photo", photo).put("backdrop", backdrop).put("accent", accent).put("name", title)
             .put("initials", title.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { i, w -> if (i == 0 || i == p.size - 1) w.take(1).uppercase() else "" }.joinToString("") })
             .put("railTitle", strings.t("mediaPlayerPage.onThisServer")).put("railCount", if (rows.isEmpty()) "" else strings.t("person.creditCount", mapOf("count" to rows.size)))
-            .put("rail", rail).put("focusKey", focus ?: "")
+            .put("rail", rail).put("focusKey", focus ?: "").put("tab", personTab).put("res", personRes)
         val page = com.servermanagerportal.mediaplayer.data.PersonScreen().page(title, profile, rows, emptyList(), map, locale, expanded, false, extras)
         val json = page.toString()
         bioOpen = expanded
@@ -1428,6 +1442,7 @@ object NativeNavigator {
                 if (k.startsWith("cast~")) { castOpen(context, k.removePrefix("cast~")); return true }
                 if (k.startsWith("rail~") && stack.lastOrNull()?.person == true) { openTitle(context, k.removePrefix("rail~")); return true }
                 if (k == "person-bio-more") { bio(context); return true }
+                if (k.startsWith("person-tab-") || k.startsWith("person-res-")) { personSwitch(context, k); return true }
                 if (k.startsWith("act~shuffle:")) { shuffle(context, k.substringAfter("act~shuffle:")); return true }
                 if (k.startsWith("ext~")) { play(context, k.removePrefix("ext~")); return true }
                 if (k.startsWith("act~servers:")) { if (System.currentTimeMillis() - menuClosedAt > 700) serversMenu(context); return true }
