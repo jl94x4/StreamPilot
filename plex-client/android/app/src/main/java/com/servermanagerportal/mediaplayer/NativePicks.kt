@@ -142,8 +142,11 @@ object NativePicks {
     /** The first shelf: ways in that are not a title (the mood and filter grid, the duel). */
     private fun toolsRow(): JSONObject {
         fun card(key: String, label: String) = JSONObject().put("key", key).put("img", "").put("backdrop", JSONObject.NULL).put("viewMore", true).put("label", label)
-        return JSONObject().put("id", "pk.tools").put("title", "Can't decide?").put("aspect", "16/9").put("captions", false).put("round", false)
-            .put("items", JSONArray().put(card("pk~duel", "Duel: pick between two")).put(card("pk~mood", "Pick by mood, length or filters")))
+        return JSONObject().put("id", "pk.tools").put("title", "Quick picks").put("aspect", "16/9").put("captions", false).put("round", false)
+            .put("items", JSONArray().put(card("pk~duel", "Duel: pick between two")).put(card("pk~mood", "Pick by mood, length or filters")).also { a ->
+                listOf("laugh" to "Make me laugh", "feelgood" to "Feel-good", "date" to "Date night", "family" to "Family night", "scary" to "Scary night",
+                    "mind" to "Mind-benders", "doc" to "Documentary night", "gems" to "Hidden gems", "comfort" to "Comfort rewatch", "throwback" to "Throwback")
+                    .forEach { (id, label) -> a.put(card("pk~m~$id", label)) } })
     }
 
     private fun resetFilters() { fType = "both"; fRating = 0; fAge = "any"; fEra = "any"; fGenre = ""; fSort = "best" }
@@ -216,6 +219,11 @@ object NativePicks {
                 when (key) {
                     "pk~mood" -> { view = "grid"; shelvesUp = false; refresh(a); run(a, null) }
                     "pk~duel" -> startDuel(a)
+                    else -> if (key.startsWith("pk~m~")) {
+                        val id = key.removePrefix("pk~m~"); mode = id; holidayId = ""; maxMin = 0; resetFilters(); more = false
+                        modeLabel = PicksEngine.modes.firstOrNull { it.id == id }?.label.orEmpty()
+                        view = "grid"; shelvesUp = false; refresh(a); run(a, null)
+                    }
                 }
                 return true
             }
