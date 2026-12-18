@@ -115,6 +115,12 @@ object NativePicks {
     }
 
     /** Eight picks that differ in genre, as a bracket; the winner's title page opens. */
+    /** The press came from a shelf card: the page below is a different one now, so focus goes to its mood chip rather than staying in (or falling back to) the side menu. */
+    private fun focusChip(id: String) {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        for (delay in longArrayOf(250, 900)) h.postDelayed({ if (open && view == "grid") NativeHomePlugin.instance?.focusHeaderNative("lh~pk-m-$id") }, delay)
+    }
+
     private fun startDuel(a: Activity) {
         val pool = shelfPool
         if (pool.size < 8) { AppToast.show(a, "Still reading your libraries...", false); return }
@@ -217,12 +223,12 @@ object NativePicks {
             event == "railHandoff" && rowId == "left" && key.startsWith("lh~") -> { NativeChrome.openMenu(); return true }
             event == "open" && key.startsWith("pk~") -> {
                 when (key) {
-                    "pk~mood" -> { view = "grid"; shelvesUp = false; refresh(a); run(a, null) }
+                    "pk~mood" -> { view = "grid"; shelvesUp = false; refresh(a); run(a, null); focusChip("foryou") }
                     "pk~duel" -> startDuel(a)
                     else -> if (key.startsWith("pk~m~")) {
                         val id = key.removePrefix("pk~m~"); mode = id; holidayId = ""; maxMin = 0; resetFilters(); more = false
                         modeLabel = PicksEngine.modes.firstOrNull { it.id == id }?.label.orEmpty()
-                        view = "grid"; shelvesUp = false; refresh(a); run(a, null)
+                        view = "grid"; shelvesUp = false; refresh(a); run(a, null); focusChip(id)
                     }
                 }
                 return true
