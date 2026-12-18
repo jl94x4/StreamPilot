@@ -362,6 +362,7 @@ object NativeChrome {
     fun handle(event: String, rowId: String, key: String): Boolean {
         if (event == "focus") NativeHero.focus(key)
         if (NativeSettingsScreen.open && NativeSettingsScreen.handle(event, rowId, key)) return true
+        if (NativePicks.open && NativePicks.handle(event, rowId, key)) return true
         if (NativeBrowse.open && NativeBrowse.handle(event, key, rowId)) return true
         if (NativeSearch.open && NativeSearch.handle(event, rowId, key)) return true
         if (NativeInsights.open && NativeInsights.handle(event)) return true

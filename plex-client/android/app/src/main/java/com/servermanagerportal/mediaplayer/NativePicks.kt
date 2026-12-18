@@ -28,8 +28,6 @@ object NativePicks {
 
     private const val CACHE_TTL = 20 * 60_000L
     private const val TASTE_TTL = 60 * 60_000L
-    private var stage = "mode"
-    private var ids: List<String> = emptyList()
     private var mode = ""
     private var holidayId = ""
     private var decade = 0
@@ -40,102 +38,100 @@ object NativePicks {
     private val genreKeys = HashMap<String, List<Pair<String, String>>>()
     @Volatile private var taste: PicksEngine.Taste = PicksEngine.Taste.EMPTY
     @Volatile private var tasteAt = 0L
-    @Volatile private var loading = false
-    @Volatile private var cancelled = false
+    @Volatile private var gen = 0
+    private var shown: List<JSONObject> = emptyList()
 
     private fun settings(a: Activity): JSONObject = try { NativeSettings(AppPrefs(a.applicationContext)).player() } catch (_: Exception) { JSONObject() }
 
+    // ---- the page: a heading, a row (or two) of mood chips, a row of length chips, a holiday / decade row when one is chosen, and the picks grid under them ----
+
+    private val SHORT = mapOf("recent" to "More like lately", "doc" to "Documentary night", "throwback" to "Throwback")
+    private val TIME_SHORT = mapOf(0 to "Any length", 30 to "30 min", 45 to "45 min", 60 to "1 hour", 90 to "90 min", 120 to "2 hours", 180 to "3 hours", -1 to "Epic (2h+)")
+
     fun open(activity: Activity) {
         open = true
-        showModes(activity)
+        mode = "foryou"; holidayId = ""; decade = 1990; maxMin = 0; modeLabel = "For you"; shown = emptyList()
+        refresh(activity)
+        run(activity, null)
     }
 
-    fun close() { open = false; stage = "mode"; ids = emptyList() }
+    fun close() { open = false; gen++ }
 
-    private fun row(label: String, value: String = "", chev: Boolean = false) =
-        JSONObject().put("k", "row").put("label", label).put("val", value).put("chev", chev).put("dis", false).put("sub", false).put("cur", false)
+    private fun chipWidth(a: Activity, text: String): Double {
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.typeface = NativeHomeView.font(a, 700); p.textSize = 10.5f
+        return p.measureText(text).toDouble() + 20.0
+    }
 
-    private fun show(title: String, rows: List<Pair<String, JSONObject>>) {
-        ids = rows.map { it.first }
-        val items = JSONArray(); rows.forEach { items.put(it.second) }
-        NativeNavigator.holdFocusGuard(5000)
-        NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", title).put("items", items).toString())
+    /** Chips flowed left to right and wrapped at the screen edge; returns the y under the last row. */
+    private fun flow(a: Activity, tabs: JSONArray, chips: List<Triple<String, String, Boolean>>, y0: Double): Double {
+        var x = 67.5; var y = y0
+        for ((k, t, on) in chips) {
+            val w = chipWidth(a, t)
+            if (x + w > 914.0 && x > 67.5) { x = 67.5; y += 28.0 }
+            tabs.put(JSONObject().put("k", k).put("t", t).put("a", on).put("x", x).put("y", y).put("w", w).put("h", 22).put("s", 10.5).put("wt", 700)
+                .put("c", if (on) 0xFF0B0F19.toInt() else 0xE6FFFFFF.toInt()).put("bg", if (on) NativeTheme.accent else 0x1FFFFFFF))
+            x += w + 6.0
+        }
+        return y + 22.0
+    }
+
+    private fun season(a: Activity) = if (settings(a).optBoolean("picksHolidays", true)) PicksEngine.season(LocalDate.now()) else null
+
+    /** Draws the page for the current choices; `items` is the grid (the previous picks stay up while new ones are looked up). */
+    private fun refresh(a: Activity, items: List<JSONObject> = shown, busy: Boolean = true, focusKey: String? = null) {
+        val tabs = JSONArray()
+        var y = flow(a, tabs, PicksEngine.modes.map { m -> Triple("pk-m-" + m.id, SHORT[m.id] ?: m.label, mode == m.id) } +
+            listOf(Triple("pk-m-holiday", "Holidays and seasons", mode == "holiday")), 50.0) + 12.0
+        y = flow(a, tabs, PicksEngine.times.map { t -> Triple("pk-t-" + t.first, TIME_SHORT[t.first] ?: t.second, maxMin == t.first) }, y) + 12.0
+        if (mode == "holiday") {
+            val now = season(a)
+            val list = PicksEngine.holidays.sortedBy { if (now?.holiday?.id == it.id) 0 else 1 }
+            y = flow(a, tabs, list.map { h -> Triple("pk-h-" + h.id, h.label + (if (now?.holiday?.id == h.id) " · " + dayLabel(now.daysAway).lowercase() else ""), holidayId == h.id) }, y) + 12.0
+        } else if (mode == "throwback") {
+            y = flow(a, tabs, (2020 downTo 1950 step 10).map { d -> Triple("pk-d-$d", "The ${d}s", decade == d) }, y) + 12.0
+        }
+        val header = JSONObject().put("vw", 960).put("follow", true).put("hidden", false).put("size", 10.5).put("weight", 700).put("sp", 0.0)
+            .put("notes", JSONArray()).put("tabs", tabs).put("title", "")
+        val label = if (busy) "Finding picks..." else modeLabel + timeWords()
+        NativeBrowse.openItems(a, items, label, "What to Watch", header.toString(), y + 4.0, focusKey)
     }
 
     private fun dayLabel(away: Int) = if (away <= 0) "On now" else if (away == 1) "Tomorrow" else "In $away days"
 
-    private fun showModes(a: Activity) {
-        stage = "mode"
-        val rows = ArrayList<Pair<String, JSONObject>>()
-        val season = if (settings(a).optBoolean("picksHolidays", true)) PicksEngine.season(LocalDate.now()) else null
-        if (season != null) rows.add("holiday:${season.holiday.id}" to row("${season.holiday.label} picks", dayLabel(season.daysAway)))
-        for (m in PicksEngine.modes) rows.add(m.id to row(m.label, m.hint, m.id == "throwback"))
-        rows.add("holidays" to row("Holidays and seasons", "", true))
-        show("What to Watch", rows)
-    }
-
-    private fun showHolidays() {
-        stage = "holidays"
-        val season = PicksEngine.season(LocalDate.now())
-        val list = PicksEngine.holidays.sortedBy { if (season?.holiday?.id == it.id) 0 else 1 }
-        show("Holidays and seasons", list.map { h -> "holiday:${h.id}" to row(h.label, if (season?.holiday?.id == h.id) dayLabel(season.daysAway) else "") })
-    }
-
-    private fun showDecades() {
-        stage = "decade"
-        show("Throwback decade", (2020 downTo 1950 step 10).map { "decade:$it" to row("The ${it}s") })
-    }
-
-    private fun showTimes() {
-        stage = "time"
-        show("How long have you got?", PicksEngine.times.map { "time:${it.first}" to row(it.second) })
-    }
-
-    private fun showLoading(text: String) {
-        stage = "loading"; ids = listOf("")
-        NativeNavigator.holdFocusGuard(8000)
-        NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", "What to Watch").put("items", JSONArray().put(row(text).put("dis", true))).toString())
-    }
-
-    private fun home() {
-        NativeHomePlugin.instance?.showMenuJson(null)
-        close()
-        NativeChrome.setActive("Home")
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHomePlugin.instance?.focusRowsNative() }, 120)
-    }
-
     fun handle(event: String, rowId: String, key: String): Boolean {
         if (!open) return false
         val a = NativeHomePlugin.instance?.activity ?: return false
-        when (event) {
-            "menuBack", "back" -> {
-                when (stage) {
-                    "loading" -> { cancelled = true; home() }
-                    "mode" -> home()
-                    "time" -> if (mode == "throwback") showDecades() else showModes(a)
-                    else -> showModes(a)
-                }
-                return true
-            }
-            "menuPick" -> {
-                if (stage == "loading") return true
-                val id = ids.getOrNull(rowId.toIntOrNull() ?: -1) ?: return true
+        when {
+            event == "browseHandoff" && rowId == "up" -> { NativeHomePlugin.instance?.focusHeaderNative("lh~pk-m-$mode"); return true }
+            event == "railHandoff" && rowId == "down" && key.startsWith("lh~") -> { NativeHomePlugin.instance?.focusBrowseKey(NativeBrowse.lastCard); return true }
+            event == "railHandoff" && rowId == "left" && key.startsWith("lh~") -> { NativeChrome.openMenu(); return true }
+            event == "back" -> { home(); return true }
+            event == "railOpen" && key.startsWith("lh~pk-") -> {
+                val k = key.removePrefix("lh~")
                 when {
-                    id == "holidays" -> showHolidays()
-                    id.startsWith("holiday:") -> { mode = "holiday"; holidayId = id.removePrefix("holiday:"); modeLabel = PicksEngine.holiday(holidayId)?.label.orEmpty() + " picks"; showTimes() }
-                    id.startsWith("decade:") -> { decade = id.removePrefix("decade:").toIntOrNull() ?: 0; modeLabel = "The ${decade}s"; showTimes() }
-                    id.startsWith("time:") -> { maxMin = id.removePrefix("time:").toIntOrNull() ?: 0; run(a) }
-                    id == "throwback" -> { mode = id; holidayId = ""; showDecades() }
-                    else -> {
-                        mode = id; holidayId = ""; decade = 0
-                        modeLabel = PicksEngine.modes.firstOrNull { it.id == id }?.label.orEmpty()
-                        if (id == "new" || id == "finish") { maxMin = 0; run(a) } else showTimes()
+                    k.startsWith("pk-m-") -> {
+                        val id = k.removePrefix("pk-m-"); mode = id
+                        modeLabel = if (id == "holiday") "Holidays" else PicksEngine.modes.firstOrNull { it.id == id }?.label.orEmpty()
+                        if (id == "holiday") { holidayId = season(a)?.holiday?.id ?: "christmas"; modeLabel = PicksEngine.holiday(holidayId)?.label.orEmpty() + " picks" } else holidayId = ""
                     }
+                    k.startsWith("pk-t-") -> maxMin = k.removePrefix("pk-t-").toIntOrNull() ?: 0
+                    k.startsWith("pk-h-") -> { holidayId = k.removePrefix("pk-h-"); modeLabel = PicksEngine.holiday(holidayId)?.label.orEmpty() + " picks" }
+                    k.startsWith("pk-d-") -> { decade = k.removePrefix("pk-d-").toIntOrNull() ?: 1990; modeLabel = "The ${decade}s" }
                 }
+                refresh(a, focusKey = key)
+                run(a, key)
                 return true
             }
         }
         return false
+    }
+
+    private fun home() {
+        close()
+        NativeBrowse.close()
+        NativeHomePlugin.instance?.restoreHome()
+        NativeChrome.setActive("Home")
     }
 
     private fun timeWords(): String = when {
@@ -195,35 +191,29 @@ object NativePicks {
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    private fun run(a: Activity) {
-        if (loading) return
-        loading = true; cancelled = false
-        val m = mode; val hid = holidayId; val dec = decade; val mins = maxMin; val label = modeLabel
+    private fun run(a: Activity, focusKey: String?) {
+        val my = ++gen
+        val m = mode; val hid = holidayId; val dec = decade; val mins = maxMin
         val on = settings(a).optBoolean("picksHolidays", true)
         val season = if (on) PicksEngine.season(LocalDate.now()) else null
-        showLoading("Looking through your libraries...")
         Thread {
             try {
                 ensureTaste(a)
-                val pool = gather(a, m, hid, dec, season) { text -> a.runOnUiThread { if (!cancelled && open) showLoading(text) } }
-                if (cancelled) return@Thread
+                val pool = gather(a, m, hid, dec, season, my)
+                if (my != gen) return@Thread
                 val picks = PicksEngine.rank(pool, taste, LocalDate.now(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
                     PicksEngine.Options(m, mins, decade = dec, holiday = hid, holidaysOn = on))
                 android.util.Log.i("NativeBoot", "picks mode=$m pool=${pool.size} picks=${picks.size}")
+                val items = picks.map { JSONObject(it.item.toString()).put("picksWhy", it.why) }
                 a.runOnUiThread {
-                    if (cancelled || !open) return@runOnUiThread
-                    if (picks.isEmpty()) { AppToast.show(a, "Nothing in your libraries fits that. Try another mood or a longer time.", false); showModes(a) }
-                    else {
-                        val items = picks.map { JSONObject(it.item.toString()).put("picksWhy", it.why) }
-                        NativeHomePlugin.instance?.showMenuJson(null)
-                        close()
-                        NativeBrowse.openItems(a, items, label + timeWords(), "What to Watch")
-                    }
+                    if (my != gen || !open) return@runOnUiThread
+                    shown = items
+                    refresh(a, items, busy = false, focusKey = focusKey)
                 }
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "picks failed: ${SpLog.msg(e)}")
-                a.runOnUiThread { if (!cancelled && open) { AppToast.show(a, "Could not read your libraries.", false); showModes(a) } }
-            } finally { loading = false }
+                a.runOnUiThread { if (my == gen && open) { AppToast.show(a, "Could not read your libraries.", false); refresh(a, shown, busy = false, focusKey = focusKey) } }
+            }
         }.start()
     }
 
@@ -247,19 +237,18 @@ object NativePicks {
         } catch (e: Exception) { emptyList() }
 
     /** The candidates for one mood: the plan's few small queries against each movie / show library, kept 20 minutes. */
-    private fun gather(a: Activity, m: String, hid: String, dec: Int, season: PicksEngine.Season?, progress: (String) -> Unit): List<JSONObject> {
+    private fun gather(a: Activity, m: String, hid: String, dec: Int, season: PicksEngine.Season?, my: Int): List<JSONObject> {
         val state = MirroredPlexState(AppPrefs(a.applicationContext)); val client = PlexClient(state, HttpUrlTransport()); val browse = LibraryBrowse(client, state)
         val seen = HashSet<String>(); val all = ArrayList<JSONObject>()
         val queries = plan(m, hid, dec, season)
         for (lib in NativeChrome.phoneLibs()) {
-            if (cancelled) break
+            if (my != gen) break
             if (lib.type != "movie" && lib.type != "show") continue
             val (server, section) = browse.splitKey(lib.key)
             if (server == null) continue
-            progress("Looking through ${lib.title}...")
             val mapper = com.servermanagerportal.mediaplayer.data.PlexItemMapper(server)
             for (q in queries) {
-                if (cancelled) break
+                if (my != gen) break
                 if (q.types != "both" && q.types != lib.type) continue
                 var path = "/library/sections/$section/all?type=${if (lib.type == "show") "2" else "1"}"
                 if (q.extra.isNotEmpty()) path += "&" + q.extra

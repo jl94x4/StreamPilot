@@ -187,7 +187,7 @@ object NativeBrowse {
      * A ready list of titles (What to Watch's picks) as the same grid a collection opens: posters with `picksWhy` as each caption, the heading
      * `title` under the small `eyebrow`. Titles open and return like a collection's do.
      */
-    fun openItems(activity: Activity, items: List<JSONObject>, title: String, eyebrow: String) {
+    fun openItems(activity: Activity, items: List<JSONObject>, title: String, eyebrow: String, header: String? = null, padT: Double? = null, focusKey: String? = null) {
         NativeHomePlugin.instance?.clearBillboardNative()
         Thread {
             try {
@@ -197,15 +197,16 @@ object NativeBrowse {
                 val cards = com.servermanagerportal.mediaplayer.data.BrowseCards.cards(items, false, captions,
                     Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" }, false, s.optJSONArray("spoilerShows"))
                 val data = JSONObject().put("items", cards)
-                    .put("layout", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollection(false, false).let { it.copy(cols = 6, cardW = 137.5, posterH = 206.0) }.toJson())
+                    .put("layout", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollection(false, false).let { it.copy(cols = 6, cardW = 137.5, posterH = 206.0, padT = padT ?: it.padT) }.toJson())
                     .put("title", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollectionTitle(title, eyebrow, false))
                 val plugin = NativeHomePlugin.instance ?: return@Thread
                 open = true; lastCard = ""; listKind = "hub"
-                lastHeader = JSONObject().put("vw", 960).put("hidden", true).toString()
+                lastHeader = header ?: JSONObject().put("vw", 960).put("hidden", true).toString()
                 plugin.showLibHeaderJson(lastHeader)
                 lastData = data.toString()
                 NativeChrome.cover(false); NativeChrome.refresh()
                 plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
+                if (focusKey != null) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ plugin.focusHeaderNative(focusKey) }, 200)
                 android.util.Log.i("NativeBoot", "picks '$title' cards=${cards.length()}")
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "picks grid failed: ${SpLog.msg(e)}")
