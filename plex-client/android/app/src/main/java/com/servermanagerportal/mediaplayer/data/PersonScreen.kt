@@ -277,11 +277,13 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
             cells.chunked(cols).forEachIndexed { ri, line ->
                 val kids = JSONArray()
                 line.forEach { c ->
-                    val cap = arrayListOf(JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", cw).put("ih", ph).put("radius", rad),
-                        caption(c.optString("title"), tSize, tLine, capTop, 2))
+                    // only the poster takes the focus ring (as in the library); the captions sit below it, outside the ring
+                    val cap = arrayListOf(caption(c.optString("title"), tSize, tLine, capTop, 2))
                     val sub = listOf(c.optString("sub"), c.optString("res")).filter { it.isNotEmpty() }.joinToString(" · ")
                     if (sub.isNotEmpty()) cap.add(caption(sub, sSize, sLine, sTop, 1))
-                    kids.put(JSONObject().put("type", "box").put("key", "rail~" + c.optString("key")).put("radius", rad).put("children", arr(*cap.toTypedArray())))
+                    val poster = JSONObject().put("type", "box").put("key", "rail~" + c.optString("key")).put("radius", rad)
+                        .put("children", arr(JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", cw).put("ih", ph).put("radius", rad)))
+                    kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", arr(poster, *cap.toTypedArray())))
                 }
                 for (k in line.size until cols) kids.put(JSONObject().put("type", "spacer").put("h", 1.0))
                 blocks.put(JSONObject().put("type", "row").put("cols", cols).put("fixed", true).put("gap", gx).put("top", if (ri == 0) 10.0 else gy).put("children", kids))
