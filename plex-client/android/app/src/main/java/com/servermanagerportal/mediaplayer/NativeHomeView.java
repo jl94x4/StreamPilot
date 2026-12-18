@@ -758,6 +758,7 @@ final class NativeHomeView extends FrameLayout {
         rowsShift = px;
         if (browse != null) browse.setShift(px);
         if (billboard != null) billboard.setShift(px);
+        if (greeting != null) greeting.animate().translationX(dp(px)).setDuration(NativeMotion.dur(180)).setInterpolator(new DecelerateInterpolator()).start();
         rowsView.animate().cancel();
         rowsView.animate().translationX(dp(px)).setDuration(NativeMotion.dur(180)).setInterpolator(new DecelerateInterpolator()).start();
     }

@@ -214,6 +214,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("trailerOnUp")
         r.tg("skipSingleSeason")
         r.tg("showEpisodeFilePills")
+        r.tg("focusNextEpisode")
         r.ch("episodeOrder", str("episodeOrder", "oldest"), options("episodeOrder", listOf("oldest", "newest")))
         r.tg("plexMoreMenu")
         r.tg("cinematicIntro")

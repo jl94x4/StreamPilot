@@ -204,6 +204,8 @@ export const en = {
         homeGreeting_off: 'Off',
         homeGreeting_greeting: 'Greeting',
         homeGreeting_name: 'Greeting and name',
+        focusNextEpisode: 'Focus the next episode',
+        focusNextEpisodeHint: 'When you pick a season from the pills at the top of a title page, the cursor lands on its first unwatched episode instead of staying on the pill. Off keeps it on the pill so you can flick through seasons.',
         episodeOrder: 'Episode order',
         episodeOrderHint: 'The order a season lists its episodes on a title page. Oldest first is the default; Newest first puts the latest episode first, handy for daily and weekly shows.',
         episodeOrder_oldest: 'Oldest first',

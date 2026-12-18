@@ -622,7 +622,9 @@ object NativeNavigator {
             try {
                 val server = stack.lastOrNull()?.serverId
                 // The page is up at once from the quick build; the full one (related rows, extras) replaces it behind it, as for a card open.
-                val ok = open(context, target, server, replace = replace, focus = "tab~$tab", quick = true)
+                // Settings > Title pages > Focus next episode: a season pill lands on the first unwatched episode instead of staying on the pill
+                val nextEpisode = replace && try { NativeSettings(AppPrefs(context)).player().optBoolean("focusNextEpisode", true) } catch (_: Exception) { true }
+                val ok = open(context, target, server, replace = replace, focus = if (nextEpisode) null else "tab~$tab", quick = true)
                 if (ok && lastWasItem) Thread {
                     try { if (synchronized(stack) { stack.lastOrNull()?.key } == target) open(context, target, server, replace = true, refresh = true) } catch (e: Exception) { android.util.Log.w("NativeNav", "full build of $target failed: ${SpLog.msg(e)}") }
                 }.start()
