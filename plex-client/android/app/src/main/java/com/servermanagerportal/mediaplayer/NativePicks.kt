@@ -81,7 +81,6 @@ object NativePicks {
     private fun showShelves(a: Activity) {
         view = "shelves"; shelvesUp = false
         val my = ++gen
-        NativeHomePlugin.instance?.clearBillboardNative()
         if (shelvesJson.isEmpty() || System.currentTimeMillis() - shelfPoolAt > CACHE_TTL) AppToast.show(a, "Finding picks for tonight...", false)
         Thread {
             try {
@@ -106,6 +105,7 @@ object NativePicks {
                     NativeHomePlugin.instance?.showLibHeaderJson(JSONObject().put("vw", 960).put("hidden", true).toString())
                     NativeHomePlugin.instance?.showRowsJson(shelvesJson, false)
                     shelvesUp = true
+                    shelves.firstOrNull()?.items?.firstOrNull()?.let { NativeHero.firstKey = Js.str(it.opt("ratingKey")); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (shelvesUp) NativeHero.showFirst() }, 600) }
                 }
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "picks shelves failed: ${SpLog.msg(e)}")

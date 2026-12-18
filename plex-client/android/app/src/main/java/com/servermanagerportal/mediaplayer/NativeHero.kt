@@ -89,7 +89,7 @@ object NativeHero {
     }
 
     /** Home, and a library's Recommended tab (its rows are laid out as Home's, with the same title text above them). */
-    private fun heroShown() = NativeChrome.onHome || NativeBrowse.recommended
+    private fun heroShown() = NativeChrome.onHome || NativeBrowse.recommended || NativePicks.shelvesUp
 
     fun focus(key: String) {
         if (key == lastKey) return
