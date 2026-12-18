@@ -88,7 +88,7 @@ object PhonePerson {
                 val path = if (profile == null || profile.isNull("profilePath")) "" else profile.optString("profilePath").trim()
                 val photo = when {
                     path.isNotEmpty() -> if (path.startsWith("http")) path else "https://image.tmdb.org/t/p/h632" + (if (path.startsWith("/")) path else "/$path")
-                    else -> ItemImages.resize(bundle.optJSONObject("person")?.takeIf { !it.isNull("thumb") }?.optString("thumb"), 600, 600, 72) ?: thumb
+                    else -> ItemImages.resize(bundle.optJSONObject("person")?.takeIf { !it.isNull("thumb") }?.optString("thumb"), 600, 600, 72) ?.takeIf { it.isNotEmpty() } ?: thumb
                 }
                 val rail = PersonScreen.railCards(rows) { r -> ItemImages.resize(r.optString("thumb"), 220, 330, 72) ?: "" }
                 val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }

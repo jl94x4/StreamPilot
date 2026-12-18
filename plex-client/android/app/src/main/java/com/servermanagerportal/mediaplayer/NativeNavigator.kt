@@ -1346,10 +1346,27 @@ object NativeNavigator {
         }
         if (name.isEmpty() || busy) return
         busy = true
-        Thread { try { openPerson(context, id, name, false, false) } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${SpLog.msg(e)}"); failPanel { castOpen(context, id) } } finally { busy = false } }.start()
+        personShell(context, name, personFallback[id].orEmpty())
+        val startTop = synchronized(stack) { stack.lastOrNull() }
+        Thread { try { openPerson(context, id, name, false, false, null, false, startTop) } catch (e: Exception) { android.util.Log.w("NativeNav", "person $id failed: ${SpLog.msg(e)}"); failPanel { castOpen(context, id) } } finally { busy = false } }.start()
     }
 
     private var bioOpen = false
+
+    /** The person page at once, from what the cast card knows (name and photo), while the titles and the biography load. */
+    private fun personShell(context: Context, name: String, photo: String) {
+        try {
+            val prefs = AppPrefs(context)
+            val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+            val strings = Strings.forLocale(context, locale)
+            val accent = NativeSettings(prefs).player().optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
+            val extras = JSONObject().put("photo", photo).put("backdrop", "").put("accent", accent).put("name", name).put("shell", true)
+                .put("initials", name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { i, w -> if (i == 0 || i == p.size - 1) w.take(1).uppercase() else "" }.joinToString("") })
+            val words = com.servermanagerportal.mediaplayer.data.PersonStrings.forPage(strings, name).toMutableMap().also { it["noBiography"] = ""; it["emptyPerson"] = "" }
+            val json = com.servermanagerportal.mediaplayer.data.PersonScreen().page(name, null, emptyList(), emptyList(), words, locale, false, false, extras).toString()
+            NativeHomePlugin.instance?.showPageJson(json, false, 0, "")
+        } catch (e: Exception) { android.util.Log.w("NativeNav", "person shell failed: ${SpLog.msg(e)}") }
+    }
     private var personTab = "server"
     private var personRes = ""
     private var personBundle: Pair<String, JSONObject>? = null
@@ -1373,7 +1390,7 @@ object NativeNavigator {
     }
 
     /** The Person page from Kotlin's own load of the person (items on the server and the profile); no filmography (it comes from TMDB credits). */
-    fun openPerson(context: Context, id: String, name: String, expanded: Boolean, replace: Boolean, focus: String? = null, reuse: Boolean = false): Boolean {
+    fun openPerson(context: Context, id: String, name: String, expanded: Boolean, replace: Boolean, focus: String? = null, reuse: Boolean = false, expectTop: Any? = null): Boolean {
         if (!reuse) { personTab = "server"; personRes = "" }
         val routes = NativeItemExtras.routes(context)
         val q = "name=" + java.net.URLEncoder.encode(name, "UTF-8")
@@ -1392,7 +1409,7 @@ object NativeNavigator {
         val path = if (profile == null || profile.isNull("profilePath")) "" else profile.optString("profilePath").trim()
         val photo = when {
             path.isNotEmpty() -> if (path.startsWith("http")) path else "https://image.tmdb.org/t/p/h632" + (if (path.startsWith("/")) path else "/$path")
-            else -> ItemImages.resize(bundle.optJSONObject("person")?.takeIf { !it.isNull("thumb") }?.optString("thumb"), 600, 600, 72) ?: personFallback[id].orEmpty()
+            else -> ItemImages.resize(bundle.optJSONObject("person")?.takeIf { !it.isNull("thumb") }?.optString("thumb"), 600, 600, 72)?.takeIf { it.isNotEmpty() } ?: personFallback[id].orEmpty()
         }
         val art = rows.map { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("art")) }.filter { it.isNotEmpty() }.ifEmpty { rows.map { com.servermanagerportal.mediaplayer.data.Js.str(it.opt("thumb")) }.filter { it.isNotEmpty() } }
         val backdrop = art.randomOrNull()?.let { ItemImages.backdrop(it, dev) } ?: ""
@@ -1402,10 +1419,13 @@ object NativeNavigator {
             .put("initials", title.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { i, w -> if (i == 0 || i == p.size - 1) w.take(1).uppercase() else "" }.joinToString("") })
             .put("railTitle", strings.t("mediaPlayerPage.onThisServer")).put("railCount", if (rows.isEmpty()) "" else strings.t("person.creditCount", mapOf("count" to rows.size)))
             .put("rail", rail).put("focusKey", focus ?: "").put("tab", personTab).put("res", personRes)
+            .put("grid", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvLibrary(NativeSettings(prefs).posterSize(), false,
+                settings.optString("textSize").ifEmpty { "medium" }, settings.optString("posterCorners").ifEmpty { "slight" }).toJson())
         val page = com.servermanagerportal.mediaplayer.data.PersonScreen().page(title, profile, rows, emptyList(), map, locale, expanded, false, extras)
         val json = page.toString()
         bioOpen = expanded
         val plugin = NativeHomePlugin.instance ?: return false
+        if (expectTop != null && synchronized(stack) { stack.lastOrNull() } !== expectTop) return false // Back was pressed while it loaded
         synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(Entry("person:$id", null, json, backdrop, null, extras, true)) }
         NativeHomePlugin.interceptor = NativeHomePlugin.Interceptor { event, rowId, k -> handle(context, event, rowId, k) }
         plugin.showPageJson(json, false, 0, "")

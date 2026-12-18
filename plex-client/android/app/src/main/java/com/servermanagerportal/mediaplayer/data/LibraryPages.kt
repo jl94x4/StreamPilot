@@ -134,6 +134,8 @@ class LibraryPages(
         val raw = listOf(actorId, name).map { it.trim() }
         val filters = raw.filterIndexed { i, v -> v.isNotEmpty() && raw.indexOfFirst { it.equals(v, true) } == i }
         val servers = state.enabledServers()
+        // the biography (Plex Discover / Wikipedia) is fetched while the library is searched, not after it
+        val earlyProfile = if (name.isNotEmpty()) pool.submit(Callable<JSONObject?> { try { profileFor(name) } catch (_: Exception) { null } }) else null
         val groups = servers.map { server ->
             pool.submit(Callable {
                 val sections = client.mapSections(pms("/library/sections", server)).filter { it.type == "movie" || it.type == "show" }
@@ -171,7 +173,7 @@ class LibraryPages(
                 if (plexTmdbId != null) break
             }
         }
-        val profile = if (personName.isNotEmpty()) profileFor(personName) else null
+        val profile = if (personName.isEmpty()) null else if (earlyProfile != null && personName == name) earlyProfile.get() else profileFor(personName)
         if (profile != null && plexTmdbId != null && !Js.truthy(profile.opt("tmdbId"))) profile.put("tmdbId", plexTmdbId)
         val resolved: JSONObject? = profile ?: plexTmdbId?.let {
             JSONObject().put("name", personName.ifEmpty { name.ifEmpty { actorId } }).put("biography", JSONObject.NULL).put("birthday", JSONObject.NULL)

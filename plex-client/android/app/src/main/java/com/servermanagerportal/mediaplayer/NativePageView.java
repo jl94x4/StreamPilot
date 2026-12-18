@@ -108,6 +108,7 @@ final class NativePageView extends FrameLayout {
         String vec = ""; // a Lucide icon name ("ring" = the resume ring) drawn from NativeActionIcons instead of a bitmap
         float vfrac;
         float ix, iy, iw2, ih2, lx, lsize, bw, rpad;
+        int toneInk, toneFill, toneEdge; // a pill in a resolution's colours (4K amber, 1080p blue...): label, tinted fill, border
         float minPillW, pillContent; // the pill is at least minPillW wide, its icon and label centred in the extra
         boolean strong; // the trailer pill: a brighter glass fill and border
         boolean autoW; // the pill's width is its label's text width plus lx and rpad (the web's own padding)
@@ -207,6 +208,7 @@ final class NativePageView extends FrameLayout {
 
     /** A tab-like child of an hscroll with no column width: its first text's width plus the box's padding on both sides (the web pill hugs its label). */
     private float autoWidth(Node c) {
+        if (c.btn && c.autoW) return pillTextWidth(c);
         Node t = c;
         while (t != null && (t.text == null || t.text.isEmpty()) && !t.kids.isEmpty()) t = t.kids.get(0);
         float text = t != null && t.text != null && !t.text.isEmpty() ? textUnits(t.text, t.weight, t.size) : 0f;
@@ -426,6 +428,9 @@ final class NativePageView extends FrameLayout {
             n.rpad = (float) o.optDouble("rpad", 0);
             n.minPillW = (float) o.optDouble("minW", 0);
             n.strong = o.optBoolean("strong", false);
+            n.toneInk = color(o.optString("toneInk"), 0);
+            n.toneFill = color(o.optString("toneFill"), 0);
+            n.toneEdge = color(o.optString("toneEdge"), 0);
         }
         n.tag = o.optString("tag");
         n.chips = o.optString("chips");
@@ -1763,14 +1768,15 @@ final class NativePageView extends FrameLayout {
             float x = n.x * k, y = n.y * k, w = n.w * k, h = n.height * k, r = h / 2f, bw = Math.max(1f, n.bw * k);
             fillP.setStyle(Paint.Style.FILL);
             if (on) fillP.setColor(Color.WHITE);
-            else if (n.primary) fillP.setColor(accent);
+            else if (n.primary) fillP.setColor(n.toneInk != 0 ? n.toneInk : accent);
+            else if (n.toneFill != 0) fillP.setColor(n.toneFill);
             else fillP.setColor(Color.argb(n.strong ? 26 : 13, 255, 255, 255));
             rect.set(x, y, x + w, y + h);
             canvas.drawRoundRect(rect, r, r, fillP);
             if (!on && !n.primary) {
                 fillP.setStyle(Paint.Style.STROKE);
                 fillP.setStrokeWidth(bw);
-                fillP.setColor(Color.argb(n.strong ? 64 : 38, 255, 255, 255));
+                fillP.setColor(n.toneEdge != 0 ? n.toneEdge : Color.argb(n.strong ? 64 : 38, 255, 255, 255));
                 rect.set(x + bw / 2f, y + bw / 2f, x + w - bw / 2f, y + h - bw / 2f);
                 canvas.drawRoundRect(rect, r, r, fillP);
             }
@@ -1787,6 +1793,7 @@ final class NativePageView extends FrameLayout {
                 tp.setTextSize(n.lsize * k);
                 tp.setColor(n.primary || !on ? (n.primary ? Color.rgb(17, 17, 17) : Color.WHITE) : Color.rgb(11, 11, 13));
                 if (on) tp.setColor(n.primary ? Color.rgb(17, 17, 17) : Color.rgb(11, 11, 13));
+                else if (!n.primary && n.toneInk != 0) tp.setColor(n.toneInk);
                 Paint.FontMetrics fm = tp.getFontMetrics();
                 canvas.drawText(n.lbl, x + (n.lx + shift) * k, y + h / 2f - (fm.ascent + fm.descent) / 2f, tp);
             }
