@@ -245,6 +245,7 @@ class PlexItemMapper(private val server: PlexServer?) {
         o.put("grandparentRatingKey", if (Js.truthy(s("grandparentRatingKey"))) Js.str(s("grandparentRatingKey")) else nul)
         o.put("contentRating", Js.orNull(s("contentRating")))
         o.put("audienceRating", Js.numIfPresent(s("audienceRating")))
+        o.put("criticRating", Js.numIfPresent(s("rating")))
         o.put("commonSenseMedia", PlexMapping.mapCommonSenseMedia(meta) ?: nul)
         val userRating = Js.number(s("userRating"))
         o.put("userRating", if (userRating > 0) Js.json(userRating) else nul)

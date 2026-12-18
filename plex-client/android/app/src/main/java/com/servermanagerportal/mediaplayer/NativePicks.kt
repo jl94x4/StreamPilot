@@ -51,15 +51,100 @@ object NativePicks {
     private val GENRE_LABEL = mapOf("scifi" to "Sci-Fi")
     private val TIME_SHORT = mapOf(0 to "Any length", 30 to "30 min", 45 to "45 min", 60 to "1 hour", 90 to "90 min", 120 to "2 hours", 180 to "3 hours", -1 to "Epic (2h+)")
 
+    /** The landing page is a set of shelves (rows drawn by the Home rows view); the mood / length / filter grid is one press away. */
+    @Volatile var shelvesUp = false
+        private set
+    private var shelvesJson = ""
+    private var shelfPool: List<JSONObject> = emptyList()
+    private var shelfPoolAt = 0L
+    private var view = "shelves"
+
     fun open(activity: Activity) {
         open = true
         mode = "foryou"; holidayId = ""; decade = 1990; maxMin = 0; modeLabel = "For you"; shown = emptyList()
         resetFilters(); more = false
-        refresh(activity)
-        run(activity, null)
+        showShelves(activity)
     }
 
-    fun close() { open = false; gen++ }
+    fun close() { open = false; shelvesUp = false; view = "shelves"; gen++ }
+
+    /** A title page was left: the shelves come back as they were. */
+    fun resume() {
+        val a = NativeHomePlugin.instance?.activity ?: return
+        if (shelvesJson.isEmpty()) { showShelves(a); return }
+        NativeHomePlugin.instance?.showRowsJson(shelvesJson, false)
+    }
+
+    private val SHELF_QUERIES = listOf(
+        Q(extra = UNW, size = 150), Q(extra = "unwatched=1&sort=addedAt:desc", size = 80), Q(extra = "unwatched=1&sort=addedAt:asc", size = 100), Q(extra = "sort=lastViewedAt:desc", size = 150))
+
+    private fun showShelves(a: Activity) {
+        view = "shelves"; shelvesUp = false
+        val my = ++gen
+        NativeHomePlugin.instance?.clearBillboardNative()
+        if (shelvesJson.isEmpty() || System.currentTimeMillis() - shelfPoolAt > CACHE_TTL) AppToast.show(a, "Finding picks for tonight...", false)
+        Thread {
+            try {
+                ensureTaste(a)
+                val pool = if (shelfPool.isNotEmpty() && System.currentTimeMillis() - shelfPoolAt < CACHE_TTL) shelfPool else gatherQueries(a, SHELF_QUERIES, my, "both").also { if (it.isNotEmpty()) { shelfPool = it; shelfPoolAt = System.currentTimeMillis() } }
+                if (my != gen) return@Thread
+                val now = System.currentTimeMillis()
+                val history = pool.filter { it.opt("watched") == true || Js.number(it.opt("viewCount")) > 0 || Js.number(it.opt("viewedLeafCount")) > 0 || Js.number(it.opt("viewOffsetMs")) > 0 }
+                val shelves = com.servermanagerportal.mediaplayer.data.PicksShelves.build(pool, history, taste, LocalDate.now(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), now)
+                android.util.Log.i("NativeBoot", "picks shelves pool=${pool.size} shelves=${shelves.joinToString { it.id + ":" + it.items.size }}")
+                val hubs = JSONArray()
+                shelves.forEach { s -> hubs.put(JSONObject().put("identifier", "pk." + s.id).put("title", s.title).put("items", JSONArray(s.items))) }
+                val built = JSONObject(NativeBoot.homeRows(a.applicationContext, JSONObject().put("hubs", hubs).put("libraries", JSONArray()).put("continueWatching", JSONArray()), true))
+                val rows = JSONArray()
+                rows.put(toolsRow())
+                val src = built.optJSONArray("rows") ?: JSONArray()
+                for (i in 0 until src.length()) rows.put(src.get(i))
+                shelvesJson = built.put("rows", rows).toString()
+                a.runOnUiThread {
+                    if (my != gen || !open) return@runOnUiThread
+                    NativeBrowse.close()
+                    NativeHomePlugin.instance?.showLibHeaderJson(JSONObject().put("vw", 960).put("hidden", true).toString())
+                    NativeHomePlugin.instance?.showRowsJson(shelvesJson, false)
+                    shelvesUp = true
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("NativeBoot", "picks shelves failed: ${SpLog.msg(e)}")
+                a.runOnUiThread { if (my == gen && open) AppToast.show(a, "Could not read your libraries.", false) }
+            }
+        }.start()
+    }
+
+    /** Eight picks that differ in genre, as a bracket; the winner's title page opens. */
+    private fun startDuel(a: Activity) {
+        val pool = shelfPool
+        if (pool.size < 8) { AppToast.show(a, "Still reading your libraries...", false); return }
+        Thread {
+            val ranked = PicksEngine.rank(pool, taste, LocalDate.now(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), PicksEngine.Options("foryou"), limit = 60)
+            val picks = com.servermanagerportal.mediaplayer.data.PicksShelves.contenders(ranked, 8, System.currentTimeMillis())
+            val captions = com.servermanagerportal.mediaplayer.data.BrowseCards.Captions(sub = { "" }, note = { "" })
+            val cards = com.servermanagerportal.mediaplayer.data.BrowseCards.cards(picks, false, captions)
+            for (i in 0 until cards.length()) {
+                val c = cards.getJSONObject(i); val it = picks[i]
+                c.put("title", Js.str(it.opt("title")))
+                c.put("sub", listOf(Js.str(it.opt("year")), PicksEngine.runtimeLabel(it), names(it)).filter { s -> s.isNotEmpty() }.joinToString(" · "))
+                c.put("serverId", Js.str(it.opt("serverId")))
+            }
+            a.runOnUiThread {
+                NativeDuelView.open(a, cards) { w ->
+                    Thread { try { NativeNavigator.open(a.applicationContext, w.optString("key"), w.optString("serverId").ifEmpty { null }) } catch (e: Exception) { android.util.Log.w("NativeBoot", "duel open failed: ${SpLog.msg(e)}") } }.start()
+                }
+            }
+        }.start()
+    }
+
+    private fun names(item: JSONObject): String = item.optJSONArray("genres")?.let { g -> (0 until Math.min(2, g.length())).joinToString(", ") { g.optString(it) } }.orEmpty()
+
+    /** The first shelf: ways in that are not a title (the mood and filter grid, the duel). */
+    private fun toolsRow(): JSONObject {
+        fun card(key: String, label: String) = JSONObject().put("key", key).put("img", "").put("backdrop", JSONObject.NULL).put("viewMore", true).put("label", label)
+        return JSONObject().put("id", "pk.tools").put("title", "Can't decide?").put("aspect", "16/9").put("captions", false).put("round", false)
+            .put("items", JSONArray().put(card("pk~duel", "Duel: pick between two")).put(card("pk~mood", "Pick by mood, length or filters")))
+    }
 
     private fun resetFilters() { fType = "both"; fRating = 0; fAge = "any"; fEra = "any"; fGenre = ""; fSort = "best" }
     private fun activeFilters() = listOf(fType != "both", fRating > 0, fAge != "any", fEra != "any", fGenre.isNotEmpty(), fSort != "best").count { it }
@@ -127,7 +212,14 @@ object NativePicks {
             event == "browseHandoff" && rowId == "up" -> { NativeHomePlugin.instance?.focusHeaderNative("lh~pk-m-$mode"); return true }
             event == "railHandoff" && rowId == "down" && key.startsWith("lh~") -> { NativeHomePlugin.instance?.focusBrowseKey(NativeBrowse.lastCard); return true }
             event == "railHandoff" && rowId == "left" && key.startsWith("lh~") -> { NativeChrome.openMenu(); return true }
-            event == "back" -> { home(); return true }
+            event == "open" && key.startsWith("pk~") -> {
+                when (key) {
+                    "pk~mood" -> { view = "grid"; shelvesUp = false; refresh(a); run(a, null) }
+                    "pk~duel" -> startDuel(a)
+                }
+                return true
+            }
+            event == "back" -> { if (view == "grid") showShelves(a) else home(); return true }
             event == "railOpen" && key.startsWith("lh~pk-") -> {
                 val k = key.removePrefix("lh~")
                 when {
@@ -271,9 +363,12 @@ object NativePicks {
 
     /** The candidates for one mood: the plan's few small queries against each movie / show library, kept 20 minutes. */
     private fun gather(a: Activity, m: String, hid: String, dec: Int, season: PicksEngine.Season?, my: Int, genre: String, type: String): List<JSONObject> {
+        return gatherQueries(a, plan(m, hid, dec, season, genre), my, type)
+    }
+
+    private fun gatherQueries(a: Activity, queries: List<Q>, my: Int, type: String): List<JSONObject> {
         val state = MirroredPlexState(AppPrefs(a.applicationContext)); val client = PlexClient(state, HttpUrlTransport()); val browse = LibraryBrowse(client, state)
         val seen = HashSet<String>(); val all = ArrayList<JSONObject>()
-        val queries = plan(m, hid, dec, season, genre)
         for (lib in NativeChrome.phoneLibs()) {
             if (my != gen) break
             if (lib.type != "movie" && lib.type != "show") continue

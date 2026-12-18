@@ -381,6 +381,7 @@ object NativeNavigator {
             plugin.hidePageNative()
             NativeChrome.cover(false)
             if (NativeBrowse.open) { NativeBrowse.resume(NativeBrowse.lastCard); return }
+            if (NativePicks.shelvesUp) { NativePicks.resume(); return } // What to Watch's shelves are drawn by the Home rows view: put them back, not Home
             if (!fromBrowse) plugin.restoreHome()
         }
     }

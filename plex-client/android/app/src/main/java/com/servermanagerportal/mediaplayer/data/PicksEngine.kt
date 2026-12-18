@@ -113,8 +113,15 @@ object PicksEngine {
     fun slim(item: JSONObject): JSONObject {
         val o = JSONObject()
         for (k in listOf("ratingKey", "serverId", "type", "title", "year", "durationMs", "genres", "contentRating", "audienceRating", "userRating", "viewCount",
-            "watched", "viewOffsetMs", "lastViewedAt", "addedAt", "leafCount", "viewedLeafCount", "tagline", "thumb", "studio", "originallyAvailableAt")) {
+            "watched", "viewOffsetMs", "lastViewedAt", "addedAt", "leafCount", "viewedLeafCount", "tagline", "thumb", "studio", "originallyAvailableAt", "criticRating", "art")) {
             if (item.has(k)) o.put(k, item.opt(k))
+        }
+        // the lead actors and the director, as plain names (a list response carries three of each): the actor and director shelves
+        for (k in listOf("directors")) item.optJSONArray(k)?.let { a -> if (a.length() > 0) o.put(k, a) }
+        item.optJSONArray("cast")?.let { a ->
+            val names = JSONArray()
+            for (i in 0 until Math.min(3, a.length())) a.optJSONObject(i)?.optString("name")?.takeIf { it.isNotEmpty() }?.let { names.put(it) }
+            if (names.length() > 0) o.put("cast", names)
         }
         val summary = Js.str(item.opt("summary"))
         if (summary.isNotEmpty()) o.put("summary", if (summary.length > 320) summary.substring(0, 320) else summary)

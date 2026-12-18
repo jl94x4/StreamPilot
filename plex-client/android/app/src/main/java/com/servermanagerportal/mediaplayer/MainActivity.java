@@ -123,6 +123,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void handleOnBackPressed() {
                 if (NativeWhatsNewView.closeIfOpen(MainActivity.this)) return;
+                if (NativeDuelView.closeIfOpen(MainActivity.this)) return;
                 if (PhoneChrome.INSTANCE.handleBack()) return;
                 if (PhoneCardMenu.INSTANCE.handleBack()) return;
                 if (NativeWatchTogether.INSTANCE.handleBack()) return;
@@ -212,7 +213,7 @@ public class MainActivity extends AppCompatActivity {
                     if (c.dispatchKeyEvent(event)) return true;
                     break;
                 }
-                if ((c instanceof NativeDialogView || c instanceof NativeMenuView || c instanceof NativeWhatsNewView) && c.getVisibility() == android.view.View.VISIBLE) {
+                if ((c instanceof NativeDialogView || c instanceof NativeMenuView || c instanceof NativeWhatsNewView || c instanceof NativeDuelView) && c.getVisibility() == android.view.View.VISIBLE) {
                     if (c.dispatchKeyEvent(event)) return true;
                     break;
                 }

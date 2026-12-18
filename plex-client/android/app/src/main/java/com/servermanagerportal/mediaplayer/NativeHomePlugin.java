@@ -1243,6 +1243,7 @@ public class NativeHomePlugin extends NativeScreenHost {
             @Override
             public void handleOnBackPressed() {
                 if (NativeWhatsNewView.closeIfOpen(activity)) return; // the release notes are over the page
+                if (NativeDuelView.closeIfOpen(activity)) return;
                 emit("back", "", "");
             }
         };

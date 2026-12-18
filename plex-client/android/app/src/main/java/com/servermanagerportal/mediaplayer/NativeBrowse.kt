@@ -197,7 +197,7 @@ object NativeBrowse {
                 val cards = com.servermanagerportal.mediaplayer.data.BrowseCards.cards(items, false, captions,
                     Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" }, false, s.optJSONArray("spoilerShows"))
                 val data = JSONObject().put("items", cards)
-                    .put("layout", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollection(false, false).let { it.copy(cols = 6, cardW = 137.5, posterH = 206.0, padT = padT ?: it.padT) }.toJson())
+                    .put("layout", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollection(false, false).let { it.copy(cols = 8, cardW = 103.0, posterH = 154.5, padT = padT ?: it.padT) }.toJson())
                     .put("title", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvCollectionTitle(title, eyebrow, false))
                 val plugin = NativeHomePlugin.instance ?: return@Thread
                 open = true; lastCard = ""; listKind = "hub"
