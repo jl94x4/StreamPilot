@@ -215,6 +215,22 @@ final class NativeHomeView extends FrameLayout {
     };
 
     private NativeBillboardView billboard;
+    /** The optional line at Home's top left (Settings > Home > Home greeting). */
+    private TextView greeting;
+
+    @Override
+    protected void onVisibilityChanged(View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (changed == this && visibility == VISIBLE) syncGreeting();
+    }
+
+    /** Shows or hides the greeting for the current setting, time of day and page (Home itself only). */
+    void syncGreeting() {
+        if (greeting == null) return;
+        String text = NativeChrome.greetingText(getContext());
+        greeting.setText(text);
+        greeting.setVisibility(text.isEmpty() || browseMode || detailsMode ? GONE : VISIBLE);
+    }
 
     /** The Home billboard copy (JSON from the page), drawn above the backdrop and under the rows. */
     void setBillboard(String json) {
@@ -256,6 +272,18 @@ final class NativeHomeView extends FrameLayout {
             return c.backdrop.equals(shownBackdrop) || PLAIN_FAILED.equals(wantedBackdrop);
         };
         addView(billboard, NativeBillboardView.slot(density));
+
+        greeting = new TextView(context);
+        greeting.setTextColor(0xCCFFFFFF);
+        greeting.setTypeface(font(context, 600));
+        greeting.setIncludeFontPadding(false);
+        greeting.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 24f * density);
+        greeting.setShadowLayer(6f * density, 0f, 1f * density, 0x99000000);
+        FrameLayout.LayoutParams greetingLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        greetingLp.leftMargin = Math.round(135f * density);
+        greetingLp.topMargin = Math.round(40f * density);
+        addView(greeting, greetingLp);
+        syncGreeting();
 
         rowsView = new RecyclerView(context);
         // Rows are aligned by hand (see alignRow), so the default keep-it-visible scroll is off.
@@ -693,6 +721,7 @@ final class NativeHomeView extends FrameLayout {
     void enterBrowse(String triple) {
         browseMode = true;
         detailsMode = false;
+        syncGreeting();
         composeGen++; // a details backdrop still loading must not land on the grid
         rowsView.setVisibility(INVISIBLE);
         backdropView.setTranslationY(0);
@@ -708,6 +737,7 @@ final class NativeHomeView extends FrameLayout {
     void leaveBrowse() {
         if (!browseMode) return;
         browseMode = false;
+        syncGreeting();
         if (browse != null) browse.clear();
         rowsView.setVisibility(VISIBLE);
     }
@@ -765,6 +795,7 @@ final class NativeHomeView extends FrameLayout {
         // Coming from Home's own picture: dissolve into the page's version instead of a hard swap.
         detailsFade = already || !shownBackdrop.isEmpty();
         detailsMode = true;
+        syncGreeting();
         rowsView.setVisibility(INVISIBLE);
         if (!already) backdropView.setTranslationY(0);
         int next = rgb(triple, surface);
@@ -796,6 +827,7 @@ final class NativeHomeView extends FrameLayout {
     void leaveDetails() {
         if (!detailsMode) return;
         detailsMode = false;
+        syncGreeting();
         NativeDetailsText.introNext = false;
         backdropView.animate().cancel();
         // eased back rather than snapped, so Home's picture does not jump when the page closes

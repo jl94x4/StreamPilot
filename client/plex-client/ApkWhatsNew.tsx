@@ -83,6 +83,8 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             items: [
                 'Four new themes in Settings > Appearance > Theme: Diwali (diya lamps and rising sparks), Eid (crescents and falling stars), Hanukkah (stars and silver-blue lights) and Birthday (balloons, confetti and fireworks)',
                 'Subtitle delay now has fine steps of 100, 200 and 300 ms either side of zero, for subtitles that are only slightly out of sync',
+                'Settings > Title pages > Episode order: list a season's episodes oldest first (the default) or newest first, for every show',
+                'Settings > Home > Home greeting: an optional Good morning, afternoon or evening line at the top left of Home, with your name if you like. Off by default',
                 'History cards now say when you watched each title, for example 3 days ago',
                 'Auto now runs Diwali and Eid around their dates, and the new Birthday theme setting makes Auto show Birthday on the day you pick. Hanukkah is chosen by hand because it overlaps Christmas',
             ],

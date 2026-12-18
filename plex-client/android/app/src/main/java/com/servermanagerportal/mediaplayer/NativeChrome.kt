@@ -31,6 +31,8 @@ object NativeChrome {
     private var libs: List<Lib> = emptyList()
     private var userThumb = ""
     private var userInitial = ""
+    /** The signed-in profile's name, for the Home greeting. */
+    @Volatile var userName = ""
     @Volatile private var active = "Home"
     private var appContext: Context? = null
     private val ui = Handler(Looper.getMainLooper())
@@ -46,7 +48,7 @@ object NativeChrome {
     /** The phone's menu: libraries and profile for the rows [PhoneChrome] builds (the TV payload is not used there). */
     fun setPhone(context: Context, libraries: List<Lib>, thumb: String, name: String) {
         appContext = context.applicationContext
-        libs = libraries; userThumb = thumb; if (name.isNotBlank()) userInitial = name.trim().take(1).uppercase()
+        libs = libraries; userThumb = thumb; if (name.isNotBlank()) { userInitial = name.trim().take(1).uppercase(); userName = name.trim() }
     }
     /** What the phone menu lists first, in the page's order: Home, Watchlist, Insights, Live TV, Downloads, Search (Settings > Side menu can hide some). */
     fun phoneTitles(): List<String> {
@@ -67,7 +69,7 @@ object NativeChrome {
         if (template == null) template = try {
             JSONObject(context.assets.open("native/chrome-template.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
         } catch (e: Exception) { android.util.Log.w("NativeChrome", "template: ${SpLog.msg(e)}"); null }
-        libs = libraries; userThumb = thumb; userInitial = name.trim().take(1).uppercase()
+        libs = libraries; userThumb = thumb; userInitial = name.trim().take(1).uppercase(); userName = name.trim()
         on = template != null; expanded = false; active = "Home"
         push()
         ui.removeCallbacks(clockTick); ui.postDelayed(clockTick, 20_000)
@@ -80,7 +82,7 @@ object NativeChrome {
     fun updateLibs(libraries: List<Lib>, thumb: String, name: String) {
         val same = libs.size == libraries.size && libs.indices.all { libs[it].key == libraries[it].key && libs[it].title == libraries[it].title && libs[it].serverId == libraries[it].serverId } && userThumb == thumb
         if (same) return
-        libs = libraries; userThumb = thumb; if (name.isNotBlank()) userInitial = name.trim().take(1).uppercase()
+        libs = libraries; userThumb = thumb; if (name.isNotBlank()) { userInitial = name.trim().take(1).uppercase(); userName = name.trim() }
         if (on) push()
     }
 
@@ -176,6 +178,16 @@ object NativeChrome {
         val sh = o.optJSONArray("sh")
         if (sh != null && sh.length() > 0) sh.getJSONObject(0).put("y", y + 7.5)
         return o
+    }
+
+    /** The Home greeting line for Settings > Home > Home greeting (empty when off): Good morning / afternoon / evening, and the profile name when chosen. */
+    @JvmStatic fun greetingText(context: Context): String {
+        val mode = try { NativeSettings(AppPrefs(context.applicationContext)).player().optString("homeGreeting", "off") } catch (_: Exception) { "off" }
+        if (mode != "greeting" && mode != "name") return ""
+        val strings = Strings.forLocale(context, "en")
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val line = strings.t(if (hour < 12) "mediaPlayerPage.greetingMorning" else if (hour < 17) "mediaPlayerPage.greetingAfternoon" else "mediaPlayerPage.greetingEvening")
+        return if (mode == "name" && userName.isNotEmpty()) "$line, $userName" else line
     }
 
     private fun settingsStr(key: String): String {

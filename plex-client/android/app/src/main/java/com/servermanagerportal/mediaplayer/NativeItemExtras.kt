@@ -244,7 +244,7 @@ object NativeItemExtras {
         val inputs = com.servermanagerportal.mediaplayer.data.PhoneTitleData.Inputs(
             item, onDeck, more?.optJSONArray("related") ?: JSONArray(), (answer.optJSONArray("extras")?.takeIf { it.length() > 0 } ?: more?.optJSONArray("extras") ?: JSONArray()), seasons, settings, strings,
             ItemChips.Env({ k, v -> strings.t(k, v) }, Strings.match(locale), settings.optString("dateFormat", "long")),
-            device(context, settings.optBoolean("liteBillboard")), state.allServers(), audio, sub, mediaIndex, offer, episodes)
+            device(context, settings.optBoolean("liteBillboard")), state.allServers(), audio, sub, mediaIndex, offer, if (settings.optString("episodeOrder", "oldest") == "newest") episodes.reversed() else episodes)
         return inputs
     }
 

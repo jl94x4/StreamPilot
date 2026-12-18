@@ -110,6 +110,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
     /** The Home tab on a TV. [cwSeasonPoster] is the Home setting kept on the portal (not in the player settings). */
     fun home(cwSeasonPoster: Boolean): JSONArray {
         val r = Rows("home", acts)
+        r.ch("homeGreeting", str("homeGreeting", "off"), options("homeGreeting", listOf("off", "greeting", "name")))
         r.heading(t("settingsSectionContinueWatching"))
         r.tg("showContinueWatching")
         r.ch("continueWatchingSort", str("continueWatchingSort", "releaseDate"),
@@ -213,6 +214,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("trailerOnUp")
         r.tg("skipSingleSeason")
         r.tg("showEpisodeFilePills")
+        r.ch("episodeOrder", str("episodeOrder", "oldest"), options("episodeOrder", listOf("oldest", "newest")))
         r.tg("plexMoreMenu")
         r.tg("cinematicIntro")
         r.tg("actionButtonNames")
