@@ -154,9 +154,9 @@ object NativeHero {
                 if (str(item.opt("summary")).isEmpty() && full.optString("summary").isNotEmpty()) item.put("summary", full.optString("summary"))
                 if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia"))
                 remember(key, item)
-                if (key == current && heroShown() && !NativeNavigator.active) NativeHomePlugin.instance?.showBillboardJson(payload(item).toString())
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${SpLog.msg(e)}") }
-            finally { settled.add(key); if (key == current && heroShown() && !NativeNavigator.active) items[key]?.let { ui.post { NativeHomePlugin.instance?.showBillboardJson(payload(it).toString()) } } }
+            // Drawn on the main thread and only if the remote is still on this card: a slow answer for a card already scrolled past used to land after the next card's copy and leave the previous logo, ratings and summary on screen.
+            finally { settled.add(key); ui.post { if (key == current && heroShown() && !NativeNavigator.active) items[key]?.let { try { NativeHomePlugin.instance?.showBillboardJson(payload(it).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero redraw failed: ${SpLog.msg(e)}") } } } }
         }.start()
     }
 
