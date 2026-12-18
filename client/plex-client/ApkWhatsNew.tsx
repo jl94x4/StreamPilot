@@ -77,6 +77,15 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.928': [
+        {
+            title: 'New',
+            items: [
+                'Cast and crew pages open at once with their name and photo while the titles load, and the photo now always shows',
+                'Cast and crew pages: the tabs and the 4K, 1080p and 720p chips are the app\'s own pill buttons, centred under the photo and name, and the posters match the library grid',
+            ],
+        },
+    ],
     '1.0.927': [
         {
             title: 'New',
