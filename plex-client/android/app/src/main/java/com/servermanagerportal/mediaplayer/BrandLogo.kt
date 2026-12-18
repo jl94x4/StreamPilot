@@ -226,6 +226,7 @@ object BrandLogo {
     /** On the dark page a light or colourful mark stays as drawn; a dark one (black lettering) is turned white, so every mark reads. */
     private fun brandInk(src: Bitmap, file: String): Bitmap {
         if (file.startsWith("now-tv")) return src // NOW keeps its own gradient
+        if (file.startsWith("cbeebies")) return src // CBeebies keeps its yellow lettering (turning the black outline and BBC boxes white would hide the BBC letters)
         val w = src.width; val h = src.height
         val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
         val ink = when {
@@ -234,8 +235,8 @@ object BrandLogo {
             else -> 0xFFFFFFFF.toInt()
         }
         var changed = false
-        if (file.startsWith("disney-plus")) { // a white-only mark: Disney+ blue
-            for (i in px.indices) if (android.graphics.Color.alpha(px[i]) > 0) px[i] = (px[i] and 0xFF000000.toInt()) or 0x002F6BEB
+        if (file.startsWith("disney-plus")) { // a white-only mark: it stays white (it was Disney+ blue)
+            for (i in px.indices) if (android.graphics.Color.alpha(px[i]) > 0) px[i] = (px[i] and 0xFF000000.toInt()) or 0x00FFFFFF
             val o = src.copy(Bitmap.Config.ARGB_8888, true); o.setPixels(px, 0, w, 0, 0, w, h); return o
         }
         for (i in px.indices) {
