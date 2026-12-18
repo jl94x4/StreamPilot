@@ -326,7 +326,12 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
         val server = extras.optString("railTitle").ifEmpty { "On this server" } + " ($count)"
         val kids = arr(one("person-tab-server", server, tab == "server"), one("person-tab-about", extras.optString("aboutLabel", "About"), tab == "about"))
         val widths = JSONArray().put(if (phone) 0.0 else 120.0).put(if (phone) 0.0 else 70.0)
-        if (!phone) { kids.put(JSONObject().put("type", "spacer").put("h", 1.0)); widths.put(0.0) }
+        if (!phone) { // centred: an empty flexible column on each side
+            val lead = JSONArray().put(JSONObject().put("type", "spacer").put("h", 1.0))
+            for (i in 0 until kids.length()) lead.put(kids.get(i))
+            lead.put(JSONObject().put("type", "spacer").put("h", 1.0))
+            return JSONObject().put("type", "row").put("widths", JSONArray().put(0.0).put(120.0).put(70.0).put(0.0)).put("gap", 5.0).put("top", 10.0).put("children", lead)
+        }
         return JSONObject().put("type", "row").put("widths", widths).put("gap", 5.0).put("top", 10.0).put("children", kids)
     }
 
