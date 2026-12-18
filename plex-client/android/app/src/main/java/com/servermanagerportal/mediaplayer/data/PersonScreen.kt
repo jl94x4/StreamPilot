@@ -327,10 +327,10 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
         val d = if (phone) 52.0 else 64.0
         val img = JSONObject().put("type", "image").put("url", photo).put("iw", d).put("ih", d).put("circle", true).put("ring", 1.5)
             .put("text", if (photo.isEmpty()) extras.optString("initials") else "").put("size", if (phone) 20.0 else 24.0)
-        val label = JSONArray().put(text(name, if (phone) 15.0 else 18.0, 900, "#FFFFFFFF", if (phone) 19.0 else 22.0, maxLines = 2))
-        Js.str(profile?.opt("knownForDepartment")).trim().takeIf { it.isNotEmpty() }?.let { label.put(text(it.uppercase(), 6.6, 700, accentSoft, 9.0, top = 2.0, spacing = 0.2)) }
-        blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(d).put(0.0)).put("gap", 8.0).put("vcenter", true).put("top", if (phone) 6.0 else 0.0)
-            .put("children", arr(img, JSONObject().put("type", "stack").put("gap", 0).put("children", label))))
+        val sp = { JSONObject().put("type", "spacer").put("h", 1.0) }
+        blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(0.0).put(d).put(0.0)).put("gap", 0.0).put("top", if (phone) 6.0 else 0.0).put("children", arr(sp(), img, sp())))
+        blocks.put(text(name, if (phone) 15.0 else 18.0, 900, "#FFFFFFFF", if (phone) 19.0 else 22.0, maxLines = 1, top = 5.0, align = "center"))
+        Js.str(profile?.opt("knownForDepartment")).trim().takeIf { it.isNotEmpty() }?.let { blocks.put(text(it.uppercase(), 6.6, 700, accentSoft, 9.0, top = 1.0, spacing = 0.2, align = "center")) }
     }
 
     /** The same flexible empty column on each side of [kids] (fitted to their text): the row sits in the middle of the page. */
