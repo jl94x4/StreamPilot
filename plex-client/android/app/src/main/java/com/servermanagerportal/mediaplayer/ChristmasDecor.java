@@ -75,6 +75,27 @@ final class ChristmasDecor {
     };
     private static final int[] BULBS_SU = {0xFFFF8A7A, 0xFFFFE066, 0xFF5CE8DA, 0xFF7DBEFF, 0xFFFFFFFF};
 
+    /** Diwali: marigold, saffron, rani pink, gold; bulbs warm diya yellow, orange, pink, gold, magenta. */
+    private static final int[][] TINSEL_DW = {
+        {0xFFF59E0B, 0xFFFFD98A}, {0xFFE8590C, 0xFFFFB38A}, {0xFFD6336C, 0xFFFFA3C2}, {0xFFE8B830, 0xFFFFE9A6},
+    };
+    private static final int[] BULBS_DW = {0xFFFFC857, 0xFFFF8A1F, 0xFFFF5C9D, 0xFFFFE08A, 0xFFE040A0};
+    /** Eid: emerald, gold, moonlight silver, soft teal; bulbs warm white, gold, green, silver, teal. */
+    private static final int[][] TINSEL_ED = {
+        {0xFF1F9D6B, 0xFF9DF0C8}, {0xFFE8B830, 0xFFFFE9A6}, {0xFFC9CED6, 0xFFFFFFFF}, {0xFF2EB5B0, 0xFFA6F2EE},
+    };
+    private static final int[] BULBS_ED = {0xFFFFF1C9, 0xFFFFC93C, 0xFF5CE8A8, 0xFFE8EEF7, 0xFF5CE8E0};
+    /** Hanukkah: royal blue, silver, white, pale blue; bulbs white, blue, silver, ice, gold (the shamash). */
+    private static final int[][] TINSEL_HK = {
+        {0xFF2F6FD6, 0xFF9DC2FF}, {0xFFC9CED6, 0xFFFFFFFF}, {0xFFF2F5FF, 0xFFFFFFFF}, {0xFF7FB2F0, 0xFFD6E8FF},
+    };
+    private static final int[] BULBS_HK = {0xFFFFFFFF, 0xFF5A9BFF, 0xFFE8EEF7, 0xFFBFDFFF, 0xFFFFD36A};
+    /** Birthday: party pink, yellow, aqua, violet; bulbs the same, bright. */
+    private static final int[][] TINSEL_BD = {
+        {0xFFFF5FA2, 0xFFFFB8D8}, {0xFFFFD23F, 0xFFFFF0A8}, {0xFF2EC4B6, 0xFFA6F2EA}, {0xFFA98BFF, 0xFFE0D4FF},
+    };
+    private static final int[] BULBS_BD = {0xFFFF6FAE, 0xFFFFE066, 0xFF5CE8DA, 0xFFB9A3FF, 0xFFFFFFFF};
+
     private static int[][] tinsels = TINSEL;
     private static int[] bulbs = BULBS;
     private static String decorFor = "";
@@ -93,6 +114,10 @@ final class ChristmasDecor {
             case "stpatricks": tinsels = TINSEL_SP; bulbs = BULBS_SP; break;
             case "lunar": tinsels = TINSEL_LN; bulbs = BULBS_LN; break;
             case "summer": tinsels = TINSEL_SU; bulbs = BULBS_SU; break;
+            case "diwali": tinsels = TINSEL_DW; bulbs = BULBS_DW; break;
+            case "eid": tinsels = TINSEL_ED; bulbs = BULBS_ED; break;
+            case "hanukkah": tinsels = TINSEL_HK; bulbs = BULBS_HK; break;
+            case "birthday": tinsels = TINSEL_BD; bulbs = BULBS_BD; break;
             default: tinsels = TINSEL; bulbs = BULBS; break;
         }
         tinselCache.clear();
@@ -283,7 +308,8 @@ final class ChristmasDecor {
      */
     private static boolean heartGarland() {
         String k = NativeTheme.key;
-        return "valentines".equals(k) || "stpatricks".equals(k) || "lunar".equals(k) || "summer".equals(k);
+        return "valentines".equals(k) || "stpatricks".equals(k) || "lunar".equals(k) || "summer".equals(k)
+            || "diwali".equals(k) || "eid".equals(k) || "hanukkah".equals(k) || "birthday".equals(k);
     }
 
     /** The ribbon (or vine, cord, rope) the theme's shapes hang from. */
@@ -292,6 +318,10 @@ final class ChristmasDecor {
             case "stpatricks": return 0xFF2E8B57;
             case "lunar": return 0xFFE8B830;
             case "summer": return 0xFFF2E3C0;
+            case "diwali": return 0xFFE8B830;
+            case "eid": return 0xFFE8B830;
+            case "hanukkah": return 0xFFC9CED6;
+            case "birthday": return 0xFFFFF0A8;
             default: return 0xFFF2A7C3;
         }
     }
@@ -302,11 +332,113 @@ final class ChristmasDecor {
             case "stpatricks": clover(c, x, y, size, colour); break;
             case "lunar": lantern(c, x, y, size, colour, d); break;
             case "summer": pennant(c, x, y, size, colour); break;
+            case "diwali": diya(c, x, y, size, colour); break;
+            case "eid": crescent(c, x, y, size, colour); break;
+            case "hanukkah": starOfDavid(c, x, y, size, colour); break;
+            case "birthday": balloon(c, x, y, size, colour); break;
             default: heart(c, x, y, size, colour); break;
         }
     }
 
     private static final Paint motifP = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** A diya hanging from ([x], [y]): a clay lamp bowl in [colour] with a little flame and its glow above it. */
+    private static void diya(Canvas c, float x, float y, float s, int colour) {
+        Paint p = motifP;
+        float w = 0.8f * s;
+        float top = y + 0.32f * s;
+        p.setStyle(Paint.Style.FILL);
+        android.graphics.RectF bowl = new android.graphics.RectF(x - w / 2f, top - 0.2f * s, x + w / 2f, top + 0.5f * s);
+        p.setColor(0x40000000);
+        c.drawArc(new android.graphics.RectF(bowl.left + 0.04f * s, bowl.top + 0.06f * s, bowl.right + 0.04f * s, bowl.bottom + 0.06f * s), 0f, 180f, true, p);
+        p.setColor(colour);
+        c.drawArc(bowl, 0f, 180f, true, p);
+        p.setColor(shade(colour, 0.7f));
+        c.drawRect(x - w / 2f, top - 0.03f * s, x + w / 2f, top + 0.02f * s, p);
+        p.setColor(0x33FFC857);
+        c.drawCircle(x, top - 0.3f * s, 0.3f * s, p);
+        p.setColor(0xFFFFB627);
+        path.reset();
+        path.moveTo(x, top - 0.62f * s);
+        path.quadTo(x + 0.2f * s, top - 0.3f * s, x, top - 0.1f * s);
+        path.quadTo(x - 0.2f * s, top - 0.3f * s, x, top - 0.62f * s);
+        c.drawPath(path, p);
+        p.setColor(0xFFFFF1B8);
+        c.drawCircle(x, top - 0.28f * s, 0.07f * s, p);
+    }
+
+    /** A crescent moon with a small star beside it, hanging from ([x], [y]). */
+    private static void crescent(Canvas c, float x, float y, float s, int colour) {
+        Paint p = motifP;
+        float r = 0.4f * s;
+        float cy = y + 0.5f * s;
+        p.setStyle(Paint.Style.FILL);
+        Path moon = new Path();
+        moon.addCircle(x - 0.06f * s, cy, r, Path.Direction.CW);
+        Path bite = new Path();
+        bite.addCircle(x + 0.12f * s, cy - 0.05f * s, r * 0.82f, Path.Direction.CW);
+        moon.op(bite, Path.Op.DIFFERENCE);
+        p.setColor(0x40000000);
+        c.save(); c.translate(0.05f * s, 0.06f * s); c.drawPath(moon, p); c.restore();
+        p.setColor(colour);
+        c.drawPath(moon, p);
+        float sx = x + 0.28f * s, sy = cy - 0.1f * s, sr = 0.13f * s;
+        path.reset();
+        for (int i = 0; i < 10; i++) {
+            double a = -Math.PI / 2 + i * Math.PI / 5;
+            float rr = (i % 2 == 0) ? sr : sr * 0.42f;
+            float px = sx + (float) Math.cos(a) * rr, py = sy + (float) Math.sin(a) * rr;
+            if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
+        }
+        path.close();
+        c.drawPath(path, p);
+    }
+
+    /** A six-pointed star (two triangles) hanging from ([x], [y]). */
+    private static void starOfDavid(Canvas c, float x, float y, float s, int colour) {
+        Paint p = motifP;
+        float r = 0.42f * s;
+        float cy = y + 0.5f * s;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        p.setStrokeWidth(Math.max(1.5f, 0.1f * s));
+        for (int pass = 0; pass < 2; pass++) {
+            p.setColor(pass == 0 ? 0x40000000 : colour);
+            float dx = pass == 0 ? 0.05f * s : 0f, dy = pass == 0 ? 0.06f * s : 0f;
+            for (int t = 0; t < 2; t++) {
+                path.reset();
+                for (int i = 0; i < 3; i++) {
+                    double a = -Math.PI / 2 + (t == 0 ? 0 : Math.PI) + i * 2 * Math.PI / 3;
+                    float px = x + dx + (float) Math.cos(a) * r, py = cy + dy + (float) Math.sin(a) * r;
+                    if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
+                }
+                path.close();
+                c.drawPath(path, p);
+            }
+        }
+        p.setStyle(Paint.Style.FILL);
+    }
+
+    /** A party balloon on a string from ([x], [y]): a shiny oval in [colour] with a little knot. */
+    private static void balloon(Canvas c, float x, float y, float s, int colour) {
+        Paint p = motifP;
+        float w = 0.62f * s, h = 0.74f * s;
+        float top = y + 0.05f * s;
+        p.setStyle(Paint.Style.FILL);
+        android.graphics.RectF body = new android.graphics.RectF(x - w / 2f, top, x + w / 2f, top + h);
+        p.setColor(0x40000000);
+        c.drawOval(new android.graphics.RectF(body.left + 0.05f * s, body.top + 0.07f * s, body.right + 0.05f * s, body.bottom + 0.07f * s), p);
+        p.setColor(colour);
+        c.drawOval(body, p);
+        path.reset();
+        path.moveTo(x, top + h - 0.01f * s);
+        path.lineTo(x - 0.06f * s, top + h + 0.08f * s);
+        path.lineTo(x + 0.06f * s, top + h + 0.08f * s);
+        path.close();
+        c.drawPath(path, p);
+        p.setColor(0x66FFFFFF);
+        c.drawOval(new android.graphics.RectF(x - 0.2f * s, top + 0.1f * s, x - 0.07f * s, top + 0.28f * s), p);
+    }
 
     /** A shamrock: three round leaves round a point, a short curved stem, a small shine. */
     private static void clover(Canvas c, float x, float y, float s, int colour) {

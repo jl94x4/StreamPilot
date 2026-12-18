@@ -306,6 +306,8 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.heading(t("settingsSectionColourText"))
         r.ch("theme", str("theme", "auto"), pick("theme", NativeTheme.keys))
         r.ch("themeDecorations", str("themeDecorations", "full"), pick("themeDecorations", NativeTheme.strengths))
+        r.ch("birthdayMonth", str("birthdayMonth", "off"), listOf(Option("off", t("birthdayOff"))) + (1..12).map { Option(it.toString(), java.time.Month.of(it).getDisplayName(java.time.format.TextStyle.FULL, locale)) })
+        if (str("birthdayMonth", "off") != "off") r.ch("birthdayDay", str("birthdayDay", "1"), (1..31).map { Option(it.toString(), it.toString()) })
         r.ch("accentColor", str("accentColor", "gold"), pick("accentColor", listOf("gold", "orange", "red", "pink", "purple", "blue", "teal", "green", "white")))
         r.ch("appFont", str("appFont", "inter"), pick("appFont", fonts))
         r.ch("textSize", str("textSize", "medium"), pick("textSize", listOf("small", "medium", "large")))

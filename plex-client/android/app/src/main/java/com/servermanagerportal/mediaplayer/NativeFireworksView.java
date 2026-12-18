@@ -76,6 +76,20 @@ final class NativeFireworksView extends View {
                 return new Spec("HELLO SUMMER", '✦', new int[] {0xFFFF6F61, 0xFFFFD23F, 0xFF2EC4B6, 0xFF4DA8FF},
                     new int[] {0xFFFFFFFF, 0xFF5A4300, 0xFFFFFFFF, 0xFFFFFFFF},
                     false, false, null, "bubbles", 24, new int[] {0xFFFFFFFF, 0xFFBFEFFF, 0xFFA6F2EA, 0xFFFFF0A8});
+            case "diwali":
+                return new Spec("HAPPY DIWALI", '✦', new int[] {0xFFF59E0B, 0xFFD6336C, 0xFFE8590C, 0xFFE8B830}, new int[] {0xFF3A1A04, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF3A1A04},
+                    true, false, new int[] {0xFFFFC93C, 0xFFFF8A1F, 0xFFFF5C9D, 0xFFFFE3A3, 0xFFE040A0, 0xFFF2F5FF},
+                    "embers", 46, new int[] {0xFFFFC857, 0xFFFF8A1F, 0xFFFF5C9D, 0xFFFFE08A});
+            case "eid":
+                return new Spec("EID MUBARAK", '✦', new int[] {0xFF1F9D6B, 0xFFE8B830, 0xFFF2F5FF}, new int[] {0xFFFFFFFF, 0xFF3A2E00, 0xFF0E3B2A},
+                    false, false, null, "stars", 22, new int[] {0xFFFFE08A, 0xFFFFFFFF, 0xFF9DF0C8, 0xFFE8B830});
+            case "hanukkah":
+                return new Spec("HAPPY HANUKKAH", '✦', new int[] {0xFF2F6FD6, 0xFFF2F5FF, 0xFFC9CED6}, new int[] {0xFFFFFFFF, 0xFF1B2F5C, 0xFF1B2F5C},
+                    false, false, null, "stars", 24, new int[] {0xFFFFFFFF, 0xFFBFDFFF, 0xFF7FB2F0, 0xFFE8EEF7});
+            case "birthday":
+                return new Spec("HAPPY BIRTHDAY", '✦', new int[] {0xFFFF5FA2, 0xFFFFD23F, 0xFF2EC4B6, 0xFFA98BFF}, new int[] {0xFFFFFFFF, 0xFF5A4300, 0xFFFFFFFF, 0xFFFFFFFF},
+                    true, false, new int[] {0xFFFFC93C, 0xFFFF5FA2, 0xFF3FE0D0, 0xFFA98BFF, 0xFFFFFFFF, 0xFFFF8A1F},
+                    "confetti", 44, new int[] {0xFFFF5FA2, 0xFFFFD23F, 0xFF2EC4B6, 0xFFA98BFF, 0xFFFFFFFF, 0xFFFF8A1F});
             default: // newyear
                 return new Spec(null, '✦', new int[] {0xFFE8B830, 0xFF151C33, 0xFFD5DAE3}, new int[] {0xFF151C33, 0xFFFFD36A, 0xFF151C33},
                     true, true, new int[] {0xFFFFC93C, 0xFFF2F5FF, 0xFFFF5FA2, 0xFF3FE0D0, 0xFFA98BFF, 0xFFFFE3A3},
@@ -268,6 +282,12 @@ final class NativeFireworksView extends View {
                 ccol[i] = ((90 + Math.round(depth * 100f)) << 24) | (c & 0xFFFFFF);
                 return;
             }
+            case "stars":
+                cw[i] = (9f + depth * 9f) * d;
+                ch[i] = cw[i];
+                cvy[i] = (12f + depth * 22f) * d;
+                csway[i] = (10f + random.nextFloat() * 18f) * d;
+                break;
             case "clover":
                 cw[i] = (12f + depth * 10f) * d;
                 ch[i] = cw[i];
@@ -529,6 +549,7 @@ final class NativeFireworksView extends View {
                 case "hearts": drawHeart(canvas, i); break;
                 case "blossom": drawBlossom(canvas, i); break;
                 case "clover": drawClover(canvas, i); break;
+                case "stars": drawStar(canvas, i); break;
                 case "bubbles": drawBubble(canvas, i); break;
                 default: drawConfetti(canvas, i); break;
             }
@@ -634,6 +655,34 @@ final class NativeFireworksView extends View {
         paint.setStyle(Paint.Style.FILL);
         canvas.restore();
     }
+
+    /** A twinkling four-point star falling slowly (a crescent every fourth piece). */
+    private void drawStar(Canvas canvas, int i) {
+        canvas.save();
+        canvas.translate(cx[i] + (float) Math.sin(cphase[i]) * csway[i], cy[i]);
+        float s = cw[i];
+        float tw = 0.65f + 0.35f * (float) Math.sin(cphase[i] * 2.4f);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor((ccol[i] & 0x00FFFFFF) | (Math.round((ccol[i] >>> 24) * tw) << 24));
+        if (i % 4 == 0) {
+            canvas.rotate(-25f);
+            starPath.reset();
+            starPath.addCircle(0f, 0f, s * 0.5f, Path.Direction.CW);
+            bitePath.reset();
+            bitePath.addCircle(s * 0.22f, -s * 0.06f, s * 0.42f, Path.Direction.CW);
+            starPath.op(bitePath, Path.Op.DIFFERENCE);
+            canvas.drawPath(starPath, paint);
+        } else {
+            starPath.reset();
+            float r = s * 0.5f, q = s * 0.13f;
+            starPath.moveTo(0f, -r); starPath.lineTo(q, -q); starPath.lineTo(r, 0f); starPath.lineTo(q, q);
+            starPath.lineTo(0f, r); starPath.lineTo(-q, q); starPath.lineTo(-r, 0f); starPath.lineTo(-q, -q);
+            starPath.close();
+            canvas.drawPath(starPath, paint);
+        }
+        canvas.restore();
+    }
+    private final Path starPath = new Path(), bitePath = new Path();
 
     /** A soap bubble drifting up: a faint disc, a brighter rim and a shine. */
     private void drawBubble(Canvas canvas, int i) {

@@ -37,6 +37,7 @@ object NativeAppearance {
         NativeNavSound.style = p.optString("navigationSound", "off")
         val fontChanged = draft == null && NativeFonts.setKey(p.optString("appFont", "inter"))
         // Like the font, the theme waits for Save: the screens read its colours as they are built, so a change rebuilds them.
+        NativeTheme.birthday = p.optString("birthdayMonth", "off").toIntOrNull()?.let { mo -> "%02d-%02d".format(mo, p.optString("birthdayDay", "1").toIntOrNull() ?: 1) } ?: ""
         val themeChanged = draft == null && NativeTheme.apply(p.optString("theme", "auto"), p.optString("themeDecorations", "full"))
         val plugin = NativeHomePlugin.instance
         plugin?.applyLookNative()

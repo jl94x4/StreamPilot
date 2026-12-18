@@ -60,6 +60,14 @@ object NativeTheme {
         "lunar" to festive(fireworks = true, fadeWarm = 0xFF4E0B13.toInt(), fadeCool = 0xFF2B0F26.toInt()),
         // sunlit amber / sea teal (bunting flags, drifting bubbles)
         "summer" to festive(fadeWarm = 0xFF4A3008.toInt(), fadeCool = 0xFF0B3A4C.toInt()),
+        // marigold / deep rani pink (diya garland, rising sparks, gold fireworks)
+        "diwali" to festive(fireworks = true, fadeWarm = 0xFF4A2504.toInt(), fadeCool = 0xFF3B0F2E.toInt()),
+        // emerald night / deep teal (crescent garland, falling stars)
+        "eid" to festive(fadeWarm = 0xFF2E3A10.toInt(), fadeCool = 0xFF0B3A33.toInt()),
+        // midnight blue / silver-blue (stars of David, falling sparkles); Auto never picks it (it would clash with Christmas)
+        "hanukkah" to festive(fadeWarm = 0xFF1B2A5C.toInt(), fadeCool = 0xFF0C1A3F.toInt()),
+        // party violet / hot pink (balloon garland, confetti, fireworks); Auto picks it on the birthday set in Settings
+        "birthday" to festive(fireworks = true, fadeWarm = 0xFF4A1442.toInt(), fadeCool = 0xFF1B1550.toInt()),
     )
 
     /** A seasonal theme drawn by [NativeFireworksView] (its sky) and [ChristmasDecor] (tinsel and lights in its colours). */
@@ -106,6 +114,23 @@ object NativeTheme {
         return diff in -1..7
     }
 
+    /** Diwali's main day (Lakshmi Puja) of each year, as month * 100 + day: Auto runs the theme from two days before to two days after. */
+    private val diwaliDays = mapOf(2026 to 1108, 2027 to 1029, 2028 to 1017, 2029 to 1105, 2030 to 1026)
+
+    /** Eid al-Fitr (the day after Ramadan; moon sighting can move it a day) of each year, as month * 100 + day: Auto runs from the day before to two days after. */
+    private val eidDays = mapOf(2026 to 320, 2027 to 309, 2028 to 226, 2029 to 214, 2030 to 204)
+
+    private fun daysFrom(year: Int, mmdd: Int, month: Int, day: Int): Long {
+        val base = java.util.Calendar.getInstance().apply { clear(); set(year, mmdd / 100 - 1, mmdd % 100) }
+        val today = java.util.Calendar.getInstance().apply { clear(); set(year, month - 1, day) }
+        return Math.round((today.timeInMillis - base.timeInMillis) / 86_400_000.0)
+    }
+
+    /** The birthday the Theme setting names ("MM-DD", or empty for none): Auto shows the Birthday theme on that day. */
+    @Volatile @JvmField var birthday = ""
+
+    private fun isBirthday(month: Int, day: Int): Boolean = birthday == "%02d-%02d".format(month, day)
+
     /** Auto's Easter: the week before Easter Sunday (Palm Sunday) through Easter Monday. */
     private fun inEaster(year: Int, month: Int, day: Int): Boolean {
         val e = easter(year)
@@ -124,9 +149,12 @@ object NativeTheme {
     @JvmStatic @JvmOverloads fun scheduled(month: Int = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
                              day: Int = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH),
                              year: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)): String {
+        if (isBirthday(month, day)) return "birthday"
         if (inEaster(year, month, day)) return "easter"
         // Valentine's Day itself (13-14 Feb) keeps its theme when the two windows meet
         if (inLunar(year, month, day) && !(month == 2 && day >= 13)) return "lunar"
+        // Halloween night (31 October) and Bonfire Night (5 November) keep their themes when they fall inside Diwali's days
+        diwaliDays[year]?.let { if (daysFrom(year, it, month, day) in -2..2 && !(month == 10 && day == 31) && !(month == 11 && day == 5)) return "diwali" }
         val today = month * 100 + day
         for (w in schedule) {
             val from = w.fromMonth * 100 + w.fromDay
@@ -134,6 +162,8 @@ object NativeTheme {
             val inside = if (from <= to) today in from..to else today >= from || today <= to
             if (inside) return w.theme
         }
+        // Eid yields to any other theme whose dates it touches (St Patrick's Day, Valentine's Day, Easter...)
+        eidDays[year]?.let { if (daysFrom(year, it, month, day) in -1..2) return "eid" }
         return "default"
     }
 

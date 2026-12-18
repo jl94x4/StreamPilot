@@ -9,7 +9,7 @@ class NativeThemeTest {
         assertEquals("christmas", NativeTheme.scheduled(12, 1))
         assertEquals("christmas", NativeTheme.scheduled(12, 16))
         assertEquals("christmas", NativeTheme.scheduled(12, 26))
-        assertEquals("default", NativeTheme.scheduled(7, 4))
+        assertEquals("summer", NativeTheme.scheduled(7, 4)) // summer runs 21 June - 31 August
     }
 
     @Test fun autoIsNewYearFromTheTwentySeventhOfDecemberToTheFirstOfJanuary() {
@@ -25,7 +25,7 @@ class NativeThemeTest {
     }
 
     @Test fun theSettingOffersAutoDefaultAndEverySeasonalTheme() {
-        assertEquals(listOf("auto", "default", "christmas", "newyear", "halloween", "bonfire", "valentines", "easter", "stpatricks", "lunar", "summer"), NativeTheme.keys)
+        assertEquals(listOf("auto", "default", "christmas", "newyear", "halloween", "bonfire", "valentines", "easter", "stpatricks", "lunar", "summer", "diwali", "eid", "hanukkah", "birthday"), NativeTheme.keys)
     }
 
     @Test fun autoRunsValentinesHalloweenAndBonfireNightOnTheirDates() {
@@ -41,8 +41,38 @@ class NativeThemeTest {
         assertEquals("default", NativeTheme.scheduled(11, 7, 2027))
     }
 
+    @Test fun autoRunsDiwaliEidAndTheBirthday() {
+        // 2027: Diwali is 29 October (two days either side), but Halloween night keeps its theme
+        assertEquals("halloween", NativeTheme.scheduled(10, 26, 2027))
+        assertEquals("diwali", NativeTheme.scheduled(10, 27, 2027))
+        assertEquals("diwali", NativeTheme.scheduled(10, 30, 2027))
+        assertEquals("halloween", NativeTheme.scheduled(10, 31, 2027))
+        // 2026: Diwali is 8 November, Bonfire Night (1-6) is first
+        assertEquals("bonfire", NativeTheme.scheduled(11, 5, 2026))
+        assertEquals("diwali", NativeTheme.scheduled(11, 7, 2026))
+        assertEquals("diwali", NativeTheme.scheduled(11, 10, 2026))
+        assertEquals("default", NativeTheme.scheduled(11, 11, 2026))
+        // 2026: Eid al-Fitr is 20 March, the day before to two days after
+        assertEquals("default", NativeTheme.scheduled(3, 18, 2026))
+        assertEquals("eid", NativeTheme.scheduled(3, 19, 2026))
+        assertEquals("eid", NativeTheme.scheduled(3, 22, 2026))
+        // 2027: Eid (9 March) gives way to St Patrick's Day from the 10th
+        assertEquals("eid", NativeTheme.scheduled(3, 9, 2027))
+        assertEquals("stpatricks", NativeTheme.scheduled(3, 10, 2027))
+        // Hanukkah is never scheduled: December stays Christmas
+        assertEquals("christmas", NativeTheme.scheduled(12, 10, 2026))
+        // the birthday wins on its day, and only then
+        NativeTheme.birthday = "07-04"
+        try {
+            assertEquals("birthday", NativeTheme.scheduled(7, 4, 2027))
+            assertEquals("summer", NativeTheme.scheduled(7, 5, 2027))
+            NativeTheme.birthday = "12-25"
+            assertEquals("birthday", NativeTheme.scheduled(12, 25, 2027))
+        } finally { NativeTheme.birthday = "" }
+    }
+
     @Test fun autoRunsStPatricksLunarNewYearAndSummer() {
-        assertEquals("default", NativeTheme.scheduled(3, 9, 2027))
+        assertEquals("default", NativeTheme.scheduled(3, 7, 2027))
         assertEquals("stpatricks", NativeTheme.scheduled(3, 10, 2027))
         assertEquals("stpatricks", NativeTheme.scheduled(3, 17, 2027))
         assertEquals("default", NativeTheme.scheduled(3, 18, 2027))
