@@ -4987,9 +4987,9 @@ public class PlayerActivity extends AppCompatActivity {
             toast(getString(R.string.player_subs_delay_burned));
             return;
         }
-        final int[] delays = {-5000, -4000, -3000, -2000, -1000, -500, 0, 500, 1000, 2000, 3000, 4000, 5000};
+        final int[] delays = {-5000, -4000, -3000, -2000, -1000, -500, -300, -200, -100, 0, 100, 200, 300, 500, 1000, 2000, 3000, 4000, 5000};
         String[] labels = new String[delays.length];
-        int checked = 6;
+        int checked = 9;
         for (int i = 0; i < delays.length; i++) {
             labels[i] = delays[i] == 0 ? getString(R.string.player_delay_off) : delays[i] + " ms";
             if (delays[i] == subtitleDelayMs) checked = i;
