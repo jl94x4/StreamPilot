@@ -136,6 +136,19 @@ object BrowseCards {
         note = { item -> if (showNewSeasonBadge) premiereLine(item, now) else "" },
     )
 
+    /** History's captions: the year, then when it was last watched ("3 days ago", the device's own wording; older than a week is the date). */
+    fun historyCaptions(now: Long = System.currentTimeMillis()) = Captions(
+        sub = { item ->
+            val year = if (Js.truthy(item.opt("year"))) Js.str(item.opt("year")) else ""
+            val at = Js.number(item.opt("lastViewedAt")).let { if (it.isNaN()) 0L else it.toLong() }
+            val ago = if (at <= 0L) "" else try {
+                android.text.format.DateUtils.getRelativeTimeSpanString(at, now, android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+            } catch (_: Throwable) { "" }
+            listOf(year, ago).filter { it.isNotEmpty() }.joinToString(" · ")
+        },
+        note = { "" },
+    )
+
     /** `buildNativeBrowsePayload`'s `items`. */
     fun cards(items: List<JSONObject>, square: Boolean, captions: Captions, tickPosition: String = "bottom-left", landscape: Boolean = false, spoilerShows: JSONArray? = null): JSONArray = JSONArray(items.map { item ->
         val music = isMusic(item)

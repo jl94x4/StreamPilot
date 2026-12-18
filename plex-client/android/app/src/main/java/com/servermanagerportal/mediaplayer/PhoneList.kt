@@ -69,7 +69,7 @@ object PhoneList {
                 }
                 val s = NativeSettings(prefs).player()
                 cards = BrowseCards.cards(Js.list(data.opt("items")), false,
-                    BrowseCards.watchlistCaptions(if (kind == "watchlist") s.optBoolean("showNewSeasonBadge", false) else false),
+                    if (kind == "history") BrowseCards.historyCaptions() else BrowseCards.watchlistCaptions(if (kind == "watchlist") s.optBoolean("showNewSeasonBadge", false) else false),
                     Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
                 for (i in 0 until cards.length()) cards.optJSONObject(i)?.let { titles[it.optString("key")] = it.optString("title") }
                 if (cards.length() == 0) note = when (kind) { "playlists" -> "No playlists yet"; "history" -> "Nothing watched yet"; else -> strings.t("mediaPlayerPage.watchlistEmpty") }

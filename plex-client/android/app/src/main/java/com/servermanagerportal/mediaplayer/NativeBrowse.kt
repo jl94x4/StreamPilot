@@ -268,7 +268,7 @@ object NativeBrowse {
                 val screen = if (kind == "history") {
                     val pages = com.servermanagerportal.mediaplayer.data.ActivityPages(PlexClient(state, transport), state, transport,
                         accountToken = { state.sessionToken().ifEmpty { state.ownerToken() } })
-                    com.servermanagerportal.mediaplayer.data.WatchlistScreen(pages::history, { settings.player().put("showNewSeasonBadge", false) })
+                    com.servermanagerportal.mediaplayer.data.WatchlistScreen(pages::history, { settings.player().put("showNewSeasonBadge", false) }, history = true)
                 } else if (kind == "playlists") {
                     val lists = com.servermanagerportal.mediaplayer.data.Playlists(PlexClient(state, transport), state)
                     com.servermanagerportal.mediaplayer.data.WatchlistScreen(lists::list, { settings.player().put("showNewSeasonBadge", false) })
