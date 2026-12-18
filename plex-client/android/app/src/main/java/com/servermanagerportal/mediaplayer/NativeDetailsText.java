@@ -474,7 +474,7 @@ final class NativeDetailsText extends FrameLayout {
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
         // The left fade is long and light: a soft shadow keeps the copy readable where the picture shows through.
-        PageShade.apply(t, 7f * u, 1f * u);
+        PageShade.apply(t, 3.5f * u, 1f * u);
         t.setFocusable(false);
         return t;
     }

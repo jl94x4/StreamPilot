@@ -92,6 +92,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             items: [
                 'What to Watch is off in the side menu until you turn it on in Settings > Side menu',
                 'Posters on the What to Watch page are smaller, eight across',
+                'The shadow behind the description, ratings and release date on Home and title pages is lighter, so the text looks cleaner over bright pictures',
             ],
         },
     ],

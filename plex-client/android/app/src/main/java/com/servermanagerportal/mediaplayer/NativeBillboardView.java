@@ -228,7 +228,7 @@ final class NativeBillboardView extends FrameLayout {
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
         // The left fade is long and light: a soft shadow keeps the copy readable where the picture shows through.
-        PageShade.apply(t, 7f * density, 1f * density);
+        PageShade.apply(t, 3.5f * density, 1f * density);
         if (lineMult > 1f) {
             if (android.os.Build.VERSION.SDK_INT >= 28) t.setLineHeight(Math.round(sizePx * density * lineMult));
             else t.setLineSpacing(0f, lineMult);

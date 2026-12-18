@@ -1663,3 +1663,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 **18 Dec (later): What to Watch "Quick picks" row.** The tools row is now a full row of eleven cards (Duel, Pick by mood / length / filters, then one-press moods: Make me laugh, Feel-good, Date night, Family night, Scary night, Mind-benders, Documentary night, Hidden gems, Comfort rewatch, Throwback) that open the picks grid already on that mood (`pk~m~<mode>`). What to Watch also shows Home's billboard (logo, description, ratings) for the focused poster (`NativeHero.heroShown` includes `NativePicks.shelvesUp`).
 
 **18 Dec (later): What to Watch is off in the side menu by default** (`hiddenNavItems` defaults to `["picks"]`; Settings > Side menu > Show What to Watch turns it on). The Home greeting was already off by default.
+
+**18 Dec (later): lighter text shadow on the billboard and title copy.** `PageShade` colour alpha 150 -> 95 and the billboard / details copy radius 7 -> 3.5 (`NativeBillboardView`, `NativeDetailsText`).

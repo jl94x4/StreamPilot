@@ -23,7 +23,7 @@ final class PageShade {
     /** The shadow colour: the page colour taken well down, at the old shadow's strength. */
     static int shadowColor() {
         float k = 0.35f;
-        return Color.argb(150, Math.round(Color.red(surface) * k), Math.round(Color.green(surface) * k),
+        return Color.argb(95, Math.round(Color.red(surface) * k), Math.round(Color.green(surface) * k),
             Math.round(Color.blue(surface) * k));
     }
 
