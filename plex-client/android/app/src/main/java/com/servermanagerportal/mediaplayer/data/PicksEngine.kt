@@ -147,7 +147,15 @@ object PicksEngine {
 
     val times: List<Pair<Int, String>> = listOf(0 to "Any length", 30 to "Up to 30 minutes", 45 to "Up to 45 minutes", 60 to "Up to 1 hour", 90 to "Up to 90 minutes", 120 to "Up to 2 hours", 180 to "Up to 3 hours", -1 to "Long and epic (over 2 hours)")
 
-    class Options(val mode: String, val maxMin: Int = 0, val types: String = "both", val decade: Int = 0, val holiday: String = "", val holidaysOn: Boolean = true)
+    /** Extra filters on top of any mood: type, lowest rating, age (family / up to teens / adults), release era, one genre, and the order. */
+    class Options(val mode: String, val maxMin: Int = 0, val types: String = "both", val decade: Int = 0, val holiday: String = "", val holidaysOn: Boolean = true,
+                  val minRating: Double = 0.0, val age: String = "any", val era: String = "any", val genre: String = "", val sort: String = "best")
+
+    /** The genres the page offers (key, label) and the words each matches in a title's genre tags. */
+    val genreWords: Map<String, List<String>> = linkedMapOf("action" to listOf("action"), "adventure" to listOf("adventure"), "animation" to listOf("animation"), "comedy" to listOf("comedy"),
+        "crime" to listOf("crime"), "documentary" to listOf("documentary"), "drama" to listOf("drama"), "family" to listOf("family"), "fantasy" to listOf("fantasy"), "history" to listOf("history"),
+        "horror" to listOf("horror"), "music" to listOf("music"), "mystery" to listOf("mystery"), "romance" to listOf("romance"), "scifi" to listOf("science fiction", "sci-fi"),
+        "thriller" to listOf("thriller"), "war" to listOf("war"), "western" to listOf("western"))
     class Pick(val item: JSONObject, val score: Double, val why: String)
 
     private val kidRatings = setOf("G", "PG", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG", "U", "UC", "NR-KIDS", "C", "E")
@@ -229,10 +237,15 @@ object PicksEngine {
             if (o.types == "movie" && type != "movie") continue
             if (o.types == "show" && type != "show") continue
             val g = genresOf(item)
+            if (o.genre.isNotEmpty() && !has(g, *(genreWords[o.genre] ?: listOf(o.genre)).toTypedArray())) continue
             val minutes = runMin(item)
             if (o.maxMin > 0 && (minutes <= 0 || minutes > o.maxMin)) continue
             if (o.maxMin < 0 && (type != "movie" || minutes < 120)) continue
             val rating = num(item.opt("audienceRating")).let { if (it <= 0) 0.0 else it }
+            if (o.minRating > 0 && rating < o.minRating) continue
+            when (o.age) { "family" -> if (!isKid(item, g)) continue; "teen" -> if (isAdultOnly(item)) continue; "adult" -> if (!isAdultOnly(item)) continue }
+            val yr = num(item.opt("year"))
+            when (o.era) { "recent3" -> if (yr <= 0 || yr < today.year - 2) continue; "recent10" -> if (yr <= 0 || yr < today.year - 9) continue; "classic" -> if (yr <= 0 || yr >= 2000) continue }
             val quality = if (rating > 0) rating / 10.0 else 0.55
             val mine = num(item.opt("userRating")).let { if (it > 0) it / 10.0 else 0.0 }
             val addedMs = num(item.opt("addedAt"))
@@ -359,7 +372,12 @@ object PicksEngine {
             out.add(Pick(item, score, line(why)))
         }
         out.sortByDescending { it.score }
-        if (holidayHits.isNotEmpty() && (o.mode == "foryou" || o.mode == "recent")) {
+        when (o.sort) {
+            "rating" -> out.sortByDescending { num(it.item.opt("audienceRating")) }
+            "added" -> out.sortByDescending { num(it.item.opt("addedAt")) }
+            "short" -> out.sortBy { runMin(it.item).let { m -> if (m <= 0) 1e9 else m } }
+        }
+        if (o.sort == "best" && holidayHits.isNotEmpty() && (o.mode == "foryou" || o.mode == "recent")) {
             // the holiday on now is mixed through the list (every third place, ten at most), not allowed to take it over
             holidayHits.sortByDescending { it.score }
             val hit = holidayHits.take(10); val used = hit.map { Js.str(it.item.opt("ratingKey")) }.toSet()

@@ -79,6 +79,12 @@ const currentNotesSeenKey = (currentVersion: string): string => {
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
     '1.0.930': [
         {
+            title: 'New',
+            items: [
+                'What to Watch is now a full page: choose a mood and a length with the chips across the top and the picks change underneath. More filters adds Movies or Shows, a lowest rating, an age (Family, up to teens, Adults), when it came out, a genre and the order (best match, top rated, recently added, shortest first)',
+            ],
+        },
+        {
             title: 'Fixed',
             items: [
                 'Home\'s logo, ratings and description no longer get stuck on an old title after you come back from another screen, or when a slow rating arrives after you have moved on',

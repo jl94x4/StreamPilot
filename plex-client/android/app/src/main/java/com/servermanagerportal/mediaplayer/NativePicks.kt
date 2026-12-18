@@ -33,6 +33,8 @@ object NativePicks {
     private var decade = 0
     private var maxMin = 0
     private var modeLabel = ""
+    private var fType = "both"; private var fRating = 0; private var fAge = "any"; private var fEra = "any"; private var fGenre = ""; private var fSort = "best"
+    private var more = false
 
     private val cache = HashMap<String, Pair<Long, List<JSONObject>>>()
     private val genreKeys = HashMap<String, List<Pair<String, String>>>()
@@ -46,16 +48,21 @@ object NativePicks {
     // ---- the page: a heading, a row (or two) of mood chips, a row of length chips, a holiday / decade row when one is chosen, and the picks grid under them ----
 
     private val SHORT = mapOf("recent" to "More like lately", "doc" to "Documentary night", "throwback" to "Throwback")
+    private val GENRE_LABEL = mapOf("scifi" to "Sci-Fi")
     private val TIME_SHORT = mapOf(0 to "Any length", 30 to "30 min", 45 to "45 min", 60 to "1 hour", 90 to "90 min", 120 to "2 hours", 180 to "3 hours", -1 to "Epic (2h+)")
 
     fun open(activity: Activity) {
         open = true
         mode = "foryou"; holidayId = ""; decade = 1990; maxMin = 0; modeLabel = "For you"; shown = emptyList()
+        resetFilters(); more = false
         refresh(activity)
         run(activity, null)
     }
 
     fun close() { open = false; gen++ }
+
+    private fun resetFilters() { fType = "both"; fRating = 0; fAge = "any"; fEra = "any"; fGenre = ""; fSort = "best" }
+    private fun activeFilters() = listOf(fType != "both", fRating > 0, fAge != "any", fEra != "any", fGenre.isNotEmpty(), fSort != "best").count { it }
 
     private fun chipWidth(a: Activity, text: String): Double {
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -64,11 +71,13 @@ object NativePicks {
     }
 
     /** Chips flowed left to right and wrapped at the screen edge; returns the y under the last row. */
-    private fun flow(a: Activity, tabs: JSONArray, chips: List<Triple<String, String, Boolean>>, y0: Double): Double {
-        var x = 67.5; var y = y0
+    private fun flow(a: Activity, tabs: JSONArray, chips: List<Triple<String, String, Boolean>>, y0: Double, label: String = "", notes: JSONArray? = null): Double {
+        val x0 = if (label.isEmpty()) 67.5 else 67.5 + 82.0
+        if (label.isNotEmpty()) notes?.put(JSONObject().put("t", label.uppercase()).put("x", 67.5).put("y", y0).put("w", 76).put("h", 22).put("s", 8.5).put("c", 0x99FFFFFF.toInt()))
+        var x = x0; var y = y0
         for ((k, t, on) in chips) {
             val w = chipWidth(a, t)
-            if (x + w > 914.0 && x > 67.5) { x = 67.5; y += 28.0 }
+            if (x + w > 914.0 && x > x0) { x = x0; y += 28.0 }
             tabs.put(JSONObject().put("k", k).put("t", t).put("a", on).put("x", x).put("y", y).put("w", w).put("h", 22).put("s", 10.5).put("wt", 700)
                 .put("c", if (on) 0xFF0B0F19.toInt() else 0xE6FFFFFF.toInt()).put("bg", if (on) NativeTheme.accent else 0x1FFFFFFF))
             x += w + 6.0
@@ -83,7 +92,19 @@ object NativePicks {
         val tabs = JSONArray()
         var y = flow(a, tabs, PicksEngine.modes.map { m -> Triple("pk-m-" + m.id, SHORT[m.id] ?: m.label, mode == m.id) } +
             listOf(Triple("pk-m-holiday", "Holidays and seasons", mode == "holiday")), 50.0) + 12.0
-        y = flow(a, tabs, PicksEngine.times.map { t -> Triple("pk-t-" + t.first, TIME_SHORT[t.first] ?: t.second, maxMin == t.first) }, y) + 12.0
+        val notes = JSONArray()
+        val nAct = activeFilters()
+        y = flow(a, tabs, PicksEngine.times.map { t -> Triple("pk-t-" + t.first, TIME_SHORT[t.first] ?: t.second, maxMin == t.first) } +
+            listOf(Triple("pk-more", if (more) "Fewer filters" else if (nAct > 0) "More filters ($nAct)" else "More filters", false)), y) + 12.0
+        if (more) {
+            y = flow(a, tabs, listOf("both" to "Movies and shows", "movie" to "Movies", "show" to "Shows").map { Triple("pk-f-type-" + it.first, it.second, fType == it.first) }, y, "Show", notes) + 10.0
+            y = flow(a, tabs, listOf(0 to "Any rating", 7 to "7+", 8 to "8+").map { Triple("pk-f-rate-" + it.first, it.second, fRating == it.first) }, y, "Rated", notes) + 10.0
+            y = flow(a, tabs, listOf("any" to "Any age", "family" to "Family", "teen" to "Up to teens", "adult" to "Adults").map { Triple("pk-f-age-" + it.first, it.second, fAge == it.first) }, y, "Age", notes) + 10.0
+            y = flow(a, tabs, listOf("any" to "Any year", "recent3" to "Last 3 years", "recent10" to "Last 10 years", "classic" to "Before 2000").map { Triple("pk-f-era-" + it.first, it.second, fEra == it.first) }, y, "Released", notes) + 10.0
+            y = flow(a, tabs, listOf(Triple("pk-f-genre-", "Any genre", fGenre.isEmpty())) + PicksEngine.genreWords.keys.map { Triple("pk-f-genre-$it", GENRE_LABEL[it] ?: it.replaceFirstChar { c -> c.uppercase() }, fGenre == it) }, y, "Genre", notes) + 10.0
+            y = flow(a, tabs, listOf("best" to "Best match", "rating" to "Top rated", "added" to "Recently added", "short" to "Shortest first").map { Triple("pk-f-sort-" + it.first, it.second, fSort == it.first) } +
+                (if (nAct > 0) listOf(Triple("pk-f-reset", "Reset filters", false)) else emptyList()), y, "Order", notes) + 12.0
+        }
         if (mode == "holiday") {
             val now = season(a)
             val list = PicksEngine.holidays.sortedBy { if (now?.holiday?.id == it.id) 0 else 1 }
@@ -92,7 +113,7 @@ object NativePicks {
             y = flow(a, tabs, (2020 downTo 1950 step 10).map { d -> Triple("pk-d-$d", "The ${d}s", decade == d) }, y) + 12.0
         }
         val header = JSONObject().put("vw", 960).put("follow", true).put("hidden", false).put("size", 10.5).put("weight", 700).put("sp", 0.0)
-            .put("notes", JSONArray()).put("tabs", tabs).put("title", "")
+            .put("notes", notes).put("tabs", tabs).put("title", "")
         val label = if (busy) "Finding picks..." else modeLabel + timeWords()
         NativeBrowse.openItems(a, items, label, "What to Watch", header.toString(), y + 4.0, focusKey)
     }
@@ -116,6 +137,14 @@ object NativePicks {
                         if (id == "holiday") { holidayId = season(a)?.holiday?.id ?: "christmas"; modeLabel = PicksEngine.holiday(holidayId)?.label.orEmpty() + " picks" } else holidayId = ""
                     }
                     k.startsWith("pk-t-") -> maxMin = k.removePrefix("pk-t-").toIntOrNull() ?: 0
+                    k == "pk-more" -> { more = !more; refresh(a, focusKey = key, busy = false); return true }
+                    k == "pk-f-reset" -> resetFilters()
+                    k.startsWith("pk-f-type-") -> fType = k.removePrefix("pk-f-type-")
+                    k.startsWith("pk-f-rate-") -> fRating = k.removePrefix("pk-f-rate-").toIntOrNull() ?: 0
+                    k.startsWith("pk-f-age-") -> fAge = k.removePrefix("pk-f-age-")
+                    k.startsWith("pk-f-era-") -> fEra = k.removePrefix("pk-f-era-")
+                    k.startsWith("pk-f-genre-") -> fGenre = k.removePrefix("pk-f-genre-")
+                    k.startsWith("pk-f-sort-") -> fSort = k.removePrefix("pk-f-sort-")
                     k.startsWith("pk-h-") -> { holidayId = k.removePrefix("pk-h-"); modeLabel = PicksEngine.holiday(holidayId)?.label.orEmpty() + " picks" }
                     k.startsWith("pk-d-") -> { decade = k.removePrefix("pk-d-").toIntOrNull() ?: 1990; modeLabel = "The ${decade}s" }
                 }
@@ -143,13 +172,16 @@ object NativePicks {
     /** One small server question: a few genres (resolved to each library's own ids), a sort, maybe a title word. Never a whole library. */
     private class Q(val genres: List<String> = emptyList(), val extra: String = "", val size: Int = 100, val types: String = "both", val title: String = "")
 
-    private val GENRE_WORDS = mapOf(
-        "romance" to listOf("romance"), "comedy" to listOf("comedy"), "drama" to listOf("drama"), "family" to listOf("family"), "animation" to listOf("animation"),
-        "horror" to listOf("horror"), "thriller" to listOf("thriller"), "scifi" to listOf("science fiction", "sci-fi"), "mystery" to listOf("mystery"),
-        "documentary" to listOf("documentary"), "music" to listOf("music"), "adventure" to listOf("adventure"), "fantasy" to listOf("fantasy"), "crime" to listOf("crime"))
+    private val GENRE_WORDS = PicksEngine.genreWords
     private const val UNW = "unwatched=1&sort=audienceRating:desc"
 
-    private fun plan(m: String, hid: String, dec: Int, season: PicksEngine.Season?): List<Q> {
+    private fun plan(m: String, hid: String, dec: Int, season: PicksEngine.Season?, genre: String): List<Q> {
+        val chosen = if (genre.isEmpty()) emptyList() else if (m == "finish" || m == "comfort") listOf(Q(genres = listOf(genre), extra = "sort=lastViewedAt:desc", size = 120))
+            else listOf(Q(genres = listOf(genre), extra = UNW, size = 100), Q(genres = listOf(genre), extra = "unwatched=1&sort=addedAt:desc", size = 60))
+        return chosen + planMood(m, hid, dec, season)
+    }
+
+    private fun planMood(m: String, hid: String, dec: Int, season: PicksEngine.Season?): List<Q> {
         fun g(vararg names: String, size: Int = 80) = names.map { Q(genres = listOf(it), extra = UNW, size = size) }
         return when (m) {
             "foryou", "recent" -> {
@@ -194,15 +226,16 @@ object NativePicks {
     private fun run(a: Activity, focusKey: String?) {
         val my = ++gen
         val m = mode; val hid = holidayId; val dec = decade; val mins = maxMin
+        val ft = fType; val fr = fRating.toDouble(); val fa = fAge; val fe = fEra; val fg = fGenre; val fs = fSort
         val on = settings(a).optBoolean("picksHolidays", true)
         val season = if (on) PicksEngine.season(LocalDate.now()) else null
         Thread {
             try {
                 ensureTaste(a)
-                val pool = gather(a, m, hid, dec, season, my)
+                val pool = gather(a, m, hid, dec, season, my, fg, ft)
                 if (my != gen) return@Thread
                 val picks = PicksEngine.rank(pool, taste, LocalDate.now(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
-                    PicksEngine.Options(m, mins, decade = dec, holiday = hid, holidaysOn = on))
+                    PicksEngine.Options(m, mins, types = ft, decade = dec, holiday = hid, holidaysOn = on, minRating = fr, age = fa, era = fe, genre = fg, sort = fs))
                 android.util.Log.i("NativeBoot", "picks mode=$m pool=${pool.size} picks=${picks.size}")
                 val items = picks.map { JSONObject(it.item.toString()).put("picksWhy", it.why) }
                 a.runOnUiThread {
@@ -237,13 +270,14 @@ object NativePicks {
         } catch (e: Exception) { emptyList() }
 
     /** The candidates for one mood: the plan's few small queries against each movie / show library, kept 20 minutes. */
-    private fun gather(a: Activity, m: String, hid: String, dec: Int, season: PicksEngine.Season?, my: Int): List<JSONObject> {
+    private fun gather(a: Activity, m: String, hid: String, dec: Int, season: PicksEngine.Season?, my: Int, genre: String, type: String): List<JSONObject> {
         val state = MirroredPlexState(AppPrefs(a.applicationContext)); val client = PlexClient(state, HttpUrlTransport()); val browse = LibraryBrowse(client, state)
         val seen = HashSet<String>(); val all = ArrayList<JSONObject>()
-        val queries = plan(m, hid, dec, season)
+        val queries = plan(m, hid, dec, season, genre)
         for (lib in NativeChrome.phoneLibs()) {
             if (my != gen) break
             if (lib.type != "movie" && lib.type != "show") continue
+            if (type != "both" && lib.type != type) continue
             val (server, section) = browse.splitKey(lib.key)
             if (server == null) continue
             val mapper = com.servermanagerportal.mediaplayer.data.PlexItemMapper(server)

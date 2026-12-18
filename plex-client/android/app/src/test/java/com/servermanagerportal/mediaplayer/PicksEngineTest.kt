@@ -86,4 +86,26 @@ class PicksEngineTest {
         val r = rank(pool, "foryou", date = LocalDate.of(2026, 12, 10), on = false)
         assertFalse(r.any { it.why.contains("Christmas pick") })
     }
+
+    private fun rankWith(pool: List<JSONObject>, o: PicksEngine.Options) = PicksEngine.rank(pool, PicksEngine.Taste.EMPTY, LocalDate.of(2027, 5, 12), 20, o).map { it.item.getString("ratingKey") }
+
+    @Test fun theExtraFiltersNarrowAnyMood() {
+        val pool = listOf(
+            item("1", "New Comedy", genres = listOf("Comedy"), rating = 8.2, cert = "PG", year = 2026),
+            item("2", "Old Comedy", genres = listOf("Comedy"), rating = 6.1, cert = "R", year = 1985),
+            item("3", "Grim Drama", type = "show", genres = listOf("Drama"), rating = 8.6, cert = "TV-MA", year = 2020, leaf = 10),
+        )
+        assertEquals(listOf("1"), rankWith(pool, PicksEngine.Options("foryou", genre = "comedy", minRating = 7.0)))
+        assertEquals(listOf("1"), rankWith(pool, PicksEngine.Options("foryou", age = "family")))
+        assertEquals(setOf("2", "3"), rankWith(pool, PicksEngine.Options("foryou", age = "adult")).toSet())
+        assertEquals(listOf("2"), rankWith(pool, PicksEngine.Options("foryou", era = "classic")))
+        assertEquals(listOf("1"), rankWith(pool, PicksEngine.Options("foryou", era = "recent3")))
+        assertEquals(listOf("3"), rankWith(pool, PicksEngine.Options("foryou", types = "show")))
+    }
+
+    @Test fun theOrderOptionReSortsWhatPassed() {
+        val pool = listOf(item("1", "A", minutes = 120, rating = 7.0), item("2", "B", minutes = 80, rating = 9.0), item("3", "C", minutes = 95, rating = 8.0))
+        assertEquals(listOf("2", "3", "1"), rankWith(pool, PicksEngine.Options("foryou", sort = "rating")))
+        assertEquals(listOf("2", "3", "1"), rankWith(pool, PicksEngine.Options("foryou", sort = "short")))
+    }
 }
