@@ -247,7 +247,7 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
             val counts = linkedMapOf("4K" to 0, "1080p" to 0, "720p" to 0, "SD" to 0)
             all.forEach { c -> val r = c.optString("res"); if (counts.containsKey(r)) counts[r] = counts[r]!! + 1 }
             val present = counts.filter { it.value > 0 }
-            if (present.size >= 2) {
+            if (present.isNotEmpty()) {
                 val chips = JSONArray()
                 chips.put(pill("person-res-all", extras.optString("allLabel", "All") + " (" + all.size + ")", resSel.isEmpty(), ""))
                 present.forEach { (k, n) -> chips.put(pill("person-res-$k", "$k ($n)", resSel == k, k)) }
