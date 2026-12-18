@@ -50,7 +50,7 @@ object PlayerSettingsModel {
     private val ssTransitions = listOf("fade", "instant")
     private val qualityIds = setOf("auto", "original", "1080-20", "1080-12", "1080-8", "720-4", "720-2", "480-1.5", "360-0.7")
     private val subtitleModes = setOf("off", "forced", "always")
-    private val navItems = listOf("watchlist", "history", "livetv", "downloads", "search")
+    private val navItems = listOf("picks", "watchlist", "history", "livetv", "downloads", "search")
     private const val SORT_VERSION = 2
 
     private fun jsonArray(items: List<Any?>) = JSONArray(items)
