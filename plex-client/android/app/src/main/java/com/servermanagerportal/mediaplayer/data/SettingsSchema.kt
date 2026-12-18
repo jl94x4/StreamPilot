@@ -110,6 +110,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
     /** The Home tab on a TV. [cwSeasonPoster] is the Home setting kept on the portal (not in the player settings). */
     fun home(cwSeasonPoster: Boolean): JSONArray {
         val r = Rows("home", acts)
+        r.tg("picksHolidays")
         r.ch("homeGreeting", str("homeGreeting", "off"), options("homeGreeting", listOf("off", "greeting", "name")))
         r.heading(t("settingsSectionContinueWatching"))
         r.tg("showContinueWatching")
@@ -522,7 +523,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.heading(t("settingsSectionSideMenu"))
         val hidden = settings.optJSONArray("hiddenNavItems")
         val isHidden = { item: String -> (0 until (hidden?.length() ?: 0)).any { hidden!!.optString(it) == item } }
-        listOf("watchlist" to "navWatchlist", "history" to "navInsights", "livetv" to "navLiveTv", "search" to "navSearch").forEach { (item, label) ->
+        listOf("picks" to "navPicks", "watchlist" to "navWatchlist", "history" to "navInsights", "livetv" to "navLiveTv", "search" to "navSearch").forEach { (item, label) ->
             r.toggle(t("sidebarItemShow", mapOf("name" to t(label))), hint("sidebarItemsHint"), !isHidden(item), Act({ p, _ ->
                 val rest = (0 until (hidden?.length() ?: 0)).map { hidden!!.optString(it) }.filter { it != item }
                 p.settings.put("hiddenNavItems", JSONArray(if (isHidden(item)) rest else rest + item))

@@ -739,6 +739,8 @@ object NativeNavigator {
     /** The Home menu's page work is under way (the focus guard leaves the remote alone meanwhile; the card gets it back at the end). */
     /** The menu is loading or has just closed and the card is about to get the remote back: the guard must not read that gap as lost focus (it opened the side menu). */
     @Volatile private var homeMenuHoldUntil = 0L
+    /** A screen that shows its own menu over Home (What to Watch) keeps the focus guard quiet for [ms] while the menu changes. */
+    @JvmStatic fun holdFocusGuard(ms: Long) { homeMenuHoldUntil = System.currentTimeMillis() + ms }
     @JvmStatic val ghostBusy: Boolean get() = ghost || homeMenuPending || homeMenuOpen || System.currentTimeMillis() < homeMenuHoldUntil
 
     private fun homeMenuClose(refocus: Boolean = true) {

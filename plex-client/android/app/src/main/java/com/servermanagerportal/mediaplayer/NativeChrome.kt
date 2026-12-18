@@ -122,6 +122,7 @@ object NativeChrome {
         val off = { id: String -> (0 until (hidden?.length() ?: 0)).any { hidden!!.optString(it) == id } }
         val out = ArrayList<String>()
         out.add("Home")
+        if (!off("picks")) out.add(PICKS)
         if (!off("watchlist")) out.add("Watchlist")
         if (!off("history")) out.add("Insights")
         if (!off("livetv")) out.add("Live TV")
@@ -154,12 +155,14 @@ object NativeChrome {
     }
 
     private val HISTORY_ICON = listOf("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2")
+    const val PICKS = "What to Watch"
+    private val PICKS_ICON = listOf("M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z", "M20 3v4", "M22 5h-4", "M4 17v2", "M5 18H3")
     private val IPTV_ICON = listOf("M2 9a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z", "M17 2l-5 5-5-5")
 
     /** An item cloned from the template's sixth-slot shape with its own label and icon (History, and IPTV in developer mode). */
     private fun historyItem(src: JSONObject, y: Double, label: String = "History", icon: List<String> = HISTORY_ICON): JSONObject {
         val o = clone(src)
-        o.put("l", if (src.optString("l").isEmpty()) "" else label).put("y", y).put("a", active == label).put("lw", if (src.optString("l").isEmpty()) 0.0 else if (label == "History") 32.0 else 30.0)
+        o.put("l", if (src.optString("l").isEmpty()) "" else label).put("y", y).put("a", active == label).put("lw", if (src.optString("l").isEmpty()) 0.0 else if (label == "History") 32.0 else if (label == PICKS) 66.0 else 30.0)
         val sh = o.optJSONArray("sh")
         if (sh != null && sh.length() > 0) sh.getJSONObject(0).put("y", y + 7.5).put("d", JSONArray(icon))
         return o
@@ -235,7 +238,7 @@ object NativeChrome {
                 val out = JSONArray()
                 titles.forEachIndexed { n, t ->
                     val y = y0 + n * step
-                    val o = if (t == "History") historyItem(src[2], y) else if (t == "IPTV") historyItem(src[2], y, "IPTV", IPTV_ICON) else src.first { it.getString("k").substringAfter('|') == t }.also { shiftY(it, y - it.getDouble("y")) }
+                    val o = if (t == "History") historyItem(src[2], y) else if (t == PICKS) historyItem(src[2], y, PICKS, PICKS_ICON) else if (t == "IPTV") historyItem(src[2], y, "IPTV", IPTV_ICON) else src.first { it.getString("k").substringAfter('|') == t }.also { shiftY(it, y - it.getDouble("y")) }
                     out.put(o)
                 }
                 val delta = (titles.size - 5) * step
@@ -255,6 +258,7 @@ object NativeChrome {
             titles.forEachIndexed { n, title ->
                 val y = ty0 + n * tstep
                 if (title == "History") items.put(historyItem(top.getJSONObject(2), y).also { it.put("k", "${index++}|History") })
+                else if (title == PICKS) items.put(historyItem(top.getJSONObject(2), y, PICKS, PICKS_ICON).also { it.put("k", "${index++}|$PICKS") })
                 else if (title == "IPTV") items.put(historyItem(top.getJSONObject(2), y, "IPTV", IPTV_ICON).also { it.put("k", "${index++}|IPTV") })
                 else { val t = (0 until top.length()).map { top.getJSONObject(it) }.first { it.getString("l") == title }; items.put(item(t, index, title, y)); index++ }
             }
@@ -357,6 +361,7 @@ object NativeChrome {
         if (NativeBrowse.open && NativeBrowse.handle(event, key, rowId)) return true
         if (NativeSearch.open && NativeSearch.handle(event, rowId, key)) return true
         if (NativeInsights.open && NativeInsights.handle(event)) return true
+        if (NativePicks.open && NativePicks.handle(event, rowId, key)) return true
         if (NativeLiveTv.open && NativeLiveTv.handle(event, key)) return true
         if (NativeIptvVod.open && NativeIptvVod.handle(event, key)) return true
         if (!on) return false
@@ -389,6 +394,7 @@ object NativeChrome {
                 NativeLiveTv.close()
                 NativeIptvVod.close()
                 NativeInsights.close()
+                NativePicks.close()
                 NativeSearch.close()
                 active = title
                 open(title)

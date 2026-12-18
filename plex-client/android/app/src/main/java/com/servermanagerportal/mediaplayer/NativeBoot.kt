@@ -308,6 +308,7 @@ object NativeBoot {
         if (title != "Home" && NativeChrome.libraries().none { it.title == title }) NativeHomePlugin.instance?.clearBillboardNative()
         if (title == "Search") { NativeSearch.open(activity); return }
         if (title == "Insights") { NativeInsights.open(activity); return }
+        if (title == NativeChrome.PICKS) { NativePicks.open(activity); return }
         if (title == "Live TV") { NativeLiveTv.open(activity); return }
         if (title == "IPTV") {
             // with an account: the IPTV channels (their own tab in Live TV); without one: the screen to add it

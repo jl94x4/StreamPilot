@@ -81,6 +81,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
         {
             title: 'New',
             items: [
+                'What to Watch is a new entry in the side menu (turn it off in Settings > Side menu). Pick a mood and how long you have, and it lists titles from your own libraries: For you (your taste, the time of day and the holiday on now), More like what you\'ve watched lately, Just added, Almost finished, Hidden gems, Comfort rewatch, Movie night, Binge a series, Date night, Family night, Make me laugh, Feel-good, Scary night, Mind-benders, Documentary night and a Throwback decade. Holidays and seasons has Christmas, Halloween, Easter, Valentine\'s, Thanksgiving, summer and more, and the one on now (or about to start) is offered first. Settings > Home > Holiday picks turns the holiday suggestions off',
                 'Four new themes in Settings > Appearance > Theme: Diwali (diya lamps and rising sparks), Eid (crescents and falling stars), Hanukkah (stars and silver-blue lights) and Birthday (balloons, confetti and fireworks)',
                 'Subtitle delay now has fine steps of 100, 200 and 300 ms either side of zero, for subtitles that are only slightly out of sync',
                 'Settings > Title pages > Episode order: list the episodes of a season oldest first (the default) or newest first, for every show',
