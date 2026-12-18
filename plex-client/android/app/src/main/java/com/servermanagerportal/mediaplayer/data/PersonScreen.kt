@@ -365,7 +365,7 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
      * focused, accent fill when selected. A resolution pill ([res]) keeps that and wears its quality's colours (solid when selected).
      */
     private fun pill(key: String, label: String, on: Boolean, res: String, small: Boolean = false): JSONObject {
-        val sc = (if (phone) 0.85 else 1.0) * (if (small) 0.5 else 1.0)
+        val sc = (if (phone) 0.85 else 1.0) * (if (small) 0.72 else 1.0)
         val box = JSONObject().put("type", "box").put("btn", true).put("key", key).put("primary", on).put("minH", 28.34 * 1.1 * sc).put("bw", 1.0)
             .put("lbl", label).put("lx", 11.34 * 1.1 * sc).put("lsize", 9.45 * 1.1 * sc).put("lweight", 500).put("autoW", true).put("rpad", 11.34 * 1.1 * sc)
         tone(res)?.let { (ink, tint, edge) -> box.put("toneInk", ink).put("toneFill", tint).put("toneEdge", edge) }
