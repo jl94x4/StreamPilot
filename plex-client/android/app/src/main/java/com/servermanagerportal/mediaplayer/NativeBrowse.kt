@@ -220,6 +220,7 @@ object NativeBrowse {
                 lastData = data.toString(); lastHeader = header(context, title, total, sortLabel(context, curSort)).toString()
                 // the first screen of posters is decoded before the page appears, so it does not flash up as empty dark tiles
                 plugin.preloadPosters(lastData, 700)
+                plugin.clearBillboardNative()
                 plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
                 plugin.showLibHeaderJson(lastHeader)
                 android.util.Log.i("NativeBoot", "browse $title total=$total")

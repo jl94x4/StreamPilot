@@ -304,7 +304,8 @@ object NativeBoot {
     private fun menuOpen(activity: Activity, title: String) {
         android.util.Log.i("NativeBoot", "menu $title")
         if (title == "Home") { frozenOrder.clear(); NativeHomePlugin.instance?.restoreHome(); showHome(activity); return } // each Home press refreshes once
-        if (title != "Home") NativeHomePlugin.instance?.clearBillboardNative()
+        // a library keeps Home's logo and description on screen until its own page is ready (NativeBrowse.open clears them as it appears)
+        if (title != "Home" && NativeChrome.libraries().none { it.title == title }) NativeHomePlugin.instance?.clearBillboardNative()
         if (title == "Search") { NativeSearch.open(activity); return }
         if (title == "Insights") { NativeInsights.open(activity); return }
         if (title == "Live TV") { NativeLiveTv.open(activity); return }
