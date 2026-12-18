@@ -106,7 +106,11 @@ object NativeChrome {
     /** True while the side menu's Home is the screen: Home's billboard may be drawn only then (a late ratings answer must not paint over Search, a grid or a title page). */
     val onHome: Boolean get() = active == "Home"
 
-    fun setActive(title: String) { active = title; if (on) push() }
+    fun setActive(title: String) {
+        active = title; if (on) push()
+        // Screens hand Home back by restoring its cards first and calling this after: the billboard's focus update in between was dropped as "not on Home" and nothing drew it again, so the old logo, ratings and summary stayed for good.
+        if (title == "Home") android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.restore() }, 150)
+    }
 
     private fun clone(o: JSONObject) = JSONObject(o.toString())
 
