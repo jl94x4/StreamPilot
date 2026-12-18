@@ -77,7 +77,7 @@ object PlayerSettingsModel {
         put("showEpisodeFilePills", false); put("episodeOrder", "oldest"); put("focusNextEpisode", true); put("picksHolidays", true); put("homeGreeting", "off"); put("actionButtonNames", false); put("showServerIcon", true); put("plexNavigation", false); put("plexPlayerLayout", false); put("plexMoreMenu", false); put("nativePhoneUi", true); put("nativePhoneUiChosen", false)
         put("cinematicIntro", false); put("showNewSeasonBadge", false); put("watchedTickPosition", "bottom-left")
         put("phoneOverviewPoster", false); put("skipSingleSeason", false)
-        put("homeRowOrder", JSONArray()); put("libraryNavOrder", JSONArray()); put("hiddenNavItems", JSONArray())
+        put("homeRowOrder", JSONArray()); put("libraryNavOrder", JSONArray()); put("hiddenNavItems", JSONArray().put("picks"))
         put("hideWatchedFromRecents", false); put("recentlyAddedSeasonPoster", false)
         put("screensaverSource", "continue_watching"); put("screensaverShiftClock", false); put("screensaverInfo", "title")
         put("screensaverClockPos", "bottomLeft"); put("screensaverClockSize", "medium"); put("screensaverWeather", "off")
