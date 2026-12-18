@@ -243,6 +243,39 @@ public class NativeHomePlugin extends NativeScreenHost {
 
 
     /**. */
+    /**
+     * Called off the main thread before a library grid is shown: decodes the first screen of posters (up to {@code maxMs}) so the grid
+     * appears with its pictures already in place instead of as empty dark tiles that fill in one by one.
+     */
+    void preloadPosters(final String json, final long maxMs) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        try {
+            org.json.JSONObject root = new org.json.JSONObject(json);
+            org.json.JSONArray items = root.optJSONArray("items");
+            org.json.JSONObject layout = root.optJSONObject("layout");
+            if (items == null || layout == null) return;
+            if (images == null) images = new NativeHomeImages(activity.getApplicationContext());
+            final NativeHomeImages loader = images;
+            float k = activity.getResources().getDisplayMetrics().widthPixels / 960f;
+            int w = Math.max(1, Math.round((float) layout.optDouble("cardW", 200.7) * k));
+            int h = Math.max(1, Math.round((float) layout.optDouble("posterH", 301) * k));
+            java.util.ArrayList<String> urls = new java.util.ArrayList<>();
+            int want = Math.min(items.length(), Math.max(1, layout.optInt("cols", 8)) * 2);
+            for (int i = 0; i < want; i++) {
+                String u = items.optJSONObject(i) == null ? "" : items.optJSONObject(i).optString("img");
+                if (!u.isEmpty()) { urls.add(u); loader.prefetch(u, w, h); }
+            }
+            long end = System.currentTimeMillis() + maxMs;
+            while (System.currentTimeMillis() < end) {
+                boolean all = true;
+                for (String u : urls) if (!loader.cached(u)) { all = false; break; }
+                if (all) return;
+                Thread.sleep(25);
+            }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+    }
+
     void showBrowseJson(final String json, final double vw, final String rgb) {
         final Activity activity = getActivity();
         if (activity != null) applyBrowse(activity, json, vw, true, rgb, true);

@@ -81,6 +81,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
         {
             title: 'New',
             items: [
+                'Opening a library no longer flashes empty dark tiles first: the first screen of posters is ready when the page appears',
                 'Cast and crew pages open at once with their name and photo while the titles load, and the photo now always shows',
                 'Cast and crew pages: the tabs and the 4K, 1080p and 720p chips are the app\'s own pill buttons, centred under the photo and name, and the posters match the library grid',
             ],
