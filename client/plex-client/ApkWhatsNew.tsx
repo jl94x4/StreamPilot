@@ -77,6 +77,14 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.930': [
+        {
+            title: 'Fixed',
+            items: [
+                'Home\'s logo, ratings and description no longer get stuck on an old title after you come back from another screen, or when a slow rating arrives after you have moved on',
+            ],
+        },
+    ],
     '1.0.929': [
         {
             title: 'New',
