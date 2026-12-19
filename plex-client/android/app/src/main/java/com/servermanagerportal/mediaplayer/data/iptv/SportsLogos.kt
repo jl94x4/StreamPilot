@@ -41,7 +41,7 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
 
     private fun load() {
         if (loaded) return
-        try { val j = JSONObject(store.get(CACHE).orEmpty().ifEmpty { "{}" }); for (k in j.keys()) mem[k] = j.optString(k) } catch (_: Exception) {}
+        try { val j = JSONObject(store.get(CACHE).orEmpty().ifEmpty { "{}" }); for (k in j.keys()) mem[k] = j.optString(k) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
         loaded = true
     }
 
@@ -50,7 +50,7 @@ class SportsLogos(private val store: KeyValueWriter, private val transport: Plex
 
     private fun remember(k: String, v: String) {
         mem[k] = v
-        try { val j = JSONObject(); for ((a, b) in mem) j.put(a, b); store.put(CACHE, j.toString()) } catch (_: Exception) {}
+        try { val j = JSONObject(); for ((a, b) in mem) j.put(a, b); store.put(CACHE, j.toString()) } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
     }
 
     private fun json(url: String): JSONObject? = try { transport.get(url, mapOf("Accept" to "application/json"), 12_000)?.let { JSONObject(it) } } catch (e: Exception) { if (e is PlexHttpException && e.status == 429) limited = true; try { android.util.Log.w("SportsLogos", "request failed: " + e.toString().take(120)) } catch (_: Throwable) {}; null }

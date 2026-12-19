@@ -209,7 +209,7 @@ object PlayerLauncher {
         // Several versions and none remembered: ask which (the page's version picker).
         // The page only asks for a film or an episode: a trailer or clip with several files just plays.
         if (chooser != null && pickVersion && wantVersion == null && pick?.mediaIndex == null && versions > 1 && item0?.optString("type", "") in setOf("movie", "episode")) {
-            val picked = chooser.versionItem(item0, play.optJSONArray("versions")!!, wantVersion)
+            val picked = chooser.versionItem(item0, play.optJSONArray("versions") ?: JSONArray(), wantVersion)
             if (picked < 0) return null
             chosenVersion = picked
         }

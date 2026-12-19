@@ -62,7 +62,7 @@ object PicksEngine {
     fun season(today: LocalDate): Season? {
         // the user's own birthday and the Auto theme calendar (Diwali, Eid, Lunar New Year) decide those; the rest come from the spans above
         val auto = NativeTheme.scheduled(today.monthValue, today.dayOfMonth, today.year)
-        if (auto == "birthday") return Season(holiday("birthday")!!, true, 0)
+        if (auto == "birthday") return holiday("birthday")?.let { Season(it, true, 0) }
         for (id in listOf("easter", "christmas", "halloween", "thanksgiving", "bonfire", "valentines", "stpatricks", "july4", "newyear", "summer")) {
             val h = holiday(id) ?: continue
             val span = h.span ?: continue

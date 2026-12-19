@@ -39,7 +39,7 @@ class WatchTogetherScreen {
      * "Ready", the host marked) and two pills at the bottom: Start Watching and Leave Session.
      */
     private fun panel(data: JSONObject, s: (String) -> String, extras: JSONObject, accent: String): JSONObject {
-        val room = data.optJSONObject("room")!!
+        val room = data.optJSONObject("room") ?: return JSONObject()
         val kids = JSONArray()
         val logo = extras.optString("logo")
         if (logo.startsWith("http")) kids.put(JSONObject().put("type", "image").put("url", logo).put("iw", u(150.0)).put("ih", u(42.0)))

@@ -31,7 +31,7 @@ object XmltvFetch {
     }
 
     /** Deletes the saved copies (Settings > IPTV > Clear cached lists and guide). */
-    fun clear() { try { cacheDir?.listFiles { f -> f.name.startsWith("xmltv-") }?.forEach { it.delete() } } catch (_: Exception) {} }
+    fun clear() { try { cacheDir?.listFiles { f -> f.name.startsWith("xmltv-") }?.forEach { it.delete() } } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) } }
 
     private fun log(m: String) { try { android.util.Log.w("XmltvFetch", m) } catch (_: Throwable) {} }
 

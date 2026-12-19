@@ -157,7 +157,7 @@ object PhoneTitlePayload {
                 "eps" -> {
                     val geo = epsProfile!!
                     val rows = JSONArray()
-                    val epRows = epsData!!.getJSONArray("rows")
+                    val epRows = epsData?.getJSONArray("rows") ?: JSONArray()
                     b.getJSONArray("rows").list().forEachIndexed { i, r ->
                         val bt = r.getDouble("bt")
                         val badge = r.optJSONObject("badge")

@@ -126,7 +126,7 @@ object WatchTogetherSession {
             if (ev is OwpEvent.Action && !ev.byMe) {
                 val who = ev.by?.name?.takeIf { it.isNotEmpty() } ?: "Someone"
                 val what = when (ev.kind) { "pause" -> "paused"; "play" -> "resumed"; "seek" -> "skipped"; else -> "" }
-                if (what.isNotEmpty()) try { peerAction?.invoke("$who $what") } catch (_: Exception) {}
+                if (what.isNotEmpty()) try { peerAction?.invoke("$who $what") } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
             }
             if (ev is OwpEvent.Error) lastError = describeError(ev.error)
             if (ev is OwpEvent.Ended && ev.reason != "left") lastError = ev.error?.let { describeError(it) } ?: ("The room ended: " + ev.reason)

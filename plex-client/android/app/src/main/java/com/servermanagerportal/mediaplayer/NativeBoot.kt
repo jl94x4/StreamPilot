@@ -705,7 +705,7 @@ object NativeBoot {
         try {
             val saved = JSONObject(AppPrefs(context).get(homeCacheKey()) ?: return)
             val plugin = NativeHomePlugin.instance ?: return
-            val libs = (0 until saved.optJSONArray("libs")!!.length()).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
+            val libs = (0 until (saved.optJSONArray("libs")?.length() ?: 0)).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
                 .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
             lastDrawn = saved.getString("rows")
             // the saved Home is what you see first: random-order rows keep that order when the fresh Home arrives (until the next Home press)

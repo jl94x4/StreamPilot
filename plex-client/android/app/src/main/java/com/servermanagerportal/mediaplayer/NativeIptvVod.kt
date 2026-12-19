@@ -139,7 +139,7 @@ object NativeIptvVod {
                     Thread.sleep(6000)
                 }
                 if (out.isNotEmpty()) a.runOnUiThread { if (g == gen && open && mode == "live") { nowOn = out; adapter.notifyDataSetChanged() } }
-            } catch (_: Exception) {}
+            } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
         }.start()
     }
 
@@ -345,7 +345,7 @@ object NativeIptvVod {
             val found = try { XtreamSource.forStore(AppPrefs(c), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(c) }).channelsFor(game) } catch (_: Exception) { null }
             a.runOnUiThread {
                 if (cancelled) return@runOnUiThread
-                try { box.dismiss() } catch (_: Exception) {}
+                try { box.dismiss() } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) }
                 if (!open || mode != "sports") return@runOnUiThread
                 if (found == null || (found.channels.isEmpty() && found.unconfirmed.isEmpty())) android.widget.Toast.makeText(a, "No channel in your playlist shows this game.", android.widget.Toast.LENGTH_LONG).show()
                 else { channelsFound[game.title + game.start] = found; showChannels(found) }
@@ -572,7 +572,7 @@ object NativeIptvVod {
         com.servermanagerportal.mediaplayer.data.iptv.XmltvFetch.cacheDir = a.applicationContext.cacheDir
         // start reading the guide file in the background a few seconds after the page opens, so Sports is ready (or nearly) when it is pressed
         // then again as often as Settings > IPTV > Refresh says while the page stays open, so the guide and channel list stay current
-        fun warm() { Thread { try { XtreamSource.forStore(AppPrefs(a.applicationContext), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(a.applicationContext) }).warmGuide() } catch (_: Exception) {} }.also { it.isDaemon = true; it.name = "iptv-refresh" }.start() }
+        fun warm() { Thread { try { XtreamSource.forStore(AppPrefs(a.applicationContext), KeystoreCipher(), HttpUrlTransport(), { true }, { favs(a.applicationContext) }).warmGuide() } catch (ex: Exception) { com.servermanagerportal.mediaplayer.SpLog.swallowed(ex) } }.also { it.isDaemon = true; it.name = "iptv-refresh" }.start() }
         fun again() { ui.postDelayed({ if (open) { warm(); again() } }, maxOf(15L, XtreamSource.refreshMinutes(AppPrefs(a.applicationContext))) * 60_000L) }
         ui.postDelayed({ if (open) { warm(); again() } }, 4000)
         val r = Root(a)
