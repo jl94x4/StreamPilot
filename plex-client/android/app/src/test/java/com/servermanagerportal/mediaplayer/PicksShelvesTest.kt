@@ -50,4 +50,15 @@ class PicksShelvesTest {
         assertEquals(3, PicksShelves.rounds(8))
         assertEquals(1, PicksShelves.rounds(2))
     }
+
+    @Test fun aFilteredDuelOnlyHoldsMatchingTitlesAndShrinksTheBracket() {
+        val pool = (1..30).map { item("f$it", rating = if (it <= 5) 8.5 else 6.5) }
+        val f = PicksShelves.DuelFilter(minRating = 8.0)
+        assertEquals(5, PicksShelves.duelPool(pool, emptyList(), f).size)
+        val d = PicksShelves.duel(pool, emptyList(), PicksEngine.Taste.EMPTY, java.util.Random(3), emptySet(), f)!!
+        assertEquals(4, d.items.size)
+        assertTrue(d.items.all { it.optDouble("audienceRating") >= 8.0 })
+        assertEquals("Rated 8+", d.theme)
+        assertTrue(PicksShelves.duel(pool, emptyList(), PicksEngine.Taste.EMPTY, java.util.Random(3), emptySet(), PicksShelves.DuelFilter(minRating = 9.0)) == null)
+    }
 }

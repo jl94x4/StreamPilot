@@ -142,13 +142,68 @@ object PicksShelves {
 
     class Duel(val theme: String, val items: List<JSONObject>)
 
+    /** What the viewer asked the Duel for; the defaults ask for nothing in particular. */
+    class DuelFilter(val type: String = "both", val genre: String = "", val decade: Int = 0, val length: String = "any", val minRating: Double = 0.0, val like: String = "") {
+        val any get() = type == "both" && genre.isEmpty() && decade == 0 && length == "any" && minRating == 0.0 && like.isEmpty()
+    }
+
+    class DuelOptions(val genres: List<String>, val decades: List<Int>, val likes: List<Pair<String, String>>)
+
+    /** The chips the Duel set-up offers: genres and decades with enough unwatched titles, and the latest things finished. */
+    fun duelOptions(pool: List<JSONObject>, history: List<JSONObject>): DuelOptions {
+        val fresh = pool.filter { fresh(it) }.distinctBy { key(it) }
+        val genreCount = LinkedHashMap<String, Int>(); val genreName = HashMap<String, String>()
+        for (c in fresh) for (g in names(c, "genres")) { val k = g.lowercase(); genreName.putIfAbsent(k, g); genreCount[k] = (genreCount[k] ?: 0) + 1 }
+        val genres = genreCount.filter { it.value >= 6 }.entries.sortedByDescending { it.value }.take(16).map { genreName[it.key].orEmpty() }
+        val decades = fresh.filter { num(it.opt("year")) >= 1900 }.groupBy { val d = (num(it.opt("year")).toInt() / 10) * 10; if (d < 1980) 1970 else d }
+            .filter { it.value.size >= 6 }.keys.sortedDescending()
+        val likes = history.filter { seen(it) && names(it, "genres").isNotEmpty() }.distinctBy { key(it) }.sortedByDescending { num(it.opt("lastViewedAt")) }.take(6).map { key(it) to str(it, "title") }
+        return DuelOptions(genres, decades, likes)
+    }
+
+    /** The unwatched titles that fit [f]. */
+    fun duelPool(pool: List<JSONObject>, history: List<JSONObject>, f: DuelFilter): List<JSONObject> {
+        var c = pool.filter { fresh(it) }.distinctBy { key(it) }
+        if (f.type == "movie") c = c.filter { !isShow(it) } else if (f.type == "show") c = c.filter { isShow(it) }
+        if (f.genre.isNotEmpty()) c = c.filter { names(it, "genres").any { g -> g.equals(f.genre, ignoreCase = true) } }
+        if (f.decade != 0) c = c.filter { val y = num(it.opt("year")).toInt(); if (f.decade <= 1970) y in 1..1979 else y / 10 * 10 == f.decade }
+        if (f.length == "short") c = c.filter { runMin(it) in 1.0..90.0 } else if (f.length == "long") c = c.filter { runMin(it) >= 120.0 }
+        if (f.minRating > 0) c = c.filter { audience(it) >= f.minRating }
+        if (f.like.isNotEmpty()) {
+            val src = history.firstOrNull { key(it) == f.like }
+            val gs = src?.let { names(it, "genres").map { g -> g.lowercase() }.toSet() }.orEmpty()
+            val need = if (gs.size >= 2) 2 else 1
+            c = c.filter { key(it) != f.like && gs.isNotEmpty() && names(it, "genres").count { g -> g.lowercase() in gs } >= need }
+        }
+        return c
+    }
+
+    private fun duelLabel(f: DuelFilter, history: List<JSONObject>): String {
+        val parts = ArrayList<String>()
+        if (f.like.isNotEmpty()) history.firstOrNull { key(it) == f.like }?.let { parts.add("Because you watched " + str(it, "title")) }
+        if (f.genre.isNotEmpty()) parts.add(f.genre)
+        if (f.decade != 0) parts.add(if (f.decade <= 1970) "Before 1980" else "The ${f.decade}s")
+        if (f.type == "movie") parts.add("Movies") else if (f.type == "show") parts.add("Shows")
+        if (f.length == "short") parts.add("Under 90 min") else if (f.length == "long") parts.add("2h+")
+        if (f.minRating > 0) parts.add("Rated ${f.minRating.toInt()}+")
+        return parts.joinToString(" · ")
+    }
+
     /**
      * Eight titles for the bracket that share something, so a pairing is a real choice: a genre, a decade, "because you watched X",
      * an actor or director the user keeps coming back to, the best rated, the newest. The theme is picked at random (leaning towards what
      * the user watches most) and the eight are drawn at random from everything that fits, so two duels are never the same. [avoid]
      * holds the titles of recent duels. Null when nothing has eight titles in common.
      */
-    fun duel(pool: List<JSONObject>, history: List<JSONObject>, taste: PicksEngine.Taste, rnd: java.util.Random, avoid: Set<String> = emptySet()): Duel? {
+    fun duel(pool: List<JSONObject>, history: List<JSONObject>, taste: PicksEngine.Taste, rnd: java.util.Random, avoid: Set<String> = emptySet(), filter: DuelFilter = DuelFilter()): Duel? {
+        if (!filter.any) {
+            val all = duelPool(pool, history, filter)
+            val fresh = all.filter { key(it) !in avoid }
+            val from = if (fresh.size >= 2) fresh else all
+            val n = if (from.size >= 8) 8 else if (from.size >= 4) 4 else if (from.size >= 2) 2 else return null
+            val picks = from.map { it to rnd.nextDouble() + audience(it) / 20.0 + tasteOfGenres(it, taste) * 0.25 }.sortedByDescending { it.second }.take(n).map { it.first }
+            return Duel(duelLabel(filter, history), picks.shuffled(rnd))
+        }
         var cands = pool.filter { fresh(it) && key(it) !in avoid && (audience(it) == 0.0 || audience(it) >= 6.0) }.distinctBy { key(it) }
         if (cands.size < 8) cands = pool.filter { fresh(it) }.distinctBy { key(it) }
         if (cands.size < 8) return null

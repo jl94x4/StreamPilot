@@ -70,7 +70,7 @@ object NativePicks {
 
     /** What the billboard says while a Quick picks card is focused (no title behind those cards). */
     private val BLURBS = mapOf(
-        "pk~duel" to ("Duel" to "Eight titles that have something in common, two at a time. Pick one and it opens."),
+        "pk~duel" to ("Duel" to "Tell it what you feel like (genre, era, length, rating), then pick between two titles at a time until one is left."),
         "pk~m~laugh" to ("Make me laugh" to "Comedies you have not watched yet, the best match first."),
         "pk~m~feelgood" to ("Feel-good" to "Warm, easy picks: comedy, family, romance and music."),
         "pk~m~date" to ("Date night" to "Romance, comedy and drama for two."),
@@ -173,16 +173,30 @@ object NativePicks {
         }.start()
     }
 
-    /** Eight titles with something in common, drawn at random each time from a fresh slice of the libraries; the winner's title page opens. */
-    private fun startDuel(a: Activity) {
+    /** The Duel's set-up page: chips for what the viewer feels like (show, genre, era, length, rating, "like X"), then the bracket is built from that. */
+    private fun duelSetup(a: Activity) {
         if (shelfPool.size < 8) { AppToast.show(a, "Still reading your libraries...", false); return }
+        val pool = shelfPool; val history = historyOf(pool)
+        val o = PicksShelves.duelOptions(pool, history)
+        val options = JSONObject().put("genres", JSONArray(o.genres)).put("decades", JSONArray(o.decades))
+            .put("likes", JSONArray(o.likes.map { JSONObject().put("key", it.first).put("title", it.second) }))
+        fun filterOf(j: JSONObject) = PicksShelves.DuelFilter(j.optString("type", "both"), j.optString("genre"), j.optString("decade").toIntOrNull() ?: 0, j.optString("length", "any"),
+            j.optString("rating").toDoubleOrNull() ?: 0.0, j.optString("like"))
+        NativeDuelFilterView.open(a, options, object : NativeDuelFilterView.Host {
+            override fun count(filter: JSONObject): Int = PicksShelves.duelPool(pool, history, filterOf(filter)).size
+            override fun start(filter: JSONObject, surprise: Boolean) = startDuel(a, if (surprise) PicksShelves.DuelFilter() else filterOf(filter))
+        })
+    }
+
+    /** The bracket for the chosen filter (or a random theme): drawn at random each time from the page's pool plus a fresh random slice; the winner's title page opens. */
+    private fun startDuel(a: Activity, filter: PicksShelves.DuelFilter) {
         val my = gen
         Thread {
             // a random slice on top of the page's pool, so the same handful of titles does not come round again
             val extra = try { gatherQueries(a, listOf(Q(extra = "unwatched=1&sort=random&r=${System.nanoTime()}", size = 80)), my, "both") } catch (e: Exception) { emptyList() }
             val pool = (shelfPool + extra).distinctBy { Js.str(it.opt("ratingKey")) }
-            val duel = PicksShelves.duel(pool, historyOf(pool), taste, java.util.Random(), recentDuel.toSet())
-            if (duel == null) { a.runOnUiThread { AppToast.show(a, "Not enough unwatched titles for a duel yet.", false) }; return@Thread }
+            val duel = PicksShelves.duel(pool, historyOf(pool), taste, java.util.Random(), recentDuel.toSet(), filter)
+            if (duel == null) { a.runOnUiThread { AppToast.show(a, "Not enough unwatched titles for that duel.", false) }; return@Thread }
             duel.items.forEach { recentDuel.addLast(Js.str(it.opt("ratingKey"))) }
             while (recentDuel.size > 40) recentDuel.removeFirst()
             val captions = com.servermanagerportal.mediaplayer.data.BrowseCards.Captions(sub = { "" }, note = { "" })
@@ -217,7 +231,7 @@ object NativePicks {
         val a = NativeHomePlugin.instance?.activity ?: return false
         when {
             event == "open" && key.startsWith("pk~") -> {
-                if (key == "pk~duel") startDuel(a) else if (key.startsWith("pk~m~")) showMood(a, key.removePrefix("pk~m~"))
+                if (key == "pk~duel") duelSetup(a) else if (key.startsWith("pk~m~")) showMood(a, key.removePrefix("pk~m~"))
                 return true
             }
             event == "back" -> { if (view != "shelves") showShelves(a) else home(); return true }
