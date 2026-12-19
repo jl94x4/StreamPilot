@@ -361,7 +361,13 @@ final class NativeScreensaverView extends FrameLayout {
         final int artH = gallery ? Math.round(artW * 9f / 16f) : screenH;
         iv.setTag(artUrl);
         images.get(artUrl, artW, artH, bmp -> {
-            if (bmp == null || !artUrl.equals(iv.getTag())) return;
+            if (!artUrl.equals(iv.getTag())) return;
+            if (bmp == null) {
+                // this title's picture would not load: the last title's picture must not stay up under this title's name
+                while (target.getChildCount() > 1 && target.getChildAt(0) != iv) target.removeViewAt(0);
+                iv.setAlpha(1f);
+                return;
+            }
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP); // a crop matrix made for an earlier (smaller or larger) bitmap must not outlive it
             iv.setImageBitmap(bmp);
             faceFit(iv, bmp, artUrl, artW, artH);
@@ -374,7 +380,11 @@ final class NativeScreensaverView extends FrameLayout {
             iv.animate().alpha(1f).setDuration(1400).setListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator a) {
-                    while (target.getChildCount() > 1) target.removeViewAt(0);
+                    while (target.getChildCount() > 1 && target.getChildAt(0) != iv) target.removeViewAt(0);
+                }
+                @Override
+                public void onAnimationCancel(Animator a) {
+                    while (target.getChildCount() > 1 && target.getChildAt(0) != iv) target.removeViewAt(0);
                 }
             }).start();
         } else {
