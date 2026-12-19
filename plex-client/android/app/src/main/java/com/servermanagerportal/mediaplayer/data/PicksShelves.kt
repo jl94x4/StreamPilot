@@ -140,23 +140,70 @@ object PicksShelves {
 
     // ---- the duel ---------------------------------------------------------------------------------------------------------
 
-    /** Eight contenders for the bracket: the best of the ranked picks, but spread over genres so a pairing is a real choice. */
-    fun contenders(ranked: List<PicksEngine.Pick>, count: Int = 8, seed: Long = 0): List<JSONObject> {
-        if (ranked.size <= count) return ranked.map { it.item }.shuffled(java.util.Random(seed))
-        val out = ArrayList<JSONObject>()
-        val genresUsed = HashMap<String, Int>()
-        val pool = ranked.take(40).shuffled(java.util.Random(seed))
-        // first pass: at most one title per main genre; second pass: anything left
-        for (pass in 0..1) {
-            for (p in pool) {
-                if (out.size >= count) break
-                if (out.any { key(it) == key(p.item) }) continue
-                val g = names(p.item, "genres").firstOrNull()?.lowercase().orEmpty()
-                if (pass == 0 && g.isNotEmpty() && (genresUsed[g] ?: 0) >= 1) continue
-                out.add(p.item); genresUsed[g] = (genresUsed[g] ?: 0) + 1
-            }
+    class Duel(val theme: String, val items: List<JSONObject>)
+
+    /**
+     * Eight titles for the bracket that share something, so a pairing is a real choice: a genre, a decade, "because you watched X",
+     * an actor or director the user keeps coming back to, the best rated, the newest. The theme is picked at random (leaning towards what
+     * the user watches most) and the eight are drawn at random from everything that fits, so two duels are never the same. [avoid]
+     * holds the titles of recent duels. Null when nothing has eight titles in common.
+     */
+    fun duel(pool: List<JSONObject>, history: List<JSONObject>, taste: PicksEngine.Taste, rnd: java.util.Random, avoid: Set<String> = emptySet()): Duel? {
+        var cands = pool.filter { fresh(it) && key(it) !in avoid && (audience(it) == 0.0 || audience(it) >= 6.0) }.distinctBy { key(it) }
+        if (cands.size < 8) cands = pool.filter { fresh(it) }.distinctBy { key(it) }
+        if (cands.size < 8) return null
+        class Theme(val label: String, val items: List<JSONObject>, val weight: Double)
+        val themes = ArrayList<Theme>()
+        fun add(label: String, items: List<JSONObject>, weight: Double) { if (items.size >= 8) themes.add(Theme(label, items, weight)) }
+        // genres
+        val byGenre = LinkedHashMap<String, MutableList<JSONObject>>(); val genreName = HashMap<String, String>()
+        for (c in cands) for (g in names(c, "genres")) { val k = g.lowercase(); genreName.putIfAbsent(k, g); byGenre.getOrPut(k) { ArrayList() }.add(c) }
+        for ((g, items) in byGenre) add("${genreName[g]} showdown", items, 1.0 + 3.0 * (taste.genres[g] ?: 0.0))
+        // decades
+        val byDecade = cands.filter { num(it.opt("year")) >= 1900 }.groupBy { (num(it.opt("year")).toInt() / 10) * 10 }
+        for ((d, items) in byDecade) add("The ${d}s", items, 1.0 + 2.0 * (taste.decades[d] ?: 0.0))
+        // because you watched: the latest things finished, and what is like them
+        val recent = history.filter { seen(it) && names(it, "genres").isNotEmpty() }.distinctBy { key(it) }.sortedByDescending { num(it.opt("lastViewedAt")) }.take(8)
+        for (r in recent) {
+            val gs = names(r, "genres").map { it.lowercase() }.toSet()
+            val need = if (gs.size >= 2) 2 else 1
+            add("Because you watched ${str(r, "title")}", cands.filter { key(it) != key(r) && names(it, "genres").count { g -> g.lowercase() in gs } >= need }, 3.0)
         }
-        return out.shuffled(java.util.Random(seed + 1))
+        // people the user keeps coming back to
+        val actors = HashMap<String, Int>()
+        for (h in history) if (seen(h)) names(h, "cast").forEach { actors[it] = (actors[it] ?: 0) + 1 }
+        for ((n, c) in actors.filter { it.value >= 2 }.entries.sortedByDescending { it.value }.take(4)) add("More with $n", cands.filter { n in names(it, "cast") }, 2.5 + c * 0.2)
+        add("Rated 8 and up", cands.filter { audience(it) >= 8.0 }, 1.5)
+        add("Under 95 minutes", cands.filter { runMin(it) in 1.0..95.0 && !isShow(it) }, 1.0)
+        add("Just added", cands.filter { num(it.opt("addedAt")) > 0 }.sortedByDescending { num(it.opt("addedAt")) }.take(40), 1.0)
+        if (themes.isEmpty()) return Duel("Tonight's picks", cands.shuffled(rnd).take(8))
+        var roll = rnd.nextDouble() * themes.sumOf { it.weight }
+        var chosen = themes.last()
+        for (t in themes) { roll -= t.weight; if (roll <= 0) { chosen = t; break } }
+        // eight at random from everything that fits, leaning to the better rated and to the user's taste so it is not a lottery of junk
+        val picks = chosen.items.map { it to rnd.nextDouble() + audience(it) / 20.0 + tasteOfGenres(it, taste) * 0.25 }.sortedByDescending { it.second }.take(8).map { it.first }
+        return Duel(chosen.label, picks.shuffled(rnd))
+    }
+
+    private fun tasteOfGenres(item: JSONObject, taste: PicksEngine.Taste): Double =
+        names(item, "genres").map { it.lowercase() }.sumOf { taste.genres[it] ?: 0.0 }.coerceAtMost(1.0)
+
+    /** The shelves of one mood's page: the ranked picks cut a few ways (best match, short, well rated, lately added, older, shows, films). */
+    fun moodShelves(ranked: List<PicksEngine.Pick>, nowMs: Long): List<Shelf> {
+        val out = ArrayList<Shelf>()
+        fun shelf(id: String, title: String, picks: List<PicksEngine.Pick>, why: (PicksEngine.Pick) -> String = { it.why }) {
+            val p = picks.distinctBy { key(it.item) }.take(20)
+            if (p.size < MIN) return
+            out.add(Shelf(id, title, p.map { it.item }, p.associate { key(it.item) to line(it.item, why(it)) }))
+        }
+        shelf("best", "Best match for you", ranked)
+        shelf("short", "Under 100 minutes", ranked.filter { runMin(it.item) in 1.0..100.0 })
+        shelf("rated", "Rated 7.5 and up", ranked.filter { audience(it.item) >= 7.5 }.sortedByDescending { audience(it.item) }) { "Rated ${one(audience(it.item))}" }
+        shelf("lately", "Added lately", ranked.filter { daysSince(num(it.item.opt("addedAt")), nowMs) <= 120 }.sortedBy { daysSince(num(it.item.opt("addedAt")), nowMs) })
+        shelf("older", "From before 2000", ranked.filter { num(it.item.opt("year")) in 1900.0..1999.0 })
+        shelf("films", "Films", ranked.filter { !isShow(it.item) })
+        shelf("shows", "Shows", ranked.filter { isShow(it.item) })
+        return out
     }
 
     /** Rounds left in a bracket of [n]: 8 -> 3, 4 -> 2, 2 -> 1. */

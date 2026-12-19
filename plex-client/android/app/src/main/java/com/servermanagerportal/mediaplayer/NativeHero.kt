@@ -91,8 +91,20 @@ object NativeHero {
     /** Home, and a library's Recommended tab (its rows are laid out as Home's, with the same title text above them). */
     private fun heroShown() = NativeChrome.onHome || NativeBrowse.recommended || NativePicks.shelvesUp
 
+    /** A What to Watch Quick picks card has no title behind it: the billboard says what the card does. */
+    private fun blurb(key: String, text: Pair<String, String>) {
+        if (!heroShown() || NativeNavigator.active) return
+        lastKey = key; current = key
+        ui.removeCallbacksAndMessages("hero")
+        try {
+            NativeHomePlugin.instance?.showBillboardJson(JSONObject().put("key", key).put("dir", "").put("logo", "").put("title", text.first).put("tagline", text.second)
+                .put("watched", false).put("meta", JSONArray()).put("pillsDone", true).put("csm", "").put("svc", "").put("svcData", "").put("svcColor", true).toString())
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero blurb failed: ${SpLog.msg(e)}") }
+    }
+
     fun focus(key: String) {
         if (key == lastKey) return
+        NativePicks.blurb(key)?.let { blurb(key, it); return }
         val item = items[key] ?: return
         if (!heroShown() || NativeNavigator.active) return
         lastKey = key; current = key

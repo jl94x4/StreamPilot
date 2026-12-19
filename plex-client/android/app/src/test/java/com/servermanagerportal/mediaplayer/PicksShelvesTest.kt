@@ -26,21 +26,27 @@ class PicksShelvesTest {
     }
 
     @Test fun criticsGotTheseWrongNeedsAudiencesWellAboveCritics() {
-        val shelf = build((1..5).map { item("w$it", rating = 8.6, critic = 5.0, addedDays = 5) }).first { it.id == "wrong" }
+        val shelf = build((1..5).map { item("w$it", rating = 8.6, critic = 5.0, addedDays = 100) }).first { it.id == "wrong" }
         assertEquals(5, shelf.items.size)
     }
 
     @Test fun anActorWatchedThreeTimesGetsAShelfOfTheirUnwatchedFilms() {
         val seen = (1..3).map { item("h$it", watched = true, cast = listOf("Ada Quinn")) }
-        val pool = (1..4).map { item("n$it", addedDays = 5, cast = listOf("Ada Quinn")) }
+        val pool = (1..4).map { item("n$it", addedDays = 100, cast = listOf("Ada Quinn")) }
         val shelves = build(pool, seen)
         assertEquals("More with Ada Quinn", shelves.first { it.id.startsWith("actor:") }.title)
     }
 
-    @Test fun duelContendersAreEightDistinctTitlesAndRoundsCountDown() {
-        val ranked = (1..20).map { PicksEngine.Pick(item("d$it"), 1.0, "") }
-        val c = PicksShelves.contenders(ranked, 8, 1)
-        assertEquals(8, c.map { it.optString("ratingKey") }.toSet().size)
+    @Test fun duelsShareATheme_differEachTime_andSkipRecentTitles() {
+        val pool = (1..40).map { item("d$it", addedDays = it) }
+        val first = PicksShelves.duel(pool, emptyList(), PicksEngine.Taste.EMPTY, java.util.Random(1))!!
+        assertEquals(8, first.items.map { it.optString("ratingKey") }.toSet().size)
+        assertTrue(first.theme.isNotEmpty())
+        val sets = (2..12).map { PicksShelves.duel(pool, emptyList(), PicksEngine.Taste.EMPTY, java.util.Random(it.toLong()))!!.items.map { i -> i.optString("ratingKey") }.toSet() }
+        assertTrue(sets.toSet().size > 3)
+        val avoid = first.items.map { it.optString("ratingKey") }.toSet()
+        val next = PicksShelves.duel(pool, emptyList(), PicksEngine.Taste.EMPTY, java.util.Random(1), avoid)!!
+        assertTrue(next.items.none { it.optString("ratingKey") in avoid })
         assertEquals(3, PicksShelves.rounds(8))
         assertEquals(1, PicksShelves.rounds(2))
     }

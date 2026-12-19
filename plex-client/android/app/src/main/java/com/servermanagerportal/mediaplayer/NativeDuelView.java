@@ -40,9 +40,11 @@ final class NativeDuelView extends FrameLayout {
     private final TextView[] line = new TextView[2];
     private final TextView heading, hint;
     private boolean closed;
+    private final String theme;
 
-    private NativeDuelView(Context context, List<JSONObject> cards, Done done) {
+    private NativeDuelView(Context context, List<JSONObject> cards, String theme, Done done) {
         super(context);
+        this.theme = theme == null ? "" : theme.toUpperCase(java.util.Locale.US);
         this.done = done;
         this.round = new ArrayList<>(cards);
         images = new NativeHomeImages(context.getApplicationContext());
@@ -136,7 +138,7 @@ final class NativeDuelView extends FrameLayout {
     private void show() {
         int total = round.size();
         int rounds = 0; for (int x = total; x > 1; x = (x + 1) / 2) rounds++;
-        heading.setText((rounds <= 1 ? "FINAL" : "ROUND OF " + total) + "  ·  " + (pair / 2 + 1) + " OF " + ((total + 1) / 2));
+        heading.setText((theme.isEmpty() ? "" : theme + "  ·  ") + (rounds <= 1 ? "FINAL" : "ROUND OF " + total) + "  ·  " + (pair / 2 + 1) + " OF " + ((total + 1) / 2));
         for (int i = 0; i < 2; i++) {
             JSONObject c = round.get(pair + i);
             name[i].setText(c.optString("title"));
@@ -165,7 +167,7 @@ final class NativeDuelView extends FrameLayout {
         show();
     }
 
-    static void open(Activity activity, JSONArray cards, Done done) {
+    static void open(Activity activity, JSONArray cards, String theme, Done done) {
         ViewGroup content = activity.findViewById(android.R.id.content);
         if (content == null || cards.length() < 2) return;
         List<JSONObject> list = new ArrayList<>();
@@ -174,7 +176,7 @@ final class NativeDuelView extends FrameLayout {
             if (c != null) list.add(c);
         }
         if (list.size() % 2 == 1) list.remove(list.size() - 1);
-        NativeDuelView v = new NativeDuelView(activity, list, done);
+        NativeDuelView v = new NativeDuelView(activity, list, theme, done);
         content.addView(v, new ViewGroup.LayoutParams(-1, -1));
         v.requestFocus();
     }
