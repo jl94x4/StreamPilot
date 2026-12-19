@@ -92,6 +92,8 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+        // java.time (LocalDate, ZoneId ...) is used all over the app and only exists from Android 8 (API 26); minSdk is 24, so Android 7 / Fire OS 6 would crash without this
+        coreLibraryDesugaringEnabled true
     }
     kotlinOptions {
         jvmTarget = '17'
@@ -122,6 +124,7 @@ configurations.all {
 }
 
 dependencies {
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.5"
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "com.caverock:androidsvg-aar:1.4"
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
