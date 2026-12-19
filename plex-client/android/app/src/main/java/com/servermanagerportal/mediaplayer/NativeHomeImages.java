@@ -38,6 +38,9 @@ final class NativeHomeImages {
 
     private final boolean lowRam;
 
+    private static final java.util.regex.Pattern UNSTAMPED = java.util.regex.Pattern.compile("/library/metadata/\\d+/(thumb|art|clearLogo)(?![/\\d])");
+    private static final long UNSTAMPED_TTL_MS = 60L * 60L * 1000L;
+
     NativeHomeImages(Context context) {
         boolean low = false;
         try {
@@ -48,6 +51,16 @@ final class NativeHomeImages {
         dir = new File(context.getCacheDir(), "native-home-images");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
+        // Pictures cached before they could expire (a poster changed on Plex kept showing the old one): start clean once.
+        try {
+            android.content.SharedPreferences sp = context.getSharedPreferences("native-home-images", Context.MODE_PRIVATE);
+            if (!sp.getBoolean("fresh-v2", false)) {
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                sp.edit().putBoolean("fresh-v2", true).apply();
+            }
+        } catch (Throwable ignored) { SpLog.swallowed(ignored); }
         long budget = Math.min(96L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 6);
         memory = new LruCache<String, Bitmap>((int) budget) {
             @Override
@@ -305,6 +318,13 @@ final class NativeHomeImages {
     private Bitmap decode(String url, int reqW, int reqH) {
         try {
             File file = new File(dir, key(url));
+            // A picture asked for without the version stamp Plex adds when it changes (/library/metadata/N/thumb) is kept an hour only,
+            // so a poster, backdrop or logo changed on the server shows up; stamped ones never change and stay.
+            final boolean unstamped = UNSTAMPED.matcher(android.net.Uri.decode(url)).find();
+            if (unstamped && file.isFile() && System.currentTimeMillis() - file.lastModified() > UNSTAMPED_TTL_MS) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
             // A half-written or truncated picture (green / purple bands when decoded) is thrown away and fetched again.
             if (file.isFile() && !complete(file)) {
                 //noinspection ResultOfMethodCallIgnored
@@ -312,7 +332,7 @@ final class NativeHomeImages {
             }
             if (!file.isFile() || file.length() == 0) {
                 if (!download(url, file)) return null;
-            } else {
+            } else if (!unstamped) {
                 //noinspection ResultOfMethodCallIgnored
                 file.setLastModified(System.currentTimeMillis());
             }
