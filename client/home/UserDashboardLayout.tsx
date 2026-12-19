@@ -9,7 +9,8 @@ import {
     type MainGridWidgetId,
     type RecentlyAddedWidgetId,
 } from '../shared/dashboardLayout';
-import { parseHomeCustomModuleSectionId } from '../shared/homeCustomModules';
+import { canAccessHomeCustomModule, parseHomeCustomModuleSectionId } from '../shared/homeCustomModules';
+import { groupMainGridModules, isMainGridPlacement } from '../../lib/kackstift/home-module-placement.js';
 import type { HomeCustomModule } from '../shared/types';
 
 const findWatchRowIndexAfterMainGrid = (sections: ReturnType<typeof resolveDashboardSections>, mainGridIndex: number) => {
@@ -81,18 +82,38 @@ export const UserDashboardLayout: React.FC<Props> = ({
     const { left, right } = splitMainGridForDesktop(mainGridWidgets);
     const recentlyAdded = resolveRecentlyAddedWidgets(layout);
 
+    // kackstift: custom modules placed inside the main grid (upstream #229).
+    const gridModules = groupMainGridModules(
+        homeCustomModules.filter((module) => canAccessHomeCustomModule(module, !!layoutCtx.isAdmin)),
+        layout.hiddenSections,
+    );
+    const renderGridModules = (modules: HomeCustomModule[]) => (renderCustomModule ? modules : []).map((module) => (
+        <React.Fragment key={`customModule:${module.id}`}>{renderCustomModule?.(module)}</React.Fragment>
+    ));
+    const leftNodes = [
+        ...renderGridModules(gridModules['left-top']),
+        ...left.map((id) => <React.Fragment key={id}>{renderMainGridWidget(id)}</React.Fragment>),
+        ...renderGridModules(gridModules['left-bottom']),
+    ];
+    const rightNodes = [
+        ...renderGridModules(gridModules['right-top']),
+        ...right.map((id) => <React.Fragment key={id}>{renderMainGridWidget(id)}</React.Fragment>),
+        ...renderGridModules(gridModules['right-bottom']),
+    ];
+    const hasMainGridContent = leftNodes.length > 0 || rightNodes.length > 0;
+
     const renderMainGridColumns = () => (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 md:gap-4 items-start">
-            <div className="lg:col-span-1 flex flex-col gap-3 md:gap-4 min-h-0">
-                {left.map((id) => (
-                    <React.Fragment key={id}>{renderMainGridWidget(id)}</React.Fragment>
-                ))}
-            </div>
-            <div className="lg:col-span-2 flex flex-col gap-3 md:gap-4 min-h-0">
-                {right.map((id) => (
-                    <React.Fragment key={id}>{renderMainGridWidget(id)}</React.Fragment>
-                ))}
-            </div>
+            {leftNodes.length ? (
+                <div className={`${rightNodes.length ? 'lg:col-span-1' : 'lg:col-span-3'} flex flex-col gap-3 md:gap-4 min-h-0`}>
+                    {leftNodes}
+                </div>
+            ) : null}
+            {rightNodes.length ? (
+                <div className={`${leftNodes.length ? 'lg:col-span-2' : 'lg:col-span-3'} flex flex-col gap-3 md:gap-4 min-h-0`}>
+                    {rightNodes}
+                </div>
+            ) : null}
         </div>
     );
 
@@ -134,18 +155,18 @@ export const UserDashboardLayout: React.FC<Props> = ({
         return (
             <>
                 <div className="hidden lg:grid lg:grid-cols-3 gap-3 md:gap-4 items-start w-full">
-                    <div className="flex flex-col gap-3 md:gap-4 min-h-0">
-                        {left.map((id) => (
-                            <React.Fragment key={id}>{renderMainGridWidget(id)}</React.Fragment>
-                        ))}
-                        {recentlyWatched}
-                    </div>
-                    <div className="lg:col-span-2 flex flex-col gap-3 md:gap-4 min-h-0">
-                        {right.map((id) => (
-                            <React.Fragment key={id}>{renderMainGridWidget(id)}</React.Fragment>
-                        ))}
-                        {mostWatched}
-                    </div>
+                    {leftNodes.length || recentlyWatched ? (
+                        <div className={`${rightNodes.length || mostWatched ? '' : 'lg:col-span-3 '}flex flex-col gap-3 md:gap-4 min-h-0`}>
+                            {leftNodes}
+                            {recentlyWatched}
+                        </div>
+                    ) : null}
+                    {rightNodes.length || mostWatched ? (
+                        <div className={`${leftNodes.length || recentlyWatched ? 'lg:col-span-2' : 'lg:col-span-3'} flex flex-col gap-3 md:gap-4 min-h-0`}>
+                            {rightNodes}
+                            {mostWatched}
+                        </div>
+                    ) : null}
                 </div>
                 <div className="lg:hidden flex flex-col gap-3 md:gap-4 w-full">
                     {renderMainGridColumns()}
@@ -196,7 +217,7 @@ export const UserDashboardLayout: React.FC<Props> = ({
                 break;
             }
             case 'mainGrid': {
-                if (mainGridWidgets.length === 0) break;
+                if (!hasMainGridContent) break;
                 const watchRowIndex = findWatchRowIndexAfterMainGrid(sections, index);
                 const recentlyAddedIndex = findRecentlyAddedIndexAfterMainGrid(sections, index);
                 const canMergeWatchRow = watchRowIndex >= 0 && (renderWatchRowLeft || renderWatchRowRight);
@@ -310,6 +331,7 @@ export const UserDashboardLayout: React.FC<Props> = ({
                 if (!moduleId || !renderCustomModule) break;
                 const module = homeCustomModules.find((entry) => String(entry.id) === moduleId);
                 if (!module) break;
+                if (isMainGridPlacement(module.placement)) break; // rendered inside the main grid
                 const content = renderCustomModule(module);
                 if (!content) break;
                 sectionNodes.push(

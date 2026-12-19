@@ -213,6 +213,8 @@ export interface HomeCustomModule {
     html?: string;
     css?: string;
     url?: string;
+    /** kackstift: where the module sits on Home (lib/kackstift/home-module-placement.js). */
+    placement?: 'section' | 'left-top' | 'left-bottom' | 'right-top' | 'right-bottom';
 }
 
 export type CustomNavTabOpenMode = 'embed' | 'sameTab' | 'newTab';

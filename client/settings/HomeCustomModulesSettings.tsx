@@ -12,6 +12,7 @@ import {
 import { CustomSelect, SettingsToggleRow } from '../shared/ui';
 import { SettingHint } from './SettingHint';
 import { useDiscoverI18n } from '../discovery/i18n';
+import { HOME_MODULE_PLACEMENT_OPTIONS, normalizeHomeModulePlacement } from '../../lib/kackstift/home-module-placement.js';
 
 type Props = {
     homeCustomModules: HomeCustomModule[];
@@ -149,6 +150,19 @@ export const HomeCustomModulesSettings: React.FC<Props> = ({
                                             label: t(option.labelKey),
                                         }))}
                                     />
+                                </label>
+                                <label className="block text-sm md:col-span-2">
+                                    <span className="mb-1 block font-semibold text-text">Placement</span>
+                                    <CustomSelect
+                                        value={normalizeHomeModulePlacement(module.placement)}
+                                        onChange={(value) => updateModule(module.id, {
+                                            placement: normalizeHomeModulePlacement(value) as HomeCustomModule['placement'],
+                                        })}
+                                        options={HOME_MODULE_PLACEMENT_OPTIONS}
+                                    />
+                                    <SettingHint>
+                                        Main grid places the module next to the built-in widgets (left: 1/3, right: 2/3 width). A column with nothing in it is dropped and the other one spans the full width.
+                                    </SettingHint>
                                 </label>
                                 <label className="block text-sm md:col-span-2">
                                     <span className="mb-1 block font-semibold text-text">{t('settings.homeModules.descriptionLabel')}</span>
