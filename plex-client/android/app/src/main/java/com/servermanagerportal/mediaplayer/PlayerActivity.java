@@ -1170,6 +1170,22 @@ public class PlayerActivity extends AppCompatActivity {
 
             DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this) {
                 @Override
+                protected void buildVideoRenderers(
+                    Context context,
+                    int extensionRendererMode,
+                    MediaCodecSelector mediaCodecSelector,
+                    boolean enableDecoderFallback,
+                    Handler eventHandler,
+                    androidx.media3.exoplayer.video.VideoRendererEventListener eventListener,
+                    long allowedVideoJoiningTimeMs,
+                    ArrayList<Renderer> out
+                ) {
+                    // Dolby Vision profile 7 plays as profile 8.1 (as Kodi does); everything else is the stock renderer
+                    out.add(new DoviVideoRenderer(context, mediaCodecSelector, enableDecoderFallback,
+                        eventHandler, eventListener, allowedVideoJoiningTimeMs));
+                }
+
+                @Override
                 protected AudioSink buildAudioSink(
                     Context context,
                     boolean enableFloatOutput,
