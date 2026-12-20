@@ -80,6 +80,7 @@ object NativeBrowse {
         if (event == "railHandoff" && rowId == "left" && key.startsWith("lh~")) { NativeChrome.openMenu(); return true }
         val a = host ?: return false
         if (listMenuEvent(event, rowId)) return true
+        if (event == "browseOpen" && key == "__retry" && listKind.isEmpty() && tabMode == "browse") { open(a, curKey, curTitle, curType); return true }
         if (event == "edgeUp" && tabMode == "home") { NativeHomePlugin.instance?.focusHeaderNative("lh~library-tab-home"); return true }
         if (event == "back" && subName.isNotEmpty()) { upFromSub(a); return true }
         if (event == "back" && tabMode != "browse") { openTab(a, "browse"); return true }
@@ -187,8 +188,21 @@ object NativeBrowse {
     }
 
     fun open(activity: Activity, key: String, title: String, type: String, startTab: Boolean = true) {
+        // a library opened from the side menu answers the press at once (its title, tabs and placeholder boxes) while the first
+        // window is fetched: it took a second or more with nothing happening on screen. A sort / filter change keeps the grid it has.
+        val fresh = !(open && curKey == key && tabMode == "browse" && listKind.isEmpty())
         host = activity; curKey = key; curTitle = title; curType = type; tabMode = "browse"; subName = ""; listKind = ""
         LibraryStates.attach(activity.applicationContext)
+        if (fresh) {
+            lastData = JSONObject().put("items", JSONArray()).put("layout", curLayout ?: JSONObject()).put("skeleton", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvSkeleton()).toString()
+            lastHeader = header(activity.applicationContext, title, -1, "Title").toString(); lastCard = ""
+            open = true
+            activity.runOnUiThread {
+                val p = NativeHomePlugin.instance
+                p?.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
+                p?.showLibHeaderJson(lastHeader)
+            }
+        }
         prefetchFilters(activity)
         Thread {
             try {
@@ -226,8 +240,22 @@ object NativeBrowse {
                 if (startTab && settings.player().optString("libraryStartTab") == "recommended") openRecommended(activity)
             } catch (e: Exception) {
                 android.util.Log.w("NativeBoot", "browse failed: ${SpLog.msg(e)}")
+                if (fresh) showLoadFailed(activity)
             }
         }.start()
+    }
+
+    /** The placeholder boxes must not stay up for good: the failed panel with Retry (the key __retry reopens the library). */
+    private fun showLoadFailed(a: Activity) {
+        try {
+            val c = a.applicationContext
+            val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(c, AppPrefs(c).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+            val out = com.servermanagerportal.mediaplayer.data.WatchlistScreen({ JSONObject() }, { JSONObject() }).failed(strings.t("mediaPlayerPage.offlineRetry"), strings.t("common.retry"), false)
+            val data = JSONObject().put("items", JSONArray()).put("layout", out.getJSONObject("layout"))
+            out.optJSONObject("status")?.let { data.put("status", it) }
+            lastData = data.toString()
+            a.runOnUiThread { NativeHomePlugin.instance?.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface)) }
+        } catch (e: Exception) { SpLog.swallowed(e) }
     }
 
     /** A title left the Watchlist while its grid is kept behind a title page: Back shows the grid without it (an emptied one shows its empty panel). */
@@ -590,12 +618,18 @@ object NativeBrowse {
             JSONObject().put("k", k).put("t", t).put("a", false).put("x", x).put("y", 57.5).put("w", w).put("h", 27.5).put("c", -1).put("bg", 268435455)
                 .put("s", 10).put("wt", 700).put("lx", lx).put("lw", lw).put("bc", 704643071).put("bw", 0.5)
                 .put("sh", JSONArray().put(JSONObject().put("d", JSONArray(paths)).put("x", ix).put("y", iy).put("w", iw).put("h", iw).put("c", -1).put("sw", sw).put("vb", 24)))
-        val dx = (sort.length - 5).coerceAtLeast(0) * 6.6
-        if (active == "browse") tabs.put(button("library-sort", sort, 65.5, 57.77 + dx, 92.0, 20.27 + dx, 76.5, 66.0, 10.5, 2.5, listOf("m5 12 7-7 7 7", "M12 19V5")))
-        if (active == "browse") tabs.put(button("library-filters", "Filters", 126.77 + dx, 66.37, 153.77 + dx, 28.37, 137.77 + dx, 65.75, 11.0, 2.25,
+        // The two buttons are sized from their text in the font the header draws with (as the title and count are): their labels were cut
+        // off ("Filte…") wherever that font is wider than the one the fixed widths were measured in. Heights, icon spots and the web
+        // numbers for a 5-letter label ("Title") are kept: only the text width moves.
+        val sortW = width(sort, 10f, 700, 0.02f) + 1.0
+        val filtersW = width("Filters", 10f, 700, 0.02f) + 1.0
+        val dx = sortW - 20.27 // how much wider than the web's "Title" the sort label is
+        val fdx = dx + (filtersW - 28.37)
+        if (active == "browse") tabs.put(button("library-sort", sort, 65.5, 57.77 + dx, 92.0, sortW, 76.5, 66.0, 10.5, 2.5, listOf("m5 12 7-7 7 7", "M12 19V5")))
+        if (active == "browse") tabs.put(button("library-filters", "Filters", 126.77 + dx, 66.37 + (filtersW - 28.37), 153.77 + dx, filtersW, 137.77 + dx, 65.75, 11.0, 2.25,
             listOf("M10 5H3", "M12 19H3", "M14 3v4", "M16 17v4", "M21 12h-9", "M21 19h-5", "M21 5h-7", "M8 10v4", "M8 12H3")))
         return JSONObject().put("vw", 960).put("follow", true).put("hidden", false).put("size", 11.5).put("weight", 700).put("sp", 0.02)
-            .put("notes", if (active != "browse") JSONArray() else JSONArray().put(JSONObject().put("t", countText).put("x", 203.64 + dx).put("y", 63.75).put("w", countW + 2.0).put("h", 15).put("s", 10).put("c", -2130706433)))
+            .put("notes", if (active != "browse" || total < 0) JSONArray() else JSONArray().put(JSONObject().put("t", countText).put("x", 203.64 + fdx).put("y", 63.75).put("w", countW + 2.0).put("h", 15).put("s", 10).put("c", -2130706433)))
             .put("tabs", tabs).put("title", title).put("tx", 67.5).put("ty", 20).put("tw", tw + 8).put("th", 20).put("ts", 18.5)
     }
 }
