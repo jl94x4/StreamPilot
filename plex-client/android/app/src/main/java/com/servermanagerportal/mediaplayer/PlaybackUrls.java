@@ -211,6 +211,21 @@ final class PlaybackUrls {
         return next;
     }
 
+    /** The request's path and the query keys it carried (never values, host or token), for an error message. */
+    static String describeRequest(@Nullable String url) {
+        if (url == null || url.isEmpty()) return "";
+        try {
+            Uri uri = Uri.parse(url);
+            String path = uri.getPath() == null ? "" : uri.getPath();
+            if (path.length() > 70) path = "…" + path.substring(path.length() - 70);
+            String dp = queryParam(uri, "directPlay"), ds = queryParam(uri, "directStream");
+            String mode = isTranscodeUrl(url) ? " transcode" + (dp.isEmpty() ? "" : " dp=" + dp) + (ds.isEmpty() ? "" : " ds=" + ds) : " direct";
+            return path + mode;
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
     static String summarizeUrl(String url) {
         try {
             Uri uri = Uri.parse(url);

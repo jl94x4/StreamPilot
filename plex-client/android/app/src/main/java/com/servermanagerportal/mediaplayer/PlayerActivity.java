@@ -2081,6 +2081,11 @@ public class PlayerActivity extends AppCompatActivity {
                 // The underlying cause (socket reset, TLS, HTTP status …), so a screenshot says why.
                 String cause = PlaybackUrls.describeCause(error);
                 if (!cause.isEmpty()) message = message + "\n" + cause;
+                if (!liveStream) {
+                    // Which request the server refused (path only, no host or token): a screenshot of a 400 then says which stage failed.
+                    String where = PlaybackUrls.describeRequest(currentUrl);
+                    if (!where.isEmpty()) message = message + "\n" + where + " (fallback " + streamFallbackStage + ")";
+                }
                 if (liveStream) {
                     String extra = liveDebug != null && !liveDebug.isEmpty()
                         ? liveDebug
