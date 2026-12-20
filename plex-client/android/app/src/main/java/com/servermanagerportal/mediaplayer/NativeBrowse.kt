@@ -193,6 +193,7 @@ object NativeBrowse {
     fun open(activity: Activity, key: String, title: String, type: String, startTab: Boolean = true) {
         host = activity; curKey = key; curTitle = title; curType = type; tabMode = "browse"; subName = ""; listKind = ""
         LibraryStates.attach(activity.applicationContext)
+        prefetchFilters(activity)
         Thread {
             try {
                 val context = activity.applicationContext
@@ -327,7 +328,21 @@ object NativeBrowse {
     private fun curState(): JSONObject = LibraryStates.get(curKey) ?: JSONObject().put("sort", "titleSort").put("media", JSONObject())
     private fun facetValue(st: JSONObject, g: String) = if (g == "videoCodec" || g == "audioCodec" || g == "audioLayout") st.optJSONObject("media")?.optString(g).orEmpty() else st.optString(g)
 
+    /** Asks for the library's filter lists in the background so the Filters popup opens at once (they were fetched only on the press and the popup took seconds). */
+    private fun prefetchFilters(a: Activity) {
+        val key = curKey
+        if (filterDataKey == key && filterData != null) return
+        Thread {
+            try {
+                val data = routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/filters", "GET", "", JSONObject(), setOf("all")) ?: return@Thread
+                if (curKey == key) { filterData = data; filterDataKey = key }
+            } catch (e: Exception) { SpLog.swallowed(e) }
+        }.start()
+    }
+
     private fun openFilters(a: Activity) {
+        // not fetched yet: say so, so a second press or a move on the grid is not taken for the popup being broken
+        if (!(filterData != null && filterDataKey == curKey)) a.runOnUiThread { AppToast.show(a, "Loading filters…", false) }
         Thread {
             try {
                 val data = filterData?.takeIf { filterDataKey == curKey }
