@@ -191,9 +191,10 @@ object NativePicks {
     /** The bracket for the chosen filter (or a random theme): drawn at random each time from the page's pool plus a fresh random slice; the winner's title page opens. */
     private fun startDuel(a: Activity, filter: PicksShelves.DuelFilter) {
         val my = gen
+        a.runOnUiThread { AppToast.show(a, "Picking your titles...", false) }
         Thread {
-            // a random slice on top of the page's pool, so the same handful of titles does not come round again
-            val extra = try { gatherQueries(a, listOf(Q(extra = "unwatched=1&sort=random&r=${System.nanoTime()}", size = 80)), my, "both") } catch (e: Exception) { emptyList() }
+            // a random slice on top (from a few libraries, so the wait stays short) of the page's pool, so the same handful of titles does not come round again
+            val extra = try { gatherQueries(a, listOf(Q(extra = "unwatched=1&sort=random&r=${System.nanoTime()}", size = 80)), my, "both", 5) } catch (e: Exception) { emptyList() }
             val pool = (shelfPool + extra).distinctBy { Js.str(it.opt("ratingKey")) }
             val duel = PicksShelves.duel(pool, historyOf(pool), taste, java.util.Random(), recentDuel.toSet(), filter)
             if (duel == null) { a.runOnUiThread { AppToast.show(a, "Not enough unwatched titles for that duel.", false) }; return@Thread }
@@ -313,13 +314,12 @@ object NativePicks {
                 .also { synchronized(genreKeys) { genreKeys[libKey] = it } }
         } catch (e: Exception) { emptyList() }
 
-    private fun gatherQueries(a: Activity, queries: List<Q>, my: Int, type: String): List<JSONObject> {
+    private fun gatherQueries(a: Activity, queries: List<Q>, my: Int, type: String, maxLibs: Int = Int.MAX_VALUE): List<JSONObject> {
         val state = MirroredPlexState(AppPrefs(a.applicationContext)); val client = PlexClient(state, HttpUrlTransport()); val browse = LibraryBrowse(client, state)
         val seen = HashSet<String>(); val all = ArrayList<JSONObject>()
-        for (lib in NativeChrome.phoneLibs()) {
+        val libs = NativeChrome.phoneLibs().filter { (it.type == "movie" || it.type == "show") && (type == "both" || it.type == type) }.let { if (it.size > maxLibs) it.shuffled().take(maxLibs) else it }
+        for (lib in libs) {
             if (my != gen) break
-            if (lib.type != "movie" && lib.type != "show") continue
-            if (type != "both" && lib.type != type) continue
             val (server, section) = browse.splitKey(lib.key)
             if (server == null) continue
             val mapper = com.servermanagerportal.mediaplayer.data.PlexItemMapper(server)

@@ -157,7 +157,7 @@ object PicksShelves {
         val genres = genreCount.filter { it.value >= 6 }.entries.sortedByDescending { it.value }.take(16).map { genreName[it.key].orEmpty() }
         val decades = fresh.filter { num(it.opt("year")) >= 1900 }.groupBy { val d = (num(it.opt("year")).toInt() / 10) * 10; if (d < 1980) 1970 else d }
             .filter { it.value.size >= 6 }.keys.sortedDescending()
-        val likes = history.filter { seen(it) && names(it, "genres").isNotEmpty() }.distinctBy { key(it) }.sortedByDescending { num(it.opt("lastViewedAt")) }.take(6).map { key(it) to str(it, "title") }
+        val likes = history.filter { seen(it) && names(it, "genres").isNotEmpty() }.distinctBy { key(it) }.sortedByDescending { num(it.opt("lastViewedAt")) }.distinctBy { str(it, "title").lowercase() }.take(6).map { key(it) to str(it, "title") }
         return DuelOptions(genres, decades, likes)
     }
 

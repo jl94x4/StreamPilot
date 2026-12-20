@@ -70,7 +70,7 @@ final class NativeDuelView extends FrameLayout {
 
         LinearLayout pair = new LinearLayout(context);
         pair.setOrientation(LinearLayout.HORIZONTAL);
-        pair.setGravity(Gravity.CENTER);
+        pair.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP); // the posters line up even when one title wraps to two lines
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, 0, 1f);
         pp.topMargin = dp(22);
         col.addView(pair, pp);
