@@ -215,7 +215,7 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
         val blocks = JSONArray()
         val rail = extras.optJSONArray("rail")
         val hasRail = rail != null && rail.length() > 0
-        val tab = if (!hasRail) "about" else extras.optString("tab").ifEmpty { "server" }
+        val tab = if (!hasRail) "about" else extras.optString("tab").ifEmpty { "about" }
         val shell = extras.optBoolean("shell", false) // the page before its data has loaded: the one-line header and a loading line
         val compact = (hasRail && tab == "server") || shell // the titles of theirs on this server come first, under a one-line header
         val resSel = extras.optString("res")
@@ -364,10 +364,10 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
         return JSONObject().put("type", "row").put("widths", widths).put("gap", gap).put("top", top).put("vcenter", true).put("children", all)
     }
 
-    /** "On this server (99)" and "About": the two screens of the page, as the app's own pill buttons, centred. */
+    /** "About" and "On this server (99)": the two screens of the page (About first, and the one the page opens on), as the app's own pill buttons, centred. */
     private fun tabsRow(extras: JSONObject, count: Int, tab: String, accentSoft: String): JSONObject {
         val server = extras.optString("railTitle").ifEmpty { "On this server" } + " ($count)"
-        val kids = arr(pill("person-tab-server", server, tab == "server", ""), pill("person-tab-about", extras.optString("aboutLabel", "About"), tab == "about", ""))
+        val kids = arr(pill("person-tab-about", extras.optString("aboutLabel", "About"), tab == "about", ""), pill("person-tab-server", server, tab == "server", ""))
         return centred(kids, 6.0, 12.0)
     }
 

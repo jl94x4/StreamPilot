@@ -29,7 +29,7 @@ object PhonePerson {
     private var name = ""
     private var thumb = ""
     private var expanded = false
-    private var tab = "server"
+    private var tab = "about"
     private var res = ""
     private var focusKey = ""
     private var bundleCache: JSONObject? = null
@@ -38,7 +38,7 @@ object PhonePerson {
     fun open(activity: Activity, id: String, name: String, thumb: String) {
         closeQuiet()
         this.activity = activity; this.id = id; this.name = name; this.thumb = thumb; expanded = false
-        tab = "server"; res = ""; focusKey = ""; bundleCache = null
+        tab = "about"; res = ""; focusKey = ""; bundleCache = null
         isOpen = true
         val parent = NativePhoneHomePlugin.parentFor(activity)
         val bd = View(activity); bd.setBackgroundColor(NativeTheme.page); bd.isClickable = true

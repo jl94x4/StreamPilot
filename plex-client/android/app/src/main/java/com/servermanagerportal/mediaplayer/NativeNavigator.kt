@@ -1442,7 +1442,7 @@ object NativeNavigator {
             NativeHomePlugin.instance?.showPageJson(json, false, 0, "")
         } catch (e: Exception) { android.util.Log.w("NativeNav", "person shell failed: ${SpLog.msg(e)}") }
     }
-    private var personTab = "server"
+    private var personTab = "about"
     private var personRes = ""
     private var personBundle: Pair<String, JSONObject>? = null
     /** The photo on the cast card that opened a person, for when the person has no thumb of their own. */
@@ -1466,7 +1466,7 @@ object NativeNavigator {
 
     /** The Person page from Kotlin's own load of the person (items on the server and the profile); no filmography (it comes from TMDB credits). */
     fun openPerson(context: Context, id: String, name: String, expanded: Boolean, replace: Boolean, focus: String? = null, reuse: Boolean = false, expectTop: Any? = null): Boolean {
-        if (!reuse) { personTab = "server"; personRes = "" }
+        if (!reuse) { personTab = "about"; personRes = "" }
         val routes = NativeItemExtras.routes(context)
         val q = "name=" + java.net.URLEncoder.encode(name, "UTF-8")
         val bundle = personBundle?.takeIf { reuse && it.first == id }?.second
