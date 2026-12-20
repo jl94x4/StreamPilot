@@ -670,6 +670,29 @@ object NativeNavigator {
     }
 
     /** Shuffle a show or season: its episodes in random order as the player's queue (the page's `shuffle` option did the same from its own loads). */
+    /** Radio on an artist / album / track: the server's mix (the item's own top tracks, then similar artists') played in order. */
+    private fun radio(context: Context, key: String) {
+        val activity = NativeHomePlugin.instance?.activity ?: return
+        if (busy) return
+        busy = true
+        val serverId = stack.lastOrNull()?.serverId
+        Thread {
+            try {
+                val q = serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+                val rows = NativeItemExtras.routes(context).handle("/api/media-player/item/" + java.net.URLEncoder.encode(key, "UTF-8") + "/radio", "GET", q, JSONObject(), setOf("all"))?.optJSONArray("items")
+                val ids = (0 until (rows?.length() ?: 0)).mapNotNull { com.servermanagerportal.mediaplayer.data.Js.str(rows!!.optJSONObject(it)?.opt("ratingKey")).takeIf { k -> k.isNotEmpty() } }
+                if (ids.isEmpty()) { android.util.Log.i("NativeNav", "no radio for $key"); return@Thread }
+                val intent = PlayerLauncher.intent(context, ids[0], serverId, 0L, null, true, false, ids) ?: return@Thread
+                activity.runOnUiThread {
+                    PlayerBridge.get().setPlayerForeground(true)
+                    activity.startActivity(intent)
+                    activity.overridePendingTransition(0, 0)
+                }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "radio $key failed: " + SpLog.msg(e)); failed() }
+            finally { busy = false }
+        }.start()
+    }
+
     private fun shuffle(context: Context, key: String) {
         val activity = NativeHomePlugin.instance?.activity ?: return
         if (busy) return
@@ -686,8 +709,9 @@ object NativeNavigator {
                         val r = rows!!.optJSONObject(i) ?: continue
                         val id = com.servermanagerportal.mediaplayer.data.Js.str(r.opt("ratingKey"))
                         when (r.optString("type")) {
-                            "episode" -> episodes.add(id)
+                            "episode", "track" -> episodes.add(id)
                             "season" -> if (id.isNotEmpty() && com.servermanagerportal.mediaplayer.data.Js.number(r.opt("index")) != -1.0) collect(children(id))
+                            "album" -> if (id.isNotEmpty()) collect(children(id))
                         }
                     }
                 }
@@ -1473,6 +1497,7 @@ object NativeNavigator {
                 if (k == "person-bio-more") { bio(context); return true }
                 if (k.startsWith("person-tab-") || k.startsWith("person-res-")) { personSwitch(context, k); return true }
                 if (k.startsWith("act~shuffle:")) { shuffle(context, k.substringAfter("act~shuffle:")); return true }
+                if (k.startsWith("act~radio:")) { radio(context, k.substringAfter("act~radio:")); return true }
                 if (k.startsWith("ext~")) { play(context, k.removePrefix("ext~")); return true }
                 if (k.startsWith("act~servers:")) { if (System.currentTimeMillis() - menuClosedAt > 700) serversMenu(context); return true }
                 if (k.startsWith("act~more:")) { if (System.currentTimeMillis() - menuClosedAt > 700) menu(context); return true }
