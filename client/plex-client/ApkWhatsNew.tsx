@@ -77,6 +77,21 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.934': [
+        {
+            title: 'New',
+            items: [
+                'An actor\'s page shows their signature in a Signature tile when one is on file (well-known actors mostly)',
+            ],
+        },
+        {
+            title: 'Changed',
+            items: [
+                'An actor\'s page now opens on About, which is the first tab, with On this server second',
+                'Going Back from a cast member or a poster on an actor\'s page, or from an episode, puts you back on the one you pressed, with the row scrolled to it',
+            ],
+        },
+    ],
     '1.0.933': [
         {
             title: 'Changed',
