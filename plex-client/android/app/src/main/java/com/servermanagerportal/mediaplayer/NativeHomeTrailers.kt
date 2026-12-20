@@ -209,6 +209,22 @@ object NativeHomeTrailers {
     /** True while the cards of the last built row can still be played (their stream keys are remembered). */
     fun stillShown(): Boolean = shown.isNotEmpty()
 
+    /** The title's Plex guid for a shown card ("plex://movie/..."), or "". */
+    fun title(key: String): String = shown[key]?.optString("title").orEmpty()
+
+    fun guid(key: String): String = shown[key]?.optString("guid").orEmpty()
+
+    /** Whether the card's title is on the person's Plex Watchlist now (one Discover request; false when it cannot be read). Call off the UI thread. */
+    fun onWatchlist(context: Context, key: String): Boolean {
+        val guid = guid(key).ifEmpty { return false }
+        val state = MirroredPlexState(AppPrefs(context))
+        val token = token(state).ifEmpty { return false }
+        val data = get(state, "$BASE/library/sections/watchlist/all?includeGuids=1&X-Plex-Container-Size=500", token) ?: return false
+        return list(data.optJSONObject("MediaContainer")?.opt("Metadata")).any { m ->
+            Js.str(m.opt("guid")) == guid || list(m.opt("Guid")).any { g -> Js.str(Js.first(g.opt("id"), g.opt("tag"))) == guid }
+        }
+    }
+
     /** The clip's stream address and title for a shown card, or null. */
     fun stream(context: Context, key: String): Pair<String, String>? {
         val c = shown[key] ?: return null

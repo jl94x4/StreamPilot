@@ -122,6 +122,8 @@ object NativeNavigator {
                 return@Interceptor true
             }
         }
+        // Press and hold on a Home Trailers card: Watch trailer / Add to Watchlist
+        if (event == "longPress" && !active && key.startsWith("trailer:")) { trailerMenu(context, key); return@Interceptor true }
         // Press and hold on a Home / grid card: the title's context menu over the page it is on (the title is not opened)
         if ((event == "longPress" || event == "browseLongPress") && !active && key.isNotEmpty() && key.all { it.isDigit() }) { homeMenu(context, key, event == "browseLongPress", Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(rowId)); return@Interceptor true }
         // Settings > Home > On Now: a press on an airing opens Live TV (an airing is not a library title)
@@ -810,9 +812,49 @@ object NativeNavigator {
         }.start()
     }
 
+    /** Press and hold on a Home Trailers card: a small menu over Home (the same panel as a poster's), Watch trailer and Add to / Remove from Watchlist. */
+    private fun trailerMenu(context: Context, key: String) {
+        homeMenuPos = NativeHomePlugin.instance?.homePosNative() ?: intArrayOf(0, 0)
+        homeMenuHoldUntil = System.currentTimeMillis() + 4000
+        Thread {
+            try {
+                val prefs = AppPrefs(context)
+                val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                val onList = NativeHomeTrailers.onWatchlist(context, key)
+                val items = org.json.JSONArray(); val acts = ArrayList<String>()
+                fun row(k: String, label: String, act: String, icon: String) {
+                    items.put(JSONObject().put("k", k).put("label", label).put("icon", NativeTitleMenu.icon(icon)).put("chev", false).put("dis", false).put("sub", false).put("cur", false).apply { if (k == "pill") put("primary", true) })
+                    acts.add(act)
+                }
+                row("pill", strings.t("mediaPlayerPage.watchTrailer"), "trailer-play", "play")
+                row("row", strings.t(if (onList) "mediaPlayerPage.removeFromWatchlist" else "mediaPlayerPage.addToWatchlist"), "trailer-watchlist", if (onList) "bookmark-check" else "bookmark")
+                val title = NativeHomePlugin.instance?.let { _ -> NativeHomeTrailers.title(key) }.orEmpty()
+                homeMenuActs = acts; homeMenuKey = key; homeMenuServer = null; homeMenuBrowse = false; homeMenuWatchlisted = onList
+                homeMenuOpen = true
+                NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", title).put("server", "").put("logoUrl", "").put("logoData", "").put("items", items).toString())
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "trailer menu $key failed: ${SpLog.msg(e)}") }
+        }.start()
+    }
+
+    private fun trailerMenuPick(context: Context, act: String) {
+        val key = homeMenuKey; val add = !homeMenuWatchlisted
+        if (act == "trailer-play") { homeMenuClose(refocus = false); playHomeTrailer(context, key); return }
+        homeMenuClose()
+        Thread {
+            try {
+                val guid = NativeHomeTrailers.guid(key).ifEmpty { return@Thread }
+                val ok = NativeItemExtras.routes(context).handle("/api/media-player/watchlist", "POST", "", JSONObject().put("guid", guid).put("remove", !add), setOf("all")) != null
+                val a = NativeHomePlugin.instance?.activity ?: return@Thread
+                val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+                a.runOnUiThread { AppToast.show(a, strings.t(if (!ok) "mediaPlayerPage.actionError" else if (add) "mediaPlayerPage.addedToWatchlist" else "mediaPlayerPage.removedFromWatchlist"), !ok) }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "trailer watchlist failed: ${SpLog.msg(e)}") }
+        }.start()
+    }
+
     private fun homeMenuPick(context: Context, row: Int, sub: String) {
         val act = homeMenuActs.getOrNull(row) ?: return
         if (act == "noop") return
+        if (act.startsWith("trailer-")) { trailerMenuPick(context, act); return }
         val key = homeMenuKey; val server = homeMenuServer
         // rows that are submenus or need the page (manage, collections, pickers, details...): the title page opens and shows its own menu
         val direct = act == "play" || act == "start-over" || act == "cw-remove" || act == "stars" || act == "watchlist" || act == "watched:1" || act == "watched:0" || act == "play-next" || act.startsWith("open:")
