@@ -340,7 +340,7 @@ object NativeBoot {
                 // a single profile or a plain account still gets the screen: it carries Log out
                 NativeBrowse.close(); NativeSettingsScreen.close(); NativeChrome.stop()
                 NativeHomePlugin.instance?.hideRowsNative()
-                NativeBootAuth.startPicker(context, JSONArray(if (profiles?.optBoolean("available") == true) list else emptyList<JSONObject>())) { NativeChrome.setActive("Home"); showHome(activity) }
+                NativeBootAuth.startPicker(context, JSONArray(if (profiles?.optBoolean("available") == true) list else emptyList<JSONObject>())) { NativeChrome.setActive("Home"); homeReady = false; showHome(activity) }
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "switch user failed: ${SpLog.msg(e)}") }
         }.start()
     }
