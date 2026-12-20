@@ -204,8 +204,11 @@ class HomeHubBuilder(
             else if (seasonKey.isNotEmpty()) "/library/metadata/$seasonKey/thumb" else ""
         val showPath = if (meta != null) PlexImages.libraryImagePath(Js.str(meta.opt("grandparentThumb")))
             else if (showKey.isNotEmpty()) "/library/metadata/$showKey/thumb" else ""
+        // The card's poster uses the stamped path Plex gave (a bare one is served from the server's old resized copy after the poster is changed); the recorded path fields stay as they were
+        val stampedSeason = if (meta == null) PlexImages.libraryImagePath(Js.str(item.opt("parentThumbPath"))).ifEmpty { seasonPath } else seasonPath
+        val stampedShow = if (meta == null) PlexImages.libraryImagePath(Js.str(item.opt("grandparentThumbPath"))).ifEmpty { showPath } else showPath
         val posterKey = if (preferSeasonPoster && (seasonPath.isNotEmpty() || seasonKey.isNotEmpty())) seasonKey else showKey.ifEmpty { seasonKey }
-        val posterPath = if (preferSeasonPoster) seasonPath.ifEmpty { showPath } else showPath.ifEmpty { seasonPath }
+        val posterPath = if (preferSeasonPoster) stampedSeason.ifEmpty { stampedShow } else stampedShow.ifEmpty { stampedSeason }
         val stampedPoster = posterPath.ifEmpty { PlexMapping.stampedThumbPath(posterKey, null) }
         val showTitle = Js.str(Js.first(meta?.opt("grandparentTitle"), item.opt("showTitle"))).trim()
         val episodeTitle = Js.str(Js.first(meta?.opt("title"), item.opt("episodeTitle"), item.opt("title"))).trim()

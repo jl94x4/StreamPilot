@@ -468,16 +468,17 @@ object NativeBoot {
                 val player = NativeSettings(prefs).player()
                 val seasonPoster = NativeSettings(prefs).heroConfig().optBoolean("continueWatchingSeasonPoster", false)
                 val pool = java.util.concurrent.Executors.newFixedThreadPool(servers.size)
+                val missed = java.util.concurrent.atomic.AtomicBoolean(false)
                 val futures = servers.map { sv -> pool.submit<List<JSONObject>> {
                     val cw = com.servermanagerportal.mediaplayer.data.ContinueWatching(client, sv, servers.size > 1, seasonPoster)
-                    val raw = try { client.pms(com.servermanagerportal.mediaplayer.data.ContinueWatching.PATH, sv, 6000) } catch (_: Exception) { null } ?: return@submit emptyList()
+                    val raw = try { client.pms(com.servermanagerportal.mediaplayer.data.ContinueWatching.PATH, sv, 6000) } catch (_: Exception) { null } ?: run { missed.set(true); return@submit emptyList() }
                     val list = cw.plexContinueWatchingItems(raw)
                     val within = com.servermanagerportal.mediaplayer.data.ContinueWatching.withinOnDeckWeeks(list, cw.onDeckWeeks(), System.currentTimeMillis())
                     try { cw.stampShowLatestAired(within, player.optString("continueWatchingSort", "plex"), false) } catch (_: Exception) { within }
                 } }
                 val seen = HashSet<String>()
                 val items = ArrayList<JSONObject>()
-                for (f in futures) for (it in (try { f.get() } catch (_: Exception) { emptyList<JSONObject>() })) {
+                for (f in futures) for (it in (try { f.get() } catch (_: Exception) { missed.set(true); emptyList<JSONObject>() })) {
                     val type = it.optString("type")
                     if (type == "track" || type == "album" || type == "artist") continue
                     val k = if (type == "episode" && it.optString("grandparentRatingKey").isNotEmpty()) "show:" + it.optString("grandparentRatingKey")
@@ -486,6 +487,8 @@ object NativeBoot {
                     items.add(it)
                 }
                 pool.shutdown()
+                // A server that did not answer in time would leave its titles out: keep the saved row (and let the full Home fill it in) rather than draw and save a partial one
+                if (missed.get()) { android.util.Log.i("NativeBoot", "continue watching: a server was slow, keeping the saved row"); return@Thread }
                 if (items.isEmpty()) return@Thread
                 val built = JSONObject(homeRows(context, JSONObject().put("hubs", JSONArray()).put("continueWatching", JSONArray(items)), true))
                 val row = built.optJSONArray("rows")?.optJSONObject(0) ?: return@Thread
@@ -666,6 +669,11 @@ object NativeBoot {
             prefs.put(homeCacheKey(), old.put("at", System.currentTimeMillis()).put("rows", json).toString())
         } catch (ex: Exception) { SpLog.swallowed(ex) }
     }
+    /** How many cards the Continue Watching row of a drawn Home holds. */
+    private fun cwCount(rowsJson: String): Int = try {
+        val rows = JSONObject(rowsJson).optJSONArray("rows")
+        (0 until (rows?.length() ?: 0)).map { rows!!.getJSONObject(it) }.firstOrNull { Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(it.optString("id") + " " + it.optString("title")) }?.optJSONArray("items")?.length() ?: 0
+    } catch (_: Exception) { 0 }
     private fun homeCacheKey() = "smp.native.homeCache.v1:" + com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix()
 
     private fun saveHomeCache(context: Context, home: JSONObject, json: String) {
@@ -675,6 +683,8 @@ object NativeBoot {
             val oldRows = old?.optString("rows")?.let { try { JSONObject(it).optJSONArray("rows")?.length() ?: 0 } catch (_: Exception) { 0 } } ?: 0
             val newRows = JSONObject(json).optJSONArray("rows")?.length() ?: 0
             val fresh = System.currentTimeMillis() - (old?.optLong("at", 0L) ?: 0L) < 24L * 3600_000L
+            // a Home with a server missing (it answered late) would drop that server's Continue Watching from what is shown first next time
+            if (old != null && fresh && home.optBoolean("partial") && cwCount(json) < cwCount(old.optString("rows"))) { if (old.optJSONArray("hero") == null) AppPrefs(context).put(homeCacheKey(), old.put("hero", NativeHero.snapshot(30)).toString()); return }
             if (old != null && fresh && newRows < oldRows - 1) { if (old.optJSONArray("hero") == null) AppPrefs(context).put(homeCacheKey(), old.put("hero", NativeHero.snapshot(30)).toString()); return }
             val libs = home.optJSONArray("libraries") ?: JSONArray()
             val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }

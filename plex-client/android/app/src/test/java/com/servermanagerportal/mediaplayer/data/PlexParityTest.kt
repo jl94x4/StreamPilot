@@ -4,6 +4,9 @@ import org.junit.Test
 
 /** Replays real recordings of the JS client and requires the Kotlin client to return identical JSON. */
 class PlexParityTest {
+    /** A Continue Watching poster now takes the stamped path Plex sent (the recorded JS client used the bare one, which the server answers from an old copy after a poster change). */
+    private val POSTER = setOf("thumb", "thumbUpdatedAt")
+
     @Test fun libraries() {
         val f = Fixture("libraries")
         val actual = PlexClient(f.state, f.transport).libraries()
@@ -23,7 +26,7 @@ class PlexParityTest {
     @Test fun hubsFromPromoted() {
         val f = HubsFixture("hubs_promoted")
         val rows = HomeHubBuilder(f.server, f.many, f.seasonPoster) { it }.hubsFrom(f.data)
-        check("hubsFrom differs from the JS client", Fixture.same(org.json.JSONArray(rows), f.expected))
+        check("hubsFrom differs from the JS client", Fixture.same(org.json.JSONArray(rows), f.expected, skip = POSTER))
     }
 
     @Test fun pinnedHubsFillEmptyShells() {
@@ -44,9 +47,9 @@ class PlexParityTest {
         val f = FillFixture("cont")
         val expected = f.result!!
         val items = f.continueWatching.plexContinueWatchingItems(f.input)
-        check("plexContinueWatchingItems differs from the JS client", Fixture.same(org.json.JSONArray(items), expected.getJSONArray("items")))
+        check("plexContinueWatchingItems differs from the JS client", Fixture.same(org.json.JSONArray(items), expected.getJSONArray("items"), skip = POSTER))
         val refreshed = f.continueWatching.refreshContinueEpisodeThumbs(items)
-        check("refreshContinueEpisodeThumbs differs from the JS client", Fixture.same(org.json.JSONArray(refreshed), expected.getJSONArray("refreshed")))
+        check("refreshContinueEpisodeThumbs differs from the JS client", Fixture.same(org.json.JSONArray(refreshed), expected.getJSONArray("refreshed"), skip = POSTER))
         check("Kotlin skipped requests the JS made", f.unasked().takeIf { it.isNotEmpty() }?.joinToString())
     }
 
@@ -57,8 +60,8 @@ class PlexParityTest {
         val expected = f.result!!
         val loader = HomeLoader(f.client, f.server, f.many, HomeSettings(continueWatchingSeasonPoster = f.seasonPoster), now = { f.at }, shuffler = { it })
         val actual = loader.load(full = false)
-        check("loadServerHome hubs differ from the JS client", Fixture.same(org.json.JSONArray(actual.hubs), expected.getJSONArray("hubs")))
-        check("loadServerHome onDeck differs from the JS client", Fixture.same(org.json.JSONArray(actual.onDeck), expected.getJSONArray("onDeck")))
+        check("loadServerHome hubs differ from the JS client", Fixture.same(org.json.JSONArray(actual.hubs), expected.getJSONArray("hubs"), skip = POSTER))
+        check("loadServerHome onDeck differs from the JS client", Fixture.same(org.json.JSONArray(actual.onDeck), expected.getJSONArray("onDeck"), skip = POSTER))
         check("loadServerHome sections differ from the JS client", Fixture.same(org.json.JSONArray(actual.sections), expected.getJSONArray("sections")))
         org.junit.Assert.assertEquals(expected.getBoolean("partial"), actual.partial)
         check("Kotlin skipped requests the JS made", f.unasked().takeIf { it.isNotEmpty() }?.joinToString())
