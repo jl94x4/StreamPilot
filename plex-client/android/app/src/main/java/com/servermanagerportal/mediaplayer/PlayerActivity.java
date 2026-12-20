@@ -7382,12 +7382,21 @@ public class PlayerActivity extends AppCompatActivity {
             return false;
         }
         if (player == null || audioSinkRecoveries >= 3) return false;
-        audioSinkRecoveries++;
+        boolean flipped = false;
         if (forcedBitstream && !bitstreamForceFailed) {
             // The output refused the TrueHD we offered: stop offering it, FFmpeg decodes it instead.
             bitstreamForceFailed = true;
+            flipped = true;
             Log.w(TAG, "Forced TrueHD bitstream failed, decoding it instead");
         }
+        // A Direct Play track that still cannot open its output after that (TrueHD / DTS 7.1 the TV
+        // or tunnelled output will not take as PCM either): retrying the same sink only repeats it,
+        // so hand over to the server converting the audio (stream fallback) instead of an error.
+        if (code == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED && !flipped
+            && !PlaybackUrls.isTranscodeUrl(currentUrl)) {
+            return false;
+        }
+        audioSinkRecoveries++;
         Log.w(TAG, "Audio output failed (" + error.getErrorCodeName() + "), rebuilding it, attempt " + audioSinkRecoveries);
         playbackError = false;
         hideError();
@@ -7623,12 +7632,16 @@ public class PlayerActivity extends AppCompatActivity {
             || code == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
             || code == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
             || code == PlaybackException.ERROR_CODE_DECODING_FAILED;
+        // The audio output refused a Direct Play track even after decoding it: the server converts the audio.
+        boolean audioOut = code == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+            && currentUrl != null && !PlaybackUrls.isTranscodeUrl(currentUrl);
+        if (audioOut) io = true;
         if (!io || currentUrl == null || currentUrl.isEmpty()) return false;
         // Direct Play stays on the open file. A decoder or seek glitch must not
         // open /video/:/transcode/universal/start.m3u8 — that second session
         // crashes PMS. Only an HTTP refusal (the server rejected the file) may
         // move to HLS, and applyUpdateSrc stops the file read first.
-        if (!PlaybackUrls.isTranscodeUrl(currentUrl) && code != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+        if (!PlaybackUrls.isTranscodeUrl(currentUrl) && code != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && !audioOut) {
             return false;
         }
         String next = null;
