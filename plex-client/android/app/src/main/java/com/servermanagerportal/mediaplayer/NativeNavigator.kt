@@ -1477,6 +1477,7 @@ object NativeNavigator {
                 if (k.startsWith("act~servers:")) { if (System.currentTimeMillis() - menuClosedAt > 700) serversMenu(context); return true }
                 if (k.startsWith("act~more:")) { if (System.currentTimeMillis() - menuClosedAt > 700) menu(context); return true }
                 if (k.startsWith("ep~")) { play(context, k.removePrefix("ep~")); return true }
+                if (k.startsWith("trk~")) { play(context, k.removePrefix("trk~")); return true }
                 if (k.startsWith("tab~")) { tab(context, k.removePrefix("tab~")); return true }
                 if (k == "syn~") { if (System.currentTimeMillis() - menuClosedAt > 700) details(context); return true }
                 if (k.startsWith("act~info")) { if (System.currentTimeMillis() - menuClosedAt > 700) fileInfo(context); return true }

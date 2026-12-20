@@ -131,6 +131,7 @@ object NativeItemExtras {
         val answer = fetchItem(context, key, serverId, skipMore) ?: return null
         val item = answer.optJSONObject("item") ?: return null
         val type = item.optString("type")
+        if (type == "artist" || type == "album") return buildMusic(context, key, serverId, answer, item, type)
         if (type != "movie" && type != "show") return null
         val tB = System.currentTimeMillis()
         val more = if (skipMore) null else routes.handle("/api/media-player/item/$enc/more", "GET", q, JSONObject(), groups)
@@ -194,6 +195,58 @@ object NativeItemExtras {
         val (audio, sub) = selectedTracks(item, mediaIndex, settings, memory)
         extras.put("techSpec", ItemExtras.techSpec(item, audio, sub))
         extras.put("itemJson", item).put("hasAudio", audio != null)
+        return extras
+    }
+
+    /** An artist's or an album's page (the old page's music layout): art, facts and bio, a track list, and the albums as a square shelf. */
+    private fun buildMusic(context: Context, key: String, serverId: String?, answer: JSONObject, item: JSONObject, type: String): JSONObject {
+        val routes = routes(context)
+        val q = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
+        val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
+        val prefs = AppPrefs(context)
+        val settings = NativeSettings(prefs).player()
+        val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
+        val strings = Strings.forLocale(context, locale)
+        val dev = device(context, settings.optBoolean("liteBillboard"))
+        val t = { k: String, v: Map<String, Any?> -> strings.t(k, v) }
+        val extras = JSONObject()
+        // the backdrop is the artist's own art; an album's square cover would only be stretched, so an album without art shows none
+        ItemImages.backdrop(Js.str(item.opt("art")), dev)?.takeIf { it.isNotEmpty() }?.let { extras.put("backdrop", it) }
+        extras.put("title", Js.str(item.opt("title")))
+        extras.put("summary", com.servermanagerportal.mediaplayer.data.MusicPage.shortSummary(Js.str(item.opt("summary"))))
+        if (type == "album") Js.str(item.opt("parentTitle")).takeIf { it.isNotEmpty() }?.let { extras.put("heading", it) }
+        val kids = answer.optJSONArray("children") ?: JSONArray()
+        val children = (0 until kids.length()).mapNotNull { kids.optJSONObject(it) }
+        val chips = ArrayList<String>()
+        val rails = JSONArray()
+        if (type == "artist") {
+            val albums = children.filter { it.optString("type") == "album" }
+            if (albums.isNotEmpty()) chips.add(t(if (albums.size == 1) "mediaPlayerPage.albumCount" else "mediaPlayerPage.albumCount_plural", mapOf("count" to albums.size)))
+            com.servermanagerportal.mediaplayer.data.MusicPage.anniversary(albums)?.let { chips.add(it) }
+            val facts = try { routes.handle("/api/media-player/item/$enc/artist-facts", "GET", q, JSONObject(), setOf("all")) ?: JSONObject() } catch (_: Exception) { JSONObject() }
+            val first = albums.map { Js.number(it.opt("year")) }.filter { !it.isNaN() && it > 1900 }.minOrNull()?.toInt()
+            chips.addAll(com.servermanagerportal.mediaplayer.data.MusicPage.factChips(facts, first))
+            for (f in listOf("styles", "moods")) { val a = facts.optJSONArray(f); for (i in 0 until (a?.length() ?: 0)) chips.add(a!!.optString(i)) }
+            val popular = try { routes.handle("/api/media-player/item/$enc/popular-tracks", "GET", q, JSONObject(), setOf("all"))?.optJSONArray("tracks") } catch (_: Exception) { null }
+            val rows = (0 until (popular?.length() ?: 0)).mapNotNull { popular!!.optJSONObject(it) }
+            if (rows.isNotEmpty()) extras.put("tracks", com.servermanagerportal.mediaplayer.data.MusicPage.trackRows(rows, true, t)).put("tracksTitle", strings.t("mediaPlayerPage.popularTracks"))
+            if (albums.isNotEmpty()) rails.put(JSONObject().put("title", strings.t("mediaPlayerPage.albums")).put("kind", "poster").put("square", true).put("cards", JSONArray(albums.map { a ->
+                JSONObject().put("key", Js.str(a.opt("ratingKey"))).put("title", Js.str(a.opt("title"))).put("sub", if (Js.truthy(a.opt("year"))) Js.str(a.opt("year")) else "")
+                    .put("img", ItemImages.card(a) ?: "").put("watched", false) })))
+        } else {
+            val tracks = children.filter { it.optString("type") == "track" }
+            if (Js.truthy(item.opt("year"))) chips.add(Js.str(item.opt("year")))
+            val len = com.servermanagerportal.mediaplayer.data.MusicPage.duration(tracks.sumOf { Js.number(it.opt("durationMs")).let { d -> if (d.isNaN()) 0.0 else d } })
+            if (len.isNotEmpty()) chips.add(len)
+            if (tracks.isNotEmpty()) chips.add(t(if (tracks.size == 1) "mediaPlayerPage.trackCount" else "mediaPlayerPage.trackCount_plural", mapOf("count" to tracks.size)))
+            com.servermanagerportal.mediaplayer.data.MusicPage.anniversary(listOf(item), own = true)?.let { chips.add(it) }
+            if (tracks.isNotEmpty()) extras.put("tracks", com.servermanagerportal.mediaplayer.data.MusicPage.trackRows(tracks, false, t)).put("tracksTitle", strings.t("mediaPlayerPage.tracks"))
+        }
+        extras.put("rails", rails)
+        extras.put("chips", JSONArray(chips.map { JSONObject().put("l", it) }))
+        extras.put("pills", JSONArray())
+        extras.put("actionsInput", actionInput(item, null, false, settings, Strings.match(locale)))
+        extras.put("itemJson", item)
         return extras
     }
 

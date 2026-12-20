@@ -189,6 +189,22 @@ class ItemPage {
         else if (techSpec != null && episodes.isEmpty()) blocks.put(techNode(8.0))
         else if (tech.isNotEmpty() && episodes.isEmpty()) blocks.put(text(tech.joinToString("   "), 7.5, 800, soft, 10.0, top = 8.0, maxLines = 1, spacing = 0.04))
 
+        // a music page's track list (an artist's Known For, an album's tracks): one focusable row each, number / title / plays / length
+        val trackRows = list(extras.optJSONArray("tracks"))
+        if (trackRows.isNotEmpty()) {
+            blocks.put(rule(12.0))
+            blocks.put(heading(extras.optString("tracksTitle"), accent, 24.0))
+            trackRows.forEachIndexed { i, t ->
+                if (t.optString("disc").isNotEmpty()) blocks.put(text(t.optString("disc"), 8.5, 700, soft, 11.0, top = if (i == 0) 8.0 else 10.0, maxLines = 1, spacing = 0.04))
+                val title = arr(text(t.optString("title"), 9.2, 600, "#FFFFFFFF", 12.0, maxLines = 1))
+                if (t.optString("sub").isNotEmpty()) title.put(text(t.optString("sub"), 7.0, 500, soft, 9.0, top = 0.5, maxLines = 1))
+                val cells = arr(text(t.optString("num"), 8.5, 500, soft, 12.0, maxLines = 1, align = "center"), JSONObject().put("type", "stack").put("gap", 0).put("children", title),
+                    text(t.optString("plays"), 7.5, 500, soft, 12.0, maxLines = 1, align = "right"), text(t.optString("time"), 8.5, 500, muted, 12.0, maxLines = 1, align = "right"))
+                blocks.put(JSONObject().put("type", "box").put("key", "trk~" + t.optString("key")).put("pad", 3.0).put("hpad", 4.0).put("radius", 5.0).put("top", if (i == 0 || t.optString("disc").isNotEmpty()) 3.0 else 1.0).put("children", arr(
+                    JSONObject().put("type", "row").put("widths", JSONArray().put(22.0).put(0.0).put(70.0).put(34.0)).put("gap", 5.0).put("vcenter", true).put("children", cells))))
+            }
+        }
+
         var firstShelf = true
         for (rail in list(extras.optJSONArray("rails"))) {
             val cards = list(rail.optJSONArray("cards"))
@@ -221,7 +237,7 @@ class ItemPage {
             val kids = JSONArray()
             for (c in cards) {
                 val key = (if (cast) "cast~" else if (extra) "ext~" else "rel~") + c.optString("key")
-                val image = JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", if (cast) 90.0 else if (extra) 162.0 else 110.0).put("ih", if (cast) 90.0 else if (extra) 91.0 else 165.0)
+                val image = JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", if (cast) 90.0 else if (extra) 162.0 else 110.0).put("ih", if (cast) 90.0 else if (extra) 91.0 else if (rail.optBoolean("square")) 110.0 else 165.0)
                     .put("radius", if (cast) 0.0 else if (extra) 6.0 else 4.0).apply { if (!cast && !extra) put("homeRadius", true); if (cast) { put("circle", true); put("align", "center") }; if (!cast && !extra && c.optBoolean("watched", false)) put("badge", "tick") }
                 val box = JSONObject().put("type", "box").put("key", key).put("radius", if (cast) 40.0 else 6.0).put("pad", 0.0).apply { if (seasons) put("menuEdge", true) }.apply { if (extra && c.optBoolean("trailer")) put("trailer", true) }.apply { if (!cast && !extra) put("homeRadius", true) }.put("children", arr(image))
                 val stack = arr(box, text(c.optString("title"), if (cast) 9.8 else if (extra) 9.0 else if (seasons) 13.4 else 7.65, if (cast) 600 else if (extra) 700 else if (seasons) 600 else 500, "#FFFFFFFF", if (cast) 12.0 else if (extra) 11.5 else if (seasons) 16.0 else 9.55, top = if (cast) 6.0 else if (extra) 5.0 else if (seasons) 7.0 else 4.95, maxLines = if (extra) 1 else 2, align = if (cast || seasons) "center" else ""))
