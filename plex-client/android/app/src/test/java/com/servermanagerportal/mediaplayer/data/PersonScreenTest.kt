@@ -102,7 +102,7 @@ class PersonScreenTest {
     @Test fun phoneRailIsACaptionedThreeColumnGrid() {
         val rail = org.json.JSONArray()
         for (n in 1..4) rail.put(org.json.JSONObject().put("key", "k$n").put("img", "u$n").put("title", "Title $n").put("sub", "202$n"))
-        val extras = org.json.JSONObject().put("phone", true).put("vw", 195).put("rail", rail).put("railTitle", "On this server")
+        val extras = org.json.JSONObject().put("phone", true).put("vw", 195).put("rail", rail).put("railTitle", "On this server").put("tab", "server")
         val page = PersonScreen().page("Name", null, emptyList(), emptyList(), emptyMap(), "en", false, false, extras).toString()
         assertTrue(page.contains("Title 4") && page.contains("2024") && page.contains("rail~k4"))
         assertTrue(!page.contains("\"hscroll\""))
@@ -113,7 +113,7 @@ class PersonScreenTest {
         val rows = listOf(item("1", "4K"), item("2", "1080p"), item("3", "1080p"), item("4", "720p"))
         assertEquals("4K", PersonScreen.resOf(rows[0])); assertEquals("1080p", PersonScreen.resOf(rows[1])); assertEquals("", PersonScreen.resOf(org.json.JSONObject()))
         val rail = PersonScreen.railCards(rows) { "u" }
-        val extras = org.json.JSONObject().put("phone", true).put("vw", 195).put("rail", rail).put("railTitle", "On this server")
+        val extras = org.json.JSONObject().put("phone", true).put("vw", 195).put("rail", rail).put("railTitle", "On this server").put("tab", "server")
         val all = PersonScreen().page("Name", null, rows, emptyList(), emptyMap(), "en", false, false, extras).toString()
         assertTrue(all.contains("person-res-4K") && all.contains("person-res-1080p") && all.contains("person-tab-about") && all.contains("rail~4"))
         val only = PersonScreen().page("Name", null, rows, emptyList(), emptyMap(), "en", false, false, extras.put("res", "1080p")).toString()
