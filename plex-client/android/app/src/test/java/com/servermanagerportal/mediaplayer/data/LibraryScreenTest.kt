@@ -53,4 +53,12 @@ class LibraryScreenTest {
         val out = screen(listOf(item("type" to "artist")), type = "artist").page("k", emptyMap())
         assertEquals(true, out.getBoolean("square"))
     }
+
+    @Test fun aMusicGridGetsALayoutWithASquarePicture() {
+        // the native Music library needs one (its first open failed with "No value for layout"): the movie columns, the picture as tall as it is wide
+        val out = screen(listOf(item("type" to "artist")), type = "artist").page("k", emptyMap(), JSONObject().put("menuOpen", false))
+        val layout = out.getJSONObject("layout")
+        assertEquals(true, layout.getBoolean("square"))
+        assertEquals(layout.getDouble("cardW"), layout.getDouble("posterH"), 0.0001)
+    }
 }

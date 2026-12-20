@@ -100,10 +100,11 @@ class LibraryScreen(
         val out = JSONObject().put("title", Js.str(data.opt("title"))).put("type", type).put("total", data.opt("total") ?: 0)
             .put("offset", data.opt("offset") ?: 0).put("count", cards.length()).put("square", square).put("cards", cards)
             .put("items", org.json.JSONArray(items))
-        // The page names its poster size and whether the left menu is open: the grid layout is worked out here (not for music, which stays measured).
-        if (grid != null && !square) {
-            out.put("layout", BrowseLayout.tvLibrary(if (grid.has("size")) grid.optDouble("size", 9.5) else posterSize(), grid.optBoolean("menuOpen", false),
-                Js.str(s.opt("textSize")).ifEmpty { "medium" }, Js.str(s.opt("posterCorners")).ifEmpty { "slight" }).toJson()).put("vw", BrowseLayout.TV_VW)
+        // The page names its poster size and whether the left menu is open: the grid layout is worked out here (music, being square, uses the same columns with a square picture).
+        if (grid != null) {
+            val base = BrowseLayout.tvLibrary(if (grid.has("size")) grid.optDouble("size", 9.5) else posterSize(), grid.optBoolean("menuOpen", false),
+                Js.str(s.opt("textSize")).ifEmpty { "medium" }, Js.str(s.opt("posterCorners")).ifEmpty { "slight" })
+            out.put("layout", (if (square) base.copy(posterH = base.cardW, square = true) else base).toJson()).put("vw", BrowseLayout.TV_VW)
         }
         return out
     }
