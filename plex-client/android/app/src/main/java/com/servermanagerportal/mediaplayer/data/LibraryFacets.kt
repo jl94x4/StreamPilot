@@ -76,6 +76,17 @@ class LibraryFacets(private val client: PlexClient, private val state: PlexState
         return out
     }
 
+    /** One facet's option list ({"rows": [{key, title}]}), fetched when the Filters list opens it: all of them together (actors, directors, writers and producers of thousands of films) made the menu wait seconds. */
+    fun facetRows(libraryKey: String, name: String): JSONObject {
+        val (server, section) = browse.splitKey(libraryKey)
+        server ?: throw PlexHttpException(0, "No Plex server")
+        val sectionRow = client.mapSections(pms(server, "/library/sections")).firstOrNull { it.key == section }
+        val pinned = LibraryBrowse.sectionAllType(sectionRow?.type ?: "")
+        val typeQs = if (pinned.isNotEmpty()) "type=${enc(pinned)}&" else ""
+        val rows = try { sub.mapFilterFacet(client.pms("/library/sections/${enc(section)}/${enc(name)}?${typeQs}X-Plex-Container-Size=$FILTER_FACET_CAP", server, 15000), name) } catch (_: Exception) { emptyList() }
+        return JSONObject().put("rows", rows(rows))
+    }
+
     private fun collectionRatingKey(meta: JSONObject): String {
         val direct = Js.str(meta.opt("ratingKey")).replace(Regex("\\D"), "")
         if (direct.isNotEmpty()) return direct

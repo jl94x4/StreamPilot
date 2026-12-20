@@ -210,7 +210,6 @@ object NativeBrowse {
                 p?.showLibHeaderJson(lastHeader)
             }
         }
-        prefetchFilters(activity)
         Thread {
             try {
                 val context = activity.applicationContext
@@ -352,6 +351,7 @@ object NativeBrowse {
     private var menuOnBack: (() -> Unit)? = null
     private var menuReturnKey = ""
     private var menuBackAt = 0L
+    @Volatile private var menuHold = false
 
     /** Shows [labels] as the held-poster context menu. [cur] gets the tick (-1 none); [chev] marks rows that open another list. Back runs [onBack] (a parent list) or closes it. */
     private fun showListMenu(a: Activity, title: String, labels: List<String>, cur: Int, returnKey: String, onBack: (() -> Unit)?, picks: List<() -> Unit>, chev: Set<Int> = emptySet()) {
@@ -384,8 +384,9 @@ object NativeBrowse {
         if (event != "menuPick") return false
         val pick = menuPicks.getOrNull(rowId.toIntOrNull() ?: -1) ?: return true
         val before = menuPicks
+        menuHold = false
         pick()
-        if (menuPicks === before) closeListMenu() // the row opened no other list: this one is done
+        if (menuPicks === before && !menuHold) closeListMenu() // the row opened no other list: this one is done (menuHold: its list is still being read, the menu stays)
         return true
     }
 
@@ -395,39 +396,34 @@ object NativeBrowse {
         "subtitleLanguage" to "Subtitle language", "actor" to "Actor", "director" to "Director", "writer" to "Writer", "producer" to "Producer", "label" to "Label",
         "videoCodec" to "Video codec", "audioCodec" to "Audio codec", "audioLayout" to "Audio channels")
     private fun plural(g: String) = when (g) { "country" -> "countries"; else -> g + "s" }
-    private var filterData: JSONObject? = null
-    private var filterDataKey = ""
+    /** Option lists already fetched, "libraryKey|facet" -> rows. */
+    private val facetCache = HashMap<String, JSONArray>()
+    private fun facetsHere() = facetLabels.filter { (g, _) ->
+        when (g) {
+            "network" -> curType == "show"
+            "videoCodec", "audioCodec", "audioLayout" -> curType == "movie"
+            "actor", "director", "writer", "producer", "label" -> curType == "movie" || curType == "show"
+            else -> true
+        }
+    }
 
     private fun curState(): JSONObject = LibraryStates.get(curKey) ?: JSONObject().put("sort", "titleSort").put("media", JSONObject())
     private fun facetValue(st: JSONObject, g: String) = if (g == "videoCodec" || g == "audioCodec" || g == "audioLayout") st.optJSONObject("media")?.optString(g).orEmpty() else st.optString(g)
 
-    /** Asks for the library's filter lists in the background so the Filters popup opens at once (they were fetched only on the press and the popup took seconds). */
-    private fun prefetchFilters(a: Activity) {
-        val key = curKey
-        if (filterDataKey == key && filterData != null) return
-        Thread {
-            try {
-                val data = routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/filters", "GET", "", JSONObject(), setOf("all")) ?: return@Thread
-                if (curKey == key) { filterData = data; filterDataKey = key }
-            } catch (e: Exception) { SpLog.swallowed(e) }
-        }.start()
+    /** One facet's rows from the cache or the server (one request), null when it could not be read. Call off the UI thread. */
+    private fun facetRows(a: Activity, g: String): JSONArray? {
+        val ck = "$curKey|$g"
+        facetCache[ck]?.let { return it }
+        return try {
+            val out = routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/filters/" + g, "GET", "", JSONObject(), setOf("all"))
+            out?.optJSONArray("rows")?.also { facetCache[ck] = it }
+        } catch (e: Exception) { android.util.Log.w("NativeBoot", "filter $g failed: ${SpLog.msg(e)}"); null }
     }
 
-    private fun openFilters(a: Activity) {
-        // not fetched yet: say so, so a second press or a move on the grid is not taken for the popup being broken
-        if (!(filterData != null && filterDataKey == curKey)) a.runOnUiThread { AppToast.show(a, "Loading filters…", false) }
-        Thread {
-            try {
-                val data = filterData?.takeIf { filterDataKey == curKey }
-                    ?: routes(a).handle("/api/media-player/libraries/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/filters", "GET", "", JSONObject(), setOf("all"))
-                    ?: throw Exception("no answer")
-                filterData = data; filterDataKey = curKey
-                a.runOnUiThread { showFilterMain(a, data) }
-            } catch (e: Exception) { android.util.Log.w("NativeBoot", "filters failed: ${SpLog.msg(e)}") }
-        }.start()
-    }
+    private fun openFilters(a: Activity) = showFilterMain(a)
 
-    private fun showFilterMain(a: Activity, data: JSONObject) {
+    /** The Filters list draws at once from what is known; no Plex request stands between the press and the menu. A facet that is on shows its value's name once that facet's list has been read (in the background, only for the ones in use). */
+    private fun showFilterMain(a: Activity) {
         val st = curState()
         val labels = ArrayList<String>(); val picks = ArrayList<() -> Unit>(); val chev = HashSet<Int>()
         fun sw(id: String, label: String, on: Boolean) { labels.add((if (on) "✓  " else "") + label); picks.add { applyFilter(a, JSONObject().put("kind", "toggle").put("id", id)) } }
@@ -435,20 +431,48 @@ object NativeBrowse {
             sw("unwatched", "Unwatched", st.optBoolean("unwatched")); sw("inProgress", "In progress", st.optBoolean("inProgress"))
             sw("hdr", "HDR", st.optBoolean("hdr")); sw("duplicate", "Duplicates", st.optBoolean("duplicate"))
         }
-        for ((g, label) in facetLabels) {
-            val rows = data.optJSONArray(plural(g)) ?: continue
-            if (rows.length() == 0) continue
+        val missing = ArrayList<String>()
+        for ((g, label) in facetsHere()) {
             val cur = facetValue(st, g)
-            val curTitle = (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { it.optString("key") == cur }?.optString("title") ?: cur
-            labels.add(if (cur.isEmpty()) label else "$label: $curTitle"); chev.add(labels.size - 1)
-            picks.add { showFilterValues(a, data, g) }
+            var shown = label
+            if (cur.isNotEmpty()) {
+                val rows = facetCache["$curKey|$g"]
+                val title = rows?.let { r -> (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull { it.optString("key") == cur }?.optString("title") }
+                if (rows == null) missing.add(g)
+                shown = "$label: ${title ?: cur}"
+            }
+            labels.add(shown); chev.add(labels.size - 1)
+            picks.add { showFilterValues(a, g) }
         }
         labels.add("Clear all"); picks.add { applyFilter(a, JSONObject().put("kind", "clear")) }
         showListMenu(a, "Filters", labels, -1, "lh~library-filters", null, picks, chev)
+        if (missing.isNotEmpty()) {
+            val mine = menuPicks
+            Thread {
+                for (g in missing) facetRows(a, g)
+                a.runOnUiThread { if (menuPicks === mine && menuOnBack == null) showFilterMain(a) } // still the same list: redraw with the names
+            }.start()
+        }
     }
 
-    private fun showFilterValues(a: Activity, data: JSONObject, g: String) {
-        val rows = data.optJSONArray(plural(g)) ?: return
+    private fun showFilterValues(a: Activity, g: String) {
+        val title = facetLabels.firstOrNull { it.first == g }?.second ?: g
+        val cached = facetCache["$curKey|$g"]
+        if (cached != null) { renderFilterValues(a, g, title, cached); return }
+        // the list is read now, one request: the toast says so, and a Back before it arrives drops it
+        val mine = menuPicks
+        menuHold = true
+        a.runOnUiThread { AppToast.show(a, "Loading $title…", false) }
+        Thread {
+            val rows = facetRows(a, g)
+            a.runOnUiThread {
+                if (menuPicks !== mine) return@runOnUiThread // the user went back / closed meanwhile
+                if (rows == null) AppToast.show(a, "Could not load $title", true) else renderFilterValues(a, g, title, rows)
+            }
+        }.start()
+    }
+
+    private fun renderFilterValues(a: Activity, g: String, title: String, rows: JSONArray) {
         val cur = facetValue(curState(), g)
         val labels = ArrayList<String>(); val picks = ArrayList<() -> Unit>()
         var curIdx = if (cur.isEmpty()) 0 else -1
@@ -458,9 +482,8 @@ object NativeBrowse {
             if (k == cur) curIdx = labels.size
             labels.add(r.optString("title")); picks.add { applyFilter(a, JSONObject().put("kind", "pick").put("id", g).put("value", k)) }
         }
-        val title = facetLabels.firstOrNull { it.first == g }?.second ?: g
         // Back goes up to the Filters list, not out of the popup
-        showListMenu(a, title, labels, curIdx, "lh~library-filters", { showFilterMain(a, data) }, picks)
+        showListMenu(a, title, labels, curIdx, "lh~library-filters", { showFilterMain(a) }, picks)
     }
 
     private fun applyFilter(a: Activity, action: JSONObject) {

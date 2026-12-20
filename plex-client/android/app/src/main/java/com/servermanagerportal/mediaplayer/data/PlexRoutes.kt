@@ -203,6 +203,7 @@ class PlexRoutes(
             if (seg.size == 1) return client.libraries()
             if (seg.size == 2) return LibraryBrowse(client, state).browse(key(1), q)
             if (seg.size == 3 && seg[2] == "filters") return LibraryFacets(client, state, sub).filters(key(1))
+            if (seg.size == 4 && seg[2] == "filters") return LibraryFacets(client, state, sub).facetRows(key(1), key(3))
             if (seg.size == 3 && seg[2] == "collections") return LibraryFacets(client, state, sub).collections(key(1))
             if (seg.size == 3 && seg[2] == "studios") return LibraryStudios(client, state, sub).load(key(1))
             if (seg.size == 3 && seg[2] == "home") return libraryHome(key(1), q["fast"] == "1")
