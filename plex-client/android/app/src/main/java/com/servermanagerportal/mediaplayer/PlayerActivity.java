@@ -1565,7 +1565,7 @@ public class PlayerActivity extends AppCompatActivity {
             loveBtn.setPadding(nextEpisodeBtn.getPaddingLeft(), nextEpisodeBtn.getPaddingTop(),
                 nextEpisodeBtn.getPaddingRight(), nextEpisodeBtn.getPaddingBottom());
             loveBtn.setFocusable(true);
-            loveBtn.setDefaultFocusHighlightEnabled(false);
+            if (Build.VERSION.SDK_INT >= 26) loveBtn.setDefaultFocusHighlightEnabled(false);
             loveBtn.setContentDescription("Love");
             loveBtn.setImageResource(R.drawable.ic_player_heart);
             loveBtn.setVisibility(View.GONE);
@@ -5810,7 +5810,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     /** Play / pause on the little window itself. */
-    private RemoteAction pipPlayPauseAction() {
+    @android.annotation.TargetApi(26) private RemoteAction pipPlayPauseAction() {
         boolean playing = player != null && player.getPlayWhenReady();
         String label = getString(playing ? R.string.player_pause : R.string.player_play);
         Intent intent = new Intent(PIP_PLAY_PAUSE_ACTION).setPackage(getPackageName());
@@ -5821,7 +5821,7 @@ public class PlayerActivity extends AppCompatActivity {
             label, label, pending);
     }
 
-    private PictureInPictureParams pipParams() {
+    @android.annotation.TargetApi(26) private PictureInPictureParams pipParams() {
         PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
             .setAspectRatio(pipAspectRatio())
             .setActions(java.util.Collections.singletonList(pipPlayPauseAction()));
@@ -5829,7 +5829,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     /** Keeps the window's shape and play / pause button right while it is showing. */
-    private void updatePipParams() {
+    @android.annotation.TargetApi(26) private void updatePipParams() {
         if (!canPip() || !isInPictureInPictureMode()) return;
         try {
             setPictureInPictureParams(pipParams());
@@ -5858,7 +5858,7 @@ public class PlayerActivity extends AppCompatActivity {
         pipReceiver = null;
     }
 
-    private void enterPip() {
+    @android.annotation.TargetApi(26) private void enterPip() {
         if (!canPip() || finishing || player == null) return;
         if (isInPictureInPictureMode()) return;
         try {
@@ -7437,8 +7437,8 @@ public class PlayerActivity extends AppCompatActivity {
     /** The film / episode is over: sleep timer, repeat, play next, or close. Also reached when the viewer seeks past the end. */
     private void onPlaybackCompleted() {
         if (player == null || finishing) return;
-            playbackEnded = true;
-            if (sleepEndOfEpisode) {
+        playbackEnded = true;
+        if (sleepEndOfEpisode) {
                 clearSleepPrefs();
                 finishWithResult(true, false);
                 return;

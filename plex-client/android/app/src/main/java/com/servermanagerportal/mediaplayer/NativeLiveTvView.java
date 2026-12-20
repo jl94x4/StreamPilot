@@ -383,7 +383,7 @@ final class NativeLiveTvView extends FrameLayout {
             StaticLayout.Builder b = StaticLayout.Builder.obtain(s, 0, s.length(), p, Math.max(1, width))
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false)
                 .setMaxLines(Math.max(1, maxLines)).setEllipsize(TextUtils.TruncateAt.END);
-            if (lineHeight > 0) b.setLineSpacing(0, 1).setUseLineSpacingFromFallbacks(false);
+            if (lineHeight > 0) { b.setLineSpacing(0, 1); if (android.os.Build.VERSION.SDK_INT >= 28) b.setUseLineSpacingFromFallbacks(false); }
             l = b.build();
             layouts.put(key, l);
         }
@@ -525,7 +525,7 @@ final class NativeLiveTvView extends FrameLayout {
             super(context);
             setFocusable(true);
             setFocusableInTouchMode(true);
-            setDefaultFocusHighlightEnabled(false);
+            if (android.os.Build.VERSION.SDK_INT >= 26) setDefaultFocusHighlightEnabled(false);
         }
 
         @Override

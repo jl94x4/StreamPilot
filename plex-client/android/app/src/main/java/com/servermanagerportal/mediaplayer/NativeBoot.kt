@@ -917,7 +917,7 @@ object NativeBoot {
                 val art = absoluteArt(item)
                 // a playlist has no backdrop: its square mosaic blown up behind the title looked smeared, so the billboard stays plain
                 if (Js.str(item.opt("type")).lowercase() == "playlist") cards.getJSONObject(i).put("backdrop", "") else
-                cards.getJSONObject(i).put("backdrop", BrowseCards.absoluteUrl(ItemImages.backdrop(art, device).orEmpty()))
+                    cards.getJSONObject(i).put("backdrop", BrowseCards.absoluteUrl(ItemImages.backdrop(art, device).orEmpty()))
             }
             return JSONObject().put("id", id).put("title", title).put("aspect", if (landscape) "16/9" else if (music || list.all { Js.str(it.opt("type")).lowercase() == "playlist" }) "square" else "2/3") // a playlist's picture is a square mosaic: shown whole, not cropped into a portrait card
                 .put("captions", !tv).put("round", false).put("items", cards)

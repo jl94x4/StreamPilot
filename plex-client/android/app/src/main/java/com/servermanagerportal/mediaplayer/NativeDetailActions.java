@@ -434,7 +434,7 @@ final class NativeDetailActions extends FrameLayout {
             setClickable(!item.disabled);
             setAlpha(item.disabled ? 0.5f : 1f);
             setOnClickListener(v -> listener.onOpen(PREFIX + item.key));
-            setDefaultFocusHighlightEnabled(false);
+            if (android.os.Build.VERSION.SDK_INT >= 26) setDefaultFocusHighlightEnabled(false);
         }
 
         @Override

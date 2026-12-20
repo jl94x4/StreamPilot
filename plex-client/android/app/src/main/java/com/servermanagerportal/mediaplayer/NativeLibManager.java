@@ -358,7 +358,7 @@ final class NativeLibManager extends FrameLayout {
             super(context);
             setFocusable(true);
             setFocusableInTouchMode(false);
-            setDefaultFocusHighlightEnabled(false);
+            if (android.os.Build.VERSION.SDK_INT >= 26) setDefaultFocusHighlightEnabled(false);
         }
 
         @Override

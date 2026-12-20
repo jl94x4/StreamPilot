@@ -350,7 +350,7 @@ final class NativeSeasonTabs extends FrameLayout {
             setFocusable(true);
             setFocusableInTouchMode(false);
             setClickable(true);
-            setDefaultFocusHighlightEnabled(false);
+            if (android.os.Build.VERSION.SDK_INT >= 26) setDefaultFocusHighlightEnabled(false);
             setOnClickListener(v -> listener.onOpen(PREFIX + item.key));
         }
 

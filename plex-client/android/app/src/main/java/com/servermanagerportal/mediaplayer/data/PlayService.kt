@@ -544,7 +544,7 @@ object HttpProbe {
             c.requestMethod = "GET"; c.connectTimeout = timeoutMs; c.readTimeout = timeoutMs; c.useCaches = false
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
             val code = c.responseCode
-            val text = if (code in 200..299) "" else (c.errorStream?.let { String(it.readNBytes(200)) } ?: "")
+            val text = if (code in 200..299) "" else (c.errorStream?.let { String(it.readBytes().take(200).toByteArray()) } ?: "")
             return code to text
         } finally {
             c.disconnect()
