@@ -26,7 +26,10 @@ import org.json.JSONObject
  * for now), Back goes to the page before, and the last Back hands the remote to the web page again. Buttons are not wired yet (ignored).
  */
 object NativeNavigator {
-    private class Entry(val key: String, val serverId: String?, val json: String, val backdrop: String, val actions: JSONObject?, val extras: JSONObject? = null, val person: Boolean = false)
+    private class Entry(val key: String, val serverId: String?, val json: String, val backdrop: String, val actions: JSONObject?, val extras: JSONObject? = null, val person: Boolean = false) {
+        /** The last item pressed on this page (a cast member, a poster, a season): Back puts the focus on it again. */
+        @Volatile var returnKey: String = ""
+    }
 
     private val stack = ArrayList<Entry>()
     @Volatile private var busy = false
@@ -377,8 +380,12 @@ object NativeNavigator {
         }
         val plugin = NativeHomePlugin.instance ?: return
         appContext?.let { syncTheme(it) }
-        if (top != null) plugin.showPageJson(top.json, false, 0, top.backdrop)
-        else {
+        if (top != null) {
+            // Back lands on the item that was pressed to leave this page, not on the first button
+            val rk = top.returnKey
+            val json = if (rk.isEmpty()) top.json else try { JSONObject(top.json).put("focus", rk).toString() } catch (_: Exception) { top.json }
+            plugin.showPageJson(json, false, 0, top.backdrop)
+        } else {
             NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null
             plugin.hidePageNative()
             NativeChrome.cover(false)
@@ -1531,6 +1538,7 @@ object NativeNavigator {
             "back" -> if (seasonArmed) seasonKey(context, "close") else if (deleteArmed) deleteKey(context, "close") else if (failRetry != null) failKey("close") else if (manageOpen) manage?.onKey("close") else if (infoOpen) { infoOpen = false; NativeHomePlugin.instance?.showInfoJson(null) } else if (pickerOpen) closePicker() else if (menuOpen) closeMenu() else back()
             "railOpen" -> {
                 val k = key.removePrefix("page~")
+                if (k.isNotEmpty() && !k.startsWith("nav~")) synchronized(stack) { stack.lastOrNull()?.returnKey = k }
                 if (k.startsWith("hold~")) { val rk = k.substringAfter("~", "").substringAfter("~"); if (rk.isNotEmpty() && rk.all { it.isDigit() }) homeMenu(context, rk, false); return true }
                 if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:"), ask = true); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }
