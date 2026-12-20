@@ -194,11 +194,18 @@ object NativeBrowse {
         host = activity; curKey = key; curTitle = title; curType = type; tabMode = "browse"; subName = ""; listKind = ""
         LibraryStates.attach(activity.applicationContext)
         if (fresh) {
-            lastData = JSONObject().put("items", JSONArray()).put("layout", curLayout ?: JSONObject()).put("skeleton", com.servermanagerportal.mediaplayer.data.BrowseLayout.tvSkeleton()).toString()
+            // the boxes use the grid's own layout (poster size, text size, corners from Settings), not an empty one: bare, they drew huge
+            val ps = NativeSettings(AppPrefs(activity.applicationContext)).player()
+            val skelBase = com.servermanagerportal.mediaplayer.data.BrowseLayout.tvLibrary(NativeSettings.DEFAULT_POSTER_SIZE, false,
+                ps.optString("textSize").ifEmpty { "medium" }, ps.optString("posterCorners").ifEmpty { "slight" })
+            // box size and row pitch from the grid's own numbers (the skeleton's web defaults are the Watchlist's bigger cards)
+            val skel = com.servermanagerportal.mediaplayer.data.BrowseLayout.tvSkeleton().also { it.remove("pw"); it.remove("ph"); it.put("pitch", skelBase.posterH + 35.0) }
+            lastData = JSONObject().put("items", JSONArray()).put("layout", skelBase.toJson()).put("skeleton", skel).toString()
             lastHeader = header(activity.applicationContext, title, -1, "Title").toString(); lastCard = ""
             open = true
             activity.runOnUiThread {
                 val p = NativeHomePlugin.instance
+                p?.clearBillboardNative() // Home's hero title and text must not show above the boxes
                 p?.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
                 p?.showLibHeaderJson(lastHeader)
             }
