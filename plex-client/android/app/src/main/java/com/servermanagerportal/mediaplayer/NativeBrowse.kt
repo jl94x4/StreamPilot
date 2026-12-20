@@ -396,7 +396,8 @@ object NativeBrowse {
         val plugin = NativeHomePlugin.instance ?: return
         val data = JSONObject().put("items", cards).put("layout", curLayout ?: JSONObject())
         lastData = data.toString(); lastHeader = header(a.applicationContext, curTitle, 0, "", active).toString(); lastCard = ""
-        a.runOnUiThread { plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface)); plugin.showLibHeaderJson(lastHeader) }
+        // the Recommended billboard (title, logo, blurb) must not show through behind the Collections / Studios grid
+        a.runOnUiThread { plugin.clearBillboardNative(); plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface)); plugin.showLibHeaderJson(lastHeader) }
     }
 
     /** The header's Browse / Collections / Studios tabs (Recommended is not wired yet). */
