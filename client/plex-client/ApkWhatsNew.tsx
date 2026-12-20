@@ -77,6 +77,22 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.933': [
+        {
+            title: 'Changed',
+            items: [
+                'Dolby Vision now plays by what your TV and player support: on a TV without Dolby Vision it plays the HDR10 picture, profile 7 plays as it is when the player takes it and as profile 8.1 when it does not, and a player that fails on a Dolby Vision file gets one more try before anything else',
+                'On Dolby Vision, extra HDR10+ data is left out so the two no longer fight over the picture',
+            ],
+        },
+        {
+            title: 'Fixed',
+            items: [
+                'A file whose sound the TV would not open (for example TrueHD 7.1 on a 4K Dolby Vision film) stopped with an audio error; the server now converts just the sound and the picture stays untouched',
+                'Moving a title to a server stream after a playback problem could be refused with a 400 error; the server is now asked first, as the old app did',
+            ],
+        },
+    ],
     '1.0.932': [
         {
             title: 'New',
