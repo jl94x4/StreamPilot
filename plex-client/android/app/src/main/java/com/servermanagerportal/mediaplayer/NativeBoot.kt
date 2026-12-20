@@ -728,6 +728,10 @@ object NativeBoot {
                 }
             } catch (ex: Exception) { SpLog.swallowed(ex) }
             saved.optJSONArray("hero")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { NativeHero.put(it) } }
+            try {
+                val r0 = JSONObject(lastDrawn).optJSONArray("rows")?.optJSONObject(0)?.optJSONArray("items")
+                if (r0 != null) for (i in 0 until r0.length()) { val c = r0.optJSONObject(i) ?: continue; if (!c.optBoolean("viewMore")) { NativeHero.firstFromRow(c.optString("key")); break } }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
             NativeHero.init(context)
             plugin.showRowsJson(lastDrawn)
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 500)

@@ -70,6 +70,8 @@ object NativeHero {
     fun snapshot(n: Int): JSONArray { val out = JSONArray(); synchronized(order) { order.take(n).forEach { k -> items[k]?.let { out.put(it) } } }; return out }
     private var current = ""
     fun restore() { lastKey = ""; focus(current.ifEmpty { firstKey }) }
+    /** The billboard opens on the card that holds focus: the first card of the first row, not whichever title was remembered first. */
+    fun firstFromRow(k: String) { if (k.isNotEmpty()) firstKey = if (items.containsKey(k)) k else "" } // a card the billboard has not learned yet shows no text rather than another title's
     fun showFirst() { lastKey = ""; if (firstKey.isNotEmpty()) focus(firstKey) }
 
     fun init(context: Context) {
