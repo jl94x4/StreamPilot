@@ -21,7 +21,7 @@ class SettingsSchemaTest {
         for (i in 0 until all.length()) {
             val row = all.getJSONObject(i)
             if (row.getString("k") == "save") break
-            if (row.getString("k") == "h") on = true
+            if (row.getString("k") !in setOf("eyebrow", "title", "hint", "tabs")) on = true
             if (on) out.put(row)
         }
         return out

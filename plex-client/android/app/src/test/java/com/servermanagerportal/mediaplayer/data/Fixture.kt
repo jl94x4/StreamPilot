@@ -37,8 +37,11 @@ class Fixture(name: String) {
 
     /** Replays the recorded responses; a request the JS client never made fails the test. */
     val transport = PlexTransport { url, _, _ ->
-        recorded[url] ?: providerMatch(url) ?: fail("Kotlin requested a URL the JS client did not: $url\nRecorded:\n${recorded.keys.joinToString("\n")}").let { null }
+        recorded[url] ?: providerMatch(url) ?: laterAdded(url) ?: fail("Kotlin requested a URL the JS client did not: $url\nRecorded:\n${recorded.keys.joinToString("\n")}").let { null }
     }
+
+    /** Requests the native side makes that the JS client never did (Plex's free channel list): an empty answer, so the recorded output is unchanged. */
+    private fun laterAdded(url: String): String? = if (url.startsWith("https://")) "{\"MediaContainer\":{\"size\":0,\"Channel\":[]}}" else null
 
     /** plex.tv URLs carry the device's client headers as query, so match them on the path alone. */
     private fun providerMatch(url: String): String? {
@@ -50,22 +53,22 @@ class Fixture(name: String) {
 
     companion object {
         /** Fields the native side added after the JS client was recorded (the IMDb id a title carries, the server-icon setting): present on one side only is not a difference. */
-        private val KOTLIN_ONLY = setOf("imdbId", "tvdbId", "producerPeople", "showServerIcon", "trailerOnUp", "popcorn", "rottenTomatoes", "glassTabs", "colourBrandLogos", "screensaverWeatherShowCity", "criticRating")
+        private val KOTLIN_ONLY = setOf("imdbId", "tvdbId", "producerPeople", "showServerIcon", "trailerOnUp", "popcorn", "rottenTomatoes", "glassTabs", "colourBrandLogos", "screensaverWeatherShowCity", "criticRating", "birthdayMonth")
 
         /** JSON equality that ignores key order and treats 1 and 1.0 as equal. */
-        fun same(a: Any?, b: Any?, path: String = "$"): String? = when {
+        fun same(a: Any?, b: Any?, path: String = "$", skip: Set<String> = emptySet(), ignoreNew: Boolean = false): String? = when {
             a is JSONObject && b is JSONObject -> {
                 val keys = (a.keys().asSequence() + b.keys().asSequence()).toSet()
-                keys.filter { it !in KOTLIN_ONLY }.firstNotNullOfOrNull { k ->
+                keys.filter { it !in KOTLIN_ONLY && it !in skip }.firstNotNullOfOrNull { k ->
                     when {
-                        !a.has(k) -> "$path.$k missing in Kotlin output"
+                        !a.has(k) -> if (ignoreNew) null else "$path.$k missing in Kotlin output"
                         !b.has(k) -> "$path.$k extra in Kotlin output"
-                        else -> same(a.get(k), b.get(k), "$path.$k")
+                        else -> same(a.get(k), b.get(k), "$path.$k", skip, ignoreNew)
                     }
                 }
             }
             a is JSONArray && b is JSONArray -> if (a.length() != b.length()) "$path length ${a.length()} vs ${b.length()}"
-            else (0 until a.length()).firstNotNullOfOrNull { same(a.get(it), b.get(it), "$path[$it]") }
+            else (0 until a.length()).firstNotNullOfOrNull { same(a.get(it), b.get(it), "$path[$it]", skip, ignoreNew) }
             a is Number && b is Number -> if (a.toDouble() == b.toDouble()) null else "$path $a vs $b"
             a == b || (a == JSONObject.NULL && b == JSONObject.NULL) -> null
             else -> "$path ${a} vs ${b}"

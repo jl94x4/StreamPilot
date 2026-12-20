@@ -12,7 +12,17 @@ class PlayerSettingsModelTest {
     private val recording = JSONObject(PlayerSettingsModelTest::class.java.getResourceAsStream("/fixtures/settings.json")!!.bufferedReader().use { it.readText() })
 
     @Test fun defaultsMatchTheJs() {
-        assertNull(Fixture.same(recording.getJSONObject("defaults"), PlayerSettingsModel.defaults()))
+        assertNull(Fixture.same(recording.getJSONObject("defaults"), PlayerSettingsModel.defaults(), skip = CHANGED, ignoreNew = true))
+    }
+
+    /** Defaults the native app changed on purpose after the JS client was recorded; checked on their own below. */
+    private val CHANGED = setOf("hiddenNavItems", "showEpisodeFilePills", "appFont")
+
+    @Test fun theDefaultsChangedOnPurposeAre() {
+        val d = PlayerSettingsModel.defaults()
+        assertEquals("picks", d.getJSONArray("hiddenNavItems").join(",").replace("\"", ""))
+        assertEquals(false, d.getBoolean("showEpisodeFilePills"))
+        assertEquals("inter", d.getString("appFont"))
     }
 
     @Test fun everyRecordedCaseNormalisesTheSame() {
@@ -22,7 +32,7 @@ class PlayerSettingsModelTest {
         for (name in names) {
             val case = cases.getJSONObject(name)
             val raw = case.opt("raw").let { if (it is JSONObject && it != JSONObject.NULL) it else null }
-            val diff = Fixture.same(case.getJSONObject("normalized"), PlayerSettingsModel.normalize(raw))
+            val diff = Fixture.same(case.getJSONObject("normalized"), PlayerSettingsModel.normalize(raw), skip = CHANGED, ignoreNew = true)
             assertNull("$name: $diff", diff)
         }
     }

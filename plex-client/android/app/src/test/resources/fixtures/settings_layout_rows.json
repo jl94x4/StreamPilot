@@ -1,1 +1,888 @@
-{"accent":"247 198 0","editing":"","rows":[{"k":"eyebrow","t":"Media Player"},{"k":"title","t":"Settings"},{"k":"hint","t":"Pick a section, change a setting, then save. Unsaved changes stay until you save."},{"k":"tabs","keys":["tab:home","tab:layout","tab:playback","tab:audio","tab:titles","tab:display","tab:screensaver","tab:account","tab:logs"],"labels":["Home","Menu & libraries","Playback","Audio & Subtitles","Title pages","Appearance","Screensaver","Account","Logs"],"sel":1,"dis":[false,false,false,false,false,false,false,false,false]},{"k":"h","t":"Side menu"},{"k":"toggle","t":"Watchlist in the sidebar","d":"Turn off what you don't use. Home and Settings always stay.","on":true,"keys":["layout|toggle|Watchlist in the sidebar"],"labels":["Watchlist in the sidebar"],"dis":[false]},{"k":"toggle","t":"Insights in the sidebar","d":"Turn off what you don't use. Home and Settings always stay.","on":true,"keys":["layout|toggle|Insights in the sidebar"],"labels":["Insights in the sidebar"],"dis":[false]},{"k":"toggle","t":"Live TV in the sidebar","d":"Turn off what you don't use. Home and Settings always stay.","on":true,"keys":["layout|toggle|Live TV in the sidebar"],"labels":["Live TV in the sidebar"],"dis":[false]},{"k":"toggle","t":"Search in the sidebar","d":"Turn off what you don't use. Home and Settings always stay.","on":true,"keys":["layout|toggle|Search in the sidebar"],"labels":["Search in the sidebar"],"dis":[false]},{"k":"toggle","t":"Show playlists","d":"Keep Playlists in the sidebar and the Add to playlist action on titles.","on":true,"keys":["layout|toggle|Show playlists"],"labels":["Show playlists"],"dis":[false]},{"k":"toggle","t":"Show Insights in the menu","d":"Insights is your watching in numbers, your favourites and what you watched, newest first. Turn this off to hide it from the menu. Nothing is loaded for it while it is off.","on":true,"keys":["layout|toggle|Show Insights in the menu"],"labels":["Show Insights in the menu"],"dis":[false]},{"k":"choice","t":"Side menu","d":"What the side menu shows when you open it.","v":"Icons and names","keys":["layout|choice|Side menu"],"labels":["Side menu"],"dis":[false]},{"k":"choice","t":"Closed side menu","d":"How the side menu looks when it is not open.","v":"Blend into the background","keys":["layout|choice|Closed side menu"],"labels":["Closed side menu"],"dis":[false]},{"k":"h","t":"Order"},{"k":"h","t":"Library order"},{"k":"p","t":"Reorder which library’s Home rows sit above which. Plex pins stay the same — only the stack order changes. Also matches the sidebar. Save to keep.","err":false},{"k":"reorder","t":"Movies","n":1,"keys":["layout|reorder|Movies~up","layout|reorder|Movies~down"],"labels":["up","down"],"dis":[true,false]},{"k":"reorder","t":"Movies - Misc","n":2,"keys":["layout|reorder|Movies - Misc~up","layout|reorder|Movies - Misc~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"TV Shows","n":3,"keys":["layout|reorder|TV Shows~up","layout|reorder|TV Shows~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"TV Shows - Kids","n":4,"keys":["layout|reorder|TV Shows - Kids~up","layout|reorder|TV Shows - Kids~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"TV Shows - Reality","n":5,"keys":["layout|reorder|TV Shows - Reality~up","layout|reorder|TV Shows - Reality~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"TV Shows - Sports","n":6,"keys":["layout|reorder|TV Shows - Sports~up","layout|reorder|TV Shows - Sports~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"TV Shows - zAnime","n":7,"keys":["layout|reorder|TV Shows - zAnime~up","layout|reorder|TV Shows - zAnime~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"Music","n":8,"keys":["layout|reorder|Music~up","layout|reorder|Music~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"🎬 Movies 🍿","n":9,"keys":["layout|reorder|🎬 Movies 🍿~up","layout|reorder|🎬 Movies 🍿~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"⛩️ Anime 🌸","n":10,"keys":["layout|reorder|⛩️ Anime 🌸~up","layout|reorder|⛩️ Anime 🌸~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"📽️ TV Shows 📺","n":11,"keys":["layout|reorder|📽️ TV Shows 📺~up","layout|reorder|📽️ TV Shows 📺~down"],"labels":["up","down"],"dis":[false,true]},{"k":"h","t":"Home row order"},{"k":"p","t":"Move Continue Watching, On Now and Recently Added up or down. Plex pinned hubs stay together under Recently Added.","err":false},{"k":"reorder","t":"Continue Watching","n":1,"keys":["layout|reorder|Continue Watching~up","layout|reorder|Continue Watching~down"],"labels":["up","down"],"dis":[true,false]},{"k":"reorder","t":"On Now","n":2,"keys":["layout|reorder|On Now~up","layout|reorder|On Now~down"],"labels":["up","down"],"dis":[false,false]},{"k":"reorder","t":"Recently Added","n":3,"keys":["layout|reorder|Recently Added~up","layout|reorder|Recently Added~down"],"labels":["up","down"],"dis":[false,true]},{"k":"h","t":"Library pages"},{"k":"choice","t":"Libraries open on","d":"The tab a library opens with.","v":"Where I left it","keys":["layout|choice|Libraries open on"],"labels":["Libraries open on"],"dis":[false]},{"k":"choice","t":"Default sort","d":"The sort Browse opens with. You can still change it while you are there.","v":"Where I left it","keys":["layout|choice|Default sort"],"labels":["Default sort"],"dis":[false]},{"k":"toggle","t":"Delete in menus","d":"Show Delete when you hold Select on a title. Off stops a title being deleted by accident.","on":true,"keys":["layout|toggle|Delete in menus"],"labels":["Delete in menus"],"dis":[false]},{"k":"h","t":"Search in"},{"k":"toggle","t":"Movies · SubZero","d":"","on":true,"keys":["layout|toggle|Movies · SubZero"],"labels":["Movies · SubZero"],"dis":[false]},{"k":"toggle","t":"Movies - Misc · SubZero","d":"","on":true,"keys":["layout|toggle|Movies - Misc · SubZero"],"labels":["Movies - Misc · SubZero"],"dis":[false]},{"k":"toggle","t":"TV Shows · SubZero","d":"","on":true,"keys":["layout|toggle|TV Shows · SubZero"],"labels":["TV Shows · SubZero"],"dis":[false]},{"k":"toggle","t":"TV Shows - Kids · SubZero","d":"","on":true,"keys":["layout|toggle|TV Shows - Kids · SubZero"],"labels":["TV Shows - Kids · SubZero"],"dis":[false]},{"k":"toggle","t":"TV Shows - Reality · SubZero","d":"","on":true,"keys":["layout|toggle|TV Shows - Reality · SubZero"],"labels":["TV Shows - Reality · SubZero"],"dis":[false]},{"k":"toggle","t":"TV Shows - Sports · SubZero","d":"","on":true,"keys":["layout|toggle|TV Shows - Sports · SubZero"],"labels":["TV Shows - Sports · SubZero"],"dis":[false]},{"k":"toggle","t":"TV Shows - zAnime · SubZero","d":"","on":true,"keys":["layout|toggle|TV Shows - zAnime · SubZero"],"labels":["TV Shows - zAnime · SubZero"],"dis":[false]},{"k":"toggle","t":"Music · SubZero","d":"","on":true,"keys":["layout|toggle|Music · SubZero"],"labels":["Music · SubZero"],"dis":[false]},{"k":"toggle","t":"🎬 Movies 🍿 · BKFTV","d":"","on":true,"keys":["layout|toggle|🎬 Movies 🍿 · BKFTV"],"labels":["🎬 Movies 🍿 · BKFTV"],"dis":[false]},{"k":"toggle","t":"⛩️ Anime 🌸 · BKFTV","d":"","on":true,"keys":["layout|toggle|⛩️ Anime 🌸 · BKFTV"],"labels":["⛩️ Anime 🌸 · BKFTV"],"dis":[false]},{"k":"toggle","t":"📽️ TV Shows 📺 · BKFTV","d":"","on":true,"keys":["layout|toggle|📽️ TV Shows 📺 · BKFTV"],"labels":["📽️ TV Shows 📺 · BKFTV"],"dis":[false]},{"k":"h","t":"Libraries to show"},{"k":"p","t":"A filled heart shows a library on Home, in the sidebar and in the library row at the top. An empty heart hides it from all of them (Search still covers it). Hearts apply straight away, no need to save.","err":false},{"k":"h","t":"SubZero"},{"k":"heart","t":"Movies","d":"Movies","on":true,"keys":["layout|heart|Movies"],"labels":["Movies"],"dis":[false]},{"k":"heart","t":"Movies - Misc","d":"Movies","on":true,"keys":["layout|heart|Movies - Misc"],"labels":["Movies - Misc"],"dis":[false]},{"k":"heart","t":"TV Shows","d":"TV shows","on":true,"keys":["layout|heart|TV Shows"],"labels":["TV Shows"],"dis":[false]},{"k":"heart","t":"TV Shows - Kids","d":"TV shows","on":true,"keys":["layout|heart|TV Shows - Kids"],"labels":["TV Shows - Kids"],"dis":[false]},{"k":"heart","t":"TV Shows - Reality","d":"TV shows","on":true,"keys":["layout|heart|TV Shows - Reality"],"labels":["TV Shows - Reality"],"dis":[false]},{"k":"heart","t":"TV Shows - Sports","d":"TV shows","on":true,"keys":["layout|heart|TV Shows - Sports"],"labels":["TV Shows - Sports"],"dis":[false]},{"k":"heart","t":"TV Shows - zAnime","d":"TV shows","on":true,"keys":["layout|heart|TV Shows - zAnime"],"labels":["TV Shows - zAnime"],"dis":[false]},{"k":"heart","t":"Music","d":"Music","on":true,"keys":["layout|heart|Music"],"labels":["Music"],"dis":[false]},{"k":"h","t":"BKFTV"},{"k":"heart","t":"🎬 Movies 🍿","d":"Movies","on":true,"keys":["layout|heart|🎬 Movies 🍿"],"labels":["🎬 Movies 🍿"],"dis":[false]},{"k":"heart","t":"⛩️ Anime 🌸","d":"TV shows","on":true,"keys":["layout|heart|⛩️ Anime 🌸"],"labels":["⛩️ Anime 🌸"],"dis":[false]},{"k":"heart","t":"📽️ TV Shows 📺","d":"TV shows","on":true,"keys":["layout|heart|📽️ TV Shows 📺"],"labels":["📽️ TV Shows 📺"],"dis":[false]},{"k":"save","keys":["save","discard"],"labels":["Save settings","Discard"],"dis":[false,false]},{"k":"ver","t":"Version 1.0.883 · Drawing surface 1920x1080 px (160 dpi) - display mode 1920x1080 @ 60 Hz - window 1920x1080 - WebView 139.0.7258.158"}]}
+{
+ "accent": "247 198 0",
+ "editing": "",
+ "rows": [
+  {
+   "k": "eyebrow",
+   "t": "Media Player"
+  },
+  {
+   "k": "title",
+   "t": "Settings"
+  },
+  {
+   "k": "hint",
+   "t": "Pick a section, change a setting, then save. Unsaved changes stay until you save."
+  },
+  {
+   "k": "tabs",
+   "keys": [
+    "tab:home",
+    "tab:layout",
+    "tab:playback",
+    "tab:audio",
+    "tab:titles",
+    "tab:display",
+    "tab:screensaver",
+    "tab:account",
+    "tab:logs"
+   ],
+   "labels": [
+    "Home",
+    "Menu & libraries",
+    "Playback",
+    "Audio & Subtitles",
+    "Title pages",
+    "Appearance",
+    "Screensaver",
+    "Account",
+    "Logs"
+   ],
+   "sel": 1,
+   "dis": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "t": "Side menu",
+   "k": "h"
+  },
+  {
+   "t": "What to Watch in the sidebar",
+   "d": "Turn off what you don't use. Home and Settings always stay.",
+   "keys": [
+    "layout|toggle|What to Watch in the sidebar"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "What to Watch in the sidebar"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Watchlist in the sidebar",
+   "d": "Turn off what you don't use. Home and Settings always stay.",
+   "keys": [
+    "layout|toggle|Watchlist in the sidebar"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Watchlist in the sidebar"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Insights in the sidebar",
+   "d": "Turn off what you don't use. Home and Settings always stay.",
+   "keys": [
+    "layout|toggle|Insights in the sidebar"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Insights in the sidebar"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Live TV in the sidebar",
+   "d": "Turn off what you don't use. Home and Settings always stay.",
+   "keys": [
+    "layout|toggle|Live TV in the sidebar"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Live TV in the sidebar"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Search in the sidebar",
+   "d": "Turn off what you don't use. Home and Settings always stay.",
+   "keys": [
+    "layout|toggle|Search in the sidebar"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Search in the sidebar"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Show playlists",
+   "d": "Keep Playlists in the sidebar and the Add to playlist action on titles.",
+   "keys": [
+    "layout|toggle|Show playlists"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Show playlists"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Show Insights in the menu",
+   "d": "Insights is your watching in numbers, your favourites and what you watched, newest first. Turn this off to hide it from the menu. Nothing is loaded for it while it is off.",
+   "keys": [
+    "layout|toggle|Show Insights in the menu"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Show Insights in the menu"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Side menu",
+   "d": "What the side menu shows when you open it.",
+   "v": "Icons and names",
+   "keys": [
+    "layout|choice|Side menu"
+   ],
+   "k": "choice",
+   "labels": [
+    "Side menu"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Closed side menu",
+   "d": "How the side menu looks when it is not open.",
+   "v": "Blend into the background",
+   "keys": [
+    "layout|choice|Closed side menu"
+   ],
+   "k": "choice",
+   "labels": [
+    "Closed side menu"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Liquid glass menu",
+   "d": "Draws the open side menu as bending, see-through glass with a bright edge. Off keeps the plain dark panel.",
+   "keys": [
+    "layout|toggle|Liquid glass menu"
+   ],
+   "k": "toggle",
+   "on": false,
+   "labels": [
+    "Liquid glass menu"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Order",
+   "k": "h"
+  },
+  {
+   "t": "Library order",
+   "k": "h"
+  },
+  {
+   "t": "Reorder which library’s Home rows sit above which. Plex pins stay the same — only the stack order changes. Also matches the sidebar. Save to keep.",
+   "err": false,
+   "k": "p"
+  },
+  {
+   "t": "Movies",
+   "keys": [
+    "layout|reorder|Movies~up",
+    "layout|reorder|Movies~down"
+   ],
+   "k": "reorder",
+   "n": 1,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    true,
+    false
+   ]
+  },
+  {
+   "t": "Movies - Misc",
+   "keys": [
+    "layout|reorder|Movies - Misc~up",
+    "layout|reorder|Movies - Misc~down"
+   ],
+   "k": "reorder",
+   "n": 2,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "TV Shows",
+   "keys": [
+    "layout|reorder|TV Shows~up",
+    "layout|reorder|TV Shows~down"
+   ],
+   "k": "reorder",
+   "n": 3,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - Kids",
+   "keys": [
+    "layout|reorder|TV Shows - Kids~up",
+    "layout|reorder|TV Shows - Kids~down"
+   ],
+   "k": "reorder",
+   "n": 4,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - Reality",
+   "keys": [
+    "layout|reorder|TV Shows - Reality~up",
+    "layout|reorder|TV Shows - Reality~down"
+   ],
+   "k": "reorder",
+   "n": 5,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - Sports",
+   "keys": [
+    "layout|reorder|TV Shows - Sports~up",
+    "layout|reorder|TV Shows - Sports~down"
+   ],
+   "k": "reorder",
+   "n": 6,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - zAnime",
+   "keys": [
+    "layout|reorder|TV Shows - zAnime~up",
+    "layout|reorder|TV Shows - zAnime~down"
+   ],
+   "k": "reorder",
+   "n": 7,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "Music",
+   "keys": [
+    "layout|reorder|Music~up",
+    "layout|reorder|Music~down"
+   ],
+   "k": "reorder",
+   "n": 8,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "🎬 Movies 🍿",
+   "keys": [
+    "layout|reorder|🎬 Movies 🍿~up",
+    "layout|reorder|🎬 Movies 🍿~down"
+   ],
+   "k": "reorder",
+   "n": 9,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "⛩️ Anime 🌸",
+   "keys": [
+    "layout|reorder|⛩️ Anime 🌸~up",
+    "layout|reorder|⛩️ Anime 🌸~down"
+   ],
+   "k": "reorder",
+   "n": 10,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "📽️ TV Shows 📺",
+   "keys": [
+    "layout|reorder|📽️ TV Shows 📺~up",
+    "layout|reorder|📽️ TV Shows 📺~down"
+   ],
+   "k": "reorder",
+   "n": 11,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    true
+   ]
+  },
+  {
+   "t": "Home row order",
+   "k": "h"
+  },
+  {
+   "t": "Move Continue Watching, On Now and Recently Added up or down. Plex pinned hubs stay together under Recently Added.",
+   "err": false,
+   "k": "p"
+  },
+  {
+   "t": "Continue Watching",
+   "keys": [
+    "layout|reorder|Continue Watching~up",
+    "layout|reorder|Continue Watching~down"
+   ],
+   "k": "reorder",
+   "n": 1,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    true,
+    false
+   ]
+  },
+  {
+   "t": "On Now",
+   "keys": [
+    "layout|reorder|On Now~up",
+    "layout|reorder|On Now~down"
+   ],
+   "k": "reorder",
+   "n": 2,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "t": "Recently Added",
+   "keys": [
+    "layout|reorder|Recently Added~up",
+    "layout|reorder|Recently Added~down"
+   ],
+   "k": "reorder",
+   "n": 3,
+   "labels": [
+    "up",
+    "down"
+   ],
+   "dis": [
+    false,
+    true
+   ]
+  },
+  {
+   "t": "Library pages",
+   "k": "h"
+  },
+  {
+   "t": "Libraries open on",
+   "d": "The tab a library opens with.",
+   "v": "Where I left it",
+   "keys": [
+    "layout|choice|Libraries open on"
+   ],
+   "k": "choice",
+   "labels": [
+    "Libraries open on"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Default sort",
+   "d": "The sort Browse opens with. You can still change it while you are there.",
+   "v": "Where I left it",
+   "keys": [
+    "layout|choice|Default sort"
+   ],
+   "k": "choice",
+   "labels": [
+    "Default sort"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Delete in menus",
+   "d": "Show Delete when you hold Select on a title. Off stops a title being deleted by accident.",
+   "keys": [
+    "layout|toggle|Delete in menus"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Delete in menus"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Search in",
+   "k": "h"
+  },
+  {
+   "t": "Movies · SubZero",
+   "d": "",
+   "keys": [
+    "layout|toggle|Movies · SubZero"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Movies · SubZero"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Movies - Misc · SubZero",
+   "d": "",
+   "keys": [
+    "layout|toggle|Movies - Misc · SubZero"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Movies - Misc · SubZero"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows · SubZero",
+   "d": "",
+   "keys": [
+    "layout|toggle|TV Shows · SubZero"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "TV Shows · SubZero"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - Kids · SubZero",
+   "d": "",
+   "keys": [
+    "layout|toggle|TV Shows - Kids · SubZero"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "TV Shows - Kids · SubZero"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - Reality · SubZero",
+   "d": "",
+   "keys": [
+    "layout|toggle|TV Shows - Reality · SubZero"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "TV Shows - Reality · SubZero"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - Sports · SubZero",
+   "d": "",
+   "keys": [
+    "layout|toggle|TV Shows - Sports · SubZero"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "TV Shows - Sports · SubZero"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - zAnime · SubZero",
+   "d": "",
+   "keys": [
+    "layout|toggle|TV Shows - zAnime · SubZero"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "TV Shows - zAnime · SubZero"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Music · SubZero",
+   "d": "",
+   "keys": [
+    "layout|toggle|Music · SubZero"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "Music · SubZero"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "🎬 Movies 🍿 · BKFTV",
+   "d": "",
+   "keys": [
+    "layout|toggle|🎬 Movies 🍿 · BKFTV"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "🎬 Movies 🍿 · BKFTV"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "⛩️ Anime 🌸 · BKFTV",
+   "d": "",
+   "keys": [
+    "layout|toggle|⛩️ Anime 🌸 · BKFTV"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "⛩️ Anime 🌸 · BKFTV"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "📽️ TV Shows 📺 · BKFTV",
+   "d": "",
+   "keys": [
+    "layout|toggle|📽️ TV Shows 📺 · BKFTV"
+   ],
+   "k": "toggle",
+   "on": true,
+   "labels": [
+    "📽️ TV Shows 📺 · BKFTV"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Libraries to show",
+   "k": "h"
+  },
+  {
+   "t": "A filled heart shows a library on Home, in the sidebar and in the library row at the top. An empty heart hides it from all of them (Search still covers it). Hearts apply straight away, no need to save.",
+   "err": false,
+   "k": "p"
+  },
+  {
+   "t": "SubZero",
+   "k": "h"
+  },
+  {
+   "t": "Movies",
+   "d": "Movies",
+   "keys": [
+    "layout|heart|Movies"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "Movies"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Movies - Misc",
+   "d": "Movies",
+   "keys": [
+    "layout|heart|Movies - Misc"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "Movies - Misc"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows",
+   "d": "TV shows",
+   "keys": [
+    "layout|heart|TV Shows"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "TV Shows"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - Kids",
+   "d": "TV shows",
+   "keys": [
+    "layout|heart|TV Shows - Kids"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "TV Shows - Kids"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - Reality",
+   "d": "TV shows",
+   "keys": [
+    "layout|heart|TV Shows - Reality"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "TV Shows - Reality"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - Sports",
+   "d": "TV shows",
+   "keys": [
+    "layout|heart|TV Shows - Sports"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "TV Shows - Sports"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "TV Shows - zAnime",
+   "d": "TV shows",
+   "keys": [
+    "layout|heart|TV Shows - zAnime"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "TV Shows - zAnime"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "Music",
+   "d": "Music",
+   "keys": [
+    "layout|heart|Music"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "Music"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "BKFTV",
+   "k": "h"
+  },
+  {
+   "t": "🎬 Movies 🍿",
+   "d": "Movies",
+   "keys": [
+    "layout|heart|🎬 Movies 🍿"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "🎬 Movies 🍿"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "⛩️ Anime 🌸",
+   "d": "TV shows",
+   "keys": [
+    "layout|heart|⛩️ Anime 🌸"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "⛩️ Anime 🌸"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "t": "📽️ TV Shows 📺",
+   "d": "TV shows",
+   "keys": [
+    "layout|heart|📽️ TV Shows 📺"
+   ],
+   "k": "heart",
+   "on": true,
+   "labels": [
+    "📽️ TV Shows 📺"
+   ],
+   "dis": [
+    false
+   ]
+  },
+  {
+   "k": "save",
+   "keys": [
+    "save",
+    "discard"
+   ],
+   "labels": [
+    "Save settings",
+    "Discard"
+   ],
+   "dis": [
+    false,
+    false
+   ]
+  },
+  {
+   "k": "ver",
+   "t": "Version 1.0.883 · Drawing surface 1920x1080 px (160 dpi) - display mode 1920x1080 @ 60 Hz - window 1920x1080 - WebView 139.0.7258.158"
+  }
+ ]
+}
