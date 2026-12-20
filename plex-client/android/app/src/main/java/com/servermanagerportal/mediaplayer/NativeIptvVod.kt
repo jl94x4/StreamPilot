@@ -225,7 +225,7 @@ object NativeIptvVod {
         Thread {
             try {
                 val list = v.categories(kind())
-                val saved = if (keepCat) catId else AppPrefs(activity!!.applicationContext).get(prefKey).orEmpty()
+                val saved = if (keepCat) catId else activity?.let { AppPrefs(it.applicationContext).get(prefKey) }.orEmpty()
                 val sel = list.firstOrNull { it.id == saved } ?: list.firstOrNull()
                 val items = decorate(if (sel == null) emptyList() else v.items(kind(), sel.id))
                 activity?.runOnUiThread { if (g == gen && open) { cats = list; catId = sel?.id.orEmpty(); shown = items; nowOn = emptyMap(); loadNow(g); drawChips(); adapter.notifyDataSetChanged(); status(if (list.isEmpty()) "Nothing here. The provider has no " + mode + ", or your rules hide them all." else ""); focusFirstCard() } }
@@ -241,7 +241,7 @@ object NativeIptvVod {
         catId = if (id == FAV_ID) FAV_ID else l?.name.orEmpty()
         games = if (id == FAV_ID) leagues.flatMap { it.games }.filter { sFavs.matches(it) }.sortedWith(compareByDescending<SportsGame> { it.live(now) }.thenBy { it.start }.thenBy { it.title }) else l?.games.orEmpty()
         shown = games.mapIndexed { i, g -> VodItem(i.toLong(), g.title, "", "", catId, "", "") }
-        AppPrefs(activity!!.applicationContext).put("iptv.vodCat.sports", catId)
+        activity?.let { AppPrefs(it.applicationContext).put("iptv.vodCat.sports", catId) }
         for (i in 0 until chipRow.childCount) (chipRow.getChildAt(i) as Pill).let { p -> p.chosen = p.tag == catId; p.restyle() }
         adapter.notifyDataSetChanged(); grid.scrollToPosition(0)
         status(if (shown.isEmpty()) (if (catId == FAV_ID) "No games coming up for your favourites." else "No games in this league.") else "")
@@ -372,7 +372,7 @@ object NativeIptvVod {
         val g = ++gen
         catId = id
         for (i in 0 until chipRow.childCount) (chipRow.getChildAt(i) as Pill).let { p -> p.chosen = p.tag == id; p.restyle() } // the chips stay, so the remote stays on the one pressed
-        AppPrefs(activity!!.applicationContext).put("iptv.vodCat.$mode", id)
+        activity?.let { AppPrefs(it.applicationContext).put("iptv.vodCat.$mode", id) }
         Thread {
             val items = decorate(v.items(kind(), id))
             activity?.runOnUiThread { if (g == gen && open) { shown = items; nowOn = emptyMap(); loadNow(g); adapter.notifyDataSetChanged(); grid.scrollToPosition(0); status(if (items.isEmpty()) "Empty category." else "") } }
@@ -402,7 +402,7 @@ object NativeIptvVod {
         private fun isDescendant(v: View): Boolean { var p: View? = v; while (p != null) { if (p === this) return true; p = p.parent as? View }; return false }
     }
 
-    private class Pill(c: Context, label: String, val onPress: () -> Unit) : TextView(c) {
+    private class Pill(c: Context, label: String, val onPress: () -> Unit) : androidx.appcompat.widget.AppCompatTextView(c) {
         var chosen = false
         var big = false
         init {
@@ -616,8 +616,9 @@ object NativeIptvVod {
 
     private fun drawChips() {
         chipRow.removeAllViews()
+        val host = activity ?: return
         for (c in cats.take(80)) {
-            val p = Pill(activity!!, c.name) { pickCategory(c.id) }; p.tag = c.id; p.chosen = c.id == catId; p.restyle()
+            val p = Pill(host, c.name) { pickCategory(c.id) }; p.tag = c.id; p.chosen = c.id == catId; p.restyle()
             // Up from any chip goes to the Live / Sports / Movies / Series buttons (the current mode's one)
             p.setOnKeyListener { _, k, e -> if (k == KeyEvent.KEYCODE_DPAD_UP && e.action == KeyEvent.ACTION_DOWN) { (0 until pills.childCount).map { pills.getChildAt(it) }.firstOrNull { it.tag == mode }?.requestFocus() ?: pills.getChildAt(0)?.requestFocus(); true } else false }
             if (mode == "sports" && c.id != FAV_ID) p.setOnLongClickListener { changeFavs(sFavs.toggleLeague(c.id), c.id); true } // hold OK on a league chip to follow it
@@ -697,7 +698,7 @@ object NativeIptvVod {
                         cur = s
                         for (i in 0 until seasons.childCount) (seasons.getChildAt(i) as Pill).let { p -> p.chosen = p.tag == s; p.restyle() }
                         adapterEps = EpisodeAdapter(item, map[s].orEmpty()); list.adapter = adapterEps
-                        list.post { (list.getChildAt(adapterEps!!.firstOpen())?.let { it } ?: list.getChildAt(0))?.requestFocus() }
+                        list.post { (adapterEps?.firstOpen()?.let { list.getChildAt(it) } ?: list.getChildAt(0))?.requestFocus() }
                     }
                     for (s in map.keys) seasons.addView(Pill(a, "Season $s") { show(s) }.also { it.tag = s }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = px(12f) })
                     ov.tag = Runnable { adapterEps?.notifyDataSetChanged() }

@@ -82,7 +82,9 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             title: 'New',
             items: [
                 'What to Watch opens on shelves made from your own libraries: "Gathering dust", "Critics got these wrong", "So close to finished", "Left halfway", more with an actor or director you keep watching, and picks that suit the time of day. It has the same logo, ratings and description as Home',
-                'A "Quick picks" row at the top: Duel (pick between two posters, round after round, and the winner opens), one-press moods like Make me laugh, Date night and Scary night, and the full mood, length and filters page',
+                'A "Quick picks" row at the top: Duel (pick between two posters, round after round, and the winner opens), and one card per mood or length, like Make me laugh, Date night, Scary night, Under 90 minutes or 2 hours plus. Each opens its own page of shelves',
+                'Duel now starts with a set-up screen: choose a show, genre, era, length, rating or something you like, see how many titles fit, and start. Or press Surprise me for a bracket that shares a theme and is different every time',
+                'Dolby Vision profile 7 files (from UHD Blu-ray rips) now play in Dolby Vision on TVs and streamers that only handle profile 8, by converting them on the fly',
                 'Three new seasonal themes, each with its own garland instead of tinsel: St Patrick\'s Day (clovers), Lunar New Year (lanterns) and Summer (bunting and bubbles)',
                 'Settings now previews a theme live as you move along the list, and puts it back if you leave without saving',
             ],
@@ -92,6 +94,8 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             items: [
                 'What to Watch is off in the side menu until you turn it on in Settings > Side menu',
                 'Posters on the What to Watch page are smaller, eight across',
+                'A poster you changed on Plex now shows in Continue Watching too, instead of the old one lingering',
+                'Older Android TVs and Fire OS 6 devices no longer crash on screens that use dates',
                 'The shadow behind the description, ratings and release date on Home and title pages is lighter, so the text looks cleaner over bright pictures',
             ],
         },

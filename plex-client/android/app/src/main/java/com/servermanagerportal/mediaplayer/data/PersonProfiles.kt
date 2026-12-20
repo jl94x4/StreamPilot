@@ -18,7 +18,7 @@ class PersonProfiles(
     // ---- text helpers (JS string behaviour) ----
 
     /** JS `trim()`: also drops no-break space, BOM and the other Unicode spaces. */
-    private fun jsTrim(s: String): String = s.trim { it.isWhitespace() || it == ' ' || it == '﻿' || it == ' ' || it == ' ' || it.code in 0x2000..0x200a || it == ' ' || it == ' ' || it == '　' || it == ' ' }
+    private fun jsTrim(s: String): String = s.trim { it.isWhitespace() || it == ' ' || it == '\uFEFF' || it == ' ' || it == ' ' || it.code in 0x2000..0x200a || it == ' ' || it == ' ' || it == '　' || it == ' ' }
 
     private val space = Regex("[\\s\\u00a0\\ufeff\\u2028\\u2029\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000]+")
 

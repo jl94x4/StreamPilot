@@ -2121,7 +2121,7 @@ final class NativeHomeView extends FrameLayout {
                 boolean hasArt = bindArt(size[0], size[1], style);
                 face.setVisibility(VISIBLE);
                 art.setVisibility(hasArt ? VISIBLE : GONE);
-                face.setup(card.label, row.title, cornerRadius, style, hasArt);
+                face.setup(card.label, row.id.equals("pk.tools") ? "" : row.title, cornerRadius, style, hasArt); // the What to Watch tools row has no row name to repeat under every card
                 images.load("", image, size[0], size[1]);
             } else {
                 if (face != null) face.setVisibility(GONE);

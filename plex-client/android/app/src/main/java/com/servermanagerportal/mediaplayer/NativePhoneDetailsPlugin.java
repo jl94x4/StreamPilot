@@ -200,7 +200,7 @@ public class NativePhoneDetailsPlugin extends NativeScreenHost {
     }
 
     /** Backdrop drawn like object-fit: cover, top-aligned so heads are never cut off. */
-    private static final class Backdrop extends ImageView {
+    private static final class Backdrop extends androidx.appcompat.widget.AppCompatImageView {
         Backdrop(Context c) {
             super(c);
             setScaleType(ScaleType.MATRIX);

@@ -67,6 +67,8 @@ final class WatchNext {
         });
     }
 
+    // getId() and isBrowsable() are public in androidx.tvprovider but tagged library-restricted; they are the supported way to read a program back
+    @android.annotation.SuppressLint("RestrictedApi")
     static void remove(Context context, String serverId, String ratingKey) {
         if (!supported(context) || ratingKey == null || ratingKey.isEmpty()) return;
         final Context app = context.getApplicationContext();
@@ -84,6 +86,8 @@ final class WatchNext {
         });
     }
 
+    // getId() and isBrowsable() are public in androidx.tvprovider but tagged library-restricted; they are the supported way to read a program back
+    @android.annotation.SuppressLint("RestrictedApi")
     private static void publishNow(Context context, Entry entry) {
         ContentResolver resolver = context.getContentResolver();
         String providerId = providerId(entry.serverId, entry.ratingKey);

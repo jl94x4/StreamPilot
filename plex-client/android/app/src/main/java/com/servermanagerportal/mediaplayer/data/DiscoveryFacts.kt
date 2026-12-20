@@ -32,7 +32,7 @@ class DiscoveryFacts(
 
     private fun enc(s: String) = AccountService.encodeComponent(s)
     private fun fold(s: String) = LibraryPages.foldLoose(s)
-    private fun trim(s: String) = s.trim { it.isWhitespace() || it == '﻿' }
+    private fun trim(s: String) = s.trim { it.isWhitespace() || it == '\uFEFF' }
     private val ws = Regex("[\\s\\u00a0\\ufeff\\u2028\\u2029\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000]+")
 
     /** `wikiFetchJson`: a plain GET (no custom User-Agent), one retry when the request throws; a non-OK answer is a miss. */
