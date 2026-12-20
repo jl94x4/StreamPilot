@@ -77,6 +77,31 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.932': [
+        {
+            title: 'New',
+            items: [
+                'Press and hold on a trailer card on Home opens a menu: Watch Trailer, or Add to / Remove from your Watchlist',
+                'Library menus (Filters, each filter\'s values, Sort and the ... options) now open as the same menu as pressing and holding a poster',
+            ],
+        },
+        {
+            title: 'Changed',
+            items: [
+                'Opening a library shows its title and buttons at once, with placeholder boxes laid out like the real grid, instead of waiting',
+                'The Filters menu opens straight away on big libraries; each list (Genre, Year, Actor...) loads when you open it',
+                'Going Back from a title returns a library to the same poster and scroll place it was opened from, instead of the top',
+                'The Filters button is no longer cut off on larger TVs',
+                'A playback error now says which request failed, so a report shows where it went wrong',
+            ],
+        },
+        {
+            title: 'Fixed',
+            items: [
+                'The wide 16:9 rows on Home could stay on plain backdrops after a slow or dropped connection; the cover art is now asked for again on the next refresh',
+            ],
+        },
+    ],
     '1.0.931': [
         {
             title: 'New',
