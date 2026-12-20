@@ -131,6 +131,8 @@ object NativeItemExtras {
         val answer = fetchItem(context, key, serverId, skipMore) ?: return null
         val item = answer.optJSONObject("item") ?: return null
         val type = item.optString("type")
+        // a song (from Search) opens the album it is on
+        if (type == "track" && Js.truthy(item.opt("parentRatingKey")) && Js.str(item.opt("parentRatingKey")) != key) return build(context, Js.str(item.opt("parentRatingKey")), serverId, skipMore)
         if (type == "artist" || type == "album") return buildMusic(context, key, serverId, answer, item, type)
         if (type != "movie" && type != "show") return null
         val tB = System.currentTimeMillis()
