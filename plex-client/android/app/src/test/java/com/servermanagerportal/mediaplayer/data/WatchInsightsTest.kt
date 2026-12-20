@@ -80,4 +80,12 @@ class WatchInsightsTest {
     @Test fun numberText() {
         assertEquals("2", WatchInsights.fmt(2.0)); assertEquals("2.5", WatchInsights.fmt(2.5))
     }
+
+    @Test fun countryCodesCountAsTheirName() {
+        assertEquals("United Kingdom", WatchInsights.countryName("Gbr"))
+        assertEquals("United States of America", WatchInsights.countryName("USA"))
+        assertEquals("Canada", WatchInsights.countryName("can"))
+        assertEquals("Ireland", WatchInsights.countryName(" Ireland "))
+        assertEquals("Xyz", WatchInsights.countryName("Xyz"))
+    }
 }

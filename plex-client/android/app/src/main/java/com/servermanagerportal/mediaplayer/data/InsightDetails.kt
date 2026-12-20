@@ -170,7 +170,7 @@ class InsightDetails(private val strings: Map<String, String>, private val local
 
     private fun named(title: String, lead: String, rows: List<Pair<String, Int>>, all: List<WatchInsights.Favourite>, hasAny: Boolean = false, field: (WatchInsights.Favourite) -> String): Detail =
         Detail(title, lead, rows.take(4).map { it.first to titlesText(it.second) }, rows.take(6).map { (name, count) ->
-            Section("$name · ${titlesText(count)}", all.filter { if (hasAny) list(it.item.optJSONArray("countries")).contains(name) else field(it) == name }.byHours().take(3).map { timeRow(it) })
+            Section("$name · ${titlesText(count)}", all.filter { if (hasAny) list(it.item.optJSONArray("countries")).map { c -> WatchInsights.countryName(c) }.contains(name) else field(it) == name }.byHours().take(3).map { timeRow(it) })
         })
 
     // ----- the page for the shared native page container ---------------------------------

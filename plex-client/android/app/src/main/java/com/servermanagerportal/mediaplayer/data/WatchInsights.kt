@@ -72,6 +72,17 @@ class WatchInsights private constructor() {
             return if (best > 0) at else null
         }
 
+        /** Plex tags some titles with an ISO code ("Gbr") and others with the name ("United Kingdom"): count them as one country. */
+        fun countryName(raw: String): String {
+            val t = raw.trim()
+            if (t.length != 3 || !t.all { it.isLetter() }) return t
+            return when (val up = t.uppercase()) {
+                "GBR" -> "United Kingdom"
+                "USA" -> "United States of America"
+                else -> java.util.Locale.getISOCountries().firstOrNull { java.util.Locale("", it).isO3Country == up }?.let { java.util.Locale("", it).getDisplayCountry(java.util.Locale.ENGLISH) } ?: t
+            }
+        }
+
         private fun rank(map: Map<String, Int>, count: Int) = map.entries.sortedByDescending { it.value }.take(count).map { it.key to it.value }
 
         private fun hm(ms: Double): String { val m = Math.floor(ms / 60_000 + 0.5).toInt(); return "${m / 60}h ${m % 60}m" }
@@ -118,7 +129,7 @@ class WatchInsights private constructor() {
                 str(item.opt("studio")).trim().takeIf { it.isNotEmpty() }?.let { studioMap[it] = (studioMap[it] ?: 0) + 1 }
                 str(item.opt("contentRating")).trim().takeIf { it.isNotEmpty() }?.let { certMap[it] = (certMap[it] ?: 0) + 1 }
                 val cs = item.optJSONArray("countries")
-                if (cs != null) for (i in 0 until cs.length()) str(cs.opt(i)).trim().takeIf { it.isNotEmpty() }?.let { countryMap[it] = (countryMap[it] ?: 0) + 1 }
+                if (cs != null) for (i in 0 until cs.length()) countryName(str(cs.opt(i))).takeIf { it.isNotEmpty() }?.let { countryMap[it] = (countryMap[it] ?: 0) + 1 }
                 val at = Instant.ofEpochMilli(num(item.opt("lastViewedAt")).toLong()).atZone(zone)
                 weekdays[at.dayOfWeek.value % 7]++
                 parts[partOfDay(at.hour)]++
