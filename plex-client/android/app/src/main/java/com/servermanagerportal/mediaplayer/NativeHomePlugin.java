@@ -281,6 +281,12 @@ public class NativeHomePlugin extends NativeScreenHost {
         if (activity != null) applyBrowse(activity, json, vw, true, rgb, true);
     }
 
+    /** Back from a title: the grid again, keeping the windows it had paged in and its scroll place (a fresh show would reset it to the first window and card). */
+    void resumeBrowseJson(final String json, final double vw, final String rgb) {
+        final Activity activity = getActivity();
+        if (activity != null) applyBrowse(activity, json, vw, false, rgb, true, true);
+    }
+
     /** The Browse grid replaced without taking the remote (Search keeps it on the keyboard while results change). */
     void showBrowseJsonKeepFocus(final String json, final double vw, final String rgb) {
         final Activity activity = getActivity();
@@ -313,6 +319,10 @@ public class NativeHomePlugin extends NativeScreenHost {
     }
 
     private void applyBrowse(final Activity activity, final String json, final double vw, final boolean fresh, final String rgb, final boolean focus) {
+        applyBrowse(activity, json, vw, fresh, rgb, focus, false);
+    }
+
+    private void applyBrowse(final Activity activity, final String json, final double vw, final boolean fresh, final String rgb, final boolean focus, final boolean keepItems) {
         activity.runOnUiThread(() -> {
             try {
                 ensureView(activity);
@@ -326,6 +336,7 @@ public class NativeHomePlugin extends NativeScreenHost {
                 view.animate().alpha(1f).setDuration(NativeMotion.dur(wasHidden ? 220 : 0)).start();
                 setWebTransparent(true);
                 browse.setData(json, (float) vw, fresh);
+                if (keepItems) browse.restoreStash(json);
                 if (focus && (wasHidden || !browse.hasFocusInside() || browse.needsStatusFocus() || NativeFocusGuard.resting(activity.getCurrentFocus()))) {
                     backCallback.setEnabled(true);
                     browse.restoreFocus();

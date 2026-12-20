@@ -32,7 +32,7 @@ object NativeBrowse {
     /** A title page opened over the grid: the header goes with it. Back brings both back, the focus on the card it was opened from. */
     fun resume(cardKey: String) {
         val plugin = NativeHomePlugin.instance ?: return
-        plugin.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
+        plugin.resumeBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface))
         plugin.showLibHeaderJson(lastHeader)
         NativeChrome.cover(false)
         NativeSearch.resume(cardKey.isNotEmpty())

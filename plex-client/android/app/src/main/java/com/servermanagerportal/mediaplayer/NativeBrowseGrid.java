@@ -836,6 +836,28 @@ final class NativeBrowseGrid extends FrameLayout {
             && a.type.equals(b.type) && a.tint == b.tint && a.logo.equals(b.logo) && a.wantLogo == b.wantLogo && a.top == b.top && a.ar == b.ar && a.circle == b.circle && a.cols == b.cols;
     }
 
+    private List<Item> stashItems;
+    private String stashKey = "", stashQuery = "", stashFocus = "";
+    private int stashOffset, stashTotal;
+
+    /** Back from a title: the windows the grid had paged in (and the card it was on) come back after the first window is drawn again. */
+    void restoreStash(String json) {
+        try {
+            if (stashItems == null || stashItems.isEmpty()) return;
+            JSONObject pager = new JSONObject(json).optJSONObject("pager");
+            if (pager == null || !paging() || !pager.optString("key").equals(stashKey) || !pager.optString("query").equals(stashQuery)) return;
+            List<Item> back = stashItems;
+            stashItems = null;
+            pagerOffset = stashOffset;
+            pagerTotal = Math.max(stashTotal, pagerTotal);
+            idxKey = stashFocus;
+            apply(back, false);
+            int at = indexOf(stashFocus);
+            idx = at >= 0 ? at : 0;
+            if (at >= 0) lm.scrollToPositionWithOffset(at, 0);
+        } catch (Throwable t) { SpLog.swallowed(t); }
+    }
+
     /** {@code vw}: the page's layout width (to scale its px to the screen). */
     void setData(String json, float vw, boolean fresh) {
         try {
@@ -888,6 +910,7 @@ final class NativeBrowseGrid extends FrameLayout {
                 lastPadT = px(layout.padT);
             }
             if (fresh) {
+                stashItems = null;
                 idx = 0;
                 idxKey = "";
                 lastScrollY = -1f;
@@ -971,6 +994,7 @@ final class NativeBrowseGrid extends FrameLayout {
     void clear() {
         handler.removeCallbacks(holdTimeout);
         holdPending = false;
+        if (paging() && !items.isEmpty() && items.size() > 0) { stashItems = items; stashKey = pagerKey; stashQuery = pagerQuery; stashOffset = pagerOffset; stashTotal = pagerTotal; stashFocus = idxKey; }
         items = new ArrayList<>();
         indexSections();
         idx = 0;
