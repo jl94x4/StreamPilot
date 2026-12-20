@@ -51,7 +51,6 @@ object NativeBrowse {
     private var tabData = ""                  // the tab's own grid, kept for Back out of a collection / studio
     private var curLayout: JSONObject? = null
     private var studioMeta: Map<String, JSONObject> = emptyMap()
-    private var pickerIds: List<String> = emptyList()
     private var host: Activity? = null
 
     private fun sortIds(type: String): List<String> {
@@ -80,35 +79,32 @@ object NativeBrowse {
         // often half way down the grid)
         if (event == "railHandoff" && rowId == "left" && key.startsWith("lh~")) { NativeChrome.openMenu(); return true }
         val a = host ?: return false
+        if (listMenuEvent(event, rowId)) return true
         if (event == "edgeUp" && tabMode == "home") { NativeHomePlugin.instance?.focusHeaderNative("lh~library-tab-home"); return true }
-        if (event == "back" && pickerIds.isEmpty() && subName.isNotEmpty()) { upFromSub(a); return true }
-        if (event == "back" && pickerIds.isEmpty() && tabMode != "browse") { openTab(a, "browse"); return true }
+        if (event == "back" && subName.isNotEmpty()) { upFromSub(a); return true }
+        if (event == "back" && tabMode != "browse") { openTab(a, "browse"); return true }
         if (event == "railOpen" && key == "lh~library-filters") { openFilters(a); return true }
         if (event == "railOpen" && key == "lh~library-options") { openOptions(a); return true }
         if (event == "railOpen" && key.startsWith("lh~library-tab-")) { openTab(a, key.removePrefix("lh~library-tab-")); return true }
         if (event == "browseOpen" && tabMode != "browse" && subName.isEmpty() && key.isNotEmpty()) { openSub(a, key); return true }
-        if (event == "dialogPick" && pickerIds.isNotEmpty()) {
-            val id = pickerIds.getOrNull(key.removePrefix("pk~").toIntOrNull() ?: -1)
-            pickerIds = emptyList(); NativeHomePlugin.instance?.showDialogJson(null)
-            if (id != null) {
-                val base = { v: String -> v.replace(Regex(":(asc|desc)$"), "") }
-                var next = id
-                if (base(id) == base(curSort)) next = if (curSort.endsWith(":desc")) (if (base(curSort) == "titleSort") "titleSort" else base(curSort) + ":asc") else base(curSort) + ":desc"
-                val st = LibraryStates.get(curKey) ?: JSONObject().put("media", JSONObject())
-                st.put("sort", next); LibraryStates.put(curKey, st)
-                open(a, curKey, curTitle, curType)
-            }
-            return true
-        }
         if ((event == "railOpen") && key == "lh~library-sort") {
             val c = a.applicationContext
-            val ids = sortIds(curType); pickerIds = ids
-            val buttons = JSONArray(); ids.forEachIndexed { i, id -> buttons.put(JSONObject().put("l", sortLabel(c, id)).put("k", "pk~$i")) }
-            NativeHomePlugin.instance?.showDialogJson(JSONObject().put("title", "Sort").put("buttons", buttons).put("accent", NativeTheme.spaced(NativeTheme.accent)).toString())
+            val ids = sortIds(curType)
+            val picks = ids.map { id -> { applySort(a, id) } }
+            showListMenu(a, "Sort", ids.map { sortLabel(c, it) }, ids.indexOf(curSort), "lh~library-sort", null, picks)
             return true
         }
-        if (event == "back" && pickerIds.isNotEmpty()) { pickerIds = emptyList(); NativeHomePlugin.instance?.showDialogJson(null); return true }
         return false
+    }
+
+    /** A sort was picked: the one already on flips direction (as on the web page), any other starts ascending/default. */
+    private fun applySort(a: Activity, id: String) {
+        val base = { v: String -> v.replace(Regex(":(asc|desc)$"), "") }
+        var next = id
+        if (base(id) == base(curSort)) next = if (curSort.endsWith(":desc")) (if (base(curSort) == "titleSort") "titleSort" else base(curSort) + ":asc") else base(curSort) + ":desc"
+        val st = LibraryStates.get(curKey) ?: JSONObject().put("media", JSONObject())
+        st.put("sort", next); LibraryStates.put(curKey, st)
+        open(a, curKey, curTitle, curType)
     }
 
     private var recentLib = ""
@@ -304,8 +300,7 @@ object NativeBrowse {
         val c = a.applicationContext
         val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(c, AppPrefs(c).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val scan = s.t("mediaPlayerPage.libraryScanFiles"); val refresh = s.t("mediaPlayerPage.libraryRefreshMeta")
-        android.app.AlertDialog.Builder(a).setTitle(curTitle.ifEmpty { s.t("mediaPlayerPage.libraryOptions") }).setItems(arrayOf(scan, refresh)) { _, i ->
-            val doRefresh = i == 1
+        fun run(doRefresh: Boolean) {
             Thread {
                 val msg = try {
                     routes(a).handle("/api/media-player/library/" + java.net.URLEncoder.encode(curKey, "UTF-8") + "/scan", "POST", "", JSONObject().put("refresh", doRefresh), setOf("all"))
@@ -313,7 +308,50 @@ object NativeBrowse {
                 } catch (e: Exception) { android.util.Log.w("NativeBoot", "library scan failed: ${SpLog.msg(e)}"); s.t("mediaPlayerPage.libraryScanFailed") }
                 a.runOnUiThread { android.widget.Toast.makeText(a, msg, android.widget.Toast.LENGTH_LONG).show() }
             }.start()
-        }.show()
+        }
+        showListMenu(a, curTitle.ifEmpty { s.t("mediaPlayerPage.libraryOptions") }, listOf(scan, refresh), -1, "lh~library-options", null, listOf({ run(false) }, { run(true) }))
+    }
+
+    // ---- the list menu: the same panel as the context menu on a held Home poster, for every popup a library opens ----
+    private var menuPicks: List<() -> Unit> = emptyList()
+    private var menuOnBack: (() -> Unit)? = null
+    private var menuReturnKey = ""
+    private var menuBackAt = 0L
+
+    /** Shows [labels] as the held-poster context menu. [cur] gets the tick (-1 none); [chev] marks rows that open another list. Back runs [onBack] (a parent list) or closes it. */
+    private fun showListMenu(a: Activity, title: String, labels: List<String>, cur: Int, returnKey: String, onBack: (() -> Unit)?, picks: List<() -> Unit>, chev: Set<Int> = emptySet()) {
+        val items = JSONArray()
+        labels.forEachIndexed { i, l ->
+            items.put(JSONObject().put("k", "row").put("label", l).put("chev", i in chev).put("dis", false).put("sub", false).put("cur", i == cur).put("tick", i == cur))
+        }
+        menuPicks = picks; menuOnBack = onBack; menuReturnKey = returnKey
+        NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", title).put("server", "").put("logoUrl", "").put("logoData", "").put("items", items).toString())
+    }
+
+    private fun closeListMenu() {
+        menuPicks = emptyList(); menuOnBack = null
+        NativeHomePlugin.instance?.showMenuJson(null)
+        val key = menuReturnKey
+        if (key.isNotEmpty()) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHomePlugin.instance?.focusHeaderNative(key) }, 120)
+    }
+
+    /** menuPick / menuBack of a list menu a library opened. */
+    private fun listMenuEvent(event: String, rowId: String): Boolean {
+        if (menuPicks.isEmpty()) return false
+        if (event == "menuBack" || event == "back") {
+            // one press of Back arrives as both events: only the first counts (the second would close the parent list the first just opened)
+            val now = System.currentTimeMillis()
+            if (now - menuBackAt < 500) return true
+            menuBackAt = now
+            val b = menuOnBack; if (b != null) { b() } else closeListMenu()
+            return true
+        }
+        if (event != "menuPick") return false
+        val pick = menuPicks.getOrNull(rowId.toIntOrNull() ?: -1) ?: return true
+        val before = menuPicks
+        pick()
+        if (menuPicks === before) closeListMenu() // the row opened no other list: this one is done
+        return true
     }
 
     // ---- Filters: a list of switches and groups, then a group's values (stock Android lists, D-pad scrollable) ----
@@ -356,8 +394,8 @@ object NativeBrowse {
 
     private fun showFilterMain(a: Activity, data: JSONObject) {
         val st = curState()
-        val labels = ArrayList<String>(); val acts = ArrayList<String>()
-        fun sw(id: String, label: String, on: Boolean) { labels.add((if (on) "✓  " else "") + label); acts.add("t:$id") }
+        val labels = ArrayList<String>(); val picks = ArrayList<() -> Unit>(); val chev = HashSet<Int>()
+        fun sw(id: String, label: String, on: Boolean) { labels.add((if (on) "✓  " else "") + label); picks.add { applyFilter(a, JSONObject().put("kind", "toggle").put("id", id)) } }
         if (curType == "movie" || curType == "show") {
             sw("unwatched", "Unwatched", st.optBoolean("unwatched")); sw("inProgress", "In progress", st.optBoolean("inProgress"))
             sw("hdr", "HDR", st.optBoolean("hdr")); sw("duplicate", "Duplicates", st.optBoolean("duplicate"))
@@ -367,32 +405,27 @@ object NativeBrowse {
             if (rows.length() == 0) continue
             val cur = facetValue(st, g)
             val curTitle = (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { it.optString("key") == cur }?.optString("title") ?: cur
-            labels.add(if (cur.isEmpty()) label else "$label: $curTitle"); acts.add("g:$g")
+            labels.add(if (cur.isEmpty()) label else "$label: $curTitle"); chev.add(labels.size - 1)
+            picks.add { showFilterValues(a, data, g) }
         }
-        labels.add("Clear all"); acts.add("clear")
-        android.app.AlertDialog.Builder(a).setTitle("Filters").setItems(labels.toTypedArray()) { _, i ->
-            val act = acts[i]
-            when {
-                act.startsWith("t:") -> applyFilter(a, JSONObject().put("kind", "toggle").put("id", act.removePrefix("t:")))
-                act == "clear" -> applyFilter(a, JSONObject().put("kind", "clear"))
-                else -> showFilterValues(a, data, act.removePrefix("g:"))
-            }
-        }.show()
+        labels.add("Clear all"); picks.add { applyFilter(a, JSONObject().put("kind", "clear")) }
+        showListMenu(a, "Filters", labels, -1, "lh~library-filters", null, picks, chev)
     }
 
     private fun showFilterValues(a: Activity, data: JSONObject, g: String) {
         val rows = data.optJSONArray(plural(g)) ?: return
         val cur = facetValue(curState(), g)
-        val keys = ArrayList<String>(); val labels = ArrayList<String>()
-        keys.add(""); labels.add((if (cur.isEmpty()) "✓  " else "") + "All")
+        val labels = ArrayList<String>(); val picks = ArrayList<() -> Unit>()
+        var curIdx = if (cur.isEmpty()) 0 else -1
+        labels.add("All"); picks.add { applyFilter(a, JSONObject().put("kind", "pick").put("id", g).put("value", "")) }
         for (i in 0 until minOf(rows.length(), 500)) {
             val r = rows.getJSONObject(i); val k = r.optString("key")
-            keys.add(k); labels.add((if (k == cur) "✓  " else "") + r.optString("title"))
+            if (k == cur) curIdx = labels.size
+            labels.add(r.optString("title")); picks.add { applyFilter(a, JSONObject().put("kind", "pick").put("id", g).put("value", k)) }
         }
         val title = facetLabels.firstOrNull { it.first == g }?.second ?: g
-        android.app.AlertDialog.Builder(a).setTitle(title).setItems(labels.toTypedArray()) { _, i ->
-            applyFilter(a, JSONObject().put("kind", "pick").put("id", g).put("value", keys[i]))
-        }.show()
+        // Back goes up to the Filters list, not out of the popup
+        showListMenu(a, title, labels, curIdx, "lh~library-filters", { showFilterMain(a, data) }, picks)
     }
 
     private fun applyFilter(a: Activity, action: JSONObject) {
