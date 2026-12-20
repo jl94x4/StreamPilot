@@ -14,6 +14,8 @@ class PersonProfilesTest {
         val profiles = PersonProfiles(f.transport, { "fixture" }, { "TOKEN" })
         val actual = LibraryPages(PlexClient(f.state, f.transport), f.state, profileFor = profiles::discoverPerson)
             .person(java.net.URLDecoder.decode(f.route.substringBefore('?').substringAfterLast('/'), "UTF-8"), query(f.route))
+        // the signature picture is new in the native page: the recordings of the JS client do not have it
+        actual.optJSONObject("profile")?.remove("signature")
         assertNull("$name differs from the JS client", Fixture.same(actual, f.expected))
     }
 
@@ -22,6 +24,15 @@ class PersonProfilesTest {
     @Test fun someoneOnlyKnownByIdGetsTheirNameFromPlex() = page("person_noname")
     @Test fun anObscureNameGetsNoProfile() = page("person_obscure")
     @Test fun anUnknownPersonIsEmpty() = page("person_none")
+
+    @Test fun signatureUrlPointsAtCommonsAndRefusesOddNames() {
+        val p = PersonProfiles({ _, _, _ -> null }, { "c" }, { "" })
+        assertEquals("https://commons.wikimedia.org/wiki/Special:FilePath/Tom%20Cruise%20signature.svg?width=700", p.signatureUrl("Tom_Cruise_signature.svg"))
+        assertNull(p.signatureUrl(null))
+        assertNull(p.signatureUrl("  "))
+        assertNull(p.signatureUrl("a/b.png"))
+        assertNull(p.signatureUrl("a?b.png"))
+    }
 
     @Test fun wikiTextDropsMarkupAndDecodesEntities() {
         val p = PersonProfiles({ _, _, _ -> null }, { "c" }, { "" })

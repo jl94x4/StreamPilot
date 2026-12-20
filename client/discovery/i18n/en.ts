@@ -4172,6 +4172,7 @@ export const en = {
         creditCount: '{count} titles',
         living: 'Living',
         deceased: 'Deceased',
+        signature: 'Signature',
         birthday: 'Birthday',
         birthplace: 'Born in',
         deathday: 'Died',

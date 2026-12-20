@@ -18,6 +18,14 @@ class PersonScreenTest {
 
     private fun credit(year: Int?, tv: Boolean = false) = PersonScreen.Credit("i$year$tv", "T", year, tv, "", false, "")
 
+    @Test fun signatureTileShowsOnlyWithASignature() {
+        val with = p.page("Name", JSONObject().put("biography", "x").put("signature", "https://example.test/sig.png"), emptyList(), emptyList(), s + ("signature" to "Signature"), "en", false, false).toString()
+        val without = p.page("Name", JSONObject().put("biography", "x"), emptyList(), emptyList(), s + ("signature" to "Signature"), "en", false, false).toString()
+        assertTrue(with.contains("https://example.test/sig.png"))
+        assertTrue(with.contains("SIGNATURE"))
+        assertTrue(!without.contains("SIGNATURE"))
+    }
+
     @Test fun ageCountsWholeYears() {
         assertEquals(55, p.ageYears("1971-03-12"))
         assertEquals(54, p.ageYears("1971-12-05"))

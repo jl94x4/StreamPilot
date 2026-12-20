@@ -72,7 +72,23 @@ class PersonProfiles(
         return (0 until claims.length()).map { Js.str(at(claims.optJSONObject(it), "mainsnak", "datavalue", "value", "id")).trim() }.filter { Regex("^Q\\d+$").matches(it) }
     }
 
-    private class EntityFacts(val label: String?, val birthday: String?, val deathday: String?, val placeOfBirth: String?, val placeOfDeath: String?)
+    /** The picture of their signature on Wikimedia Commons (Wikidata P109), at a size that suits the page; null when there is none. */
+    fun signatureUrl(fileName: String?): String? {
+        val name = (fileName ?: "").trim().replace('_', ' ')
+        if (name.isEmpty() || name.length > 200 || name.contains('/') || name.contains('?') || name.contains('#')) return null
+        return "https://commons.wikimedia.org/wiki/Special:FilePath/${enc(name)}?width=700"
+    }
+
+    private fun wikidataFile(entity: JSONObject?, prop: String): String? {
+        val claims = at(entity, "claims", prop) as? JSONArray ?: return null
+        for (i in 0 until claims.length()) {
+            val v = at(claims.optJSONObject(i), "mainsnak", "datavalue", "value")
+            if (v is String && v.isNotBlank()) return v
+        }
+        return null
+    }
+
+    private class EntityFacts(val label: String?, val birthday: String?, val deathday: String?, val placeOfBirth: String?, val placeOfDeath: String?, val signature: String?)
 
     private fun entityFacts(qid: String): EntityFacts? {
         if (!Regex("^Q\\d+$").matches(qid)) return null
@@ -90,10 +106,10 @@ class PersonProfiles(
             died = deathIds.map { labelOf(it) }.firstOrNull { it != null }
         }
         val label = jsTrim(Js.str(at(entity, "labels", "en", "value"))).ifEmpty { null }
-        return EntityFacts(label, wikidataTime(entity, "P569"), wikidataTime(entity, "P570"), born, died)
+        return EntityFacts(label, wikidataTime(entity, "P569"), wikidataTime(entity, "P570"), born, died, signatureUrl(wikidataFile(entity, "P109")))
     }
 
-    private class PageFacts(val name: String, val biography: String?, val birthday: String?, val deathday: String?, val placeOfBirth: String?, val placeOfDeath: String?, val dept: String?)
+    private class PageFacts(val name: String, val biography: String?, val birthday: String?, val deathday: String?, val placeOfBirth: String?, val placeOfDeath: String?, val dept: String?, val signature: String? = null)
 
     private fun pageFacts(wikiTitle: String): PageFacts? {
         val titleKey = enc(wikiTitle.replace(" ", "_"))
@@ -111,7 +127,7 @@ class PersonProfiles(
         val dept = if (Regex("actor|actress|filmmaker|director|producer", RegexOption.IGNORE_CASE).containsMatchIn(head))
             (if (Regex("director|filmmaker|producer", RegexOption.IGNORE_CASE).containsMatchIn(extract.take(220))) "Directing" else "Acting") else null
         return PageFacts(Js.str(Js.first(page.opt("title"), wikiTitle)).replace("_", " "), if (extract.length >= 80) extract else null,
-            entity?.birthday, entity?.deathday, entity?.placeOfBirth, entity?.placeOfDeath, dept)
+            entity?.birthday, entity?.deathday, entity?.placeOfBirth, entity?.placeOfDeath, dept, entity?.signature)
     }
 
     private fun occupationScore(text: String): Int {
@@ -127,10 +143,10 @@ class PersonProfiles(
         "actor|actress|voice|narrator|filmmaker|director|screenwriter|producer|presenter|broadcaster|comedian|television|film|host|singer|musician|stunt|cinematograph|reporter|journalist|chef|personality|wrestler|model|entertainer",
         RegexOption.IGNORE_CASE).containsMatchIn(text)
 
-    private fun profile(name: String, biography: String?, birthday: String?, deathday: String?, placeOfBirth: String?, placeOfDeath: String?, dept: String?, tmdbId: Any? = nullValue) =
+    private fun profile(name: String, biography: String?, birthday: String?, deathday: String?, placeOfBirth: String?, placeOfDeath: String?, dept: String?, tmdbId: Any? = nullValue, signature: String? = null) =
         JSONObject().put("name", name).put("tmdbId", tmdbId ?: nullValue).put("biography", biography ?: nullValue).put("birthday", birthday ?: nullValue)
             .put("deathday", deathday ?: nullValue).put("placeOfBirth", placeOfBirth ?: nullValue).put("placeOfDeath", placeOfDeath ?: nullValue)
-            .put("knownForDepartment", dept ?: nullValue).put("profilePath", nullValue)
+            .put("knownForDepartment", dept ?: nullValue).put("profilePath", nullValue).put("signature", signature ?: nullValue)
 
     /** `loadWikipediaPerson`: Wikidata for the facts, Wikipedia for the biography. */
     fun wikipediaPerson(name: String): JSONObject? {
@@ -153,7 +169,7 @@ class PersonProfiles(
             val facts = if (wikiTitle.isNotEmpty()) pageFacts(wikiTitle) else null
             val dept = facts?.dept ?: if (Regex("director|filmmaker").containsMatchIn(desc)) "Directing" else if (Regex("actor|actress").containsMatchIn(desc)) "Acting" else null
             return profile(label.ifEmpty { queryName }, facts?.biography, entity!!.birthday ?: facts?.birthday, entity.deathday ?: facts?.deathday,
-                entity.placeOfBirth ?: facts?.placeOfBirth, entity.placeOfDeath ?: facts?.placeOfDeath, dept)
+                entity.placeOfBirth ?: facts?.placeOfBirth, entity.placeOfDeath ?: facts?.placeOfDeath, dept, signature = entity.signature ?: facts?.signature)
         }
         val searchData = wikiApiJson("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${enc(queryName)}&format=json&origin=*&srlimit=8")
         val rows = searchData?.optJSONObject("query")?.optJSONArray("search")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
@@ -165,7 +181,7 @@ class PersonProfiles(
             val facts = pageFacts(row.title) ?: continue
             if (!isScreenPerson("${row.snippet} ${(facts.biography ?: "").take(360)}")) continue
             if (facts.biography != null || facts.birthday != null || facts.placeOfBirth != null) {
-                return profile(queryName, facts.biography, facts.birthday, facts.deathday, facts.placeOfBirth, facts.placeOfDeath, facts.dept)
+                return profile(queryName, facts.biography, facts.birthday, facts.deathday, facts.placeOfBirth, facts.placeOfDeath, facts.dept, signature = facts.signature)
             }
         }
         return null
@@ -209,6 +225,7 @@ class PersonProfiles(
             .put("placeOfBirth", Js.first(match.opt("placeOfBirth"), fromWiki("placeOfBirth")) ?: nullValue)
             .put("placeOfDeath", fromWiki("placeOfDeath") ?: nullValue)
             .put("profilePath", nullValue)
+            .put("signature", fromWiki("signature") ?: nullValue)
             .put("tmdbId", LibraryPages.pickPersonTmdbId(match) ?: nullValue)
     }
 }

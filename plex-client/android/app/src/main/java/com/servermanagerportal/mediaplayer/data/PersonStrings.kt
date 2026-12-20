@@ -8,7 +8,7 @@ package com.servermanagerportal.mediaplayer.data
 object PersonStrings {
     val KEYS = listOf("more", "showLess", "noBiography", "fullFilmography", "filmographyCount", "knownForOnServer", "careerLabel", "careerSpan", "careerYears",
         "busiestDecade", "decadeLabel", "creditsLabel", "creditsSplit", "nextBirthday", "inDays", "today", "yearsOld", "bornLabel", "diedLabel", "aged",
-        "birthplaceLabel", "deathplaceLabel", "movieType", "showType", "onServerBadge", "living", "deceased")
+        "birthplaceLabel", "deathplaceLabel", "movieType", "showType", "onServerBadge", "living", "deceased", "signature")
 
     private val HOLD = mapOf("count" to "{count}", "from" to "{from}", "to" to "{to}", "decade" to "{decade}", "movies" to "{movies}", "shows" to "{shows}", "name" to "{name}")
 

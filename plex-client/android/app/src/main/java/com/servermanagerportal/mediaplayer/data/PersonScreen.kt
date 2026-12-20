@@ -177,6 +177,25 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
             .put("borderColor", "#17FFFFFF").put("gap", 0).put("children", kids)
     }
 
+    /**
+     * Their signature, from Wikimedia Commons (Wikidata's "signature" picture): a small tile under the facts, drawn in white
+     * whatever colour the ink is. Only when there is one; the same size on TV and phone.
+     */
+    private fun signatureBox(profile: JSONObject?, strings: Map<String, String>, accent: String): JSONObject? {
+        val url = Js.str(profile?.opt("signature")).trim()
+        if (url.isEmpty()) return null
+        val label = JSONObject().put("type", "row").put("widths", JSONArray().put(8.0).put(0.0)).put("gap", 3.5).put("vcenter", true).put("children", arr(
+            JSONObject().put("type", "icon").put("url", "pencil").put("iw", 8.0).put("ih", 8.0).put("color", rgba(accent, 1.0)),
+            text(strings["signature"].orEmpty().ifEmpty { "Signature" }.uppercase(), 6.0, 700, "#73FFFFFF", 8.0, spacing = 0.14)))
+        val ink = JSONObject().put("type", "image").put("url", url).put("iw", if (phone) 120.0 else 150.0).put("ih", if (phone) 36.0 else 44.0)
+            .put("fit", "contain").put("tint", true).put("top", 4.0)
+        val box = JSONObject().put("type", "box").put("pad", 7.0).put("radius", 7.65).put("fill", "#0DFFFFFF").put("border", 0.5)
+            .put("borderColor", "#17FFFFFF").put("gap", 0).put("children", arr(label, ink))
+        // one tile wide, like the facts above it
+        return JSONObject().put("type", "row").put("cols", 2).put("fixed", true).put("gap", 6.75).put("top", 7.5 * REM)
+            .put("children", arr(box, JSONObject().put("type", "spacer").put("h", 1.0)))
+    }
+
     private fun tileRow(tiles: List<Tile>, top: Double, accent: String) = JSONObject().put("type", "row").put("cols", 2).put("fixed", true).put("gap", 6.75).put("top", top * REM)
         .put("children", JSONArray().also { a -> tiles.forEach { a.put(tileBox(it, accent)) } })
 
@@ -226,6 +245,7 @@ class PersonScreen(private val today: () -> LocalDate = { LocalDate.now(ZoneOffs
         if (life.isNotEmpty()) blocks.put(tileRow(life, 5.5, accent))
         val glance = glance(rows, birthday, deceased, strings)
         if (glance.isNotEmpty()) blocks.put(tileRow(glance, if (life.isNotEmpty()) 7.5 else 10.0, accent))
+        signatureBox(profile, strings, accent)?.let { blocks.put(it) }
         val bio = Js.str(profile?.opt("biography")).trim()
         val (preview, rest, hasMore) = bioPreview(bio)
         val shown = if (bio.isEmpty()) fill(strings["noBiography"].orEmpty(), "name" to name)
