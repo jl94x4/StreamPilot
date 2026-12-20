@@ -259,12 +259,20 @@ class HeroEnrichment(
         return if (still.startsWith("https://")) still else ""
     }
 
+    /** Set by [provider] when a request failed for a reason that says nothing about the title (no connection, a timeout, Plex busy), so the title is asked again next time instead of being written off. */
+    private val lookupFailed = ThreadLocal<Boolean>()
+
     private fun provider(url: String, token: String): JSONObject? = try {
         val full = if (token.isEmpty()) url else url + (if (url.contains('?')) "&" else "?") + "X-Plex-Token=" + token
         transport.get(full, PlexHeaders.build(clientId(), token), providerTimeoutMs)?.let { JSONObject(it) }
-    } catch (_: Exception) { null }
+    } catch (e: PlexHttpException) {
+        // 404 and the like: Plex answered, it has nothing; 408 / 429 / 5xx: it could not answer now
+        if (e.status == 408 || e.status == 429 || e.status >= 500) lookupFailed.set(true)
+        null
+    } catch (_: Exception) { lookupFailed.set(true); null }
 
     private fun lookupCover(kind: String, id: String): String {
+        lookupFailed.set(false)
         val tokens = providerTokens().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         for (token in tokens) {
             for (path in listOf("$kind/$id", id)) {
@@ -273,7 +281,7 @@ class HeroEnrichment(
                 if (still.isNotEmpty()) { covers.covers[id] = still; return still }
             }
         }
-        covers.misses.add(id)
+        if (lookupFailed.get() != true) covers.misses.add(id) // a lookup that could not reach Plex is tried again on the next Home
         return ""
     }
 
