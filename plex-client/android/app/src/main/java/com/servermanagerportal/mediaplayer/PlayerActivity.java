@@ -3484,7 +3484,7 @@ public class PlayerActivity extends AppCompatActivity {
      * pushed Android to throw away the app's main screen while the player was open.
      */
     private Bitmap downloadLogoBitmap(String url, Map<String, String> headers, int maxSide) {
-        if (url == null || url.isEmpty()) return null; // nothing to fetch (a title with no logo): not an error
+        if (url == null || url.isEmpty() || "null".equals(url)) return null; // nothing to fetch (a title with no logo, or a JSON null that became the text "null"): not an error
         HttpURLConnection conn = null;
         try {
             URL parsed = new URL(url);
