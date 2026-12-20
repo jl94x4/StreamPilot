@@ -678,6 +678,8 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean seekRecoveryUsed;
     /** Audio output died mid-playback (AudioTrack write failed, e.g. older Shield firmware). Rebuilt in place, a few times. */
     private int audioSinkRecoveries;
+    /** The video renderer that decides how Dolby Vision plays (profile 7 / 8.1 / stripped), for one retry on a decoder failure. */
+    private DoviVideoRenderer dviRenderer;
     /** Bitstream is on but the platform did not list TrueHD, so it was offered to the sink anyway. */
     private boolean forcedBitstream;
     /** That attempt failed once: TrueHD / DTS go back to being decoded by FFmpeg. */
@@ -1181,8 +1183,9 @@ public class PlayerActivity extends AppCompatActivity {
                     ArrayList<Renderer> out
                 ) {
                     // Dolby Vision profile 7 plays as profile 8.1 (as Kodi does); everything else is the stock renderer
-                    out.add(new DoviVideoRenderer(context, mediaCodecSelector, enableDecoderFallback,
-                        eventHandler, eventListener, allowedVideoJoiningTimeMs));
+                    dviRenderer = new DoviVideoRenderer(context, mediaCodecSelector, enableDecoderFallback,
+                        eventHandler, eventListener, allowedVideoJoiningTimeMs);
+                    out.add(dviRenderer);
                 }
 
                 @Override
@@ -2073,6 +2076,7 @@ public class PlayerActivity extends AppCompatActivity {
                 Log.e(TAG, "ExoPlayer error " + error.getErrorCodeName(), error);
                 // The server ended the session: a fallback would only start a new one.
                 if (serverTerminated) return;
+                if (tryDolbyVisionStripRetry(error)) return;
                 if (tryAudioSinkRecovery(error)) return;
                 if (!liveStream && trySeekRecovery(error)) return;
                 if (!liveStream && tryStreamFallback(error)) return;
@@ -7371,6 +7375,36 @@ public class PlayerActivity extends AppCompatActivity {
      * once at that timestamp. Errors from the stream being replaced are ignored.
      */
     /**
+     * A video decoder that fails on a Dolby Vision stream (init, query, decoding, format beyond what it
+     * takes) gets one more go as plain HEVC with the Dolby Vision data stripped, as Plezy does, before
+     * any server fallback. The renderer keeps the choice, so the next prepare opens it that way.
+     */
+    private boolean tryDolbyVisionStripRetry(PlaybackException error) {
+        int code = error.errorCode;
+        if (code != PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+            && code != PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED
+            && code != PlaybackException.ERROR_CODE_DECODING_FAILED
+            && code != PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
+            && code != PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED) {
+            return false;
+        }
+        if (player == null || dviRenderer == null || !dviRenderer.requestStrip()) return false;
+        Log.w(TAG, "Video decoder failed on Dolby Vision (" + error.getErrorCodeName() + "), retrying as plain HEVC");
+        playbackError = false;
+        hideError();
+        long position = Math.max(0, player.getCurrentPosition());
+        try {
+            player.seekTo(position);
+            player.prepare();
+            if (!userPaused) player.setPlayWhenReady(true);
+        } catch (Throwable t) {
+            Log.e(TAG, "Dolby Vision retry failed", t);
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * ERROR_CODE_AUDIO_TRACK_WRITE_FAILED (-6 = dead object) leaves the player idle although sound was
      * playing. Preparing again rebuilds the audio sink at the same position, so a one-off audio
      * output hiccup does not end playback or show an error.
@@ -7659,8 +7693,26 @@ public class PlayerActivity extends AppCompatActivity {
         if (next == null && currentUrl.contains("/video/:/transcode/")) return false;
         if (next == null || next.equals(currentUrl)) return false;
         Log.w(TAG, "Stream fallback → " + PlaybackUrls.summarizeUrl(next));
-        long offset = contentPositionMs();
-        applyUpdateSrc(next, headersJson, offset, false);
+        final long offset = contentPositionMs();
+        if (!PlaybackUrls.isTranscodeUrl(next)) {
+            applyUpdateSrc(next, headersJson, offset, false);
+            return true;
+        }
+        // A transcode session must be asked for its decision before the first start.m3u8, or Plex
+        // answers that start with a 400 (the failure seen on Dolby Vision titles). The web player did
+        // this too; the player's own first request must not be the first start.
+        markStreamSwap();
+        setBufferingVisible(true);
+        final String target = next;
+        final Map<String, String> sendHeaders = headersWithCookies(target, PlaybackUrls.parseHeaders(headersJson));
+        final int gen = ++nativeRebuildGen;
+        SEEK_EXECUTOR.execute(() -> {
+            PlaybackUrls.warmTranscode(target, sendHeaders);
+            mainHandler.post(() -> {
+                if (gen != nativeRebuildGen || finishing || player == null) return;
+                applyUpdateSrc(target, headersJson, offset, false);
+            });
+        });
         return true;
     }
 

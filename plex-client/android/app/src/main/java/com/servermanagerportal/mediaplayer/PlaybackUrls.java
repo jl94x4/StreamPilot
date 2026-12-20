@@ -251,4 +251,41 @@ final class PlaybackUrls {
         } catch (Exception ignored) { SpLog.swallowed(ignored); }
         return headers;
     }
+
+    private static int plexGet(String url, Map<String, String> headers, int timeoutMs, @Nullable String accept) {
+        java.net.HttpURLConnection conn = null;
+        try {
+            conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(timeoutMs);
+            if (headers != null) for (Map.Entry<String, String> e : headers.entrySet()) conn.setRequestProperty(e.getKey(), e.getValue());
+            if (accept != null) conn.setRequestProperty("Accept", accept);
+            int code = conn.getResponseCode();
+            try (java.io.InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
+                if (in != null) { byte[] buf = new byte[4096]; while (in.read(buf) >= 0) { /* drain */ } }
+            }
+            return code;
+        } catch (Exception e) {
+            return -1;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    /**
+     * Plex answers the first start.m3u8 of a session with a 400 unless it was asked for its
+     * transcode decision first (what Plex's own apps do, and what the web player did). Ask for the
+     * decision, start the session, and on a 400 ask again once, so the player's own request is not
+     * the first start. Blocking: call off the main thread. Anything but a start URL is left alone.
+     */
+    static void warmTranscode(String startUrl, Map<String, String> headers) {
+        if (startUrl == null || !startUrl.matches("(?is)^https?://[^?]*/transcode/universal/start\\.m3u8(\\?.*)?$")) return;
+        String decision = startUrl.replaceFirst("(?i)start\\.m3u8", "decision");
+        String hls = "application/vnd.apple.mpegurl, application/x-mpegURL, */*";
+        plexGet(decision, headers, 8000, null);
+        if (plexGet(startUrl, headers, 15000, hls) == 400) {
+            plexGet(decision, headers, 8000, null);
+            plexGet(startUrl, headers, 15000, hls);
+        }
+    }
 }
