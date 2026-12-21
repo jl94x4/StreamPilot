@@ -142,6 +142,16 @@ final class NativePageView extends FrameLayout {
     private float contentH;
     private float scrollY;
     private ValueAnimator scrollAnim;
+    // The episode row moves as Plex's does: the focused card stays put at the left and the cards slide under it.
+    private static final long RAIL_STEP_MS = 250;
+    private static final long RAIL_HOLD_MS = 130;
+    private static final long RAIL_REPEAT_GAP_MS = 110;
+    private ValueAnimator railAnim;
+    private long lastRailStep;
+    private boolean railHeld;
+    /** How far the other episodes are dimmed, 0 (the row has the remote) to 1 (it does not); eased while drawing. */
+    private float railDim = 1f;
+    private long railDimAt;
     private Node focused;
     private String memoKey = "";
     /** The key setData wanted focused while the view had no width yet (the first layout applies it). */
@@ -512,6 +522,7 @@ final class NativePageView extends FrameLayout {
         boolean reset = root.optBoolean("reset", false) || !want.isEmpty();
         if (reset) moved = false;
         String keep = !want.isEmpty() ? want : focused == null ? memoKey : focused.key;
+        if (railAnim != null) railAnim.cancel();
         roots.clear();
         JSONArray arr = root.optJSONArray("blocks");
         if (arr != null) for (int i = 0; i < arr.length(); i++) {
@@ -1125,7 +1136,11 @@ final class NativePageView extends FrameLayout {
             Node o = n.owner;
             float left = n.x - (o.x), right = left + n.w, view = o.w;
             boolean off = first || left - o.scrollX < 0f || right - o.scrollX > view;
-            if (n.notify) { if (off) o.scrollX = Math.min(Math.max(0f, o.h + 7f - view), Math.max(0f, left)); } // an episode card scrolls to the start, as the web rail does
+            if (n.notify) {
+                float target = Math.min(Math.max(0f, o.h + 7f - view), Math.max(0f, left)); // held at the start until the row runs out of cards
+                if (!touch) scrollRail(o, target, !first);
+                else if (off) o.scrollX = target; // a phone's row is dragged by the finger: only bring the card on screen
+            }
             else if (left - o.scrollX < 0f) o.scrollX = Math.max(0f, left - 8f);
             else if (right - o.scrollX > view) o.scrollX = Math.min(Math.max(0f, o.h - view), right - view + 8f);
         }
@@ -1136,6 +1151,30 @@ final class NativePageView extends FrameLayout {
         if (toTop && first && bottom + margin <= getHeight()) scrollTo(0f, false); // the page opens at its top when the first card already fits there (a layout that settled later must not leave it scrolled)
         else if (top - margin < scrollY) scrollTo(top - margin - padT * k, true);
         else if (bottom + margin > scrollY + getHeight()) scrollTo(bottom + margin - getHeight(), true);
+    }
+
+    /** Slides an episode row to {@code target}: eased over a quarter second for a press, quick and even while the key is held. */
+    private void scrollRail(Node rail, float target, boolean animate) {
+        if (railAnim != null) railAnim.cancel();
+        if (!animate || Math.abs(target - rail.scrollX) < 0.5f) {
+            rail.scrollX = target;
+            body.invalidate();
+            return;
+        }
+        railAnim = ValueAnimator.ofFloat(rail.scrollX, target);
+        railAnim.setDuration(NativeMotion.dur(railHeld ? RAIL_HOLD_MS : RAIL_STEP_MS));
+        railAnim.setInterpolator(railHeld ? new android.view.animation.LinearInterpolator() : new android.view.animation.AccelerateDecelerateInterpolator());
+        railAnim.addUpdateListener(a -> {
+            rail.scrollX = (float) a.getAnimatedValue();
+            body.invalidate();
+        });
+        railAnim.start();
+    }
+
+    /** The episode a row shows as its own when the remote is elsewhere: the one last on, else where Down would land. */
+    private boolean isRailCurrent(Node card) {
+        if (lastEpisodeKey != null && hasKeyIn(card.owner, lastEpisodeKey)) return lastEpisodeKey.equals(card.key);
+        return card.enter;
     }
 
     /** The nearest focusable card in a direction (a card whose centre lies on that side, ranked by distance with a penalty off-axis). */
@@ -1196,6 +1235,13 @@ final class NativePageView extends FrameLayout {
             return true;
         }
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        railHeld = event.getRepeatCount() > 0;
+        if (railHeld && (left || right) && focused != null && focused.notify) {
+            // a held key repeats faster than a card can slide: take the steps at the pace the row can show
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastRailStep < RAIL_REPEAT_GAP_MS) return true;
+            lastRailStep = now;
+        }
         if (focused == null) {
             // The page has no focus (it was rebuilt under the remote): any arrow lands on the first thing that can take it, never a dead page
             Node first = null;
@@ -1286,6 +1332,14 @@ final class NativePageView extends FrameLayout {
         protected void onDraw(Canvas canvas) {
             if (scrollListener != null && scrollY != reportedScrollY) { reportedScrollY = scrollY; scrollListener.onScroll(scrollY); }
             NativeGarlandView.scrolled(this, scrollY > 0f);
+            float dimTo = focused != null && focused.notify && isFocused() ? 0f : 1f;
+            if (railDim != dimTo) {
+                long now = android.os.SystemClock.uptimeMillis();
+                float step = railDimAt == 0L ? 0.08f : Math.min(1f, (now - railDimAt) / 200f);
+                railDim = dimTo > railDim ? Math.min(dimTo, railDim + step) : Math.max(dimTo, railDim - step);
+                railDimAt = railDim == dimTo ? 0L : now;
+                if (railDim != dimTo) postInvalidateOnAnimation();
+            }
             canvas.save();
             canvas.translate(0f, -scrollY);
             drawBackdrop(canvas);
@@ -1350,15 +1404,7 @@ final class NativePageView extends FrameLayout {
                     if (n.clip) canvas.clipRect(n.x * k, n.y * k - 7f * k, (n.x + n.w) * k, (n.y + n.height) * k + 7f * k); // a tab bar: nothing shows outside its track
                     else canvas.clipRect(n.x * k - 7f * k, n.y * k - 7f * k, Math.max((n.x + n.w) * k + 7f * k, vw * k), (n.y + n.height) * k + 7f * k); // room for a lifted card and its ring; a rail runs on to the screen's edge, as the web's does
                     canvas.translate(-n.scrollX * k, 0f);
-                    boolean pushed = false;
-                    for (Node c : n.kids) {
-                        draw(canvas, c);
-                        // the cards after a lifted episode card are pushed on a little, as the web rail does
-                        if (!pushed && isFocused() && c.kids.size() > 0 && c.kids.get(0) == focused && focused.notify) {
-                            pushed = true;
-                            canvas.translate(7f * k, 0f);
-                        }
-                    }
+                    for (Node c : n.kids) draw(canvas, c);
                     canvas.restore();
                     return;
                 }
@@ -1401,7 +1447,7 @@ final class NativePageView extends FrameLayout {
             int liftSave = 0;
             if (lift) {
                 liftSave = canvas.save();
-                canvas.scale(1.05f, 1.05f, n.x * k, (n.y + n.height / 2f) * k);
+                canvas.scale(1.05f, 1.05f, (n.x + n.w / 2f) * k, (n.y + n.height / 2f) * k); // from its centre, as Plex
             }
             for (Node c : n.kids) draw(canvas, c);
             if (n == focused && "box".equals(n.type) && isFocused() && n.focusFill == 0) {
@@ -1414,7 +1460,8 @@ final class NativePageView extends FrameLayout {
                 rect.set(rn.x * k, rn.y * k, (rn.x + rn.w) * k, (rn.y + rn.height) * k);
                 float r = rn == n ? (n.homeRadius ? (touch ? NativePhoneTheme.radiusPx(rect.width(), rect.height()) : NativeHomeView.radiusPx(getContext())) : n.radius * k) : Math.min(rect.width(), rect.height()) / 2f;
                 if (n.notify) {
-                    // an episode card's ring sits inside its edge, as the web's does
+                    // an episode card's ring sits inside its edge, two dp thick as Plex's is
+                    fillP.setStrokeWidth(Math.max(2f, 2f * k / 1.05f));
                     float sw = fillP.getStrokeWidth();
                     rect.inset(sw / 2f, sw / 2f);
                     canvas.drawRoundRect(rect, Math.max(0f, r - sw / 2f), Math.max(0f, r - sw / 2f), fillP);
@@ -1422,6 +1469,14 @@ final class NativePageView extends FrameLayout {
                     rect.inset(-1.5f * k, -1.5f * k);
                     canvas.drawRoundRect(rect, r + 1.5f * k, r + 1.5f * k, fillP);
                 }
+            }
+            if (n.notify && n.owner != null && !touch && railDim > 0f && !isRailCurrent(n)) {
+                // the row has lost the remote: every episode but its own drops into shadow
+                rect.set(n.x * k, n.y * k, (n.x + n.w) * k, (n.y + n.height) * k);
+                float r = n.homeRadius ? NativeHomeView.radiusPx(getContext()) : n.radius * k;
+                fillP.setStyle(Paint.Style.FILL);
+                fillP.setColor(Math.round(0xA6 * railDim) << 24);
+                canvas.drawRoundRect(rect, r, r, fillP);
             }
             if (NativeTheme.tinsel && "box".equals(n.type) && !n.key.isEmpty() && !n.kids.isEmpty()) {
                 // Christmas: tinsel along the top of a card's picture (season posters, episode stills, rail posters; not round cast photos)

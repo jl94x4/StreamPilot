@@ -664,7 +664,7 @@ object NativeNavigator {
             try {
                 // the neighbours' items are fetched while the remote rests here, so the next step draws from what is held
                 warmEpisodes(context, episode)
-                Thread.sleep(150)
+                Thread.sleep(300) // past the row's slide, and longer than the gap between quick presses: the text changes once the row is at rest
                 var waited = 0
                 while (busy && waited < 6000) { Thread.sleep(200); waited += 200 }
                 if (wantedSpot != episode || drawnSpot == episode || busy) return@Thread
