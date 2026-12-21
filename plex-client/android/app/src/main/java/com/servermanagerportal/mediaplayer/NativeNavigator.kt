@@ -230,6 +230,20 @@ object NativeNavigator {
         try { open(context, key, serverId, replace = true, refresh = true, cached = JSONObject(ex.toString())) } catch (e: Exception) { android.util.Log.w("NativeNav", "redraw of $key failed: ${SpLog.msg(e)}") }
     }
 
+    /** A show's page opens on its first season (Specials only when there is nothing else), not on Watch. */
+    private fun firstSeason(extras: JSONObject): String? {
+        val rails = extras.optJSONArray("rails") ?: return null
+        for (i in 0 until rails.length()) {
+            val rail = rails.optJSONObject(i) ?: continue
+            if (!rail.optBoolean("seasons")) continue
+            val cards = rail.optJSONArray("cards") ?: continue
+            val all = (0 until cards.length()).mapNotNull { cards.optJSONObject(it) }
+            val pick = all.firstOrNull { !it.optString("title").trim().equals("Specials", true) } ?: all.firstOrNull() ?: continue
+            return "rel~" + pick.optString("key")
+        }
+        return null
+    }
+
     private fun openBuilt(context: Context, key: String, serverId: String?, replace: Boolean, focus: String?, spotlight: String, quick: Boolean, refresh: Boolean, keepFocus: Boolean, silent: Boolean, cached: JSONObject?): Boolean {
         val quiet = silent || ghost
         val t0 = System.currentTimeMillis()
@@ -249,7 +263,7 @@ object NativeNavigator {
         withServerIcon(context, extras, key, serverId, settings, warm = cached == null)
         extras.put("glassTabs", settings.optBoolean("glassTabs", true)).put("buttonNames", settings.optBoolean("actionButtonNames", false))
         extras.put("accent", settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) })
-        extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: "act~play:$key")
+        extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: firstSeason(extras) ?: "act~play:$key")
         if (spotlight.isNotEmpty() || (replace && focus != null) || refresh) extras.put("keep", true)
         if (refresh || (spotlight.isNotEmpty() && focus != null && replace && keepFocus)) extras.remove("focusKey")
         // A spotlight build that finishes after the remote has moved on must not redraw the page (it would pull the focus back to the older card)

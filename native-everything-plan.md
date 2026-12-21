@@ -1709,3 +1709,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Home artwork is readied ahead of the remote: the picture, title logo and studio / network mark for the rows above and below (and the next card) load while it rests, and with Plex-style row changes the arriving title waits (400ms at most) for its logo.
 - A live refresh that puts another title under the remote now updates the title block and background with it; resting on a row's first card, a new title arriving in front takes that spot.
 - Back to Home: the card comes back already focused, ring and size in place, instead of showing bare for a moment and growing its ring again.
+- A show's page opens with the first season focused (Specials only if there is nothing else) instead of Watch.
