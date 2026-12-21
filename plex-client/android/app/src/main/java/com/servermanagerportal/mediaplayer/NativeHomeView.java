@@ -633,7 +633,22 @@ final class NativeHomeView extends FrameLayout {
         int r = Math.max(0, Math.min(lastRow, rows.size() - 1));
         int n = rows.get(r).cards.size();
         int c = n > 0 ? Math.max(0, Math.min(lastCol, n - 1)) : 0;
+        focusNow(r, c);
         focusAt(r, c);
+    }
+
+    /**
+     * The card is normally still there when Home comes back: give it the remote before the first frame, ring and size
+     * in place. Waiting for {@link #focusAt} drew it bare for a moment and then grew the ring in again, a visible blink.
+     */
+    private void focusNow(int r, int c) {
+        RecyclerView.ViewHolder vh = rowsView.findViewHolderForAdapterPosition(r);
+        if (!(vh instanceof RowHolder)) return;
+        RecyclerView.ViewHolder card = ((RowHolder) vh).cards.findViewHolderForAdapterPosition(c);
+        if (card == null || !card.itemView.requestFocus()) return;
+        card.itemView.animate().cancel();
+        card.itemView.setScaleX(FOCUS_SCALE);
+        card.itemView.setScaleY(FOCUS_SCALE);
     }
 
     /** Where the remote is: {row, column}. */
