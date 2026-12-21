@@ -648,6 +648,8 @@ object NativeBoot {
 
     private fun drawRows(context: Context, json: String, force: Boolean = false) {
         if (force) { moved = false; deferred = false }
+        // before the unchanged check: a launch whose fresh Home matches the saved one must still keep its cards' details
+        NativeHero.saveCards(context, homeCacheKey(), json, lastDrawn)
         if (json == lastDrawn) return
         if (!force && moved) {
             // The remote is in use: rows that are new (a second server answering late) are slipped in without touching what is drawn; anything else waits
@@ -667,6 +669,7 @@ object NativeBoot {
             val newRows = JSONObject(json).optJSONArray("rows")?.length() ?: 0
             if (newRows < oldRows - 1) return
             prefs.put(homeCacheKey(), old.put("at", System.currentTimeMillis()).put("rows", json).toString())
+            if (isTv(context)) NativeHero.saveCards(context, homeCacheKey(), json)
         } catch (ex: Exception) { SpLog.swallowed(ex) }
     }
     /** How many cards the Continue Watching row of a drawn Home holds. */
@@ -733,6 +736,7 @@ object NativeBoot {
                 if (r0 != null) for (i in 0 until r0.length()) { val c = r0.optJSONObject(i) ?: continue; if (!c.optBoolean("viewMore")) { NativeHero.firstFromRow(c.optString("key")); break } }
             } catch (ex: Exception) { SpLog.swallowed(ex) }
             NativeHero.init(context)
+            NativeHero.loadCards(context, homeCacheKey())
             plugin.showRowsJson(lastDrawn)
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHero.showFirst() }, 500)
             // the release notes as soon as the saved Home is up, not after every server has answered (that could take a while)

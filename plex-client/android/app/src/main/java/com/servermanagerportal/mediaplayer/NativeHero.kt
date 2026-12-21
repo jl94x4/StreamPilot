@@ -69,6 +69,73 @@ object NativeHero {
     /** The first n items put (the top rows), saved so the billboard can be drawn before Home has reloaded. */
     fun snapshot(n: Int): JSONArray { val out = JSONArray(); synchronized(order) { order.take(n).forEach { k -> items[k]?.let { out.put(it) } } }; return out }
     private var current = ""
+
+    private val cardsLock = Any()
+    private val unsaved = setOf("mediaInfo", "versions", "writerPeople", "backdropArt", "squareArt", "thumbPath")
+
+    /** An item without what the title block never reads (it was most of the file); cast is kept as names only. */
+    private fun slim(item: JSONObject): JSONObject {
+        val out = JSONObject()
+        for (k in item.keys()) if (k !in unsaved) out.put(k, item.opt(k))
+        item.optJSONArray("cast")?.let { cast ->
+            out.put("cast", JSONArray().apply { for (i in 0 until minOf(cast.length(), 4)) cast.optJSONObject(i)?.let { put(JSONObject().put("name", it.opt("name"))) } })
+        }
+        return out
+    }
+    private fun cardsFile(context: Context, profile: String) = java.io.File(context.filesDir, "home-cards-" + Integer.toHexString(profile.hashCode()) + ".json")
+
+    /**
+     * Keeps the details of every card of a saved Home ([rowsJson]) beside it. The cache itself holds only the first 30,
+     * so a launch that the server had not answered yet left the previous title up on every other card.
+     */
+    fun saveCards(context: Context, profile: String, vararg rowsJson: String) {
+        val app = context.applicationContext
+        Thread {
+            try {
+                synchronized(cardsLock) {
+                    val out = JSONArray()
+                    val seen = HashSet<String>()
+                    for (json in rowsJson) {
+                        val rows = (if (json.isEmpty()) null else JSONObject(json).optJSONArray("rows")) ?: continue
+                        for (i in 0 until rows.length()) {
+                            val cards = rows.optJSONObject(i)?.optJSONArray("items") ?: continue
+                            for (j in 0 until cards.length()) {
+                                val key = cards.optJSONObject(j)?.optString("key").orEmpty()
+                                if (seen.add(key)) items[key]?.let { out.put(slim(it)) }
+                            }
+                        }
+                    }
+                    if (out.length() == 0) return@Thread
+                    val file = cardsFile(app, profile)
+                    val tmp = java.io.File(file.path + ".tmp")
+                    tmp.writeText(out.toString())
+                    tmp.renameTo(file)
+                }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
+        }.start()
+    }
+
+    /** Reads them back off the launch path; anything the server has answered for since wins. */
+    fun loadCards(context: Context, profile: String) {
+        val app = context.applicationContext
+        Thread {
+            try {
+                val file = cardsFile(app, profile)
+                if (!file.exists()) return@Thread
+                val saved = JSONArray(file.readText())
+                for (i in 0 until saved.length()) {
+                    val item = saved.optJSONObject(i) ?: continue
+                    val key = Js.str(item.opt("ratingKey"))
+                    if (key.isEmpty() || items.containsKey(key)) continue
+                    recall(key, item)
+                    items.putIfAbsent(key, item)
+                }
+                // the remote may already be resting on one of them
+                ui.post { if (current.isNotEmpty() && lastKey.isEmpty()) focus(current) }
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
+        }.start()
+    }
+
     fun restore() { lastKey = ""; focus(current.ifEmpty { firstKey }) }
     /** The billboard opens on the card that holds focus: the first card of the first row, not whichever title was remembered first. */
     fun firstFromRow(k: String) { if (k.isNotEmpty()) firstKey = if (items.containsKey(k)) k else "" } // a card the billboard has not learned yet shows no text rather than another title's
@@ -107,7 +174,16 @@ object NativeHero {
     fun focus(key: String) {
         if (key == lastKey) return
         NativePicks.blurb(key)?.let { blurb(key, it); return }
-        val item = items[key] ?: return
+        val item = items[key]
+        if (item == null) {
+            // a title not learned yet: no text rather than the last card's
+            if (key.isNotEmpty() && key.all { it.isDigit() } && heroShown() && !NativeNavigator.active) {
+                current = key; lastKey = ""
+                NativeHomePlugin.instance?.showBillboardJson(JSONObject().put("key", key).put("dir", "").put("logo", "").put("title", "").put("tagline", "")
+                    .put("watched", false).put("meta", JSONArray()).put("pillsDone", true).put("csm", "").put("svc", "").put("svcData", "").put("svcColor", true).toString())
+            }
+            return
+        }
         if (!heroShown() || NativeNavigator.active) return
         lastKey = key; current = key
         // resting on a card for a moment: its item is fetched now, so Enter opens the title page without waiting for the server
