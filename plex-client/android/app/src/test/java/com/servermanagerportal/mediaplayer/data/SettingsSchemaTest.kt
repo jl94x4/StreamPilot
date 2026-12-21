@@ -54,11 +54,18 @@ class SettingsSchemaTest {
 
     private fun same(tab: String, actual: JSONArray) = assertNull("$tab: " + Fixture.same(recorded(tab), actual), Fixture.same(recorded(tab), actual))
 
+    /** Rows added after the page's scan was recorded. */
+    private fun withoutNewRows(rows: JSONArray): JSONArray {
+        val out = JSONArray()
+        for (i in 0 until rows.length()) if (rows.getJSONObject(i).optString("t") != "Plex-style row changes") out.put(rows.getJSONObject(i))
+        return out
+    }
+
     @Test fun everyPureSettingTabIsTheRecordedScanOfTheSameDevice() {
         assumeTrue("generated i18n catalog missing", catalog.exists())
         val schema = SettingsSchema(device(), strings())
         same("screensaver", schema.screensaver())
-        same("home", schema.home(cwSeasonPoster = false))
+        same("home", withoutNewRows(schema.home(cwSeasonPoster = false)))
         same("playback", schema.playback())
         same("audio", schema.audio())
         same("titles", schema.titles())

@@ -121,6 +121,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("continueWatchingTapResumes")
         r.heading(t("settingsSectionHomeRows"))
         r.tg("plexNavigation")
+        r.tg("plexHomeTransition")
         r.tg("showWatchlist")
         val trailers = str("homeTrailers", "off")
         r.ch("homeTrailers", trailers, pick("homeTrailers", listOf("off", "tv", "movies", "both")))

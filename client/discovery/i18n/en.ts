@@ -217,6 +217,8 @@ export const en = {
         showServerIconHint: 'With more than one server, a round picture of the server a title is on sits beside the three dots. Press it to see which of your servers have the title and switch between them.',
         availableOn: 'Available on',
         plexNavigation: 'Plex-style navigation',
+        plexHomeTransition: 'Plex-style row changes',
+        plexHomeTransitionHint: 'On Home, the title and the rows move up or down together when you change row.',
         plexPlayerLayout: 'Plex Video Player Layout',
         plexMoreMenu: 'Plex More Context Menu',
         nativePhoneUi: 'Native phone screens (beta)',

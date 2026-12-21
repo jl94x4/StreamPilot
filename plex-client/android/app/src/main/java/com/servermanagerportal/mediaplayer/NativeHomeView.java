@@ -165,6 +165,11 @@ final class NativeHomeView extends FrameLayout {
     private static final float FOCUS_SCALE = 1.042f;
     private static final long FOCUS_NOTIFY_MS = 140;
     private static final long BACKDROP_DELAY_MS = 110;
+    /** Settings > Home rows > Plex-style row changes. */
+    static boolean pageRows = false;
+    private static final long HELD_ROW_MS = 220;
+    private long rowChangedAt;
+    private boolean rowHeld;
 
     private final Listener listener;
     private final NativeHomeImages images;
@@ -848,6 +853,11 @@ final class NativeHomeView extends FrameLayout {
 
     // ----- backdrop -------------------------------------------------------------------
 
+    /** A row has just changed with "Plex-style row changes" on: the picture crossfades along with the move. */
+    private boolean pageChange() {
+        return pageRows && !detailsMode && !browseMode && !NativeMotion.reduce && android.os.SystemClock.uptimeMillis() - rowChangedAt < 600L;
+    }
+
     private void showBackdrop(String url) {
         if (url == null || url.isEmpty()) {
             showPlainBackdrop(0xFF1B1B1E, PLAIN);
@@ -865,13 +875,13 @@ final class NativeHomeView extends FrameLayout {
             final int gen = ++composeGen;
             final int w = getWidth() > 0 ? getWidth() : dp(1920);
             final int h = getHeight() > 0 ? getHeight() : dp(1080);
-            final boolean fadeNow = detailsMode && detailsFade;
+            final boolean fadeNow = detailsMode && detailsFade || pageChange();
             composer.execute(() -> {
                 Bitmap plain = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
                 plain.eraseColor(color);
                 post(() -> {
                     if (gen != composeGen) return;
-                    backdropView.setImage(plain, fadeNow);
+                    backdropView.setImage(plain, fadeNow, detailsMode ? 450 : (int) NativeBillboardView.PAGE_MS);
                 });
             });
         }
@@ -898,7 +908,7 @@ final class NativeHomeView extends FrameLayout {
             // Title pages get Home's fade too: same gradients, colour taken from the picture (not raw + page colour).
             final boolean detailsNow = detailsMode;
             final boolean pickNow = detailsMode ? detailsTint : homeTint;
-            final boolean fadeNow = detailsMode && detailsFade;
+            final boolean fadeNow = detailsMode && detailsFade || pageChange();
             composer.execute(() -> {
                 final int[] tone = new int[]{surfaceNow};
                 Bitmap composed = BackdropView.compose(bitmap, w, h, surfaceNow, false, tone, pickNow);
@@ -914,7 +924,7 @@ final class NativeHomeView extends FrameLayout {
                         setBackgroundColor(surface);
                         listener.onDetailsSurface(Color.red(surface) + " " + Color.green(surface) + " " + Color.blue(surface));
                     }
-                    backdropView.setImage(composed, fadeNow);
+                    backdropView.setImage(composed, fadeNow, detailsMode ? 450 : (int) NativeBillboardView.PAGE_MS);
                     if (billboard != null && pendingCard != null && url.equals(pendingCard.backdrop)) billboard.release(pendingCard.key);
                 });
             });
@@ -932,6 +942,16 @@ final class NativeHomeView extends FrameLayout {
         if (rowsShift != 0f && !inputBlocked && !detailsMode && !browseMode) setRowsShift(0f);
         if (restoringFocus && (rowIndex != lastRow || col != lastCol)) return;
         boolean rowChanged = rowIndex != lastRow;
+        // not rowChanged: a press moved by moveTo() has already recorded the new row's number
+        if (!row.id.equals(lastRowId)) {
+            int from = -1;
+            for (int i = 0; i < rows.size(); i++) if (rows.get(i).id.equals(lastRowId)) { from = i; break; }
+            long now = android.os.SystemClock.uptimeMillis();
+            rowHeld = now - rowChangedAt < HELD_ROW_MS;
+            rowChangedAt = now;
+            // the title block goes with the row it belonged to (a restore after a redraw is not a press)
+            if (pageRows && !restoringFocus && !detailsMode && !browseMode && billboard != null && from >= 0 && !card.key.equals(lastKey)) billboard.leave(rowIndex > from);
+        }
         lastRowId = row.id;
         rowMemory.put(row.id, col);
         lastKey = card.key;
@@ -986,6 +1006,13 @@ final class NativeHomeView extends FrameLayout {
         // Same row already on its way: leave the running scroll alone (re-targeting mid-flight is what bounced).
         if (position == alignTarget && rowsView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) return;
         alignTarget = position;
+        // Plex-style row changes: one eased move, the same length as the title block's. A held key keeps the quick scroll below.
+        View target = pageRows && !rowHeld && !NativeMotion.reduce ? rowsLm.findViewByPosition(position) : null;
+        if (target != null) {
+            rowsView.stopScroll();
+            rowsView.smoothScrollBy(0, target.getTop() - rowsView.getPaddingTop(), new android.view.animation.AccelerateDecelerateInterpolator(), (int) NativeBillboardView.PAGE_MS);
+            return;
+        }
         LinearSmoothScroller scroller = new LinearSmoothScroller(rowsView.getContext()) {
             @Override
             protected int getVerticalSnapPreference() {
@@ -1220,13 +1247,17 @@ final class NativeHomeView extends FrameLayout {
 
         /** {@code fade}: dissolve from the picture on screen to the new one (the page's own hub art does the same). */
         void setImage(Bitmap bitmap, boolean fade) {
+            setImage(bitmap, fade, 450);
+        }
+
+        void setImage(Bitmap bitmap, boolean fade, int fadeMs) {
             if (fader != null) fader.cancel();
             if (fade && image != null) {
                 previous = image;
                 image = bitmap;
                 mix = 0f;
                 fader = android.animation.ValueAnimator.ofFloat(0f, 1f);
-                fader.setDuration(NativeMotion.dur(450));
+                fader.setDuration(NativeMotion.dur(fadeMs));
                 fader.addUpdateListener(a -> {
                     mix = (float) a.getAnimatedValue();
                     if (mix >= 1f) previous = null;

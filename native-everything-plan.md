@@ -1704,3 +1704,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Person page: About is the first tab and the one an actor's page opens on; On this server is the second tab (TV and phone).
 - Back on title, actor and season pages: each page remembers the last item pressed (a cast member, a poster, an episode) and Back puts the focus on it again, with the row scrolled to it, instead of the Play button.
 - Episode row moves as the official Plex app's: the focused card stays at the left and the row slides under it (250ms ease in and out, shorter and even while a key is held), it grows from its centre with a 2dp ring, the other episodes dim when the remote leaves the row, and the page text changes once the row is at rest.
+- Settings > Home > Plex-style row changes (off by default): the title block, the rows and the background move together when the row changes (250ms ease; a held key stays quick, Reduce motion turns it off).

@@ -243,6 +243,11 @@ final class NativeBillboardView extends FrameLayout {
         removeCallbacks(flushParked);
         logoUrl = "";
         animate().cancel();
+        leaving = 0;
+        removeCallbacks(comeBack);
+        content.animate().cancel();
+        content.setAlpha(1f);
+        content.setTranslationY(0f);
         setVisibility(GONE);
     }
 
@@ -251,7 +256,12 @@ final class NativeBillboardView extends FrameLayout {
      * ignored; a row change (dir set) fades the old block out and the new one in, anything else swaps in place.
      */
     void set(String json, int accent) {
-        if (json == null || json.equals(lastJson)) return;
+        if (json == null) return;
+        if (json.equals(lastJson)) {
+            // the same title under the new row: the copy that stepped out steps back in
+            if (leaving != 0 && parkedObj == null) enter();
+            return;
+        }
         lastJson = json;
         try {
             final JSONObject o = new JSONObject(json);
@@ -290,11 +300,50 @@ final class NativeBillboardView extends FrameLayout {
         }
     }
 
+    // ----- "Plex-style row changes": the copy leaves with the old row and arrives with the new one -----
+
+    static final long PAGE_MS = 250;
+    private static final float PAGE_SHIFT = 120f;
+    /** 1 the rows are moving up (Down was pressed), -1 down, 0 the copy is where it belongs. */
+    private int leaving;
+    private final Runnable comeBack = () -> {
+        // no new copy arrived (a card with no title of its own): show what is there rather than a gap
+        if (leaving != 0 && parkedObj == null) enter();
+    };
+
+    /** The row is changing: the copy moves off with the rows and fades, until {@link #set} brings the next one in. */
+    void leave(boolean down) {
+        if (getVisibility() != VISIBLE) return;
+        leaving = down ? 1 : -1;
+        removeCallbacks(comeBack);
+        postDelayed(comeBack, 900);
+        content.animate().cancel();
+        content.animate().alpha(0f).translationY(dp(down ? -PAGE_SHIFT : PAGE_SHIFT)).setDuration(NativeMotion.dur(PAGE_MS))
+            .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator()).withLayer().start();
+    }
+
+    private void enter() {
+        final int from = leaving;
+        leaving = 0;
+        removeCallbacks(comeBack);
+        content.animate().cancel();
+        content.setAlpha(0f);
+        content.setTranslationY(dp(from > 0 ? PAGE_SHIFT : -PAGE_SHIFT));
+        content.animate().alpha(1f).translationY(0f).setDuration(NativeMotion.dur(PAGE_MS))
+            .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator()).withLayer().start();
+    }
+
     private void applyNow(final JSONObject o, final int accent, final boolean first) {
         {
             squeeze = 0;
             summary.setMaxLines(3);
             cast.setMaxLines(2);
+            if (leaving != 0 && !first) {
+                bind(o, accent);
+                enter();
+                return;
+            }
+            leaving = 0;
             final String dir = o.optString("dir", "");
             if (!dir.isEmpty() && !first) {
                 content.animate().cancel();
