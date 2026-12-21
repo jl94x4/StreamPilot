@@ -471,7 +471,12 @@ final class NativeHomeView extends FrameLayout {
                     keepRow = i;
                     List<Card> cs = rows.get(i).cards;
                     for (int j = 0; j < cs.size(); j++) {
-                        if (cs.get(j).key.equals(wantKey)) { keepCol = j; break; }
+                        if (cs.get(j).key.equals(wantKey)) {
+                            // first in the row and something new came in front of it: stay first (see keepFocusedPoster)
+                            if (hadFocus && lastCol == 0 && j > 0 && pinRowId.isEmpty()) { wantKey = cs.get(0).key; j = 0; }
+                            keepCol = j;
+                            break;
+                        }
                     }
                     break;
                 }
@@ -524,8 +529,11 @@ final class NativeHomeView extends FrameLayout {
                 if (cs.get(j).key.equals(lastKey)) { at = j; break; }
             }
         }
+        // Resting on the row's first card as a new title slides in ahead of it: the remote stays first, on the new one.
+        final boolean front = lastCol == 0 && at > 0;
+        if (front) { at = 0; lastKey = cs.get(0).key; }
         int c = at >= 0 ? at : Math.max(0, Math.min(lastCol, cs.size() - 1));
-        final boolean moved = r != lastRow || c != lastCol;
+        final boolean moved = front || r != lastRow || c != lastCol;
         lastRow = r;
         lastCol = c;
         if (at < 0 && c < cs.size()) lastKey = cs.get(c).key;
@@ -534,12 +542,43 @@ final class NativeHomeView extends FrameLayout {
         // Once the rows have re-laid out: if the poster moved slot, or focus fell off with a removed poster, put it back.
         rowsView.post(() -> {
             if (detailsMode || browseMode || rows.isEmpty() || fr >= rows.size()) return;
-            if (!moved && findFocus() != null) return;
+            if (!moved && findFocus() != null) {
+                rowsView.removeCallbacks(syncFocused);
+                rowsView.postDelayed(syncFocused, SYNC_MS);
+                return;
+            }
             restoringFocus = true;
             handler.removeCallbacks(restoreDone);
             handler.postDelayed(restoreDone, 1200);
             focusAt(fr, fc);
+            rowsView.removeCallbacks(syncFocused);
+            rowsView.postDelayed(syncFocused, SYNC_MS);
         });
+    }
+
+    /** After the cards have re-laid out. */
+    private static final long SYNC_MS = 400;
+
+    /**
+     * A refresh can put a different title in the card the remote is on without any focus event, which left the old
+     * title's logo, description and picture up: read what the focused card shows now and follow it.
+     */
+    private final Runnable syncFocused = this::followFocusedCard;
+
+    private void followFocusedCard() {
+        View f = findFocus();
+        if (!(f instanceof CardView) || detailsMode || browseMode || rows.isEmpty()) return;
+        CardView view = (CardView) f;
+        if (!(view.getParent() instanceof RecyclerView) || view.row == null) return;
+        RecyclerView rail = (RecyclerView) view.getParent();
+        int col = rail.getChildAdapterPosition(view);
+        for (Row row : rows) {
+            if (!row.id.equals(view.row.id) || col < 0 || col >= row.cards.size()) continue;
+            Card card = row.cards.get(col);
+            if (pendingCard != null && card.key.equals(pendingCard.key) && java.util.Objects.equals(card.backdrop, pendingCard.backdrop)) return;
+            onCardFocused(rows.indexOf(row), col, row, card, (View) rail.getParent());
+            return;
+        }
     }
 
     /** Same rows (ids, titles, shapes) in the same order; the cards in them may differ. */
