@@ -985,6 +985,22 @@ final class NativeHomeView extends FrameLayout {
         // And the backdrops of the posters next to this one, so stepping along a row swaps the picture at once.
         int bw = getWidth() > 0 ? getWidth() : dp(1920);
         int bh = getHeight() > 0 ? getHeight() : dp(1080);
+        // Home: the card Up or Down would land on has its picture, title logo and studio mark ready before the press.
+        if (!detailsMode && !browseMode && billboard != null) {
+            List<String> soon = new ArrayList<>();
+            for (int step : new int[]{1, -1, 2}) {
+                int nr = rowIndex + step;
+                if (nr < 0 || nr >= rows.size()) continue;
+                Row other = rows.get(nr);
+                if (other.cards.isEmpty()) continue;
+                Integer held = rowMemory.get(other.id);
+                Card landing = other.cards.get(Math.max(0, Math.min(held == null ? 0 : held, other.cards.size() - 1)));
+                if (step != 2) images.prefetch(landing.backdrop, bw, bh);
+                soon.add(landing.key);
+            }
+            if (col + 1 < row.cards.size()) soon.add(row.cards.get(col + 1).key);
+            NativeHero.INSTANCE.warmCards(soon, billboard::warmLogo);
+        }
         int back = 2;
         int ahead = 3;
         for (int i = col - back; i <= col + ahead; i++) {

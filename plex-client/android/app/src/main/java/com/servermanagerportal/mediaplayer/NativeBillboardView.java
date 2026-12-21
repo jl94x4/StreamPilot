@@ -244,6 +244,8 @@ final class NativeBillboardView extends FrameLayout {
         logoUrl = "";
         animate().cancel();
         leaving = 0;
+        ticket++;
+        awaiting = false;
         removeCallbacks(comeBack);
         content.animate().cancel();
         content.setAlpha(1f);
@@ -259,7 +261,7 @@ final class NativeBillboardView extends FrameLayout {
         if (json == null) return;
         if (json.equals(lastJson)) {
             // the same title under the new row: the copy that stepped out steps back in
-            if (leaving != 0 && parkedObj == null) enter();
+            if (leaving != 0 && parkedObj == null && !awaiting) enter();
             return;
         }
         lastJson = json;
@@ -315,11 +317,23 @@ final class NativeBillboardView extends FrameLayout {
     void leave(boolean down) {
         if (getVisibility() != VISIBLE) return;
         leaving = down ? 1 : -1;
+        ticket++;
+        awaiting = false;
         removeCallbacks(comeBack);
         postDelayed(comeBack, 900);
         content.animate().cancel();
         content.animate().alpha(0f).translationY(dp(down ? -PAGE_SHIFT : PAGE_SHIFT)).setDuration(NativeMotion.dur(PAGE_MS))
             .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator()).withLayer().start();
+    }
+
+    /** The longest the arriving copy waits for its title logo. */
+    private static final long LOGO_WAIT_MS = 400;
+    private int ticket;
+    private boolean awaiting;
+
+    /** A title logo the remote may reach next, decoded ahead at the size {@link #bindLogo} asks for. */
+    void warmLogo(String url) {
+        images.prefetch(url, dp(LOGO_MAX_W * 2), dp(LOGO_H * 2.6f));
     }
 
     private void enter() {
@@ -338,9 +352,26 @@ final class NativeBillboardView extends FrameLayout {
             squeeze = 0;
             summary.setMaxLines(3);
             cast.setMaxLines(2);
+            final int turn = ++ticket;
+            awaiting = false;
             if (leaving != 0 && !first) {
-                bind(o, accent);
-                enter();
+                final Runnable arrive = () -> {
+                    if (turn != ticket) return;
+                    ticket++;
+                    awaiting = false;
+                    bind(o, accent);
+                    enter();
+                };
+                final String mark = o.optString("logo");
+                if (mark.isEmpty() || images.cached(mark)) {
+                    arrive.run();
+                    return;
+                }
+                // Rising in without its logo, then having it appear, looked unfinished: hold the old copy (faded out) for it.
+                awaiting = true;
+                removeCallbacks(comeBack);
+                images.get(mark, dp(LOGO_MAX_W * 2), dp(LOGO_H * 2.6f), bitmap -> arrive.run());
+                postDelayed(arrive, LOGO_WAIT_MS);
                 return;
             }
             leaving = 0;

@@ -208,18 +208,47 @@ object NativeHero {
             for (i in 0 until list.length()) {
                 try {
                     val item = list.getJSONObject(i)
-                    if (!item.has("studioLabels") || ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0) {
-                        val key = str(item.opt("ratingKey"))
-                        val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
-                        val full = NativeItemExtras.fetchLight(c, key, item.optString("serverId").ifEmpty { null })?.optJSONObject("item") // also held for the title page, so opening it finds the item ready
-                        if (full != null) { full.optJSONObject("ratings")?.let { item.put("ratings", it) }; if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia")); for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
-                        remember(key, item); settled.add(key)
-                        Thread.sleep(60)
-                    }
+                    if (complete(c, item)) Thread.sleep(60)
                     BrandLogo.data(c, item)
                 } catch (ex: Throwable) { SpLog.swallowed(ex) }
             }
         }.start()
+    }
+
+    /** Fetches what a hub card lacks (scores, studio and network); false when it had it all. */
+    private fun complete(c: Context, item: JSONObject): Boolean {
+        if (item.has("studioLabels") && ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0) return false
+        val key = str(item.opt("ratingKey"))
+        val full = NativeItemExtras.fetchLight(c, key, item.optString("serverId").ifEmpty { null })?.optJSONObject("item") // also held for the title page, so opening it finds the item ready
+        if (full != null) { full.optJSONObject("ratings")?.let { item.put("ratings", it) }; if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia")); for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
+        remember(key, item); settled.add(key)
+        return true
+    }
+
+    private val warmer = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var warmTurn = 0
+
+    /**
+     * The cards the remote can reach next: their title logo and studio / network mark are got ready, so the title
+     * block arrives whole. Waits for the remote to rest, and a newer focus drops what has not started.
+     */
+    fun warmCards(keys: List<String>, logo: java.util.function.Consumer<String>) {
+        val turn = ++warmTurn
+        ui.removeCallbacksAndMessages("warm")
+        ui.postAtTime({
+            val c = appContext ?: return@postAtTime
+            warmer.execute {
+                // the logos first: they are plain pictures, the marks may need the server
+                for (key in keys) items[key]?.let { item -> ItemImages.logo(str(item.opt("logo")))?.takeIf { it.isNotEmpty() }?.let { logo.accept(it) } }
+                for (key in keys) {
+                    if (turn != warmTurn) return@execute
+                    val item = items[key] ?: continue
+                    // a trailer's id is not the server's: nothing to fetch for it, and a failure there must not cost it the mark
+                    if (key.all { it.isDigit() }) try { complete(c, item) } catch (ex: Throwable) { SpLog.swallowed(ex) }
+                    try { BrandLogo.data(c, item) } catch (ex: Throwable) { SpLog.swallowed(ex) }
+                }
+            }
+        }, "warm", android.os.SystemClock.uptimeMillis() + 250)
     }
 
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
