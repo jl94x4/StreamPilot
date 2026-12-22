@@ -1179,7 +1179,6 @@ export const en = {
         manageArtworkEpisode: 'Episode image',
         manageArtworkEpisodes: 'Episodes',
         manageArtworkShow: 'Show',
-        manageArtworkCurrent: 'Current',
         manageArtworkFromUrl: 'Add from web address',
         manageArtworkCurrent: 'Current',
         manageArtworkUpload: 'Upload from this device',
