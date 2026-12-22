@@ -77,6 +77,31 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.935': [
+        {
+            title: 'New',
+            items: [
+                'Settings > Home > Plex-style row changes (off by default): the title, the rows and the background move up and down together',
+            ],
+        },
+        {
+            title: 'Changed',
+            items: [
+                'Moving through episodes now works like the official Plex app: the highlight stays put and the row slides under it',
+                'A show\'s page opens on its first season, and the season names are smaller',
+                'Home loads the artwork for the next rows before you get there, so titles arrive with their logos',
+                'A long line of details under a title on Home shrinks to fit, so the age rating is not cut off',
+            ],
+        },
+        {
+            title: 'Fixed',
+            items: [
+                'Home\'s title could stick on a Continue Watching show while the server was still answering',
+                'When a new title slid into the spot you were on, the logo, description and background did not change with it',
+                'The ring around a poster blinked when going Back to Home',
+            ],
+        },
+    ],
     '1.0.934': [
         {
             title: 'New',
