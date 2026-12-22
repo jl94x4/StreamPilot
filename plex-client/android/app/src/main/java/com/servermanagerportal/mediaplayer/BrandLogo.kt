@@ -218,10 +218,17 @@ object BrandLogo {
         if (android.graphics.Color.alpha(bg) < 220 || corners.any { far(it, bg) > 30 || android.graphics.Color.alpha(it) < 220 }) return src
         val out = src.copy(Bitmap.Config.ARGB_8888, true)
         val px = IntArray(w * h); out.getPixels(px, 0, w, 0, 0, w, h)
+        if (!mostlyOpaque(px)) return src
         for (i in px.indices) if (android.graphics.Color.alpha(px[i]) > 200 && far(px[i], bg) < 90) px[i] = 0
         out.setPixels(px, 0, w, 0, 0, w, h)
         return out
     }
+
+    /**
+     * A backing plate fills the picture. A framed mark on a clear ground (EVOKE's row of boxes) has the same ink in all four corners,
+     * and taking that for a plate erased the whole logo.
+     */
+    internal fun mostlyOpaque(px: IntArray): Boolean = px.count { (it ushr 24) > 200 } > px.size * 0.6
 
     /** On the dark page a light or colourful mark stays as drawn; a dark one (black lettering) is turned white, so every mark reads. */
     private fun brandInk(src: Bitmap, file: String): Bitmap {
