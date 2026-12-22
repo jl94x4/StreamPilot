@@ -59,6 +59,37 @@ class ServerDiscovery(
         return null
     }
 
+    /**
+     * The Plex app uses a server's home-network address whenever it answers. Sign-in keeps whichever address answered first
+     * (often the public one), so this moves each saved server onto a local one that works, and off a local one that no longer
+     * does. Only the address changes: the saved token (a Home profile's own) stays. True when something changed.
+     */
+    fun preferLocal(token: String): Boolean {
+        val current = previous()
+        if (current.servers.isEmpty()) return false
+        val resources = resources(token)
+        var changed = false
+        val next = current.servers.map { server ->
+            val resource = resources.firstOrNull { resourceId(it) == server.id } ?: return@map server
+            if (server.local == true && probe(server.uri, server.accessToken, 2500)) return@map server
+            val connections = Js.list(resource.opt("connections"))
+            fun first(match: (JSONObject) -> Boolean) = firstOf(connections.filter(match), server.id, server.name, server.accessToken)
+            val pick = first { isLocal(it) }
+                ?: if (server.local == true) first { !isLocal(it) && !isRelay(it) } ?: first { isRelay(it) } else null
+            if (pick == null || pick.uri == server.uri) server else { changed = true; server.copy(uri = pick.uri, local = pick.local) }
+        }
+        if (changed) save(Discovery(next, current.enabledIds))
+        return changed
+    }
+
+    private fun resources(token: String): List<JSONObject> {
+        val body = transport.get(ItemService.withPlexQuery("https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1", token, state.clientId()),
+            PlexHeaders.build(state.clientId(), token), resourcesTimeoutMs)
+        val data: Any? = body?.trim()?.let { t -> if (t.startsWith("[")) JSONArray(t) else if (t.startsWith("{")) JSONObject(t) else null }
+        return (if (data is JSONArray) Js.list(data) else if (data is JSONObject) listOf(data) else emptyList())
+            .filter { Js.str(it.opt("provides")).contains("server") && Js.str(it.opt("product")) == "Plex Media Server" }
+    }
+
     private fun firstReachable(resource: JSONObject, token: String, knownUri: String?): PlexServer? {
         val id = resourceId(resource)
         if (id.isEmpty()) return null
@@ -81,11 +112,7 @@ class ServerDiscovery(
 
     /** The account's servers that answered; throws when none did. */
     fun discover(token: String): Discovery {
-        val body = transport.get(ItemService.withPlexQuery("https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1", token, state.clientId()),
-            PlexHeaders.build(state.clientId(), token), resourcesTimeoutMs)
-        val data: Any? = body?.trim()?.let { t -> if (t.startsWith("[")) JSONArray(t) else if (t.startsWith("{")) JSONObject(t) else null }
-        val resources = (if (data is JSONArray) Js.list(data) else if (data is JSONObject) listOf(data) else emptyList())
-            .filter { Js.str(it.opt("provides")).contains("server") && Js.str(it.opt("product")) == "Plex Media Server" }
+        val resources = resources(token)
             .sortedBy { if (isOwned(it)) 0 else 1 }
         val before = previous()
         val knownUri = { r: JSONObject -> before.servers.firstOrNull { it.id == resourceId(r) }?.uri }

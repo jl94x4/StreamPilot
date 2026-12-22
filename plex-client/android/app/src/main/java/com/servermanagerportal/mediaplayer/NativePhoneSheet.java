@@ -84,6 +84,7 @@ final class NativePhoneSheet extends FrameLayout {
         bg.setColor(NativeMenuView.SURFACE);
         float r = "pick".equals(spec.optString("kind")) ? dp(20) : dp(28);
         bg.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
+        bg.setStroke(Math.max(1, dp(1)), NativeMenuView.EDGE);
         panel.setBackground(bg);
         // the picker lists (season / episode) use their own paddings and type size, set before the panel is laid out
         if ("pick".equals(spec.optString("kind"))) { padH = 16; padTop = 8.8f; padBottom = 14.4f; handleW = 36f; handleH = 3.52f; titleTop = 14.4f; titleSp = 16.8f; }
@@ -550,7 +551,7 @@ final class NativePhoneSheet extends FrameLayout {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(NativeMenuView.SURFACE);
         bg.setCornerRadius(dp(24));
-        bg.setStroke(Math.max(1, dp(1)), 0x40FFFFFF);
+        bg.setStroke(Math.max(1, dp(1)), NativeMenuView.EDGE);
         card.setBackground(bg);
         card.addView(text(spec.optString("title"), 18f * sc, Color.WHITE, 700));
         String body = spec.optString("body");

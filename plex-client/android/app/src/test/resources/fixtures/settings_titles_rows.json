@@ -162,7 +162,7 @@
   },
   {
    "t": "Plex More Context Menu",
-   "d": "Open the three-dot menu on a title page as a floating panel like the official Plex app, with the same options as now. Other menus are not changed.",
+   "d": "Open the three-dot menu on a title page as a floating panel laid out like the official Plex app. Options the page already has as buttons are left out.",
    "keys": [
     "titles|toggle|Plex More Context Menu"
    ],

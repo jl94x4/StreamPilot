@@ -51,6 +51,9 @@ final class NativeMenuView extends FrameLayout {
     /** The background of every context menu: the official Plex app's. */
     static final int SURFACE = 0xFF1C1E1F;
 
+    /** The thin grey line round every context menu and the side menu, as the Plex app draws round its panels. */
+    static final int EDGE = 0x24FFFFFF;
+
     /** All menu text (title, items, values, stars) is drawn 10% under its base size. */
     private static final float TEXT_SCALE = 0.90f;
 
@@ -105,7 +108,7 @@ final class NativeMenuView extends FrameLayout {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(SURFACE);
         bg.setCornerRadius(px(28));
-        bg.setStroke(Math.max(1, px(1.5f)), 0x40FFFFFF);
+        bg.setStroke(Math.max(1, px(2)), EDGE);
         panel.setBackground(bg);
         panel.setClipToOutline(true);
         panel.setOutlineProvider(new ViewOutlineProvider() {
@@ -135,7 +138,7 @@ final class NativeMenuView extends FrameLayout {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(SURFACE);
         bg.setCornerRadius(px(28));
-        bg.setStroke(Math.max(1, px(1.5f)), 0x40FFFFFF);
+        bg.setStroke(Math.max(1, px(2)), EDGE);
         panel.setBackground(bg);
         panel.setOutlineProvider(new ViewOutlineProvider() {
             @Override
@@ -158,7 +161,7 @@ final class NativeMenuView extends FrameLayout {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(SURFACE);
         bg.setCornerRadius(px(40));
-        bg.setStroke(Math.max(1, px(1.5f)), 0x14FFFFFF);
+        bg.setStroke(Math.max(1, px(2)), EDGE);
         panel.setBackground(bg);
         panel.setOutlineProvider(new ViewOutlineProvider() {
             @Override

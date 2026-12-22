@@ -333,10 +333,13 @@ object NativeChrome {
 
     private fun collapse(focusRows: Boolean = true) {
         if (!expanded) return
+        NativeLibraries.dismiss()
         expanded = false
         push()
         NativeSettingsScreen.menu(false)
         NativeHomePlugin.instance?.setRowsShiftNative(0f, false)
+        // All Libraries changed a heart: Home's rows are fetched again, once, as the menu leaves
+        if (homeStale && active == "Home") { homeStale = false; NativeHomePlugin.instance?.activity?.let { NativeBoot.showHome(it) } }
         if (focusRows) {
             val pl = NativeHomePlugin.instance
             if (NativeNavigator.active) pl?.focusPageNative()
@@ -357,6 +360,43 @@ object NativeChrome {
             .put("buttons", JSONArray().put(JSONObject().put("l", s.t("mediaPlayerPage.exitConfirm")).put("k", "exit~ok")).put(JSONObject().put("l", s.t("mediaPlayerPage.exitCancel")).put("k", "exit~cancel"))).put("focus", "exit~cancel").toString())
     }
     private fun hideExit() { exitShown = false; NativeHomePlugin.instance?.showDialogJson(null); NativeHomePlugin.instance?.focusRowsNative() }
+
+    /** Leave whatever screen is up for the menu entry [title], then [go]. */
+    fun openScreen(title: String, go: () -> Unit) {
+        collapse(false)
+        val settingsChanged = NativeSettingsScreen.takeChanged()
+        NativeBrowse.close()
+        NativeSettingsScreen.close()
+        NativeLiveTv.close()
+        NativeIptvVod.close()
+        NativeInsights.close()
+        NativePicks.close()
+        NativeSearch.close()
+        active = title
+        go()
+        if (settingsChanged && title == "Home") NativeHomePlugin.instance?.activity?.let { NativeBoot.showHome(it) }
+    }
+
+    /** A library picked in All Libraries (by the library itself: two servers can share a title). */
+    fun openLibrary(activity: android.app.Activity, lib: Lib) = openScreen(lib.title) { NativeBrowse.open(activity, lib.key, lib.title, lib.type) }
+
+    @Volatile private var moreKey = ""
+    @Volatile private var homeStale = false
+    fun homeNeedsReload() { homeStale = true }
+
+    /** All Libraries closed: the remote goes back to "More", which may have moved as hearts changed the list above it. */
+    fun backToMore() {
+        val items = payload(true).optJSONObject("nav")?.optJSONArray("items") ?: return
+        val key = (0 until items.length()).map { items.getJSONObject(it).optString("k") }.firstOrNull { it.endsWith("|More") } ?: moreKey.removePrefix("nav~")
+        push()
+        ui.postDelayed({ NativeHomePlugin.instance?.focusChromeKey(key) }, 60)
+    }
+
+    /** Every library of the menu's servers, hearted or not, in the saved order. */
+    fun savedOrderLibs(): List<Lib> {
+        val on = try { appContext?.let { com.servermanagerportal.mediaplayer.data.MirroredPlexState(AppPrefs(it)).enabledIds().toSet() } ?: emptySet() } catch (_: Exception) { emptySet<String>() }
+        return inSavedOrder().filter { on.isEmpty() || it.serverId.isEmpty() || it.serverId in on }
+    }
 
     /** True when the event was the menu's. */
     fun handle(event: String, rowId: String, key: String): Boolean {
@@ -392,18 +432,9 @@ object NativeChrome {
             "railOpen" -> {
                 if (!key.startsWith("nav~")) return false
                 val title = key.removePrefix("nav~").substringAfter('|')
-                collapse(false)
-                val settingsChanged = NativeSettingsScreen.takeChanged()
-                NativeBrowse.close()
-                NativeSettingsScreen.close()
-                NativeLiveTv.close()
-                NativeIptvVod.close()
-                NativeInsights.close()
-                NativePicks.close()
-                NativeSearch.close()
-                active = title
-                open(title)
-                if (settingsChanged && title == "Home") NativeHomePlugin.instance?.activity?.let { NativeBoot.showHome(it) }
+                // "More" opens beside the menu: nothing behind it closes
+                if (title == "More") { NativeHomePlugin.instance?.activity?.let { moreKey = key; NativeLibraries.open(it) }; return true }
+                openScreen(title) { open(title) }
                 return true
             }
             "back" -> {

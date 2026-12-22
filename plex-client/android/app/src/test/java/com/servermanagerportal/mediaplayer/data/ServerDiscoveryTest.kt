@@ -63,6 +63,28 @@ class ServerDiscoveryTest {
         assertFalse(onlyRelay.local == true)
     }
 
+    @Test fun aSavedPublicAddressMovesToTheHomeNetworkOneThatAnswers() {
+        val mine = server("m", "Mine", true, conn("https://docker.m:1", local = true), conn("https://lan.m:1", local = true), conn("https://old.m:1"))
+        val saved = ArrayList<Discovery>()
+        val sut = discovery(listOf(mine), { it == "https://lan.m:1" }, Discovery(listOf(PlexServer("m", "Mine", "https://old.m:1", "profile", false)), listOf("m")), save = { saved.add(it) })
+        assertTrue(sut.preferLocal("T"))
+        assertEquals(PlexServer("m", "Mine", "https://lan.m:1", "profile", true), saved.single().servers.single())
+    }
+
+    @Test fun awayFromHomeTheSavedPublicAddressStays() {
+        val mine = server("m", "Mine", true, conn("https://lan.m:1", local = true), conn("https://old.m:1"))
+        val sut = discovery(listOf(mine), { !it.contains("lan") }, Discovery(listOf(PlexServer("m", "Mine", "https://old.m:1", "x", false)), emptyList()))
+        assertFalse(sut.preferLocal("T"))
+    }
+
+    @Test fun aHomeNetworkAddressThatStoppedAnsweringIsLeft() {
+        val mine = server("m", "Mine", true, conn("https://lan.m:1", local = true), conn("https://old.m:1"))
+        val saved = ArrayList<Discovery>()
+        val sut = discovery(listOf(mine), { !it.contains("lan") }, Discovery(listOf(PlexServer("m", "Mine", "https://lan.m:1", "x", true)), emptyList()), save = { saved.add(it) })
+        assertTrue(sut.preferLocal("T"))
+        assertEquals("https://old.m:1", saved.single().servers.single().uri)
+    }
+
     @Test fun noServerAnsweringIsAnError() {
         try { discovery(listOf(server("m", "Mine", true, conn("https://a:1"))), { false }).discover("T"); fail() } catch (e: PlexHttpException) {
             assertEquals("Signed in, but no Plex server was reachable from this device.", e.message)

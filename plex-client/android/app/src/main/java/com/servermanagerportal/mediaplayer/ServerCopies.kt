@@ -28,6 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
  * opened from, and the list of servers that have the same title (matched on its plex:// id), each with its quality, to switch to.
  */
 object ServerCopies {
+    private const val AVATAR_KEY = "smp-server-avatars-native-v3"
     class Copy(val server: PlexServer, val ratingKey: String, val quality: String, val avatar: String, val info: List<Pair<String, String>> = emptyList())
 
     private val memo = ConcurrentHashMap<String, List<Copy>>()
@@ -56,7 +57,7 @@ object ServerCopies {
 
     /** Fetches every enabled server's picture in the background so the title page never shows the letter first. Saved, so the next launch has them at once. */
     fun warmAvatars(context: Context) {
-        Thread { try { servers(context).forEach { avatarNow(context, it.id) } } catch (ex: Exception) { SpLog.swallowed(ex) } }.start()
+        Thread { try { avatarUrls(context); servers(context).forEach { avatarNow(context, it.id) } } catch (ex: Exception) { SpLog.swallowed(ex) } }.start()
     }
 
     fun avatar(context: Context, serverId: String): String {
@@ -237,11 +238,16 @@ object ServerCopies {
     }
 
     /** server id -> the owner's Plex picture, from plex.tv (the account's own picture for its own servers, the friend's for shared ones); kept a day. */
+    /** Who the server belongs to, as the Plex app names it beside the server ("" until plex.tv has been asked). Never fetches. */
+    fun ownerName(context: Context, serverId: String): String = try {
+        JSONObject(AppPrefs(context).get(AVATAR_KEY) ?: "").getJSONObject("o").optString(serverId)
+    } catch (_: Exception) { "" }
+
     private fun avatarUrls(context: Context): Map<String, String> {
         avatarUrls?.let { if (System.currentTimeMillis() - avatarsAt < 86_400_000L) return it }
         val prefs = AppPrefs(context)
         try {
-            val saved = JSONObject(prefs.get("smp-server-avatars-native-v2") ?: "")
+            val saved = JSONObject(prefs.get(AVATAR_KEY) ?: "")
             if (System.currentTimeMillis() - saved.optLong("t") < 86_400_000L) {
                 val m = saved.getJSONObject("m"); val map = HashMap<String, String>()
                 for (k in m.keys()) map[k] = m.getString(k)
@@ -251,6 +257,7 @@ object ServerCopies {
         val state = MirroredPlexState(prefs)
         val token = state.ownerToken().ifEmpty { state.sessionToken() }
         val map = HashMap<String, String>()
+        val owners = JSONObject()
         if (token.isNotEmpty()) try {
             val transport = HttpUrlTransport()
             val hdrs = PlexHeaders.build(state.clientId(), token)
@@ -279,8 +286,10 @@ object ServerCopies {
                     Js.str(f?.opt("thumb"))
                 }
                 if (id.isNotEmpty() && thumb.isNotEmpty()) map[id] = thumb
+                val owner = if (owned) Js.str(Js.first(me?.opt("friendlyName"), me?.opt("title"), me?.opt("username"))) else Js.str(r.opt("sourceTitle"))
+                if (id.isNotEmpty() && owner.isNotEmpty()) owners.put(id, owner)
             }
-            prefs.put("smp-server-avatars-native-v2", JSONObject().put("t", System.currentTimeMillis()).put("m", JSONObject(map as Map<*, *>)).toString())
+            prefs.put(AVATAR_KEY, JSONObject().put("t", System.currentTimeMillis()).put("m", JSONObject(map as Map<*, *>)).put("o", owners).toString())
         } catch (e: Exception) { android.util.Log.w("NativeNav", "server avatars failed: ${SpLog.msg(e)}") }
         if (map.isNotEmpty()) { avatarUrls = map; avatarsAt = System.currentTimeMillis() }
         return map

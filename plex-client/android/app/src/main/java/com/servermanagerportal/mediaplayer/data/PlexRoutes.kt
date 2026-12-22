@@ -57,6 +57,16 @@ class PlexRoutes(
         override fun remove(key: String) { writes[key] = null }
     }
 
+    /** See [ServerDiscovery.preferLocal]. Blocking. */
+    fun preferLocalConnections(store: KeyValueWriter): Boolean {
+        val state = MirroredPlexState(store)
+        val token = state.ownerToken().ifEmpty { state.sessionToken() }
+        if (token.isEmpty()) return false
+        return ServerDiscovery(state, transport, { uri, tok, timeout ->
+            try { transport.get(uri.trimEnd('/') + "/identity", PlexHeaders.build(state.clientId(), tok), timeout); true } catch (_: Exception) { false }
+        }, save = { ServerStore(store).write(it.servers, it.enabledIds) }).preferLocal(token)
+    }
+
     private fun authService(store: KeyValueWriter, writable: Boolean): PlexAuthService {
         val state = MirroredPlexState(store)
         val select: (String) -> Unit = if (!writable) { _ -> } else { token ->

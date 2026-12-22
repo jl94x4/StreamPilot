@@ -42,7 +42,7 @@ class PhoneRowSheet(private val activity: Activity, private val onRow: (String) 
         val bg = GradientDrawable()
         bg.setColor(NativeMenuView.SURFACE)
         bg.cornerRadii = floatArrayOf(dp(24f).toFloat(), dp(24f).toFloat(), dp(24f).toFloat(), dp(24f).toFloat(), 0f, 0f, 0f, 0f)
-        bg.setStroke(Math.max(1, dp(0.5f)), 0x1AFFFFFF)
+        bg.setStroke(Math.max(1, dp(1f)), NativeMenuView.EDGE)
         card.background = bg
         card.clipToOutline = true
         card.isClickable = true

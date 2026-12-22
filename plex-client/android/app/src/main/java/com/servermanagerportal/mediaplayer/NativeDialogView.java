@@ -69,7 +69,7 @@ final class NativeDialogView extends FrameLayout {
         GradientDrawable d = new GradientDrawable();
         d.setColor(NativeMenuView.SURFACE);
         d.setCornerRadius(dp(26));
-        d.setStroke(dp(1), Color.argb(30, 255, 255, 255));
+        d.setStroke(dp(1), NativeMenuView.EDGE);
         card.setBackground(d);
         LayoutParams lp = new LayoutParams(dp(520), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         addView(card, lp);

@@ -122,6 +122,7 @@ public class MainActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (NativeLibraries.backIfOpen()) return;
                 if (NativeWhatsNewView.closeIfOpen(MainActivity.this)) return;
                 if (NativeDuelView.closeIfOpen(MainActivity.this) || NativeDuelFilterView.closeIfOpen(MainActivity.this)) return;
                 if (PhoneChrome.INSTANCE.handleBack()) return;
@@ -213,7 +214,7 @@ public class MainActivity extends AppCompatActivity {
                     if (c.dispatchKeyEvent(event)) return true;
                     break;
                 }
-                if ((c instanceof NativeDialogView || c instanceof NativeMenuView || c instanceof NativeWhatsNewView || c instanceof NativeDuelView || c instanceof NativeDuelFilterView) && c.getVisibility() == android.view.View.VISIBLE) {
+                if ((c instanceof NativeDialogView || c instanceof NativeMenuView || c instanceof NativeWhatsNewView || c instanceof NativeDuelView || c instanceof NativeDuelFilterView || c instanceof NativeLibrariesView) && c.getVisibility() == android.view.View.VISIBLE) {
                     if (c.dispatchKeyEvent(event)) return true;
                     break;
                 }

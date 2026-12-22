@@ -883,7 +883,14 @@ final class NativeChromeView extends FrameLayout {
                 int pa = glass && glassBmp != null ? Math.round(Color.alpha(panelColor) * (1f - glassFade)) : Color.alpha(panelColor);
                 paint.setColor((pa << 24) | (panelColor & 0xFFFFFF));
                 box.set(rootX * k, rootY * k, (rootX + rootW) * k, (rootY + rootH) * k);
-                if (pa > 0) c.drawRoundRect(box, rootRadius * k, rootRadius * k, paint);
+                if (pa > 0) {
+                    c.drawRoundRect(box, rootRadius * k, rootRadius * k, paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(k);
+                    paint.setColor(((Color.alpha(NativeMenuView.EDGE) * pa / 255) << 24) | (NativeMenuView.EDGE & 0xFFFFFF));
+                    c.drawRoundRect(box, rootRadius * k, rootRadius * k, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                }
                 if (glass && glassBmp != null) {
                     float f = glassFade;
                     float rad = rootRadius * k;
