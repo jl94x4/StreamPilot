@@ -980,8 +980,8 @@ object NativeNavigator {
         if (act == "manage") { manageMenu(context); return }
         if (act == "collection") { collectionMenu(context); return }
         if (act == "main") { menu(context); return }
-        if (act == "details") { details(context); return }
-        if (act == "file-info") { fileInfo(context); return }
+        if (act == "details") { details(context, fromMenu = true); return }
+        if (act == "file-info") { fileInfo(context, fromMenu = true); return }
         if (act == "noop") return
         if (act == "close") { closeMenu(); return }
         closeMenu()
@@ -1132,11 +1132,10 @@ object NativeNavigator {
     }
 
     /** A read-only sub-list of the context menu (More details, File Info): a Back row, then caption + text blocks. */
-    private fun textMenu(title: String, logo: String, heading: String, blocks: List<Pair<String, String>>, strings: com.servermanagerportal.mediaplayer.data.Strings) {
+    private fun textMenu(title: String, logo: String, heading: String, blocks: List<Pair<String, String>>, strings: com.servermanagerportal.mediaplayer.data.Strings, fromMenu: Boolean) {
         val plugin = NativeHomePlugin.instance ?: return
         val items = org.json.JSONArray(); val acts = ArrayList<String>()
-        items.put(JSONObject().put("k", "row").put("label", strings.t("mediaPlayerPage.back")).put("icon", NativeTitleMenu.icon("chevron-left")).put("chev", false).put("dis", false).put("sub", false).put("cur", false)); acts.add("main")
-        acts.add("close") // the Back row of a text popup (More details, File Info) just closes it
+        items.put(JSONObject().put("k", "row").put("label", strings.t("mediaPlayerPage.back")).put("icon", NativeTitleMenu.icon("chevron-left")).put("chev", false).put("dis", false).put("sub", false).put("cur", false)); acts.add(if (fromMenu) "main" else "close") // opened by its own control (the description, the info button), Back just closes it
         for ((cap, text) in blocks) { items.put(JSONObject().put("k", "text").put("label", cap).put("val", text).put("dis", false)); acts.add("noop") }
         menuActs = acts
         menuOpen = true
@@ -1146,24 +1145,24 @@ object NativeNavigator {
     /** More details: the full description in a box (the web's dialog: title, tagline, summary, Close). */
     private val NL = String(charArrayOf((10).toChar(), (10).toChar()))
 
-    private fun details(context: Context) {
+    private fun details(context: Context, fromMenu: Boolean = false) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val item = top.extras?.optJSONObject("itemJson")
         val tagline = item?.optString("tagline")?.takeIf { it != "null" }.orEmpty().trim()
         val summary = item?.optString("summary")?.takeIf { it != "null" }.orEmpty().trim().ifEmpty { strings.t("mediaPlayerPage.noDescription") }
         val body = if (tagline.isNotEmpty()) tagline + NL + summary else summary
-        textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.moreDetails"), listOf(Pair("", body)), strings)
+        textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.moreDetails"), listOf(Pair("", body)), strings, fromMenu)
     }
 
     @Volatile private var infoOpen = false
 
     /** File Info (web PlayerFileInfo): file, size, video, audio and subtitle lines for the chosen version. */
-    private fun fileInfo(context: Context) {
+    private fun fileInfo(context: Context, fromMenu: Boolean = false) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val item = top.extras?.optJSONObject("itemJson") ?: return
-        textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.fileInfo"), fileInfoBlocks(context, item, top.serverId, strings), strings)
+        textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.fileInfo"), fileInfoBlocks(context, item, top.serverId, strings), strings, fromMenu)
     }
 
     /** The File Info text blocks (caption, text) for a title: summary, release date, server, then file / size / video / audio / subtitle lines of the chosen version. */

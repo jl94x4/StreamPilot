@@ -1716,3 +1716,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Change artwork redesigned: a list to move between the show, its seasons and their episodes, Poster / Background / Logo tabs, the picture in use badged and focusable, adding from a web address as a tile, and Back going up one level.
 - Studio logos drawn as black frames on a clear background (EVOKE) are no longer erased as if the black were a backing plate; they turn white like other dark marks.
 - A studio logo on a solid card with no alpha channel (CaliWood) no longer turns into a black box when the card is removed.
+- More details / File Info opened from the description or info button: the Back row closes the box instead of opening the full menu.
