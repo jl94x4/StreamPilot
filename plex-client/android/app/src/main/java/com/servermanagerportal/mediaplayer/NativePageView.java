@@ -237,6 +237,11 @@ final class NativePageView extends FrameLayout {
     }
 
     /** A row of pills (label + tone) then the audio and subtitle chips, as the mirrored DOM row drew them. */
+    /** A chip's tint laid over a nearly solid dark backing: over bright artwork the bare tint all but vanished. */
+    private static int solid(int tint) {
+        return androidx.core.graphics.ColorUtils.compositeColors(tint, 0xE6080C12);
+    }
+
     private JSONObject techRow(JSONObject o) throws org.json.JSONException {
         final float h = 14.82f, size = 7.02f, padX = 6.078f, gap = 3.594f, rad = 4.05f, icon = 7.016f, iconGap = 3.414f;
         JSONArray kids = new JSONArray();
@@ -248,7 +253,7 @@ final class NativePageView extends FrameLayout {
             String text = p.optString("l").toUpperCase(java.util.Locale.ROOT);
             int[] c = toneColors(p.optString("tone"));
             float w = textUnits(text, 500, size) + padX * 2f;
-            kids.put(kid("mrect", x, 0f, w, h).put("fill", String.format("#%08X", c[1])).put("border", 0.5).put("borderColor", String.format("#%08X", c[2])).put("radius", rad));
+            kids.put(kid("mrect", x, 0f, w, h).put("fill", String.format("#%08X", solid(c[1]))).put("border", 0.5).put("borderColor", String.format("#%08X", c[2])).put("radius", rad));
             kids.put(kid("mtext", x + padX, 3.875f, w - padX * 2f, 7f).put("text", text).put("size", size).put("weight", 500).put("color", String.format("#%08X", c[0])).put("spacing", 0));
             x += w + gap;
         }
@@ -259,7 +264,7 @@ final class NativePageView extends FrameLayout {
             String text = chips[i];
             float tw = textUnits(text, 500, size);
             float w = padX * 2f + icon + iconGap + tw;
-            kids.put(kid("mrect", x, 0f, w, h).put("fill", "#8C080C12").put("border", 0.5).put("borderColor", "#24FFFFFF").put("radius", rad));
+            kids.put(kid("mrect", x, 0f, w, h).put("fill", "#E6080C12").put("border", 0.5).put("borderColor", "#24FFFFFF").put("radius", rad));
             JSONObject ic = kid("mpath", x + padX, 3.898f, icon, icon).put("color", "#FFFFFFFF");
             ic.put("ds", i == 0
                 ? new JSONArray().put("M11 5 6 9H2v6h4l5 4V5z").put("M15.54 8.46a5 5 0 0 1 0 7.07").put("M19.07 4.93a10 10 0 0 1 0 14.14")

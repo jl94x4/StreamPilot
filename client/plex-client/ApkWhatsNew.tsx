@@ -92,6 +92,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Pressing Back in the description box now closes it instead of opening the full menu',
                 'The Watchlist row on Home now updates as soon as you add to it, and picks up titles added on other devices',
                 'A title you added to the Watchlist could show as not added when you went back to it',
+                'The quality, audio and subtitle buttons on a title are easier to read over bright artwork',
             ],
         },
     ],
