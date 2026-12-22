@@ -442,6 +442,7 @@ final class NativeBillboardView extends FrameLayout {
             LinearLayout.LayoutParams wlp = (LinearLayout.LayoutParams) watched.getLayoutParams();
             wlp.rightMargin = dp(10f);
             watched.setLayoutParams(wlp);
+            fitMeta();
         }
 
         // Collapsed like the page shows it: a summary with blank lines in it drew a gap mid-synopsis.
@@ -451,6 +452,33 @@ final class NativeBillboardView extends FrameLayout {
         String cs = o.optString("cast");
         cast.setVisibility(cs.isEmpty() ? GONE : VISIBLE);
         cast.setText(cs);
+    }
+
+    private static final float META_PX = 21f;
+    /** The smallest the date line shrinks to; past this it is cut off with an ellipsis as before. */
+    private static final float META_MIN = 0.65f;
+
+    /** A long episode name pushed the end of the date line (the age rating) off the block: the line's text shrinks to fit. */
+    private void fitMeta() {
+        meta.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, META_PX * density);
+        csmText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, META_PX * density);
+        float text = 0f;
+        float fixed = 0f;
+        if (watched.getVisibility() == VISIBLE) {
+            watched.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
+            fixed += watched.getMeasuredWidth() + dp(10f);
+        }
+        CharSequence line = meta.getText();
+        if (meta.getVisibility() == VISIBLE) text += meta.getPaint().measureText(line, 0, line.length());
+        if (csmText.getVisibility() == VISIBLE) {
+            fixed += dp(24) + dp(6); // the Common Sense mark
+            text += csmText.getPaint().measureText(csmText.getText().toString());
+        }
+        float room = dp(WIDTH) - fixed - dp(4); // the text shadow's edge
+        if (text <= room || text <= 0f) return;
+        float px = META_PX * density * Math.max(META_MIN, room / text);
+        meta.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) Math.floor(px));
+        csmText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) Math.floor(px));
     }
 
     private void bindPills(JSONArray pills) {

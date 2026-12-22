@@ -1711,3 +1711,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Back to Home: the card comes back already focused, ring and size in place, instead of showing bare for a moment and growing its ring again.
 - A show's page opens with the first season focused (Specials only if there is nothing else) instead of Watch.
 - Season names under a show's season posters are smaller (13.4 to 10 units).
+- Home title block: a date line too long for the block shrinks its text to fit (down to 65%) instead of losing the age rating off the end.
