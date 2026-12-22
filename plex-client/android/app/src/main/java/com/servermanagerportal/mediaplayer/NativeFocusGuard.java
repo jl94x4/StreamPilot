@@ -106,7 +106,7 @@ final class NativeFocusGuard {
         for (int i = 0; i < content.getChildCount(); i++) {
             View c = content.getChildAt(i);
             if (c.getVisibility() == View.VISIBLE && (c instanceof NativeDialogView || c instanceof NativeMenuView
-                || c instanceof NativeWhatsNewView || c instanceof NativeScreensaverView || c instanceof NativeLibrariesView)) return null;
+                || c instanceof NativeWhatsNewView || c instanceof NativeScreensaverView || c instanceof NativeLibrariesView || c instanceof NativeProfileView)) return null;
         }
         if (!anyPage(content)) return null; // still starting up: nothing to give it to yet
         View f = a.getCurrentFocus();

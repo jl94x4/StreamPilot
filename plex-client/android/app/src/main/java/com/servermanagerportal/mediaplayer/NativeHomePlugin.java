@@ -1253,6 +1253,7 @@ public class NativeHomePlugin extends NativeScreenHost {
         backCallback = new OnBackPressedCallback(false) {
             @Override
             public void handleOnBackPressed() {
+                if (NativeProfile.backIfOpen()) return;
                 if (NativeLibraries.backIfOpen()) return;
                 if (NativeWhatsNewView.closeIfOpen(activity)) return; // the release notes are over the page
                 if (NativeDuelView.closeIfOpen(activity) || NativeDuelFilterView.closeIfOpen(activity)) return;

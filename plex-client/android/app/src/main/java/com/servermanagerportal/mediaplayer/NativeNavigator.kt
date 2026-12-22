@@ -184,7 +184,11 @@ object NativeNavigator {
     }
 
     /** A side-menu pick from a title page: the title stack is dropped and the picked screen takes over. */
+    /** How many title pages are up. */
+    val depth: Int get() = synchronized(stack) { stack.size }
+
     private fun closeAll() {
+        NativeProfile.dismiss()
         synchronized(stack) { stack.clear() }
         NativeThemeTune.stop()
         NativeTrailerPreview.stop()
@@ -399,7 +403,9 @@ object NativeNavigator {
             val rk = top.returnKey
             val json = if (rk.isEmpty()) top.json else try { JSONObject(top.json).put("focus", rk).toString() } catch (_: Exception) { top.json }
             plugin.showPageJson(json, false, 0, top.backdrop)
+            NativeProfile.resume(depth)
         } else {
+            NativeProfile.resume(0)
             NativeHomePlugin.interceptor = if (homeHook && appContext != null) homeInterceptor(appContext!!) else null
             plugin.hidePageNative()
             NativeChrome.cover(false)

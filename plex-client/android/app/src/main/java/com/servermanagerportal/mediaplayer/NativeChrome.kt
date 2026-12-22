@@ -365,7 +365,14 @@ object NativeChrome {
     private fun hideExit() { exitShown = false; NativeHomePlugin.instance?.showDialogJson(null); NativeHomePlugin.instance?.focusRowsNative() }
 
     /** Leave whatever screen is up for the menu entry [title], then [go]. */
+    private var profileKey = ""
+    fun focusProfileRow() { if (profileKey.isNotEmpty()) NativeHomePlugin.instance?.focusChromeKey(profileKey) }
+
+    /** The profile page closed: the remote goes back to the screen it was opened over. */
+    fun restoreFocus() { expand(); ui.postDelayed({ focusProfileRow() }, 60) }
+
     fun openScreen(title: String, go: () -> Unit) {
+        NativeProfile.dismiss()
         collapse(false)
         val settingsChanged = NativeSettingsScreen.takeChanged()
         NativeBrowse.close()
@@ -403,6 +410,7 @@ object NativeChrome {
 
     /** True when the event was the menu's. */
     fun handle(event: String, rowId: String, key: String): Boolean {
+        if (NativeProfile.handle(event, rowId)) return true
         if (event == "focus") NativeHero.focus(key)
         if (NativeSettingsScreen.open && NativeSettingsScreen.handle(event, rowId, key)) return true
         if (NativePicks.open && NativePicks.handle(event, rowId, key)) return true
@@ -436,6 +444,8 @@ object NativeChrome {
                 if (!key.startsWith("nav~")) return false
                 val title = key.removePrefix("nav~").substringAfter('|')
                 // "More" opens beside the menu: nothing behind it closes
+                // the profile row asks first: its own page, or the profile picker
+                if (title == "Switch User") { NativeHomePlugin.instance?.activity?.let { profileKey = key; NativeProfile.showPopup(it) }; return true }
                 if (title == "More") { NativeHomePlugin.instance?.activity?.let { moreKey = key; NativeLibraries.open(it) }; return true }
                 openScreen(title) { open(title) }
                 return true
