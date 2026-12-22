@@ -65,7 +65,35 @@ object NativeHero {
         for (f in memoFields) if (e.has(f) && !(f == "ratings" && (ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0))) item.put(f, e.opt(f))
     }
 
-    fun put(item: JSONObject) { val k = Js.str(item.opt("ratingKey")); if (k.isNotEmpty()) { recall(k, item); items[k] = item; order.add(k); if (firstKey.isEmpty()) firstKey = k } }
+    private val showFields = listOf("showTitle", "summary", "tagline", "ratings", "commonSenseMedia", "contentRating", "cast", "directors", "logo", "studio", "studioLabels", "networkLabels", "showTmdbId")
+
+    /** A season card (a whole season added at once) is described by its show; true until the show's details are in. */
+    private fun needsShow(item: JSONObject) = str(item.opt("type")) == "season" && !item.optBoolean("fromShow") && str(item.opt("parentRatingKey")).isNotEmpty()
+
+    private fun filled(v: Any?) = when (v) { null, JSONObject.NULL -> false; is JSONArray -> v.length() > 0; is JSONObject -> v.length() > 0; else -> str(v).isNotEmpty() }
+
+    /** Puts the show's title, logo, description, scores and cast on a season card, keeping the season's name for the date line. */
+    private fun takeShow(c: Context, item: JSONObject) {
+        if (!needsShow(item)) return
+        val show = NativeItemExtras.fetchLight(c, str(item.opt("parentRatingKey")), item.optString("serverId").ifEmpty { null })?.optJSONObject("item") ?: return
+        val showName = str(show.opt("title"))
+        val own = str(item.opt("title"))
+        val number = Js.number(item.opt("index"))
+        item.put("seasonName", if (own.isNotEmpty() && own != showName) own else if (!number.isNaN()) t("common.seasonN", mapOf("number" to number.toInt())).ifEmpty { "Season ${number.toInt()}" } else "")
+        if (showName.isNotEmpty()) item.put("showTitle", showName)
+        for (f in showFields) if (f != "showTitle" && f != "showTmdbId" && filled(show.opt(f))) item.put(f, show.opt(f))
+        if (filled(show.opt("tmdbId"))) item.put("showTmdbId", show.opt("tmdbId"))
+        for (f in listOf("year", "originallyAvailableAt", "durationMs")) if (!filled(item.opt(f)) && filled(show.opt(f))) item.put(f, show.opt(f))
+        item.put("fromShow", true)
+    }
+
+    /** A reload brings the bare season card again: what it took from its show stays, so the block does not flash empty. */
+    private fun keepShow(old: JSONObject?, item: JSONObject) {
+        if (old == null || !old.optBoolean("fromShow") || !needsShow(item)) return
+        for (f in showFields + "seasonName" + "fromShow") if (old.has(f)) item.put(f, old.opt(f))
+    }
+
+    fun put(item: JSONObject) { val k = Js.str(item.opt("ratingKey")); if (k.isNotEmpty()) { keepShow(items[k], item); recall(k, item); items[k] = item; order.add(k); if (firstKey.isEmpty()) firstKey = k } }
     /** The first n items put (the top rows), saved so the billboard can be drawn before Home has reloaded. */
     fun snapshot(n: Int): JSONArray { val out = JSONArray(); synchronized(order) { order.take(n).forEach { k -> items[k]?.let { out.put(it) } } }; return out }
     private var current = ""
@@ -194,7 +222,7 @@ object NativeHero {
         }
         val plugin = NativeHomePlugin.instance ?: return
         try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${SpLog.msg(e)}") }
-        if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 || !item.has("studioLabels")) && !fetched.contains(key)) {
+        if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 || !item.has("studioLabels") || needsShow(item)) && !fetched.contains(key)) {
             ui.removeCallbacksAndMessages("hero")
             ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 80)
         }
@@ -217,10 +245,11 @@ object NativeHero {
 
     /** Fetches what a hub card lacks (scores, studio and network); false when it had it all. */
     private fun complete(c: Context, item: JSONObject): Boolean {
-        if (item.has("studioLabels") && ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0) return false
+        if (!needsShow(item) && item.has("studioLabels") && ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0) return false
         val key = str(item.opt("ratingKey"))
         val full = NativeItemExtras.fetchLight(c, key, item.optString("serverId").ifEmpty { null })?.optJSONObject("item") // also held for the title page, so opening it finds the item ready
         if (full != null) { full.optJSONObject("ratings")?.let { item.put("ratings", it) }; if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia")); for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
+        takeShow(c, item)
         remember(key, item); settled.add(key)
         return true
     }
@@ -272,6 +301,7 @@ object NativeHero {
                 item.put("ratings", ratings)
                 if (str(item.opt("summary")).isEmpty() && full.optString("summary").isNotEmpty()) item.put("summary", full.optString("summary"))
                 if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia"))
+                takeShow(c, item)
                 remember(key, item)
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${SpLog.msg(e)}") }
             // Drawn on the main thread and only if the remote is still on this card: a slow answer for a card already scrolled past used to land after the next card's copy and leave the previous logo, ratings and summary on screen.
@@ -283,7 +313,8 @@ object NativeHero {
 
     private fun payload(item: JSONObject): JSONObject {
         val episode = str(item.opt("type")) == "episode"
-        val title = if (episode) str(item.opt("showTitle")).ifEmpty { str(item.opt("title")) } else str(item.opt("title"))
+        val seasonCard = str(item.opt("type")) == "season"
+        val title = if (episode || seasonCard) str(item.opt("showTitle")).ifEmpty { str(item.opt("title")) } else str(item.opt("title"))
         val season = Js.number(item.opt("parentIndex")).let { if (it.isNaN()) 0.0 else it }
         val ep = Js.number(item.opt("index")).let { if (it.isNaN()) 0.0 else it }
         val epCode = if (episode && season > 0 && ep > 0) "S${season.toInt()} E${ep.toInt()}" else ""
@@ -294,13 +325,13 @@ object NativeHero {
         val parts = JSONArray()
         fun part(text: String, k: String = "") { if (text.isNotEmpty()) parts.put(JSONObject().put("t", text).put("k", k)) }
         val trailer = item.optBoolean("trailerRow")
-        part(epCode); part(epTitle, "title"); part(dateText.ifEmpty { year }, if (trailer && dateText.isNotEmpty()) "orange" else ""); part(str(item.opt("trailerWhere")), "orange")
+        part(if (seasonCard) str(item.opt("seasonName")) else epCode); part(epTitle, "title"); part(dateText.ifEmpty { year }, if (trailer && dateText.isNotEmpty()) "orange" else ""); part(str(item.opt("trailerWhere")), "orange")
         part(ItemChips.duration(item.opt("durationMs"))); part(str(item.opt("contentRating")).trim())
         val directors = item.optJSONArray("directors")?.let { a -> (0 until a.length()).map { str(a.opt(it)) }.filter { it.isNotEmpty() } } ?: emptyList()
         val cast = item.optJSONArray("cast")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> str(o.opt("name")) } }.filter { it.isNotEmpty() } } ?: emptyList()
         val castText = listOf(if (directors.isNotEmpty()) t("mediaPlayerPage.directedByNames", mapOf("names" to directors.take(2).joinToString(", "))) else "", cast.take(4).joinToString(", ")).filter { it.isNotEmpty() }.joinToString("\n")
         return JSONObject().put("key", str(item.opt("ratingKey"))).put("dir", "").put("logo", ItemImages.logo(str(item.opt("logo"))) ?: "").put("title", title)
-            .put("tagline", if (epCode.isEmpty() && epTitle.isEmpty()) str(item.opt("tagline")).trim() else "").put("watched", item.optBoolean("watched"))
+            .put("tagline", if (!seasonCard && epCode.isEmpty() && epTitle.isEmpty()) str(item.opt("tagline")).trim() else "").put("watched", item.optBoolean("watched"))
             .put("meta", parts).put("pillsDone", settled.contains(str(item.opt("ratingKey"))) || memo.containsKey(str(item.opt("ratingKey")))).put("csm", item.optJSONObject("commonSenseMedia")?.optString("ageLabel").orEmpty().let { if (it == "null") "" else it }).put("pills", try { ItemChips.ratingPills(item.optJSONObject("ratings"), sources) } catch (_: Exception) { JSONArray() }).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
             .put("svc", "").put("svcData", try { appContext?.let { BrandLogo.data(it, item, false) { ui.post { if (current == Js.str(item.opt("ratingKey"))) { lastKey = ""; focus(current) } } } }.orEmpty() } catch (_: Throwable) { "" }).put("svcColor", true)
     }

@@ -1712,3 +1712,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - A show's page opens with the first season focused (Specials only if there is nothing else) instead of Watch.
 - Season names under a show's season posters are smaller (13.4 to 10 units).
 - Home title block: a date line too long for the block shrinks its text to fit (down to 65%) instead of losing the age rating off the end.
+- Home title block: a whole-season card takes its show's logo, description, scores and cast, with the season's name where the episode code goes.
