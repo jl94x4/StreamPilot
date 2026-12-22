@@ -239,6 +239,8 @@ type Status = {
     tmdbConfigured: boolean;
     tvdbConfigured: boolean;
     tvmazeConfigured: boolean;
+    traktConfigured: boolean;
+    omdbConfigured: boolean;
     log: FillLogRow[];
     retryQueue: RetryItem[];
     scan: ScanState | null;
@@ -557,6 +559,8 @@ export const MetadataFillPage: React.FC = () => {
                 tmdbConfigured: !!data?.tmdbConfigured,
                 tvdbConfigured: !!data?.tvdbConfigured,
                 tvmazeConfigured: data?.tvmazeConfigured !== false,
+                traktConfigured: !!data?.traktConfigured,
+                omdbConfigured: !!data?.omdbConfigured,
                 log: Array.isArray(data?.log) ? data.log : [],
                 retryQueue: Array.isArray(data?.retryQueue) ? data.retryQueue : [],
                 scan: data?.scan || null,
@@ -1245,7 +1249,7 @@ export const MetadataFillPage: React.FC = () => {
             <DashboardHero
                 accent="plex"
                 eyebrow="Metadata Fill"
-                title="Fill TBA episode metadata from TMDB, TVDB, and TVmaze"
+                title="Fill TBA episode metadata from TMDB, TVDB, TVmaze, Trakt, and OMDb"
                 description="When Plex is slow to scrape, write locked title, summary, and air date on Sonarr On Import, per show, or via a resumable library scan. Preview first, then apply; revert or unlock anytime. Also compare movie titles to TMDB when hyphens are involved."
                 icon={<Wand2 className="h-5 w-5" />}
                 secondaryBlob
@@ -1321,13 +1325,13 @@ export const MetadataFillPage: React.FC = () => {
                                 void saveSettings({ sourcePreference: e.target.value }, 'source');
                             }}
                         >
-                            <option value="auto">Auto (TMDB → TVDB → TVmaze)</option>
+                            <option value="auto">Auto (TMDB → TVDB → TVmaze → Trakt → OMDb)</option>
                             <option value="tmdb">Prefer TMDB</option>
                             <option value="tvdb">Prefer TVDB</option>
                         </select>
                     </label>
                     <label className="flex items-center justify-between gap-3 text-sm text-text">
-                        <span>Skip title when TMDB &amp; TVDB disagree</span>
+                        <span>Skip title when sources disagree</span>
                         <input
                             type="checkbox"
                             checked={!!status?.requireTitleAgreement}
@@ -1341,7 +1345,30 @@ export const MetadataFillPage: React.FC = () => {
                         Sources: TMDB {status?.tmdbConfigured ? 'ready' : 'missing key'}
                         {' · '}TVDB {status?.tvdbConfigured ? 'ready' : 'missing key'}
                         {' · '}TVmaze {status?.tvmazeConfigured !== false ? 'ready (no key)' : 'off'}
+                        {' · '}Trakt {status?.traktConfigured ? 'ready' : 'optional'}
+                        {' · '}OMDb {status?.omdbConfigured ? 'ready' : 'optional'}
                     </p>
+                    {([
+                        ['traktClientId', 'Trakt client ID', !!status?.traktConfigured],
+                        ['omdbApiKey', 'OMDb API key', !!status?.omdbConfigured],
+                    ] as const).map(([field, label, saved]) => (
+                        <label key={field} className="flex flex-col gap-1 text-sm text-text">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{label}</span>
+                            <input
+                                type="password"
+                                autoComplete="off"
+                                className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm"
+                                placeholder={saved ? 'Saved (type to replace)' : 'Optional, saves when you leave the box'}
+                                disabled={!status?.enabled}
+                                onBlur={(e) => {
+                                    const value = e.target.value.trim();
+                                    if (!value) return;
+                                    e.target.value = '';
+                                    void saveSettings({ [field]: value }, field);
+                                }}
+                            />
+                        </label>
+                    ))}
                 </section>
 
                 <section className="rounded-2xl border border-white/10 bg-background/40 p-4 space-y-3">
