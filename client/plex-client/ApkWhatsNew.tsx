@@ -90,6 +90,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             items: [
                 'Some studio logos above the title were all but invisible, or sat on a black box',
                 'Pressing Back in the description box now closes it instead of opening the full menu',
+                'The Watchlist row on Home now updates as soon as you add to it, and picks up titles added on other devices',
             ],
         },
     ],

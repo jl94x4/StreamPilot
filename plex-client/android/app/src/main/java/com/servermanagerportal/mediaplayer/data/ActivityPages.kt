@@ -174,6 +174,14 @@ class ActivityPages(
         return watchlistMemo.get(token + "|" + state.enabledServers().joinToString(",") { it.id }) { buildWatchlist(token) }
     }
 
+    /** The Watchlist's keys in order, from one request to Plex's cloud (no server lookups): tells cheaply whether it has changed. Null when it cannot be read. */
+    fun watchlistSignature(): String? {
+        val token = accountToken().trim()
+        if (token.isEmpty()) return null
+        val data = discover("$DISCOVER_BASE/library/sections/watchlist/all?includeGuids=1&X-Plex-Container-Size=100", token) ?: return null
+        return Js.list(PlexClient.containerOf(data).opt("Metadata")).joinToString(",") { Js.str(Js.first(it.opt("ratingKey"), it.opt("guid"))) }
+    }
+
     private fun buildWatchlist(token: String): JSONObject {
         val data = discover("$DISCOVER_BASE/library/sections/watchlist/all?includeGuids=1&X-Plex-Container-Size=100", token)
         val rows = Js.list(PlexClient.containerOf(data).opt("Metadata"))

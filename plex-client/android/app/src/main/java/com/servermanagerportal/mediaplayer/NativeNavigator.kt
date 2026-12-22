@@ -865,6 +865,7 @@ object NativeNavigator {
             try {
                 val guid = NativeHomeTrailers.guid(key).ifEmpty { return@Thread }
                 val ok = NativeItemExtras.routes(context).handle("/api/media-player/watchlist", "POST", "", JSONObject().put("guid", guid).put("remove", !add), setOf("all")) != null
+                if (ok) NativeBoot.watchlistChanged(context, "", add)
                 val a = NativeHomePlugin.instance?.activity ?: return@Thread
                 val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
                 a.runOnUiThread { AppToast.show(a, strings.t(if (!ok) "mediaPlayerPage.actionError" else if (add) "mediaPlayerPage.addedToWatchlist" else "mediaPlayerPage.removedFromWatchlist"), !ok) }

@@ -615,12 +615,13 @@ object NativeBoot {
                 if (!homeLoading.compareAndSet(false, true)) return@Thread
                 val home = try { loadHome(context) } finally { homeLoading.set(false) }
                 applyHeroMemo(home)
+                try { checkWatchlist(context) } catch (e: Exception) { SpLog.swallowed(e) }
                 val fresh = JSONObject(homeRows(context, home))
                 if (staleAfterPlay(fresh)) return@Thread // not yet: asked again soon
                 val old = JSONObject(lastDrawn.ifEmpty { return@Thread })
                 val oldRows = old.optJSONArray("rows") ?: return@Thread
                 val oldById = (0 until oldRows.length()).associate { oldRows.getJSONObject(it).optString("id") to oldRows.getJSONObject(it) }
-                val mine = Regex("recent|continue", RegexOption.IGNORE_CASE)
+                val mine = Regex("recent|continue|watchlist", RegexOption.IGNORE_CASE)
                 val next = JSONArray()
                 val freshRows = fresh.optJSONArray("rows") ?: return@Thread
                 for (i in 0 until freshRows.length()) {
@@ -807,8 +808,8 @@ object NativeBoot {
         if (!isTv(context) || !NativeSettings(AppPrefs(context)).player().optBoolean("showWatchlist", true)) return
         Thread {
             try {
-                val wl = NativeItemExtras.routes(context).handle("/api/media-player/watchlist", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("items")
-                val list = (0 until (wl?.length() ?: 0)).mapNotNull { wl!!.optJSONObject(it) }.filter { Js.str(it.opt("ratingKey")).isNotEmpty() }
+                watchlistSig = watchlistSignature(context)
+                val list = fetchWatchlist(context)
                 if (list.isEmpty() && watchlistItems == null) return@Thread
                 watchlistItems = list
                 android.util.Log.i("NativeBoot", "watchlist row " + list.size)
@@ -856,11 +857,71 @@ object NativeBoot {
     /** The Watchlist's titles, fetched after Home is up (the account's Watchlist is a request to Plex's cloud). */
     @Volatile private var watchlistItems: List<JSONObject>? = null
     @Volatile private var lastHome: JSONObject? = null
+    @Volatile private var watchlistSig = ""
 
-    /** A title was added to or removed from the Watchlist: the Home row follows at once (a removal needs no request; an add fetches the new list). */
+    private fun fetchWatchlist(context: Context): List<JSONObject> {
+        val wl = NativeItemExtras.routes(context).handle("/api/media-player/watchlist", "GET", "", JSONObject(), setOf("all"))?.optJSONArray("items")
+        return (0 until (wl?.length() ?: 0)).mapNotNull { wl!!.optJSONObject(it) }.filter { Js.str(it.opt("ratingKey")).isNotEmpty() }
+    }
+
+    private fun watchlistSignature(context: Context): String =
+        NativeItemExtras.routes(context).handle("/api/media-player/watchlist/signature", "GET", "", JSONObject(), setOf("all"))?.optString("sig").orEmpty()
+
+    /**
+     * Titles added on another device: the full list is only rebuilt (a lookup on the server per title) when its keys have changed.
+     * An answer that cannot be read leaves the row as it is.
+     */
+    private fun checkWatchlist(context: Context) {
+        if (!isTv(context) || !NativeSettings(AppPrefs(context)).player().optBoolean("showWatchlist", true)) return
+        val sig = watchlistSignature(context)
+        if (sig.isEmpty() || sig == watchlistSig) return
+        com.servermanagerportal.mediaplayer.data.ActivityPages.clearWatchlist()
+        val list = fetchWatchlist(context)
+        if (list.isEmpty()) return
+        watchlistItems = list
+        watchlistSig = sig
+    }
+
+    /** Only the Watchlist row changes, sliding in place as a live refresh does (held until Home is back when a page is on top). */
+    private fun pushWatchlist(context: Context, home: JSONObject) {
+        val fresh = JSONObject(homeRows(context, home)).optJSONArray("rows") ?: return
+        val old = JSONObject(lastDrawn.ifEmpty { return })
+        val oldRows = old.optJSONArray("rows") ?: return
+        val oldById = (0 until oldRows.length()).associate { oldRows.getJSONObject(it).optString("id") to oldRows.getJSONObject(it) }
+        val next = JSONArray()
+        for (i in 0 until fresh.length()) {
+            val r = fresh.getJSONObject(i)
+            val id = r.optString("id")
+            next.put(if (id == "home.watchlist") r else (oldById[id] ?: r))
+        }
+        val json = old.put("rows", next).toString()
+        if (json == lastDrawn) return
+        lastDrawn = json
+        pushLive(json)
+        updateCachedRows(context, json)
+    }
+
+    /**
+     * A title was added to or removed from the Watchlist: the Home row follows at once. A removal needs no request; an add (or a change
+     * without a library key, from a trailer card) fetches the new list, and once more shortly after in case Plex had not caught up.
+     */
     fun watchlistChanged(context: Context, key: String, on: Boolean) {
         val home = lastHome ?: return
-        if (on) { watchlistRow(context, home); return }
+        if (on || key.isEmpty()) {
+            Thread {
+                try {
+                    for (wait in longArrayOf(0L, 5_000L)) {
+                        Thread.sleep(wait)
+                        com.servermanagerportal.mediaplayer.data.ActivityPages.clearWatchlist()
+                        val list = fetchWatchlist(context)
+                        if (list.isEmpty()) continue
+                        watchlistItems = list
+                        pushWatchlist(context, lastHome ?: home)
+                    }
+                } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist update failed: ${SpLog.msg(e)}") }
+            }.start()
+            return
+        }
         val cur = watchlistItems ?: return
         watchlistItems = cur.filter { Js.str(it.opt("ratingKey")) != key }
         try { drawRows(context, homeRows(context, home), true) } catch (e: Exception) { android.util.Log.w("NativeBoot", "watchlist redraw failed: ${SpLog.msg(e)}") }
