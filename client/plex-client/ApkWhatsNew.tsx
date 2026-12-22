@@ -88,7 +88,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
         {
             title: 'Fixed',
             items: [
-                'Some studio logos drawn in black, such as Evoke\'s, were all but invisible above the title',
+                'Some studio logos above the title were all but invisible, or sat on a black box',
             ],
         },
     ],

@@ -219,6 +219,7 @@ object BrandLogo {
         val out = src.copy(Bitmap.Config.ARGB_8888, true)
         val px = IntArray(w * h); out.getPixels(px, 0, w, 0, 0, w, h)
         if (!mostlyOpaque(px)) return src
+        out.setHasAlpha(true) // a logo file with no transparency would otherwise save the cleared plate as black
         for (i in px.indices) if (android.graphics.Color.alpha(px[i]) > 200 && far(px[i], bg) < 90) px[i] = 0
         out.setPixels(px, 0, w, 0, 0, w, h)
         return out
