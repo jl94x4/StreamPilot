@@ -1722,3 +1722,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Title page resolution / codec / audio / subtitle chips sit on a nearly solid backing (owner asked: less transparent).
 - Menu rows read "Watch next" and "Watch version…" instead of "Play …" (owner asked; English catalogue, shared with the portal's menus).
 - Detail rows follow the official Plex app on TV Home and title pages (owner asked): year / length / genres / boxed rating / rating-and-resolution chip, then age pill, IMDb, RT, TMDB (PlexRows), with the rating marks drawn as Plex shows them (RatingMark).
+- Plex More Context Menu follows the Plex app's floating list (order, glyphs, values, Rate and Delete tucked into sub-lists, no repeats of page buttons); every context menu and the player menus are solid #1C1E1F (NativeMenuView.SURFACE).

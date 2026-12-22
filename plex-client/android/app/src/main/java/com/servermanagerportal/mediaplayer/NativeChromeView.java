@@ -422,7 +422,7 @@ final class NativeChromeView extends FrameLayout {
             boolean wasExpanded = expanded;
             expanded = nav.optBoolean("expanded", false);
             if (expanded && !wasExpanded) startSlide(); else if (!expanded) { if (slideAnim != null) slideAnim.cancel(); slide = 1f; }
-            panelColor = nav.optInt("panel", 0) != 0 ? 0xF52B2B2E : 0; // the same grey as the context menus
+            panelColor = nav.optInt("panel", 0) != 0 ? NativeMenuView.SURFACE : 0; // the same grey as the context menus
             rootX = (float) nav.optDouble("x", 0);
             rootY = (float) nav.optDouble("y", 0);
             rootW = (float) nav.optDouble("w", 0);

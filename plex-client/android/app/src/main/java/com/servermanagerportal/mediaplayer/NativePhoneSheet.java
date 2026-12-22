@@ -81,7 +81,7 @@ final class NativePhoneSheet extends FrameLayout {
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
         panel.setClickable(true);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor("pick".equals(spec.optString("kind")) ? 0xFF0B0B0C : Color.BLACK);
+        bg.setColor(NativeMenuView.SURFACE);
         float r = "pick".equals(spec.optString("kind")) ? dp(20) : dp(28);
         bg.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
         panel.setBackground(bg);
@@ -548,7 +548,7 @@ final class NativePhoneSheet extends FrameLayout {
         card.setClickable(true);
         card.setPadding(dp(24), dp(24), dp(24), dp(24));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF52B2B2E);
+        bg.setColor(NativeMenuView.SURFACE);
         bg.setCornerRadius(dp(24));
         bg.setStroke(Math.max(1, dp(1)), 0x40FFFFFF);
         card.setBackground(bg);

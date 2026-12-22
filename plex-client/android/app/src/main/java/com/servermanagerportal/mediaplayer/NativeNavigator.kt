@@ -964,14 +964,40 @@ object NativeNavigator {
                     NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all"))?.optBoolean("isAdmin", true) ?: true
                 } catch (_: Exception) { true }.also { isAdminCache = it }
                 val allowDelete = NativeSettings(prefs).player().optBoolean("allowMenuDelete", true)
-                val built = NativeTitleMenu.build(strings, extras, input, admin, allowDelete, NativeSettings(prefs).player().optJSONArray("spoilerShows"))
+                val plex = plexMenu(context)
+                val built = NativeTitleMenu.build(strings, extras, input, admin, allowDelete, NativeSettings(prefs).player().optJSONArray("spoilerShows"), plex = plex, versionLabel = if (plex) versionLabel(prefs, extras) else "")
                 menuActs = built.acts
                 menuOpen = true
-                // Settings → Plex More Context Menu: only this ⋯ list takes the Plex look
-                if (NativeSettings(prefs).player().optBoolean("plexMoreMenu", false)) built.json.put("plex", true)
                 plugin.showMenuJson(built.json.toString())
             } catch (e: Exception) { android.util.Log.w("NativeNav", "menu failed: ${SpLog.msg(e)}") }
         }.start()
+    }
+
+    /** Settings → Plex More Context Menu: the ⋯ list and its sub-lists float like the official Plex app's. */
+    private fun plexMenu(context: Context) = NativeSettings(AppPrefs(context)).player().optBoolean("plexMoreMenu", false)
+
+    /** The ⋯ list's sub-lists, in the same look as the list itself. */
+    private fun showSubMenu(context: Context, json: JSONObject) {
+        if (plexMenu(context)) json.put("plex", true)
+        NativeHomePlugin.instance?.showMenuJson(json.toString())
+    }
+
+    /** The version that would play, as the Plex list shows it under "Watch version". */
+    private fun versionLabel(prefs: AppPrefs, extras: JSONObject): String {
+        val item = extras.optJSONObject("itemJson") ?: return ""
+        val versions = item.optJSONArray("versions") ?: return ""
+        val at = com.servermanagerportal.mediaplayer.data.PlayerMemory(prefs, NativeUserData.dataPrefix()).readVersionChoice(item.optString("ratingKey"), item.optString("type"), null, versions.length()) ?: 0
+        val v = versions.optJSONObject(at) ?: return ""
+        return v.optString("label").takeIf { it != "null" }.orEmpty().ifEmpty { v.optString("resolution").takeIf { it != "null" }.orEmpty().uppercase() }
+    }
+
+    private fun rateMenu(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val built = NativeTitleMenu.rateList(strings, top.extras?.optJSONObject("itemJson")?.optDouble("userRating", 0.0) ?: 0.0)
+        menuActs = built.acts
+        menuOpen = true
+        showSubMenu(context, built.json)
     }
 
     /** A row of the menu was picked: [row] is its index, [sub] the star ("1".."5" / "clear") for the rating row. */
@@ -980,6 +1006,7 @@ object NativeNavigator {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         if (act == "manage") { manageMenu(context); return }
         if (act == "collection") { collectionMenu(context); return }
+        if (act == "rate") { rateMenu(context); return }
         if (act == "main") { menu(context); return }
         if (act == "details") { details(context, fromMenu = true); return }
         if (act == "file-info") { fileInfo(context, fromMenu = true); return }
@@ -1071,7 +1098,7 @@ object NativeNavigator {
                 }
                 menuActs = acts
                 menuOpen = true
-                NativeHomePlugin.instance?.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", strings.t(if (kind == "audio") "mediaPlayerPage.selectAudio" else if (kind == "subtitles") "mediaPlayerPage.selectSubtitles" else "mediaPlayerPage.playVersion").trimEnd('…')).put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
+                showSubMenu(context, JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", strings.t(if (kind == "audio") "mediaPlayerPage.selectAudio" else if (kind == "subtitles") "mediaPlayerPage.selectSubtitles" else "mediaPlayerPage.playVersion").trimEnd('…')).put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items))
             } catch (e: Exception) { android.util.Log.w("NativeNav", "picker $kind failed: ${SpLog.msg(e)}") }
         }.start()
     }
@@ -1127,9 +1154,11 @@ object NativeNavigator {
         row(strings.t("mediaPlayerPage.refreshMetadata"), "refresh", "refresh-cw")
         row(strings.t("mediaPlayerPage.manageAnalyze"), "analyze", "activity")
         row(strings.t("mediaPlayerPage.managePlayHistory"), "manage-history", "history")
+        // the Plex list keeps Delete in here
+        if (plexMenu(context) && NativeSettings(AppPrefs(context)).player().optBoolean("allowMenuDelete", true)) row(strings.t("mediaPlayerPage.delete"), "delete", "trash-2")
         menuActs = acts
         menuOpen = true
-        plugin.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
+        showSubMenu(context, JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items))
     }
 
     /** A read-only sub-list of the context menu (More details, File Info): a Back row, then caption + text blocks. */
@@ -1140,7 +1169,9 @@ object NativeNavigator {
         for ((cap, text) in blocks) { items.put(JSONObject().put("k", "text").put("label", cap).put("val", text).put("dis", false)); acts.add("noop") }
         menuActs = acts
         menuOpen = true
-        plugin.showMenuJson(JSONObject().put("title", title).put("server", heading).put("logoUrl", logo).put("logoData", "").put("items", items).toString())
+        val json = JSONObject().put("title", title).put("server", heading).put("logoUrl", logo).put("logoData", "").put("items", items)
+        if (fromMenu && NativeHomePlugin.instance != null && plexMenu(plugin.activity)) json.put("plex", true)
+        plugin.showMenuJson(json.toString())
     }
 
     /** More details: the full description in a box (the web's dialog: title, tagline, summary, Close). */
@@ -1259,7 +1290,7 @@ object NativeNavigator {
                 row(strings.t("mediaPlayerPage.createCollection"), "collnew", "folder-plus")
                 menuActs = acts
                 menuOpen = true
-                plugin.showMenuJson(JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items).toString())
+                showSubMenu(context, JSONObject().put("title", top.extras?.optString("title").orEmpty()).put("server", "").put("logoUrl", top.extras?.optString("logo").orEmpty()).put("logoData", "").put("items", items))
             } catch (e: Exception) { android.util.Log.w("NativeNav", "collections failed: ${SpLog.msg(e)}") }
         }.start()
     }

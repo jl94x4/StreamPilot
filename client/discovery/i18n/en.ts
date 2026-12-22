@@ -234,7 +234,7 @@ export const en = {
         premieresOn: 'Premieres {day}',
         showEpisodeFilePillsHint: 'Show coloured resolution and codec pills on season episode cards, for example 1080p HEVC AAC.',
         plexPlayerLayoutHint: 'Show the video player controls laid out like the official Plex app: title, details and format pills at the top left, the clock and end time at the top right, the buttons above a thick progress bar, and the chapters underneath.',
-        plexMoreMenuHint: 'Open the three-dot menu on a title page as a floating panel like the official Plex app, with the same options as now. Other menus are not changed.',
+        plexMoreMenuHint: 'Open the three-dot menu on a title page as a floating panel laid out like the official Plex app. Options the page already has as buttons are left out.',
         plexNavigationHint: 'Move around Home like the official Plex app: the poster you are on stays at the left edge while the row slides, and Up and Down take you back to the poster each row was last on.',
         actionButtonNamesHint: 'The icon buttons next to Watch open up to show their name when you move onto them.',
         rowMarker: 'Row marker',

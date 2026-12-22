@@ -85,6 +85,8 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'A whole season added at once now shows the show\'s logo, description, ratings and cast on Home, with the season number',
                 'Play next and Play version in the menus are now Watch next and Watch version',
                 'The details under a title are laid out like the Plex app: genres, the rating in a box with the resolution, and the age advice on its own pill beside the ratings, with new IMDb, Rotten Tomatoes and TMDB marks',
+                'The Plex More Context Menu now matches the Plex app: its own icons, the current audio and subtitles under each, and no repeats of the page\'s buttons',
+                'All context menus share the same dark background',
             ],
         },
         {

@@ -33,7 +33,7 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
         }
 
-        fun build(strings: com.servermanagerportal.mediaplayer.data.Strings, extras: JSONObject, input: JSONObject, isAdmin: Boolean, allowDelete: Boolean, spoilerShows: JSONArray? = null, continueWatching: Boolean = false): NativeTitleMenu {
+        fun build(strings: com.servermanagerportal.mediaplayer.data.Strings, extras: JSONObject, input: JSONObject, isAdmin: Boolean, allowDelete: Boolean, spoilerShows: JSONArray? = null, continueWatching: Boolean = false, plex: Boolean = false, versionLabel: String = ""): NativeTitleMenu {
             val item = extras.optJSONObject("itemJson") ?: JSONObject()
             val type = input.optString("type")
             val items = JSONArray()
@@ -70,7 +70,7 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             if (canPlay && resume) row(strings.t("mediaPlayerPage.startOver"), "start-over", "rotate-ccw")
             if (canPlay) {
                 row(strings.t("mediaPlayerPage.playNext"), "play-next", "list-video")
-                if (input.optBoolean("watchTogether")) row(strings.t("mediaPlayerPage.watchTogether"), "watch-together", "users")
+                if (input.optBoolean("watchTogether") || (plex && input.optBoolean("watchTogetherAvailable"))) row(strings.t("mediaPlayerPage.watchTogether"), "watch-together", "users")
                 // only a title with two or more files has a version to choose
                 if ((item.optJSONArray("versions")?.length() ?: 0) > 1) row(strings.t("mediaPlayerPage.playVersion"), "play-version", "layers")
             }
@@ -94,9 +94,61 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             if (isAdmin && (type == "movie" || type == "show" || type == "season" || type == "episode")) row(strings.t("mediaPlayerPage.manage"), "manage", "settings-2", true)
             if (isAdmin && allowDelete) row(strings.t("mediaPlayerPage.delete"), "delete", "trash-2")
             if (type == "movie" || type == "episode") row(strings.t("mediaPlayerPage.fileInfo"), "file-info", "info")
+            if (plex) return plexLayout(strings, extras, items, acts, type, versionLabel, isAdmin)
             // The web menu's scrape picks up its "Rate" caption as the server line under the logo; the native copy keeps that so the two read the same.
             val menu = JSONObject().put("title", extras.optString("title")).put("server", if (acts.contains("stars")) strings.t("mediaPlayerPage.rate") else "").put("logoUrl", extras.optString("logo")).put("logoData", "").put("items", items)
             return NativeTitleMenu(menu, acts)
+        }
+
+        /**
+         * Settings → Plex More Context Menu: the official Plex app's list. The same rows in Plex's order with its glyphs and current values,
+         * without what the page already has as a button (Watch, Start over, watched, a film's or show's watchlist). The star row becomes
+         * "Rate ›", Refresh and Delete move under Manage ›.
+         */
+        private fun plexLayout(strings: com.servermanagerportal.mediaplayer.data.Strings, extras: JSONObject, items: JSONArray, acts: List<String>, type: String, versionLabel: String, isAdmin: Boolean): NativeTitleMenu {
+            val rows = LinkedHashMap<String, JSONObject>()
+            for (i in acts.indices) rows[acts[i]] = items.getJSONObject(i)
+            listOf("play", "start-over", "watched:1", "watched:0", "details").forEach { rows.remove(it) }
+            if (type == "movie" || type == "show") rows.remove("watchlist")
+            val managed = isAdmin && rows.containsKey("manage")
+            if (managed) { rows.remove("refresh"); rows.remove("delete") }
+            val tech = extras.optJSONObject("techSpec")
+            fun dress(act: String, glyph: String? = null, label: String? = null, value: String = "", chev: Boolean = false) {
+                val r = rows[act] ?: return
+                if (glyph != null) r.put("icon", icon(glyph))
+                if (label != null) r.put("label", label)
+                if (value.isNotEmpty() && value != "null") r.put("val", value)
+                if (chev) r.put("chev", true)
+            }
+            dress("watch-together", "plex-together")
+            dress("audio", label = strings.t("mediaPlayerPage.audio"), value = tech?.optString("audio").orEmpty(), chev = true)
+            dress("subtitles", "plex-subtitles", strings.t("mediaPlayerPage.subtitles"), tech?.optString("subs").orEmpty(), true)
+            dress("play-version", "plex-wrench", value = versionLabel, chev = true)
+            dress("collection", "plex-playlist")
+            dress("manage", "pencil")
+            rows["stars"]?.let { s ->
+                val filled = s.optInt("filled")
+                rows["rate"] = JSONObject().put("k", "row").put("label", strings.t("mediaPlayerPage.rate")).put("icon", icon("star")).put("chev", true).put("dis", false).put("sub", false).put("cur", false)
+                    .apply { if (filled > 0) put("val", "\u2605".repeat(filled)) }
+                rows.remove("stars")
+            }
+            val order = listOf("watch-together", "audio", "subtitles", "play-version", "play-next", "cw-remove", "watchlist", "rate", "collection", "manage", "file-info")
+            // anything not named (spoilers, Go to show, mark the season watched…) keeps its place just above Add to collection
+            val rest = rows.keys.filter { it !in order }
+            val sorted = order.subList(0, order.indexOf("collection")) + rest + order.subList(order.indexOf("collection"), order.size)
+            val out = JSONArray(); val outActs = ArrayList<String>()
+            for (act in sorted) { out.put(rows[act] ?: continue); outActs.add(act) }
+            return NativeTitleMenu(JSONObject().put("title", "").put("server", "").put("logoUrl", "").put("logoData", "").put("plex", true).put("items", out), outActs)
+        }
+
+        /** The Plex list's "Rate ›" sub-list: Back and the star row. */
+        fun rateList(strings: com.servermanagerportal.mediaplayer.data.Strings, userRating: Double): NativeTitleMenu {
+            val stars = Math.max(0, Math.min(5, Math.round(userRating / 2.0).toInt()))
+            val items = JSONArray()
+                .put(JSONObject().put("k", "row").put("label", strings.t("mediaPlayerPage.back")).put("icon", icon("chevron-left")).put("chev", false).put("dis", false).put("sub", false).put("cur", false))
+                .put(JSONObject().put("k", "stars").put("label", strings.t("mediaPlayerPage.rate")).put("filled", stars).put("clear", stars > 0)
+                    .apply { if (stars > 0) put("clearLabel", strings.t("mediaPlayerPage.clearRating")) })
+            return NativeTitleMenu(JSONObject().put("title", "").put("server", "").put("logoUrl", "").put("logoData", "").put("items", items), listOf("main", "stars"))
         }
     }
 }

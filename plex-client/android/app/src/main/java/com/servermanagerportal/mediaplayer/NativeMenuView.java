@@ -48,6 +48,9 @@ final class NativeMenuView extends FrameLayout {
         default void onFocusRow(int index) {}
     }
 
+    /** The background of every context menu: the official Plex app's. */
+    static final int SURFACE = 0xFF1C1E1F;
+
     /** All menu text (title, items, values, stars) is drawn 10% under its base size. */
     private static final float TEXT_SCALE = 0.90f;
 
@@ -75,6 +78,7 @@ final class NativeMenuView extends FrameLayout {
         ImageView iconView;
         boolean rawIcon; // a picture (a server's avatar), drawn as it is rather than tinted
         TextView chev;
+        ImageView chevView;
         TextView value;
         boolean valueDim;
     }
@@ -99,7 +103,7 @@ final class NativeMenuView extends FrameLayout {
         panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF52B2B2E);
+        bg.setColor(SURFACE);
         bg.setCornerRadius(px(28));
         bg.setStroke(Math.max(1, px(1.5f)), 0x40FFFFFF);
         panel.setBackground(bg);
@@ -129,7 +133,7 @@ final class NativeMenuView extends FrameLayout {
         plex = false;
         setBackgroundColor(0x24000000);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF52B2B2E);
+        bg.setColor(SURFACE);
         bg.setCornerRadius(px(28));
         bg.setStroke(Math.max(1, px(1.5f)), 0x40FFFFFF);
         panel.setBackground(bg);
@@ -152,9 +156,9 @@ final class NativeMenuView extends FrameLayout {
         plex = true;
         setBackgroundColor(0x24000000);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF52B2B2E);
+        bg.setColor(SURFACE);
         bg.setCornerRadius(px(40));
-        bg.setStroke(Math.max(1, px(1.5f)), 0x40FFFFFF);
+        bg.setStroke(Math.max(1, px(1.5f)), 0x14FFFFFF);
         panel.setBackground(bg);
         panel.setOutlineProvider(new ViewOutlineProvider() {
             @Override
@@ -163,11 +167,11 @@ final class NativeMenuView extends FrameLayout {
             }
         });
         LayoutParams lp = (LayoutParams) panel.getLayoutParams();
-        lp.width = px(466);
-        lp.gravity = Gravity.TOP | Gravity.START;
-        lp.setMargins(px(517), px(60), 0, px(60));
+        lp.width = px(468);
+        lp.gravity = Gravity.BOTTOM | Gravity.START; // beside the ⋯ button, growing upwards
+        lp.setMargins(px(853), px(32), 0, px(32));
         panel.setLayoutParams(lp);
-        column.setPadding(px(15), px(16), px(15), px(16));
+        column.setPadding(px(16), px(9), px(16), px(9));
     }
 
     private final android.view.ViewTreeObserver.OnGlobalFocusChangeListener keepFocus = (oldFocus, newFocus) -> {
@@ -322,7 +326,7 @@ final class NativeMenuView extends FrameLayout {
         }
         if (plex) {
             // as tall as its rows (up to the screen), not a full-height column
-            column.measure(MeasureSpec.makeMeasureSpec(px(466), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            column.measure(MeasureSpec.makeMeasureSpec(px(468), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
             LayoutParams lp = (LayoutParams) panel.getLayoutParams();
             lp.height = Math.min(column.getMeasuredHeight(), px(960));
             panel.setLayoutParams(lp);
@@ -494,14 +498,14 @@ final class NativeMenuView extends FrameLayout {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(px(it.optBoolean("sub", false) ? 52 : 22), 0, px(18), 0);
+        row.setPadding(px(it.optBoolean("sub", false) ? 56 : 27), 0, px(26), 0);
         Bitmap ic = icon(it);
         boolean big = it.optBoolean("rawIcon", false);
         if (ic != null) {
             ImageView iv = new ImageView(getContext());
             iv.setImageBitmap(ic);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(big ? 44 : 24), px(big ? 44 : 24));
-            ilp.rightMargin = px(big ? 18 : 22);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(big ? 40 : 26), px(big ? 40 : 26));
+            ilp.rightMargin = px(big ? 15 : 22);
             row.addView(iv, ilp);
             cell.iconView = iv;
             cell.rawIcon = big;
@@ -509,7 +513,7 @@ final class NativeMenuView extends FrameLayout {
         LinearLayout words = new LinearLayout(getContext());
         words.setOrientation(LinearLayout.VERTICAL);
         words.setGravity(Gravity.CENTER_VERTICAL);
-        TextView label = text(it.optString("label"), 29, cell.disabled ? 0x80FFFFFF : 0xFFFFFFFF, false);
+        TextView label = text(it.optString("label"), 27, cell.disabled ? 0x80FFFFFF : 0xFFFFFFFF, false);
         label.setSingleLine(true);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         words.addView(label);
@@ -517,27 +521,37 @@ final class NativeMenuView extends FrameLayout {
         String val = it.optString("val", "");
         if (!val.isEmpty()) {
             cell.valueDim = true;
-            TextView v = text(val, 26, 0xB3FFFFFF, false);
+            TextView v = text(val, 19, 0x99FFFFFF, false);
             v.setSingleLine(true);
             v.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            vlp.topMargin = px(2);
+            vlp.topMargin = px(7);
             words.addView(v, vlp);
             cell.value = v;
         }
         row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (it.optBoolean("tick", false)) {
-            TextView tick = text("✓", 32, 0xFFFFFFFF, false);
+            TextView tick = text("✓", 30, 0xFFFFFFFF, false);
             row.addView(tick);
             cell.chev = tick;
         }
         if (it.optBoolean("chev", false)) {
-            TextView chev = text("›", 44, 0xE6FFFFFF, false);
-            row.addView(chev);
-            cell.chev = chev;
+            ImageView chev = new ImageView(getContext());
+            chev.setImageBitmap(icon(chevronRight()));
+            row.addView(chev, new LinearLayout.LayoutParams(px(34), px(34)));
+            cell.chevView = chev;
         }
-        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(val.isEmpty() ? 66 : 96)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(val.isEmpty() ? 58 : 70));
+        lp.topMargin = px(val.isEmpty() ? 5 : 2);
+        lp.bottomMargin = px(val.isEmpty() ? 5 : 2);
+        column.addView(row, lp);
         cell.view = row;
+    }
+
+    private static JSONObject chevronRight() {
+        JSONObject o = new JSONObject();
+        try { o.put("icon", NativeTitleMenu.Companion.icon("chevron-right")); } catch (Exception e) { SpLog.swallowed(e); }
+        return o;
     }
 
     private void buildStars(Cell cell, JSONObject it) {
@@ -615,12 +629,13 @@ final class NativeMenuView extends FrameLayout {
         }
         if ("text".equals(cell.kind) || "info".equals(cell.kind)) return;
         boolean pill = "pill".equals(cell.kind);
-        if (focused) cell.view.setBackground(fillShape(Color.WHITE, px(plex ? 40 : pill ? 40 : 30)));
+        if (focused) cell.view.setBackground(fillShape(Color.WHITE, px(plex || pill ? 40 : 30)));
         else cell.view.setBackground(pill ? fillShape(0x29FFFFFF, px(40)) : null);
         if (pill && !focused) ink = Color.WHITE;
         if (cell.label != null) cell.label.setTextColor(ink);
-        if (cell.value != null) cell.value.setTextColor(focused ? INK : (cell.valueDim ? 0x73FFFFFF : 0xF2FFFFFF));
+        if (cell.value != null) cell.value.setTextColor(focused ? INK : (cell.valueDim ? (plex ? 0x99FFFFFF : 0x73FFFFFF) : 0xF2FFFFFF));
         if (cell.chev != null) cell.chev.setTextColor(focused ? INK : 0x99FFFFFF);
+        if (cell.chevView != null) cell.chevView.setColorFilter(focused ? INK : 0xE6FFFFFF, PorterDuff.Mode.SRC_IN);
         if (cell.iconView != null && !cell.rawIcon) cell.iconView.setColorFilter(focused ? INK : (pill ? Color.WHITE : 0xE6FFFFFF), PorterDuff.Mode.SRC_IN);
     }
 
