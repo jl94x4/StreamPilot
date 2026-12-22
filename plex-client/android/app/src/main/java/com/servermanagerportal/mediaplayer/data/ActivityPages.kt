@@ -174,6 +174,19 @@ class ActivityPages(
         return watchlistMemo.get(token + "|" + state.enabledServers().joinToString(",") { it.id }) { buildWatchlist(token) }
     }
 
+    /**
+     * Whether the title with this `plex://` guid is on the Watchlist, from Plex's record of that one title. The Watchlist listing can
+     * leave a title out although it is on it (seen 22 Dec), so the listing alone must not decide. Null when it cannot be told.
+     */
+    fun watchlistState(guid: String): Boolean? {
+        val id = Regex("^plex://(?:movie|show)/([a-f0-9]+)", RegexOption.IGNORE_CASE).find(guid)?.groupValues?.get(1) ?: return null
+        val token = accountToken().trim()
+        if (token.isEmpty()) return null
+        val data = discover("https://metadata.provider.plex.tv/library/metadata/$id/userState", token) ?: return null
+        val state = Js.list(PlexClient.containerOf(data).opt("UserState")).firstOrNull() ?: return null
+        return !Js.isNullish(state.opt("watchlistedAt"))
+    }
+
     /** The Watchlist's keys in order, from one request to Plex's cloud (no server lookups): tells cheaply whether it has changed. Null when it cannot be read. */
     fun watchlistSignature(): String? {
         val token = accountToken().trim()

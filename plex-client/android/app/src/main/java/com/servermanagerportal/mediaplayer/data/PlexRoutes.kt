@@ -262,6 +262,7 @@ class PlexRoutes(
             "/history" -> return activity.history()
             "/insights" -> return activity.insights(q["quick"] == "1" || q["depth"] == "quick")
             "/watchlist" -> return activity.watchlist()
+            "/watchlist/state" -> return JSONObject().also { o -> activity.watchlistState(q["guid"].orEmpty())?.let { o.put("on", it) } }
             "/watchlist/signature" -> return JSONObject().put("sig", activity.watchlistSignature() ?: "")
         }
         if (on("playlists") && get) {

@@ -59,9 +59,12 @@ object NativeItemExtras {
     @Volatile private var watchlistKeys: Set<String>? = null
 
     /** A Watchlist write just landed: the quick first draw of a title page must not read the old keys. */
-    fun watchlisted(key: String): Boolean = watchlistKeys?.contains(key) == true
+    fun watchlisted(key: String): Boolean = confirmed[key] ?: (watchlistKeys?.contains(key) == true)
 
-    fun setWatchlisted(key: String, on: Boolean) { watchlistKeys = watchlistKeys?.let { if (on) it + key else it - key } }
+    /** What Plex said about single titles (or a write just made): it outranks the listing, which can leave a title out. */
+    private val confirmed = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    fun setWatchlisted(key: String, on: Boolean) { confirmed[key] = on; watchlistKeys = watchlistKeys?.let { if (on) it + key else it - key } }
 
     /** Loads the Watchlist keys in the background (Home is up) so the first title opened already knows. */
     fun warmWatchlist(context: Context) {
@@ -179,11 +182,15 @@ object NativeItemExtras {
         // the page also marks a title that is on the Watchlist (its own request, same route). The first request after launch asks
         // plex.tv and took 4 s on the emulator: the quick first draw only reads what is already known, and the full build (which
         // follows at once) fetches and refreshes it, so a title never waits for plex.tv to appear.
-        val onWatchlist = if (skipMore) watchlistKeys?.contains(key) == true else try {
+        val onWatchlist = if (skipMore) watchlisted(key) else try {
+            val guid = listOf("showPlexGuid", "plexGuid").map { Js.str(item.opt(it)) }.firstOrNull { it.startsWith("plex://") }.orEmpty()
+            val own = if (guid.isEmpty()) null else routes.handle("/api/media-player/watchlist/state", "GET", "guid=" + java.net.URLEncoder.encode(guid, "UTF-8"), JSONObject(), groups)
+                ?.takeIf { it.has("on") }?.optBoolean("on")
+            if (own != null) { confirmed[key] = own; own } else {
             val wl = routes.handle("/api/media-player/watchlist", "GET", "", JSONObject(), groups)?.optJSONArray("items")
             val keys = (0 until (wl?.length() ?: 0)).mapNotNull { Js.str(wl!!.optJSONObject(it)?.opt("ratingKey")).takeIf { k -> k.isNotEmpty() } }.toSet()
             watchlistKeys = keys
-            keys.contains(key)
+            keys.contains(key) }
         } catch (_: Exception) { false }
         if (onWatchlist) item.put("watchlisted", true)
         android.util.Log.i("NativeNav", "build $key item=${tB - tA}ms more=${tC - tB}ms watchlist+rest=${System.currentTimeMillis() - tC}ms")
