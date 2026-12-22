@@ -77,6 +77,15 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.936': [
+        {
+            title: 'Changed',
+            items: [
+                'Change artwork has a new screen: move between the show, any season and its episodes, pick Poster, Background or Logo, and see which picture is in use. Back goes up one step',
+                'A whole season added at once now shows the show\'s logo, description, ratings and cast on Home, with the season number',
+            ],
+        },
+    ],
     '1.0.935': [
         {
             title: 'New',
