@@ -1098,7 +1098,7 @@ export const en = {
         goToSeason: 'Go to season',
         goToArtist: 'Go to artist',
         goToAlbum: 'Go to album',
-        playNext: 'Play next',
+        playNext: 'Watch next',
         nowPlaying: 'Now playing',
         skipTrack: 'Next track',
         playNextQueued: 'Playing next: {title}',
@@ -1297,7 +1297,7 @@ export const en = {
         allAudioLayouts: 'All channel layouts',
         version: 'Version',
         selectVersion: 'Select version',
-        playVersion: 'Play version…',
+        playVersion: 'Watch version…',
         currentVersion: 'Current',
     },
     profilePage: {

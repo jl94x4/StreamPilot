@@ -83,6 +83,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             items: [
                 'Change artwork has a new screen: move between the show, any season and its episodes, pick Poster, Background or Logo, and see which picture is in use. Back goes up one step',
                 'A whole season added at once now shows the show\'s logo, description, ratings and cast on Home, with the season number',
+                'Play next and Play version in the menus are now Watch next and Watch version',
             ],
         },
         {

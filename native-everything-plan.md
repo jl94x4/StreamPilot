@@ -1720,3 +1720,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Home Watchlist row updates live: in-app adds (title page, held card, trailer card) at once; adds from other devices on the periodic refresh (one cloud request, full rebuild only when the keys change).
 - Title pages ask Plex about the title itself for the Watchlist button (userState): the listing can leave a title out, which made an add look undone.
 - Title page resolution / codec / audio / subtitle chips sit on a nearly solid backing (owner asked: less transparent).
+- Menu rows read "Watch next" and "Watch version…" instead of "Play …" (owner asked; English catalogue, shared with the portal's menus).
