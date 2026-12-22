@@ -93,7 +93,7 @@ import {
 } from './lib/media-automation/index.js';
 import { createPosterSetsRouter, startPosterSetsWatcher, setPosterSetsNotifyDigest, schedulePosterSetsArrHook, startTpdbCacheDailyRefresh } from './lib/poster-sets/index.js';
 import { librariesForPosterSets } from './lib/poster-sets/config.js';
-import { createMetadataFillRouter, scheduleMetadataFillArrHook } from './lib/metadata-fill/index.js';
+import { createMetadataFillRouter, scheduleMetadataFillArrHook, startMetadataFillAuto } from './lib/metadata-fill/index.js';
 import { createMediaPlayerRouter } from './lib/media-player/index.js';
 import { normalizePlayerSettings } from './lib/media-player/mapItem.js';
 import { normalizeMediaPlayerHomeHeroMode } from './lib/media-player/homeHero.js';
@@ -32224,6 +32224,10 @@ app.use('/api/metadata-fill', createMetadataFillRouter({
     saveConfig: async (cfg) => saveFile(CONFIG_PATH, cfg),
     resolvePlex: resolveMetadataFillPlex,
 }));
+startMetadataFillAuto({
+    loadConfig: async () => loadFile(CONFIG_PATH, {}),
+    resolvePlex: resolveMetadataFillPlex,
+});
 
 app.use('/api/poster-sets', createPosterSetsRouter({
     Router: express.Router,

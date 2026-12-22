@@ -20,6 +20,7 @@ type FillLogRow = {
     seasonNumber?: number;
     episodeNumber?: number;
     sources?: string[];
+    report?: Record<string, string>;
     source?: string;
     ratingKey?: string;
     before?: { title?: string; summary?: string; originallyAvailableAt?: string };
@@ -228,6 +229,8 @@ type ScanState = {
 type Status = {
     enabled: boolean;
     autoImport: boolean;
+    autoRetry: boolean;
+    autoRefresh: boolean;
     fields: FillFields;
     sourcePreference: 'auto' | 'tmdb' | 'tvdb';
     requireTitleAgreement: boolean;
@@ -464,6 +467,25 @@ const reasonLabel = (reason?: string) => {
     }
 };
 
+const SOURCE_LABELS: Record<string, string> = {
+    tmdb: 'TMDB', tvdb: 'TVDB', tvmaze: 'TVmaze', trakt: 'Trakt', omdb: 'OMDb',
+};
+
+const SOURCE_STATUS_LABELS: Record<string, string> = {
+    ok: 'found',
+    'ok-by-date': 'found by air date',
+    'no-episode': 'episode not listed',
+    'no-details': 'no real title or summary yet',
+    'no-show': 'show not matched',
+    'wrong-date': 'ignored, air date differs',
+};
+
+/** "TMDB: no real title or summary yet · TVmaze: found"; sources with no key are left out. */
+const sourceReport = (report?: Record<string, string>) => Object.entries(report || {})
+    .filter(([, status]) => status !== 'no-key')
+    .map(([name, status]) => `${SOURCE_LABELS[name] || name}: ${SOURCE_STATUS_LABELS[status] || status}`)
+    .join(' · ');
+
 const statusLabel = (row: FillLogRow) => {
     if (row.unlocked) return 'Unlocked';
     if (row.reverted) return 'Reverted';
@@ -548,6 +570,8 @@ export const MetadataFillPage: React.FC = () => {
             setStatus({
                 enabled: !!data?.enabled,
                 autoImport: data?.autoImport !== false,
+                autoRetry: data?.autoRetry !== false,
+                autoRefresh: data?.autoRefresh !== false,
                 fields,
                 sourcePreference: pref === 'tmdb' || pref === 'tvdb' ? pref : 'auto',
                 requireTitleAgreement: !!data?.requireTitleAgreement,
@@ -620,6 +644,8 @@ export const MetadataFillPage: React.FC = () => {
                 ...prev,
                 enabled: !!data?.enabled,
                 autoImport: data?.autoImport !== false,
+                autoRetry: data?.autoRetry !== false,
+                autoRefresh: data?.autoRefresh !== false,
                 fields: data?.fields && typeof data.fields === 'object' ? {
                     title: data.fields.title !== false,
                     summary: data.fields.summary !== false,
@@ -1289,6 +1315,20 @@ export const MetadataFillPage: React.FC = () => {
                             onChange={(e) => { void saveSettings({ autoImport: e.target.checked }, 'auto'); }}
                         />
                     </label>
+                    {([
+                        ['autoRetry', 'Retry unfinished episodes for 14 days'],
+                        ['autoRefresh', 'Improve recent fills for 14 days'],
+                    ] as const).map(([field, label]) => (
+                        <label key={field} className="flex items-center justify-between gap-3 text-sm text-text">
+                            <span>{label}</span>
+                            <input
+                                type="checkbox"
+                                checked={status?.[field] !== false}
+                                disabled={!status?.enabled || !!busyToggle || loading}
+                                onChange={(e) => { void saveSettings({ [field]: e.target.checked }, field); }}
+                            />
+                        </label>
+                    ))}
                     <div className="pt-1 space-y-2">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Write fields</p>
                         {([
@@ -2546,7 +2586,7 @@ export const MetadataFillPage: React.FC = () => {
                         </li>
                     ))}
                     {!status?.retryQueue?.length && (
-                        <li className="text-muted">Empty. Failed imports / lookups appear here automatically.</li>
+                        <li className="text-muted">Empty. Unfinished episodes appear here and are retried automatically.</li>
                     )}
                 </ul>
             </section>
@@ -2651,6 +2691,11 @@ export const MetadataFillPage: React.FC = () => {
                                         {row.reason ? ` · ${reasonLabel(row.reason)}` : ''}
                                         {row.airDate ? ` · air ${row.airDate}` : ''}
                                     </p>
+                                    {(row.skipped || row.dryRun) && sourceReport(row.report) && (
+                                        <p className="mt-1 break-words text-[11px] text-muted">
+                                            {sourceReport(row.report)}
+                                        </p>
+                                    )}
                                     {row.thumb?.added && (
                                         <p className="mt-1 text-[11px] text-muted">
                                             {row.dryRun ? 'Would add title card.' : 'Title card added.'}
