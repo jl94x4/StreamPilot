@@ -650,6 +650,11 @@ export const RequestsAdminPanel: React.FC<Props> = ({ onCountsChange, embedded =
                                                 {item.declineReason}
                                             </p>
                                         )}
+                                        {item.arrError && (
+                                            <p className="text-xs text-red-200/90 mb-2 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-2">
+                                                {item.arrError}
+                                            </p>
+                                        )}
                                         {item.routingSummary && (
                                             <p className="text-xs text-plex/90 mb-2 font-medium">{item.routingSummary}</p>
                                         )}

@@ -58,6 +58,7 @@ export type PortalRequestItem = {
     canRemove?: boolean | null;
     canCancel?: boolean;
     canRetry?: boolean;
+    arrError?: string | null;
     isAnime?: boolean;
 };
 
