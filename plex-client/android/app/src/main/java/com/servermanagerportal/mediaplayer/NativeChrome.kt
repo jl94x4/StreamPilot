@@ -17,7 +17,7 @@ import java.util.Locale
  * The TV side menu and clock with no web page (A4). The payload is the one `NativeChromeBridge.tsx` measures off the page,
  * captured once from the web boot on the TV emulator (10 Dec, 1920x1080, `assets/native/chrome-template.json`: collapsed rail,
  * expanded panel, one item per kind) and rebuilt here for the user's own libraries: rows sit 27.5 units apart from y 184 inside the
- * scroll window 180..449.5, Settings and Switch User are pinned at the bottom, like the page's.
+ * scroll window 180..422, More, Settings and Switch User are pinned at the bottom.
  * Events (`edgeLeft` opens it, `railOpen` with `nav~<index>|<title>` presses, `railHandoff` right closes it, Back closes it) arrive
  * through [NativeNavigator]'s Home interceptor, which asks [handle] first.
  */
@@ -89,7 +89,9 @@ object NativeChrome {
     fun stop() { on = false; ui.removeCallbacks(clockTick); NativeHomePlugin.instance?.showChromeJson(JSONObject().put("vw", 960).put("hidden", true).toString()) }
 
     @Volatile private var covered = false
-    /** The library list scrolls inside 180..449.5 (the page scrolled its own and the scan followed); rows are 27.5 apart from 184. */
+    private const val LIBS_BOTTOM = 422.0 // one row short of the page's 449.5: More is pinned below
+
+    /** The library list scrolls inside 180..LIBS_BOTTOM (the page scrolled its own and the scan followed); rows are 27.5 apart from 184. */
     private var scrollY = 0.0
     /** A title page (or another screen) covers the menu: it goes, and comes back with Home. */
     fun cover(on: Boolean) { if (covered == on) return; covered = on; if (this.on) push() }
@@ -272,13 +274,14 @@ object NativeChrome {
             var y = 184.0 + hOff - scrollY
             for (lib in orderedLibs()) {
                 val t = libT.optJSONObject(lib.type) ?: libT.getJSONObject("movie")
-                items.put(item(t, index, lib.title, y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) }); index++
+                items.put(item(t, index, lib.title, y).also { it.put("ct", 180.0 + hOff).put("cb", LIBS_BOTTOM) }); index++
                 y += 27.5
             }
             val more = tpl.getJSONObject("more"); val pl = tpl.getJSONObject("playlists")
-            items.put(item(more, index++, "More", y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) }); y += 27.5
-            if (playlistsOn()) items.put(item(pl, index++, "Playlists", y).also { it.put("ct", 180.0 + hOff).put("cb", 449.5) })
+            if (playlistsOn()) items.put(item(pl, index++, "Playlists", y).also { it.put("ct", 180.0 + hOff).put("cb", LIBS_BOTTOM) })
             val settings = tpl.getJSONObject("settings"); val sw = tpl.getJSONObject("switch")
+            // More stays put directly above Settings, however long the library list is
+            items.put(item(more, index++, "More", settings.getDouble("y") - 27.5).also { it.put("ct", -1).put("cb", -1) })
             items.put(item(settings, index++, "Settings", settings.getDouble("y")))
             items.put(item(sw, index++, "Switch User", sw.getDouble("y")).also { it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial) })
             nav.put("items", items).put("labels", JSONArray(tpl.getJSONArray("labels").toString())).put("rules", JSONArray(tpl.getJSONArray("rules").toString()))
@@ -417,12 +420,12 @@ object NativeChrome {
             "railFocus" -> {
                 if (!key.startsWith("nav~")) return false
                 val idx = key.removePrefix("nav~").substringBefore('|').toIntOrNull() ?: return true
-                val first = topTitles().size; val last = first + orderedLibs().size + (if (playlistsOn()) 1 else 0) // libraries, More, Playlists
+                val first = topTitles().size; val last = first + orderedLibs().size + (if (playlistsOn()) 1 else 0) - 1 // libraries, Playlists
                 val hOff = (first - 5) * 27.5
                 if (expanded && idx in first..last) {
                     val base = 184.0 + hOff + (idx - first) * 27.5
                     val top = base - scrollY; val bottom = top + 25.0
-                    val next = if (top < 184.0 + hOff) base - 184.0 - hOff else if (bottom > 449.5) base + 25.0 - 449.5 else scrollY
+                    val next = if (top < 184.0 + hOff) base - 184.0 - hOff else if (bottom > LIBS_BOTTOM) base + 25.0 - LIBS_BOTTOM else scrollY
                     if (next != scrollY) { scrollY = next.coerceAtLeast(0.0); push() }
                 } else if (expanded && idx < first && scrollY != 0.0) { scrollY = 0.0; push() }
                 return true

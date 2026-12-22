@@ -87,7 +87,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'The details under a title are laid out like the Plex app: genres, the rating in a box with the resolution, and the age advice on its own pill beside the ratings, with new IMDb, Rotten Tomatoes and TMDB marks',
                 'The Plex More Context Menu now matches the Plex app: its own icons, the current audio and subtitles under each, and no repeats of the page\'s buttons',
                 'All context menus share the same dark background',
-                'More in the TV side menu now opens All Libraries beside the menu, laid out like the Plex app: your server and its connection, hearts to choose what the menu and Home show, and Reorder Favourites',
+                'More in the TV side menu now sits above Settings and opens All Libraries beside the menu, laid out like the Plex app: your server and its connection, hearts to choose what the menu and Home show, and Reorder Favourites',
                 'The side menu and context menus have the same thin border as the Plex app',
                 'On TV the app now connects to your server over your home network when it can, as the Plex app does',
             ],
