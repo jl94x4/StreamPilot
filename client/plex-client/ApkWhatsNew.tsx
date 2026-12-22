@@ -85,6 +85,12 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'A whole season added at once now shows the show\'s logo, description, ratings and cast on Home, with the season number',
             ],
         },
+        {
+            title: 'Fixed',
+            items: [
+                'Some studio logos drawn in black, such as Evoke\'s, were all but invisible above the title',
+            ],
+        },
     ],
     '1.0.935': [
         {
