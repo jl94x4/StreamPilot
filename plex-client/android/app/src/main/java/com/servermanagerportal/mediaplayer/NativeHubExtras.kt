@@ -53,7 +53,7 @@ object NativeHubExtras {
         val spoilers = settings.optJSONArray("spoilerShows")
         val H = ItemHub
         val activeKey = if (type == "season") item.optString("ratingKey") else parentKey
-        return JSONObject()
+        val rows = JSONObject()
             .put("itemJson", item)
             .put("focusJson", focus)
             .put("heading", focus.optString("title"))
@@ -64,6 +64,8 @@ object NativeHubExtras {
             .put("episodes", H.episodes(if (settings.optString("episodeOrder", "oldest") == "newest") episodes.reversed() else episodes, spoilers, settings.optBoolean("showEpisodeFilePills", false)))
             .put("cast", H.cast(focus))
             .put("techSpec", H.techSpec(focus, settings, PlayerMemory(prefs, NativeUserData.dataPrefix())))
+        com.servermanagerportal.mediaplayer.data.PlexRows.arrange(rows, showAsk?.get()?.optJSONObject("item")?.takeIf { com.servermanagerportal.mediaplayer.data.PlexRows.genres(item).isEmpty() } ?: item, focus)
+        return rows
             .put("spotlight", spot)
     }
 }

@@ -197,6 +197,7 @@ object NativeItemExtras {
         extras.put("actionsInput", actionInput(item, answer.optJSONObject("onDeck") ?: onDeck, extraRows.length() > 0, settings, code))
         extras.put("chips", ItemChips.derive(item, hdr, 0, env))
         extras.put("pills", ItemChips.ratingPills(item.optJSONObject("ratings"), settings.optJSONObject("ratingSources")))
+        com.servermanagerportal.mediaplayer.data.PlexRows.arrange(extras, item)
         extras.put("premiere", ItemChips.premiere(item, settings.optBoolean("showNewSeasonBadge"), env))
         val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(prefs, NativeUserData.dataPrefix())
         val versions = item.optJSONArray("versions")?.length() ?: 0

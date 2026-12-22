@@ -3,6 +3,7 @@ package com.servermanagerportal.mediaplayer
 import android.content.Context
 import com.servermanagerportal.mediaplayer.data.AppPrefs
 import com.servermanagerportal.mediaplayer.data.ItemChips
+import com.servermanagerportal.mediaplayer.data.PlexRows
 import com.servermanagerportal.mediaplayer.data.ItemImages
 import com.servermanagerportal.mediaplayer.data.Js
 import com.servermanagerportal.mediaplayer.data.NativeSettings
@@ -30,7 +31,7 @@ object NativeHero {
     private val order = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
     // Scores and marks seen before, kept on disk: the next launch draws them at once instead of waiting on the server for every card.
     private val memo = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
-    private val memoFields = listOf("ratings", "commonSenseMedia", "studioLabels", "networkLabels", "studio", "tmdbId", "showTmdbId")
+    private val memoFields = listOf("ratings", "commonSenseMedia", "studioLabels", "networkLabels", "studio", "tmdbId", "showTmdbId", "genres")
     @Volatile private var memoSaved = 0L
     /** Titles whose scores have been asked for: an empty answer then means there are none, so the billboard closes the gap. */
     private val settled = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -46,6 +47,7 @@ object NativeHero {
         if (ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0) return
         val e = JSONObject().put("at", System.currentTimeMillis())
         for (f in memoFields) if (item.has(f)) e.put(f, item.opt(f))
+        PlexRows.resolution(item).takeIf { it.isNotEmpty() }?.let { e.put("fileResolution", it) }
         memo[key] = e
         val now = System.currentTimeMillis()
         if (now - memoSaved < 5000) return
@@ -61,11 +63,13 @@ object NativeHero {
     }
     private fun recall(key: String, item: JSONObject) {
         val e = memo[key] ?: return
+        if (PlexRows.resolution(item).isEmpty()) e.opt("fileResolution")?.let { item.put("fileResolution", it) }
+        if (PlexRows.genres(item).isEmpty()) e.opt("genres")?.let { item.put("genres", it) }
         if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0) && item.has("studioLabels")) return
         for (f in memoFields) if (e.has(f) && !(f == "ratings" && (ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0))) item.put(f, e.opt(f))
     }
 
-    private val showFields = listOf("showTitle", "summary", "tagline", "ratings", "commonSenseMedia", "contentRating", "cast", "directors", "logo", "studio", "studioLabels", "networkLabels", "showTmdbId")
+    private val showFields = listOf("showTitle", "summary", "tagline", "ratings", "commonSenseMedia", "contentRating", "cast", "directors", "logo", "studio", "studioLabels", "networkLabels", "showTmdbId", "genres")
 
     /** A season card (a whole season added at once) is described by its show; true until the show's details are in. */
     private fun needsShow(item: JSONObject) = str(item.opt("type")) == "season" && !item.optBoolean("fromShow") && str(item.opt("parentRatingKey")).isNotEmpty()
@@ -222,7 +226,7 @@ object NativeHero {
         }
         val plugin = NativeHomePlugin.instance ?: return
         try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${SpLog.msg(e)}") }
-        if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 || !item.has("studioLabels") || needsShow(item)) && !fetched.contains(key)) {
+        if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 || !item.has("studioLabels") || needsShow(item) || bare(item)) && !fetched.contains(key)) {
             ui.removeCallbacksAndMessages("hero")
             ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 80)
         }
@@ -243,13 +247,25 @@ object NativeHero {
         }.start()
     }
 
+    /** A film or episode card without its file's details: asked once, for the resolution beside the rating. */
+    private fun bare(item: JSONObject) = str(item.opt("type")).let { it == "movie" || it == "episode" } &&
+        (PlexRows.resolution(item).isEmpty() || (str(item.opt("type")) == "episode" && PlexRows.genres(item).isEmpty()))
+
+    /** An episode carries no genres of its own: the show's stand in. */
+    private fun showGenres(c: Context, item: JSONObject) {
+        if (str(item.opt("type")) != "episode" || PlexRows.genres(item).isNotEmpty()) return
+        val show = str(item.opt("grandparentRatingKey")).ifEmpty { return }
+        NativeItemExtras.fetchLight(c, show, item.optString("serverId").ifEmpty { null })?.optJSONObject("item")?.optJSONArray("genres")?.let { item.put("genres", it) }
+    }
+
     /** Fetches what a hub card lacks (scores, studio and network); false when it had it all. */
     private fun complete(c: Context, item: JSONObject): Boolean {
-        if (!needsShow(item) && item.has("studioLabels") && ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0) return false
+        // a film or episode card without its file's details is asked once, for the resolution beside the rating
+        if (!(bare(item) && !settled.contains(str(item.opt("ratingKey")))) && !needsShow(item) && item.has("studioLabels") && ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() > 0) return false
         val key = str(item.opt("ratingKey"))
         val full = NativeItemExtras.fetchLight(c, key, item.optString("serverId").ifEmpty { null })?.optJSONObject("item") // also held for the title page, so opening it finds the item ready
-        if (full != null) { full.optJSONObject("ratings")?.let { item.put("ratings", it) }; if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia")); for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
-        takeShow(c, item)
+        if (full != null) { full.optJSONObject("ratings")?.let { item.put("ratings", it) }; if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia")); for (f in listOf("tmdbId", "tvdbId", "imdbId", "showTmdbId", "studio", "studioLabels", "networkLabels", "genres", "versions")) if (full.has(f)) item.put(f, full.opt(f)); if (!item.has("studioLabels")) item.put("studioLabels", JSONArray()) }
+        takeShow(c, item); showGenres(c, item)
         remember(key, item); settled.add(key)
         return true
     }
@@ -295,13 +311,13 @@ object NativeHero {
                 val q = item.optString("serverId").let { if (it.isNotEmpty()) "serverId=$it" else "" }
                 val full = NativeItemExtras.fetchLight(c, key, item.optString("serverId").ifEmpty { null })?.optJSONObject("item") ?: run { android.util.Log.i("NativeBoot", "hero hydrate null"); return@Thread }
                 // what the studio / network mark needs (a hub card carries none of it)
-                for (f in listOf("tmdbId", "showTmdbId", "studio", "studioLabels", "networkLabels")) if (full.has(f)) item.put(f, full.opt(f))
+                for (f in listOf("tmdbId", "showTmdbId", "studio", "studioLabels", "networkLabels", "genres", "versions")) if (full.has(f)) item.put(f, full.opt(f))
                 if (!item.has("studioLabels")) item.put("studioLabels", JSONArray())
                 val ratings = full.optJSONObject("ratings") ?: JSONObject()
                 item.put("ratings", ratings)
                 if (str(item.opt("summary")).isEmpty() && full.optString("summary").isNotEmpty()) item.put("summary", full.optString("summary"))
                 if (full.has("commonSenseMedia")) item.put("commonSenseMedia", full.opt("commonSenseMedia"))
-                takeShow(c, item)
+                takeShow(c, item); showGenres(c, item)
                 remember(key, item)
             } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero ratings failed: ${SpLog.msg(e)}") }
             // Drawn on the main thread and only if the remote is still on this card: a slow answer for a card already scrolled past used to land after the next card's copy and leave the previous logo, ratings and summary on screen.
@@ -325,14 +341,17 @@ object NativeHero {
         val parts = JSONArray()
         fun part(text: String, k: String = "") { if (text.isNotEmpty()) parts.put(JSONObject().put("t", text).put("k", k)) }
         val trailer = item.optBoolean("trailerRow")
-        part(if (seasonCard) str(item.opt("seasonName")) else epCode); part(epTitle, "title"); part(dateText.ifEmpty { year }, if (trailer && dateText.isNotEmpty()) "orange" else ""); part(str(item.opt("trailerWhere")), "orange")
-        part(ItemChips.duration(item.opt("durationMs"))); part(str(item.opt("contentRating")).trim())
+        part(if (seasonCard) str(item.opt("seasonName")) else epCode); part(epTitle, "title"); val upcoming = str(item.opt("originallyAvailableAt")).take(10) > java.time.LocalDate.now().toString()
+        part(if (year.isNotEmpty() && !trailer && !upcoming) year else dateText.ifEmpty { year }, if (trailer && dateText.isNotEmpty()) "orange" else ""); part(str(item.opt("trailerWhere")), "orange")
+        part(ItemChips.duration(item.opt("durationMs"))); part(PlexRows.genres(item))
+        val rating = str(item.opt("contentRating")).trim()
+        part(PlexRows.boxed(rating), "box"); part(PlexRows.ratingChip(rating, item), "chip")
         val directors = item.optJSONArray("directors")?.let { a -> (0 until a.length()).map { str(a.opt(it)) }.filter { it.isNotEmpty() } } ?: emptyList()
         val cast = item.optJSONArray("cast")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> str(o.opt("name")) } }.filter { it.isNotEmpty() } } ?: emptyList()
         val castText = listOf(if (directors.isNotEmpty()) t("mediaPlayerPage.directedByNames", mapOf("names" to directors.take(2).joinToString(", "))) else "", cast.take(4).joinToString(", ")).filter { it.isNotEmpty() }.joinToString("\n")
         return JSONObject().put("key", str(item.opt("ratingKey"))).put("dir", "").put("logo", ItemImages.logo(str(item.opt("logo"))) ?: "").put("title", title)
             .put("tagline", if (!seasonCard && epCode.isEmpty() && epTitle.isEmpty()) str(item.opt("tagline")).trim() else "").put("watched", item.optBoolean("watched"))
-            .put("meta", parts).put("pillsDone", settled.contains(str(item.opt("ratingKey"))) || memo.containsKey(str(item.opt("ratingKey")))).put("csm", item.optJSONObject("commonSenseMedia")?.optString("ageLabel").orEmpty().let { if (it == "null") "" else it }).put("pills", try { ItemChips.ratingPills(item.optJSONObject("ratings"), sources) } catch (_: Exception) { JSONArray() }).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
+            .put("meta", parts).put("pillsDone", settled.contains(str(item.opt("ratingKey"))) || memo.containsKey(str(item.opt("ratingKey")))).put("csm", item.optJSONObject("commonSenseMedia")?.optString("ageLabel").orEmpty().let { if (it == "null") "" else it }).put("pills", try { PlexRows.order(ItemChips.ratingPills(item.optJSONObject("ratings"), sources)) } catch (_: Exception) { JSONArray() }).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
             .put("svc", "").put("svcData", try { appContext?.let { BrandLogo.data(it, item, false) { ui.post { if (current == Js.str(item.opt("ratingKey"))) { lastKey = ""; focus(current) } } } }.orEmpty() } catch (_: Throwable) { "" }).put("svcColor", true)
     }
 }

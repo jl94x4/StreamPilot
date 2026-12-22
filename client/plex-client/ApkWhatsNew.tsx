@@ -84,6 +84,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Change artwork has a new screen: move between the show, any season and its episodes, pick Poster, Background or Logo, and see which picture is in use. Back goes up one step',
                 'A whole season added at once now shows the show\'s logo, description, ratings and cast on Home, with the season number',
                 'Play next and Play version in the menus are now Watch next and Watch version',
+                'The details under a title are laid out like the Plex app: genres, the rating in a box with the resolution, and the age advice on its own pill beside the ratings, with new IMDb, Rotten Tomatoes and TMDB marks',
             ],
         },
         {

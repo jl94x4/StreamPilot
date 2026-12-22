@@ -95,6 +95,7 @@ final class NativeBillboardView extends FrameLayout {
     private final LinearLayout watched;
     private final PathIcon checkIcon;
     private final PathIcon csmIcon;
+    private final LinearLayout agePill;
     private final TextView csmText;
     private final TextView meta;
     private final TextView summary;
@@ -173,15 +174,30 @@ final class NativeBillboardView extends FrameLayout {
         csmIcon.fill(new String[]{"circle", "M70.169,41.356 C69.492,48.475 66.78,55.593 61.017,61.017 C55.254,66.78 47.797,69.831 39.661,69.831 C31.525,69.831 23.729,66.78 17.966,61.017 C12.203,55.254 9.153,47.458 9.153,39.322 C9.153,31.186 12.203,23.729 17.966,17.966 C23.729,12.203 31.525,8.814 39.661,8.814 C47.797,8.814 55.254,12.203 61.017,17.966 C62.034,18.983 63.051,20 64.068,21.017 L69.831,13.898 C69.153,13.22 68.475,12.203 67.458,11.525 C60,4.068 50.169,0 39.661,0 C29.153,0 18.983,4.068 11.525,11.525 C4.068,18.983 -0,28.814 -0,39.322 C-0,49.831 4.068,60 11.525,67.458 C18.983,74.915 29.153,78.983 39.661,78.983 C50.169,78.983 60,74.915 67.458,67.458 C77.288,57.627 80.678,44.068 78.305,31.525 L70.169,41.356",
             "M43.39,56.61 L43.39,56.61 C36.61,56.61 32.542,52.203 31.864,51.186 L21.017,40 C19.322,38.305 19.322,35.593 21.017,34.237 C22.712,32.542 25.424,32.542 27.119,34.237 L37.966,45.763 L37.966,45.763 C37.966,45.763 40.339,48.136 43.39,48.136 C46.102,48.136 48.814,46.441 51.525,43.39 L82.373,6.102 C83.729,4.407 86.441,4.068 88.136,5.424 C90.169,7.119 90.169,9.492 88.814,11.525 L57.627,49.153 C53.22,53.898 48.475,56.61 43.39,56.61"},
             new int[]{0xFFFFFFFF, 0xFF33A544, 0xFF1A1A1A});
-        LinearLayout.LayoutParams csp = new LinearLayout.LayoutParams(dp(24), dp(21));
-        csp.rightMargin = dp(6);
-        metaRow.addView(csmIcon, csp);
-        csmText = text(context, 21f, 500, 1f, Color.argb(209, 255, 255, 255));
+        // the age advice sits on its own pill at the head of the ratings row, as Plex has it
+        agePill = new LinearLayout(context);
+        agePill.setOrientation(LinearLayout.HORIZONTAL);
+        agePill.setGravity(Gravity.CENTER_VERTICAL);
+        agePill.setPadding(dp(9), 0, dp(10), 0);
+        GradientDrawable ageBack = new GradientDrawable();
+        ageBack.setColor(0x2EFFFFFF);
+        ageBack.setCornerRadius(dp(16));
+        agePill.setBackground(ageBack);
+        LinearLayout.LayoutParams csp = new LinearLayout.LayoutParams(dp(23), dp(20));
+        csp.rightMargin = dp(7);
+        agePill.addView(csmIcon, csp);
+        csmText = text(context, 18f, 500, 1f, Color.WHITE);
         csmText.setMaxLines(1);
-        metaRow.addView(csmText, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
+        agePill.addView(csmText, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        PathIcon chevron = new PathIcon(context, 24f, 24f);
+        chevron.stroke(new String[]{"M9 6l6 6-6 6"}, 0xCCFFFFFF, 2.2f);
+        LinearLayout.LayoutParams chp = new LinearLayout.LayoutParams(dp(17), dp(17));
+        chp.leftMargin = dp(4);
+        agePill.addView(chevron, chp);
         // A little more room above and below the date / length / rating line.
         LinearLayout.LayoutParams metaLp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP - 1f);
         metaLp.topMargin = dp(4f);
+        metaLp.bottomMargin = dp(GAP + 2f); // air between the two rows
         content.addView(metaRow, metaLp);
 
         pillsRow = new LinearLayout(context);
@@ -406,10 +422,10 @@ final class NativeBillboardView extends FrameLayout {
 
         boolean isWatched = o.optBoolean("watched", false);
         pillsDone = o.optBoolean("pillsDone", false);
-        bindPills(o.optJSONArray("pills"));
-        JSONArray parts = o.optJSONArray("meta");
         String csm = o.optString("csm");
-        boolean any = isWatched || (parts != null && parts.length() > 0) || !csm.isEmpty();
+        bindPills(o.optJSONArray("pills"), csm);
+        JSONArray parts = o.optJSONArray("meta");
+        boolean any = isWatched || (parts != null && parts.length() > 0);
         metaRow.setVisibility(any ? VISIBLE : GONE);
         if (any) {
             watched.setVisibility(isWatched ? VISIBLE : GONE);
@@ -420,24 +436,21 @@ final class NativeBillboardView extends FrameLayout {
                 watched.setBackground(pill);
             }
             SpannableStringBuilder sb = new SpannableStringBuilder();
-            final int sep = Color.argb(115, 255, 255, 255);
             boolean needSep = isWatched;
             if (parts != null) {
                 for (int i = 0; i < parts.length(); i++) {
                     JSONObject p = parts.optJSONObject(i);
                     if (p == null) continue;
-                    if (needSep) appendColored(sb, "  ·  ", sep);
+                    if (needSep && sb.length() > 0) sb.append("\u2003\u2002");
                     String kind = p.optString("k");
                     int color = "future".equals(kind) ? accent : "orange".equals(kind) ? 0xFFE5A00D : "title".equals(kind) ? 0xFFFFFFFF : Color.argb(209, 255, 255, 255);
+                    int from = sb.length();
                     appendColored(sb, p.optString("t"), color);
+                    if ("box".equals(kind) || "chip".equals(kind)) sb.setSpan(new BoxSpan("box".equals(kind), density), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     needSep = true;
                 }
             }
-            if (!csm.isEmpty() && needSep) appendColored(sb, "  ·  ", sep);
             meta.setVisibility(sb.length() > 0 ? VISIBLE : GONE);
-            csmIcon.setVisibility(csm.isEmpty() ? GONE : VISIBLE);
-            csmText.setVisibility(csm.isEmpty() ? GONE : VISIBLE);
-            csmText.setText(csm);
             meta.setText(sb);
             LinearLayout.LayoutParams wlp = (LinearLayout.LayoutParams) watched.getLayoutParams();
             wlp.rightMargin = dp(10f);
@@ -461,7 +474,6 @@ final class NativeBillboardView extends FrameLayout {
     /** A long episode name pushed the end of the date line (the age rating) off the block: the line's text shrinks to fit. */
     private void fitMeta() {
         meta.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, META_PX * density);
-        csmText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, META_PX * density);
         float text = 0f;
         float fixed = 0f;
         if (watched.getVisibility() == VISIBLE) {
@@ -469,19 +481,14 @@ final class NativeBillboardView extends FrameLayout {
             fixed += watched.getMeasuredWidth() + dp(10f);
         }
         CharSequence line = meta.getText();
-        if (meta.getVisibility() == VISIBLE) text += meta.getPaint().measureText(line, 0, line.length());
-        if (csmText.getVisibility() == VISIBLE) {
-            fixed += dp(24) + dp(6); // the Common Sense mark
-            text += csmText.getPaint().measureText(csmText.getText().toString());
-        }
+        if (meta.getVisibility() == VISIBLE) text += android.text.Layout.getDesiredWidth(line, meta.getPaint()); // counts the boxes
         float room = dp(WIDTH) - fixed - dp(4); // the text shadow's edge
         if (text <= room || text <= 0f) return;
         float px = META_PX * density * Math.max(META_MIN, room / text);
         meta.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) Math.floor(px));
-        csmText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) Math.floor(px));
     }
 
-    private void bindPills(JSONArray pills) {
+    private void bindPills(JSONArray pills, String age) {
         pillsRow.removeAllViews();
         if (squeeze >= 4) {
             pillsRow.setVisibility(GONE);
@@ -489,15 +496,20 @@ final class NativeBillboardView extends FrameLayout {
         }
         // The ratings arrive a moment after the title: keep their line's height so nothing below jumps, then fade them in.
         pillsRow.setMinimumHeight(dp(28));
-        if (pills == null || pills.length() == 0) {
+        int shown = 0;
+        if (!age.isEmpty()) {
+            csmText.setText(age);
+            pillsRow.addView(agePill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28)));
+            shown++;
+        }
+        if (shown == 0 && (pills == null || pills.length() == 0)) {
             pillsRow.setAlpha(0f);
             // asked for and none exist: no empty line; still on the way: keep the height
             pillsRow.setVisibility(pillsDone ? GONE : INVISIBLE);
             return;
         }
         Context context = getContext();
-        int shown = 0;
-        for (int i = 0; i < pills.length(); i++) {
+        for (int i = 0; pills != null && i < pills.length(); i++) {
             JSONObject p = pills.optJSONObject(i);
             if (p == null) continue;
             String kind = p.optString("k");
@@ -508,7 +520,7 @@ final class NativeBillboardView extends FrameLayout {
             if (mark != null) {
                 boolean round = "rt".equals(kind) || "rta".equals(kind);
                 LinearLayout.LayoutParams mlp = round
-                    ? new LinearLayout.LayoutParams(dp(26), dp(26))
+                    ? new LinearLayout.LayoutParams(dp(24), dp(24))
                     : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(22));
                 mlp.rightMargin = dp(7);
                 pill.addView(mark, mlp);
@@ -528,64 +540,8 @@ final class NativeBillboardView extends FrameLayout {
 
     /** Same marks as the title page: tomato / popcorn, and the IMDb / TMDB / TVDB badges (no shadow on those). */
     private View pillMark(Context context, String kind, boolean fresh) {
-        switch (kind) {
-            case "rt": {
-                int c = fresh ? 0xFFFA320A : 0xFF6B7280;
-                return new NativePathIcon(context, 24f, 24f)
-                    .circle(12f, 13f, 8f, c)
-                    .path("M9 5c0-2 1.5-3 3-3s3 1 3 3", 0, 0xFF166534, 1.5f)
-                    .path("M9 6a3 1.5 0 1 0 6 0a3 1.5 0 1 0-6 0z", 0xFF166534, 0, 0f);
-            }
-            case "rta": {
-                int c = fresh ? 0xFFFA320A : 0xFF6B7280;
-                return new NativePathIcon(context, 24f, 24f)
-                    .path("M6 10h12v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-8z", c, 0, 0f)
-                    .circle(8f, 8f, 2f, 0xFFFFD633).circle(12f, 7f, 2.2f, 0xFFFDE047).circle(16f, 8f, 2f, 0xFFFFD633)
-                    .circle(10f, 5.5f, 1.6f, 0xFFFDE047).circle(14f, 5.5f, 1.6f, 0xFFFFD633);
-            }
-            case "imdb":
-                return new LogoMark(context, "IMDb", 0xFFF5C518, 0xFFF5C518, 0xFF000000, 1.0f);
-            case "tmdb":
-                return new LogoMark(context, "TMDB", 0xFF90CEA1, 0xFF01B4E4, 0xFF0D253F, 0.92f);
-            case "tvdb":
-                return badge(context, "TVDB", 0xFF6CD3A0, 0xFF000000);
-            default:
-                return null;
-        }
-    }
-
-    /** The IMDb / TMDB wordmark as a small logo tile (drawn flat, so it stays cheap on the TV). */
-    private static final class LogoMark extends View {
-        private final String label;
-        private final int c1, c2, fg;
-        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Paint txt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.RectF box = new android.graphics.RectF();
-
-        LogoMark(Context context, String label, int c1, int c2, int fg, float widthScale) {
-            super(context);
-            this.label = label; this.c1 = c1; this.c2 = c2; this.fg = fg;
-            txt.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
-            txt.setColor(fg);
-            txt.setTextAlign(android.graphics.Paint.Align.CENTER);
-            txt.setTextScaleX(widthScale);
-        }
-
-        @Override protected void onMeasure(int w, int h) {
-            float hh = MeasureSpec.getSize(h) > 0 ? MeasureSpec.getSize(h) : 22 * getResources().getDisplayMetrics().density;
-            txt.setTextSize(hh * 0.64f);
-            int width = (int) (txt.measureText(label) + hh * 0.5f);
-            setMeasuredDimension(width, (int) hh);
-        }
-
-        @Override protected void onDraw(android.graphics.Canvas c) {
-            float w = getWidth(), h = getHeight();
-            fill.setShader(c1 == c2 ? null : new android.graphics.LinearGradient(0, 0, w, 0, c1, c2, android.graphics.Shader.TileMode.CLAMP));
-            fill.setColor(c1);
-            box.set(0, 0, w, h);
-            c.drawRoundRect(box, h * 0.22f, h * 0.22f, fill);
-            c.drawText(label, w / 2f, h / 2f - (txt.ascent() + txt.descent()) / 2f, txt);
-        }
+        if (RatingMark.has(kind)) return new RatingMark.Mark(context, kind, fresh);
+        return "tvdb".equals(kind) ? badge(context, "TVDB", 0xFF6CD3A0, 0xFF000000) : null;
     }
 
     private TextView badge(Context context, String label, int bg, int fg) {
@@ -665,6 +621,29 @@ final class NativeBillboardView extends FrameLayout {
                 canvas.drawPath(paths[i], paint);
             }
             canvas.restore();
+        }
+    }
+
+    /** A part of the date line drawn in a box: outlined for the rating, filled for "rating • resolution". */
+    private static final class BoxSpan extends android.text.style.ReplacementSpan {
+        private final boolean outline;
+        private final float d;
+        BoxSpan(boolean outline, float density) { this.outline = outline; this.d = density; }
+
+        @Override public int getSize(android.graphics.Paint p, CharSequence text, int start, int end, android.graphics.Paint.FontMetricsInt fm) {
+            if (fm != null) p.getFontMetricsInt(fm);
+            return Math.round(p.measureText(text, start, end) + 22f * d * p.getTextSize() / (21f * d));
+        }
+
+        @Override public void draw(android.graphics.Canvas c, CharSequence text, int start, int end, float x, int top, int y, int bottom, android.graphics.Paint p) {
+            float w = getSize(p, text, start, end, null), pad = (w - p.measureText(text, start, end)) / 2f;
+            android.graphics.Paint box = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            box.setStyle(outline ? android.graphics.Paint.Style.STROKE : android.graphics.Paint.Style.FILL);
+            box.setStrokeWidth(1.4f * d);
+            box.setColor(outline ? 0x99FFFFFF : 0xB3000000);
+            float inset = outline ? d : 0f, h = p.getTextSize() * 0.55f, mid = y + (p.ascent() + p.descent()) / 2f;
+            c.drawRoundRect(x + inset, mid - h, x + w - inset, mid + h, 5f * d, 5f * d, box);
+            c.drawText(text, start, end, x + pad, y, p);
         }
     }
 

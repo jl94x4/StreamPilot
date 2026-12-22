@@ -741,11 +741,17 @@ final class NativePageView extends FrameLayout {
         return e;
     }
 
+    /** The rating in its outline and the "rating • resolution" chip: text on a box, no glyph. */
+    private static boolean boxKind(String kind) {
+        return "box".equals(kind) || "chip".equals(kind);
+    }
+
     /** Width in units of a meta chips row as drawChips lays it out, without the trailing gap. */
     private float chipsWidth(Node n) {
         float x = 0f;
         for (Node c : n.kids) {
-            if (!c.url.isEmpty()) x += ("csm".equals(c.url) ? 12f : 9f) + 3f;
+            if (boxKind(c.url)) x += 10f;
+            else if (!c.url.isEmpty()) x += ("csm".equals(c.url) ? 12f : 9f) + 3f;
             TextPaint tp = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             tp.setTypeface(NativeFonts.face(getContext(), 500));
             tp.setTextSize(9f * k);
@@ -1771,7 +1777,7 @@ final class NativePageView extends FrameLayout {
             float x = n.x, cy = n.y + 8f;
             for (Node c : n.kids) {
                 boolean csm = "csm".equals(c.url);
-                if (!c.url.isEmpty()) {
+                if (!c.url.isEmpty() && !boxKind(c.url)) {
                     if (c.iconView == null) c.iconView = NativeDetailsText.chipIcon(getContext(), accent, c.url);
                     float iw = csm ? 12f : 9f;
                     drawIconView(canvas, c, c.iconView, x, cy - 4.5f, iw, 9f);
@@ -1780,8 +1786,21 @@ final class NativePageView extends FrameLayout {
                 TextPaint tp = heroText(9f, 500, "a".equals(c.badge) ? accent : Color.WHITE);
                 tp.setShadowLayer(3.5f * k, 0f, 0.5f * k, PageShade.shadowColor());
                 Paint.FontMetrics fm = tp.getFontMetrics();
+                boolean boxed = boxKind(c.url);
+                float tw = tp.measureText(c.text) / k;
+                if (boxed) {
+                    boolean outline = "box".equals(c.url);
+                    fillP.setShader(null);
+                    fillP.setStyle(outline ? Paint.Style.STROKE : Paint.Style.FILL);
+                    fillP.setStrokeWidth(Math.max(1f, 0.7f * k));
+                    fillP.setColor(outline ? 0x99FFFFFF : 0xB3000000);
+                    rect.set(x * k, (cy - 7f) * k, (x + tw + 10f) * k, (cy + 7f) * k);
+                    canvas.drawRoundRect(rect, 3f * k, 3f * k, fillP);
+                    fillP.setStyle(Paint.Style.FILL);
+                    x += 5f;
+                }
                 canvas.drawText(c.text, x * k, cy * k - (fm.ascent + fm.descent) / 2f, tp);
-                x += tp.measureText(c.text) / k + 15f;
+                x += tw + (boxed ? 5f : 0f) + 15f;
             }
         }
 
@@ -1790,30 +1809,46 @@ final class NativePageView extends FrameLayout {
             float x = n.x, cy = n.y + 9.25f;
             for (Node p : n.kids) {
                 String kind = p.url;
-                if ("rt".equals(kind) || "rta".equals(kind)) {
-                    if (p.iconView == null) p.iconView = NativeDetailsText.pillMark(getContext(), kind, p.circle);
-                    drawIconView(canvas, p, p.iconView, x, cy - 6f, 12f, 12f);
-                    x += 12f + 3.5f;
+                if ("age".equals(kind)) {
+                    if (p.iconView == null) p.iconView = NativeDetailsText.chipIcon(getContext(), accent, "csm");
+                    TextPaint at = heroText(7.8f, 500, Color.WHITE);
+                    float tw = at.measureText(p.text) / k, w = 5f + 11f + 3.5f + tw + 11f;
+                    fillP.setShader(null);
+                    fillP.setStyle(Paint.Style.FILL);
+                    fillP.setColor(0x2EFFFFFF);
+                    rect.set(x * k, (cy - 7.5f) * k, (x + w) * k, (cy + 7.5f) * k);
+                    canvas.drawRoundRect(rect, 7.5f * k, 7.5f * k, fillP);
+                    drawIconView(canvas, p, p.iconView, x + 5f, cy - 4.5f, 11f, 9f);
+                    Paint.FontMetrics am = at.getFontMetrics();
+                    canvas.drawText(p.text, (x + 19.5f) * k, cy * k - (am.ascent + am.descent) / 2f, at);
+                    fillP.setStyle(Paint.Style.STROKE);
+                    fillP.setStrokeWidth(Math.max(1f, 0.8f * k));
+                    fillP.setStrokeCap(Paint.Cap.ROUND);
+                    fillP.setColor(0xCCFFFFFF);
+                    float ax = (x + w - 7f) * k;
+                    canvas.drawLine(ax, (cy - 2.6f) * k, ax + 2.4f * k, cy * k, fillP);
+                    canvas.drawLine(ax + 2.4f * k, cy * k, ax, (cy + 2.6f) * k, fillP);
+                    fillP.setStyle(Paint.Style.FILL);
+                    x += w + 9f;
+                    continue;
+                }
+                if (RatingMark.has(kind)) {
+                    float h = "imdb".equals(kind) || "tmdb".equals(kind) ? 10.5f : 11.5f;
+                    RatingMark.draw(canvas, kind, p.circle, x * k, (cy - h / 2f) * k, h * k);
+                    x += RatingMark.width(kind, h) + 3.5f;
                 } else {
-                    String label = "imdb".equals(kind) ? "IMDb" : "tmdb".equals(kind) ? "TMDB" : "TVDB";
-                    boolean logo = "imdb".equals(kind) || "tmdb".equals(kind);
-                    boolean flat = NativeMotion.flatRatings && !logo;
-                    int bg = "imdb".equals(kind) ? 0xFFF5C518 : "tmdb".equals(kind) ? 0xFF01B4E4 : 0xFF6CD3A0;
-                    int fg = "imdb".equals(kind) ? 0xFF000000 : "tmdb".equals(kind) ? 0xFF0D253F : 0xFF000000;
-                    TextPaint bt = heroText(logo ? 6.2f : 5.6f, 900, fg);
-                    if (flat) { fg = Color.WHITE; bt.setColor(fg); }
-                    float bw = bt.measureText(label) / k + (flat ? 0f : 6.5f);
-                    if (!flat) {
+                    TextPaint bt = heroText(5.6f, 900, NativeMotion.flatRatings ? Color.WHITE : 0xFF000000);
+                    float bw = bt.measureText("TVDB") / k + (NativeMotion.flatRatings ? 0f : 6.5f);
+                    if (!NativeMotion.flatRatings) {
                         fillP.setStyle(Paint.Style.FILL);
-                        fillP.setColor(bg);
-                        fillP.setShader("tmdb".equals(kind) ? new android.graphics.LinearGradient(x * k, 0, (x + bw) * k, 0, 0xFF90CEA1, 0xFF01B4E4, android.graphics.Shader.TileMode.CLAMP) : null);
+                        fillP.setColor(0xFF6CD3A0);
+                        fillP.setShader(null);
                         rect.set(x * k, (cy - 5f) * k, (x + bw) * k, (cy + 5f) * k);
                         canvas.drawRoundRect(rect, 2.5f * k, 2.5f * k, fillP);
-                        fillP.setShader(null);
                     }
                     Paint.FontMetrics bf = bt.getFontMetrics();
-                    canvas.drawText(label, (x + (flat ? 0f : 3.25f)) * k, cy * k - (bf.ascent + bf.descent) / 2f, bt);
-                    x += bw + (flat ? 2.5f : 3.5f);
+                    canvas.drawText("TVDB", (x + (NativeMotion.flatRatings ? 0f : 3.25f)) * k, cy * k - (bf.ascent + bf.descent) / 2f, bt);
+                    x += bw + (NativeMotion.flatRatings ? 2.5f : 3.5f);
                 }
                 TextPaint tp = heroText(7.8f, 500, Color.WHITE);
                 tp.setShadowLayer(3.5f * k, 0f, 0.5f * k, PageShade.shadowColor());
