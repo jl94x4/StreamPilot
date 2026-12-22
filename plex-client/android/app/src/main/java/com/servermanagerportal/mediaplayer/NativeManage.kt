@@ -32,14 +32,21 @@ class NativeManage(
     @Volatile private var dirty = false
     @Volatile private var busy = false
 
-    // artwork
+    // artwork: one screen for a show, its seasons and their episodes (a film or collection is just itself)
     private var kind = "poster"
     private var artRows = JSONArray()
     private var artLoading = true
-    private var seasonTab = "season"
-    private var episodes: JSONArray? = null
-    private var episode: JSONObject? = null
     private var urlText = ""
+    private var urlOpen = false
+    private val family = type == "show" || type == "season" || type == "episode"
+    private val showKey = when (type) { "show" -> key; "season" -> item.optString("parentRatingKey"); "episode" -> item.optString("grandparentRatingKey"); else -> "" }.takeIf { it != "null" }.orEmpty()
+    private var targetKey = key
+    private var targetType = type
+    private var openSeason = when (type) { "season" -> key; "episode" -> item.optString("parentRatingKey").takeIf { it != "null" }.orEmpty(); else -> "" }
+    private var browsing = false
+    @Volatile private var showItem: JSONObject? = null
+    @Volatile private var seasons: List<JSONObject> = emptyList()
+    private val episodeLists = java.util.concurrent.ConcurrentHashMap<String, List<JSONObject>>()
     // edit
     private var fieldType = ""
     private var original: JSONObject? = null
@@ -68,7 +75,7 @@ class NativeManage(
     fun open() {
         show("")
         when (view) {
-            "artwork" -> loadArtwork()
+            "artwork" -> { loadFamily(); loadArtwork(if (family) "t:$targetKey" else "tab:poster", landOnCurrent = true) }
             "edit" -> loadFields()
             "match" -> search()
             "history" -> loadHistory()
@@ -77,35 +84,64 @@ class NativeManage(
 
     // ---- loading -------------------------------------------------------------------------------------------------------
 
-    private fun artKey() = episode?.optString("ratingKey")?.takeIf { it.isNotEmpty() } ?: key
-    private fun artType() = if (episode != null) "episode" else type
+    private fun clean(o: JSONObject, f: String) = o.optString(f).takeIf { it != "null" }.orEmpty()
 
-    private fun loadArtwork() {
-        artLoading = true; artRows = JSONArray(); show("")
-        val want = artKey(); val k = kind
+    private fun children(of: String): Pair<JSONObject?, List<JSONObject>> {
+        val page = NativeItemExtras.routes(context).handle("/api/media-player/item/$of", "GET", "core=1", JSONObject().put("serverId", serverId ?: ""), setOf("all"))
+        val kids = page?.optJSONArray("children") ?: JSONArray()
+        return page?.optJSONObject("item") to (0 until kids.length()).mapNotNull { kids.optJSONObject(it) }
+    }
+
+    private fun loadFamily() {
+        if (!family || showKey.isEmpty()) return
         bg {
-            val rows = try { call(want, "artwork", "GET", "kind=$k")?.optJSONArray("items") ?: JSONArray() } catch (e: Exception) { toast(errorText(e), true); JSONArray() }
-            if (want != artKey() || k != kind) return@bg
-            artRows = rows; artLoading = false
-            android.util.Log.i("NativeManage", "artwork kind=$k tiles=${rows.length()} selected=" + (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { it.optBoolean("selected") }?.optString("id"))
-            // Opening the screen or switching kind lands on the first picture that can be picked.
-            val ordered = (0 until rows.length()).map { rows.getJSONObject(it) }.sortedByDescending { if (it.optBoolean("selected")) 1 else 0 }
-            show(ordered.firstOrNull { !it.optBoolean("selected") }?.let { "tile:" + it.optString("id") } ?: "")
+            val (show, kids) = children(showKey)
+            showItem = show
+            seasons = kids.filter { it.optString("type") == "season" && it.optInt("index", 0) >= 0 && !Regex("^all\\s+episodes$", RegexOption.IGNORE_CASE).matches(clean(it, "title").trim()) }
+            // the rail fills in without moving the remote or the pictures
+            show(null)
         }
     }
 
-    private fun loadEpisodes() {
-        if (episodes != null) { show("tab:episodes"); return }
-        show("")
+    /** The pictures of the chosen target. [focus] is where the remote stays; [landOnCurrent] moves it to the picture in use once they arrive. */
+    private fun loadArtwork(focus: String, landOnCurrent: Boolean = false) {
+        artLoading = true; artRows = JSONArray(); show(focus)
+        val want = targetKey; val k = kind
         bg {
-            val list = JSONArray()
-            try {
-                val page = NativeItemExtras.routes(context).handle("/api/media-player/item/$key", "GET", "core=1", JSONObject().put("serverId", serverId ?: ""), setOf("all"))
-                val kids = page?.optJSONArray("children") ?: JSONArray()
-                for (i in 0 until kids.length()) kids.optJSONObject(i)?.takeIf { it.optString("type") == "episode" }?.let { list.put(it) }
-            } catch (ex: Exception) { SpLog.swallowed(ex) }
-            episodes = list
-            show("tab:episodes")
+            val rows = try { call(want, "artwork", "GET", "kind=$k")?.optJSONArray("items") ?: JSONArray() } catch (e: Exception) { toast(errorText(e), true); JSONArray() }
+            if (want != targetKey || k != kind || browsing) return@bg
+            artRows = rows; artLoading = false
+            android.util.Log.i("NativeManage", "artwork $want kind=$k tiles=${rows.length()}")
+            val current = (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { it.optBoolean("selected") } ?: rows.optJSONObject(0)
+            show(if (landOnCurrent && current != null) "tile:" + current.optString("id") else null)
+        }
+    }
+
+    private fun openEpisodes(focus: String? = null) {
+        val season = openSeason
+        browsing = true; urlOpen = false
+        val known = episodeLists[season]
+        if (known != null) { show(focus ?: known.firstOrNull()?.let { "ep:" + it.optString("ratingKey") } ?: "eps"); return }
+        show("eps")
+        bg {
+            val list = try { children(season).second.filter { it.optString("type") == "episode" } } catch (ex: Exception) { SpLog.swallowed(ex); emptyList() }
+            episodeLists[season] = list
+            if (browsing && season == openSeason) show(list.firstOrNull()?.let { "ep:" + it.optString("ratingKey") } ?: "eps")
+        }
+    }
+
+    private fun pickTarget(to: String, toType: String, focus: String, landOnCurrent: Boolean = false) {
+        targetKey = to; targetType = toType; browsing = false; urlOpen = false; kind = "poster"
+        loadArtwork(focus, landOnCurrent)
+    }
+
+    /** Back goes up one level: the address box, then an episode, then the episode list, and only then out. */
+    private fun artworkBack() {
+        when {
+            urlOpen -> { urlOpen = false; show("addurl") }
+            browsing -> pickTarget(openSeason, "season", "eps")
+            targetType == "episode" && openSeason.isNotEmpty() && family -> openEpisodes("ep:$targetKey")
+            else -> close()
         }
     }
 
@@ -142,8 +178,13 @@ class NativeManage(
 
     private fun heading() = if (type == "episode") (item.optString("showTitle").takeIf { it.isNotEmpty() && it != "null" }?.let { "$it · " }.orEmpty() + title) else title
 
-    private fun show(focus: String, keepScroll: Boolean = false) {
-        val o = JSONObject().put("eyebrow", eyebrow).put("title", heading()).put("logo", if (type == "episode") "" else logo).put("focus", focus.ifEmpty { "close" }).put("keepScroll", keepScroll)
+    private var lastFocus = "close"
+
+    private fun show(focus: String?, keepScroll: Boolean = false) {
+        if (focus != null) lastFocus = focus.ifEmpty { "close" }
+        val name = if (view == "artwork" && family) showItem?.let { clean(it, "title") }?.takeIf { it.isNotEmpty() } ?: heading() else heading()
+        val o = JSONObject().put("eyebrow", eyebrow).put("title", name).put("logo", if (type == "episode" || type == "season") "" else logo).put("focus", lastFocus)
+            .put("keepScroll", keepScroll).put("keepFocus", focus == null)
         when (view) {
             "artwork" -> artwork(o)
             "edit" -> edit(o)
@@ -155,37 +196,56 @@ class NativeManage(
 
     private fun tab(label: String, k: String, on: Boolean) = JSONObject().put("l", label).put("k", k).put("on", on)
 
-    private fun artwork(o: JSONObject) {
-        val ep = episode
-        if (type == "season" && ep == null) {
-            o.put("tabs", JSONArray().put(tab(title, "tab:season", seasonTab == "season")).put(tab(t("manageArtworkEpisodes"), "tab:episodes", seasonTab == "episodes")))
-            if (seasonTab == "episodes") {
-                val list = episodes
-                if (list == null) { o.put("body", JSONObject().put("t", "msg").put("text", t("loading"))); return }
-                val tiles = JSONArray()
-                for (i in 0 until list.length()) {
-                    val r = list.getJSONObject(i)
-                    val idx = r.optString("index").takeIf { it.isNotEmpty() && it != "null" && it != "0" }?.let { "$it. " }.orEmpty()
-                    tiles.put(JSONObject().put("k", "ep:" + r.optString("ratingKey")).put("img", r.optString("thumb").takeIf { it != "null" }.orEmpty()).put("label", idx + r.optString("title")))
-                }
-                o.put("body", JSONObject().put("t", "grid").put("cols", 3).put("ratio", "ep").put("tiles", tiles).put("empty", ""))
-                return
-            }
+    private fun episodeName(r: JSONObject) = r.optInt("index", 0).let { if (it > 0) "$it. " else "" } + clean(r, "title")
+
+    private fun seasonName(k: String) = seasons.firstOrNull { it.optString("ratingKey") == k }?.let { clean(it, "title") } ?: if (k == key) title else ""
+
+    private fun rail(): JSONArray {
+        val rows = JSONArray()
+        fun row(k: String, label: String, img: String, on: Boolean, child: Boolean = false) =
+            rows.put(JSONObject().put("k", k).put("l", label).put("img", img).put("on", on).put("child", child))
+        if (!family || showKey.isEmpty()) return rows
+        row("t:$showKey", t("manageArtworkShow"), showItem?.let { clean(it, "thumb") }.orEmpty(), targetKey == showKey && !browsing)
+        val list = seasons.ifEmpty { if (openSeason.isNotEmpty()) listOf(JSONObject().put("ratingKey", openSeason).put("title", seasonName(openSeason))) else emptyList() }
+        list.forEach { r ->
+            val k = r.optString("ratingKey")
+            row("t:$k", clean(r, "title"), clean(r, "thumb"), targetKey == k && !browsing)
+            if (k == openSeason) row("eps", t("manageArtworkEpisodes"), "", browsing || targetType == "episode", child = true)
         }
-        if (ep != null) o.put("backRow", JSONObject().put("l", t("back")).put("title", ep.optString("title")))
-        val kinds = if (artType() == "episode") listOf("poster") else listOf("poster", "art", "logo")
+        return rows
+    }
+
+    private fun artwork(o: JSONObject) {
+        val art = JSONObject().put("rail", rail())
+        o.put("art", art)
+        if (browsing) {
+            val list = episodeLists[openSeason]
+            val tiles = JSONArray()
+            list.orEmpty().forEach { r -> tiles.put(JSONObject().put("k", "ep:" + r.optString("ratingKey")).put("img", clean(r, "thumb")).put("label", episodeName(r))) }
+            art.put("head", listOf(seasonName(openSeason), t("manageArtworkEpisodes")).filter { it.isNotEmpty() }.joinToString(" · "))
+                .put("ratio", "ep").put("tiles", tiles).put("empty", if (list == null) t("loading") else t("manageNoArtwork"))
+            return
+        }
+        val episode = targetType == "episode"
+        val head = when {
+            !family -> ""
+            episode -> episodeLists[openSeason]?.firstOrNull { it.optString("ratingKey") == targetKey }?.let { episodeName(it) } ?: title
+            targetKey == showKey -> t("manageArtworkShow")
+            else -> seasonName(targetKey)
+        }
+        val kinds = if (episode) listOf("poster") else listOf("poster", "art", "logo")
         val kindTabs = JSONArray()
-        kinds.forEach { id -> kindTabs.put(tab(if (id == "poster" && artType() == "episode") t("manageArtworkEpisode") else t(kindLabel(id)), "tab:$id", kind == id)) }
-        o.put("kindTabs", kindTabs)
-        val tall = kind == "poster" && artType() != "episode"
+        kinds.forEach { id -> kindTabs.put(tab(if (episode) t("manageArtworkEpisode") else t(kindLabel(id)), "tab:$id", kind == id)) }
         val sorted = ArrayList<JSONObject>()
         if (!artLoading) for (i in 0 until artRows.length()) sorted.add(artRows.getJSONObject(i))
         sorted.sortByDescending { if (it.optBoolean("selected")) 1 else 0 }
         val tiles = JSONArray()
         sorted.forEach { r -> tiles.put(JSONObject().put("k", "tile:" + r.optString("id")).put("img", r.optString("thumb")).put("full", r.optString("full")).put("sel", r.optBoolean("selected"))) }
-        val ratio = if (tall) "poster" else if (kind == "logo") "logo" else "art"
-        o.put("body", JSONObject().put("t", "grid").put("cols", if (tall) 7 else 4).put("ratio", ratio).put("tiles", tiles).put("empty", if (artLoading) t("loading") else t("manageNoArtwork"))
-            .put("url", JSONObject().put("v", urlText).put("hint", t("manageArtworkUrl")).put("btn", t("manageArtworkAddUrl")).put("dis", busy)))
+        art.put("head", head).put("kinds", kindTabs)
+            .put("ratio", if (episode) "art" else when (kind) { "poster" -> "poster"; "logo" -> "logo"; else -> "art" })
+            .put("tiles", tiles).put("empty", if (artLoading) t("loading") else t("manageNoArtwork")).put("current", t("manageArtworkCurrent"))
+        if (!artLoading) art.put("add", t("manageArtworkFromUrl"))
+        if (urlOpen) art.put("url", JSONObject().put("v", urlText).put("hint", t("manageArtworkUrl")).put("btn", t("manageArtworkAddUrl")).put("dis", busy))
     }
 
     private fun kindLabel(id: String) = when (id) { "poster" -> "manageArtworkPoster"; "art" -> "manageArtworkBackground"; else -> "manageArtworkLogo" }
@@ -250,18 +310,19 @@ class NativeManage(
     fun onKey(k: String) {
         when {
             k == "close" || k == "cancel" -> close()
-            k == "tab:season" -> { seasonTab = "season"; show("tab:season") }
-            k == "tab:episodes" -> { seasonTab = "episodes"; loadEpisodes() }
-            k.startsWith("tab:") -> { kind = k.removePrefix("tab:"); loadArtwork() }
-            k.startsWith("tile:") -> choose(JSONObject().put("id", k.removePrefix("tile:")))
-            k.startsWith("url:") -> k.removePrefix("url:").trim().takeIf { it.isNotEmpty() }?.let { choose(JSONObject().put("url", it)) }
-            k.startsWith("ep:") -> {
-                val id = k.removePrefix("ep:")
-                val list = episodes ?: return
-                for (i in 0 until list.length()) if (list.getJSONObject(i).optString("ratingKey") == id) episode = list.getJSONObject(i)
-                kind = "poster"; loadArtwork()
+            k == "backkey" -> if (view == "artwork") artworkBack() else close()
+            k.startsWith("tab:") -> { kind = k.removePrefix("tab:"); urlOpen = false; loadArtwork(k) }
+            k.startsWith("t:") -> {
+                val to = k.removePrefix("t:")
+                if (to != showKey) openSeason = to
+                pickTarget(to, if (to == showKey) "show" else "season", k)
             }
-            k == "back" -> { episode = null; kind = "poster"; seasonTab = "episodes"; show("tab:episodes") }
+            k == "eps" -> openEpisodes()
+            k == "addurl" -> { urlOpen = true; show("url") }
+            k == "back" -> artworkBack()
+            k.startsWith("tile:") -> choose(JSONObject().put("id", k.removePrefix("tile:")), k)
+            k.startsWith("url:") -> k.removePrefix("url:").trim().takeIf { it.isNotEmpty() }?.let { urlText = it; choose(JSONObject().put("url", it), null) }
+            k.startsWith("ep:") -> pickTarget(k.removePrefix("ep:"), "episode", "tab:poster", landOnCurrent = true)
             k.startsWith("save:") -> save(JSONObject(k.removePrefix("save:")))
             k.startsWith("search:") -> { val v = JSONObject(k.removePrefix("search:")); mTitle = v.optString("title"); mYear = v.optString("year"); search() }
             k.startsWith("m:") -> { val g = k.removePrefix("m:"); for (i in 0 until mRows.length()) if (mRows.getJSONObject(i).optString("guid") == g) picked = mRows.getJSONObject(i); confirmUnmatch = false; show("apply") }
@@ -278,20 +339,23 @@ class NativeManage(
         onClosed(dirty)
     }
 
-    private fun choose(choice: JSONObject) {
+    private fun choose(choice: JSONObject, focus: String?) {
         if (busy) return
         busy = true
-        val want = artKey(); val k = kind
+        val want = targetKey; val k = kind
         bg {
+            var applied = false
             try {
                 choice.put("kind", k)
                 call(want, "artwork", "POST", "", choice)
                 dirty = true
+                applied = true
                 toast(t("manageArtworkApplied"))
-                urlText = ""
+                urlText = ""; urlOpen = false
             } catch (e: Exception) { toast(errorText(e), true) }
             busy = false
-            loadArtwork()
+            // the chosen picture becomes the one in use and keeps the remote; a failed address stays in its box
+            if (applied && want == targetKey && k == kind && !browsing) loadArtwork(focus ?: "tab:$k", landOnCurrent = true) else show(null)
         }
     }
 

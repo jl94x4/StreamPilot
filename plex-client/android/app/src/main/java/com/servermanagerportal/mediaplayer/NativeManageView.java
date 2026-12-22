@@ -57,6 +57,11 @@ final class NativeManageView extends FrameLayout {
     private final FrameLayout dock;
     private final View closeIcon;
     private LinearLayout bar;
+    /** Change artwork has its own two-pane body in place of the scroll: the targets on the left, their pictures on the right. */
+    private LinearLayout artRow;
+    private ScrollView artRail, artMain;
+    private View artRailSide, artMainSide;
+    private String artHead = "", lastMain = "";
     private long shownAt;
     private final List<View> focusables = new ArrayList<>();
     private String focusWanted = "";
@@ -222,15 +227,15 @@ final class NativeManageView extends FrameLayout {
         for (int i = 0; i < tabs.length(); i++) {
             JSONObject t = tabs.optJSONObject(i);
             final boolean on = t.optBoolean("on");
-            final TextView v = text(t.optString("l"), 15.75f, on ? Color.rgb(24, 24, 27) : Color.WHITE, 700);
+            final TextView v = text(t.optString("l"), 15.75f, on ? NativeTheme.gold : Color.WHITE, on ? 900 : 700);
             v.setGravity(Gravity.CENTER);
             v.setPadding(px(18), px(9), px(18), px(9));
             v.setSingleLine(true);
-            v.setBackground(rect(on ? Color.WHITE : Color.TRANSPARENT, 999, 0, 0));
+            v.setBackground(rect(on ? Color.argb(36, 255, 255, 255) : Color.TRANSPARENT, 999, 0, 0));
             track(v, t.optString("k"), t.optString("k"));
             v.setOnFocusChangeListener((x, f) -> {
-                v.setBackground(rect(f || on ? Color.WHITE : Color.TRANSPARENT, 999, 0, 0));
-                v.setTextColor(f ? Color.BLACK : (on ? Color.rgb(24, 24, 27) : Color.WHITE));
+                v.setBackground(rect(f ? Color.WHITE : on ? Color.argb(36, 255, 255, 255) : Color.TRANSPARENT, 999, 0, 0));
+                v.setTextColor(f ? Color.BLACK : on ? NativeTheme.gold : Color.WHITE);
             });
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, px(40.5f));
             if (i > 0) l.leftMargin = px(4.5f);
@@ -575,11 +580,293 @@ final class NativeManageView extends FrameLayout {
         }
     }
 
+    // ---- change artwork --------------------------------------------------------------------------------------------
+
+    private void addArtwork(JSONObject art, int railY, int mainY) {
+        artHead = art.optString("head");
+        JSONArray rail = art.optJSONArray("rail");
+        boolean hasRail = rail != null && rail.length() > 0;
+        artRow = new LinearLayout(getContext());
+        artRow.setOrientation(phone ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        artRow.setPadding(px(37), 0, px(37), px(18));
+
+        int contentW = phone ? getResources().getDisplayMetrics().widthPixels - 2 * px(27) - 2 * px(37) : px(1792);
+        int railW = px(360), paneGap = px(30);
+        if (hasRail) {
+            LinearLayout list = new LinearLayout(getContext());
+            list.setOrientation(LinearLayout.VERTICAL);
+            list.setPadding(0, px(4), px(4), px(4));
+            for (int i = 0; i < rail.length(); i++) {
+                JSONObject r = rail.optJSONObject(i);
+                boolean child = r.optBoolean("child");
+                LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, px(child ? 54 : 76));
+                l.topMargin = i == 0 ? 0 : px(6);
+                l.leftMargin = child ? px(40) : 0;
+                list.addView(railRow(r, child), l);
+            }
+            artRail = new ScrollView(getContext());
+            artRail.setVerticalScrollBarEnabled(false);
+            artRail.setFocusable(false);
+            artRail.addView(list, new ScrollView.LayoutParams(-1, -2));
+            artRailSide = artRail;
+            // a phone has no room for a column beside the pictures: the list sits above them
+            LinearLayout.LayoutParams rl = phone ? new LinearLayout.LayoutParams(-1, px(250)) : new LinearLayout.LayoutParams(railW, -1);
+            if (phone) rl.bottomMargin = px(18); else rl.rightMargin = paneGap;
+            artRow.addView(artRail, rl);
+        }
+
+        LinearLayout main = new LinearLayout(getContext());
+        main.setOrientation(LinearLayout.VERTICAL);
+        artMainSide = main;
+        if (!artHead.isEmpty()) {
+            TextView head = text(artHead, 24, Color.WHITE, 800);
+            lineHeight(head, 32f);
+            head.setSingleLine(true);
+            head.setEllipsize(TextUtils.TruncateAt.END);
+            main.addView(head, lp(-1, -2, 0));
+        }
+        JSONArray kinds = art.optJSONArray("kinds");
+        if (kinds != null) main.addView(tabTrack(kinds), lp(-2, -2, artHead.isEmpty() ? 0 : 14));
+        JSONObject url = art.optJSONObject("url");
+        if (url != null) main.addView(urlForm(url), lp(-1, -2, 16));
+
+        LinearLayout grid = new LinearLayout(getContext());
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setClipChildren(false);
+        grid.setClipToPadding(false);
+        grid.setPadding(px(9), px(12), px(9), px(18));
+        int mainW = contentW - (hasRail && !phone ? railW + paneGap : 0) - px(18);
+        String ratio = art.optString("ratio", "art");
+        int gap = px(20);
+        float ideal = px("poster".equals(ratio) ? 210 : "ep".equals(ratio) ? 320 : 400);
+        int cols = phone ? ("poster".equals(ratio) ? 3 : 2) : Math.max(2, (int) ((mainW + gap) / (ideal + gap)));
+        int w = (mainW - gap * (cols - 1)) / cols;
+        int h = "poster".equals(ratio) ? Math.round(w * 1.5f) : "logo".equals(ratio) ? Math.round(w * 0.45f) : Math.round(w * 9f / 16f);
+        JSONArray tiles = art.optJSONArray("tiles");
+        String add = art.optString("add");
+        int count = (tiles == null ? 0 : tiles.length());
+        if (count == 0) grid.addView(muted(art.optString("empty")), new LinearLayout.LayoutParams(-1, -2));
+        int total = count + (add.isEmpty() ? 0 : 1);
+        LinearLayout row = null;
+        for (int i = 0; i < total; i++) {
+            if (i % cols == 0) {
+                row = new LinearLayout(getContext());
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setClipChildren(false);
+                grid.addView(row, lp(-2, -2, i == 0 ? 0 : 20));
+            }
+            View cell = i == count ? addTile(add) : "ep".equals(ratio) ? episodeTile(tiles.optJSONObject(i), w) : artTile(tiles.optJSONObject(i), w, h, ratio, art.optString("current"));
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(w, "ep".equals(ratio) ? -2 : h);
+            if (i % cols > 0) l.leftMargin = gap;
+            row.addView(cell, l);
+        }
+        artMain = new ScrollView(getContext());
+        artMain.setVerticalScrollBarEnabled(false);
+        artMain.setFocusable(false);
+        artMain.addView(grid, new ScrollView.LayoutParams(-1, -2));
+        main.addView(artMain, new LinearLayout.LayoutParams(-1, 0, 1f));
+        artRow.addView(main, phone ? new LinearLayout.LayoutParams(-1, 0, 1f) : new LinearLayout.LayoutParams(0, -1, 1f));
+        panel.addView(artRow, panel.indexOfChild(dock), new LinearLayout.LayoutParams(-1, 0, 1f));
+        final ScrollView r = artRail, m = artMain;
+        artRow.post(() -> { if (r != null) r.scrollTo(0, railY); m.scrollTo(0, mainY); });
+    }
+
+    private View railRow(JSONObject r, boolean child) {
+        final boolean on = r.optBoolean("on");
+        final LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(12), px(8), px(14), px(8));
+        final GradientDrawable idle = on ? rect(Color.argb(30, 255, 255, 255), 16, 1.5f, NativeTheme.alpha(200, NativeTheme.gold)) : rect(Color.TRANSPARENT, 16, 0, 0);
+        row.setBackground(idle);
+        if (!child) {
+            ImageView th = new ImageView(getContext());
+            th.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            th.setBackgroundColor(Color.argb(26, 255, 255, 255));
+            roundClip(th, 8);
+            row.addView(th, new LinearLayout.LayoutParams(px(40), px(60)));
+            if (!r.optString("img").isEmpty()) picture(th, r.optString("img"), "", px(40), px(60));
+        }
+        final TextView label = text(r.optString("l"), child ? 17 : 18, on ? NativeTheme.gold : Color.WHITE, on ? 800 : 600);
+        lineHeight(label, 24f);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(0, -2, 1f);
+        ll.leftMargin = px(child ? 6 : 16);
+        row.addView(label, ll);
+        final TextView chevron = text("\u203A", 24, on ? NativeTheme.gold : Color.argb(110, 255, 255, 255), 700);
+        row.addView(chevron, new LinearLayout.LayoutParams(-2, -2));
+        track(row, r.optString("k"), r.optString("k"));
+        row.setOnFocusChangeListener((v, f) -> {
+            row.setBackground(f ? rect(Color.WHITE, 16, 0, 0) : idle);
+            label.setTextColor(f ? Color.BLACK : on ? NativeTheme.gold : Color.WHITE);
+            chevron.setTextColor(f ? Color.BLACK : on ? NativeTheme.gold : Color.argb(110, 255, 255, 255));
+        });
+        return row;
+    }
+
+    private void ring(FrameLayout box, GradientDrawable idle, GradientDrawable on) {
+        box.setForeground(idle);
+        box.setOnFocusChangeListener((v, f) -> {
+            box.setForeground(f ? on : idle);
+            box.animate().scaleX(f ? 1.05f : 1f).scaleY(f ? 1.05f : 1f).setDuration(120).start();
+            box.setTranslationZ(f ? px(6) : 0f);
+            if (f) lastMain = String.valueOf(box.getTag(R_KEY));
+        });
+    }
+
+    /** One picture. The one in use is badged and can hold the remote like any other; pressing it does nothing. */
+    private View artTile(JSONObject t, int w, int h, String ratio, String current) {
+        final FrameLayout box = new FrameLayout(getContext());
+        boolean sel = t.optBoolean("sel"), logo = "logo".equals(ratio);
+        box.setBackground(rect(Color.argb(logo ? 22 : 10, 255, 255, 255), 16, 0, 0));
+        roundClip(box, 16);
+        ImageView iv = new ImageView(getContext());
+        iv.setScaleType(logo ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
+        if (logo) iv.setPadding(px(18), px(18), px(18), px(18));
+        box.addView(iv, new LayoutParams(-1, -1));
+        if (!t.optString("img").isEmpty()) picture(iv, t.optString("img"), t.optString("full"), w, h);
+        if (sel) {
+            TextView badge = text("\u2713 " + current, 13, Color.BLACK, 900);
+            badge.setPadding(px(10), px(5), px(10), px(5));
+            badge.setBackground(rect(EMERALD, 999, 0, 0));
+            LayoutParams bl = new LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
+            bl.setMargins(px(9), px(9), 0, 0);
+            box.addView(badge, bl);
+        }
+        track(box, t.optString("k"), t.optString("k"));
+        if (sel) box.setOnClickListener(null);
+        ring(box, rect(Color.TRANSPARENT, 16, sel ? 3 : 1, sel ? EMERALD : Color.argb(30, 255, 255, 255)), rect(Color.TRANSPARENT, 16, 4, Color.WHITE));
+        return box;
+    }
+
+    private View addTile(String label) {
+        final FrameLayout box = new FrameLayout(getContext());
+        box.setBackground(rect(Color.argb(10, 255, 255, 255), 16, 0, 0));
+        LinearLayout col = new LinearLayout(getContext());
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+        col.setPadding(px(12), px(12), px(12), px(12));
+        TextView plus = text("+", 40, Color.WHITE, 400);
+        lineHeight(plus, 44f);
+        col.addView(plus, new LinearLayout.LayoutParams(-2, -2));
+        TextView l = text(label, 15.75f, Color.WHITE, 700);
+        l.setGravity(Gravity.CENTER);
+        col.addView(l, lp(-2, -2, 6));
+        box.addView(col, new LayoutParams(-1, -1));
+        track(box, "addurl", "addurl");
+        GradientDrawable idle = rect(Color.TRANSPARENT, 16, 0, 0);
+        idle.setStroke(Math.max(1, px(2)), Color.argb(70, 255, 255, 255), px(8), px(6));
+        ring(box, idle, rect(Color.TRANSPARENT, 16, 4, Color.WHITE));
+        return box;
+    }
+
+    private View episodeTile(JSONObject t, int w) {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.VERTICAL);
+        final FrameLayout still = new FrameLayout(getContext());
+        still.setBackground(rect(Color.argb(13, 255, 255, 255), 16, 0, 0));
+        roundClip(still, 16);
+        ImageView iv = new ImageView(getContext());
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        still.addView(iv, new LayoutParams(-1, -1));
+        int h = Math.round(w * 9f / 16f);
+        if (!t.optString("img").isEmpty()) picture(iv, t.optString("img"), "", w, h);
+        card.addView(still, new LinearLayout.LayoutParams(w, h));
+        TextView label = text(t.optString("label"), 15.75f, Color.WHITE, 600);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(label, lp(-1, -2, 8));
+        track(still, t.optString("k"), t.optString("k"));
+        ring(still, rect(Color.TRANSPARENT, 16, 1, Color.argb(30, 255, 255, 255)), rect(Color.TRANSPARENT, 16, 4, Color.WHITE));
+        card.setClipChildren(false);
+        return card;
+    }
+
+    private View urlForm(JSONObject url) {
+        LinearLayout form = new LinearLayout(getContext());
+        form.setOrientation(LinearLayout.HORIZONTAL);
+        form.setGravity(Gravity.CENTER_VERTICAL);
+        final EditText e = input("url", url.optString("v"), url.optString("hint"), false, false);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        form.addView(e, new LinearLayout.LayoutParams(0, px(49), 1f));
+        TextView b = pill(url.optString("btn"), true, !url.optBoolean("dis"), "urlgo");
+        b.setOnClickListener(x -> { String v = e.getText().toString().trim(); if (!v.isEmpty()) fire("url:" + v); });
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, px(50));
+        bl.leftMargin = px(13.5f);
+        form.addView(b, bl);
+        return form;
+    }
+
+    private View named(String name) {
+        for (View v : focusables) if (name.equals(v.getTag(R_KEY)) && v.isFocusable()) return v;
+        return null;
+    }
+
+    private boolean under(View v, View side) {
+        for (Object p = v; p instanceof View; p = ((View) p).getParent()) if (p == side) return true;
+        return false;
+    }
+
+    /** The first control of a side: the lit row of the list; the picture last held (else the first) on the right. */
+    private View artEntry(View side) {
+        if (side == null) return null;
+        if (side == artRailSide) {
+            for (View v : focusables) if (under(v, side) && v instanceof LinearLayout && v.getBackground() != null && isLit(v)) return v;
+        } else {
+            View held = named(lastMain);
+            if (held != null && under(held, side)) return held;
+            for (View v : focusables) if (under(v, side) && v instanceof FrameLayout) return v;
+        }
+        for (View v : focusables) if (under(v, side) && v.isFocusable()) return v;
+        return null;
+    }
+
+    private boolean isLit(View v) {
+        TextView label = null;
+        ViewGroup g = (ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof TextView) { label = (TextView) g.getChildAt(i); break; }
+        return label != null && label.getCurrentTextColor() == NativeTheme.gold;
+    }
+
+    private View artFallback() {
+        View v = artEntry(artMainSide);
+        return v != null ? v : artEntry(artRailSide);
+    }
+
+    /** Up and Down stay on their own side; Left and Right cross between the list and the pictures, from any row. */
+    private void artMove(View from, int code) {
+        if (from == null) { applyFocus(); return; }
+        View to = null;
+        if (from == closeBtn) {
+            if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT) to = artFallback();
+        } else {
+            boolean rail = artRailSide != null && under(from, artRailSide);
+            View side = rail ? artRailSide : artMainSide;
+            boolean horiz = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
+            View next = geoNext(from, code, side);
+            if (next != null) to = next;
+            else if (horiz && rail && code == KeyEvent.KEYCODE_DPAD_RIGHT) to = artEntry(artMainSide);
+            else if (horiz && !rail && code == KeyEvent.KEYCODE_DPAD_LEFT && !phone) to = artEntry(artRailSide);
+            else if (code == KeyEvent.KEYCODE_DPAD_UP) to = !rail && phone && artRailSide != null ? artEntry(artRailSide) : closeBtn;
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN && rail && phone) to = artEntry(artMainSide);
+        }
+        if (to != null) to.requestFocus();
+    }
+
     // ---- data ------------------------------------------------------------------------------------------------------
 
     void setData(JSONObject o) {
         boolean keepScroll = o.optBoolean("keepScroll");
         int oldScroll = scroll.getScrollY();
+        final JSONObject art = o.optJSONObject("art");
+        // a late load redraws around the remote: it stays on whatever it has moved to since
+        View held = o.optBoolean("keepFocus") && findFocus() != closeBtn ? findFocus() : null;
+        final String heldName = held == null || held.getTag(R_KEY) == null ? "" : String.valueOf(held.getTag(R_KEY));
+        final int railY = artRail == null ? 0 : artRail.getScrollY();
+        final int mainY = artMain == null || art == null || !art.optString("head").equals(artHead) ? 0 : artMain.getScrollY();
+        if (artRow != null) { panel.removeView(artRow); artRow = null; artRail = null; artMain = null; artRailSide = null; artMainSide = null; }
+        scroll.setVisibility(art == null ? VISIBLE : GONE);
         focusables.clear();
         inputs.clear();
         inputKeys.clear();
@@ -683,7 +970,8 @@ final class NativeManageView extends FrameLayout {
             column.addView(bar, bl);
         }
 
-        focusWanted = o.optString("focus", "");
+        focusWanted = heldName.isEmpty() ? o.optString("focus", "") : heldName;
+        if (art != null) addArtwork(art, railY, mainY);
         final boolean keep = keepScroll;
         final int restore = oldScroll;
         column.post(() -> {
@@ -722,6 +1010,8 @@ final class NativeManageView extends FrameLayout {
             Object k = v.getTag(R_KEY);
             if (k != null && k.equals(focusWanted) && v.isFocusable()) { target = v; break; }
         }
+        // a picture that has gone, or one still loading: stay in the artwork panes rather than jumping to the close button
+        if (target == null && artRow != null) target = artFallback();
         if (target == null) target = closeBtn;
         target.requestFocus();
     }
@@ -737,6 +1027,8 @@ final class NativeManageView extends FrameLayout {
 
     void hideManage() {
         removeCallbacks(reclaim);
+        if (artRow != null) { panel.removeView(artRow); artRow = null; artRail = null; artMain = null; artRailSide = null; artMainSide = null; scroll.setVisibility(VISIBLE); }
+        lastMain = "";
         animate().cancel();
         setAlpha(1f);
         setVisibility(GONE);
@@ -753,10 +1045,15 @@ final class NativeManageView extends FrameLayout {
         int code = e.getKeyCode();
         if (e.getAction() == KeyEvent.ACTION_DOWN) listener.onActivity();
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
-            if (e.getAction() == KeyEvent.ACTION_UP) fire("close");
+            if (e.getAction() == KeyEvent.ACTION_UP) fire("backkey");
             return true;
         }
         boolean dpad = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN;
+        if (dpad && artRow != null && e.getAction() == KeyEvent.ACTION_DOWN
+                && !(findFocus() instanceof EditText && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT))) {
+            artMove(findFocus(), code);
+            return true;
+        }
         if (dpad && e.getAction() == KeyEvent.ACTION_DOWN && !(findFocus() instanceof EditText)) {
             // Posters / backgrounds / logos and the tabs: move by where things are on screen (the stock focus search lost them)
             View n = geoNext(findFocus(), code);
@@ -783,6 +1080,10 @@ final class NativeManageView extends FrameLayout {
 
     /** The focusable view nearest to {@code from} in the pressed direction, by screen position; null when there is none. */
     private View geoNext(View from, int code) {
+        return geoNext(from, code, this);
+    }
+
+    private View geoNext(View from, int code, View within) {
         if (from == null) return null;
         int[] a = new int[2];
         from.getLocationOnScreen(a);
@@ -796,7 +1097,7 @@ final class NativeManageView extends FrameLayout {
         float bestScore = Float.MAX_VALUE;
         int[] b = new int[2];
         for (View v : all) {
-            if (v == from || v.getWidth() == 0 || !v.isFocusable() || !v.isShown() || !isInside(v)) continue;
+            if (v == from || v.getWidth() == 0 || !v.isFocusable() || !v.isShown() || !isInside(v) || !under(v, within)) continue;
             v.getLocationOnScreen(b);
             float vx = b[0] + v.getWidth() / 2f, vy = b[1] + v.getHeight() / 2f;
             float score;
