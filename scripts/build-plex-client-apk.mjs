@@ -91,13 +91,12 @@ const newestNotesVersion = notesVersions[0] || '';
 if (!newestNotesVersion || !whatsNewSrc.includes('items:')) {
     console.warn(
         `\n⚠  NOTES_BY_VERSION in client/plex-client/ApkWhatsNew.tsx looks empty.\n`
-        + `   Add notes under the newest patch keys (current, current-1, current-2)\n`
-        + `   so What's New can show the last 10 versions in sequence.\n`,
+        + `   Add notes under the current version's key; What's New shows the last 100 changes.\n`,
     );
 } else {
     console.log(
         `What's New: newest notes key ${newestNotesVersion} `
-        + `(app ${bumpedVersion}; keep the last 10 patch keys populated)`,
+        + `(app ${bumpedVersion}; the last 100 changes are shown)`,
     );
 }
 

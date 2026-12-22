@@ -341,7 +341,7 @@ object NativeChrome {
         push()
         NativeSettingsScreen.menu(false)
         NativeHomePlugin.instance?.setRowsShiftNative(0f, false)
-        // All Libraries changed a heart: Home's rows are fetched again, once, as the menu leaves
+        // All Libraries changed a heart or the order: Home's rows are fetched again, once, as the menu leaves
         if (homeStale && active == "Home") { homeStale = false; NativeHomePlugin.instance?.activity?.let { NativeBoot.showHome(it) } }
         if (focusRows) {
             val pl = NativeHomePlugin.instance

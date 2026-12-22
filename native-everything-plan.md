@@ -1725,3 +1725,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - Plex More Context Menu follows the Plex app's floating list (order, glyphs, values, Rate and Delete tucked into sub-lists, no repeats of page buttons); every context menu and the player menus are solid #1C1E1F (NativeMenuView.SURFACE).
 - TV side menu "More" opens a native All Libraries panel copied from the Plex app (NativeLibraries / NativeLibrariesView: hearts, reorder, server pill, library scan/refresh under ⋮); the side menu and context menus carry Plex's thin edge (NativeMenuView.EDGE); TV moves saved servers onto a home-network address that answers (ServerDiscovery.preferLocal).
 - TV side menu: More is pinned directly above Settings; the library list (and Playlists) scrolls above it (LIBS_BOTTOM).
+- What's New shows the last 100 changes (not the last 10 releases), in a narrower card with a smaller Continue button.
+- All Libraries reorder: Home re-sorts its rows as the menu leaves, and an open Settings page takes the new order and hearts.

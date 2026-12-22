@@ -14,10 +14,16 @@ if (end < 0) throw new Error('end of NOTES_BY_VERSION not found');
 const literal = src.slice(open, open + end) + '\n}';
 // plain data (strings, arrays, objects): evaluated as a JavaScript expression
 const notes = Function(`"use strict"; return (${literal});`)();
-// the app shows at most the last 10 releases: keep the newest 40 so the file stays small
+// the app shows the last 100 changes: keep the newest releases holding twice that, so the file stays small
 const parts = (v) => v.split('.').map((n) => Number.parseInt(n, 10) || 0);
 const newer = (a, b) => { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return 0; };
-const kept = Object.fromEntries(Object.keys(notes).sort(newer).slice(0, 40).map((v) => [v, notes[v]]));
+let held = 0;
+const kept = {};
+for (const v of Object.keys(notes).sort(newer)) {
+    if (held >= 200) break;
+    kept[v] = notes[v];
+    held += notes[v].reduce((n, section) => n + section.items.length, 0);
+}
 const outDir = join(root, 'plex-client', 'android', 'app', 'src', 'main', 'assets');
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'whats-new.json'), JSON.stringify(kept));

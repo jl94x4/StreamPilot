@@ -30,12 +30,13 @@ import java.util.List;
 
 /**
  * "What's new": the release notes (assets/whats-new.json, exported from ApkWhatsNew.tsx at build time) over a dimmed
- * page, once per set of notes. It shows the last run of releases up to the running version (at most 10, stopping at the
- * first missing patch, as the web version did). Up / Down scroll, OK or Back closes it. MainActivity hands it the remote
+ * page, once per set of notes. It shows the last 100 changes up to the running version, newest release first. Up / Down
+ * scroll, OK or Back closes it. MainActivity hands it the remote
  * first while it is shown.
  */
 final class NativeWhatsNewView extends FrameLayout {
     private static final float TV_SCALE = 0.86f;
+    private static final int CHANGES = 100;
     private static final int CARD = Color.rgb(20, 22, 29);
 
     private final float density;
@@ -64,7 +65,7 @@ final class NativeWhatsNewView extends FrameLayout {
         bg.setStroke(Math.max(1, dp(1)), Color.argb(30, 255, 255, 255));
         card.setBackground(bg);
         int maxH = Math.round(dm.heightPixels * 0.86f);
-        int width = Math.min(dp(640), Math.round(dm.widthPixels * 0.92f));
+        int width = Math.min(dp(480), Math.round(dm.widthPixels * 0.92f));
         addView(card, new LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
         TextView e = text(eyebrow.toUpperCase(), 12, NativeTheme.accent, true);
@@ -76,6 +77,7 @@ final class NativeWhatsNewView extends FrameLayout {
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         boolean many = versions.size() > 1;
+        int left = CHANGES;
         for (int r = 0; r < versions.size(); r++) {
             String v = versions.get(r);
             if (many) {
@@ -93,14 +95,14 @@ final class NativeWhatsNewView extends FrameLayout {
                 body.addView(head, margins(-1, -2, r == 0 ? 4 : 24));
             }
             JSONArray sections = notes.optJSONArray(v);
-            for (int s = 0; sections != null && s < sections.length(); s++) {
+            for (int s = 0; sections != null && s < sections.length() && left > 0; s++) {
                 JSONObject sec = sections.optJSONObject(s);
                 if (sec == null) continue;
                 TextView h = text(sec.optString("title").toUpperCase(), 12, NativeTheme.accent, true);
                 h.setLetterSpacing(0.18f);
                 body.addView(h, margins(-1, -2, many || s > 0 ? 14 : 4));
                 JSONArray items = sec.optJSONArray("items");
-                for (int i = 0; items != null && i < items.length(); i++) {
+                for (int i = 0; items != null && i < items.length() && left > 0; i++, left--) {
                     LinearLayout row = new LinearLayout(context);
                     row.setOrientation(LinearLayout.HORIZONTAL);
                     TextView dot = text("•", 15, NativeTheme.accent, true);
@@ -119,7 +121,7 @@ final class NativeWhatsNewView extends FrameLayout {
         scroll.setFadingEdgeLength(dp(24));
         scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
         // the notes take what is left of the card's height once the heading and the button are in
-        int room = maxH - dp(30 + 26 + 12 + 26 + 14 + 18 + 52 + 20);
+        int room = maxH - dp(30 + 26 + 12 + 26 + 14 + 18 + 36 + 20);
         card.addView(scroll, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = dp(16); }});
         scroll.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
         final int cap = room;
@@ -131,15 +133,15 @@ final class NativeWhatsNewView extends FrameLayout {
             }
         });
 
-        button = text(buttonLabel, 16, Color.BLACK, true);
+        button = text(buttonLabel, 13, Color.BLACK, true);
         button.setGravity(Gravity.CENTER);
         GradientDrawable pill = new GradientDrawable();
         pill.setColor(Color.WHITE);
-        pill.setCornerRadius(dp(26));
+        pill.setCornerRadius(dp(17));
         button.setBackground(pill);
-        button.setPadding(dp(28), 0, dp(28), 0);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(48));
-        bp.topMargin = dp(20);
+        button.setPadding(dp(20), 0, dp(20), 0);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(34));
+        bp.topMargin = dp(18);
         bp.gravity = Gravity.CENTER_HORIZONTAL;
         card.addView(button, bp);
         button.setOnClickListener(v -> close());
@@ -249,7 +251,7 @@ final class NativeWhatsNewView extends FrameLayout {
             if (version == null || version.isEmpty()) return;
             JSONObject notes = readNotes(c);
             if (notes == null) return;
-            List<String> run = recent(notes, version, 10);
+            List<String> run = recent(notes, version, CHANGES);
             if (run.isEmpty()) return;
             JSONObject shown = new JSONObject();
             for (String v : run) shown.put(v, notes.opt(v));
@@ -313,25 +315,32 @@ final class NativeWhatsNewView extends FrameLayout {
         return 0;
     }
 
-    /** The newest notes at or below [version], back through consecutive patch numbers only (1.0.913, 1.0.912, ...). */
-    static List<String> recent(JSONObject notes, String version, int limit) {
+    /** The releases at or below [version], newest first, that together hold the last [changes] changes. */
+    static List<String> recent(JSONObject notes, String version, int changes) {
         List<String> all = new ArrayList<>();
         java.util.Iterator<String> it = notes.keys();
         while (it.hasNext()) {
             String v = it.next();
-            JSONArray secs = notes.optJSONArray(v);
-            if (secs != null && secs.length() > 0 && compare(v, version) <= 0) all.add(v);
+            if (count(notes.optJSONArray(v)) > 0 && compare(v, version) <= 0) all.add(v);
         }
         Collections.sort(all, (a, b) -> compare(b, a));
         List<String> run = new ArrayList<>();
+        int held = 0;
         for (String v : all) {
-            if (run.size() >= limit) break;
-            if (!run.isEmpty()) {
-                int[] newer = parts(run.get(run.size() - 1)), older = parts(v);
-                if (newer[0] != older[0] || newer[1] != older[1] || newer[2] != older[2] + 1) break;
-            }
+            if (held >= changes) break;
             run.add(v);
+            held += count(notes.optJSONArray(v));
         }
         return run;
+    }
+
+    private static int count(JSONArray sections) {
+        int n = 0;
+        for (int i = 0; sections != null && i < sections.length(); i++) {
+            JSONObject sec = sections.optJSONObject(i);
+            JSONArray items = sec == null ? null : sec.optJSONArray("items");
+            if (items != null) n += items.length();
+        }
+        return n;
     }
 }

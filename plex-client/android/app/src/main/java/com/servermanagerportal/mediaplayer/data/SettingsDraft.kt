@@ -52,6 +52,15 @@ class SettingsDraft(
         }
     }
 
+    /** Another screen saved these settings while this page was open: take them, so Save here cannot put the old ones back. */
+    fun savedElsewhere(now: JSONObject, vararg keys: String) {
+        for (k in keys) {
+            if (!now.has(k)) continue
+            saved.put(k, copy(now).get(k))
+            draft.put(k, copy(now).get(k))
+        }
+    }
+
     fun discard() {
         draft = copy(saved)
         cwSeasonPoster = savedCwSeasonPoster

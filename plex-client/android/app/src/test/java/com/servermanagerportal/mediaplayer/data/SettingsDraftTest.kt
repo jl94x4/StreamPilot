@@ -131,4 +131,11 @@ class SettingsDraftTest {
         }
         assertEquals(emptyList<String>(), missing)
     }
+
+    @Test fun aSaveFromAllLibrariesIsNotUndoneByThePageBehindIt() {
+        val draft = SettingsDraft(JSONObject())
+        draft.savedElsewhere(PlayerSettingsModel.normalize(JSONObject().put("libraryNavOrder", JSONArray().put("2").put("1"))), "libraryNavOrder")
+        assertFalse(draft.dirtyPlayer)
+        assertEquals("[\"2\",\"1\"]", draft.save().getJSONArray("libraryNavOrder").toString())
+    }
 }

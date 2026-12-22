@@ -78,7 +78,8 @@ object NativeLibraries {
             try {
                 val settings = player()
                 change(settings)
-                SettingsSave(prefs, NativeUserData.dataPrefix()).saveNow(settings)
+                val next = SettingsSave(prefs, NativeUserData.dataPrefix()).saveNow(settings)
+                NativeSettingsScreen.savedElsewhere(next, "libraryNavOrder", "homeLibraries")
                 NativeChrome.refresh()
             } catch (e: Exception) { SpLog.swallowed(e) }
         }
@@ -104,6 +105,7 @@ object NativeLibraries {
             val keys = order.map { it.key }.toMutableList()
             keys[a] = other.key; keys[b] = lib.key
             save { it.put("libraryNavOrder", JSONArray(keys)) }
+            NativeChrome.homeNeedsReload() // Home's rows follow this order too
             return true
         }
 

@@ -95,6 +95,13 @@ object NativeSettingsScreen {
 
     fun currentTab() = tab
 
+    /** All Libraries saved the library order or a heart while Settings sits behind the menu. */
+    fun savedElsewhere(now: JSONObject, vararg keys: String) {
+        if (!open) return
+        draft?.savedElsewhere(now, *keys)
+        push()
+    }
+
     /** True once if settings changed since the last call (the caller then builds Home again). */
     fun takeChanged(): Boolean { val c = changed; changed = false; return c }
 
