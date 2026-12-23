@@ -81,6 +81,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
         {
             title: 'Changed',
             items: [
+                'Music: a second player screen with your queue beside the cover (the player\'s Settings > Music screen > Queue)',
                 'TV: the now-playing widget is back while music plays behind the pages, with the album picture and a clearer, solid look.',
                 'Plex-style row changes is now on by default (Settings > Home turns it off)',
                 'A new Who\'s watching screen on TV: larger pictures and PIN pad, padlocks on PIN-protected profiles, and a background that takes the colour of the profile you are on',

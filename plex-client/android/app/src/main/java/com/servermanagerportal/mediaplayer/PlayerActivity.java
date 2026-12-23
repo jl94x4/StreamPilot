@@ -125,7 +125,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
 @UnstableApi
-public class PlayerActivity extends AppCompatActivity {
+public class PlayerActivity extends AppCompatActivity implements MusicQueueHost {
     private static final String TAG = "SmpPlayerActivity";
     /** Format id of the OpenSubtitles SubtitleConfiguration, so the selector can pin it. */
     private static final String SIDECAR_TEXT_ID = "smp-sidecar";
@@ -2518,6 +2518,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
         }
         applyArtChrome();
+        applyMusicLayout();
         if (musicMode) {
             if (logoView != null) {
                 logoView.setVisibility(View.GONE);
@@ -4037,6 +4038,14 @@ public class PlayerActivity extends AppCompatActivity {
             menuNav.push("sleep");
             showSleepMenu();
         });
+        if (musicMode) {
+            boolean queueOn = queueLayout();
+            addSettingsRow(inflater, "Music screen", queueOn ? "Queue" : "Player", true, () -> {
+                musicPrefs().edit().putBoolean("queueLayout", !queueOn).apply();
+                applyMusicLayout();
+                showSettingsRoot();
+            });
+        }
         if (musicMode && cdView != null) {
             boolean vinylOn = musicPrefs().getBoolean("vinyl", false);
             addSettingsRow(inflater, "Player", vinylOn ? "Vinyl" : "CD", true, () -> {
@@ -6784,6 +6793,8 @@ public class PlayerActivity extends AppCompatActivity {
         hideBurnInProgress();
         errorView.setText(message);
         errorView.setVisibility(View.VISIBLE);
+        // the message and the player's controls must be seen
+        if (queueView != null) queueView.setVisibility(View.GONE);
         setBufferingVisible(false);
         setChromeVisible(true);
         // No close button any more (Back closes the player); keep the remote on the controls.
@@ -6829,6 +6840,7 @@ public class PlayerActivity extends AppCompatActivity {
             icon.setBackground(ring);
             icon.setColorFilter(accent | 0xFF000000);
         }
+        if (queueView != null) queueView.setVisibility(View.GONE);
         scrim.setAlpha(0f);
         scrim.setVisibility(View.VISIBLE);
         scrim.animate().alpha(1f).setDuration(180).start();
@@ -6846,6 +6858,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void hideError() {
         if (errorView != null) errorView.setVisibility(View.GONE);
+        if (queueView != null && !isEndedBoxShowing()) queueView.setVisibility(View.VISIBLE);
     }
 
     private Map<String, String> headersWithCookies(String url, Map<String, String> incoming) {
@@ -8358,6 +8371,109 @@ public class PlayerActivity extends AppCompatActivity {
 
     private Bitmap chipArt;
 
+    // ----- the music "Queue" screen ----------------------------------------------------
+
+    private MusicQueueView queueView;
+
+    private boolean queueLayout() {
+        return musicPrefs().getBoolean("queueLayout", false);
+    }
+
+    /** Shows or removes the Queue screen as the setting and what is playing ask. */
+    private void applyMusicLayout() {
+        boolean want = musicMode && !finishing && queueLayout();
+        if (!want) {
+            if (queueView != null) {
+                ((ViewGroup) queueView.getParent()).removeView(queueView);
+                queueView.release();
+                queueView = null;
+            }
+            return;
+        }
+        if (queueView == null) {
+            View scrim = findViewById(R.id.player_menu_scrim);
+            if (scrim == null || !(scrim.getParent() instanceof ViewGroup)) return;
+            ViewGroup parent = (ViewGroup) scrim.getParent();
+            queueView = new MusicQueueView(this, this);
+            // under the menu sheet, over everything else
+            parent.addView(queueView, parent.indexOfChild(scrim), new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+            queueView.setElevation(40 * getResources().getDisplayMetrics().density);
+            scrim.setElevation(41 * getResources().getDisplayMetrics().density);
+        }
+        queueView.refresh();
+    }
+
+    public List<String> musicQueue() {
+        String json = liveQueueJson != null ? liveQueueJson : getIntent() != null ? getIntent().getStringExtra(EXTRA_QUEUE) : null;
+        List<String> out = new ArrayList<>();
+        if (json == null) return out;
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(json);
+            for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
+        } catch (Throwable t) { SpLog.swallowed(t); }
+        return out;
+    }
+
+    public String musicKey() { return ratingKey == null ? "" : ratingKey; }
+    @Nullable
+    public JSONObject musicRow(String key) {
+        String server = sessionServerId();
+        return MusicQueueViewKt.queueRowFor(getApplicationContext(), key, sessionServerId());
+    }
+    public Bitmap musicArt() { return chipArt; }
+    public String musicTitle() { return titleText == null ? "" : titleText; }
+    public String musicAlbumLine() { return subtitleText == null ? "" : subtitleText; }
+    public String musicFormat() { return musicFormatLine; }
+    public long musicPositionMs() { return player == null ? 0L : Math.max(0L, contentPositionMs()); }
+    public long musicDurationMs() { return player == null ? 0L : Math.max(0L, contentDurationMs()); }
+    public boolean musicPlaying() { return player != null && player.getPlayWhenReady(); }
+    public boolean musicVinyl() { return musicPrefs().getBoolean("vinyl", false); }
+    /** 0 = off, 1 = this song, 2 = the queue. */
+    public int musicRepeat() { return repeatMode == Player.REPEAT_MODE_ONE ? 1 : repeatMode == Player.REPEAT_MODE_ALL ? 2 : 0; }
+
+    public int musicAccent() {
+        android.util.TypedValue accent = new android.util.TypedValue();
+        return getTheme().resolveAttribute(R.attr.playerAccent, accent, true) ? accent.data : NativeTheme.gold;
+    }
+
+    @Nullable
+    public String musicClock() {
+        return clockView != null && clockView.getVisibility() == View.VISIBLE ? clockView.getText().toString() : null;
+    }
+
+    /** A queue row's cover. Blocking: called off the UI thread. */
+    @Nullable
+    public Bitmap musicPicture(String url) {
+        return downloadLogoBitmap(url, headersForImageUrl(url));
+    }
+
+    public void musicToggle() { togglePlayPause(); }
+    public void musicNext() { requestPlayNextWithoutFinish(); }
+    public void musicPrevious() { finishForPlayPrevious(); }
+    public void musicPlay(String key) { swapMusicNatively(key); }
+    public void musicMore() { showSettingsRoot(); }
+    public void musicCycleRepeat() { showRepeatMenu(); }
+
+    public void musicSeekBy(long deltaMs) {
+        long dur = musicDurationMs();
+        long to = Math.max(0L, musicPositionMs() + deltaMs);
+        applySeek(dur > 0 ? Math.min(to, dur - 1000L) : to);
+    }
+
+    /** Mixes the songs still to come. */
+    public void musicShuffle() {
+        List<String> keys = musicQueue();
+        int at = keys.indexOf(musicKey());
+        if (at < 0 || keys.size() - at < 3) return;
+        java.util.Collections.shuffle(keys.subList(at + 1, keys.size()));
+        liveQueueJson = new org.json.JSONArray(keys).toString();
+        nextRatingKey = keys.get(at + 1);
+        clearGapless();
+        gaplessAskedFor = "";
+        if (queueView != null) queueView.refresh();
+    }
+
     /** The album picture the player has loaded, for the now-playing widget. */
     @Nullable
     Bitmap chipArt() {
@@ -8568,6 +8684,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
             return true;
         }
+        if (queueView != null && queueView.getVisibility() == View.VISIBLE && !isOptionDialogShowing() && queueView.onKey(event)) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN && isCastStripFocused()) bumpChrome();
         PlayerKeyHandler.Result result = keyHandler.dispatchKeyEvent(event);
         if (result == PlayerKeyHandler.Result.SUPER) return super.dispatchKeyEvent(event);
