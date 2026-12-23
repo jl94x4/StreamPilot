@@ -77,6 +77,15 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.939': [
+        {
+            title: 'Changed',
+            items: [
+                'New: wide Continue Watching cards, with episode pictures and a progress bar (Settings > Home > Continue Watching layout > Title cards)',
+                'New: choose which version plays when a title has more than one, such as 4K and 1080p (Settings > Playback > Version to play)',
+            ],
+        },
+    ],
     '1.0.938': [
         {
             title: 'Changed',

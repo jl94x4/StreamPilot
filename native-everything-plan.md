@@ -1739,3 +1739,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - 23 Dec: version 1.0.938 (938), release APK and AAB built (no-WebView check passed).
 - 23 Dec: Settings > Home > Continue Watching layout works natively: Title cards draws 16:9 cards (an episode's own still, a film's cover art) with the progress bar, on Home and library Recommended. Checked on the TV emulator, then set back to Posters. The cards carry no ribbons (Recently Added / New Season) or show name.
 - 23 Dec: new Settings > Playback > Version to play (Ask me / Best quality / Prefer 1080p; default Ask) for titles with several files. A version already picked for that movie or show still wins. Unit-tested (PlayerLauncher.preferredIndex); not tried on a real multi-version title.
+- 23 Dec: version 1.0.939 (939), release APK and AAB built.
