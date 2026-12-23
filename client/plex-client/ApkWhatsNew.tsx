@@ -81,7 +81,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
         {
             title: 'Changed',
             items: [
-                'Your picture in the TV side menu now offers View Profile or Switch User. The profile page shows your followers, watch counts, watch history and ratings, as the Plex app does',
+                'Your picture in the TV side menu now offers View Profile or Switch User. The profile page shows your followers, watch counts, watch history, ratings, watchlist and who you follow, as the Plex app does',
                 'Change artwork has a new screen: move between the show, any season and its episodes, pick Poster, Background or Logo, and see which picture is in use. Back goes up one step',
                 'A whole season added at once now shows the show\'s logo, description, ratings and cast on Home, with the season number',
                 'Play next and Play version in the menus are now Watch next and Watch version',

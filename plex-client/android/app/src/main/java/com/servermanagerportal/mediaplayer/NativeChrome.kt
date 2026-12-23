@@ -108,6 +108,8 @@ object NativeChrome {
     /** True while the side menu's Home is the screen: Home's billboard may be drawn only then (a late ratings answer must not paint over Search, a grid or a title page). */
     val onHome: Boolean get() = active == "Home"
 
+    val activeTitle: String get() = active
+
     fun setActive(title: String) {
         active = title; if (on) push()
         // Screens hand Home back by restoring its cards first and calling this after: the billboard's focus update in between was dropped as "not on Home" and nothing drew it again, so the old logo, ratings and summary stayed for good.
@@ -330,6 +332,7 @@ object NativeChrome {
         // The liquid glass menu floats over the page (it shows what is behind it); the plain panel pushes the page right (a library
         // page's header, grid and A-Z bar all move together).
         NativeHomePlugin.instance?.setRowsShiftNative(if (iconsOnly() || playerSettings().optBoolean("navGlass", false)) 0f else 235f, true)
+        NativeProfile.shift(if (iconsOnly() || playerSettings().optBoolean("navGlass", false)) 0f else 235f)
         val key = payload(true).getJSONObject("nav").getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optBoolean("a") } ?: a.getJSONObject(0) }.getString("k")
         ui.postDelayed({ NativeHomePlugin.instance?.focusChromeKey(key) }, 60)
     }
@@ -341,11 +344,14 @@ object NativeChrome {
         push()
         NativeSettingsScreen.menu(false)
         NativeHomePlugin.instance?.setRowsShiftNative(0f, false)
+        NativeProfile.shift(0f)
+        NativeProfile.menuClosed()
         // All Libraries changed a heart or the order: Home's rows are fetched again, once, as the menu leaves
         if (homeStale && active == "Home") { homeStale = false; NativeHomePlugin.instance?.activity?.let { NativeBoot.showHome(it) } }
         if (focusRows) {
             val pl = NativeHomePlugin.instance
-            if (NativeNavigator.active) pl?.focusPageNative()
+            if (NativeProfile.showing) NativeProfile.focus()
+            else if (NativeNavigator.active) pl?.focusPageNative()
             else if (NativeLiveTv.open) pl?.focusLiveTvNative()
             else if (NativeIptvVod.open) NativeIptvVod.focus()
             else if (NativeSettingsScreen.open) pl?.focusSettingsKey("tab:" + NativeSettingsScreen.currentTab())
@@ -368,7 +374,7 @@ object NativeChrome {
     private var profileKey = ""
     fun focusProfileRow() { if (profileKey.isNotEmpty()) NativeHomePlugin.instance?.focusChromeKey(profileKey) }
 
-    /** The profile page closed: the remote goes back to the screen it was opened over. */
+    /** Back on the profile page: the menu opens on the profile row, over the screen it was opened from. */
     fun restoreFocus() { expand(); ui.postDelayed({ focusProfileRow() }, 60) }
 
     fun openScreen(title: String, go: () -> Unit) {

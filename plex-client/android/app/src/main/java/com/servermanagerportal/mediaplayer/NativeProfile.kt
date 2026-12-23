@@ -26,6 +26,14 @@ object NativeProfile {
     private var backAt = 0L
     /** How many title pages were up when one was opened from the profile: Back down to that shows the profile again. */
     private var resumeDepth = -1
+    /** The menu's highlighted row before the page opened. */
+    private var before = ""
+
+    /** The page is up and on screen (not hidden under a title page it opened). */
+    val showing: Boolean get() = view?.visibility == View.VISIBLE
+    fun focus() { view?.requestFocus() }
+    /** The side menu pushes the page right as it opens, as it does Home's rows ([px] in 1920 design pixels). */
+    fun shift(px: Float) { view?.shift(px) }
     private val ui = Handler(Looper.getMainLooper())
 
     private fun strings(activity: Activity): Strings {
@@ -70,12 +78,16 @@ object NativeProfile {
         val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         val s = strings(activity)
         val v = NativeProfileView(activity, s, object : NativeProfileView.Listener {
-            override fun close(toMenu: Boolean) { dismiss(); if (toMenu) NativeChrome.openMenu() else NativeHomePlugin.instance?.let { NativeChrome.restoreFocus() } }
+            override fun openMenu() = NativeChrome.openMenu()
             override fun switchUser() { dismiss(); NativeChrome.openScreen("Switch User") { NativeChrome.open("Switch User") } }
             override fun openTitle(title: PlexProfile.Title) = openOnServer(activity, title, s)
         })
         view = v
-        content.addView(v, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // under the side menu, over everything else
+        val menu = (0 until content.childCount).firstOrNull { content.getChildAt(it) is NativeChromeView } ?: content.childCount
+        content.addView(v, menu, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        before = NativeChrome.activeTitle
+        NativeChrome.setActive("Switch User")
         v.requestFocus()
         load(activity, v)
     }
@@ -84,14 +96,18 @@ object NativeProfile {
         val v = view ?: return
         view = null; resumeDepth = -1
         (v.parent as? ViewGroup)?.removeView(v)
+        NativeChrome.setActive(before)
     }
+
+    /** The side menu just closed over the page: the same press's second report is not the page's. */
+    fun menuClosed() { if (view != null) backAt = System.currentTimeMillis() }
 
     /** Back, from either of the two places Android reports it (both can fire for one press). */
     @JvmStatic fun backIfOpen(): Boolean {
         if (System.currentTimeMillis() - backAt < 250) return true
         if (popup) { handle("back", ""); return true }
         val v = view ?: return false
-        if (v.visibility != View.VISIBLE) return false
+        if (v.visibility != View.VISIBLE || NativeChrome.menuOpen) return false // the menu's Back closes the menu first
         backAt = System.currentTimeMillis()
         dismiss()
         NativeChrome.restoreFocus()
@@ -104,7 +120,7 @@ object NativeProfile {
         if (depth != resumeDepth) return
         resumeDepth = -1
         backAt = System.currentTimeMillis()
-        ui.postDelayed({ v.visibility = View.VISIBLE; v.bringToFront(); v.requestFocus() }, 80)
+        ui.postDelayed({ v.visibility = View.VISIBLE; v.requestFocus() }, 80)
     }
 
     private fun load(activity: Activity, v: NativeProfileView) {
@@ -120,10 +136,20 @@ object NativeProfile {
                 val pass = me.optJSONObject("subscription")?.optBoolean("active") == true
                 ui.post { if (view === v) v.show(parsed, pass) }
                 // the episode stills arrive after the page is up
-                parsed?.history?.takeIf { it.isNotEmpty() }?.let { history ->
-                    val ids = history.map { it.id }.distinct().joinToString(",")
-                    val stills = PlexProfile.stills(JSONObject(HttpUrlGet.text("https://discover.provider.plex.tv/library/metadata/$ids", headers)))
-                    ui.post { if (view === v) { history.forEach { t -> stills[t.id]?.let { t.picture = it } }; v.refreshPictures() } }
+                // (with them, how many seasons each listed show has)
+                val titles = parsed?.let { it.history + it.watchlist }.orEmpty()
+                // twenty at a time: a longer list of ids comes back cut short
+                val stills = HashMap<String, String>(); val seasons = HashMap<String, Int>()
+                for (ids in titles.map { it.id }.distinct().chunked(20)) {
+                    val more = JSONObject(HttpUrlGet.text("https://discover.provider.plex.tv/library/metadata/${ids.joinToString(",")}", headers))
+                    stills.putAll(PlexProfile.stills(more)); seasons.putAll(PlexProfile.seasons(more))
+                    ui.post {
+                        if (view === v && parsed != null) {
+                            parsed.history.forEach { t -> stills[t.id]?.let { t.picture = it } }
+                            parsed.watchlist.forEach { t -> t.seasons = seasons[t.id] ?: 0 }
+                            v.refreshPictures()
+                        }
+                    }
                 }
                 return@Thread
             } catch (e: Exception) { android.util.Log.w("NativeNav", "profile failed: ${SpLog.msg(e)}"); null }

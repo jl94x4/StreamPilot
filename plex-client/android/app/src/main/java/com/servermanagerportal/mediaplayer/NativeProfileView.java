@@ -28,18 +28,20 @@ import java.util.Map;
 
 /**
  * The profile page, laid out as the Plex app's (1920 x 1080 design pixels): picture, name, followers and watch counts, then
- * My Watch History and My Ratings &amp; Reviews. OK opens a title, Left at the start opens the side menu, Back closes it.
+ * My Watch History, My Ratings &amp; Reviews, My Watchlist and Following. OK opens a title, Left at the start opens the side menu, Back closes it.
  */
 final class NativeProfileView extends View {
     interface Listener {
-        void close(boolean toMenu);
+        void openMenu();
         void switchUser();
         void openTitle(PlexProfile.Title title);
     }
 
     private static final float LEFT = 127f, GAP = 32f;
-    private static final float H_W = 512f, H_H = 288f, R_W = 560f, R_H = 300f;
-    private static final float H_TOP = 608f, R_TOP = 1086f;
+    private static final float H_W = 512f, H_H = 288f, R_W = 522f, R_H = 272f, R_GAP = 30f, W_W = 240f, W_H = 360f, F_D = 240f;
+    private static final float H_TOP = 608f, R_TOP = 1076f, W_TOP = 1476f, F_TOP = 2016f;
+    private static final int ROWS = 5;
+    private static final float EPISODE_CORNER = 12f; // the episode cards' 6dp
 
     private final Strings strings;
     private final Listener listener;
@@ -50,9 +52,10 @@ final class NativeProfileView extends View {
 
     private PlexProfile.Page page;
     private boolean plexPass, failed;
-    private int row; // 0 the button, 1 history, 2 ratings
-    private final int[] col = new int[3];
-    private float scroll;
+    private int row; // 0 the button, 1 history, 2 ratings, 3 watchlist, 4 following
+    private final int[] col = new int[ROWS];
+    private float scroll, scrollTo;
+    private float shift, shiftTo;
     private int tint = Color.rgb(90, 36, 10);
 
     NativeProfileView(Context context, Strings strings, Listener listener) {
@@ -78,6 +81,12 @@ final class NativeProfileView extends View {
     }
 
     void refreshPictures() {
+        invalidate();
+    }
+
+    /** The side menu opening or closing moves the page right or back. */
+    void shift(float px) {
+        shiftTo = px;
         invalidate();
     }
 
@@ -146,11 +155,18 @@ final class NativeProfileView extends View {
         c.drawRoundRect(new RectF(l, t, l + w, t + h), radius, radius, paint);
     }
 
+    /** The corner Settings, Appearance gives posters (as Home's: 0, 2 or 4 layout units, 2 design pixels each). */
+    private static float corner() {
+        return NativeHomeView.radiusDp * 2f;
+    }
+
+    /** The focus ring as Home and the episode cards draw it, in the saved thickness and accent. */
     private void ring(Canvas c, RectF r, float radius) {
+        float inset = 3f * NativeHomeView.ringScale;
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(4f);
-        paint.setColor(Color.WHITE);
-        c.drawRoundRect(new RectF(r.left - 6, r.top - 6, r.right + 6, r.bottom + 6), radius + 6, radius + 6, paint);
+        paint.setStrokeWidth(6f * NativeHomeView.ringScale);
+        paint.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : Color.rgb(245, 245, 245));
+        c.drawRoundRect(new RectF(r.left - inset, r.top - inset, r.right + inset, r.bottom + inset), radius + inset, radius + inset, paint);
         paint.setStyle(Paint.Style.FILL);
     }
 
@@ -192,20 +208,25 @@ final class NativeProfileView extends View {
             c.restore();
             return;
         }
-        clock(c);
-        c.translate(0, -scroll);
+        if (Math.abs(shiftTo - shift) > 1f) {
+            shift += (shiftTo - shift) * 0.35f;
+            postInvalidateOnAnimation();
+        } else {
+            shift = shiftTo;
+        }
+        if (Math.abs(scrollTo - scroll) > 1f) {
+            scroll += (scrollTo - scroll) * 0.3f;
+            postInvalidateOnAnimation();
+        } else {
+            scroll = scrollTo;
+        }
+        c.translate(shift, -scroll);
         header(c, avatar);
         history(c);
         reviews(c);
+        watchlist(c);
+        follows(c);
         c.restore();
-    }
-
-    private void clock(Canvas c) {
-        String now = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date());
-        float w = width(now, 23, 500) + 32;
-        box(c, 1823 - w, 40, w, 48, 24, Color.argb(60, 0, 0, 0));
-        write(c, now, 1823 - w + 16, 72, 23, 500, Color.argb(225, 255, 255, 255));
-        postInvalidateDelayed(20_000);
     }
 
     /** The "watched" eye in front of the counts. */
@@ -222,8 +243,44 @@ final class NativeProfileView extends View {
         c.drawCircle(cx, cy, 4.5f, paint);
     }
 
+    /** The calendar with a star in front of "Joined". */
+    private void joinedIcon(Canvas c, float x, float y) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2.4f);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(Color.argb(225, 255, 255, 255));
+        Path p = new Path();
+        p.moveTo(x + 7, y + 22);
+        p.lineTo(x + 3, y + 22);
+        p.quadTo(x + 1, y + 22, x + 1, y + 20);
+        p.lineTo(x + 1, y + 5);
+        p.quadTo(x + 1, y + 3, x + 3, y + 3);
+        p.lineTo(x + 17, y + 3);
+        p.quadTo(x + 19, y + 3, x + 19, y + 5);
+        p.lineTo(x + 19, y + 8);
+        c.drawPath(p, paint);
+        c.drawLine(x + 6, y, x + 6, y + 6, paint);
+        c.drawLine(x + 14, y, x + 14, y + 6, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        c.drawPath(star(x + 15, y + 17, 8f, 3.6f), paint);
+    }
+
+    private static Path star(float cx, float cy, float outer, float inner) {
+        Path star = new Path();
+        for (int p = 0; p < 10; p++) {
+            double a = -Math.PI / 2 + p * Math.PI / 5;
+            float radius = p % 2 == 0 ? outer : inner;
+            float sx = cx + (float) Math.cos(a) * radius, sy = cy + (float) Math.sin(a) * radius;
+            if (p == 0) star.moveTo(sx, sy);
+            else star.lineTo(sx, sy);
+        }
+        star.close();
+        return star;
+    }
+
     private void header(Canvas c, Bitmap avatar) {
-        cover(c, avatar, new RectF(LEFT, 128, LEFT + 368, 496), 16);
+        cover(c, avatar, new RectF(LEFT, 128, LEFT + 368, 496), corner());
         float x = 527;
         write(c, fit(page.getName(), 46, 700, 1200), x, 175, 46, 700, Color.WHITE);
         write(c, page.getUsername(), x, 220, 32, 600, Color.argb(215, 255, 255, 255));
@@ -240,7 +297,8 @@ final class NativeProfileView extends View {
                     new String[]{t("profileMovies"), t("profileShows"), t("profileEpisodes")}, true);
         }
         if (!page.getJoined().isEmpty()) {
-            write(c, strings.t("mediaPlayerPage.profileJoined", java.util.Collections.singletonMap("year", (Object) page.getJoined())), x, 392, 22, 500, Color.argb(225, 255, 255, 255));
+            joinedIcon(c, x, 372);
+            write(c, strings.t("mediaPlayerPage.profileJoined", java.util.Collections.singletonMap("year", (Object) page.getJoined())), x + 29, 392, 22, 500, Color.argb(225, 255, 255, 255));
         }
         String label = strings.t("mediaPlayerPage.switchUser", java.util.Collections.emptyMap());
         float w = width(label, 25, 500) + 52;
@@ -266,114 +324,158 @@ final class NativeProfileView extends View {
         return x + w;
     }
 
-    private float rowScroll(int index, float cardW, int count) {
-        float max = Math.max(0, LEFT + count * (cardW + GAP) - GAP + 60 - 1920);
-        return Math.min(max, index * (cardW + GAP));
+    private float rowScroll(int index, float cardW, float gap, int count) {
+        float max = Math.max(0, LEFT + count * (cardW + gap) - gap + 60 - 1920);
+        return Math.min(max, index * (cardW + gap));
+    }
+
+    private void centred(Canvas c, String s, float x, float w, float baseline, float size, int weight, int color) {
+        String shown = fit(s, size, weight, w);
+        write(c, shown, x + (w - width(shown, size, weight)) / 2f, baseline, size, weight, color);
     }
 
     private void history(Canvas c) {
         List<PlexProfile.Title> list = page.getHistory();
         if (list.isEmpty()) return;
         write(c, t("profileHistory"), LEFT, 580, 34, 700, Color.WHITE);
-        float dx = rowScroll(col[1], H_W, list.size());
+        float dx = rowScroll(col[1], H_W, GAP, list.size());
         for (int i = 0; i < list.size(); i++) {
             float x = LEFT + i * (H_W + GAP) - dx;
             if (x > 1920 || x + H_W < 0) continue;
             PlexProfile.Title item = list.get(i);
             RectF r = new RectF(x, H_TOP, x + H_W, H_TOP + H_H);
-            cover(c, picture(item.getPicture(), (int) H_W, (int) H_H), r, 14);
-            String name = fit(item.getName(), 24, 500, H_W);
-            write(c, name, x + (H_W - width(name, 24, 500)) / 2f, H_TOP + H_H + 37, 24, 500, Color.WHITE);
+            cover(c, picture(item.getPicture(), (int) H_W, (int) H_H), r, EPISODE_CORNER);
+            String name = fit(item.getName(), 20, 500, H_W);
+            write(c, name, x + (H_W - width(name, 20, 500)) / 2f, H_TOP + H_H + 33, 20, 500, Color.WHITE);
             String sub = item.getDetail();
-            if (!sub.isEmpty()) write(c, sub, x + (H_W - width(sub, 19, 500)) / 2f, H_TOP + H_H + 63, 19, 500, Color.argb(150, 255, 255, 255));
-            if (row == 1 && col[1] == i) ring(c, r, 14);
+            if (!sub.isEmpty()) write(c, sub, x + (H_W - width(sub, 16, 500)) / 2f, H_TOP + H_H + 56, 16, 500, Color.argb(150, 255, 255, 255));
+            if (row == 1 && col[1] == i) ring(c, r, EPISODE_CORNER);
         }
     }
 
     private void reviews(Canvas c) {
         List<PlexProfile.Review> list = page.getReviews();
         if (list.isEmpty()) return;
-        write(c, t("profileReviews"), LEFT, R_TOP - 30, 34, 700, Color.WHITE);
-        float dx = rowScroll(col[2], R_W, list.size());
+        write(c, t("profileReviews"), LEFT, R_TOP - 27, 34, 700, Color.WHITE);
+        float dx = rowScroll(col[2], R_W, R_GAP, list.size());
+        int grey = Color.argb(150, 255, 255, 255);
         for (int i = 0; i < list.size(); i++) {
-            float x = LEFT + i * (R_W + GAP) - dx;
+            float x = LEFT + i * (R_W + R_GAP) - dx;
             if (x > 1920 || x + R_W < 0) continue;
             PlexProfile.Review review = list.get(i);
             RectF r = new RectF(x, R_TOP, x + R_W, R_TOP + R_H);
-            box(c, x, R_TOP, R_W, R_H, 16, Color.argb(34, 255, 255, 255));
-            cover(c, picture(review.getTitle().getPoster(), 174, 261), new RectF(x + 20, R_TOP + 20, x + 194, R_TOP + 281), 10);
-            float tx = x + 218, room = R_W - 238;
-            write(c, fit(review.getTitle().getName(), 26, 600, room), tx, R_TOP + 52, 26, 600, Color.WHITE);
-            stars(c, tx, R_TOP + 86, review.getStars());
-            write(c, date(review.getDate()), tx, R_TOP + 132, 19, 500, Color.argb(150, 255, 255, 255));
-            if (!review.getText().isEmpty()) {
-                text.setTypeface(NativeFonts.face(getContext(), 400));
-                text.setTextSize(20);
+            box(c, x, R_TOP, R_W, R_H, corner(), Color.argb(52, 0, 0, 0));
+            String score = String.format(java.util.Locale.US, "%.1f", review.getStars());
+            float pillW = width(score, 25, 700) + 54, pillX = x + R_W - 26 - pillW;
+            box(c, pillX, R_TOP + 44, pillW, 40, 8, Color.argb(48, 246, 188, 40));
+            paint.setColor(Color.rgb(246, 188, 40));
+            c.drawPath(star(pillX + 24, R_TOP + 64, 12f, 5.4f), paint);
+            write(c, score, pillX + 42, R_TOP + 73, 25, 700, Color.rgb(246, 188, 40));
+            float room = R_W - 76 - pillW;
+            write(c, t(review.getText().isEmpty() ? "profileRated" : "profileReviewed"), x + 24, R_TOP + 46, 22, 500, grey);
+            write(c, fit(review.getTitle().getName(), 21, 500, room), x + 24, R_TOP + 73, 21, 500, Color.WHITE);
+            write(c, date(review.getDate()), x + 24, R_TOP + 100, 22, 500, grey);
+            float posterX = x + R_W - 112;
+            cover(c, picture(review.getTitle().getPoster(), 86, 129), new RectF(posterX, R_TOP + 120, posterX + 86, R_TOP + 249), corner());
+            float textW = posterX - x - 48;
+            text.setTypeface(NativeFonts.face(getContext(), 400));
+            text.setTextSize(21);
+            text.setTextSkewX(review.getText().isEmpty() ? -0.2f : 0f);
+            if (review.getText().isEmpty()) {
+                centred(c, t("profileNoReview"), x + 24, textW, R_TOP + 190, 21, 400, grey);
+            } else {
                 text.setColor(Color.argb(215, 255, 255, 255));
-                StaticLayout lines = StaticLayout.Builder.obtain(review.getText(), 0, review.getText().length(), text, (int) room)
+                StaticLayout lines = StaticLayout.Builder.obtain(review.getText(), 0, review.getText().length(), text, (int) textW)
                         .setAlignment(Layout.Alignment.ALIGN_NORMAL).setEllipsize(TextUtils.TruncateAt.END).setMaxLines(4).build();
                 c.save();
-                c.translate(tx, R_TOP + 154);
+                c.translate(x + 24, R_TOP + 134);
                 lines.draw(c);
                 c.restore();
             }
-            if (row == 2 && col[2] == i) ring(c, r, 16);
+            text.setTextSkewX(0f);
+            if (row == 2 && col[2] == i) ring(c, r, corner());
+        }
+    }
+
+    private void watchlist(Canvas c) {
+        List<PlexProfile.Title> list = page.getWatchlist();
+        if (list.isEmpty()) return;
+        write(c, t("profileWatchlist"), LEFT, W_TOP - 28, 34, 700, Color.WHITE);
+        float dx = rowScroll(col[3], W_W, GAP, list.size());
+        for (int i = 0; i < list.size(); i++) {
+            float x = LEFT + i * (W_W + GAP) - dx;
+            if (x > 1920 || x + W_W < 0) continue;
+            PlexProfile.Title item = list.get(i);
+            RectF r = new RectF(x, W_TOP, x + W_W, W_TOP + W_H);
+            cover(c, picture(item.getPoster(), (int) W_W, (int) W_H), r, corner());
+            centred(c, item.getName(), x, W_W, W_TOP + W_H + 33, 20, 500, Color.WHITE);
+            String sub = item.getSeasons() == 1 ? t("profileSeason")
+                    : item.getSeasons() > 1 ? strings.t("mediaPlayerPage.profileSeasons", java.util.Collections.singletonMap("count", (Object) item.getSeasons()))
+                    : item.getYear() > 0 ? String.valueOf(item.getYear()) : "";
+            centred(c, sub, x, W_W, W_TOP + W_H + 56, 16, 500, Color.argb(150, 255, 255, 255));
+            if (row == 3 && col[3] == i) ring(c, r, corner());
+        }
+    }
+
+    private void follows(Canvas c) {
+        List<PlexProfile.Person> list = page.getFollows();
+        if (list.isEmpty()) return;
+        write(c, t("profileFollows"), LEFT, F_TOP - 27, 34, 700, Color.WHITE);
+        float dx = rowScroll(col[4], F_D, GAP, list.size());
+        for (int i = 0; i < list.size(); i++) {
+            float x = LEFT + i * (F_D + GAP) - dx;
+            if (x > 1920 || x + F_D < 0) continue;
+            PlexProfile.Person person = list.get(i);
+            RectF r = new RectF(x, F_TOP, x + F_D, F_TOP + F_D);
+            cover(c, picture(person.getAvatar(), (int) F_D, (int) F_D), r, F_D / 2);
+            centred(c, person.getName(), x, F_D, F_TOP + F_D + 40, 24, 500, Color.WHITE);
+            if (!person.getName().equals(person.getUsername())) centred(c, person.getUsername(), x, F_D, F_TOP + F_D + 68, 19, 500, Color.argb(150, 255, 255, 255));
+            if (row == 4 && col[4] == i) ring(c, r, F_D / 2);
         }
     }
 
     private static String date(String iso) {
         try {
             java.util.Date d = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(iso);
-            return d == null ? "" : java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(d);
+            return d == null ? "" : java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(d);
         } catch (java.text.ParseException e) {
             return "";
         }
     }
 
-    private void stars(Canvas c, float x, float y, float value) {
-        for (int i = 0; i < 5; i++) {
-            Path star = new Path();
-            float cx = x + 13 + i * 32, cy = y;
-            for (int p = 0; p < 10; p++) {
-                double a = -Math.PI / 2 + p * Math.PI / 5;
-                float radius = p % 2 == 0 ? 14f : 6.2f;
-                float sx = cx + (float) Math.cos(a) * radius, sy = cy + (float) Math.sin(a) * radius;
-                if (p == 0) star.moveTo(sx, sy);
-                else star.lineTo(sx, sy);
-            }
-            star.close();
-            paint.setColor(Color.argb(60, 255, 255, 255));
-            c.drawPath(star, paint);
-            float filled = Math.max(0f, Math.min(1f, value - i));
-            if (filled > 0f) {
-                c.save();
-                c.clipRect(cx - 14, cy - 15, cx - 14 + 28 * filled, cy + 15);
-                paint.setColor(Color.rgb(246, 188, 40));
-                c.drawPath(star, paint);
-                c.restore();
-            }
-        }
-    }
-
     private int count(int r) {
         if (page == null) return 0;
-        return r == 0 ? 1 : r == 1 ? page.getHistory().size() : page.getReviews().size();
+        switch (r) {
+            case 0: return 1;
+            case 1: return page.getHistory().size();
+            case 2: return page.getReviews().size();
+            case 3: return page.getWatchlist().size();
+            default: return page.getFollows().size();
+        }
     }
 
     private void move(int to) {
         int step = to > row ? 1 : -1;
-        for (int r = row + step; r >= 0 && r <= 2; r += step) {
+        for (int r = row + step; r >= 0 && r < ROWS; r += step) {
             if (count(r) > 0) {
                 row = r;
-                scroll = r == 2 ? R_TOP - 620 : 0;
+                // as Plex scrolls: ratings come up under the history, the watchlist and following share one place
+                scrollTo = r < 2 ? 0 : r == 2 ? R_TOP - 430 : W_TOP - 136;
                 invalidate();
                 return;
             }
         }
     }
 
+    private PlexProfile.Title chosen() {
+        if (row == 1) return page.getHistory().get(col[1]);
+        if (row == 2) return page.getReviews().get(col[2]).getTitle();
+        return row == 3 ? page.getWatchlist().get(col[3]) : null;
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (NativeChrome.INSTANCE.getMenuOpen()) return false; // the side menu has the remote
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         switch (event.getKeyCode()) {
             case KeyEvent.KEYCODE_DPAD_DOWN:
@@ -393,7 +495,7 @@ final class NativeProfileView extends View {
                     col[row]--;
                     invalidate();
                 } else if (down && event.getRepeatCount() == 0) {
-                    listener.close(true);
+                    listener.openMenu();
                 }
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
@@ -403,7 +505,7 @@ final class NativeProfileView extends View {
                 // on the release, so the key-up does not reach what opens
                 if (!down && page != null) {
                     if (row == 0) listener.switchUser();
-                    else if (col[row] < count(row)) listener.openTitle(row == 1 ? page.getHistory().get(col[1]) : page.getReviews().get(col[2]).getTitle());
+                    else if (col[row] < count(row) && chosen() != null) listener.openTitle(chosen());
                 }
                 return true;
             case KeyEvent.KEYCODE_BACK:

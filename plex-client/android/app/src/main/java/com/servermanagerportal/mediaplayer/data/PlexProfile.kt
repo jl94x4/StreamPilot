@@ -5,13 +5,15 @@ import org.json.JSONObject
 
 /**
  * The signed-in profile as Plex's own profile page shows it: name and picture, followers, how much was watched, the latest
- * watch history and the ratings and reviews. It comes from Plex's community service (the one the Plex apps use).
+ * watch history, the ratings and reviews, the watchlist and who is followed. It comes from Plex's community service (the one the Plex apps use).
  */
 object PlexProfile {
     class Title(
         val id: String, val type: String, val name: String, val season: Int, val episode: Int,
-        var picture: String, val poster: String,
+        var picture: String, val poster: String, val year: Int = 0,
     ) {
+        /** A show's season count, filled in after the page is up. */
+        var seasons = 0
         /** The line under the name: "S3 • E2" for an episode, "Season 3" for a season. */
         val detail: String get() = when (type) {
             "episode" -> "S$season • E$episode"
@@ -21,20 +23,22 @@ object PlexProfile {
         val guid: String get() = "plex://$type/$id"
     }
 
+    class Person(val name: String, val username: String, val avatar: String)
+
     class Review(val title: Title, val stars: Float, val date: String, val text: String)
 
     class Page(
         val name: String, val username: String, val avatar: String, val joined: String,
         val followers: Int?, val following: Int?, val movies: String, val shows: String, val episodes: String,
-        val history: List<Title>, val reviews: List<Review>,
+        val history: List<Title>, val reviews: List<Review>, val watchlist: List<Title>, val follows: List<Person>,
     )
 
-    private const val ITEM = "metadataItem { id type title index parent { title index } grandparent { title } images { coverArt coverPoster thumbnail } }"
+    private const val ITEM = "metadataItem { id type title index parent { title index } grandparent { title } images { coverArt coverPoster thumbnail } year }"
 
     fun query(uuid: String): String {
         val id = JSONObject.quote(uuid)
         return "{ userV2(user:{id:$id}) { ... on User { followersCount followingCount watchStats { movieAmount movieSuffix showAmount showSuffix episodeAmount episodeSuffix } } } " +
-            "user(id:$id) { username displayName avatar createdAt watchHistory(first:20) { nodes { $ITEM } } reviews(first:20) { nodes { " +
+            "user(id:$id) { username displayName avatar createdAt watchHistory(first:20) { nodes { $ITEM } } watchlist(first:30) { nodes { id type title year images { coverPoster thumbnail } } } following(first:50) { nodes { username displayName avatar } } reviews(first:20) { nodes { " +
             "... on ActivityRating { date rating $ITEM } ... on ActivityWatchRating { date rating $ITEM } " +
             "... on ActivityReview { date reviewRating: rating message $ITEM } ... on ActivityWatchReview { date reviewRating: rating message $ITEM } } } } }"
     }
@@ -56,7 +60,7 @@ object PlexProfile {
         return Title(
             m.text("id"), type, show.ifEmpty { m.text("title") },
             m.optJSONObject("parent")?.optInt("index") ?: 0, m.optInt("index"),
-            images.text("coverArt").ifEmpty { images.text("thumbnail").ifEmpty { poster } }, poster,
+            images.text("coverArt").ifEmpty { images.text("thumbnail").ifEmpty { poster } }, poster, m.optInt("year"),
         )
     }
 
@@ -77,7 +81,16 @@ object PlexProfile {
                 val score = n.optDouble("reviewRating", n.optDouble("rating", 0.0))
                 Review(t, (score / 2.0).toFloat().coerceIn(0f, 5f), n.text("date").take(10), n.text("message"))
             },
+            nodes(user, "watchlist").mapNotNull { title(it) },
+            nodes(user, "following").map { Person(it.text("displayName").ifEmpty { it.text("username") }, it.text("username"), it.text("avatar")) },
         )
+    }
+
+    /** How many seasons each show in the provider's reply has, by id. */
+    fun seasons(reply: JSONObject): Map<String, Int> {
+        val rows = reply.optJSONObject("MediaContainer")?.optJSONArray("Metadata") ?: return emptyMap()
+        return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.filter { it.text("type") == "show" && it.optInt("childCount") > 0 }
+            .associate { it.text("ratingKey") to it.optInt("childCount") }
     }
 
     /** The provider's own picture for each episode (its still), by id: the community service only gives the poster. */
