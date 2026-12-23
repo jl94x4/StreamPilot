@@ -482,8 +482,13 @@ final class NativeChromeView extends FrameLayout {
                 int at = npIndexOf(held);
                 npFocus = at;
                 if (at < 0) {
-                    focusIdx = firstFocusable();
-                    handedOff = false;
+                    // The widget left while the remote was on it (the player came up): the page gets the remote back, as for Down.
+                    // Keeping it here put it on a closed menu, where nothing is highlighted and no key moves.
+                    handedOff = true;
+                    allowFocus(false);
+                    handler.removeCallbacks(notifyFocus);
+                    final String gone = PREFIX + held;
+                    handler.post(() -> listener.onHandoff("down", gone));
                 }
             } else {
                 int at = indexOf(held);

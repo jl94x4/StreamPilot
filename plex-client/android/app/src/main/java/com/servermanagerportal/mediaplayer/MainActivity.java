@@ -155,6 +155,7 @@ public class MainActivity extends AppCompatActivity {
     public void onResume() {
         super.onResume();
         NativeBoot.INSTANCE.liveSoon(this);
+        getWindow().getDecorView().postDelayed(() -> NativeChrome.INSTANCE.reclaimFocus(), 250);
         if (NativeNavigator.INSTANCE.getActive()) getWindow().getDecorView().postDelayed(() -> NativeNavigator.INSTANCE.redraw(), 300);
         if (NativeWatchTogether.INSTANCE.getActive()) getWindow().getDecorView().postDelayed(() -> NativeWatchTogether.INSTANCE.redraw(), 300);
     }

@@ -390,6 +390,14 @@ object NativeChrome {
         if (focusRows) focusPage()
     }
 
+    /** Back from the player: the remote must be on the screen, not on the closed menu's layer or nowhere. */
+    fun reclaimFocus() {
+        if (!on || expanded || exitShown) return
+        val pl = NativeHomePlugin.instance ?: return
+        val a = pl.activity ?: return
+        if (a.currentFocus == null || pl.chromeHoldsFocus()) focusPage()
+    }
+
     /** The remote goes back to whatever screen is up. */
     private fun focusPage() {
             val pl = NativeHomePlugin.instance
