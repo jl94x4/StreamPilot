@@ -86,6 +86,14 @@ class PlayerSettingsModelTest {
         val keys = Regex("'([^']+)'").findAll(block).map { it.groupValues[1] }.toList()
         assertEquals(UserDataManifest.MIGRATE, keys)
     }
+
+    @Test
+    fun rowChangesSavedOffBeforeTheyWereTheDefaultComeOnOnce() {
+        val old = PlayerSettingsModel.normalize(JSONObject().put("plexHomeTransition", false))
+        assertEquals(true, old.getBoolean("plexHomeTransition"))
+        val turnedOff = PlayerSettingsModel.normalize(old.put("plexHomeTransition", false))
+        assertEquals(false, PlayerSettingsModel.normalize(turnedOff).getBoolean("plexHomeTransition"))
+    }
 }
 
 /** The tests below cover the reader of the WebView's exported copy (the app itself now reads the native copy). */
