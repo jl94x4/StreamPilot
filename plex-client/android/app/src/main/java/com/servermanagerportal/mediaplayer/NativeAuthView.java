@@ -1396,6 +1396,15 @@ final class NativeAuthView extends FrameLayout {
         if (getVisibility() != VISIBLE) return super.dispatchKeyEvent(e);
         if (moveFocus(e)) return true;
         int code = e.getKeyCode();
+        // a keyboard or a remote with number keys types the PIN; Delete takes a digit back
+        if (pinUser != null) {
+            char typed = (char) e.getUnicodeChar();
+            boolean digit = typed >= '0' && typed <= '9';
+            if (digit || code == KeyEvent.KEYCODE_DEL) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) onPad(digit ? String.valueOf(typed) : "back");
+                return true;
+            }
+        }
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
             if (e.getAction() == KeyEvent.ACTION_UP) {
                 if (pinUser != null) {
