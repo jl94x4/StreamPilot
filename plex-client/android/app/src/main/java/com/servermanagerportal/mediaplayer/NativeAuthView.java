@@ -57,6 +57,10 @@ final class NativeAuthView extends FrameLayout {
     private String pin = "";
     private String lastError = "";
     private String focusKey = "";
+    /** TV Who's watching: the poster wall (dimmed there), the focused profile's colour behind it, and our mark in the corner. */
+    private final AuthWallView wall;
+    private final GlowView glow;
+    private ImageView corner;
 
     NativeAuthView(Context context, Pick pick) {
         super(context);
@@ -69,7 +73,10 @@ final class NativeAuthView extends FrameLayout {
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {Color.rgb(16, 19, 30), Color.rgb(6, 7, 11)});
         setBackground(bg);
         // The original sign-in look: a slow, tilted poster wall behind left-aligned copy.
-        addView(new AuthWallView(context), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        wall = new AuthWallView(context);
+        addView(wall, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        glow = new GlowView(context);
+        addView(glow, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         // Focused buttons and profiles grow a little: do not clip them at the padding.
@@ -180,7 +187,22 @@ final class NativeAuthView extends FrameLayout {
         column.removeAllViews();
         if (data == null) return;
         String stage = data.optString("stage", "text");
-        if (pinUser != null) renderPin();
+        boolean who = !phone && (pinUser != null || "profiles".equals(stage));
+        wall.setAlpha(who ? 0.3f : 1f);
+        glow.setVisibility(who ? VISIBLE : GONE);
+        if (who && corner == null) {
+            LinearLayout holder = new LinearLayout(getContext());
+            logo(holder, false);
+            corner = (ImageView) holder.getChildAt(0);
+            holder.removeView(corner);
+            LayoutParams at = new LayoutParams(dp(220), dp(48));
+            at.leftMargin = dp(56);
+            at.topMargin = dp(44);
+            addView(corner, at);
+        }
+        if (corner != null) corner.setVisibility(who ? VISIBLE : GONE);
+        if (who) renderWho();
+        else if (pinUser != null) renderPin();
         else if ("profiles".equals(stage)) renderProfiles();
         else if ("setup".equals(stage)) { if (phone) renderSetupPhone(); else renderSetup(); }
         else renderText();
@@ -807,6 +829,322 @@ final class NativeAuthView extends FrameLayout {
         return cell;
     }
 
+    // ----- TV: Who's watching ------------------------------------------------------------
+    // The Plex app's layout (big round pictures, a padlock on the PIN-protected ones, the pad opening under the chosen
+    // profile), with ours on top: the screen takes the colour of whoever is selected and the ring is the saved one.
+    // Sizes are TV units (one per pixel on a 1080p screen).
+
+    private void renderWho() {
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        column.setPadding(dp(60), dp(68), dp(60), dp(8));
+        TextView t = text(data.optString("title", "Who’s watching?"), 68, Color.WHITE, true);
+        t.setGravity(Gravity.CENTER);
+        column.addView(t, lp(-2, -2, 0));
+
+        JSONArray users = data.optJSONArray("users");
+        int n = users == null ? 0 : users.length();
+        int cellW = n == 0 ? 0 : Math.min(320, 1760 / n);
+        int av = Math.max(110, Math.min(230, cellW - 60));
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_HORIZONTAL);
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
+        int chosen = 0;
+        for (int i = 0; i < n; i++) {
+            JSONObject u = users.optJSONObject(i);
+            if (u == null) continue;
+            boolean picked = pinUser != null && u.optString("id").equals(pinUser.optString("id"));
+            if (picked) chosen = i;
+            row.addView(whoCell(u, av, cellW, i, n, picked), new LinearLayout.LayoutParams(dp(cellW), ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        column.addView(row, lp(-2, -2, 46));
+
+        if (pinUser != null) {
+            float off = (chosen - (n - 1) / 2f) * cellW;
+            View pad = whoPad();
+            pad.setTranslationX(dp(Math.max(-740f, Math.min(740f, off))));
+            column.addView(pad, lp(-2, -2, 14));
+            return;
+        }
+        String sub = n == 0 ? data.optString("subtitle", "") : "";
+        if (!sub.isEmpty()) column.addView(text(sub, 24, Color.rgb(161, 161, 170), false), lp(-2, -2, 0));
+        JSONArray buttons = data.optJSONArray("buttons");
+        for (int i = 0; buttons != null && i < buttons.length(); i++) {
+            JSONObject b = buttons.optJSONObject(i);
+            if (b == null) continue;
+            TextView v = (TextView) button(b.optString("l"), b.optString("k"), false, 280);
+            v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+            LinearLayout.LayoutParams p = lp(-2, dp(68), i == 0 ? 96 : 18);
+            p.gravity = Gravity.CENTER_HORIZONTAL;
+            column.addView(v, p);
+        }
+        errorLine(column, true);
+    }
+
+    private View whoCell(JSONObject u, int av, int cellW, int index, int count, boolean picked) {
+        final String key = "user:" + u.optString("id");
+        final String name = u.optString("name");
+        final float where = (index - (count - 1) / 2f) * cellW;
+        LinearLayout cell = new LinearLayout(getContext());
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        cell.setClipChildren(false);
+        cell.setClipToPadding(false);
+        int size = av + 16;
+        FrameLayout face = new FrameLayout(getContext());
+        face.setClipChildren(false);
+        FrameLayout ring = new FrameLayout(getContext());
+        ring.setPadding(dp(8), dp(8), dp(8), dp(8));
+        ImageView picture = avatarView(u.optString("thumb"), name, av);
+        ring.addView(picture, new FrameLayout.LayoutParams(dp(av), dp(av)));
+        face.addView(ring, new FrameLayout.LayoutParams(dp(size), dp(size)));
+        final LockView lock = u.optBoolean("prot", false) ? new LockView(getContext()) : null;
+        if (lock != null) {
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.BOTTOM | Gravity.END);
+            at.rightMargin = dp(8);
+            at.bottomMargin = dp(8);
+            face.addView(lock, at);
+        }
+        cell.addView(face, new LinearLayout.LayoutParams(dp(size), dp(size)));
+        TextView label = text(name, 30, Color.rgb(161, 161, 170), false);
+        label.setGravity(Gravity.CENTER);
+        label.setMaxLines(1);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        cell.addView(label, lp(-1, -2, 42));
+        String tag = u.optString("tag", "");
+        TextView small = text(tag.toUpperCase(java.util.Locale.ROOT), 17, u.optBoolean("cur", false) ? accent : Color.rgb(161, 161, 170), true);
+        small.setLetterSpacing(0.12f);
+        small.setGravity(Gravity.CENTER);
+        cell.addView(small, lp(-2, dp(20), 8));
+
+        java.util.function.Consumer<Boolean> look = on -> {
+            ring.setBackground(whoRing(on));
+            if (lock != null) lock.focused(on);
+            label.setTextColor(on ? Color.WHITE : Color.rgb(161, 161, 170));
+            label.setTypeface(NativeFonts.face(getContext(), on ? 700 : 400));
+        };
+        if (pinUser != null) {
+            look.accept(picked);
+            float grow = picked ? 1.12f : 1f;
+            face.setScaleX(grow);
+            face.setScaleY(grow);
+            if (!picked) cell.setAlpha(0.55f);
+            else glow.aim(where, u.optString("thumb"), true);
+            return cell;
+        }
+        look.accept(false);
+        cell.setTag(key);
+        cell.setFocusable(true);
+        cell.setClickable(true);
+        cell.setOnFocusChangeListener((v, has) -> {
+            if (has) {
+                focusKey = key;
+                glow.aim(where, u.optString("thumb"), false);
+            }
+            look.accept(has);
+            float grow = has ? 1.24f : 1f;
+            if (NativeMotion.reduce) {
+                face.setScaleX(grow);
+                face.setScaleY(grow);
+            } else {
+                face.animate().scaleX(grow).scaleY(grow).setDuration(160).start();
+            }
+        });
+        cell.setOnClickListener(v -> chooseUser(u));
+        return cell;
+    }
+
+    private android.graphics.drawable.Drawable whoRing(boolean on) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(Color.TRANSPARENT);
+        int color = NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : Color.rgb(245, 245, 245);
+        g.setStroke(Math.max(2, Math.round(dp(6) * NativeHomeView.ringScale)), on ? color : Color.TRANSPARENT);
+        return g;
+    }
+
+    /** The PIN box with its dots, then 1 to 9, a wide 0 and a tall delete key. The remote's Back closes it. */
+    private View whoPad() {
+        final int key = 84, gap = 10, w = key * 4 + gap * 3;
+        LinearLayout pad = new LinearLayout(getContext());
+        pad.setOrientation(LinearLayout.VERTICAL);
+        pad.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        FrameLayout box = new FrameLayout(getContext());
+        GradientDrawable edge = roundRect(Color.argb(60, 0, 0, 0), 40, 2, Color.argb(120, 255, 255, 255));
+        box.setBackground(edge);
+        if (pin.isEmpty()) {
+            TextView hint = text("Enter your PIN", 24, Color.rgb(161, 161, 170), false);
+            box.addView(hint, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        } else {
+            LinearLayout dots = new LinearLayout(getContext());
+            for (int i = 0; i < PIN_LEN; i++) {
+                View d = new View(getContext());
+                GradientDrawable g = new GradientDrawable();
+                g.setShape(GradientDrawable.OVAL);
+                if (i < pin.length()) g.setColor(accent);
+                else g.setStroke(dp(2), Color.rgb(113, 113, 122));
+                d.setBackground(g);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(20), dp(20));
+                p.leftMargin = p.rightMargin = dp(14);
+                dots.addView(d, p);
+            }
+            box.addView(dots, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        }
+        pad.addView(box, new LinearLayout.LayoutParams(dp(w), dp(72)));
+        String err = data == null ? "" : data.optString("error", "");
+        TextView e = text(err, 20, Color.rgb(252, 165, 165), false);
+        e.setGravity(Gravity.CENTER);
+        e.setMaxLines(1);
+        pad.addView(e, lp(-2, dp(24), 6));
+
+        LinearLayout keys = new LinearLayout(getContext());
+        keys.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout digits = new LinearLayout(getContext());
+        digits.setOrientation(LinearLayout.VERTICAL);
+        for (int r = 0; r < 3; r++) {
+            LinearLayout line = new LinearLayout(getContext());
+            for (int c = 0; c < 3; c++) {
+                String k = String.valueOf(r * 3 + c + 1);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(key), dp(key));
+                if (c > 0) p.leftMargin = dp(gap);
+                line.addView(whoKey(k, k), p);
+            }
+            digits.addView(line, lp(-2, -2, r == 0 ? 0 : gap));
+        }
+        digits.addView(whoKey("0", "0"), lp(dp(key * 3 + gap * 2), dp(key), gap));
+        keys.addView(digits);
+        LinearLayout.LayoutParams tall = new LinearLayout.LayoutParams(dp(key), dp(key * 4 + gap * 3));
+        tall.leftMargin = dp(gap);
+        keys.addView(whoKey("\u232b", "back"), tall);
+        pad.addView(keys, lp(-2, -2, 6));
+        return pad;
+    }
+
+    private View whoKey(String label, String k) {
+        TextView t = text(label, 32, Color.WHITE, false);
+        t.setGravity(Gravity.CENTER);
+        final String tag = "pad:" + k;
+        t.setTag(tag);
+        t.setFocusable(true);
+        t.setClickable(true);
+        t.setBackground(roundRect(Color.argb(34, 255, 255, 255), 42, 0, 0));
+        t.setOnFocusChangeListener((v, has) -> {
+            if (has) focusKey = tag;
+            t.setBackground(roundRect(has ? Color.WHITE : Color.argb(34, 255, 255, 255), 42, 0, 0));
+            t.setTextColor(has ? Color.rgb(24, 24, 27) : Color.WHITE);
+        });
+        t.setOnClickListener(v -> onPad(k));
+        return t;
+    }
+
+    /** The padlock badge on a PIN-protected profile: white with an amber lock when selected, amber with a white lock otherwise. */
+    private static final class LockView extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private boolean on;
+
+        LockView(Context context) {
+            super(context);
+        }
+
+        void focused(boolean value) {
+            on = value;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), u = w / 58f;
+            int amber = Color.rgb(229, 160, 13);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(on ? Color.WHITE : amber);
+            c.drawCircle(w / 2f, w / 2f, w / 2f, paint);
+            paint.setColor(on ? amber : Color.WHITE);
+            c.drawRoundRect(18 * u, 27 * u, 40 * u, 43 * u, 3 * u, 3 * u, paint);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(3.6f * u);
+            android.graphics.Path shackle = new android.graphics.Path();
+            shackle.moveTo(22.5f * u, 28 * u);
+            shackle.lineTo(22.5f * u, 22 * u);
+            shackle.arcTo(22.5f * u, 15.5f * u, 35.5f * u, 28.5f * u, 180, 180, false);
+            shackle.lineTo(35.5f * u, 28 * u);
+            c.drawPath(shackle, paint);
+        }
+    }
+
+    /** A soft light behind the selected profile in the colour of their picture; it slides and recolours as focus moves. */
+    private final class GlowView extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.DITHER_FLAG);
+        private final android.animation.ArgbEvaluator mix = new android.animation.ArgbEvaluator();
+        private float x, toX;
+        private int color = Color.rgb(70, 80, 120), toColor = color;
+        private String thumb = "";
+
+        GlowView(Context context) {
+            super(context);
+        }
+
+        /** [offset] from the middle of the screen, in TV units. */
+        void aim(float offset, String picture, boolean atOnce) {
+            toX = dp(offset);
+            thumb = picture == null ? "" : picture;
+            if (atOnce || NativeMotion.reduce) {
+                x = toX;
+                color = toColor;
+            }
+            invalidate();
+        }
+
+        /** The average of the picture's colourful pixels, once it is loaded. */
+        private void sample() {
+            if (thumb.isEmpty()) return;
+            Bitmap b;
+            synchronized (THUMBS) {
+                b = THUMBS.get(thumb);
+            }
+            if (b == null) {
+                postInvalidateDelayed(200);
+                return;
+            }
+            Bitmap small = Bitmap.createScaledBitmap(b, 12, 12, true);
+            float r = 0, g = 0, bl = 0, total = 0;
+            float[] hsv = new float[3];
+            for (int i = 0; i < 144; i++) {
+                int p = small.getPixel(i % 12, i / 12);
+                Color.colorToHSV(p, hsv);
+                float weight = 0.02f + hsv[1] * hsv[2];
+                r += Color.red(p) * weight;
+                g += Color.green(p) * weight;
+                bl += Color.blue(p) * weight;
+                total += weight;
+            }
+            Color.colorToHSV(Color.rgb((int) (r / total), (int) (g / total), (int) (bl / total)), hsv);
+            hsv[1] = Math.min(0.85f, hsv[1] * 1.3f);
+            hsv[2] = Math.max(0.55f, Math.min(0.75f, hsv[2]));
+            toColor = Color.HSVToColor(hsv);
+            thumb = "";
+            if (NativeMotion.reduce) color = toColor;
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            sample();
+            boolean moving = Math.abs(toX - x) > 1f || color != toColor;
+            x = Math.abs(toX - x) > 1f ? x + (toX - x) * 0.18f : toX;
+            if (color != toColor) {
+                int next = (int) mix.evaluate(0.16f, color, toColor);
+                color = next == color ? toColor : next;
+            }
+            float cx = getWidth() / 2f + x, cy = getHeight() * 0.4f, radius = getWidth() * 0.52f;
+            paint.setShader(new android.graphics.RadialGradient(cx, cy, radius,
+                    new int[] {(color & 0x00ffffff) | 0x70000000, (color & 0x00ffffff) | 0x28000000, color & 0x00ffffff},
+                    new float[] {0f, 0.5f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, getWidth(), getHeight(), paint);
+            if (moving) postInvalidateOnAnimation();
+        }
+    }
+
     private void chooseUser(JSONObject u) {
         if (u.optBoolean("prot", false)) {
             pinUser = u;
@@ -852,7 +1190,7 @@ final class NativeAuthView extends FrameLayout {
         }
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(thumb).openConnection();
+                HttpURLConnection c = (HttpURLConnection) new URL(com.servermanagerportal.mediaplayer.data.PlexProfile.sharpAvatar(thumb)).openConnection();
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
                 try (InputStream in = c.getInputStream()) {

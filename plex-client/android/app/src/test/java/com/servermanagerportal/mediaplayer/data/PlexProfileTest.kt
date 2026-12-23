@@ -6,6 +6,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlexProfileTest {
+    @Test fun accountPicturesAreAskedForLarge() {
+        assertEquals("https://plex.tv/users/abc/avatar?c=1&s=512", PlexProfile.sharpAvatar("https://plex.tv/users/abc/avatar?c=1"))
+        assertEquals("https://api.plex.tv/users/abc/avatar?s=512", PlexProfile.sharpAvatar("https://api.plex.tv/users/abc/avatar"))
+        assertEquals("https://example.com/a.jpg", PlexProfile.sharpAvatar("https://example.com/a.jpg"))
+    }
+
     private val reply = JSONObject(
         """{"data":{"userV2":{"followersCount":81,"followingCount":80,"watchStats":{"movieAmount":"126","movieSuffix":"","showAmount":"467","showSuffix":"","episodeAmount":"4.1","episodeSuffix":"K"}},
         "user":{"username":"u","displayName":"Name","avatar":"https://a","createdAt":"2023-07-10T00:00:00Z",

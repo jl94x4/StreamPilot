@@ -202,7 +202,7 @@ final class NativeProfileView extends View {
         c.save();
         c.scale(k, k);
         float h = getHeight() / k;
-        Bitmap avatar = page == null ? null : picture(page.getAvatar(), 368, 368);
+        Bitmap avatar = page == null ? null : picture(PlexProfile.sharpAvatar(page.getAvatar()), 368, 368);
         if (avatar != null) takeTint(avatar);
         paint.setShader(new LinearGradient(0, h, 1920, 0, new int[]{darker(tint, 0.85f), darker(tint, 0.55f), tint}, null, Shader.TileMode.CLAMP));
         paint.setColor(Color.WHITE);
@@ -435,7 +435,7 @@ final class NativeProfileView extends View {
             if (x > 1920 || x + F_D < 0) continue;
             PlexProfile.Person person = list.get(i);
             RectF r = new RectF(x, F_TOP, x + F_D, F_TOP + F_D);
-            cover(c, picture(person.getAvatar(), (int) F_D, (int) F_D), r, F_D / 2);
+            cover(c, picture(PlexProfile.sharpAvatar(person.getAvatar()), (int) F_D, (int) F_D), r, F_D / 2);
             centred(c, person.getName(), x, F_D, F_TOP + F_D + 40, 24, 500, Color.WHITE);
             if (!person.getName().equals(person.getUsername())) centred(c, person.getUsername(), x, F_D, F_TOP + F_D + 68, 19, 500, Color.argb(150, 255, 255, 255));
             if (row == 4 && col[4] == i) ring(c, r, F_D / 2);

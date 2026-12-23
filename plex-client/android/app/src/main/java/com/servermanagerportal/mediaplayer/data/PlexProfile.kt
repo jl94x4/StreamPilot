@@ -93,6 +93,12 @@ object PlexProfile {
             .associate { it.text("ratingKey") to it.optInt("childCount") }
     }
 
+    /** Plex hands out account pictures 80 pixels wide (the letter ones blur badly) unless a size is asked for. */
+    @JvmStatic fun sharpAvatar(url: String): String =
+        if (!AVATAR.containsMatchIn(url)) url else url + (if ('?' in url) "&" else "?") + "s=512"
+
+    private val AVATAR = Regex("""^https://(api\.)?plex\.tv/users/[^/?]+/avatar""")
+
     /** The provider's own picture for each episode (its still), by id: the community service only gives the poster. */
     fun stills(reply: JSONObject): Map<String, String> {
         val rows: JSONArray = reply.optJSONObject("MediaContainer")?.optJSONArray("Metadata") ?: return emptyMap()
