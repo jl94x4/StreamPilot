@@ -81,6 +81,9 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
         {
             title: 'Changed',
             items: [
+                'Fixed: Mark unwatched clears the progress bar at once, only marks the episode you are on, and leaves the show in Continue Watching',
+                'Fixed: the title details and logo stay up while you scroll, on Home and along a season\'s episodes',
+                'Fixed: Home could lose its highlight after quick presses',
                 'Music: a second player screen with your queue beside the cover (the player\'s Settings > Music screen > Queue)',
                 'TV: the now-playing widget is back while music plays behind the pages, with the album picture and a clearer, solid look.',
                 'Plex-style row changes is now on by default (Settings > Home turns it off)',

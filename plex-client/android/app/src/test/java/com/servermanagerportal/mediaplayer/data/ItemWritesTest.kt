@@ -96,6 +96,19 @@ class ItemWritesTest {
         assertEquals(0, ok.state.viewedLeafCount); assertEquals(listOf(Effect.Toast("markedUnwatched")), ok.effects)
     }
 
+    @Test fun menuMarkUnwatchedClearsAPartWatchedEpisodeAndNeverTheWholeSeason() {
+        val part = EpisodeState("b", false, 1)
+        val season = WritesState("season", "3", viewedLeafCount = 1, leafCount = 3, focusedEpisode = part, episodes = listOf(EpisodeState("a", true), part))
+        val r = ItemWrites.reduce(season, WriteEvent.WatchedSet(false))
+        assertEquals(listOf(W(WriteOp.Watched("b", false, WriteOp.Watched.Scope.EPISODE, announce = true))), r.effects)
+        assertEquals(0L, r.state.focusedEpisode!!.viewOffsetMs)
+        assertEquals(true, r.state.episodes.first().watched)
+        val movie = WritesState("movie", "1", viewOffsetMs = 5000)
+        val m = ItemWrites.reduce(movie, WriteEvent.WatchedSet(false))
+        assertEquals(0L, m.state.viewOffsetMs)
+        assertEquals(1, m.effects.size)
+    }
+
     private fun playInput(action: String, versions: Int, saved: String) = org.json.JSONObject(
         """{"state":{"type":"movie","key":"10","watched":false,"viewOffsetMs":0},"event":{"type":"play","action":"$action","facts":{"itemKey":"10","itemType":"movie","targetKey":"10","targetType":"movie","versionCount":$versions,"savedVersion":$saved,"mediaIndex":0,"audioStreamId":"","subtitleStreamId":""}}}""",
     )

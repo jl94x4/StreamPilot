@@ -79,6 +79,10 @@ object NativeItemExtras {
 
     // The item answer of a title the remote has rested on in Home (45 s): the quick first draw of that title then needs no request at all.
     private val answers = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
+    init {
+        // watched, unwatched, progress or a rating written: nothing held may be drawn again
+        com.servermanagerportal.mediaplayer.data.ItemStore.subscribe { _, _, _ -> answers.clear(); lightAnswers.clear() }
+    }
     private fun cachedAnswer(key: String, maxAgeMs: Long = 45_000L): JSONObject? {
         val e = answers[key] ?: return null
         if (System.currentTimeMillis() - e.first > maxAgeMs) return null
@@ -89,7 +93,7 @@ object NativeItemExtras {
     /** One item answer: from the hold when [cache] (the quick first draw, up to 45 s old) or when fetched under 4 s ago, and always stored. */
     fun fetchItem(context: Context, key: String, serverId: String?, cache: Boolean): JSONObject? {
         // the full build only reuses an answer fetched a moment ago (the page type check just made it); the quick draw takes anything held
-        cachedAnswer(key, if (cache) 45_000L else 4_000L)?.let { return it }
+        cachedAnswer(key, if (cache) 300_000L else 4_000L)?.let { return it }
         val enc = java.net.URLEncoder.encode(key, "UTF-8").replace("+", "%20")
         val a = routes(context).handle("/api/media-player/item/$enc", "GET", itemQuery(serverId), JSONObject(), setOf("all")) ?: return null
         answers[key] = Pair(System.currentTimeMillis(), a.toString())

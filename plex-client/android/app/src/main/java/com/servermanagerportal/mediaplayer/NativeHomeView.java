@@ -312,6 +312,13 @@ final class NativeHomeView extends FrameLayout {
             if (rowsView.getPaddingBottom() != pad) rowsView.post(() -> rowsView.setPadding(0, 0, 0, pad));
         });
         rowsView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        // Fast presses can scroll the focused poster away before its successor is laid out: Android then leaves the focus on the
+        // list itself, where nothing is highlighted. Whenever a list ends up with it, the poster the remote is on takes it back.
+        getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
+            if (!(now instanceof RecyclerView)) return;
+            handler.removeCallbacks(rescueFocus);
+            handler.postDelayed(rescueFocus, 80);
+        });
         rowsView.setAdapter(rowAdapter);
         // A scroll that was cut short (data refreshed or focus moved mid-flight) must not leave the focused row
         // half hidden under the billboard: once things settle, snap it to the top.
@@ -429,6 +436,9 @@ final class NativeHomeView extends FrameLayout {
     }
 
     private boolean restoringFocus;
+    private final Runnable rescueFocus = () -> {
+        if (!NativeHomeView.this.inputBlocked && findFocus() instanceof RecyclerView) restoreFocus();
+    };
     private String lastRowId = "";
     private String lastKey = "";
     private String pinRowId = "";
@@ -997,6 +1007,7 @@ final class NativeHomeView extends FrameLayout {
         if (restoringFocus && (rowIndex != lastRow || col != lastCol)) return;
         boolean rowChanged = rowIndex != lastRow;
         // not rowChanged: a press moved by moveTo() has already recorded the new row's number
+        if (billboard != null && !restoringFocus && !card.key.equals(lastKey)) billboard.moved();
         if (!row.id.equals(lastRowId)) {
             int from = -1;
             for (int i = 0; i < rows.size(); i++) if (rows.get(i).id.equals(lastRowId)) { from = i; break; }
@@ -1018,6 +1029,8 @@ final class NativeHomeView extends FrameLayout {
         handler.postDelayed(applyBackdrop, images.cached(card.backdrop) ? 0 : BACKDROP_DELAY_MS);
         handler.removeCallbacks(notifyFocus);
         handler.postDelayed(notifyFocus, FOCUS_NOTIFY_MS);
+        // the title block does not wait for the remote to rest: held or fast presses would leave it blank
+        if (!detailsMode && !restoringFocus) NativeHero.INSTANCE.focus(card.key);
         if (rowChanged || rowView.getTop() != 0) alignRow(rowIndex, true);
         // Warm the next posters so Right never waits on the network.
         images.cancelWarm();
@@ -1052,7 +1065,8 @@ final class NativeHomeView extends FrameLayout {
                 if (step != 2) images.prefetch(landing.backdrop, bw, bh);
                 soon.add(landing.key);
             }
-            if (col + 1 < row.cards.size()) soon.add(row.cards.get(col + 1).key);
+            for (int d = 1; d <= 4; d++) if (col + d < row.cards.size()) soon.add(row.cards.get(col + d).key);
+            if (col > 0) soon.add(row.cards.get(col - 1).key);
             NativeHero.INSTANCE.warmCards(soon, billboard::warmLogo);
         }
         int back = 2;

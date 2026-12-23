@@ -59,13 +59,13 @@ data class Reduced(val state: WritesState, val effects: List<Effect> = emptyList
 object ItemWrites {
     /** Mark one item (movie / episode / show): watched, progress cleared, a show's watched count follows. */
     private fun paintItem(s: WritesState, watched: Boolean): WritesState = s.copy(
-        watched = watched, viewOffsetMs = if (watched) 0 else s.viewOffsetMs,
+        watched = watched, viewOffsetMs = 0, // Plex clears the progress either way
         viewedLeafCount = if (s.type == "show") (if (watched) (if (s.leafCount > 0) s.leafCount else s.viewedLeafCount) else 0) else s.viewedLeafCount,
     )
 
     /** Mark the focused episode; on a season page its watched count moves by one. */
     private fun paintEpisode(s: WritesState, key: String, watched: Boolean): WritesState {
-        fun patch(e: EpisodeState) = if (e.key == key) e.copy(watched = watched, viewOffsetMs = if (watched) 0 else e.viewOffsetMs) else e
+        fun patch(e: EpisodeState) = if (e.key == key) e.copy(watched = watched, viewOffsetMs = 0) else e
         var n = s.copy(episodes = s.episodes.map(::patch), focusedEpisode = s.focusedEpisode?.let(::patch))
         if (s.key == key) return paintItem(n, watched)
         if (s.type == "season") {
@@ -101,9 +101,16 @@ object ItemWrites {
             }
         }
         is WriteEvent.WatchedSet -> when {
+            // an episode / season page: the menu means the episode the remote is on, as the button does, never the whole season
+            s.focusedEpisode != null && s.focusedEpisode.key != s.key -> {
+                val ep = s.focusedEpisode
+                if (ep.watched == e.next && (e.next || ep.viewOffsetMs == 0L)) Reduced(s)
+                else Reduced(paintEpisode(s, ep.key, e.next), listOf(Effect.Write(WriteOp.Watched(ep.key, e.next, WriteOp.Watched.Scope.EPISODE, announce = true))))
+            }
             s.type == "season" && e.next -> Reduced(s, listOf(Effect.ConfirmSeason))
             s.type == "season" -> Reduced(s, listOf(Effect.Write(WriteOp.Watched(s.key, false, WriteOp.Watched.Scope.SEASON, announce = true))))
-            e.next == s.watched -> Reduced(s)
+            // part way through is neither: Mark unwatched must still clear the progress
+            e.next == s.watched && (e.next || s.viewOffsetMs == 0L) -> Reduced(s)
             else -> Reduced(paintItem(s, e.next), listOf(Effect.Write(WriteOp.Watched(s.key, e.next, WriteOp.Watched.Scope.ITEM, announce = true))))
         }
         WriteEvent.SeasonConfirmed -> Reduced(s, listOf(Effect.Write(WriteOp.Watched(s.key, true, WriteOp.Watched.Scope.SEASON))))

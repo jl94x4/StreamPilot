@@ -57,6 +57,7 @@ object ItemStore {
         return next
     }
 
+    fun subscribe(l: Listener) { listeners.add(l) }
     fun unsubscribe(l: Listener) { listeners.remove(l) }
     fun clear() { states.clear() }
 }

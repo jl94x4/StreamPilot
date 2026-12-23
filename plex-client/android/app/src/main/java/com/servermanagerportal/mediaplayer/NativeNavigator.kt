@@ -270,8 +270,6 @@ object NativeNavigator {
         extras.put("focusKey", focus ?: extras.optString("spotlight").takeIf { it.isNotEmpty() }?.let { "ep~$it" } ?: firstSeason(extras) ?: "act~play:$key")
         if (spotlight.isNotEmpty() || (replace && focus != null) || refresh) extras.put("keep", true)
         if (refresh || (spotlight.isNotEmpty() && focus != null && replace && keepFocus)) extras.remove("focusKey")
-        // A spotlight build that finishes after the remote has moved on must not redraw the page (it would pull the focus back to the older card)
-        if (keepFocus && spotlight.isNotEmpty() && wantedSpot != spotlight) { android.util.Log.i("NativeNav", "dropped a stale spotlight $spotlight"); drawnSpot = ""; return false }
         drawnSpot = extras.optString("spotlight")
         val json = ItemPage().page(extras).toString()
         android.util.Log.i("NativeNav", "open $key built in ${System.currentTimeMillis() - t0}ms focus=${extras.optString("focusKey")} spotlight=${extras.optString("spotlight")} eps=${extras.optJSONArray("episodes")?.length()}")
@@ -497,7 +495,7 @@ object NativeNavigator {
         val input = top.actions ?: JSONObject()
         fun num(o: JSONObject, f: String) = Js.number(o.opt(f)).let { if (it.isNaN()) 0.0 else it }
         val rows = top.extras?.optJSONArray("episodes")
-        val episodes = (0 until (rows?.length() ?: 0)).mapNotNull { rows!!.optJSONObject(it) }.map { EpisodeState(it.optString("key"), it.optBoolean("watched")) }
+        val episodes = (0 until (rows?.length() ?: 0)).mapNotNull { rows!!.optJSONObject(it) }.map { EpisodeState(it.optString("key"), it.optBoolean("watched"), if (it.optDouble("progress", 0.0) > 0.0) 1L else 0L) }
         val spot = top.extras?.optString("spotlight").orEmpty()
         val type = item.optString("type")
         return WritesState(
@@ -596,7 +594,7 @@ object NativeNavigator {
                 .put("itemWatched", state.watched).put("watchlisted", state.watchlisted).put("viewedLeafCount", state.viewedLeafCount.toLong())
             item?.put("watched", state.watched)?.put("viewedLeafCount", state.viewedLeafCount)?.put("viewOffsetMs", state.viewOffsetMs)?.put("userRating", state.userRating)
             val rows = e2.optJSONArray("episodes")
-            for (i in 0 until (rows?.length() ?: 0)) { val row = rows!!.optJSONObject(i) ?: continue; state.episodes.firstOrNull { it.key == row.optString("key") }?.let { row.put("watched", it.watched) } }
+            for (i in 0 until (rows?.length() ?: 0)) { val row = rows!!.optJSONObject(i) ?: continue; state.episodes.firstOrNull { it.key == row.optString("key") }?.let { row.put("watched", it.watched); if (it.viewOffsetMs == 0L) row.put("progress", 0.0) } }
             e2.put("actions", ItemActions.rows(ItemActions.fromJson(in2), top.key, strings, NativeSettings(AppPrefs(context)).player().optBoolean("actionButtonNames", false))).put("actionGap", 4.5).put("actionsInput", in2).put("focusKey", focusKey).put("keep", true)
             withServerIcon(context, e2, top.key, top.serverId, NativeSettings(AppPrefs(context)).player())
             val json = ItemPage().page(e2).toString()
@@ -677,26 +675,35 @@ object NativeNavigator {
         Thread { for (k in near) try { NativeItemExtras.fetchItem(context, k, top.serverId, false) } catch (_: Exception) { } }.start()
     }
 
-    /** The episode rail spotlights as the remote moves: the page is built again for that episode once the remote rests on it (about a third of a second). */
+    /** The episode rail spotlights as the remote moves: the page is drawn again for the episode in focus, straight away, and again until it has caught up. */
     private fun spotlight(context: Context, episode: String) {
         wantedSpot = episode
+        if (!spotRunning.compareAndSet(false, true)) return // the worker running takes this one up when it is done
         Thread {
+            var tried = ""
             try {
-                // the neighbours' items are fetched while the remote rests here, so the next step draws from what is held
-                warmEpisodes(context, episode)
-                Thread.sleep(300) // past the row's slide, and longer than the gap between quick presses: the text changes once the row is at rest
-                var waited = 0
-                while (busy && waited < 6000) { Thread.sleep(200); waited += 200 }
-                if (wantedSpot != episode || drawnSpot == episode || busy) return@Thread
-                val top = synchronized(stack) { stack.lastOrNull() } ?: return@Thread
-                busy = true
-                try {
-                    drawnSpot = episode
-                    open(context, top.key, top.serverId, replace = true, focus = "ep~$episode", spotlight = episode, keepFocus = true, quick = true)
-                } finally { busy = false }
-            } catch (e: Exception) { android.util.Log.w("NativeNav", "spotlight $episode failed: ${SpLog.msg(e)}") }
+                // only the newest card is ever built: the ones passed over meanwhile are skipped, and the last one is never lost
+                while (wantedSpot != tried) {
+                    var waited = 0
+                    while (busy && waited < 20_000) { Thread.sleep(40); waited += 40 }
+                    val want = wantedSpot
+                    tried = want
+                    if (want == drawnSpot || busy) continue
+                    val top = synchronized(stack) { stack.lastOrNull() } ?: break
+                    if (!top.json.contains("\"ep~$want\"")) continue // another page is up
+                    warmEpisodes(context, want)
+                    busy = true
+                    try { open(context, top.key, top.serverId, replace = true, focus = "ep~$want", spotlight = want, keepFocus = true, quick = true) } finally { busy = false }
+                }
+            } catch (e: Exception) { android.util.Log.w("NativeNav", "spotlight $wantedSpot failed: ${SpLog.msg(e)}") }
+            finally {
+                spotRunning.set(false)
+                if (wantedSpot != tried) spotlight(context, wantedSpot) // it moved as the worker was leaving
+            }
         }.start()
     }
+
+    private val spotRunning = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** Shuffle a show or season: its episodes in random order as the player's queue (the page's `shuffle` option did the same from its own loads). */
     /** Radio on an artist / album / track: the server's mix (the item's own top tracks, then similar artists') played in order. */
@@ -948,7 +955,17 @@ object NativeNavigator {
                                 NativeBoot.watchlistChanged(context, key, add)
                             }
                         }
-                        else -> routes.handle("/api/media-player/" + (if (act.endsWith("1")) "scrobble" else "unscrobble") + "/" + key, "POST", q, JSONObject(), setOf("all"))
+                        else -> {
+                            val on = act.endsWith("1")
+                            val page = if (active) synchronized(stack) { stack.lastOrNull() } else null
+                            if (page != null) {
+                                val st = writesState(page)
+                                repaint(context, page, st.copy(episodes = st.episodes.map { e -> if (e.key == key) e.copy(watched = on, viewOffsetMs = 0) else e },
+                                    focusedEpisode = st.focusedEpisode?.let { e -> if (e.key == key) e.copy(watched = on, viewOffsetMs = 0) else e }), "")
+                            }
+                            routes.handle("/api/media-player/" + (if (on) "scrobble" else "unscrobble") + "/" + key, "POST", q, JSONObject(), setOf("all"))
+                            if (page != null && synchronized(stack) { stack.lastOrNull()?.key } == page.key) open(context, page.key, page.serverId, replace = true, refresh = true, spotlight = page.extras?.optString("spotlight").orEmpty())
+                        }
                     }
                 } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu $act on $key failed: ${SpLog.msg(e)}") }
             }.start()

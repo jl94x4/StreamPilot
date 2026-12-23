@@ -286,11 +286,11 @@ final class NativeBillboardView extends FrameLayout {
             final boolean first = getVisibility() != VISIBLE;
             // Scrolling fast: the new title's words must not land over the previous title's picture. Park them until
             // that picture is on screen (the backdrop calls release); 700 ms at most.
-            if (!first && gate != null && !gate.shown(o.optString("key"))) {
+            if (!first && !rapid && gate != null && !gate.shown(o.optString("key"))) {
                 parkedObj = o;
                 parkedAccent = accent;
                 removeCallbacks(flushParked);
-                postDelayed(flushParked, 700);
+                postDelayed(flushParked, 300);
                 return;
             }
             parkedObj = null;
@@ -329,9 +329,31 @@ final class NativeBillboardView extends FrameLayout {
         if (leaving != 0 && parkedObj == null) enter();
     };
 
+    /** Presses closer together than this are scrolling: the copy is swapped where it stands, with no fade, wait or picture gate. */
+    private static final long RAPID_MS = 450;
+    private long movedAt;
+    private boolean rapid;
+
+    /** The remote moved to another card. */
+    void moved() {
+        long now = android.os.SystemClock.uptimeMillis();
+        rapid = now - movedAt < RAPID_MS;
+        movedAt = now;
+        if (!rapid || getVisibility() != VISIBLE) return;
+        parkedObj = null;
+        removeCallbacks(flushParked);
+        removeCallbacks(comeBack);
+        leaving = 0;
+        ticket++;
+        awaiting = false;
+        content.animate().cancel();
+        content.setAlpha(1f);
+        content.setTranslationY(0f);
+    }
+
     /** The row is changing: the copy moves off with the rows and fades, until {@link #set} brings the next one in. */
     void leave(boolean down) {
-        if (getVisibility() != VISIBLE) return;
+        if (getVisibility() != VISIBLE || rapid) return;
         leaving = down ? 1 : -1;
         ticket++;
         awaiting = false;
@@ -392,7 +414,7 @@ final class NativeBillboardView extends FrameLayout {
             }
             leaving = 0;
             final String dir = o.optString("dir", "");
-            if (!dir.isEmpty() && !first) {
+            if (!dir.isEmpty() && !first && !rapid) {
                 content.animate().cancel();
                 content.animate().alpha(0f).translationY(dp("down".equals(dir) ? -14f : 14f)).setDuration(NativeMotion.dur(110)).withEndAction(() -> {
                     bind(o, accent);
@@ -718,6 +740,11 @@ final class NativeBillboardView extends FrameLayout {
         hold.height = dp(LOGO_H);
         logo.setLayoutParams(hold);
         showTitle(name, false);
+        // scrolling past: the name in words until the mark is here, never an empty space
+        if (rapid && !images.cached(url)) {
+            logo.setVisibility(GONE);
+            showTitle(name, true);
+        }
         images.get(url, dp(LOGO_MAX_W * 2), dp(LOGO_H * 2.6f), bitmap -> {
             if (!url.equals(logoUrl)) return;
             if (bitmap == null) {
@@ -725,6 +752,8 @@ final class NativeBillboardView extends FrameLayout {
                 showTitle(title0, true);
                 return;
             }
+            showTitle(title0, false);
+            logo.setVisibility(VISIBLE);
             applyLogo(bitmap);
         });
     }

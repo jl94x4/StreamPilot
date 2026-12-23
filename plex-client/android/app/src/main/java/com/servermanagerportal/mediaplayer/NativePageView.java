@@ -527,6 +527,7 @@ final class NativePageView extends FrameLayout {
         boolean reset = root.optBoolean("reset", false) || !want.isEmpty();
         if (reset) moved = false;
         String keep = !want.isEmpty() ? want : focused == null ? memoKey : focused.key;
+        float slideFrom = railAnim != null && railAnim.isRunning() && focused != null && focused.owner != null && focused.notify ? focused.owner.scrollX : -1f;
         if (railAnim != null) railAnim.cancel();
         roots.clear();
         JSONArray arr = root.optJSONArray("blocks");
@@ -551,6 +552,11 @@ final class NativePageView extends FrameLayout {
         if (reset) {
             scrollY = 0f;
             if (focused != null && !want.isEmpty()) reveal(focused, true);
+        }
+        if (!reset && slideFrom >= 0f && focused != null && focused.owner != null && focused.notify) {
+            float to = focused.owner.scrollX;
+            focused.owner.scrollX = slideFrom;
+            scrollRail(focused.owner, to, true);
         }
         body.invalidate();
     }

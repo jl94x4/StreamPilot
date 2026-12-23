@@ -52,7 +52,7 @@ object NativeBoot {
         running = true
         val context = activity.applicationContext
         appCtx = context
-        com.servermanagerportal.mediaplayer.data.WatchedHook.listener = { key, _ -> watchedChanged(key) }
+        com.servermanagerportal.mediaplayer.data.WatchedHook.listener = { key, watched -> watchedChanged(key, watched) }
         Thread {
             try {
                 val routes = NativeItemExtras.routes(context)
@@ -378,10 +378,10 @@ object NativeBoot {
     @Volatile private var appCtx: Context? = null
 
     /**
-     * A title was marked watched or unwatched (menu, title page, phone card): like the official Plex app, it leaves Continue Watching at once
-     * (finished, or progress cleared), then the server's own row follows a moment later (a watched episode's next one comes in then).
+     * A title was marked watched or unwatched (menu, title page, phone card). Finished ([remove]), it leaves Continue Watching at once; marked
+     * unwatched it stays and only loses its progress bar (it goes when "Remove from Continue Watching" is picked). The server's own row follows.
      */
-    fun watchedChanged(key: String) {
+    fun watchedChanged(key: String, remove: Boolean = true) {
         if (key.isEmpty()) return
         liveUi.post {
             try {
@@ -393,6 +393,10 @@ object NativeBoot {
                     if (!Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(r.optString("id") + " " + r.optString("title"))) continue
                     val items = r.optJSONArray("items") ?: continue
                     fun hit(o: JSONObject?): Boolean = o != null && (o.optString("key") == key || o.optJSONArray("rel")?.let { a -> (0 until a.length()).any { a.optString(it) == key } } == true)
+                    if (!remove) {
+                        for (j in 0 until items.length()) items.optJSONObject(j)?.takeIf { it.optString("key") == key && it.optDouble("progress", 0.0) > 0.0 }?.let { it.put("progress", 0); changed = true }
+                        continue
+                    }
                     if ((0 until items.length()).none { hit(items.optJSONObject(it)) }) continue
                     val next = JSONArray()
                     for (j in 0 until items.length()) if (!hit(items.optJSONObject(j))) next.put(items.get(j))
