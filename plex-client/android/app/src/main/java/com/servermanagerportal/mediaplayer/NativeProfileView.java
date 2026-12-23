@@ -41,7 +41,6 @@ final class NativeProfileView extends View {
     private static final float H_W = 512f, H_H = 288f, R_W = 522f, R_H = 272f, R_GAP = 30f, W_W = 240f, W_H = 360f, F_D = 240f;
     private static final float H_TOP = 608f, R_TOP = 1076f, W_TOP = 1476f, F_TOP = 2016f;
     private static final int ROWS = 5;
-    private static final float EPISODE_CORNER = 12f; // the episode cards' 6dp
 
     private final Strings strings;
     private final Listener listener;
@@ -160,11 +159,12 @@ final class NativeProfileView extends View {
         return NativeHomeView.radiusDp * 2f;
     }
 
-    /** The focus ring as Home and the episode cards draw it, in the saved thickness and accent. */
+    /** The focus ring as thick as the library cards' one (Home's shows about as much), in the saved thickness and accent. */
     private void ring(Canvas c, RectF r, float radius) {
-        float inset = 3f * NativeHomeView.ringScale;
+        float stroke = 3f * NativeHomeView.ringScale + 1f;
+        float inset = stroke / 2f;
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(6f * NativeHomeView.ringScale);
+        paint.setStrokeWidth(stroke);
         paint.setColor(NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : Color.rgb(245, 245, 245));
         c.drawRoundRect(new RectF(r.left - inset, r.top - inset, r.right + inset, r.bottom + inset), radius + inset, radius + inset, paint);
         paint.setStyle(Paint.Style.FILL);
@@ -222,6 +222,8 @@ final class NativeProfileView extends View {
         }
         c.translate(shift, -scroll);
         header(c, avatar);
+        // cards scrolled along a row stop short of the side menu (room left for the focus ring)
+        c.clipRect(LEFT - 14, scroll, 1920, scroll + 1920);
         history(c);
         reviews(c);
         watchlist(c);
@@ -344,12 +346,12 @@ final class NativeProfileView extends View {
             if (x > 1920 || x + H_W < 0) continue;
             PlexProfile.Title item = list.get(i);
             RectF r = new RectF(x, H_TOP, x + H_W, H_TOP + H_H);
-            cover(c, picture(item.getPicture(), (int) H_W, (int) H_H), r, EPISODE_CORNER);
+            cover(c, picture(item.getPicture(), (int) H_W, (int) H_H), r, corner());
             String name = fit(item.getName(), 20, 500, H_W);
             write(c, name, x + (H_W - width(name, 20, 500)) / 2f, H_TOP + H_H + 33, 20, 500, Color.WHITE);
             String sub = item.getDetail();
             if (!sub.isEmpty()) write(c, sub, x + (H_W - width(sub, 16, 500)) / 2f, H_TOP + H_H + 56, 16, 500, Color.argb(150, 255, 255, 255));
-            if (row == 1 && col[1] == i) ring(c, r, EPISODE_CORNER);
+            if (row == 1 && col[1] == i) ring(c, r, corner());
         }
     }
 
