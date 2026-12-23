@@ -77,6 +77,14 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.938': [
+        {
+            title: 'Changed',
+            items: [
+                'TV: the screensaver now also starts when a video is paused; the first press wakes it without leaving the video',
+            ],
+        },
+    ],
     '1.0.937': [
         {
             title: 'Changed',
