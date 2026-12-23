@@ -1614,6 +1614,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (NativeScreensaver.INSTANCE.wake(PlayerActivity.this)) return;
                 // Showing a playback error: Back leaves at once instead of waiting out the error timer.
                 if (playbackError && !finishing) {
                     finishWithResult(false, false);
@@ -1981,6 +1982,8 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
             @Override
             public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                // posted: the pause paths set userPaused just after telling the player
+                mainHandler.post(PlayerActivity.this::armPausedScreensaver);
                 // Another app took audio focus for good, or headphones dropped. Treat it
                 // as a user pause, or the resume kicks would start playback again.
                 if (playWhenReady) return;
@@ -8657,6 +8660,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (NativeScreensaver.INSTANCE.playerKey(this, event)) return true;
         if (seekHoldDirection != 0 && !seekHoldRepeating && event.getAction() == KeyEvent.ACTION_DOWN
             && event.getRepeatCount() > 0) {
             int k = event.getKeyCode();
@@ -8729,9 +8733,22 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         if (finishing) return;
     }
 
+    /** A paused video idles into the screensaver, like Home does; music keeps its own screens. */
+    private void armPausedScreensaver() {
+        NativeScreensaver.INSTANCE.playerPaused(this, () -> player != null && !player.getPlayWhenReady() && userPaused
+            && !finishing && !minimized && !musicMode && !isEndedBoxShowing() && !inPictureInPicture());
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && player != null) armPausedScreensaver();
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
+        NativeScreensaver.INSTANCE.playerGone(this);
         // The window's close button stops the activity while it is still a window: end playback
         // properly (position saved) instead of leaving a film playing with nothing on screen.
         if (player != null && !finishing && !minimized && inPictureInPicture()) {

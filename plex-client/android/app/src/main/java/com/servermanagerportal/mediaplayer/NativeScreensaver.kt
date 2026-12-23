@@ -11,8 +11,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The TV screensaver with no web page: after the idle delay (Settings > Screensaver) on Home it cycles artwork from the chosen source
- * through [NativeScreensaverView] (via the plugin's setScreensaver), and any remote key dismisses it. The pool is Home's own titles
+ * The TV screensaver with no web page: after the idle delay (Settings > Screensaver) on Home, or over a paused video, it cycles artwork
+ * from the chosen source through [NativeScreensaverView], and any remote key dismisses it. The pool is Home's own titles
  * (Plex data only): Continue Watching, the Watchlist, or the Home row that matches the source.
  */
 object NativeScreensaver {
@@ -31,6 +31,12 @@ object NativeScreensaver {
         (a.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
 
     private val idle = Runnable { start() }
+    private val playerIdle = Runnable { startOverPlayer() }
+    /** The paused player the screensaver belongs to (the player is its own window, so it gets its own view). */
+    private var host: Activity? = null
+    private var stillPaused: () -> Boolean = { false }
+    private var hostView: NativeScreensaverView? = null
+    private var hostFocus: java.lang.ref.WeakReference<android.view.View>? = null
     private val next = Runnable { advance() }
 
     /** Home calls this with the pools it just built (continue, watchlist, every hub's titles by hub name). */
@@ -68,6 +74,67 @@ object NativeScreensaver {
         if (!showing) warmSource()
         if (activity == null) return
         ui.postDelayed(idle, Math.max(30_000L, delayMs()))
+    }
+
+    /** The player calls this on pause, on every key press while paused, and when its window gets focus back. */
+    fun playerPaused(p: Activity, paused: () -> Boolean) {
+        if (!tv(p)) return
+        if (!paused()) { playerGone(p); return }
+        if (showing) return
+        if (activity == null) activity = p
+        host = p
+        stillPaused = paused
+        warmSource()
+        ui.removeCallbacks(playerIdle)
+        ui.postDelayed(playerIdle, Math.max(30_000L, delayMs()))
+    }
+
+    /** Playing again, or the player is leaving: no screensaver over it. */
+    fun playerGone(p: Activity) {
+        if (host !== p) return
+        ui.removeCallbacks(playerIdle)
+        if (showing) stop()
+        host = null
+        stillPaused = { false }
+    }
+
+    /** Back arrives through the dispatcher, not as a key, on newer Android: true when it only woke the screensaver. */
+    fun wake(p: Activity): Boolean {
+        if (!showing || host !== p) return false
+        stop()
+        playerPaused(p, stillPaused)
+        return true
+    }
+
+    /**
+     * A key in the player. While the screensaver is up it only wakes it (so Back does not leave the film and OK does not
+     * press a hidden button), except the play / pause keys, which also do their job.
+     */
+    fun playerKey(p: Activity, e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_UP && swallowUp == e.keyCode) { swallowUp = 0; return true }
+        if (showing && host === p) {
+            // Back wakes on release, or through [wake]: newer Android reports it to the dispatcher after the key went down, and a
+            // screensaver already gone by then would let that same press leave the film.
+            if (e.keyCode == KeyEvent.KEYCODE_BACK || e.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                if (e.action == KeyEvent.ACTION_UP) wake(p)
+                return true
+            }
+            if (e.action != KeyEvent.ACTION_DOWN) return true
+            stop()
+            playerPaused(p, stillPaused)
+            if (e.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || e.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || e.keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE) return false
+            swallowUp = e.keyCode
+            return true
+        }
+        if (e.action == KeyEvent.ACTION_DOWN && host === p) playerPaused(p, stillPaused)
+        return false
+    }
+
+    private fun startOverPlayer() {
+        val p = host ?: return
+        if (showing || p.isFinishing || !stillPaused()) return
+        // a menu or dialog over the player holds window focus: wait for it to close
+        if (!p.hasWindowFocus() || !begin()) ui.postDelayed(playerIdle, Math.max(30_000L, delayMs()))
     }
 
     private fun isClockLook() = settings().optString("screensaverStyle", "slideshow") == "clock"
@@ -146,16 +213,21 @@ object NativeScreensaver {
     }
 
     private fun start() {
-        val a = activity ?: return
+        if (activity == null || showing) return
+        if (!homeVisible() || !begin()) rearm()
+    }
+
+    /** Puts the first slide up; false when there is nothing to show yet. */
+    private fun begin(): Boolean {
         val s = settings()
-        if (!homeVisible()) { rearm(); return }
         val items = poolFor(s.optString("screensaverSource", "continue_watching"))
         warmSource()
-        if (items.isEmpty()) { rearm(); return }
+        if (items.isEmpty()) return false
         deck = items.shuffled().distinctBy { Js.str(it.opt("grandparentRatingKey")).ifEmpty { Js.str(it.opt("ratingKey")) } }
         index = 0
         showing = true
         show(s)
+        return true
     }
 
     private val factCache = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
@@ -287,10 +359,23 @@ object NativeScreensaver {
             .put("details", info == "details" || look == "spotlight").put("showTitle", !isClock && look != "posters" && info != "clock")
             .put("posters", JSONArray(if (look == "posters") deck.map { BrowseCards.cardImage(it, false) }.filter { it.isNotEmpty() } else emptyList<String>())).put("rows", 3)
             .put("clockPos", pos).put("showClock", isClock || pos != "off").put("watermark", sourceLabel(a, s))
-            .put("nudge", if (s.optBoolean("screensaverShiftClock", false)) JSONObject().put("x", (-18..18).random()).put("y", (-12..12).random()) else JSONObject.NULL).put("fact", factFor(a, item, nextItem, s).also { shownFact = it; shownAt = android.os.SystemClock.uptimeMillis() }).put("canOpen", key.isNotEmpty()).put("trailer", key.startsWith("trailer:")).put("weather", weather ?: JSONObject.NULL)
-        NativeHomePlugin.instance?.showScreensaverNative(a, o.toString())
+            .put("nudge", if (s.optBoolean("screensaverShiftClock", false)) JSONObject().put("x", (-18..18).random()).put("y", (-12..12).random()) else JSONObject.NULL).put("fact", factFor(a, item, nextItem, s).also { shownFact = it; shownAt = android.os.SystemClock.uptimeMillis() }).put("canOpen", host == null && key.isNotEmpty()).put("trailer", host == null && key.startsWith("trailer:")).put("weather", weather ?: JSONObject.NULL)
+        val p = host
+        if (p == null) NativeHomePlugin.instance?.showScreensaverNative(a, o.toString()) else showOverPlayer(p, o)
         ui.removeCallbacks(next)
         ui.postDelayed(next, s.optInt("screensaverSlideSec", 14) * 1000L)
+    }
+
+    private fun showOverPlayer(p: Activity, o: JSONObject) {
+        try {
+            val view = hostView ?: NativeScreensaverView(p, NativeHomeImages(p.applicationContext)) { _ -> stop(); playerPaused(p, stillPaused) }.also {
+                hostView = it
+                hostFocus = java.lang.ref.WeakReference(p.currentFocus)
+                p.findViewById<android.view.ViewGroup>(android.R.id.content).addView(it, android.view.ViewGroup.LayoutParams(-1, -1))
+            }
+            view.setData(o)
+            view.bringToFront()
+        } catch (t: Throwable) { SpLog.swallowed(t) }
     }
 
     @Suppress("FunctionName")
@@ -329,7 +414,14 @@ object NativeScreensaver {
     private fun stop() {
         showing = false
         ui.removeCallbacks(next)
-        NativeHomePlugin.instance?.hideScreensaverNative()
+        val view = hostView
+        if (view != null) {
+            hostView = null
+            view.clear()
+            (view.parent as? android.view.ViewGroup)?.removeView(view)
+            hostFocus?.get()?.takeIf { it.isShown }?.requestFocus()
+            hostFocus = null
+        } else NativeHomePlugin.instance?.hideScreensaverNative()
         rearm()
     }
 }
