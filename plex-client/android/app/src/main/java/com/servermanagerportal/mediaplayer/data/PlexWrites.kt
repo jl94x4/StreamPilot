@@ -68,6 +68,36 @@ class PlexWrites(
     private fun headers(server: PlexServer, extra: Map<String, String> = emptyMap()) =
         PlexHeaders.build(state.clientId(), server.accessToken) + extra
 
+    /**
+     * Put a title on Continue Watching: a film or episode gets a resume point, a show or season gives it to its next
+     * unwatched episode. A title already part way keeps its own place (sending it again only brings it back).
+     */
+    fun addToContinueWatching(rawKey: String, serverId: String?): JSONObject {
+        var key = digits(rawKey)
+        if (key.isEmpty()) throw PlexHttpException(0, "Invalid title.")
+        val server = items.resolveServer(serverId, key) ?: noServer()
+        fun meta(k: String) = client.pms("/library/metadata/${enc(k)}?includeUserState=1", server)
+            ?.optJSONObject("MediaContainer")?.optJSONArray("Metadata")?.optJSONObject(0)
+            ?: throw PlexHttpException(0, "Plex does not have this title.")
+        var item = meta(key)
+        val type = item.optString("type")
+        if (type == "show" || type == "season") {
+            key = items.resolvePlayableEpisode(key, server, type)?.optString("ratingKey").orEmpty()
+            if (key.isEmpty()) throw PlexHttpException(0, "No episode to add.")
+            item = meta(key)
+        }
+        val duration = item.optLong("duration", 0L)
+        val saved = item.optLong("viewOffset", 0L)
+        val mark = com.servermanagerportal.mediaplayer.PlayerLauncher.ADDED_MARK_MS
+        // on anything shorter the mark would count as watched
+        if (saved <= 0 && duration < mark * 2) throw PlexHttpException(0, "Too short for Continue Watching.")
+        val time = if (saved > 0) saved else mark
+        sender.send("GET", tokenUrl(server, "/:/progress?identifier=com.plexapp.plugins.library&key=${enc(key)}&time=$time&state=stopped"), headers(server), 20000)
+        clearCaches()
+        ItemStore.publish(ItemStore.keyOf(key), UserStatePatch(viewOffsetMs = time))
+        return ok.put("ratingKey", key).put("timeMs", time).put("durationMs", duration)
+    }
+
     // ---- timeline ----
 
     /** `POST /timeline`: tell Plex where playback is. Failures are swallowed, as in the JS. */

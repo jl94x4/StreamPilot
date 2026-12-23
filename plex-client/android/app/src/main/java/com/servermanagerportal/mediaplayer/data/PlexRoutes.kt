@@ -297,6 +297,7 @@ class PlexRoutes(
                 m == "POST" && rest == "/timeline" -> return writes.timeline(body)
                 m == "POST" && seg[0] in listOf("scrobble", "unscrobble") && seg.size == 2 -> return writes.scrobble(seg[0], seg[1], server)
                 m == "DELETE" && seg[0] == "progress" && seg.size == 2 -> return writes.removeProgress(seg[1], server)
+                m == "POST" && seg[0] == "progress" && seg.size == 2 -> return writes.addToContinueWatching(seg[1], server)
                 m == "POST" && seg[0] == "library" && seg.size == 3 && seg[2] == "scan" -> return writes.scanLibrary(key(1), body.optBoolean("refresh", false))
                 get && rest == "/collection-targets" -> return writes.collectionTargets(q["ratingKey"].orEmpty(), q["serverId"])
                 m == "POST" && rest == "/collections" -> return writes.createCollection(body)

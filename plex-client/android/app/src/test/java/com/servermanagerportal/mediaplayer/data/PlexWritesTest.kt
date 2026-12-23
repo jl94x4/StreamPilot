@@ -95,6 +95,31 @@ class PlexWritesTest {
         assertEquals(listOf("PUT /actions/removeFromContinueWatching", "DELETE /:/progress"), calls)
     }
 
+    private fun addToContinue(metadata: String): Pair<JSONObject?, List<String>> {
+        val calls = ArrayList<String>()
+        val transport = PlexTransport { _, _, _ -> """{"MediaContainer":{"Metadata":[$metadata]}}""" }
+        val sender = PlexSender { method, url, _, _ -> calls.add(method + " " + url.substringAfter("/:/").substringBefore("&X-Plex")) }
+        val done = try { PlexWrites(PlexClient(state, transport), state, transport, sender).addToContinueWatching("123", server.id) } catch (e: PlexHttpException) { null }
+        return done to calls
+    }
+
+    @Test fun addingToContinueWatchingMarksJustOverAMinute() {
+        val (done, calls) = addToContinue("""{"ratingKey":"123","type":"movie","duration":5400000}""")
+        assertEquals(61000L, done?.optLong("timeMs"))
+        assertEquals(listOf("GET progress?identifier=com.plexapp.plugins.library&key=123&time=61000&state=stopped"), calls)
+    }
+
+    @Test fun addingToContinueWatchingNeverLosesAPlace() {
+        val (done, _) = addToContinue("""{"ratingKey":"123","type":"movie","duration":5400000,"viewOffset":1800000}""")
+        assertEquals(1800000L, done?.optLong("timeMs"))
+    }
+
+    @Test fun aClipTooShortIsNotAddedAsItWouldCountAsWatched() {
+        val (done, calls) = addToContinue("""{"ratingKey":"123","type":"movie","duration":90000}""")
+        assertEquals(null, done)
+        assertEquals(emptyList<String>(), calls)
+    }
+
     @Test fun removeFromContinueWatchingFailsWhenPlexRefusesBoth() {
         val transport = PlexTransport { _, _, _ -> "{}" }
         val sender = PlexSender { _, _, _, _ -> throw PlexHttpException(403, "no") }

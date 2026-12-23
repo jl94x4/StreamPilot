@@ -81,6 +81,8 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
         {
             title: 'Changed',
             items: [
+                'New: Add to Continue Watching, on the ⋯ menu and when you hold a poster',
+                'Fixed: no stray “Rate” heading on the poster menu, and no TVDB popularity score shown as a percentage',
                 'Fixed: Mark unwatched clears the progress bar at once, only marks the episode you are on, and leaves the show in Continue Watching',
                 'Fixed: the title details and logo stay up while you scroll, on Home and along a season\'s episodes',
                 'Fixed: Home could lose its highlight after quick presses',

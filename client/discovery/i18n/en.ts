@@ -1251,6 +1251,8 @@ export const en = {
         subtitlePositionMiddle: 'Middle',
         subtitlePositionTop: 'Top',
         chapters: 'Chapters',
+        addToContinueWatching: 'Add to Continue Watching',
+        addedToContinueWatching: 'Added to Continue Watching',
         removeFromContinueWatching: 'Remove from Continue Watching',
         removedFromContinueWatching: 'Removed from Continue Watching',
         removeFromContinueWatchingError: 'Could not remove from Continue Watching.',

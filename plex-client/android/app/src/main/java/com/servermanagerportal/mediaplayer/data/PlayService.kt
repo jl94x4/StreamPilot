@@ -403,7 +403,8 @@ class PlayService(
         val offsetMs: Long = if (exactClip) {
             val asked = num(offsetQuery)
             maxOf(0.0, minOf(asked, if (duration > 2000) duration - 2000 else asked)).toLong()
-        } else clampPlayOffsetMs(if (offsetQuery != null) num(offsetQuery) else viewOffset, duration)
+        } else clampPlayOffsetMs((if (offsetQuery != null) num(offsetQuery) else viewOffset)
+            .let { if (it == com.servermanagerportal.mediaplayer.PlayerLauncher.ADDED_MARK_MS.toDouble()) 0.0 else it }, duration)
         val playKey = s(Js.first(meta.opt("ratingKey")) ?: key)
         val chosen = playSrc(server, meta, mediaIndex, if (qualityId == "auto") "original" else qualityId, audioStreamId, subtitleStreamId, offsetMs,
             query["delivery"] == "hls", query["sessionId"].orEmpty().trim())

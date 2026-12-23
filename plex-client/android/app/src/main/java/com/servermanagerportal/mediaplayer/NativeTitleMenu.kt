@@ -60,6 +60,9 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             val watchlisted = input.optBoolean("watchlisted")
             // a Continue Watching poster's menu: take it off that row (first of the list rows, above the watchlist)
             if (continueWatching) row(strings.t("mediaPlayerPage.removeFromContinueWatching"), "cw-remove", "x-circle")
+            // ...and any other library title can be put on it (one already part way is there already)
+            else if (!resume && (type == "movie" || type == "episode" || type == "show" || type == "season") && key(item.opt("ratingKey")).let { it.isNotEmpty() && it.all(Char::isDigit) })
+                row(strings.t("mediaPlayerPage.addToContinueWatching"), "cw-add", "plus-circle")
             if (type == "movie" || type == "show" || ((type == "episode" || type == "season") && showKey.isNotEmpty()))
                 row(strings.t(if (watchlisted) "mediaPlayerPage.removeFromWatchlist" else "mediaPlayerPage.addToWatchlist"), "watchlist", if (watchlisted) "bookmark-check" else "bookmark")
             val spoilerKey = com.servermanagerportal.mediaplayer.data.Js.str(when (type) { "show" -> item.opt("ratingKey"); "season" -> item.opt("parentRatingKey"); "episode" -> item.opt("grandparentRatingKey"); else -> null }).takeIf { it != "null" }.orEmpty()
@@ -95,8 +98,7 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
             if (isAdmin && allowDelete) row(strings.t("mediaPlayerPage.delete"), "delete", "trash-2")
             if (type == "movie" || type == "episode") row(strings.t("mediaPlayerPage.fileInfo"), "file-info", "info")
             if (plex) return plexLayout(strings, extras, items, acts, type, versionLabel, isAdmin)
-            // The web menu's scrape picks up its "Rate" caption as the server line under the logo; the native copy keeps that so the two read the same.
-            val menu = JSONObject().put("title", extras.optString("title")).put("server", if (acts.contains("stars")) strings.t("mediaPlayerPage.rate") else "").put("logoUrl", extras.optString("logo")).put("logoData", "").put("items", items)
+            val menu = JSONObject().put("title", extras.optString("title")).put("server", "").put("logoUrl", extras.optString("logo")).put("logoData", "").put("items", items)
             return NativeTitleMenu(menu, acts)
         }
 
@@ -132,7 +134,7 @@ class NativeTitleMenu(val json: JSONObject, val acts: List<String>) {
                     .apply { if (filled > 0) put("val", "\u2605".repeat(filled)) }
                 rows.remove("stars")
             }
-            val order = listOf("watch-together", "audio", "subtitles", "play-version", "play-next", "cw-remove", "watchlist", "rate", "collection", "manage", "file-info")
+            val order = listOf("watch-together", "audio", "subtitles", "play-version", "play-next", "cw-remove", "cw-add", "watchlist", "rate", "collection", "manage", "file-info")
             // anything not named (spoilers, Go to show, mark the season watched…) keeps its place just above Add to collection
             val rest = rows.keys.filter { it !in order }
             val sorted = order.subList(0, order.indexOf("collection")) + rest + order.subList(order.indexOf("collection"), order.size)

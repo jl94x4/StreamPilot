@@ -121,10 +121,16 @@ object PlayerLauncher {
             version(item?.optString("title", "").orEmpty(), (0 until versions.length()).map { versions.optJSONObject(it)?.optString("label", "").orEmpty().ifEmpty { "Version ${it + 1}" } })
     }
 
+    /**
+     * The resume point "Add to Continue Watching" writes: Plex keeps none under a minute, so this is just over. A title
+     * sitting exactly here has been added, not watched: this app starts it from the beginning.
+     */
+    const val ADDED_MARK_MS = 61_000L
+
     /** `shouldOfferResume` + `isPlaybackFinished`: a started, unwatched title that is neither at the very start nor nearly done. */
     @JvmStatic
     fun shouldOfferResume(offsetMs: Long, durationMs: Long, watched: Boolean): Boolean {
-        if (watched || offsetMs < 5000) return false
+        if (watched || offsetMs < 5000 || offsetMs == ADDED_MARK_MS) return false
         if (durationMs > 0 && (offsetMs >= durationMs * 0.9 || offsetMs > maxOf(0L, durationMs - 15_000))) return false
         return true
     }

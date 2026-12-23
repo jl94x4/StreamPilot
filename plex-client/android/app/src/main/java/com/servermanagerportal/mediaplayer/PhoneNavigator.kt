@@ -419,6 +419,12 @@ object PhoneNavigator {
         when {
             act == "play" -> play(context, top, null)
             act == "start-over" -> play(context, top, 0L)
+            act == "cw-add" -> Thread {
+                val done = try { NativeItemExtras.routes(context).handle("/api/media-player/progress/${top.key}", "POST", top.serverId?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "", JSONObject(), setOf("all")) }
+                    catch (e: Exception) { android.util.Log.w("PhoneNav", "add to continue watching failed: ${SpLog.msg(e)}"); null }
+                if (done != null) NativeBoot.playbackStopped(done.optString("ratingKey"), done.optLong("timeMs"), done.optLong("durationMs"), false, top.serverId.orEmpty())
+                NativePhoneDetailsPlugin.instance?.activity?.let { a -> a.runOnUiThread { AppToast.show(a, top.inputs.strings.t(if (done != null) "mediaPlayerPage.addedToContinueWatching" else "mediaPlayerPage.actionError"), done == null) } }
+            }.start()
             act == "watchlist" -> chip(context, top, "watchlist")
             act == "watched:1" || act == "watched:0" -> {
                 val want = act.endsWith("1")

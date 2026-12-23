@@ -209,7 +209,8 @@ object ItemChips {
             val value = tv?.opt("value")
             if (tv != null && !Js.isNullish(value)) {
                 val n = Js.number(value)
-                pill("tvdb", if (n <= 10) String.format(Locale.US, "%.1f", n) else "${Js.str(pct(tv) ?: Math.round(n))}%")
+                // Over 10 it is TheTVDB's popularity score (no upper limit), not a rating: "168%" means nothing
+                if (n <= 10) pill("tvdb", String.format(Locale.US, "%.1f", n))
             }
         }
         return out

@@ -886,13 +886,25 @@ object NativeNavigator {
         }.start()
     }
 
+    /** ⋯ / held poster → Add to Continue Watching: Plex gets the resume point, then Home's row shows the card at once. Off the main thread. */
+    private fun addToContinueWatching(context: Context, key: String, server: String?) {
+        val done = try {
+            val q = server?.let { "server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+            NativeItemExtras.routes(context).handle("/api/media-player/progress/$key", "POST", q, JSONObject(), setOf("all"))
+        } catch (e: Exception) { android.util.Log.w("NativeNav", "add to continue watching $key failed: ${SpLog.msg(e)}"); null }
+        if (done != null) NativeBoot.playbackStopped(done.optString("ratingKey"), done.optLong("timeMs"), done.optLong("durationMs"), false, server.orEmpty())
+        val a = NativeHomePlugin.instance?.activity ?: return
+        val strings = Strings.forLocale(context, AppPrefs(context).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        a.runOnUiThread { AppToast.show(a, strings.t(if (done != null) "mediaPlayerPage.addedToContinueWatching" else "mediaPlayerPage.actionError"), done == null) }
+    }
+
     private fun homeMenuPick(context: Context, row: Int, sub: String) {
         val act = homeMenuActs.getOrNull(row) ?: return
         if (act == "noop") return
         if (act.startsWith("trailer-")) { trailerMenuPick(context, act); return }
         val key = homeMenuKey; val server = homeMenuServer
         // rows that are submenus or need the page (manage, collections, pickers, details...): the title page opens and shows its own menu
-        val direct = act == "play" || act == "start-over" || act == "cw-remove" || act == "stars" || act == "watchlist" || act == "watched:1" || act == "watched:0" || act == "play-next" || act.startsWith("open:")
+        val direct = act == "play" || act == "start-over" || act == "cw-remove" || act == "cw-add" || act == "stars" || act == "watchlist" || act == "watched:1" || act == "watched:0" || act == "play-next" || act.startsWith("open:")
         if (direct) homeMenuClose(refocus = act != "play" && act != "start-over" && !act.startsWith("open:"))
         if (!direct) {
             // the menu stays where it is: what the row opens (a sub-list, a picker, a dialog) takes its place once the title is ready
@@ -946,6 +958,7 @@ object NativeNavigator {
                             routes.handle("/api/media-player/progress/$enc", "DELETE", q, JSONObject(), setOf("all"))
                             NativeBoot.watchedChanged(key)
                         }
+                        act == "cw-add" -> addToContinueWatching(context, key, server)
                         act == "stars" -> routes.handle("/api/media-player/item/$enc/rate", "POST", q, JSONObject().put("rating", if (sub == "clear") 0 else (sub.toIntOrNull() ?: return@Thread) * 2), setOf("all"))
                         act == "watchlist" -> {
                             val add = !homeMenuWatchlisted
@@ -1040,6 +1053,11 @@ object NativeNavigator {
         when {
             act == "play" -> play(context, top.key, ask = true)
             act == "start-over" -> play(context, top.key, 0L)
+            act == "cw-add" -> {
+                // on a season page it is the episode in focus, as with Mark watched
+                val target = writesState(top).focusedEpisode?.key ?: top.key
+                Thread { addToContinueWatching(context, target, top.serverId) }.start()
+            }
             act == "stars" -> rate(context, if (sub == "clear") 0 else (sub.toIntOrNull() ?: return) * 2)
             act == "watchlist" -> write(context, "watchlist", "act~more:${top.key}")
             act == "watched:1" || act == "watched:0" -> setWatched(context, act.endsWith("1"))
