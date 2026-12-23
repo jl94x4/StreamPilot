@@ -318,8 +318,21 @@ export const LibraryDashboard: React.FC<{ onBack: () => void, isAdmin?: boolean,
         return () => window.removeEventListener(IN_APP_NOTIFICATIONS_CHANGED_EVENT, onChanged);
     }, [isAdmin, fetchOpsSnapshot]);
 
-    usePoll(() => { if (isDocumentVisible) void fetchDashboardOnly(); }, isDocumentVisible ? 10_000 : null);
+    // Keeps polling (less often) in a background tab, where the tab title is all that's on show.
+    usePoll(() => { void fetchDashboardOnly(); }, isDocumentVisible ? 10_000 : 30_000, { pauseWhenHidden: false });
     usePoll(() => { if (isDocumentVisible) void fetchOpsSnapshot(true); }, (isAdmin && isDocumentVisible) ? 30_000 : null);
+
+    // Stream count in front of the browser tab title while the dashboard is open, as Tautulli does.
+    const tabStreamCount = dashboardData?.activeSessions?.length || 0;
+    const tabStreamLabel = tabStreamCount > 0
+        ? t('homeDashboard.opsSnapshot.metrics.streams', { count: tabStreamCount })
+        : '';
+    useEffect(() => {
+        if (!tabStreamLabel) return undefined;
+        const baseTitle = document.title;
+        document.title = `${tabStreamLabel} | ${baseTitle}`;
+        return () => { document.title = baseTitle; };
+    }, [tabStreamLabel, dashboardData]);
 
     if (dashboardTitleKey) {
         return (
