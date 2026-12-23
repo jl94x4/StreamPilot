@@ -621,6 +621,8 @@ export const LibraryDashboard: React.FC<{ onBack: () => void, isAdmin?: boolean,
                                                                     >
                                                                         {session.title}
                                                                     </DashboardTitleLink>
+                                                                ) : String(session.type).toLowerCase() === 'movie' && session.year ? (
+                                                                    <div className="text-[10px] md:text-xs text-muted leading-snug mt-0.5">{session.year}</div>
                                                                 ) : null
                                                             )}
                                                         </div>
