@@ -113,13 +113,18 @@ final class NativeProfileView extends View {
     }
 
     private void cover(Canvas c, Bitmap bm, RectF to, float radius) {
+        cover(c, bm, to, radius, 1f);
+    }
+
+    /** As above, the picture enlarged [zoom] times about the middle. */
+    private void cover(Canvas c, Bitmap bm, RectF to, float radius, float zoom) {
         if (bm == null) {
             paint.setColor(Color.argb(40, 255, 255, 255));
             c.drawRoundRect(to, radius, radius, paint);
             return;
         }
         BitmapShader shader = new BitmapShader(bm, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-        float s = Math.max(to.width() / bm.getWidth(), to.height() / bm.getHeight());
+        float s = Math.max(to.width() / bm.getWidth(), to.height() / bm.getHeight()) * zoom;
         Matrix m = new Matrix();
         m.setScale(s, s);
         m.postTranslate(to.left + (to.width() - bm.getWidth() * s) / 2f, to.top + (to.height() - bm.getHeight() * s) / 2f);
@@ -282,7 +287,8 @@ final class NativeProfileView extends View {
     }
 
     private void header(Canvas c, Bitmap avatar) {
-        cover(c, avatar, new RectF(LEFT, 128, LEFT + 368, 496), corner());
+        // round, and in a touch: a picture that is itself a round badge on black leaves no black rim
+        cover(c, avatar, new RectF(LEFT, 128, LEFT + 368, 496), 184, 1.035f);
         float x = 527;
         write(c, fit(page.getName(), 46, 700, 1200), x, 175, 46, 700, Color.WHITE);
         write(c, page.getUsername(), x, 220, 32, 600, Color.argb(215, 255, 255, 255));
