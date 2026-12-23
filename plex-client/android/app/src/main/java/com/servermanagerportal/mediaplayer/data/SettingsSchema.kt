@@ -118,6 +118,8 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             sortValues.map { Option(it, t("continueWatchingSort" + it.replaceFirstChar { c -> c.uppercase() })) })
         r.choice(t("continueWatchingPosterChoice"), hint("posterChoiceHint"), if (cwSeasonPoster) "season" else "series", seriesOrSeason,
             Act({ p, v -> p.cwSeasonPoster = v == "season" }))
+        r.ch("continueWatchingLayout", str("continueWatchingLayout", "poster"),
+            listOf(Option("poster", t("continueWatchingLayoutPoster")), Option("title", t("continueWatchingLayoutTitle"))))
         r.tg("continueWatchingTapResumes")
         r.heading(t("settingsSectionHomeRows"))
         r.tg("plexNavigation")
@@ -167,6 +169,8 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.ch("defaultQuality", str("defaultQualityId", "auto"), qualityOptions(), field = "defaultQualityId")
         r.ch("remoteQuality", settings.optString("remoteQualityId", ""), listOf(Option("", t("remoteQualitySame"))) + qualityOptions(), field = "remoteQualityId")
         r.tg("autoQuality")
+        r.ch("preferredVersion", str("preferredVersion", "ask"),
+            listOf(Option("ask", t("preferredVersionAsk")), Option("best", t("preferredVersionBest")), Option("1080", t("preferredVersion1080"))))
         r.heading(t("settingsSectionUpNext"))
         r.tg("autoplayNext")
         r.ch("stillWatchingAfter", settings.optInt("stillWatchingAfter", 3).toString(),

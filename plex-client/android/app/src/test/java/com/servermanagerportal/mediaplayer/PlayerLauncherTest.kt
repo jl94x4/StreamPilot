@@ -110,4 +110,16 @@ class PlayerLauncherTest {
         assertEquals("s1", b.getString("serverId"))
         assertEquals("b", PlayerLauncher.tuneBody(org.json.JSONObject("""{"liveDvrId":"7","liveChannelId":"b","liveChannelNumber":"2"}""")).getString("channelId"))
     }
+
+    @Test
+    fun theVersionSettingPicksAFileOrLeavesTheQuestion() {
+        fun v(index: Int, w: Int, h: Int, rate: Int) = org.json.JSONObject().put("mediaIndex", index).put("width", w).put("height", h).put("bitrate", rate)
+        val both = org.json.JSONArray().put(v(0, 3840, 1600, 40000)).put(v(1, 1920, 800, 8000)).put(v(2, 1920, 800, 12000))
+        org.junit.Assert.assertNull(PlayerLauncher.preferredIndex(both, "ask"))
+        org.junit.Assert.assertEquals(0, PlayerLauncher.preferredIndex(both, "best"))
+        org.junit.Assert.assertEquals(2, PlayerLauncher.preferredIndex(both, "1080"))
+        val only4k = org.json.JSONArray().put(v(0, 3840, 2160, 60000)).put(v(1, 3840, 2160, 20000))
+        org.junit.Assert.assertEquals(1, PlayerLauncher.preferredIndex(only4k, "1080"))
+        org.junit.Assert.assertNull(PlayerLauncher.preferredIndex(org.json.JSONArray().put(v(0, 1920, 1080, 1)), "best"))
+    }
 }

@@ -1001,7 +1001,10 @@ object NativeBoot {
         val hubs = (0 until (home.optJSONArray("hubs")?.length() ?: 0)).mapNotNull { home.optJSONArray("hubs")?.optJSONObject(it) }
         val cwHub = hubs.firstOrNull { HomeHubs.continueHub(it) }
         val cw = items(cwHub?.optJSONArray("items")).ifEmpty { items(home.optJSONArray("continueWatching")) }.filter { !BrowseCards.isMusic(it) }
-        if (player.optBoolean("showContinueWatching", true)) row(cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" }, cwHub?.optString("title").orEmpty().ifEmpty { "Continue Watching" }, cw, false)?.let { rows.put(it) }
+        // Settings > Home > Continue Watching layout: "title" draws wide cards (the episode's still, a film's cover art)
+        val wide = player.optString("continueWatchingLayout") == "title"
+        val cwCards = if (!wide) cw else cw.map { if (Js.str(it.opt("type")) == "episode" || Js.str(it.opt("heroArt")).isNotEmpty()) it else JSONObject(it.toString()).put("heroArt", absoluteArt(it)) }
+        if (player.optBoolean("showContinueWatching", true)) row(cwHub?.optString("identifier").orEmpty().ifEmpty { "home.continueWatching" }, cwHub?.optString("title").orEmpty().ifEmpty { "Continue Watching" }, cwCards, wide)?.let { rows.put(it) }
         if (!library && player.optString("homeTrailers", "off") != "off") trailerItems?.takeIf { it.isNotEmpty() }?.let { tr ->
             val s = com.servermanagerportal.mediaplayer.data.Strings.forLocale(context, AppPrefs(context).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             row("home.trailers", s.t("mediaPlayerPage.homeTrailersTitle").takeIf { !it.startsWith("mediaPlayerPage.") } ?: "Trailers", tr, true)?.let { rows.put(it) }

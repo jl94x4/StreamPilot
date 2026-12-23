@@ -80,7 +80,9 @@ object BrowseCards {
         val heroSource = if (hero) Js.str(item.opt("heroArt")).trim().ifEmpty { Js.str(item.opt("art")).trim() } else ""
         val width = if (heroSource.isNotEmpty()) 960 else if (still) 560 else 360
         val height = if (heroSource.isNotEmpty()) 540 else if (resolvedSquare) 360 else if (still) 315 else 540
-        val source = heroSource.ifEmpty { Js.str(item.opt("thumb")).trim() }
+        // a Continue Watching episode's thumb is its show poster; the episode's own still travels beside it
+        val episodeStill = if (still) Js.str(item.opt("episodeThumb")).trim() else ""
+        val source = heroSource.ifEmpty { episodeStill.ifEmpty { Js.str(item.opt("thumb")).trim() } }
         if (source.isEmpty()) return ""
         return absoluteUrl(resizeArtUrl(source, width, height, POSTER_QUALITY))
     }

@@ -53,7 +53,7 @@ class Fixture(name: String) {
 
     companion object {
         /** Fields the native side added after the JS client was recorded (the IMDb id a title carries, the server-icon setting): present on one side only is not a difference. */
-        private val KOTLIN_ONLY = setOf("imdbId", "tvdbId", "producerPeople", "showServerIcon", "trailerOnUp", "popcorn", "rottenTomatoes", "glassTabs", "colourBrandLogos", "screensaverWeatherShowCity", "criticRating", "birthdayMonth")
+        private val KOTLIN_ONLY = setOf("preferredVersion", "imdbId", "tvdbId", "producerPeople", "showServerIcon", "trailerOnUp", "popcorn", "rottenTomatoes", "glassTabs", "colourBrandLogos", "screensaverWeatherShowCity", "criticRating", "birthdayMonth")
 
         /** JSON equality that ignores key order and treats 1 and 1.0 as equal. */
         fun same(a: Any?, b: Any?, path: String = "$", skip: Set<String> = emptySet(), ignoreNew: Boolean = false): String? = when {

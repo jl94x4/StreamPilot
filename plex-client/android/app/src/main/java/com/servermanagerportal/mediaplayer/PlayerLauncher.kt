@@ -184,6 +184,23 @@ object PlayerLauncher {
             .put("X-Plex-Client-Identifier", clientId).put("X-Plex-Client-Profile-Extra", com.servermanagerportal.mediaplayer.data.PlexHeaders.clientProfileExtra).apply { if (token.isNotEmpty()) put("X-Plex-Token", token) }
     }
 
+    /**
+     * Settings > Playback > Version to play: the version of a title with several files, or null to ask. "best" takes the
+     * most pixels, then bitrate; "1080" the best that is not above 1080p, else the smallest there is.
+     */
+    @JvmStatic
+    fun preferredIndex(versions: JSONArray?, preference: String): Int? {
+        if (versions == null || versions.length() < 2 || (preference != "best" && preference != "1080")) return null
+        val all = (0 until versions.length()).mapNotNull { versions.optJSONObject(it) }
+        fun pixels(v: JSONObject) = v.optLong("width") * v.optLong("height")
+        // by width first: a widescreen 4K film is 3840 x 1600, a 1080p one 1920 x 800
+        fun above1080(v: JSONObject) = if (v.optLong("width") > 0) v.optLong("width") > 2000 else v.optLong("height") > 1100 || v.optString("resolution").startsWith("4K", true)
+        val order = compareBy<JSONObject>({ pixels(it) }, { it.optLong("bitrate") })
+        val pick = if (preference == "best") all.maxWithOrNull(order)
+            else all.filter { !above1080(it) }.maxWithOrNull(order) ?: all.minWithOrNull(order)
+        return pick?.optInt("mediaIndex")
+    }
+
     /** Choices made on the page before Play (any may be absent). */
     class Picks(val mediaIndex: Int?, val audioStreamId: String?, val subtitleStreamId: String?)
 
@@ -211,10 +228,14 @@ object PlayerLauncher {
         val subDiff = (pick?.subtitleStreamId != null || resolved.containsKey("subtitleStreamId")) && nextSub != play.optString("subtitleStreamId", "").ifEmpty { "0" } && nextSub != play.optString("subtitleStreamId", "")
         var chosenVersion: Int? = pick?.mediaIndex ?: wantVersion
         var chosenOffset: Long? = null
+        // A version picked for this title before still wins; otherwise Settings may pick, so nothing is asked.
+        val preferred = if (chosenVersion == null && item0?.optString("type", "") in setOf("movie", "episode"))
+            preferredIndex(play.optJSONArray("versions"), settings.optString("preferredVersion", "ask")) else null
+        if (preferred != null) chosenVersion = preferred
         val title = item0?.optString("title", "").orEmpty()
         // Several versions and none remembered: ask which (the page's version picker).
         // The page only asks for a film or an episode: a trailer or clip with several files just plays.
-        if (chooser != null && pickVersion && wantVersion == null && pick?.mediaIndex == null && versions > 1 && item0?.optString("type", "") in setOf("movie", "episode")) {
+        if (chooser != null && pickVersion && wantVersion == null && pick?.mediaIndex == null && preferred == null && versions > 1 && item0?.optString("type", "") in setOf("movie", "episode")) {
             val picked = chooser.versionItem(item0, play.optJSONArray("versions") ?: JSONArray(), wantVersion)
             if (picked < 0) return null
             chosenVersion = picked
