@@ -29,7 +29,7 @@ object NativeAppearance {
         NativeHomeView.textScale = when (p.optString("textSize", "medium")) { "small" -> 0.9f; "large" -> 1.15f; else -> 1f }
         NativeHomeView.viewMoreStyle = p.optString("viewMoreStyle", "backdrop").ifEmpty { "backdrop" }
         NativeHomeView.plexNav = p.optBoolean("plexNavigation", false)
-        NativeHomeView.pageRows = p.optBoolean("plexHomeTransition", false)
+        NativeHomeView.pageRows = p.optBoolean("plexHomeTransition", true)
         NativePhoneTheme.setAccent(entry)
         NativePhoneTheme.tickPosition = p.optString("watchedTickPosition", "bottom-left").ifEmpty { "bottom-left" }
         NativeMotion.cinematic = p.optBoolean("cinematicIntro", false)
