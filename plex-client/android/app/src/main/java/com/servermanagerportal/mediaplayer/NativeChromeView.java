@@ -639,6 +639,11 @@ final class NativeChromeView extends FrameLayout {
         return key != null && key.startsWith(PREFIX) && (indexOf(key) >= 0 || npIndexOf(key) >= 0);
     }
 
+    /** The remote is on the now-playing widget. */
+    boolean widgetFocused() {
+        return npFocus >= 0 && hasFocusInside();
+    }
+
     boolean hasFocusInside() {
         return getVisibility() == VISIBLE && body.isFocused();
     }
@@ -1078,7 +1083,7 @@ final class NativeChromeView extends FrameLayout {
             if (card == null) return;
             boolean held = isFocused();
             int ink = Color.rgb(17, 17, 20);
-            int pill = Color.argb(117, 0, 0, 0);
+            int pill = Color.argb(242, 13, 16, 24); // near solid, so the page does not show through the words
             for (int i = 0; i < npItems.size(); i++) {
                 NpItem it = npItems.get(i);
                 boolean focus = held && i == npFocus;
@@ -1087,6 +1092,12 @@ final class NativeChromeView extends FrameLayout {
                 box.set(it.x * k, it.y * k, (it.x + it.w) * k, (it.y + it.h) * k);
                 float r = Math.min(it.w, it.h) / 2f * k;
                 c.drawRoundRect(box, r, r, paint);
+                // the side menu's hairline border
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1f, k));
+                paint.setColor(NativeMenuView.EDGE);
+                c.drawRoundRect(box, r, r, paint);
+                paint.setStyle(Paint.Style.FILL);
                 if (!"open".equals(it.name)) {
                     drawNpIcon(c, it, focus ? ink : Color.WHITE);
                 }
@@ -1107,12 +1118,15 @@ final class NativeChromeView extends FrameLayout {
             float acy = (npAy + npAw / 2f) * k;
             float ad = npAw * k;
             paint.setStyle(Paint.Style.FILL);
-            if (npBmp != null && ad > 0) {
-                BitmapShader sh = new BitmapShader(npBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            // the player's own copy of the album picture first: it is already loaded, with whatever the server asked for it
+            PlayerActivity playing = PlayerBridge.get().activity();
+            Bitmap art = playing != null && playing.chipArt() != null ? playing.chipArt() : npBmp;
+            if (art != null && !art.isRecycled() && ad > 0) {
+                BitmapShader sh = new BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
                 matrix.reset();
-                float sc = ad / Math.min(npBmp.getWidth(), npBmp.getHeight());
+                float sc = ad / Math.min(art.getWidth(), art.getHeight());
                 matrix.setScale(sc, sc);
-                matrix.postTranslate(acx - npBmp.getWidth() * sc / 2f, acy - npBmp.getHeight() * sc / 2f);
+                matrix.postTranslate(acx - art.getWidth() * sc / 2f, acy - art.getHeight() * sc / 2f);
                 sh.setLocalMatrix(matrix);
                 paint.setShader(sh);
                 c.drawCircle(acx, acy, ad / 2f, paint);
@@ -1127,16 +1141,16 @@ final class NativeChromeView extends FrameLayout {
             float maxW = (card.x + card.w) * k - textX - rightPad;
             int titleCol = cardFocus ? ink : Color.WHITE;
             int artistCol = cardFocus ? Color.argb(170, 17, 17, 20) : Color.argb(173, 255, 255, 255);
-            float cy1 = (card.y + card.h * 0.37f) * k;
-            float cy2 = (card.y + card.h * 0.66f) * k;
+            float cy1 = (card.y + card.h * 0.23f) * k;
+            float cy2 = (card.y + card.h * 0.54f) * k;
             if (maxW > 0) {
                 text(c, npTitle, textX, cy1, npTitleSize, 700, titleCol, 0f, maxW, false);
                 if (!npArtist.isEmpty()) text(c, npArtist, textX, cy2, npArtistSize, 500, artistCol, 0f, maxW, false);
             }
             // Equalizer: three bars that dance while the music plays and rest low when paused.
-            float eqW = card.h * 0.34f * k;
+            float eqW = card.h * 0.28f * k;
             float eqX = (card.x + card.w) * k - card.h * 0.52f * k - eqW / 2f;
-            float eqBase = (card.y + card.h * 0.66f) * k;
+            float eqBase = (card.y + card.h * 0.52f) * k;
             float barW = eqW / 5f;
             long t = android.os.SystemClock.uptimeMillis();
             paint.setStyle(Paint.Style.FILL);
@@ -1144,14 +1158,14 @@ final class NativeChromeView extends FrameLayout {
             for (int b = 0; b < 3; b++) {
                 float phase = (float) (Math.sin(t / (210.0 + b * 70.0) + b * 1.7) * 0.5 + 0.5);
                 float frac = npPaused ? 0.22f : 0.25f + 0.75f * phase;
-                float bh = card.h * 0.34f * k * frac;
+                float bh = card.h * 0.28f * k * frac;
                 float bx = eqX + b * barW * 2f;
                 box.set(bx, eqBase - bh, bx + barW, eqBase);
                 c.drawRoundRect(box, barW / 2f, barW / 2f, paint);
             }
             // Progress.
             float p = Math.max(0f, Math.min(1f, npProgress / 100f));
-            float py = (card.y + card.h) * k - card.h * 0.14f * k;
+            float py = (card.y + card.h) * k - card.h * 0.2f * k;
             float px0 = textX;
             float px1 = (card.x + card.w) * k - card.h * 0.5f * k;
             float ph = Math.max(2f, card.h * 0.045f * k);

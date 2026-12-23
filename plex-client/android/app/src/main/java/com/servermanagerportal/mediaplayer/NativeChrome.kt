@@ -297,7 +297,46 @@ object NativeChrome {
         nav.put("glass", playerSettings().optBoolean("navGlass", false))
         root.put("nav", nav)
         if (!NativeBrowse.open) clockJson(tpl)?.let { root.put("clock", it) }
+        chipJson()?.let { np ->
+            root.put("np", np)
+            // a title page covers the menu and the clock, not the widget
+            if (covered) { root.put("hidden", false); root.remove("nav"); root.remove("clock") }
+        }
         return root
+    }
+
+    /** The now-playing widget beside the clock (10 units to the old page's rem). */
+    private fun chipJson(): JSONObject? {
+        val np = PlayerBridge.get().activity()?.nowPlayingChip() ?: return null
+        // centred on the clock
+        fun button(name: String, x: Double, w: Double) = JSONObject().put("k", "np|$name").put("n", name).put("x", x).put("y", 5.0).put("w", w).put("h", 34.0)
+        return np.put("ts", 9.0).put("as", 7.6).put("ax", 598.5).put("ay", 8.5).put("aw", 27.0)
+            .put("items", JSONArray().put(button("open", 595.0, 200.0)).put(button("pause", 800.0, 34.0)).put(button("next", 839.0, 34.0)))
+    }
+
+    /** Up with nothing above, on any screen: the now-playing widget, when there is one. */
+    fun focusWidget(): Boolean {
+        if (expanded || PlayerBridge.get().activity()?.nowPlayingChip() == null) return false
+        NativeHomePlugin.instance?.focusChromeKey(NativeChromeView.PREFIX + "np|open")
+        return true
+    }
+
+    private fun openPlayer() {
+        val a = NativeHomePlugin.instance?.activity ?: return
+        a.startActivity(android.content.Intent(a, PlayerActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
+    private fun chipEvent(event: String, key: String): Boolean {
+        val player = PlayerBridge.get().activity()
+        when (event) {
+            "railOpen" -> when (key.substringAfter('|')) {
+                "pause" -> player?.toggleFromChip()
+                "next" -> player?.skipNextFromPlugin()
+                else -> openPlayer()
+            }
+            "railHandoff" -> focusPage()
+        }
+        return true
     }
 
     /** The clock as Settings > Appearance asks: shown or not, with or without its pill, 24 or 12 hour. */
@@ -348,7 +387,11 @@ object NativeChrome {
         NativeProfile.menuClosed()
         // All Libraries changed a heart or the order: Home's rows are fetched again, once, as the menu leaves
         if (homeStale && active == "Home") { homeStale = false; NativeHomePlugin.instance?.activity?.let { NativeBoot.showHome(it) } }
-        if (focusRows) {
+        if (focusRows) focusPage()
+    }
+
+    /** The remote goes back to whatever screen is up. */
+    private fun focusPage() {
             val pl = NativeHomePlugin.instance
             if (NativeProfile.showing) NativeProfile.focus()
             else if (NativeNavigator.active) pl?.focusPageNative()
@@ -357,7 +400,6 @@ object NativeChrome {
             else if (NativeSettingsScreen.open) pl?.focusSettingsKey("tab:" + NativeSettingsScreen.currentTab())
             else if (NativeBrowse.open) pl?.focusBrowseKey(NativeBrowse.lastCard)
             else pl?.focusRowsNative()
-        }
     }
 
     @Volatile private var exitShown = false
@@ -416,6 +458,8 @@ object NativeChrome {
 
     /** True when the event was the menu's. */
     fun handle(event: String, rowId: String, key: String): Boolean {
+        if (key.startsWith(NativeChromeView.PREFIX + "np|")) return chipEvent(event, key)
+        if (event == "back" && NativeHomePlugin.instance?.widgetFocused() == true) { openPlayer(); return true }
         if (NativeProfile.handle(event, rowId)) return true
         if (event == "focus") NativeHero.focus(key)
         if (NativeSettingsScreen.open && NativeSettingsScreen.handle(event, rowId, key)) return true
@@ -427,6 +471,8 @@ object NativeChrome {
         if (NativeLiveTv.open && NativeLiveTv.handle(event, key)) return true
         if (NativeIptvVod.open && NativeIptvVod.handle(event, key)) return true
         if (!on) return false
+        // Up with nothing above reaches the widget
+        if (event == "edgeUp" && focusWidget()) return true
         when (event) {
             "dialogPick" -> { if (!exitShown) return false; hideExit(); if (key == "exit~ok") NativeHomePlugin.instance?.activity?.finish(); return true }
             "browseOpen" -> { NativeBrowse.lastCard = key; return false }

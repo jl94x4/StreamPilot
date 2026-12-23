@@ -507,6 +507,10 @@ public class NativeHomePlugin extends NativeScreenHost {
         });
     }
 
+    boolean widgetFocused() {
+        return chromeView != null && chromeView.widgetFocused();
+    }
+
     void focusChromeKey(final String key) {
         final Activity activity = getActivity();
         if (activity == null) return;

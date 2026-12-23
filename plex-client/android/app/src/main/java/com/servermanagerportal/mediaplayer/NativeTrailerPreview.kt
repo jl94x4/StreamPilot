@@ -231,7 +231,9 @@ object NativeTrailerPreview {
         val focusedKey = NativeHomePlugin.instance?.pageFocusedKey().orEmpty()
         // the description block sits above the buttons: Up goes there first, and Up again from it starts the trailer
         val trailerUp = focusedKey == "syn~" || (focusedKey.startsWith("act~") && NativeHomePlugin.instance?.pageHasDescription() != true)
-        if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && visible && trailerUp) {
+        // music playing behind the pages: Up is for its widget, not a trailer over the song
+        val song = PlayerBridge.get().activity()?.nowPlayingChip() != null
+        if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && visible && trailerUp && !song) {
             if (!down) return true
             if (event.repeatCount > 0) return true
             // still scrolled down (the title and logo are off the top): this Up goes back to the top, the next one plays the trailer

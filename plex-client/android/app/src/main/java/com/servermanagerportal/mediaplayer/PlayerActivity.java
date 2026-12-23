@@ -1035,6 +1035,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (player != null && player.isPlaying()) {
                 emitProgress("playing");
             }
+            if (minimized) chipChanged();
             mainHandler.postDelayed(this, minimized ? 1000 : 5000);
         }
     };
@@ -1441,6 +1442,17 @@ public class PlayerActivity extends AppCompatActivity {
             if (detail.length() > 80) detail = detail.substring(0, 80);
             toast("Unable to start player (" + detail + ")");
             finishWithResult(false, false);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // back in front from the widget (or anywhere else): no longer playing behind the pages
+        if (minimized) {
+            minimized = false;
+            PlayerBridge.get().setPlayerForeground(true);
+            chipChanged();
         }
     }
 
@@ -2623,6 +2635,7 @@ public class PlayerActivity extends AppCompatActivity {
                         artView.setVisibility(View.GONE);
                         return;
                     }
+                    chipArt = ready;
                     if (cdView != null) {
                         artView.setVisibility(View.GONE);
                         applyMusicStyle();
@@ -8343,6 +8356,53 @@ public class PlayerActivity extends AppCompatActivity {
         else finishForPlayNext();
     }
 
+    private Bitmap chipArt;
+
+    /** The album picture the player has loaded, for the now-playing widget. */
+    @Nullable
+    Bitmap chipArt() {
+        return chipArt;
+    }
+
+    /** What the now-playing widget shows while the song plays behind the app's pages; null when there is none. */
+    @Nullable
+    JSONObject nowPlayingChip() {
+        if (!musicMode || !minimized || finishing || player == null) return null;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("title", titleText == null ? "" : titleText);
+            o.put("artist", subtitleText == null ? "" : subtitleText);
+            o.put("art", artUrl == null ? "" : artUrl);
+            o.put("paused", !player.getPlayWhenReady());
+            long pos = Math.max(0L, contentPositionMs());
+            long dur = Math.max(0L, contentDurationMs());
+            o.put("pos", pos);
+            o.put("dur", dur);
+            o.put("progress", dur > 0 ? Math.min(1.0, pos / (double) dur) : 0);
+            return o;
+        } catch (Throwable t) {
+            SpLog.swallowed(t);
+            return null;
+        }
+    }
+
+    /** The widget's buttons. */
+    void toggleFromChip() {
+        togglePlayPause();
+        chipChanged();
+    }
+
+    private String chipShown = "";
+
+    /** Draws the widget again when the song, its state or its picture changed (its own clock moves the bar). */
+    private void chipChanged() {
+        String now = !musicMode || !minimized || finishing || player == null ? ""
+            : ratingKey + "|" + player.getPlayWhenReady() + "|" + titleText + "|" + artUrl + "|" + (contentDurationMs() > 0);
+        if (now.equals(chipShown)) return;
+        chipShown = now;
+        NativeChrome.INSTANCE.refresh();
+    }
+
     void minimizeToBrowse() {
         if (!musicMode) {
             finishWithResult(false, false);
@@ -8358,6 +8418,9 @@ public class PlayerActivity extends AppCompatActivity {
         data.put("title", titleText);
         data.put("subtitle", subtitleText);
         PlayerBridge.get().emit("minimized", data);
+        chipChanged();
+        mainHandler.removeCallbacks(progressEmitRunnable);
+        mainHandler.postDelayed(progressEmitRunnable, 1000);
         try {
             Intent home = new Intent(this, MainActivity.class);
             home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -8375,6 +8438,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void finishWithResult(boolean ended, boolean playNext, boolean playPrevious) {
         if (finishing) return;
         finishing = true;
+        chipChanged();
         nativeLiveRelease();
         cancelWhoIsOnScreen();
         mainHandler.removeCallbacks(tickRunnable);

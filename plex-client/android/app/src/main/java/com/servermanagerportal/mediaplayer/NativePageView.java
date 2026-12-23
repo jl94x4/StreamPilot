@@ -1266,6 +1266,8 @@ final class NativePageView extends FrameLayout {
             return true;
         }
         Node to = neighbour(focused, left ? -1 : right ? 1 : 0, up ? -1 : down ? 1 : 0);
+        // the top of the page with music playing behind it: Up goes to the now-playing widget
+        if (to == null && up && !railHeld && !scrolledDown() && NativeChrome.INSTANCE.focusWidget()) return true;
         if (to != null && (up || down)) {
             // as the WebView: Up / Down into the episode rail lands on the episode last focused; Down out of it lands on the row's first button
             if (to.owner != null && to.notify && lastEpisodeKey != null && focused.owner != to.owner) {
