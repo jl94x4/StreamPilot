@@ -21,7 +21,7 @@ object NativeHubExtras {
     private fun rows(a: JSONArray?): List<JSONObject> = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) }
     private fun isAllEpisodes(r: JSONObject) = Js.number(r.opt("index")) == -1.0 || Regex("""^all\s+episodes$""", RegexOption.IGNORE_CASE).matches(r.optString("title").trim())
 
-    fun build(context: Context, key: String, serverId: String?, spotlightKey: String, quick: Boolean = false): JSONObject? {
+    fun build(context: Context, key: String, serverId: String?, spotlightKey: String, quick: Boolean = false, light: Boolean = false): JSONObject? {
         fun load(k: String): JSONObject? = NativeItemExtras.fetchItem(context, k, serverId, quick)
         val answer = load(key) ?: return null
         val item = answer.optJSONObject("item") ?: return null
@@ -43,7 +43,11 @@ object NativeHubExtras {
             type == "episode" -> item.optString("ratingKey")
             else -> Js.str((episodes.firstOrNull { !Js.truthy(it.opt("watched")) } ?: episodes.firstOrNull())?.opt("ratingKey"))
         }
-        val focus = if (spot == item.optString("ratingKey")) item else (if (spot.isNotEmpty()) load(spot)?.optJSONObject("item") else null) ?: item
+        // [light]: the episode's own answer is not here yet, so it is drawn at once from its row in the season's list (title, synopsis,
+        // date, length); cast, scores and the file's details arrive with the full answer a moment later
+        val row = if (light && spot.isNotEmpty() && !NativeItemExtras.held(spot)) episodes.firstOrNull { Js.str(it.opt("ratingKey")) == spot }
+            ?.let { r -> JSONObject(r.toString()).also { if (!it.has("cast")) it.put("cast", item.opt("cast")) } } else null
+        val focus = if (spot == item.optString("ratingKey")) item else row ?: (if (spot.isNotEmpty()) load(spot)?.optJSONObject("item") else null) ?: item
         val prefs = AppPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
@@ -75,8 +79,8 @@ object NativeHubExtras {
  * base a movie page has (backdrop, logo, title, accent), plus the action row inputs for the episode in focus.
  */
 object NativeHubPage {
-    fun build(context: Context, key: String, serverId: String?, spotlightKey: String = "", quick: Boolean = false): JSONObject? {
-        val hub = NativeHubExtras.build(context, key, serverId, spotlightKey, quick) ?: return null
+    fun build(context: Context, key: String, serverId: String?, spotlightKey: String = "", quick: Boolean = false, light: Boolean = false): JSONObject? {
+        val hub = NativeHubExtras.build(context, key, serverId, spotlightKey, quick, light) ?: return null
         val item = hub.getJSONObject("itemJson")
         val focus = hub.getJSONObject("focusJson")
         val prefs = AppPrefs(context)

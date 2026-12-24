@@ -210,11 +210,11 @@ object NativeNavigator {
     }
 
     /** Build the title's page and show it; false when it is not a movie / show or cannot be loaded. */
-    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false, keepFocus: Boolean = false, silent: Boolean = false, cached: JSONObject? = null): Boolean {
+    fun open(context: Context, key: String, serverId: String?, replace: Boolean = false, focus: String? = null, spotlight: String = "", quick: Boolean = false, refresh: Boolean = false, keepFocus: Boolean = false, silent: Boolean = false, cached: JSONObject? = null, light: Boolean = false): Boolean {
         val fullLoad = !quick && cached == null
         if (fullLoad) fullBuilds[key] = false
         try {
-            return openBuilt(context, key, serverId, replace, focus, spotlight, quick, refresh, keepFocus, silent, cached)
+            return openBuilt(context, key, serverId, replace, focus, spotlight, quick, refresh, keepFocus, silent, cached, light)
         } finally {
             // a redraw asked for while this load ran (the server picture) is drawn from what it just built: no second load
             if (fullLoad && fullBuilds.remove(key) == true) redrawCached(context, key, serverId)
@@ -248,13 +248,13 @@ object NativeNavigator {
         return null
     }
 
-    private fun openBuilt(context: Context, key: String, serverId: String?, replace: Boolean, focus: String?, spotlight: String, quick: Boolean, refresh: Boolean, keepFocus: Boolean, silent: Boolean, cached: JSONObject?): Boolean {
+    private fun openBuilt(context: Context, key: String, serverId: String?, replace: Boolean, focus: String?, spotlight: String, quick: Boolean, refresh: Boolean, keepFocus: Boolean, silent: Boolean, cached: JSONObject?, light: Boolean): Boolean {
         val quiet = silent || ghost
         val t0 = System.currentTimeMillis()
         val topAtStart = synchronized(stack) { stack.lastOrNull()?.key } // a same-title rebuild (full build, write) only lands if that page is still the one on top
         val item = cached ?: NativeItemExtras.build(context, key, serverId, skipMore = quick)
         lastWasItem = item != null
-        val extras = item ?: NativeHubPage.build(context, key, serverId, spotlight, quick) ?: return false
+        val extras = item ?: NativeHubPage.build(context, key, serverId, spotlight, quick, light) ?: return false
         val prefs = AppPrefs(context)
         val settings = NativeSettings(prefs).player()
         val locale = prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en"
@@ -663,16 +663,19 @@ object NativeNavigator {
     @Volatile private var wantedSpot = ""
     @Volatile private var drawnSpot = ""
 
-    private val warmedEpisodes = java.util.Collections.synchronizedSet(HashSet<String>())
+    /** Episodes being fetched ahead right now. (What has been fetched is asked of the hold itself: it empties after five minutes and on every watched / progress write.) */
+    private val warming = java.util.Collections.synchronizedSet(HashSet<String>())
+    /** The episode drawn from the season's list only, waiting for its full answer. */
+    @Volatile private var lightSpot = ""
 
     private fun warmEpisodes(context: Context, episode: String) {
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         val keys = Regex("\"ep~(\\d+)\"").findAll(top.json).map { it.groupValues[1] }.distinct().toList()
         val at = keys.indexOf(episode)
         if (at < 0) return
-        val near = (1..4).flatMap { listOf(at + it, at - it) }.filter { it in keys.indices }.map { keys[it] }.filter { warmedEpisodes.add(top.key + ":" + it) }
+        val near = (1..4).flatMap { listOf(at + it, at - it) }.filter { it in keys.indices }.map { keys[it] }.filter { !NativeItemExtras.held(it) && warming.add(it) }
         if (near.isEmpty()) return
-        Thread { for (k in near) try { NativeItemExtras.fetchItem(context, k, top.serverId, false) } catch (_: Exception) { } }.start()
+        Thread { for (k in near) try { NativeItemExtras.fetchItem(context, k, top.serverId, true) } catch (_: Exception) { } finally { warming.remove(k) } }.start()
     }
 
     /** The episode rail spotlights as the remote moves: the page is drawn again for the episode in focus, straight away, and again until it has caught up. */
@@ -688,17 +691,27 @@ object NativeNavigator {
                     while (busy && waited < 20_000) { Thread.sleep(40); waited += 40 }
                     val want = wantedSpot
                     tried = want
-                    if (want == drawnSpot || busy) continue
+                    if (busy) { tried = ""; continue } // still not free: this card is still owed its text
+                    if (want == drawnSpot && (want != lightSpot || !NativeItemExtras.held(want))) continue
                     val top = synchronized(stack) { stack.lastOrNull() } ?: break
                     if (!top.json.contains("\"ep~$want\"")) continue // another page is up
                     warmEpisodes(context, want)
+                    // never wait on the server to change the text: draw what the season's list knows, then again when the episode's answer is in
+                    val light = !NativeItemExtras.held(want)
+                    lightSpot = if (light) want else ""
                     busy = true
-                    try { open(context, top.key, top.serverId, replace = true, focus = "ep~$want", spotlight = want, keepFocus = true, quick = true) } finally { busy = false }
+                    try { open(context, top.key, top.serverId, replace = true, focus = "ep~$want", spotlight = want, keepFocus = true, quick = true, light = light) } finally { busy = false }
+                    if (light) Thread {
+                        try {
+                            if (NativeItemExtras.fetchItem(context, want, top.serverId, true) != null && wantedSpot == want) spotlight(context, want)
+                        } catch (e: Exception) { android.util.Log.w("NativeNav", "episode $want failed: ${SpLog.msg(e)}") }
+                    }.start()
                 }
             } catch (e: Exception) { android.util.Log.w("NativeNav", "spotlight $wantedSpot failed: ${SpLog.msg(e)}") }
             finally {
                 spotRunning.set(false)
-                if (wantedSpot != tried) spotlight(context, wantedSpot) // it moved as the worker was leaving
+                // it moved, or the full answer came in, as the worker was leaving
+                if (wantedSpot != tried || (lightSpot.isNotEmpty() && lightSpot == wantedSpot && NativeItemExtras.held(lightSpot))) spotlight(context, wantedSpot)
             }
         }.start()
     }

@@ -88,6 +88,9 @@ object NativeItemExtras {
         if (System.currentTimeMillis() - e.first > maxAgeMs) return null
         return try { JSONObject(e.second) } catch (_: Exception) { null }
     }
+    /** Whether [key]'s full item answer is held, so a redraw of it needs no request. */
+    fun held(key: String): Boolean = cachedAnswer(key, 300_000L) != null
+
     private fun itemQuery(serverId: String?) = if (serverId.isNullOrEmpty()) "" else "server=" + java.net.URLEncoder.encode(serverId, "UTF-8")
 
     /** One item answer: from the hold when [cache] (the quick first draw, up to 45 s old) or when fetched under 4 s ago, and always stored. */
