@@ -249,7 +249,8 @@ final class NativeSearchView extends FrameLayout {
 
     void focusKey(String key) {
         if (keys.isEmpty()) return;
-        if (android.os.SystemClock.uptimeMillis() - handoffAt < 300) return;
+        // (a stale request just after handing over to the menu is dropped; once the menu has been put away again it is a real one)
+        if (handoffAt >= NativeChrome.INSTANCE.getClosedAt() && android.os.SystemClock.uptimeMillis() - handoffAt < 300) return;
         int at = indexOf(key);
         if (at < 0) at = 0;
         handedOff = false;
@@ -294,7 +295,14 @@ final class NativeSearchView extends FrameLayout {
         boolean down = code == KeyEvent.KEYCODE_DPAD_DOWN;
         boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         if (!(left || right || up || down || ok)) return false;
-        if (focusIdx < 0 || focusIdx >= keys.size()) return true;
+        if (focusIdx < 0 || focusIdx >= keys.size()) {
+            // the list changed under the remote: back onto something real, never a press swallowed for good
+            if (keys.isEmpty()) return false;
+            focusIdx = focusIdx < 0 ? 0 : keys.size() - 1;
+            body.invalidate();
+            scheduleNotify();
+            return true;
+        }
         if (ok) {
             // Only a press that started here: "Clear history" on the page acts on the press, removes itself and
             // hands focus here, and its release used to type the first key ("a").

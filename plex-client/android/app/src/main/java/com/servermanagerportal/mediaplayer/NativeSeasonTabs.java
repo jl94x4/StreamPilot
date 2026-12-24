@@ -290,7 +290,12 @@ final class NativeSeasonTabs extends FrameLayout {
         View f = findFocus();
         int at = -1;
         for (int i = 0; i < pills.size(); i++) if (pills.get(i) == f) at = i;
-        if (at < 0) return true;
+        if (at < 0) {
+            // focus is in this strip but on none of its buttons (rebuilt under the remote): take the first one
+            if (pills.isEmpty()) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN) pills.get(0).requestFocus();
+            return true;
+        }
         String key = items.get(at).key;
         if (up || down || (left && at == 0)) {
             if (event.getRepeatCount() > 0) return true;

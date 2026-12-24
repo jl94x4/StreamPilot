@@ -27,6 +27,11 @@ object NativeChrome {
     @Volatile var on = false
         private set
     @Volatile private var expanded = false
+    /** When the menu was last asked for / put away (uptime): a section that just handed the remote over uses these to tell a real request back from a stale one. */
+    @Volatile var openedAt = 0L
+        private set
+    @Volatile var closedAt = 0L
+        private set
     private var template: JSONObject? = null
     private var libs: List<Lib> = emptyList()
     private var userThumb = ""
@@ -357,6 +362,7 @@ object NativeChrome {
 
     private fun expand() {
         if (!on) return
+        openedAt = android.os.SystemClock.uptimeMillis()
         if (expanded) {
             // Already open by our count but asked again (the page has just let go of the remote): put the focus on it, or
             // nothing holds focus and every Left after that does nothing.
@@ -380,6 +386,7 @@ object NativeChrome {
         if (!expanded) return
         NativeLibraries.dismiss()
         expanded = false
+        closedAt = android.os.SystemClock.uptimeMillis()
         push()
         NativeSettingsScreen.menu(false)
         NativeHomePlugin.instance?.setRowsShiftNative(0f, false)

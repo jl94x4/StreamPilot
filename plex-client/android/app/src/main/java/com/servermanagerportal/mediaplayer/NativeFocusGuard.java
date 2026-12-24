@@ -59,6 +59,7 @@ final class NativeFocusGuard {
         if (rest == null) return;
         if (!rest.requestFocus(View.FOCUS_DOWN, null)) rest.requestFocus();
         act = new java.lang.ref.WeakReference<>(activity);
+        restedAt = android.os.SystemClock.uptimeMillis();
         ui.removeCallbacks(check);
         ui.postDelayed(check, 400);
     }
@@ -71,6 +72,9 @@ final class NativeFocusGuard {
     }
 
     private static int swallowUp = -1;
+    private static long strandedSince;
+    private static long restedAt;
+    private static long busySince, busySeen;
 
     /**
      * Before a key is handled (no dialog/menu has taken it, the player is not up). True when the press found nothing
@@ -85,14 +89,25 @@ final class NativeFocusGuard {
         ui.postDelayed(check, 650);
         if (!navKey(event.getKeyCode())) return false;
         String why = lost(activity);
-        if (why == null) return false;
-        if (why.startsWith("stranded")) {
+        if (why == null) { strandedSince = 0; return false; }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (strandedSince == 0) strandedSince = now;
+        if (why.startsWith("resting") && now - restedAt < 400) {
+            // mid hand-over (Home <-> menu takes a moment): a quick press waits for it, instead of the remote being forced somewhere
+            ui.removeCallbacks(check);
+            ui.postDelayed(check, 450);
+            swallowUp = event.getKeyCode();
+            return true;
+        }
+        // (someone hammering the remote because it is stuck must not keep putting the check off: after a moment, act now)
+        if ((why.startsWith("stranded") || why.startsWith("on a list")) && now - strandedSince < 900) {
             // the section holding it may still pass this press on (a slow hand-off): let it, and check again shortly after
             ui.removeCallbacks(check);
             ui.postDelayed(check, 300);
             return false;
         }
         boolean ok = recover(activity, why + " on " + KeyEvent.keyCodeToString(event.getKeyCode()));
+        strandedSince = 0;
         if (ok) swallowUp = event.getKeyCode();
         return ok;
     }
@@ -100,7 +115,6 @@ final class NativeFocusGuard {
     /** Why focus counts as lost, or null when it is fine (or something else has the remote now). */
     private static String lost(Activity a) {
         if (PlayerBridge.get().isPlayerForeground()) return null;
-        if (NativeNavigator.getGhostBusy()) return null; // a Home menu row is at work: the card gets the remote back when it is done
         ViewGroup content = a.findViewById(android.R.id.content);
         if (content == null) return null;
         for (int i = 0; i < content.getChildCount(); i++) {
@@ -108,6 +122,14 @@ final class NativeFocusGuard {
             if (c.getVisibility() == View.VISIBLE && (c instanceof NativeDialogView || c instanceof NativeMenuView
                 || c instanceof NativeWhatsNewView || c instanceof NativeScreensaverView || c instanceof NativeLibrariesView || c instanceof NativeProfileView)) return null;
         }
+        // a Home menu row is at work: the card gets the remote back when it is done. Only for so long: a row that never
+        // finished used to switch this whole check off until the app was restarted.
+        if (NativeNavigator.getGhostBusy()) {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (busySince == 0 || now - busySeen > 5000) busySince = now;
+            busySeen = now;
+            if (now - busySince < 10_000) return null;
+        } else busySince = 0;
         if (!anyPage(content)) return null; // still starting up: nothing to give it to yet
         View f = a.getCurrentFocus();
         if (f == null) return "no focus";
@@ -115,7 +137,16 @@ final class NativeFocusGuard {
         if (f == rest) return "resting";
         ViewGroup blocked = blockedSection(f);
         if (blocked != null) return "stranded in " + blocked.getClass().getSimpleName();
+        // the list itself has the remote instead of one of its cards (rows redrawn under it): no ring, arrows do nothing
+        if (f instanceof androidx.recyclerview.widget.RecyclerView && ((androidx.recyclerview.widget.RecyclerView) f).getChildCount() > 0) return "on a list, no card";
+        // Home's picture stays behind a title page or Settings: the remote down there moves things nobody can see
+        if (within(f, NativeHomeView.class) && (find(content, NativePageView.class) != null || find(content, NativeSettingsView.class) != null)) return "behind the page";
         return null;
+    }
+
+    private static boolean within(View f, Class<?> cls) {
+        for (View v = f; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) if (cls.isInstance(v)) return true;
+        return false;
     }
 
     private static ViewGroup blockedSection(View f) {
@@ -177,7 +208,7 @@ final class NativeFocusGuard {
         String how = null;
         try {
             // lost inside the page: it let go (nearly always Left to the menu) and nothing took it
-            if (f != null && inPage(f) && NativeChrome.INSTANCE.getOn()) {
+            if (f != null && inPage(f) && !why.startsWith("on a list") && !why.startsWith("behind") && NativeChrome.INSTANCE.getOn()) {
                 NativeChrome.INSTANCE.openMenu();
                 if (lost(a) == null) how = "menu";
             }
@@ -194,6 +225,8 @@ final class NativeFocusGuard {
                 if (c.requestFocus() && lost(a) == null) how = "top view " + c.getClass().getSimpleName();
             }
         } catch (Throwable t) { SpLog.swallowed(t); }
+        // Settings > Logs > Events: so a report of "the remote stopped working" comes with what happened
+        NativeAppLog.INSTANCE.add("remote", "Remote focus was lost (" + why + "): " + (how == null ? "nothing would take it" : "back on the " + how));
         android.util.Log.w("FocusGuard", why + " (" + (f == null ? "none" : f.getClass().getSimpleName()) + "): " + (how == null ? "nothing would take it" : "back on the " + how));
         return how != null;
     }

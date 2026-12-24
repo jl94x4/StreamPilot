@@ -492,7 +492,8 @@ final class NativeSettingsView extends FrameLayout {
 
     void focusKey(String key) {
         if (rows.isEmpty()) return;
-        if (android.os.SystemClock.uptimeMillis() - handoffAt < 300) return;
+        // (a stale request just after handing over to the menu is dropped; once the menu has been put away again it is a real one)
+        if (handoffAt >= NativeChrome.INSTANCE.getClosedAt() && android.os.SystemClock.uptimeMillis() - handoffAt < 300) return;
         int[] at = find(key);
         if (at == null) {
             int f = firstFocusable();
@@ -531,7 +532,23 @@ final class NativeSettingsView extends FrameLayout {
         boolean down = code == KeyEvent.KEYCODE_DPAD_DOWN;
         boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         if (!(left || right || up || down || ok)) return false;
-        if (focusRow < 0 || focusRow >= rows.size()) return true;
+        if (focusRow < 0 || focusRow >= rows.size() || !rows.get(focusRow).focusable) {
+            // the tab was rebuilt while the menu had the remote and the old row is gone: land on the first one
+            int first = firstFocusable();
+            if (first < 0) {
+                if (left && event.getAction() == KeyEvent.ACTION_DOWN) listener.onHandoff("left", PREFIX);
+                return left;
+            }
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                focusRow = first;
+                focusSub = 0;
+                ensureVisible(false);
+                body.invalidate();
+                scheduleNotify();
+            }
+            return true;
+        }
+        if (focusSub >= rows.get(focusRow).keys.length) focusSub = 0;
         if (ok) {
             if (event.getAction() == KeyEvent.ACTION_UP && event.getRepeatCount() == 0) activate();
             return true;

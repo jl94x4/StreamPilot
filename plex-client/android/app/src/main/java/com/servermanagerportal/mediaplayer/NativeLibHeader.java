@@ -311,7 +311,14 @@ final class NativeLibHeader extends FrameLayout {
         boolean down = code == KeyEvent.KEYCODE_DPAD_DOWN;
         boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         if (!(left || right || up || down || ok)) return false;
-        if (focusIdx < 0 || focusIdx >= tabs.size()) return true;
+        if (focusIdx < 0 || focusIdx >= tabs.size()) {
+            // the list changed under the remote: back onto something real, never a press swallowed for good
+            if (tabs.isEmpty()) return false;
+            focusIdx = focusIdx < 0 ? 0 : tabs.size() - 1;
+            body.invalidate();
+            scheduleNotify();
+            return true;
+        }
         if (ok) {
             if (event.getAction() == KeyEvent.ACTION_UP && event.getRepeatCount() == 0) listener.onOpen(PREFIX + tabs.get(focusIdx).key);
             return true;

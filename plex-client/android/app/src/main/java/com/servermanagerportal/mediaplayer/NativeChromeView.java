@@ -686,7 +686,9 @@ final class NativeChromeView extends FrameLayout {
 
     void focusKey(String key) {
         if (items.isEmpty() && npItems.isEmpty()) return;
-        if (android.os.SystemClock.uptimeMillis() - handoffAt < 300) return;
+        // just handed over: a late request from before that must not take the remote back. Opened again since, it is a real one
+        // (Right then Left in one quick movement left the menu open with nothing on it)
+        if (handoffAt >= NativeChrome.INSTANCE.getOpenedAt() && android.os.SystemClock.uptimeMillis() - handoffAt < 300) return;
         int np = npIndexOf(key);
         if (np >= 0) {
             handedOff = false;
@@ -733,7 +735,14 @@ final class NativeChromeView extends FrameLayout {
         boolean menu = code == KeyEvent.KEYCODE_MENU;
         if (!(left || right || up || down || ok || menu)) return false;
         if (npFocus >= 0 && npFocus < npItems.size()) return handleNpKey(event, left, right, down, ok);
-        if (focusIdx < 0 || focusIdx >= items.size()) return true;
+        if (focusIdx < 0 || focusIdx >= items.size()) {
+            // the list changed under the remote: back onto something real, never a press swallowed for good
+            if (items.isEmpty()) return false;
+            focusIdx = focusIdx < 0 ? 0 : items.size() - 1;
+            body.invalidate();
+            scheduleNotify();
+            return true;
+        }
         if (menu) {
             // The remote's Menu key: same as holding OK (library options for a library row).
             if (event.getAction() == KeyEvent.ACTION_UP) listener.onLongPress(PREFIX + items.get(focusIdx).key);
