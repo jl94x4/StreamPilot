@@ -77,6 +77,16 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.940': [
+        {
+            title: 'Changed',
+            items: [
+                'Fixed: the episode title and description now change as soon as you move along a season, without waiting for the server',
+                'Fixed: the remote could be left with nothing highlighted, for example after quickly leaving and reopening the side menu',
+                'Fixed: Settings and other screens could stop responding to the remote after reloading',
+            ],
+        },
+    ],
     '1.0.939': [
         {
             title: 'Changed',
