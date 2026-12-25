@@ -83,6 +83,9 @@ final class PlayerKeyHandler {
 
         void togglePlayPause();
 
+        /** Playing, with the setting on: OK with the controls hidden only brings them up. */
+        boolean okShowsControlsFirst();
+
         void focusPlayPauseButton();
 
         boolean isSeekBarFocused();
@@ -452,6 +455,14 @@ final class PlayerKeyHandler {
             if (!downSeen) return Result.HANDLED;
             if (!host.chromeVisible() && confirm && host.trySkipFromRemote()) return Result.HANDLED;
             if (confirm && host.facesNamed() && host.openPickedFace()) return Result.HANDLED;
+            // Look without stopping: the first OK shows the controls and info, with the remote
+            // on Play/Pause. The play/pause key still pauses straight away.
+            if (confirm && !host.chromeVisible() && !host.facesNamed() && !host.musicMode()
+                && host.okShowsControlsFirst()) {
+                host.bumpChrome();
+                host.focusPlayPauseButton();
+                return Result.HANDLED;
+            }
             host.togglePlayPause();
             return Result.HANDLED;
         }

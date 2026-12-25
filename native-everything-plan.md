@@ -1752,3 +1752,4 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - 25 Dec: the details of every card on the saved Home are kept with it, so a row drawn at launch does not show a picture with no text.
 - 25 Dec: Settings > Title pages has a theme music volume (quiet, medium, loud; medium is the old level).
 - 25 Dec: Settings > Audio & Subtitles on a TV shows a sample line in the picked size, colour, background and position.
+- 25 Dec: player: OK with the controls hidden now shows them (focus on Play/Pause) instead of pausing; the next OK pauses (when already paused, OK resumes at once). Settings > Playback "OK shows the controls first", on by default. The play/pause key, skip intro/credits and music are unchanged.

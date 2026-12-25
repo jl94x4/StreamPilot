@@ -166,6 +166,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("playerInfoChips")
         r.tg("plexPlayerLayout")
         r.tg("skipResumePrompt")
+        r.tg("okShowsControls", hintKey = "okShowsControlsHint")
         r.ch("seekBackSec", settings.optInt("seekBackSec", 10).toString(), secondsOf(listOf(5, 10, 15, 30, 60)))
         r.ch("seekForwardSec", settings.optInt("seekForwardSec", 10).toString(), secondsOf(listOf(5, 10, 15, 30, 60)))
         r.ch("controlsTimeoutSec", settings.optInt("controlsTimeoutSec", 5).toString(), secondsOf(listOf(3, 5, 10, 15)))

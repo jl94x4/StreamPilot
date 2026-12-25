@@ -57,7 +57,7 @@ class SettingsSchemaTest {
     /** Rows added after the page's scan was recorded. */
     private fun withoutNewRows(rows: JSONArray): JSONArray {
         val out = JSONArray()
-        for (i in 0 until rows.length()) if (rows.getJSONObject(i).optString("t") !in setOf("Plex-style row changes", "Continue Watching layout", "Version to play", "Theme music volume", "This is how your subtitles will look.")) out.put(rows.getJSONObject(i))
+        for (i in 0 until rows.length()) if (rows.getJSONObject(i).optString("t") !in setOf("Plex-style row changes", "Continue Watching layout", "Version to play", "Theme music volume", "OK shows the controls first", "This is how your subtitles will look.")) out.put(rows.getJSONObject(i))
         return out
     }
 

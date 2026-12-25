@@ -428,6 +428,12 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         }
 
         @Override
+        public boolean okShowsControlsFirst() {
+            // Only while it plays: OK on a paused picture resumes at once, controls up or not.
+            return okShowsControls && player != null && player.getPlayWhenReady();
+        }
+
+        @Override
         public void focusPlayPauseButton() {
             if (playPauseBtn != null) playPauseBtn.requestFocus();
         }
@@ -698,6 +704,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     private String skipIntroMode = "manual";
     private String skipCreditsMode = "manual";
     private int rewindOnResumeSec;
+    private boolean okShowsControls = true;
     private long pausePositionMs = -1;
     private int audioBoost = 100;
     private String burnSubtitles = "auto";
@@ -2196,6 +2203,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             } else if (root.has("autoSkipCredits")) {
                 skipCreditsMode = autoSkipCredits ? "auto" : "manual";
             }
+            if (root.has("okShowsControls")) okShowsControls = root.optBoolean("okShowsControls", okShowsControls);
             if (root.has("rewindOnResumeSec")) {
                 int n = root.optInt("rewindOnResumeSec", rewindOnResumeSec);
                 if (n == 0 || n == 5 || n == 10 || n == 15 || n == 20 || n == 30) rewindOnResumeSec = n;

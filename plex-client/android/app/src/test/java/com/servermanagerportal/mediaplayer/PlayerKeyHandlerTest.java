@@ -47,6 +47,7 @@ public class PlayerKeyHandlerTest {
         boolean seekBarFocused;
         boolean settingsButton = true;
         boolean skipChip;
+        boolean okFirst;
 
         @Override public boolean isOptionDialogShowing() { return menuOpen; }
         @Override public void popMenuOrClose() { calls.add("popMenu"); }
@@ -76,6 +77,7 @@ public class PlayerKeyHandlerTest {
         @Override public void showSettingsRoot() { calls.add("settings"); }
         @Override public void applyPlayPause(boolean play) { calls.add(play ? "play" : "pause"); }
         @Override public void togglePlayPause() { calls.add("toggle"); }
+        @Override public boolean okShowsControlsFirst() { return okFirst; }
         @Override public void focusPlayPauseButton() { calls.add("focusPlay"); }
         @Override public boolean isSeekBarFocused() { return seekBarFocused; }
         @Override public boolean hasSettingsButton() { return settingsButton; }
@@ -274,5 +276,26 @@ public class PlayerKeyHandlerTest {
         assertEquals(PlayerKeyHandler.Result.HANDLED, keys.dispatchKeyEvent(down(KeyEvent.KEYCODE_INFO)));
         assertEquals(PlayerKeyHandler.Result.SUPER, keys.dispatchKeyEvent(down(KeyEvent.KEYCODE_DPAD_UP)));
         assertEquals(List.of("toggleStats"), host.calls);
+    }
+
+    @Test
+    public void okWithControlsHiddenOnlyShowsThemWhenAsked() {
+        host.okFirst = true;
+        pressInPlayer(KeyEvent.KEYCODE_DPAD_CENTER);
+        keys.onKeyUp(KeyEvent.KEYCODE_DPAD_CENTER);
+        assertEquals(List.of("trySkip", "bump", "focusPlay"), host.calls);
+
+        setUp();
+        host.okFirst = true;
+        host.chromeVisible = true;
+        pressInPlayer(KeyEvent.KEYCODE_DPAD_CENTER);
+        keys.onKeyUp(KeyEvent.KEYCODE_DPAD_CENTER);
+        assertEquals(List.of("toggle"), host.calls);
+
+        setUp();
+        host.okFirst = true;
+        pressInPlayer(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
+        keys.onKeyUp(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
+        assertEquals(List.of("toggle"), host.calls);
     }
 }
