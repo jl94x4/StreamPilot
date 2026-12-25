@@ -1750,3 +1750,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - 25 Dec: the details line on Home and title pages is spaced more tightly, with a dot between each part.
 - 25 Dec: Home shows an episode's name on its own line, a short date (24 Dec 2026) and the age rating once (the chip beside it is the resolution).
 - 25 Dec: the details of every card on the saved Home are kept with it, so a row drawn at launch does not show a picture with no text.
+- 25 Dec: Settings > Title pages has a theme music volume (quiet, medium, loud; medium is the old level).
+- 25 Dec: Settings > Audio & Subtitles on a TV shows a sample line in the picked size, colour, background and position.

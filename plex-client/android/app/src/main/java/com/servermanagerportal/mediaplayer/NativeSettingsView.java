@@ -5,6 +5,9 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.Shader;
+import android.graphics.LinearGradient;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.os.Handler;
@@ -44,6 +47,11 @@ final class NativeSettingsView extends FrameLayout {
         String d = "";
         String v = "";
         String style = "";
+        /** The subtitle preview row: the picked size (%), colour, background and position. */
+        int subSize;
+        String subColor = "";
+        String subBg = "";
+        String subPos = "";
         boolean on;
         boolean err;
         int n;
@@ -144,6 +152,10 @@ final class NativeSettingsView extends FrameLayout {
                 r.d = o.optString("d");
                 r.v = o.optString("v");
                 r.style = o.optString("style");
+                r.subSize = o.optInt("size", 100);
+                r.subColor = o.optString("color");
+                r.subBg = o.optString("bg");
+                r.subPos = o.optString("pos");
                 r.on = o.optBoolean("on", false);
                 r.err = o.optBoolean("err", false);
                 r.n = o.optInt("n", 0);
@@ -359,6 +371,11 @@ final class NativeSettingsView extends FrameLayout {
                     r.titleL = wrap(r.t, p, (int) W);
                     r.h = r.titleL.getHeight();
                     gapBefore = ver ? 30 : 2;
+                    break;
+                }
+                case "subpreview": {
+                    r.h = 300 * u;
+                    gapBefore = 8;
                     break;
                 }
                 case "toggle":
@@ -905,6 +922,9 @@ final class NativeSettingsView extends FrameLayout {
                 case "tabs":
                     drawTabs(c, r, rowFocus);
                     break;
+                case "subpreview":
+                    drawSubtitlePreview(c, r, W);
+                    break;
                 case "toggle":
                 case "choice":
                 case "heart":
@@ -925,6 +945,42 @@ final class NativeSettingsView extends FrameLayout {
                 default:
                     break;
             }
+        }
+
+        /** A plain "scene" with the sample line on it, at the size, colour, background and height the player would use on this screen. */
+        private void drawSubtitlePreview(Canvas c, Row r, float W) {
+            float rad = 20 * u;
+            box.set(0, r.y, W, r.y + r.h);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(new LinearGradient(0, r.y, 0, r.y + r.h, Color.rgb(96, 110, 128), Color.rgb(28, 30, 36), Shader.TileMode.CLAMP));
+            c.drawRoundRect(box, rad, rad, paint);
+            paint.setShader(null);
+            // the player's text is 5.33% of the picture's height at 100%
+            float size = 0.0533f * 1080f * u * Math.max(50, Math.min(200, r.subSize)) / 100f;
+            int ink;
+            try {
+                ink = Color.parseColor(r.subColor);
+            } catch (Exception ignored) {
+                ink = Color.WHITE;
+            }
+            tp.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            tp.setTextSize(size);
+            tp.setLetterSpacing(0f);
+            float max = W - 2 * PAD_X * u;
+            if (tp.measureText(r.t) > max) tp.setTextSize(size = size * max / tp.measureText(r.t));
+            float tw = tp.measureText(r.t);
+            float line = size * 1.25f;
+            float margin = r.h * 0.08f;
+            float top = "top".equals(r.subPos) ? r.y + margin : "middle".equals(r.subPos) ? r.y + (r.h - line) / 2f : r.y + r.h - margin - line;
+            float x = (W - tw) / 2f;
+            if ("dim".equals(r.subBg) || "solid".equals(r.subBg)) {
+                paint.setColor(Color.argb("dim".equals(r.subBg) ? 110 : 220, 0, 0, 0));
+                c.drawRect(x - size * 0.2f, top, x + tw + size * 0.2f, top + line, paint);
+            }
+            tp.setColor(ink);
+            tp.setShadowLayer(size * 0.06f, size * 0.05f, size * 0.05f, Color.BLACK);
+            c.drawText(r.t, x, top + line / 2f - (tp.ascent() + tp.descent()) / 2f, tp);
+            tp.clearShadowLayer();
         }
 
         private void card(Canvas c, Row r, float W, boolean focus, int tint) {

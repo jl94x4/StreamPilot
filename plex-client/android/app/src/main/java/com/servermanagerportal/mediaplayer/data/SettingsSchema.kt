@@ -42,6 +42,10 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             return if (n > 1) "$base#$n" else base
         }
         fun heading(title: String) { out.put(JSONObject().put("k", "h").put("t", title)) }
+        /** A sample line drawn the way the player draws subtitles, from the values picked on this tab (TV only). */
+        fun subtitlePreview(sample: String, size: Int, color: String, background: String, position: String) {
+            out.put(JSONObject().put("k", "subpreview").put("t", sample).put("size", size).put("color", color).put("bg", background).put("pos", position))
+        }
         fun note(text: String, err: Boolean = false) { out.put(JSONObject().put("k", "p").put("t", text).put("err", err)) }
         fun choice(title: String, hint: String, value: String, options: List<Option>, act: Act? = null) {
             val key = key("choice", title)
@@ -204,6 +208,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("nightMode")
         r.heading(t("settingsSectionSubtitles"))
         r.ch("subtitleMode", str("subtitleMode", "forced"), listOf(Option("off", t("subtitleModeOff")), Option("forced", t("subtitleModeForced")), Option("always", t("subtitleModeAlways"))))
+        r.subtitlePreview(t("subtitlePreviewSample"), settings.optInt("subtitleSize", 100), str("subtitleColor", "#ffffff"), str("subtitleBackground", "none"), str("subtitlePosition", "bottom"))
         r.ch("subtitleSize", settings.optInt("subtitleSize", 100).toString(), listOf(50, 60, 75, 100, 125, 150, 200).map { Option(it.toString(), "$it%") })
         r.ch("subtitleColor", str("subtitleColor", "#ffffff"), listOf(Option("#ffffff", "White"), Option("#ffe566", "Yellow"), Option("#7dd3fc", "Cyan")))
         r.ch("subtitleBackground", str("subtitleBackground", "none"), listOf(Option("none", t("subtitleBackgroundNone")), Option("dim", t("subtitleBackgroundDim")), Option("solid", t("subtitleBackgroundSolid"))))
@@ -216,6 +221,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         val r = Rows("titles", acts)
         r.heading(t("settingsSectionTitlePage"))
         r.tg("playThemeTunes")
+        if (settings.optBoolean("playThemeTunes", true)) r.ch("themeTuneVolume", str("themeTuneVolume", "medium"), options("themeTuneVolume", listOf("quiet", "medium", "loud")))
         r.tg("trailerPreview")
         r.tg("trailerOnUp")
         r.tg("skipSingleSeason")

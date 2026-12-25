@@ -362,7 +362,8 @@ object NativeNavigator {
         val ps = NativeSettings(AppPrefs(context)).player()
         val mode = if (top == null || top.person) 0 else if (ps.optBoolean("trailerPreview", false)) 1 else if (ps.optBoolean("trailerOnUp", false)) 2 else 0
         NativeTrailerPreview.sync(context, top?.extras?.optJSONObject("itemJson"), if (mode != 0) try { trailerOf(JSONObject(top!!.json)) } catch (_: Exception) { null } else null, top?.serverId, mode)
-        NativeThemeTune.sync(top?.extras?.optJSONObject("itemJson"), top != null && NativeSettings(AppPrefs(context)).player().optBoolean("playThemeTunes", true))
+        val tune = NativeSettings(AppPrefs(context)).player()
+        NativeThemeTune.sync(top?.extras?.optJSONObject("itemJson"), top != null && tune.optBoolean("playThemeTunes", true), tune.optString("themeTuneVolume", "medium"))
     }
 
     /** The activity came back (the player closed): draw the page on top again, with its backdrop; the page keeps its focus. */

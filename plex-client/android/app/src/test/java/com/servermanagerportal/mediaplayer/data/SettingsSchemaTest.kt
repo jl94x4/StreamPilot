@@ -57,7 +57,7 @@ class SettingsSchemaTest {
     /** Rows added after the page's scan was recorded. */
     private fun withoutNewRows(rows: JSONArray): JSONArray {
         val out = JSONArray()
-        for (i in 0 until rows.length()) if (rows.getJSONObject(i).optString("t") !in setOf("Plex-style row changes", "Continue Watching layout", "Version to play")) out.put(rows.getJSONObject(i))
+        for (i in 0 until rows.length()) if (rows.getJSONObject(i).optString("t") !in setOf("Plex-style row changes", "Continue Watching layout", "Version to play", "Theme music volume", "This is how your subtitles will look.")) out.put(rows.getJSONObject(i))
         return out
     }
 
@@ -67,8 +67,8 @@ class SettingsSchemaTest {
         same("screensaver", schema.screensaver())
         same("home", withoutNewRows(schema.home(cwSeasonPoster = false)))
         same("playback", withoutNewRows(schema.playback()))
-        same("audio", schema.audio())
-        same("titles", schema.titles())
+        same("audio", withoutNewRows(schema.audio()))
+        same("titles", withoutNewRows(schema.titles()))
         same("display", schema.display())
     }
 
