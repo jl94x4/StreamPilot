@@ -32,6 +32,8 @@ final class NativeBillboardView extends FrameLayout {
     private static final float WIDTH = 840f;
     /** The synopsis runs narrower than the copy block, so more of the picture shows beside it. */
     private static final float SUMMARY_W = 760f;
+    /** The date line may run past the copy block, over the picture, so a long one keeps the same text size. */
+    private static final float META_W = 1600f;
     private static final float HEIGHT = 420f;
     private static final float BOTTOM = 472f;      // the block's bottom edge, from the top of the screen
     private static final float LOGO_H = 84f;
@@ -124,7 +126,8 @@ final class NativeBillboardView extends FrameLayout {
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.BOTTOM | Gravity.START);
-        addView(content, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        content.setClipChildren(false);
+        addView(content, new LayoutParams(dp(WIDTH), ViewGroup.LayoutParams.MATCH_PARENT));
 
         svc = new ImageView(context);
         svc.setAdjustViewBounds(true);
@@ -195,7 +198,7 @@ final class NativeBillboardView extends FrameLayout {
         chp.leftMargin = dp(4);
         agePill.addView(chevron, chp);
         // A little more room above and below the date / length / rating line.
-        LinearLayout.LayoutParams metaLp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP - 1f);
+        LinearLayout.LayoutParams metaLp = lp(dp(META_W), ViewGroup.LayoutParams.WRAP_CONTENT, GAP - 1f);
         metaLp.topMargin = dp(4f);
         metaLp.bottomMargin = dp(GAP + 2f); // air between the two rows
         content.addView(metaRow, metaLp);
@@ -220,7 +223,7 @@ final class NativeBillboardView extends FrameLayout {
 
     /** The slot inside the Home view: the page's billboard rect. */
     static FrameLayout.LayoutParams slot(float density) {
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Math.round(WIDTH * density), Math.round(HEIGHT * density));
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Math.round(META_W * density), Math.round(HEIGHT * density));
         p.leftMargin = Math.round(LEFT * density);
         p.topMargin = Math.round((BOTTOM - HEIGHT) * density);
         return p;
@@ -463,7 +466,7 @@ final class NativeBillboardView extends FrameLayout {
                 for (int i = 0; i < parts.length(); i++) {
                     JSONObject p = parts.optJSONObject(i);
                     if (p == null) continue;
-                    if (needSep && sb.length() > 0) sb.append("\u2003\u2002");
+                    if (needSep && sb.length() > 0) appendColored(sb, "  \u00B7  ", Color.argb(140, 255, 255, 255));
                     String kind = p.optString("k");
                     int color = "future".equals(kind) ? accent : "orange".equals(kind) ? 0xFFE5A00D : "title".equals(kind) ? 0xFFFFFFFF : Color.argb(209, 255, 255, 255);
                     int from = sb.length();
@@ -504,7 +507,7 @@ final class NativeBillboardView extends FrameLayout {
         }
         CharSequence line = meta.getText();
         if (meta.getVisibility() == VISIBLE) text += android.text.Layout.getDesiredWidth(line, meta.getPaint()); // counts the boxes
-        float room = dp(WIDTH) - fixed - dp(4); // the text shadow's edge
+        float room = dp(META_W) - fixed - dp(4); // the text shadow's edge
         if (text <= room || text <= 0f) return;
         float px = META_PX * density * Math.max(META_MIN, room / text);
         meta.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) Math.floor(px));
@@ -646,25 +649,38 @@ final class NativeBillboardView extends FrameLayout {
         }
     }
 
-    /** A part of the date line drawn in a box: outlined for the rating, filled for "rating • resolution". */
+    /** A part of the date line drawn in a box: outlined for the rating; "rating • resolution" is filled too. */
     private static final class BoxSpan extends android.text.style.ReplacementSpan {
         private final boolean outline;
         private final float d;
         BoxSpan(boolean outline, float density) { this.outline = outline; this.d = density; }
 
         @Override public int getSize(android.graphics.Paint p, CharSequence text, int start, int end, android.graphics.Paint.FontMetricsInt fm) {
-            if (fm != null) p.getFontMetricsInt(fm);
-            return Math.round(p.measureText(text, start, end) + 22f * d * p.getTextSize() / (21f * d));
+            if (fm != null) {
+                p.getFontMetricsInt(fm);
+            }
+            return Math.round(p.measureText(text, start, end) + p.getTextSize() * 1.05f);
         }
 
         @Override public void draw(android.graphics.Canvas c, CharSequence text, int start, int end, float x, int top, int y, int bottom, android.graphics.Paint p) {
             float w = getSize(p, text, start, end, null), pad = (w - p.measureText(text, start, end)) / 2f;
+            float h = p.getTextSize() * 0.6f, mid = y + (p.ascent() + p.descent()) / 2f;
+            // Whole pixels, or one side of the outline is smeared over two rows and looks thinner than the rest.
+            float sw = Math.max(1f, (float) Math.floor(d));
+            android.graphics.RectF r = new android.graphics.RectF(Math.round(x + d), Math.round(mid - h), Math.round(x + w - d), Math.round(mid + h));
             android.graphics.Paint box = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            box.setStyle(outline ? android.graphics.Paint.Style.STROKE : android.graphics.Paint.Style.FILL);
-            box.setStrokeWidth(1.4f * d);
-            box.setColor(outline ? 0x99FFFFFF : 0xB3000000);
-            float inset = outline ? d : 0f, h = p.getTextSize() * 0.55f, mid = y + (p.ascent() + p.descent()) / 2f;
-            c.drawRoundRect(x + inset, mid - h, x + w - inset, mid + h, 5f * d, 5f * d, box);
+            if (!outline) {
+                box.setColor(0xB3000000);
+                // Inside the outline only, so the white has the same background on every side.
+                r.inset(sw, sw);
+                c.drawRoundRect(r, 4f * d - sw / 2f, 4f * d - sw / 2f, box);
+                r.inset(-sw, -sw);
+            }
+            box.setStyle(android.graphics.Paint.Style.STROKE);
+            box.setStrokeWidth(sw);
+            box.setColor(0x66FFFFFF);
+            r.inset(sw / 2f, sw / 2f);
+            c.drawRoundRect(r, 4f * d, 4f * d, box);
             c.drawText(text, start, end, x + pad, y, p);
         }
     }

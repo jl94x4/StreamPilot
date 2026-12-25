@@ -747,10 +747,13 @@ final class NativePageView extends FrameLayout {
         return e;
     }
 
-    /** The rating in its outline and the "rating • resolution" chip: text on a box, no glyph. */
+    /** The rating in its outline and the outlined "rating • resolution" chip: text on a box, no glyph. */
     private static boolean boxKind(String kind) {
         return "box".equals(kind) || "chip".equals(kind);
     }
+
+    /** Units between two items of a meta chips row; a dot sits in the middle. */
+    private static final float CHIP_GAP = 9f;
 
     /** Width in units of a meta chips row as drawChips lays it out, without the trailing gap. */
     private float chipsWidth(Node n) {
@@ -761,9 +764,9 @@ final class NativePageView extends FrameLayout {
             TextPaint tp = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             tp.setTypeface(NativeFonts.face(getContext(), 500));
             tp.setTextSize(9f * k);
-            x += tp.measureText(c.text) / k + 15f;
+            x += tp.measureText(c.text) / k + CHIP_GAP;
         }
-        return Math.max(0f, x - 15f);
+        return Math.max(0f, x - CHIP_GAP);
     }
 
     /** An action pill's width in units: label x + the label's text width + the right padding. */
@@ -1783,7 +1786,16 @@ final class NativePageView extends FrameLayout {
         /** The meta chips of a title page, drawn as NativeDetailsText draws them (sizes in the container's 960 units). */
         private void drawChips(Canvas canvas, Node n) {
             float x = n.x, cy = n.y + 8f;
+            boolean first = true;
             for (Node c : n.kids) {
+                if (!first) {
+                    // A dot in the middle of the gap the last item left.
+                    TextPaint dot = heroText(9f, 500, 0x8CFFFFFF);
+                    dot.setShadowLayer(3.5f * k, 0f, 0.5f * k, PageShade.shadowColor());
+                    Paint.FontMetrics dm = dot.getFontMetrics();
+                    canvas.drawText("\u00B7", (x - CHIP_GAP / 2f) * k - dot.measureText("\u00B7") / 2f, cy * k - (dm.ascent + dm.descent) / 2f, dot);
+                }
+                first = false;
                 boolean csm = "csm".equals(c.url);
                 if (!c.url.isEmpty() && !boxKind(c.url)) {
                     if (c.iconView == null) c.iconView = NativeDetailsText.chipIcon(getContext(), accent, c.url);
@@ -1799,16 +1811,25 @@ final class NativePageView extends FrameLayout {
                 if (boxed) {
                     boolean outline = "box".equals(c.url);
                     fillP.setShader(null);
-                    fillP.setStyle(outline ? Paint.Style.STROKE : Paint.Style.FILL);
-                    fillP.setStrokeWidth(Math.max(1f, 0.7f * k));
-                    fillP.setColor(outline ? 0x99FFFFFF : 0xB3000000);
-                    rect.set(x * k, (cy - 7f) * k, (x + tw + 10f) * k, (cy + 7f) * k);
+                    float sw = Math.max(1f, (float) Math.floor(0.55f * k));
+                    rect.set(Math.round(x * k), Math.round((cy - 6f) * k), Math.round((x + tw + 10f) * k), Math.round((cy + 6f) * k));
+                    if (!outline) {
+                        fillP.setStyle(Paint.Style.FILL);
+                        fillP.setColor(0xB3000000);
+                        rect.inset(sw, sw);
+                        canvas.drawRoundRect(rect, 3f * k - sw / 2f, 3f * k - sw / 2f, fillP);
+                        rect.inset(-sw, -sw);
+                    }
+                    fillP.setStyle(Paint.Style.STROKE);
+                    fillP.setStrokeWidth(sw);
+                    fillP.setColor(0x66FFFFFF);
+                    rect.inset(sw / 2f, sw / 2f);
                     canvas.drawRoundRect(rect, 3f * k, 3f * k, fillP);
                     fillP.setStyle(Paint.Style.FILL);
                     x += 5f;
                 }
                 canvas.drawText(c.text, x * k, cy * k - (fm.ascent + fm.descent) / 2f, tp);
-                x += tw + (boxed ? 5f : 0f) + 15f;
+                x += tw + (boxed ? 5f : 0f) + CHIP_GAP;
             }
         }
 

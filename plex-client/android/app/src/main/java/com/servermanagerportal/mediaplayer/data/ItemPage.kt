@@ -94,7 +94,7 @@ class ItemPage {
             // 17.5 units from the top (was 9.5): the bar sat too close to the screen edge
             blocks.put(JSONObject().put("type", "spacer").put("h", 17.5))
             blocks.put(JSONObject().put("type", "row").put("widths", JSONArray().put(-3.0).put(0.0)).put("gap", 0.0).put("vcenter", false).put("children", JSONArray()
-                .put(JSONObject().put("type", "box").put("pad", 2.75).put("maxW", 560.0).put("radius", 14.0).put("lights", true).put("fill", if (glass) "#26FFFFFF" else "#A6000000").apply { if (glass) put("border", 0.5).put("borderColor", "#33FFFFFF") }.put("children", arr(inner)))
+                .put(JSONObject().put("type", "box").put("pad", 2.75).put("maxW", 560.0).put("radius", 14.0).put("lights", true).put("fill", if (glass) "#26FFFFFF" else "#A6000000").put("border", 0.5).put("borderColor", "#4DFFFFFF").put("children", arr(inner)))
                 .put(JSONObject().put("type", "spacer").put("h", 1.0))))
         }
         // a movie page has room: its clear logo gets a bigger box (the gap above shrinks by the same amount, so nothing below moves)
