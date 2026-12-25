@@ -1748,3 +1748,5 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - 24 Dec: the Show / Season switch on title pages has a thin faint outline.
 - 25 Dec: The rating boxes on Home and title pages are now only as tall as the text row, with narrower side padding (they stood well above and below it).
 - 25 Dec: the details line on Home and title pages is spaced more tightly, with a dot between each part.
+- 25 Dec: Home shows an episode's name on its own line, a short date (24 Dec 2026) and the age rating once (the chip beside it is the resolution).
+- 25 Dec: the details of every card on the saved Home are kept with it, so a row drawn at launch does not show a picture with no text.

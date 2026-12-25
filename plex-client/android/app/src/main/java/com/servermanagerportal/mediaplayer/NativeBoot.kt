@@ -703,6 +703,8 @@ object NativeBoot {
             val libs = home.optJSONArray("libraries") ?: JSONArray()
             val me = try { NativeItemExtras.routes(context).handle("/api/media-player/me", "GET", "", JSONObject(), setOf("all")) } catch (_: Exception) { null }
             AppPrefs(context).put(homeCacheKey(), JSONObject().put("at", System.currentTimeMillis()).put("rows", json).put("hero", NativeHero.snapshot(30)).put("libs", libs).put("thumb", me?.optString("thumb")?.takeIf { it != "null" }.orEmpty()).put("name", me?.optString("username").orEmpty()).toString())
+            // The rows just saved are what the next launch draws: their cards' details are saved with them, or those show no text until the server answers.
+            if (isTv(context)) NativeHero.saveCards(context, homeCacheKey(), json)
         } catch (e: Exception) { android.util.Log.w("NativeBoot", "home cache save: ${SpLog.msg(e)}") }
     }
 

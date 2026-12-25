@@ -90,6 +90,8 @@ final class NativeBillboardView extends FrameLayout {
     private final ImageView logo;
     private final TextView title;
     private final TextView tagline;
+    /** An episode's name, on its own line above the details. */
+    private final TextView episode;
     private final LinearLayout metaRow;
     /** The title page's ratings row (Rotten Tomatoes, IMDb, TMDB, TVDB) under the date line. */
     private final LinearLayout pillsRow;
@@ -150,6 +152,11 @@ final class NativeBillboardView extends FrameLayout {
         tagline.setMaxLines(1);
         tagline.setEllipsize(TextUtils.TruncateAt.END);
         content.addView(tagline, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, GAP));
+
+        episode = text(context, 26f, 600, 1f, 0xFFFFFFFF);
+        episode.setMaxLines(1);
+        episode.setEllipsize(TextUtils.TruncateAt.END);
+        content.addView(episode, lp(dp(SUMMARY_W), ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
 
         metaRow = new LinearLayout(context);
         metaRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -444,6 +451,9 @@ final class NativeBillboardView extends FrameLayout {
         String tag = o.optString("tagline");
         tagline.setVisibility(tag.isEmpty() ? GONE : VISIBLE);
         tagline.setText(tag);
+        String ep = o.optString("episode");
+        episode.setVisibility(ep.isEmpty() ? GONE : VISIBLE);
+        episode.setText(ep);
 
         boolean isWatched = o.optBoolean("watched", false);
         pillsDone = o.optBoolean("pillsDone", false);

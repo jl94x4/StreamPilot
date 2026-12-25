@@ -335,21 +335,25 @@ object NativeHero {
         val ep = Js.number(item.opt("index")).let { if (it.isNaN()) 0.0 else it }
         val epCode = if (episode && season > 0 && ep > 0) "S${season.toInt()} E${ep.toInt()}" else ""
         val epTitle = if (!episode) "" else str(item.opt("episodeTitle")).ifEmpty { if (str(item.opt("showTitle")).isNotEmpty() && str(item.opt("title")).isNotEmpty() && str(item.opt("title")) != str(item.opt("showTitle"))) str(item.opt("title")) else "" }.trim()
-        val env = ItemChips.Env({ k, v -> t(k, v) }, "en", dateFormat)
+        // The long formats take the short month here ("24 Dec 2026"): the line has a lot to carry.
+        val shortFormat = if (dateFormat in setOf("long", "longDayFirst", "ordinal", "weekday")) "shortDayFirst" else dateFormat
+        val env = ItemChips.Env({ k, v -> t(k, v) }, "en", shortFormat)
         val dateText = try { ItemChips.date(item.opt("originallyAvailableAt"), env) } catch (_: Exception) { "" }
         val year = if (episode) "" else str(item.opt("year"))
         val parts = JSONArray()
         fun part(text: String, k: String = "") { if (text.isNotEmpty()) parts.put(JSONObject().put("t", text).put("k", k)) }
         val trailer = item.optBoolean("trailerRow")
-        part(if (seasonCard) str(item.opt("seasonName")) else epCode); part(epTitle, "title"); val upcoming = str(item.opt("originallyAvailableAt")).take(10) > java.time.LocalDate.now().toString()
+        part(if (seasonCard) str(item.opt("seasonName")) else epCode); val upcoming = str(item.opt("originallyAvailableAt")).take(10) > java.time.LocalDate.now().toString()
         part(if (year.isNotEmpty() && !trailer && !upcoming) year else dateText.ifEmpty { year }, if (trailer && dateText.isNotEmpty()) "orange" else ""); part(str(item.opt("trailerWhere")), "orange")
         part(ItemChips.duration(item.opt("durationMs"))); part(PlexRows.genres(item))
         val rating = str(item.opt("contentRating")).trim()
-        part(PlexRows.boxed(rating), "box"); part(PlexRows.ratingChip(rating, item), "chip")
+        // the rating shows once, in its box; the chip beside it is the resolution alone
+        part(PlexRows.boxed(rating), "box"); if (rating.isNotEmpty()) part(PlexRows.resolution(item), "chip")
         val directors = item.optJSONArray("directors")?.let { a -> (0 until a.length()).map { str(a.opt(it)) }.filter { it.isNotEmpty() } } ?: emptyList()
         val cast = item.optJSONArray("cast")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> str(o.opt("name")) } }.filter { it.isNotEmpty() } } ?: emptyList()
         val castText = listOf(if (directors.isNotEmpty()) t("mediaPlayerPage.directedByNames", mapOf("names" to directors.take(2).joinToString(", "))) else "", cast.take(4).joinToString(", ")).filter { it.isNotEmpty() }.joinToString("\n")
         return JSONObject().put("key", str(item.opt("ratingKey"))).put("dir", "").put("logo", ItemImages.logo(str(item.opt("logo"))) ?: "").put("title", title)
+            .put("episode", epTitle)
             .put("tagline", if (!seasonCard && epCode.isEmpty() && epTitle.isEmpty()) str(item.opt("tagline")).trim() else "").put("watched", item.optBoolean("watched"))
             .put("meta", parts).put("pillsDone", settled.contains(str(item.opt("ratingKey"))) || memo.containsKey(str(item.opt("ratingKey")))).put("csm", item.optJSONObject("commonSenseMedia")?.optString("ageLabel").orEmpty().let { if (it == "null") "" else it }).put("pills", try { PlexRows.order(ItemChips.ratingPills(item.optJSONObject("ratings"), sources)) } catch (_: Exception) { JSONArray() }).put("summary", str(item.opt("summary")).trim()).put("cast", castText)
             .put("svc", "").put("svcData", try { appContext?.let { BrandLogo.data(it, item, false) { ui.post { if (current == Js.str(item.opt("ratingKey"))) { lastKey = ""; focus(current) } } } }.orEmpty() } catch (_: Throwable) { "" }).put("svcColor", true)
