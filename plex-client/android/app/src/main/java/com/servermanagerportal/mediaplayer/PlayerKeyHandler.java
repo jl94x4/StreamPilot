@@ -51,6 +51,21 @@ final class PlayerKeyHandler {
 
         void focusUpNextControls();
 
+        /** The small end-of-video button is up (next episode / Skip credits). */
+        boolean isNextPillVisible();
+
+        /** Down on the button: the next episode's details, or More like this on a film. */
+        void openUpNextStrip();
+
+        void closeUpNextStrip();
+
+        void dismissNextPill();
+
+        /** The More like this posters fill the screen. */
+        boolean isEndScreenVisible();
+
+        void closeEndScreen();
+
         /** playbackEnded, or the player reports STATE_ENDED. */
         boolean playbackEndedNow();
 
@@ -189,6 +204,14 @@ final class PlayerKeyHandler {
             return Result.HANDLED;
         }
         host.stopSeekHold();
+        if (host.isEndScreenVisible()) {
+            host.closeEndScreen();
+            return Result.HANDLED;
+        }
+        if (host.isUpNextVisible() && !host.chromeVisible()) {
+            host.closeUpNextStrip();
+            return Result.HANDLED;
+        }
         if (host.castStripVisible()) {
             host.hideCastStrip();
             host.bumpChrome();
@@ -203,18 +226,16 @@ final class PlayerKeyHandler {
             if (host.isUpNextVisible()) host.focusUpNextControls();
             return Result.HANDLED;
         }
+        if (host.isNextPillVisible()) {
+            host.dismissNextPill();
+            return Result.HANDLED;
+        }
         if (host.playbackEndedNow()) {
             host.finishWithResult(true, false);
             return Result.HANDLED;
         }
         if (host.statsVisible()) {
             host.hideStatsOverlay();
-            return Result.HANDLED;
-        }
-        // Up next / More like this: Back leaves the player for the episode overview.
-        // "Watch credits" on the card is the path to keep playing through the end.
-        if (host.isUpNextVisible()) {
-            host.finishWithResult(true, false);
             return Result.HANDLED;
         }
         if (host.musicMode()) {
@@ -254,6 +275,13 @@ final class PlayerKeyHandler {
         boolean mediaPlay = keyCode == KeyEvent.KEYCODE_MEDIA_PLAY;
         boolean mediaPause = keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE;
         boolean confirm = isConfirm(keyCode);
+
+        // The poster screen owns the remote: the D-pad walks the posters, OK opens one.
+        if (host.isEndScreenVisible()) {
+            boolean walk = keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                || keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+            return walk || confirm ? Result.SUPER : Result.HANDLED;
+        }
 
         if ((confirm || mediaToggle) && host.isPlaybackConfirmTarget()) {
             event.startTracking();
@@ -341,6 +369,16 @@ final class PlayerKeyHandler {
             if (mediaPlay) {
                 host.applyPlayPause(true);
                 return Result.HANDLED;
+            }
+            if (host.isNextPillVisible()) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    host.openUpNextStrip();
+                    return Result.HANDLED;
+                }
+                if (mediaToggle) {
+                    host.togglePlayPause();
+                    return Result.HANDLED;
+                }
             }
             if (seekLeft || seekRight) {
                 if (event.getRepeatCount() == 0) host.startSeekHold(seekLeft ? -1 : 1);

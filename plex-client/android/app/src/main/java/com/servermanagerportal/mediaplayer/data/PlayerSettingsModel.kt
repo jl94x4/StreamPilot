@@ -72,7 +72,7 @@ object PlayerSettingsModel {
         put("homeTrailersSources", jsonArray(defaultTrailerSources)); put("homeTrailersUpcomingOnly", false)
         put("defaultQualityId", "auto"); put("remoteQualityId", ""); put("audioLanguage", ""); put("subtitleMode", "forced")
         put("autoSkipIntro", false); put("autoSkipCredits", false); put("skipIntroMode", "manual"); put("skipCreditsMode", "manual")
-        put("okShowsControls", true); put("rewindOnResumeSec", 0); put("audioBoost", 100); put("burnSubtitles", "auto"); put("subtitleDelayMs", 0)
+        put("okShowsControls", true); put("upNextButton", true); put("rewindOnResumeSec", 0); put("audioBoost", 100); put("burnSubtitles", "auto"); put("subtitleDelayMs", 0)
         put("subtitleAutoSync", false); put("playThemeTunes", true); put("themeTuneVolume", "medium"); put("showServiceBrandLogos", true); put("serviceLogoPlates", true)
         put("showEpisodeFilePills", false); put("episodeOrder", "oldest"); put("focusNextEpisode", true); put("picksHolidays", true); put("homeGreeting", "off"); put("actionButtonNames", false); put("showServerIcon", true); put("plexNavigation", false); put("plexHomeTransition", true); put("plexHomeTransitionSwitched", true); put("plexPlayerLayout", false); put("plexMoreMenu", false); put("nativePhoneUi", true); put("nativePhoneUiChosen", false)
         put("cinematicIntro", false); put("showNewSeasonBadge", false); put("watchedTickPosition", "bottom-left")

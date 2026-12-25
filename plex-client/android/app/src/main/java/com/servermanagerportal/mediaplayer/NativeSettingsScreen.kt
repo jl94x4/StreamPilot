@@ -219,7 +219,7 @@ object NativeSettingsScreen {
     private fun push(first: Boolean = false) {
         if (!open) return
         phoneView?.let { it(payload()); return }
-        NativeHomePlugin.instance?.showSettingsJson(payload().toString(), if (menuOpen) 166.5f else 60.75f, if (menuOpen) 780f else 885.75f, 960f)
+        NativeHomePlugin.instance?.showSettingsJson(payload().toString(), if (menuOpen) 178.25f else 60.75f, if (menuOpen) 768.25f else 885.75f, 960f)
         if (first) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHomePlugin.instance?.focusSettingsKey("tab:$tab") }, 200)
     }
 

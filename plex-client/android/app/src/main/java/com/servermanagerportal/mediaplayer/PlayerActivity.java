@@ -221,8 +221,6 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     private Button upNextCreditsBtn;
     private boolean watchCreditsChosen;
     // "Keep watching" on the More like this card: stay on the credits (or a wrongly detected ending) with the card gone.
-    private boolean relatedDismissed;
-    private Button upNextKeepBtn;
     private TextView statsView;
     private TextView modeChipView;
     private TextView resolutionChipView;
@@ -243,6 +241,23 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     private Button sleepBtn;
     private Button externalBtn;
     private LinearLayout upNextRow;
+    /** The small end-of-video button (next episode, or Skip credits on a film) and the poster screen. */
+    private View nextPill;
+    private TextView nextPillTitle;
+    private TextView nextPillSub;
+    private View nextPillBar;
+    private View nextPillMore;
+    private TextView nextPillMoreText;
+    private View endScreen;
+    private LinearLayout endRow;
+    private boolean upNextButton = true;
+    private boolean upNextStripOpen;
+    /** When Back last arrived as a key, so the back dispatcher does not act on it again. */
+    private long backKeyAtMs;
+    private boolean upNextDismissed;
+    /** The poster screen came up because the video finished: Back leaves the player. */
+    private boolean endScreenFinished;
+    private final Map<String, String> relatedThumbs = new HashMap<>();
     private View skipRow;
     private Button pipBtn;
     private Button chaptersBtn;
@@ -355,6 +370,36 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         @Override
         public void focusUpNextControls() {
             PlayerActivity.this.focusUpNextControls();
+        }
+
+        @Override
+        public boolean isNextPillVisible() {
+            return nextPill != null && nextPill.getVisibility() == View.VISIBLE;
+        }
+
+        @Override
+        public void openUpNextStrip() {
+            PlayerActivity.this.openUpNextStrip();
+        }
+
+        @Override
+        public void closeUpNextStrip() {
+            PlayerActivity.this.closeUpNextStrip();
+        }
+
+        @Override
+        public void dismissNextPill() {
+            dismissUpNextPill();
+        }
+
+        @Override
+        public boolean isEndScreenVisible() {
+            return PlayerActivity.this.isEndScreenVisible();
+        }
+
+        @Override
+        public void closeEndScreen() {
+            PlayerActivity.this.closeEndScreen();
         }
 
         @Override
@@ -804,6 +849,10 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     private long introStartMs = -1;
     private long introEndMs = -1;
     private long creditsStartMs = -1;
+    /** The credits start was read off the picture (Plex has no marker): the button uses it, automatic skipping never does. */
+    private boolean creditsDetected;
+    private boolean creditsSearched;
+    private final java.util.concurrent.atomic.AtomicBoolean creditsSearchCancel = new java.util.concurrent.atomic.AtomicBoolean();
     private long creditsEndMs = -1;
     private String nextRatingKey = "";
     private String previousRatingKey = "";
@@ -1022,6 +1071,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         public void run() {
             updateProgressUi();
             updateWallClock();
+            maybeFindCredits();
             maybeAutoSkip();
             maybeShowUpNext();
             if (statsVisible) refreshStatsOverlay();
@@ -1627,6 +1677,11 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                     finishWithResult(false, false);
                     return;
                 }
+                // Some versions also send the same press as a key (onKeyDown): once is enough,
+                // or one Back closes the strip and then hides the button under it too.
+                long asKey = backKeyAtMs;
+                backKeyAtMs = 0L;
+                if (asKey != 0L && SystemClock.uptimeMillis() - asKey < 2000) return;
                 keyHandler.onBack();
             }
         });
@@ -1661,7 +1716,21 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         upNextCountdown = findViewById(R.id.player_up_next_countdown);
         upNextPlayBtn = findViewById(R.id.player_up_next_play);
         upNextCreditsBtn = findViewById(R.id.player_up_next_credits);
-        upNextKeepBtn = findViewById(R.id.player_up_next_keep);
+        nextPill = findViewById(R.id.player_next_pill);
+        nextPillTitle = findViewById(R.id.player_next_pill_title);
+        nextPillSub = findViewById(R.id.player_next_pill_sub);
+        nextPillBar = findViewById(R.id.player_next_pill_bar);
+        nextPillMore = findViewById(R.id.player_next_pill_more);
+        nextPillMoreText = findViewById(R.id.player_next_pill_more_text);
+        endScreen = findViewById(R.id.player_end_screen);
+        endRow = findViewById(R.id.player_end_row);
+        if (nextPill != null) nextPill.setOnClickListener(v -> pressUpNextPill());
+        if (nextPillMore != null) nextPillMore.setOnClickListener(v -> openUpNextStrip());
+        if (upNextArtFrame != null && getResources().getConfiguration().screenWidthDp < 600) {
+            ViewGroup.LayoutParams narrow = upNextArtFrame.getLayoutParams();
+            narrow.width = 0;
+            upNextArtFrame.setLayoutParams(narrow);
+        }
         zoomBtn = findViewById(R.id.player_zoom);
         delayBtn = findViewById(R.id.player_delay);
         repeatBtn = findViewById(R.id.player_repeat);
@@ -2182,7 +2251,12 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             ratingKey = root.optString("ratingKey", ratingKey);
             showKey = root.optString("showKey", showKey);
             String nextRating = root.optString("ratingKey", ratingKey);
-            if (nextRating != null && !nextRating.equals(ratingKey)) { watchCreditsChosen = false; relatedDismissed = false; }
+            if (nextRating != null && !nextRating.equals(ratingKey)) {
+                watchCreditsChosen = false;
+                upNextStripOpen = false;
+                upNextDismissed = false;
+                hideEndScreen();
+            }
             ratingKey = nextRating;
             audioStreamId = root.optString("audioStreamId", audioStreamId);
             subtitleStreamId = root.optString("subtitleStreamId", subtitleStreamId);
@@ -2203,6 +2277,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             } else if (root.has("autoSkipCredits")) {
                 skipCreditsMode = autoSkipCredits ? "auto" : "manual";
             }
+            if (root.has("upNextButton")) upNextButton = root.optBoolean("upNextButton", upNextButton);
             if (root.has("okShowsControls")) okShowsControls = root.optBoolean("okShowsControls", okShowsControls);
             if (root.has("rewindOnResumeSec")) {
                 int n = root.optInt("rewindOnResumeSec", rewindOnResumeSec);
@@ -2298,6 +2373,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                 JSONObject credits = markers.optJSONObject("credits");
                 if (credits != null) {
                     creditsStartMs = credits.optLong("startMs", -1);
+                    creditsDetected = false;
                     if (credits.has("endMs")) creditsEndMs = credits.optLong("endMs", -1);
                 }
             }
@@ -2378,6 +2454,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             }
             if (root.has("relatedItems")) {
                 relatedItems.clear();
+                relatedThumbs.clear();
                 JSONArray related = root.optJSONArray("relatedItems");
                 if (related != null) {
                     for (int i = 0; i < related.length() && relatedItems.size() < 5; i++) {
@@ -2387,6 +2464,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                         String label = row.optString("title", "");
                         if (key.isEmpty() || label.isEmpty()) continue;
                         relatedItems.add(new OptionItem(key, label));
+                        relatedThumbs.put(key, row.optString("thumb", ""));
                     }
                 }
             }
@@ -2407,9 +2485,12 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             }
             if (root.has("sidecarSubtitleUrl")) sidecarSubtitleUrl = root.optString("sidecarSubtitleUrl", sidecarSubtitleUrl);
             if (root.has("frameRate")) videoFrameRate = (float) root.optDouble("frameRate", videoFrameRate);
-            stripFrames.evictAll();
-            previewThumbTemplate = root.isNull("previewThumbTemplate") ? "" : root.optString("previewThumbTemplate", previewThumbTemplate);
-            previewMisses = 0;
+            // Only a session that carries the address changes it: a partial update (related titles) must not wipe it.
+            if (root.has("previewThumbTemplate")) {
+                stripFrames.evictAll();
+                previewThumbTemplate = root.isNull("previewThumbTemplate") ? "" : root.optString("previewThumbTemplate", "");
+                previewMisses = 0;
+            }
             timelineReporter.applySessionTimeline(root.optJSONObject("timeline"));
             JSONObject subtitleStyle = root.optJSONObject("subtitleStyle");
             if (subtitleStyle != null) {
@@ -3144,8 +3225,12 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     private void placeSkipRow() {
         if (skipRow == null) return;
         float lift = castPanel != null && castPanel.getVisibility() == View.VISIBLE ? castPanel.getHeight() : 0f;
-        if (Math.abs(skipRow.getTranslationY() + lift) < 1f) return;
-        skipRow.animate().translationY(-lift).setDuration(180)
+        // The row's margin clears the controls. With them away it drops to where the Up next
+        // button sits (32dp up, not 96dp), so the two end-of-video buttons line up.
+        float drop = chromeVisible ? 0f : 64f * getResources().getDisplayMetrics().density;
+        float to = drop - lift;
+        if (Math.abs(skipRow.getTranslationY() - to) < 1f) return;
+        skipRow.animate().translationY(to).setDuration(180)
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
@@ -6165,6 +6250,8 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         dismissSkipCreditsChip();
         if (autoplayNext && nextRatingKey != null && !nextRatingKey.isEmpty()) {
             finishForPlayNext();
+        } else if (endScreenWanted()) {
+            onPlaybackCompleted(); // the poster screen, where the film's end would have put it
         } else {
             finishWithResult(true, false);
         }
@@ -6194,9 +6281,11 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     private void applySkipChipVisibility(boolean showIntro, boolean showCredits) {
         if (skipIntroBtn != null) skipIntroBtn.setVisibility(showIntro ? View.VISIBLE : View.GONE);
+        if (upNextButtonReplacesSkip()) showCredits = false;
         if (skipCreditsBtn != null) skipCreditsBtn.setVisibility(showCredits ? View.VISIBLE : View.GONE);
         if (skipRow != null) {
             skipRow.setVisibility((showIntro || showCredits) ? View.VISIBLE : View.GONE);
+            placeSkipRow();
         }
     }
 
@@ -6219,7 +6308,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         mainHandler.removeCallbacks(hideSkipCreditsChipRunnable);
         mainHandler.postDelayed(hideSkipCreditsChipRunnable, SKIP_CHIP_VISIBLE_MS);
         applySkipChipVisibility(skipIntroChipActive, true);
-        if (skipCreditsBtn != null && !isOptionDialogShowing() && !skipIntroChipActive) {
+        if (skipCreditsBtn != null && !upNextButtonReplacesSkip() && !isOptionDialogShowing() && !skipIntroChipActive) {
             skipCreditsBtn.requestFocus();
         }
     }
@@ -6240,7 +6329,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             doSkipIntro();
             return true;
         }
-        if (inCreditsRange()) {
+        if (inCreditsRange() && !upNextDismissed) {
             doSkipCredits();
             return true;
         }
@@ -6281,7 +6370,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             introAutoFromMs = -1;
             setSkipCountdown(skipIntroBtn, R.string.player_skip_intro, 0);
         }
-        boolean creditsAutoNow = creditsAuto && !skippedCredits && creditsStartMs >= 0 && pos >= creditsStartMs;
+        boolean creditsAutoNow = creditsAuto && !creditsDetected && !skippedCredits && creditsStartMs >= 0 && pos >= creditsStartMs;
         if (creditsAutoNow) {
             if (creditsAutoFromMs < 0 || pos < creditsAutoFromMs) creditsAutoFromMs = pos;
             long left = AUTO_SKIP_DELAY_MS - (pos - creditsAutoFromMs);
@@ -6313,114 +6402,306 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         }
     }
 
+    /**
+     * Plex has no credits marker for this one, so the button would only come in the last 30 seconds.
+     * In the last ten minutes, look through the end of it once, on an idle thread, for text on a dark
+     * picture: from Plex's preview thumbnails, else (a file played as it is, up to 1080p, since a
+     * second 4K decoder is more than a stick can give) by decoding the file.
+     */
+    private void maybeFindCredits() {
+        if (creditsSearched || creditsStartMs >= 0 || !upNextButton || musicMode || liveStream || player == null) return;
+        if (!player.isPlaying()) return;
+        long pos = contentPositionMs();
+        long duration = contentDurationMs();
+        if (duration <= 0 || pos < duration / 2 || pos < duration - 10 * 60_000L) return;
+        androidx.media3.common.VideoSize size = player.getVideoSize();
+        if (size.width <= 0) return;
+        creditsSearched = true;
+        final boolean decode = "directPlay".equalsIgnoreCase(streamMode) && !PlaybackUrls.isTranscodeUrl(currentUrl)
+            && size.width <= 1920 && size.height <= 1200;
+        final String thumbs = previewThumbTemplate;
+        final String url = currentUrl;
+        final String asked = ratingKey;
+        final Map<String, String> headers = headersWithCookies(url, PlaybackUrls.parseHeaders(headersJson));
+        Thread search = new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            long found = CreditsDetector.detectFromThumbnails(thumbs, duration, creditsSearchCancel);
+            if (found == CreditsDetector.UNREADABLE && decode) {
+                found = CreditsDetector.detectFromFile(url, headers, duration, creditsSearchCancel);
+            }
+            Log.i(TAG, "Credits search: " + found);
+            if (found < 0) return;
+            final long result = found;
+            mainHandler.post(() -> {
+                if (finishing || isFinishing() || creditsStartMs >= 0 || !java.util.Objects.equals(asked, ratingKey)) return;
+                creditsDetected = true;
+                creditsStartMs = result;
+            });
+        }, "credits-search");
+        Log.i(TAG, "No credits marker: searching the end of the file");
+        search.start();
+    }
+
+    /**
+     * The end of a video. While the credits roll there is one small button: the next episode (with
+     * the autoplay countdown), or Skip credits on a film. Down on it opens more: the episode's
+     * details, or More like this. A finished film shows the More like this posters full screen.
+     */
     private void maybeShowUpNext() {
-        if (upNextRow == null) return;
-        // Music runs straight on to the next track: no Up Next / More like this card over the CD.
-        if (musicMode) {
-            if (upNextRow.getVisibility() == View.VISIBLE) upNextRow.setVisibility(View.GONE);
+        if (upNextRow == null || nextPill == null) return;
+        if (endScreenFinished) return;
+        // Music runs straight on to the next track: nothing over the CD.
+        if (musicMode || liveStream) {
+            upNextRow.setVisibility(View.GONE);
+            showNextPill(false);
             return;
         }
         long pos = contentPositionMs();
         long duration = contentDurationMs();
         boolean nearEnd = duration > 0 && pos >= Math.max(0, duration - 30_000);
         boolean inCredits = creditsStartMs >= 0 && pos >= creditsStartMs;
-        boolean showWindow = nearEnd || inCredits;
-        boolean hasNext = nextRatingKey != null && !nextRatingKey.isEmpty();
-        boolean showNext = showWindow && hasNext && !watchCreditsChosen;
-        // More like this only when nothing is left to play: the last episode of a season or series, or a movie.
-        // With a next episode, Watch credits just keeps playing, with no card.
-        boolean showRelated = showWindow && !relatedItems.isEmpty() && !hasNext && !relatedDismissed;
-        boolean show = showNext || showRelated;
-        boolean wasHidden = upNextRow.getVisibility() != View.VISIBLE;
-        upNextRow.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (!show) return;
-        if (showRelated) {
-            OptionItem first = relatedItems.get(0);
-            if (upNextKicker != null) upNextKicker.setText(R.string.player_more_like_this);
-            if (upNextLabel != null) upNextLabel.setText(first.label);
-            setUpNextArtVisible(false);
-            if (upNextCountdown != null) upNextCountdown.setVisibility(View.GONE);
-            if (upNextMeta != null) upNextMeta.setVisibility(View.GONE);
-            if (upNextSummary != null) upNextSummary.setVisibility(View.GONE);
-            if (upNextRing != null) upNextRing.setVisibility(View.GONE);
-            if (upNextCreditsBtn != null) {
-                upNextCreditsBtn.setVisibility(relatedItems.size() > 1 ? View.VISIBLE : View.GONE);
-                upNextCreditsBtn.setText(R.string.player_more_like_this);
-                upNextCreditsBtn.setOnClickListener(v -> showRelatedMenu());
-            }
-            if (upNextPlayBtn != null) {
-                upNextPlayBtn.setText(R.string.player_play_now);
-                upNextPlayBtn.setOnClickListener(v -> playRelatedItem(first.id));
-            }
-            if (upNextKeepBtn != null) {
-                upNextKeepBtn.setVisibility(View.VISIBLE);
-                upNextKeepBtn.setOnClickListener(v -> {
-                    relatedDismissed = true;
-                    if (upNextRow != null) upNextRow.setVisibility(View.GONE);
-                });
-            }
-        } else {
-            if (upNextKicker != null) upNextKicker.setText(R.string.player_up_next);
-            if (upNextLabel != null) {
-                upNextLabel.setText(nextTitle.isEmpty() ? getString(R.string.player_up_next) : nextTitle);
-            }
-            applyUpNextArt();
-            if (upNextMeta != null) {
-                upNextMeta.setText(nextMeta);
-                upNextMeta.setVisibility(nextMeta.isEmpty() ? View.GONE : View.VISIBLE);
-            }
-            if (upNextSummary != null) {
-                upNextSummary.setText(nextSummary);
-                upNextSummary.setVisibility(nextSummary.isEmpty() ? View.GONE : View.VISIBLE);
-            }
-            int seconds = duration > pos ? (int) Math.max(1, Math.ceil((duration - pos) / 1000.0)) : 0;
-            boolean counting = autoplayNext && seconds > 0;
-            // The ring sits on the still; with no still, the line of text counts down instead.
-            boolean ring = counting && upNextRing != null && isUpNextArtVisible();
-            if (upNextRing != null) {
-                upNextRing.setVisibility(ring ? View.VISIBLE : View.GONE);
-                if (ring) {
-                    long windowStart = duration - 30_000;
-                    if (creditsStartMs >= 0) windowStart = Math.min(windowStart, creditsStartMs);
-                    long window = Math.max(1_000, duration - windowStart);
-                    upNextRing.setCountdown((duration - pos) / (float) window, seconds);
-                }
-            }
-            if (upNextCountdown != null) {
-                if (counting && !ring) {
-                    upNextCountdown.setVisibility(View.VISIBLE);
-                    upNextCountdown.setText(getString(R.string.player_up_next_in, seconds));
-                } else {
-                    upNextCountdown.setVisibility(View.GONE);
-                }
-            }
-            if (upNextKeepBtn != null) upNextKeepBtn.setVisibility(View.GONE);
-            if (upNextCreditsBtn != null) {
-                upNextCreditsBtn.setVisibility(View.VISIBLE);
-                upNextCreditsBtn.setText(R.string.player_watch_credits);
-                upNextCreditsBtn.setOnClickListener(v -> dismissUpNextWatchCredits());
-            }
-            if (upNextPlayBtn != null) {
-                upNextPlayBtn.setText(R.string.player_play_now);
-                upNextPlayBtn.setOnClickListener(v -> finishForPlayNextPressed());
-            }
+        if (!nearEnd && !inCredits) {
+            upNextStripOpen = false;
+            upNextDismissed = false;
         }
+        boolean hasNext = nextRatingKey != null && !nextRatingKey.isEmpty();
+        boolean upcoming = (nearEnd || inCredits) && hasNext && !watchCreditsChosen;
         // Safety net for autoplay: the player normally reports "ended" and advances, but a stream that
         // stalls in its last moments (a Plex transcode whose playlist is not closed yet, a file a touch
-        // longer than its metadata) never does, and the Up Next card just sat there until Play now was
-        // pressed. At the very end, advance anyway. finishForPlayNext ignores a second call.
-        if (showNext && autoplayNext && !userPaused && !musicMode && !liveStream
-            && duration > 0 && pos >= duration - 1_200) {
+        // longer than its metadata) never does. At the very end, advance anyway. finishForPlayNext
+        // ignores a second call.
+        if (upcoming && autoplayNext && !userPaused && duration > 0 && pos >= duration - 1_200) {
             finishForPlayNext();
             return;
         }
+        boolean strip = upNextButton && upcoming && upNextStripOpen;
+        boolean wasHidden = upNextRow.getVisibility() != View.VISIBLE;
+        upNextRow.setVisibility(strip ? View.VISIBLE : View.GONE);
+        boolean film = !hasNext && !relatedItems.isEmpty() && inCredits && !skippedCredits;
+        showNextPill(upNextButton && (upcoming || film) && !strip && !upNextDismissed && !chromeVisible
+            && !isEndScreenVisible() && !isOptionDialogShowing());
+        if (!strip) return;
+        fillUpNextStrip(pos, duration);
         if (wasHidden) {
-            // Keep the card usable: hide OSD so D-pad does not open chrome, and focus Play now.
+            // Keep the strip usable: hide the controls so the D-pad does not open them, focus Play now.
             setChromeVisible(false);
             focusUpNextControls();
-        } else if (isUpNextVisible() && !isUpNextFocused()) {
+        } else if (!isUpNextFocused()) {
             focusUpNextControls();
         }
+    }
+
+    /** How much of the wait for the next video is left, 1 at the start of the credits. */
+    private float upNextFractionLeft(long pos, long duration) {
+        long windowStart = duration - 30_000;
+        if (creditsStartMs >= 0) windowStart = Math.min(windowStart, creditsStartMs);
+        long window = Math.max(1_000, duration - windowStart);
+        return Math.max(0f, Math.min(1f, (duration - pos) / (float) window));
+    }
+
+    private void fillUpNextStrip(long pos, long duration) {
+        if (upNextKicker != null) upNextKicker.setText(R.string.player_up_next);
+        if (upNextLabel != null) {
+            upNextLabel.setText(nextTitle.isEmpty() ? getString(R.string.player_up_next) : nextTitle);
+        }
+        applyUpNextArt();
+        if (upNextMeta != null) {
+            upNextMeta.setText(nextMeta);
+            upNextMeta.setVisibility(nextMeta.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        if (upNextSummary != null) {
+            upNextSummary.setText(nextSummary);
+            upNextSummary.setVisibility(nextSummary.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        int seconds = duration > pos ? (int) Math.max(1, Math.ceil((duration - pos) / 1000.0)) : 0;
+        boolean counting = autoplayNext && seconds > 0;
+        // The ring sits on the still; with no still, the line of text counts down instead.
+        boolean ring = counting && upNextRing != null && isUpNextArtVisible();
+        if (upNextRing != null) {
+            upNextRing.setVisibility(ring ? View.VISIBLE : View.GONE);
+            if (ring) upNextRing.setCountdown(upNextFractionLeft(pos, duration), seconds);
+        }
+        if (upNextCountdown != null) {
+            upNextCountdown.setVisibility(counting && !ring ? View.VISIBLE : View.GONE);
+            if (counting && !ring) upNextCountdown.setText(getString(R.string.player_up_next_in, seconds));
+        }
+        if (upNextCreditsBtn != null) upNextCreditsBtn.setOnClickListener(v -> dismissUpNextWatchCredits());
+        if (upNextPlayBtn != null) upNextPlayBtn.setOnClickListener(v -> finishForPlayNextPressed());
+    }
+
+    private void showNextPill(boolean show) {
+        if (nextPill == null) return;
+        if (!show) {
+            if (nextPill.getVisibility() != View.VISIBLE) return;
+            boolean had = nextPill.hasFocus();
+            nextPill.setVisibility(View.GONE);
+            View root = findViewById(R.id.player_root);
+            if (had && root != null && !chromeVisible) root.requestFocus();
+            return;
+        }
+        long pos = contentPositionMs();
+        long duration = contentDurationMs();
+        boolean hasNext = nextRatingKey != null && !nextRatingKey.isEmpty();
+        // The automatic credits skip counts down on the button too.
+        long autoLeft = creditsAutoFromMs >= 0 ? Math.max(0, AUTO_SKIP_DELAY_MS - (pos - creditsAutoFromMs)) : -1;
+        boolean counting = hasNext && (autoplayNext || autoLeft >= 0);
+        String title;
+        String sub = "";
+        if (hasNext) {
+            java.util.regex.Matcher code = java.util.regex.Pattern.compile("^S\\d+ \u00b7 E\\d+").matcher(nextMeta);
+            title = code.find() ? getString(R.string.player_next_code, code.group()) : getString(R.string.player_up_next);
+            sub = nextTitle;
+            if (counting) {
+                long left = autoLeft >= 0 ? autoLeft : Math.max(0, duration - pos);
+                int seconds = (int) Math.max(1, Math.ceil(left / 1000.0));
+                String wait = seconds < 60 ? seconds + "s" : String.format(java.util.Locale.US, "%d:%02d", seconds / 60, seconds % 60);
+                String in = getString(R.string.player_next_in, wait);
+                sub = sub.isEmpty() ? in : sub + " \u00b7 " + in;
+            }
+        } else {
+            title = getString(R.string.player_skip_credits);
+            if (autoLeft >= 0) title += " (" + ((autoLeft + 999) / 1000) + ")";
+        }
+        nextPillTitle.setText(title);
+        nextPillSub.setText(sub);
+        nextPillSub.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
+        nextPillBar.setVisibility(counting ? View.VISIBLE : View.INVISIBLE);
+        if (counting) {
+            nextPillBar.setPivotX(0f);
+            nextPillBar.setScaleX(autoLeft >= 0 ? autoLeft / (float) AUTO_SKIP_DELAY_MS : upNextFractionLeft(pos, duration));
+        }
+        nextPillMoreText.setText(hasNext ? R.string.player_more : R.string.player_more_like_this);
+        boolean appearing = nextPill.getVisibility() != View.VISIBLE;
+        nextPill.setVisibility(View.VISIBLE);
+        if (appearing || !nextPill.hasFocus()) nextPill.requestFocus();
+    }
+
+    private void pressUpNextPill() {
+        if (nextRatingKey != null && !nextRatingKey.isEmpty()) finishForPlayNextPressed();
+        else doSkipCredits();
+    }
+
+    private void openUpNextStrip() {
+        if (nextRatingKey != null && !nextRatingKey.isEmpty()) {
+            upNextStripOpen = true;
+            maybeShowUpNext();
+        } else if (!relatedItems.isEmpty()) {
+            showEndScreen(false);
+        }
+    }
+
+    private void closeUpNextStrip() {
+        upNextStripOpen = false;
+        if (upNextRow != null) upNextRow.setVisibility(View.GONE);
+        maybeShowUpNext();
+    }
+
+    private void dismissUpNextPill() {
+        upNextDismissed = true;
+        showNextPill(false);
+    }
+
+    /** The button stands in for the Skip credits chip whenever it has something to offer. */
+    private boolean upNextButtonReplacesSkip() {
+        if (!upNextButton || musicMode || liveStream) return false;
+        return (nextRatingKey != null && !nextRatingKey.isEmpty()) || !relatedItems.isEmpty();
+    }
+
+    private boolean endScreenWanted() {
+        return upNextButton && !musicMode && !liveStream && !relatedItems.isEmpty()
+            && (nextRatingKey == null || nextRatingKey.isEmpty()) && endRow != null;
+    }
+
+    private boolean isEndScreenVisible() {
+        return endScreen != null && endScreen.getVisibility() == View.VISIBLE;
+    }
+
+    private void showEndScreen(boolean finished) {
+        if (endScreen == null || endRow == null || relatedItems.isEmpty()) return;
+        boolean built = isEndScreenVisible();
+        endScreenFinished = finished;
+        if (finished && player != null) player.setPlayWhenReady(false);
+        if (built) return;
+        setChromeVisible(false);
+        showNextPill(false);
+        if (upNextRow != null) upNextRow.setVisibility(View.GONE);
+        endRow.removeAllViews();
+        float dp = getResources().getDisplayMetrics().density;
+        for (OptionItem item : relatedItems) endRow.addView(endPoster(item, dp));
+        endScreen.setVisibility(View.VISIBLE);
+        if (endRow.getChildCount() > 0) endRow.getChildAt(0).requestFocus();
+    }
+
+    private View endPoster(OptionItem item, float dp) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setFocusable(true);
+        card.setClickable(true);
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams((int) (136 * dp), ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.setMarginEnd((int) (14 * dp));
+        card.setLayoutParams(at);
+        ImageView art = new ImageView(this);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        // Settings > Appearance: the same corners and focus ring as the posters on Home.
+        final float corner = NativeHomeView.radiusPx(this);
+        art.setBackgroundColor(0x22FFFFFF);
+        art.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), corner);
+            }
+        });
+        art.setClipToOutline(true);
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+        ring.setColor(0);
+        ring.setCornerRadius(corner);
+        ring.setStroke(Math.max(2, Math.round(3 * dp * NativeHomeView.ringScale)),
+            NativeHomeView.ringColor != 0 ? NativeHomeView.ringColor : 0xFFF5F5F5);
+        android.graphics.drawable.StateListDrawable focus = new android.graphics.drawable.StateListDrawable();
+        focus.addState(new int[] { android.R.attr.state_focused }, ring);
+        art.setForeground(focus);
+        art.setDuplicateParentStateEnabled(true);
+        card.addView(art, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (200 * dp)));
+        TextView name = new TextView(this);
+        name.setText(item.label);
+        name.setTextColor(0xFFFFFFFF);
+        name.setTextSize(13);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setPadding(0, (int) (8 * dp), 0, 0);
+        card.addView(name);
+        card.setOnClickListener(v -> playRelatedItem(item.id));
+        String url = relatedThumbs.get(item.id);
+        if (url != null && !url.trim().isEmpty()) {
+            final String fetchUrl = url.trim();
+            final Map<String, String> headers = headersForImageUrl(fetchUrl);
+            try {
+                logoExecutor.execute(() -> {
+                    Bitmap bitmap = downloadLogoBitmap(fetchUrl, headers);
+                    mainHandler.post(() -> {
+                        if (!isFinishing() && bitmap != null) art.setImageBitmap(bitmap);
+                    });
+                });
+            } catch (Exception e) {
+                Log.w(TAG, "Poster load skipped", e);
+            }
+        }
+        return card;
+    }
+
+    private void hideEndScreen() {
+        endScreenFinished = false;
+        if (endScreen != null) endScreen.setVisibility(View.GONE);
+    }
+
+    /** Back on the poster screen: leave a finished video, or go back to the credits still playing. */
+    private void closeEndScreen() {
+        if (endScreenFinished) {
+            finishWithResult(true, false);
+            return;
+        }
+        hideEndScreen();
+        maybeShowUpNext();
     }
 
     private boolean isUpNextVisible() {
@@ -6429,7 +6710,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     private boolean isUpNextFocused() {
         View focus = getCurrentFocus();
-        return focus != null && (focus == upNextPlayBtn || focus == upNextCreditsBtn || focus == upNextKeepBtn);
+        return focus != null && (focus == upNextPlayBtn || focus == upNextCreditsBtn);
     }
 
     private void focusUpNextControls() {
@@ -6441,18 +6722,6 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         if (upNextCreditsBtn != null && upNextCreditsBtn.getVisibility() == View.VISIBLE) {
             upNextCreditsBtn.requestFocus();
         }
-    }
-
-    private void showRelatedMenu() {
-        if (relatedItems.isEmpty()) return;
-        bumpChrome();
-        String[] labels = new String[relatedItems.size()];
-        for (int i = 0; i < relatedItems.size(); i++) labels[i] = relatedItems.get(i).label;
-        showOptionSheet(getString(R.string.player_more_like_this), labels, 0, which -> {
-            if (which >= 0 && which < relatedItems.size()) {
-                playRelatedItem(relatedItems.get(which).id);
-            }
-        });
     }
 
     /** Set when a native launch's "More like this" pick closes this player: the title to start next. */
@@ -6474,9 +6743,9 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     private void dismissUpNextWatchCredits() {
         watchCreditsChosen = true;
+        upNextStripOpen = false;
         autoplayNext = false;
         if (upNextRow != null) upNextRow.setVisibility(View.GONE);
-        // Re-evaluate so More like this can replace Up Next while credits roll.
         maybeShowUpNext();
     }
 
@@ -6766,6 +7035,8 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         // controls show with no menu up.
         if (visible && !isOptionDialogShowing()) setChromeSubtreeFocusable(true);
         chromeVisible = visible;
+        if (visible && nextPill != null) nextPill.setVisibility(View.GONE); // the controls sit where it is
+        placeSkipRow();
         int vis = visible ? View.VISIBLE : View.GONE;
         if (chrome != null) chrome.setVisibility(vis);
         // The cast strip is opened on demand: it never comes back with the controls by itself.
@@ -7528,6 +7799,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                 finishWithResult(true, false);
                 return;
             }
+            if (endScreenFinished) return;
             if (repeatMode == Player.REPEAT_MODE_ONE
                 || (repeatMode == Player.REPEAT_MODE_ALL
                     && (nextRatingKey == null || nextRatingKey.isEmpty()))) {
@@ -7540,6 +7812,8 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                 && nextRatingKey != null && !nextRatingKey.isEmpty()) {
                 if (musicMode) requestPlayNextWithoutFinish();
                 else finishForPlayNext();
+            } else if (endScreenWanted()) {
+                showEndScreen(true);
             } else if (autoplayNext && !musicMode && !liveStream) {
                 // The next episode was not known here (its update arrived late or failed). The app
                 // may know it from its own queue / neighbour lookup: say "play next" and let it
@@ -8712,6 +8986,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK) backKeyAtMs = SystemClock.uptimeMillis();
         PlayerKeyHandler.Result result = keyHandler.onKeyDown(keyCode, event);
         if (result == PlayerKeyHandler.Result.SUPER) return super.onKeyDown(keyCode, event);
         return result == PlayerKeyHandler.Result.HANDLED;
@@ -8773,6 +9048,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     @Override
     protected void onDestroy() {
+        creditsSearchCancel.set(true);
         com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.setPeerAction(null);
         com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.playerGone();
         nativeLiveRelease();

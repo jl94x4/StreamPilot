@@ -178,6 +178,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             listOf(Option("ask", t("preferredVersionAsk")), Option("best", t("preferredVersionBest")), Option("1080", t("preferredVersion1080"))))
         r.heading(t("settingsSectionUpNext"))
         r.tg("autoplayNext")
+        r.tg("upNextButton", hintKey = "upNextButtonHint")
         r.ch("stillWatchingAfter", settings.optInt("stillWatchingAfter", 3).toString(),
             listOf(Option("0", t("stillWatchingAfterOff"))) + listOf(2, 3, 4, 5, 6, 8, 10).map { Option(it.toString(), t("stillWatchingAfterN", mapOf("count" to it))) })
         r.ch("autoSkipIntro", str("skipIntroMode", "manual"), offManualAuto(), field = "skipIntroMode", also = { p, v -> p.settings.put("autoSkipIntro", v == "auto") })

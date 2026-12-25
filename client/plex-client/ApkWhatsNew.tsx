@@ -77,6 +77,22 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.941': [
+        {
+            title: 'Changed',
+            items: [
+                'New: a new end of episode design. A small Next button appears in the corner; press Down to see Up next, or ignore it and keep watching',
+                'New: films get Skip credits and More like this at the end (turn the button off in Settings > Playback)',
+                'New: when Plex has no credits marker, the app looks for the credits itself so Next appears when they start',
+                'New: theme music volume and a subtitle preview in Settings',
+                'Changed: while watching, OK now shows the player controls first and pauses on the next press',
+                'Changed: a shorter details line on Home with smaller, thinner rating boxes',
+                'Changed: the Skip intro button sits lower when the controls are hidden',
+                'Fixed: preview pictures while scrubbing could disappear a few seconds after playback started',
+                'Fixed: saved Home rows keep their details',
+            ],
+        },
+    ],
     '1.0.940': [
         {
             title: 'Changed',

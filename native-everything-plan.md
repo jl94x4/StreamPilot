@@ -1753,3 +1753,8 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - 25 Dec: Settings > Title pages has a theme music volume (quiet, medium, loud; medium is the old level).
 - 25 Dec: Settings > Audio & Subtitles on a TV shows a sample line in the picked size, colour, background and position.
 - 25 Dec: player: OK with the controls hidden now shows them (focus on Play/Pause) instead of pausing; the next OK pauses (when already paused, OK resumes at once). Settings > Playback "OK shows the controls first", on by default. The play/pause key, skip intro/credits and music are unchanged.
+- 25 Dec: player end of video redesigned. While credits roll: one small button (next episode with countdown, or Skip credits on a film); OK acts, Down opens a slim strip / More like this, Back hides it. A finished film or last episode shows More like this posters full screen. Settings > Playback "Up next button" turns it off. Replaces the Up Next / More like this card (and its squashed Play now button).
+- 25 Dec: player: on Android 16 one Back press reached the player twice (key and back dispatcher); the second is now ignored.
+- 25 Dec: end-of-video polish: poster row sits at the bottom, posters take the corner and focus ring settings, and the plain Skip intro/credits chip drops level with the Up next button when the controls are hidden.
+- 25 Dec: credits detector switched on: with no Plex credits marker, the last ten minutes are scanned from Plex preview thumbnails (else a direct-played file up to 1080p is decoded); the result shows the end-of-video button but never auto-skips.
+- 25 Dec: fix: a partial session update no longer wipes the preview thumbnail address (scrub previews and the credits search both need it).

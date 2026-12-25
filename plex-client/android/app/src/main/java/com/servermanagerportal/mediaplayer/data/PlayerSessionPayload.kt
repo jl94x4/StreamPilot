@@ -202,7 +202,7 @@ object PlayerSessionPayload {
         out.put("autoSkipCredits", skipCredits == "auto")
         out.put("skipIntroMode", skipIntro)
         out.put("skipCreditsMode", skipCredits)
-        for (k in listOf("rewindOnResumeSec", "audioBoost", "burnSubtitles", "subtitleDelayMs", "subtitleAutoSync", "audioPassthrough", "autoQuality", "cinemaTrailerCount", "okShowsControls"))
+        for (k in listOf("rewindOnResumeSec", "audioBoost", "burnSubtitles", "subtitleDelayMs", "subtitleAutoSync", "audioPassthrough", "autoQuality", "cinemaTrailerCount", "okShowsControls", "upNextButton"))
             if (settings.has(k)) out.put(k, settings.get(k))
         out.put("subtitleAutoSyncAvailable", extras.subtitleAutoSyncAvailable)
         out.put("title", s(item.opt("title")))

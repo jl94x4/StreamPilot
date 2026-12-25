@@ -578,7 +578,12 @@ final class NativeSettingsView extends FrameLayout {
         }
         Row r = rows.get(focusRow);
         if (tabsIdx >= 0 && focusRow == tabsIdx) {
-            // Sidebar: Up / Down walk the sections (the page switches the tab on focus), Right enters the panel.
+            // Sidebar: Up / Down walk the sections (the page switches the tab on focus), Right enters the panel,
+            // Left goes straight to the main menu from any section.
+            if (left) {
+                if (event.getRepeatCount() == 0) handoffLeft(r);
+                return true;
+            }
             if (up || down) {
                 int to = Math.max(0, Math.min(r.keys.length - 1, focusSub + (up ? -1 : 1)));
                 if (to != focusSub) {
@@ -634,15 +639,18 @@ final class NativeSettingsView extends FrameLayout {
             scheduleNotify();
             return true;
         }
-        if (left && event.getRepeatCount() == 0) {
-            String key = r.keys[Math.max(0, Math.min(focusSub, r.keys.length - 1))];
-            handedOff = true;
-            handoffAt = android.os.SystemClock.uptimeMillis();
-            listener.onHandoff("left", PREFIX + key);
-            allowFocus(false);
-            handler.removeCallbacks(notifyFocus);
-        }
+        if (left && event.getRepeatCount() == 0) handoffLeft(r);
         return true;
+    }
+
+    /** Left off the screen: the remote goes to the main menu. */
+    private void handoffLeft(Row r) {
+        String key = r.keys[Math.max(0, Math.min(focusSub, r.keys.length - 1))];
+        handedOff = true;
+        handoffAt = android.os.SystemClock.uptimeMillis();
+        listener.onHandoff("left", PREFIX + key);
+        allowFocus(false);
+        handler.removeCallbacks(notifyFocus);
     }
 
     private int nextRow(int from, int dir) {

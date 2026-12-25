@@ -48,6 +48,8 @@ public class PlayerKeyHandlerTest {
         boolean settingsButton = true;
         boolean skipChip;
         boolean okFirst;
+        boolean pill;
+        boolean endScreen;
 
         @Override public boolean isOptionDialogShowing() { return menuOpen; }
         @Override public void popMenuOrClose() { calls.add("popMenu"); }
@@ -78,6 +80,12 @@ public class PlayerKeyHandlerTest {
         @Override public void applyPlayPause(boolean play) { calls.add(play ? "play" : "pause"); }
         @Override public void togglePlayPause() { calls.add("toggle"); }
         @Override public boolean okShowsControlsFirst() { return okFirst; }
+        @Override public boolean isNextPillVisible() { return pill; }
+        @Override public void openUpNextStrip() { calls.add("openStrip"); }
+        @Override public void closeUpNextStrip() { calls.add("closeStrip"); }
+        @Override public void dismissNextPill() { calls.add("dismissPill"); }
+        @Override public boolean isEndScreenVisible() { return endScreen; }
+        @Override public void closeEndScreen() { calls.add("closeEnd"); }
         @Override public void focusPlayPauseButton() { calls.add("focusPlay"); }
         @Override public boolean isSeekBarFocused() { return seekBarFocused; }
         @Override public boolean hasSettingsButton() { return settingsButton; }
@@ -144,7 +152,17 @@ public class PlayerKeyHandlerTest {
         setUp();
         host.upNextVisible = true;
         press(KeyEvent.KEYCODE_BACK);
-        assertEquals("finish:true:false", host.calls.get(1));
+        assertEquals("closeStrip", host.calls.get(1));
+
+        setUp();
+        host.pill = true;
+        press(KeyEvent.KEYCODE_BACK);
+        assertEquals("dismissPill", host.calls.get(1));
+
+        setUp();
+        host.endScreen = true;
+        press(KeyEvent.KEYCODE_BACK);
+        assertEquals("closeEnd", host.calls.get(1));
 
         setUp();
         host.music = true;
@@ -297,5 +315,14 @@ public class PlayerKeyHandlerTest {
         pressInPlayer(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
         keys.onKeyUp(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
         assertEquals(List.of("toggle"), host.calls);
+    }
+
+    @Test
+    public void downOnTheNextButtonOpensMore() {
+        host.pill = true;
+        host.confirmTarget = false;
+        assertEquals(PlayerKeyHandler.Result.HANDLED, press(KeyEvent.KEYCODE_DPAD_DOWN));
+        assertEquals(PlayerKeyHandler.Result.SUPER, pressInPlayer(KeyEvent.KEYCODE_DPAD_CENTER));
+        assertEquals(List.of("openStrip"), host.calls);
     }
 }

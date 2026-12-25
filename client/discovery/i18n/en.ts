@@ -190,6 +190,8 @@ export const en = {
         apkWhatsNewContinue: 'Continue',
         playThemeTunes: 'Play theme music',
         playThemeTunesHint: 'Play a show or movie theme when you open its overview. Turn this off to browse in silence.',
+        upNextButton: 'Up next button',
+        upNextButtonHint: 'While the credits roll, a small button for the next episode or More like this.',
         okShowsControls: 'OK shows the controls first',
         okShowsControlsHint: 'While watching, the first press of OK shows the controls and info. Press it again to pause.',
         themeTuneVolume: 'Theme music volume',
