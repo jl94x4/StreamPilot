@@ -11,6 +11,7 @@ import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * `GET /api/discovery/fact` of plexDirect.ts (`loadDirectFacts`): the "Did you know?" trivia for a title, from
@@ -22,8 +23,12 @@ class DiscoveryFacts(
     private val portal: PortalClient,
     private val tmdbKey: () -> String,
     private val wikiText: (String) -> String,
+    private val gapMs: Long = 250,
 ) {
     companion object {
+        /** When the next Wikipedia request may leave, and pages' Wikidata ids: shared, as every lookup is one visitor to Wikipedia. */
+        private val pace = longArrayOf(0L)
+        private val ids = ConcurrentHashMap<String, String>()
         private val pool = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
         private val cache = ConcurrentHashMap<String, Pair<List<String>, JSONObject>>()
         private const val TIMEOUT = 15000
@@ -35,21 +40,38 @@ class DiscoveryFacts(
     private fun trim(s: String) = s.trim { it.isWhitespace() || it == '\uFEFF' }
     private val ws = Regex("[\\s\\u00a0\\ufeff\\u2028\\u2029\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000]+")
 
-    /** `wikiFetchJson`: a plain GET (no custom User-Agent), one retry when the request throws; a non-OK answer is a miss. */
-    private fun wikiFetchJson(url: String): Any? {
+    /** One GET to Wikipedia or Wikidata, paced: they refuse a burst with 429, so requests keep a gap and wait out a refusal once. */
+    private fun wikiGet(url: String, throttled: AtomicBoolean): String? {
         for (attempt in 0..1) {
+            val wait = synchronized(pace) {
+                val now = System.currentTimeMillis()
+                val at = maxOf(now, pace[0])
+                pace[0] = at + gapMs
+                at - now
+            }
+            if (wait > 0) Thread.sleep(wait)
             try {
-                val text = transport.get(url, mapOf("Accept" to "application/json"), TIMEOUT) ?: return null
-                return try { JSONObject(text) } catch (_: Exception) { try { JSONArray(text) } catch (_: Exception) { null } }
-            } catch (_: Exception) {
-                if (attempt == 1) return null
+                return transport.get(url, mapOf("Accept" to "application/json", "User-Agent" to WIKI_UA), TIMEOUT)
+            } catch (e: Exception) {
+                val refused = (e as? PlexHttpException)?.status == 429
+                if (refused) synchronized(pace) { pace[0] = maxOf(pace[0], System.currentTimeMillis() + gapMs * 20) }
+                if (attempt == 1) { if (refused) throttled.set(true); return null }
+                if (e is PlexHttpException && !refused) return null
             }
         }
         return null
     }
 
-    private fun wikiApiJson(url: String): JSONObject? = try {
-        transport.get(url, mapOf("Accept" to "application/json", "User-Agent" to WIKI_UA), TIMEOUT)?.let { JSONObject(it) }
+    private fun wikiFetchJson(url: String, throttled: AtomicBoolean): Any? {
+        val text = wikiGet(url, throttled) ?: return null
+        return try { JSONObject(text) } catch (_: Exception) { try { JSONArray(text) } catch (_: Exception) { null } }
+    }
+
+    private fun wikiApiJson(url: String, throttled: AtomicBoolean): JSONObject? = wikiFetchJson(url, throttled) as? JSONObject
+
+    /** TVmaze: a plain GET, a miss on any failure. */
+    private fun getJson(url: String): Any? = try {
+        transport.get(url, mapOf("Accept" to "application/json"), TIMEOUT)?.let { text -> try { JSONObject(text) } catch (_: Exception) { JSONArray(text) } }
     } catch (_: Exception) { null }
 
     /** `Object.values(obj)` order: array-index keys ascending, then the rest as inserted. */
@@ -87,7 +109,7 @@ class DiscoveryFacts(
     private fun sentences(text: String): List<String> =
         text.split(Regex("(?<=[.!?])[\\s\\u00a0\\ufeff\\u2028\\u2029\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000]+")).map { trim(it) }.filter { it.length in 40..280 }
 
-    private fun loadWikiFacts(q: Map<String, String>): Wiki {
+    private fun loadWikiFacts(q: Map<String, String>, throttled: AtomicBoolean): Wiki {
         val none = Wiki(emptyList(), "")
         val mediaType = if (q["mediaType"] == "tv") "tv" else "movie"
         val title = trim(q["title"].orEmpty())
@@ -98,9 +120,11 @@ class DiscoveryFacts(
         var pageTitle = ""
         val coreOf = { v: String -> fold(v.replace(Regex("\\s*\\([^)]*\\)\\s*$"), "")) }
         val wantedCore = coreOf(title)
-        val typeHint = if (mediaType == "tv") Regex("tv|television|series|miniseries|sitcom", RegexOption.IGNORE_CASE) else Regex("film|movie", RegexOption.IGNORE_CASE)
+        val typeHint = if (mediaType == "tv") Regex("tv|television|series|miniseries|sitcom|programme|game show|soap opera", RegexOption.IGNORE_CASE) else Regex("film|movie", RegexOption.IGNORE_CASE)
+        // the opening lines of a page say what it is: a show's, not a same-named place or thing
+        val saysSo = if (mediaType == "tv") Regex("\\b(television|series|miniseries|programme|sitcom|soap opera|(game|quiz|chat|talk|reality) show)\\b", RegexOption.IGNORE_CASE) else typeHint
         for (term in attempts) {
-            val data = wikiFetchJson("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${enc(term)}&format=json&origin=*&srlimit=8") as? JSONObject
+            val data = wikiFetchJson("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${enc(term)}&format=json&origin=*&srlimit=8", throttled) as? JSONObject
             val hits = data?.optJSONObject("query")?.optJSONArray("search")
             val titles = if (hits == null) emptyList() else (0 until hits.length()).map { trim(str(hits.optJSONObject(it)?.opt("title"))) }
             val matches = titles.filter { it.isNotEmpty() && !Regex("disambiguation|^list of", RegexOption.IGNORE_CASE).containsMatchIn(it) && coreOf(it) == wantedCore }
@@ -108,13 +132,19 @@ class DiscoveryFacts(
             val score = { t: String ->
                 val paren = Regex("\\(([^)]*)\\)\\s*$").find(t)?.groupValues?.get(1).orEmpty()
                 var v = 0
-                if (paren.isEmpty()) v += 1
+                // with no year to go by, the page that owns the plain name is the one people mean ("Match of the Day", not the American one)
+                if (paren.isEmpty()) v += if (mediaType == "tv" && year.isEmpty()) 8 else 1
                 if (paren.isNotEmpty() && typeHint.containsMatchIn(paren)) v += 4
                 if (year.isNotEmpty() && paren.contains(year)) v += 3
                 if (paren.isNotEmpty() && !typeHint.containsMatchIn(paren) && !Regex("\\d{4}").containsMatchIn(paren)) v -= 3
                 v
             }
-            pageTitle = matches.sortedByDescending(score).firstOrNull().orEmpty()
+            val ranked = matches.distinct().sortedByDescending(score)
+            pageTitle = if (ranked.size == 1) ranked[0] else {
+                val intros = wikiFetchJson("https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exlimit=20&titles=${enc(ranked.joinToString("|"))}&format=json&origin=*", throttled) as? JSONObject
+                val opening = jsValues(intros?.optJSONObject("query")?.optJSONObject("pages")).associate { str(it.opt("title")) to str(it.opt("extract")).take(300) }
+                ranked.firstOrNull { saysSo.containsMatchIn(opening[it].orEmpty()) && !opening[it].orEmpty().contains("may refer to") } ?: ""
+            }
             if (pageTitle.isNotEmpty()) break
         }
         if (pageTitle.isEmpty()) {
@@ -123,7 +153,7 @@ class DiscoveryFacts(
                 listOf("$base (TV series)", "$base (American TV series)", "$base (British TV series)", if (year.isNotEmpty()) "$base ($year TV series)" else "", "$base (miniseries)", "$base (Canadian TV series)", "$base (Australian TV series)", base)
             else listOf("$base (film)", if (year.isNotEmpty()) "$base ($year film)" else "", "$base (American film)", "$base (British film)", base)
             val wanted = guesses.filter { it.isNotEmpty() }
-            val probe = wikiFetchJson("https://en.wikipedia.org/w/api.php?action=query&redirects=1&prop=extracts&exintro=1&explaintext=1&exlimit=20&titles=${enc(wanted.joinToString("|"))}&format=json&origin=*") as? JSONObject
+            val probe = wikiFetchJson("https://en.wikipedia.org/w/api.php?action=query&redirects=1&prop=extracts&exintro=1&explaintext=1&exlimit=20&titles=${enc(wanted.joinToString("|"))}&format=json&origin=*", throttled) as? JSONObject
             val probed = jsValues(probe?.optJSONObject("query")?.optJSONObject("pages"))
             val good = probed.filter { row ->
                 val extract = str(row.opt("extract"))
@@ -134,7 +164,7 @@ class DiscoveryFacts(
         }
         if (pageTitle.isEmpty()) return none
         val pageKey = enc(pageTitle.replace(' ', '_'))
-        val textData = wikiFetchJson("https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exlimit=1&redirects=1&titles=$pageKey&format=json&origin=*") as? JSONObject
+        val textData = wikiFetchJson("https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exlimit=1&redirects=1&titles=$pageKey&format=json&origin=*", throttled) as? JSONObject
         val page = jsValues(textData?.optJSONObject("query")?.optJSONObject("pages")).firstOrNull()
         if (page == null || page.has("missing")) return none
         val extractAll = str(page.opt("extract"))
@@ -269,7 +299,7 @@ class DiscoveryFacts(
         val episodeNo = num(q["episode"].orEmpty())
         if (title.isEmpty()) return emptyList()
         val core = { v: String -> fold(v.replace(Regex("\\s*\\([^)]*\\)\\s*$"), "")) }
-        val show = wikiFetchJson("https://api.tvmaze.com/singlesearch/shows?q=${enc(title.replace(Regex("\\s*\\([^)]*\\)\\s*$"), ""))}") as? JSONObject ?: return emptyList()
+        val show = getJson("https://api.tvmaze.com/singlesearch/shows?q=${enc(title.replace(Regex("\\s*\\([^)]*\\)\\s*$"), ""))}") as? JSONObject ?: return emptyList()
         if (!truthy(show.opt("id")) || core(str(show.opt("name"))) != core(title)) return emptyList()
         val premiered = num(str(show.opt("premiered")).take(4))
         if (year != 0.0 && !year.isNaN() && premiered != 0.0 && !premiered.isNaN() && Math.abs(premiered - year) > 1) return emptyList()
@@ -277,9 +307,9 @@ class DiscoveryFacts(
         val id = numText(show.opt("id"))
         val wantEpisode = season > 0 && episodeNo > 0
         val jobs = listOf(
-            Callable { wikiFetchJson("https://api.tvmaze.com/shows/$id/cast") },
-            Callable { wikiFetchJson("https://api.tvmaze.com/shows/$id/akas") },
-            Callable { if (wantEpisode) wikiFetchJson("https://api.tvmaze.com/shows/$id/episodebynumber?season=${season.toLong()}&number=${episodeNo.toLong()}") else null },
+            Callable { getJson("https://api.tvmaze.com/shows/$id/cast") },
+            Callable { getJson("https://api.tvmaze.com/shows/$id/akas") },
+            Callable { if (wantEpisode) getJson("https://api.tvmaze.com/shows/$id/episodebynumber?season=${season.toLong()}&number=${episodeNo.toLong()}") else null },
         ).map { pool.submit(it) }
         val cast = jobs[0].get(); val akas = jobs[1].get(); val episode = jobs[2].get() as? JSONObject
         val out = ArrayList<String>()
@@ -305,7 +335,7 @@ class DiscoveryFacts(
             val label = if (epName.isNotEmpty()) "\"$epName\"" else "Season ${season.toLong()} episode ${episodeNo.toLong()}"
             val er = num(episode.optJSONObject("rating")?.opt("average"))
             if (er > 0) out.add("$label is rated ${fixed(er, 1)} out of 10 on TVmaze.")
-            arr(wikiFetchJson("https://api.tvmaze.com/episodes/${numText(episode.opt("id"))}/guestcast")).take(5).forEach { row ->
+            arr(getJson("https://api.tvmaze.com/episodes/${numText(episode.opt("id"))}/guestcast")).take(5).forEach { row ->
                 val actor = trim(str(row.optJSONObject("person")?.opt("name"))); val role = trim(str(row.optJSONObject("character")?.opt("name")))
                 if (actor.isNotEmpty() && role.isNotEmpty()) out.add("$actor guest stars as $role in $label.")
             }
@@ -315,20 +345,18 @@ class DiscoveryFacts(
 
     // ---- Wikidata ----
 
-    private fun loadWikidataWorkFacts(pageTitle: String, name: String): List<String> {
+    private fun loadWikidataWorkFacts(pageTitle: String, name: String, throttled: AtomicBoolean): List<String> {
         if (pageTitle.isEmpty()) return emptyList()
-        val key = enc(pageTitle.replace(' ', '_'))
-        val props = wikiApiJson("https://en.wikipedia.org/w/api.php?action=query&prop=pageprops&ppprop=wikibase_item&redirects=1&titles=$key&format=json&origin=*")
-        val qid = str(jsValues(props?.optJSONObject("query")?.optJSONObject("pages")).firstOrNull()?.optJSONObject("pageprops")?.opt("wikibase_item"))
+        val qid = wikidataId(pageTitle, throttled)
         if (!Regex("^Q\\d+$").matches(qid)) return emptyList()
-        val data = wikiApiJson("https://www.wikidata.org/w/api.php?action=wbgetentities&ids=$qid&props=claims&format=json&origin=*")
+        val data = wikiApiJson("https://www.wikidata.org/w/api.php?action=wbgetentities&ids=$qid&props=claims&format=json&origin=*", throttled)
         val claims = data?.optJSONObject("entities")?.optJSONObject(qid)?.optJSONObject("claims")
         fun idsOf(prop: String): List<String> = arr(claims?.opt(prop)).map { str(it.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.optJSONObject("value")?.opt("id")) }.filter { Regex("^Q\\d+$").matches(it) }
         val filmed = idsOf("P915").take(3); val basedOn = idsOf("P144").take(2); val composer = idsOf("P86").take(2); val awards = idsOf("P166")
         val country = idsOf("P495").take(2); val broadcaster = idsOf("P449").take(2); val distributor = idsOf("P750").take(2); val inspired = idsOf("P941").take(2)
         val all = (filmed + basedOn + composer + awards + country + broadcaster + distributor + inspired).distinct().take(50)
         if (all.isEmpty()) return emptyList()
-        val labels = wikiApiJson("https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${all.joinToString("|")}&props=labels&languages=en&format=json&origin=*")
+        val labels = wikiApiJson("https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${all.joinToString("|")}&props=labels&languages=en&format=json&origin=*", throttled)
         val names = { ids: List<String> -> ids.map { trim(str(labels?.optJSONObject("entities")?.optJSONObject(it)?.optJSONObject("labels")?.optJSONObject("en")?.opt("value"))) }.filter { it.isNotEmpty() } }
         val out = ArrayList<String>()
         names(filmed).takeIf { it.isNotEmpty() }?.let { out.add("$name was filmed in ${joinNames(it)}.") }
@@ -342,6 +370,14 @@ class DiscoveryFacts(
         return out
     }
 
+    /** The page's Wikidata id (asked once: both the Wikidata facts and the fan wiki need it). */
+    private fun wikidataId(pageTitle: String, throttled: AtomicBoolean): String =
+        ids[pageTitle] ?: run {
+            val props = wikiApiJson("https://en.wikipedia.org/w/api.php?action=query&prop=pageprops&ppprop=wikibase_item&redirects=1&titles=${enc(pageTitle.replace(' ', '_'))}&format=json&origin=*", throttled)
+            str(jsValues(props?.optJSONObject("query")?.optJSONObject("pages")).firstOrNull()?.optJSONObject("pageprops")?.opt("wikibase_item"))
+                .also { if (it.isNotEmpty()) ids[pageTitle] = it }
+        }
+
     // ---- Fandom ----
 
     /**
@@ -349,14 +385,12 @@ class DiscoveryFacts(
      * page belong to a title (property P6262); a title without one is tried on a wiki named like it (betterthecallsaul.fandom.com style).
      * Fandom serves the same free MediaWiki API as Wikipedia, per wiki. Anything that does not read as a whole sentence is dropped.
      */
-    private fun loadFandomFacts(pageTitle: String, title: String): List<String> {
+    private fun loadFandomFacts(pageTitle: String, title: String, throttled: AtomicBoolean): List<String> {
         val candidates = ArrayList<Pair<String, String>>()
         if (pageTitle.isNotEmpty()) {
-            val key = enc(pageTitle.replace(' ', '_'))
-            val props = wikiApiJson("https://en.wikipedia.org/w/api.php?action=query&prop=pageprops&ppprop=wikibase_item&redirects=1&titles=$key&format=json&origin=*")
-            val qid = str(jsValues(props?.optJSONObject("query")?.optJSONObject("pages")).firstOrNull()?.optJSONObject("pageprops")?.opt("wikibase_item"))
+            val qid = wikidataId(pageTitle, throttled)
             if (Regex("^Q\\d+$").matches(qid)) {
-                val claims = wikiApiJson("https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=$qid&property=P6262&format=json&origin=*")
+                val claims = wikiApiJson("https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=$qid&property=P6262&format=json&origin=*", throttled)
                 val id = str(arr(claims?.optJSONObject("claims")?.opt("P6262")).firstOrNull()?.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.opt("value"))
                 val at = id.indexOf(':')
                 if (at > 0 && Regex("^[a-z0-9-]+$").matches(id.substring(0, at))) candidates.add(id.substring(0, at) to id.substring(at + 1))
@@ -369,7 +403,7 @@ class DiscoveryFacts(
         }
         val want = Regex("^(trivia|production notes?|behind the scenes|goofs?|errors?|continuity errors?|easter eggs?|cultural references?)$", RegexOption.IGNORE_CASE)
         for ((wiki, page) in candidates) {
-            val d = wikiApiJson("https://$wiki.fandom.com/api.php?action=parse&prop=wikitext&redirects=1&page=${enc(page)}&format=json")?.optJSONObject("parse") ?: continue
+            val d = (getJson("https://$wiki.fandom.com/api.php?action=parse&prop=wikitext&redirects=1&page=${enc(page)}&format=json") as? JSONObject)?.optJSONObject("parse") ?: continue
             if (candidates.size > 1 || pageTitle.isEmpty()) {
                 // a guessed wiki: the page must be this title
                 val got = fold(str(d.opt("title")).replace(Regex("\\s*\\([^)]*\\)\\s*$"), ""))
@@ -504,10 +538,11 @@ class DiscoveryFacts(
     fun load(q: Map<String, String>): JSONObject {
         val cacheKey = q.entries.joinToString("&") { "${it.key}=${it.value}" }
         cache[cacheKey]?.let { (facts, sources) -> return result(facts, sources) }
-        val wiki = try { loadWikiFacts(q) } catch (_: Exception) { Wiki(emptyList(), "") }
+        val throttled = AtomicBoolean(false)
+        val wiki = try { loadWikiFacts(q, throttled) } catch (_: Exception) { Wiki(emptyList(), "") }
         val wikiName = trim(q["title"].orEmpty().replace(Regex("\\s*\\(\\d{4}\\)\\s*$"), ""))
         val safe = { f: () -> List<String> -> pool.submit(Callable { try { f() } catch (_: Exception) { emptyList<String>() } }) }
-        val tmdbF = safe { loadTmdbFacts(q) }; val tvF = safe { loadTvmazeFacts(q) }; val wdF = safe { loadWikidataWorkFacts(wiki.pageTitle, wikiName) }; val fanF = safe { loadFandomFacts(wiki.pageTitle, wikiName) }
+        val tmdbF = safe { loadTmdbFacts(q) }; val tvF = safe { loadTvmazeFacts(q) }; val wdF = safe { loadWikidataWorkFacts(wiki.pageTitle, wikiName, throttled) }; val fanF = safe { loadFandomFacts(wiki.pageTitle, wikiName, throttled) }
         val siteF = pool.submit(Callable { try { loadMovieMistakes(q) } catch (_: Exception) { Site(emptyList(), emptyList()) } })
         val generalF = safe { loadGeneralFacts(q["mediaType"] == "tv") }
         val tmdb = tmdbF.get(); val tvmaze = tvF.get(); val wikidata = wdF.get(); val fandom = fanF.get()
@@ -523,6 +558,8 @@ class DiscoveryFacts(
         val facts = fandomRows + mistakeRows + quoteRows + fresh(wiki.facts + wikidata + tvmaze + tmdb) + fresh(loose)
         val generalCount = facts.count { it in loose }
         val sources = JSONObject().put("wikipedia", wiki.facts.size).put("wikidata", wikidata.size).put("tvmaze", tvmaze.size).put("tmdb", tmdb.size).put("fandom", fandomRows.size).put("mistakes", mistakeRows.size).put("quotes", quoteRows.size).put("general", generalCount)
+        // Wikipedia turned a request away: what came back is thin, so it is not kept and the title is asked about again later
+        if (throttled.get()) return result(facts, sources).put("partial", true)
         if (facts.isNotEmpty()) cache[cacheKey] = facts to sources
         return result(facts, sources)
     }

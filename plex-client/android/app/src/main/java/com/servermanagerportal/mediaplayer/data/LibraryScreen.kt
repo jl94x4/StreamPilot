@@ -93,7 +93,7 @@ class LibraryScreen(
         val showBadge = s.optBoolean("showNewSeasonBadge", false)
         val premiere = BrowseCards.watchlistCaptions(showBadge, now())
         val captions = BrowseCards.Captions(
-            sub = { item -> listOf(if (Js.truthy(item.opt("year"))) Js.str(item.opt("year")) else "", sortNote(sort, item)).filter { it.isNotEmpty() }.joinToString(" · ") },
+            sub = { item -> listOf(BrowseCards.posterSub(item), sortNote(sort, item)).filter { it.isNotEmpty() }.joinToString(" · ") },
             note = { item -> if (square || Js.truthy(item.opt("heroCard"))) "" else premiere.note(item) },
         )
         val cards = BrowseCards.cards(items, square, captions, Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })

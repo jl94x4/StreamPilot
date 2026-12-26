@@ -349,6 +349,8 @@ export const en = {
         appFont_switzer: 'Switzer',
         appFont_circular: 'Circular Std (Plex)',
         appFont_inter: 'Inter (default)',
+        appFont_plexsans: 'IBM Plex Sans',
+        appFont_dmsans: 'DM Sans',
         appFont_roboto: 'Roboto',
         appFont_nunito: 'Nunito',
         appFont_montserrat: 'Montserrat',

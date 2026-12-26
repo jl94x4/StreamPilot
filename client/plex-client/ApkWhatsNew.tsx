@@ -77,6 +77,19 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.943': [
+        {
+            title: 'Changed',
+            items: [
+                'New: IBM Plex Sans and DM Sans fonts, and a font you pick now shows in Settings before you save',
+                'Changed: the font list is now Inter, Roboto, Circular Std, IBM Plex Sans and DM Sans',
+                'Changed: posters show the film or show name, with the film\'s Edition underneath (or its year)',
+                'Changed: no fade when you leave a title on phones',
+                'Changed: a library\'s Recommended tab on phones shows a loading outline',
+                'Fixed: the screensaver\'s "Did you know?" now has facts for many more shows',
+            ],
+        },
+    ],
     '1.0.942': [
         {
             title: 'Changed',

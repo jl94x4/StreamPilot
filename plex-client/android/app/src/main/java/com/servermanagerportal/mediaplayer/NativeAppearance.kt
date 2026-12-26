@@ -15,7 +15,13 @@ object NativeAppearance {
         "blue" to "59 130 246", "teal" to "20 184 166", "green" to "34 197 94", "white" to "245 245 245",
     )
 
-    /** [draft] is an unsaved Settings draft shown live (Discard or leaving Settings applies the saved ones again); the font waits for Save. */
+    /** The font the screens behind Settings were last built with (a font being tried out is not it). */
+    private var builtFont = "inter"
+
+    /**
+     * [draft] is an unsaved Settings draft shown live (Discard or leaving Settings applies the saved ones again). A font is shown at once in
+     * Settings, which redraws its own text; the other screens are rebuilt in it on Save.
+     */
     fun apply(context: Context, draft: org.json.JSONObject? = null) {
         val p = draft ?: NativeSettings(AppPrefs(context)).player()
         val accent = p.optString("accentColor", "white").let { if (it in rgb) it else "white" }
@@ -36,8 +42,10 @@ object NativeAppearance {
         NativeMotion.flatRatings = p.optBoolean("flatRatings", false)
         NativeMotion.reduce = p.optBoolean("reduceMotion", false)
         NativeNavSound.style = p.optString("navigationSound", "off")
-        val fontChanged = draft == null && NativeFonts.setKey(p.optString("appFont", "inter"))
-        // Like the font, the theme waits for Save: the screens read its colours as they are built, so a change rebuilds them.
+        NativeFonts.setKey(p.optString("appFont", "inter"))
+        val fontChanged = draft == null && NativeFonts.key() != builtFont
+        if (draft == null) builtFont = NativeFonts.key()
+        // The theme waits for Save: the screens read its colours as they are built, so a change rebuilds them.
         NativeTheme.birthday = p.optString("birthdayMonth", "off").toIntOrNull()?.let { mo -> "%02d-%02d".format(mo, p.optString("birthdayDay", "1").toIntOrNull() ?: 1) } ?: ""
         val themeChanged = draft == null && NativeTheme.apply(p.optString("theme", "auto"), p.optString("themeDecorations", "full"))
         val plugin = NativeHomePlugin.instance

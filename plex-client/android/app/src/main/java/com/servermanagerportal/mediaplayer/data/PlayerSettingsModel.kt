@@ -27,12 +27,7 @@ object PlayerSettingsModel {
     private val corners = listOf("square", "slight", "rounded")
     private val ringWidths = listOf("thin", "normal", "thick")
     private val textSizes = listOf("small", "medium", "large")
-    private val fonts = listOf(
-        "default", "switzer", "circular", "inter", "roboto", "nunito", "montserrat", "lexend", "lora",
-        "playfair", "slab", "mono", "oswald", "comfortaa", "orbitron", "caveat",
-        "cinzel", "merriweather", "script", "fredoka", "typewriter", "marker", "comic",
-        "creato", "liberation", "altone", "codec", "justsans", "romance", "figtree",
-    )
+    private val fonts = listOf("default", "inter", "roboto", "circular", "plexsans", "dmsans")
     private val viewMore = listOf("backdrop", "mosaic", "deck", "minimal")
     private val dateFormats = listOf("long", "longDayFirst", "ordinal", "weekday", "short", "shortDayFirst", "numericDMY", "numericMDY", "iso")
     private val ssStyles = listOf("slideshow", "panZoom", "gallery", "spotlight", "posters", "clock")

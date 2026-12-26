@@ -226,6 +226,7 @@ class PlexItemMapper(private val server: PlexServer?) {
         o.put("seasonTitle", Js.orNull(s("parentTitle")))
         o.put("type", type)
         o.put("year", Js.numIfTruthy(s("year")))
+        Js.str(s("editionTitle")).trim().let { if (it.isNotEmpty() && it != "null") o.put("editionTitle", it) }
         o.put("summary", Js.str(s("summary")))
         o.put("thumb", image(Js.str(Js.first(s("thumb"), s("parentThumb"), s("grandparentThumb"), s("composite"))), 360, if (music) 360 else 540))
         if (music) o.put("cardAspect", "square")

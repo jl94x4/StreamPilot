@@ -121,6 +121,26 @@ object BrowseCards {
 
     class Captions(val sub: (JSONObject) -> String, val note: (JSONObject) -> String)
 
+    /** A poster's first line, as Plex's own app has it: the film's or the show's name (a season or episode card names its show). */
+    fun posterTitle(item: JSONObject): String {
+        val type = Js.str(item.opt("type"))
+        val show = if (type == "season" || type == "episode") Js.str(item.opt("showTitle")).trim().takeIf { it != "null" }.orEmpty() else ""
+        return show.ifEmpty { Js.str(item.opt("title")) }
+    }
+
+    /** The line under it: a film's Edition as typed on the server (else its year), a season's name, an episode's number, a show's year. */
+    fun posterSub(item: JSONObject): String {
+        val type = Js.str(item.opt("type"))
+        val named = posterTitle(item) != Js.str(item.opt("title"))
+        val own = when (type) {
+            "movie" -> Js.str(item.opt("editionTitle")).trim()
+            "season" -> if (named) Js.str(item.opt("title")) else ""
+            "episode" -> PlayerSessionPayload.episodeCode(item)
+            else -> ""
+        }
+        return own.takeIf { it.isNotEmpty() && it != "null" } ?: if (Js.truthy(item.opt("year"))) Js.str(item.opt("year")) else ""
+    }
+
     /** An episode card's two caption lines as `PlayerPosterCard` writes them: "S1 · E1 · name" (or the show / title) over the show name. */
     fun episodeLines(item: JSONObject): Pair<String, String> {
         val title = Js.str(item.opt("title"))
@@ -134,14 +154,14 @@ object BrowseCards {
 
     /** The Watchlist's captions: the year, and the premiere notice when the setting is on. */
     fun watchlistCaptions(showNewSeasonBadge: Boolean, now: Long = System.currentTimeMillis()) = Captions(
-        sub = { item -> if (Js.truthy(item.opt("year"))) Js.str(item.opt("year")) else "" },
+        sub = { item -> posterSub(item) },
         note = { item -> if (showNewSeasonBadge) premiereLine(item, now) else "" },
     )
 
     /** History's captions: the year, then when it was last watched ("3 days ago", the device's own wording; older than a week is the date). */
     fun historyCaptions(now: Long = System.currentTimeMillis()) = Captions(
         sub = { item ->
-            val year = if (Js.truthy(item.opt("year"))) Js.str(item.opt("year")) else ""
+            val year = posterSub(item)
             val at = Js.number(item.opt("lastViewedAt")).let { if (it.isNaN()) 0L else it.toLong() }
             val ago = if (at <= 0L) "" else try {
                 android.text.format.DateUtils.getRelativeTimeSpanString(at, now, android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE).toString()
@@ -162,7 +182,7 @@ object BrowseCards {
         JSONObject()
             .put("key", Js.str(item.opt("ratingKey")))
             .put("img", cardImage(item, square, landscape))
-            .put("title", lines?.first ?: Js.str(item.opt("title")))
+            .put("title", lines?.first ?: posterTitle(item))
             .put("sub", if (lines != null) lines.second else captions.sub(item))
             .put("note", captions.note(item))
             .put("progress", if (music) 0 else Js.json(Js.round(percent) / 100))

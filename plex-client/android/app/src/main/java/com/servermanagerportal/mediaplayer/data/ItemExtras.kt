@@ -34,7 +34,7 @@ object ItemExtras {
             for (i in 0 until items.length()) {
                 val row = items.optJSONObject(i) ?: continue
                 val card = JSONObject().put("key", Js.str(row.opt("ratingKey"))).put("title", Js.str(row.opt("title")))
-                        .put("sub", if (Js.truthy(row.opt("year"))) Js.str(row.opt("year")) else "")
+                        .put("sub", if (Js.str(row.opt("type")) == "movie") BrowseCards.posterSub(row) else if (Js.truthy(row.opt("year"))) Js.str(row.opt("year")) else "")
                         .put("watched", row.opt("watched") == true)
                 if (device != null) ItemImages.card(row)?.let { card.put("img", it) }
                 cards.put(card)

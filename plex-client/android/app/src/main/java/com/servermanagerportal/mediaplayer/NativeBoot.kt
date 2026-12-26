@@ -979,7 +979,7 @@ object NativeBoot {
         val device = NativeItemExtras.device(context, false)
         val spoilerShows = player.optJSONArray("spoilerShows")
         val tv = isTv(context)
-        val captions = BrowseCards.Captions(sub = { if (tv) "" else (if (Js.truthy(it.opt("year"))) Js.str(it.opt("year")) else "") }, note = { "" })
+        val captions = BrowseCards.Captions(sub = { if (tv) "" else BrowseCards.posterSub(it) }, note = { "" })
         fun items(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }.filter { Js.str(it.opt("ratingKey")).isNotEmpty() }
         fun row(id: String, title: String, list: List<JSONObject>, landscape: Boolean): JSONObject? {
             if (list.isEmpty()) return null

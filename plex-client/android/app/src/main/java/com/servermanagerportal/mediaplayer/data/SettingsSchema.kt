@@ -310,9 +310,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         }
     }
 
-    private val fonts = listOf("switzer", "circular", "inter", "roboto", "nunito", "montserrat", "lexend", "lora", "playfair", "slab", "mono",
-        "oswald", "comfortaa", "orbitron", "caveat", "cinzel", "merriweather", "script", "fredoka", "typewriter", "marker", "comic", "creato",
-        "liberation", "altone", "codec", "justsans", "romance", "figtree")
+    private val fonts = listOf("inter", "roboto", "circular", "plexsans", "dmsans")
 
     /** The performance meter's own flags (they live apart from the player settings). */
     class PerfFlags(val overlay: Boolean = false, val noBillboard: Boolean = false, val noFocusFx: Boolean = false)
