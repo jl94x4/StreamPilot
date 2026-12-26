@@ -115,6 +115,8 @@ object PhoneList {
         return true
     }
 
+    fun reload() { val a = activity ?: return; if (isOpen) open(a, kindNow) }
+
     private fun openTitle(k: String) {
         val a = activity ?: return
         PhoneContainer.openAny(a.applicationContext, a, k, null, titles[k].orEmpty(), if (kindNow == "playlists") "playlist" else "")

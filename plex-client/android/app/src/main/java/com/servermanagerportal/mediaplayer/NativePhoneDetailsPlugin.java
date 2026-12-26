@@ -122,6 +122,11 @@ public class NativePhoneDetailsPlugin extends NativeScreenHost {
         return out[0];
     }
 
+    /** The page is put back over whatever was raised above it. */
+    void raise() {
+        if (view != null && view.getVisibility() == View.VISIBLE) view.bringToFront();
+    }
+
     void hideNative() {
         final Activity activity = getActivity();
         if (activity == null) return;
@@ -372,6 +377,7 @@ public class NativePhoneDetailsPlugin extends NativeScreenHost {
             super(context);
             d = context.getResources().getDisplayMetrics().density;
             scroll = new ScrollView(context);
+            scroll.setTag(PhonePullRefresh.PAGE);
             scroll.setVerticalScrollBarEnabled(false);
             scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
             column = new LinearLayout(context);

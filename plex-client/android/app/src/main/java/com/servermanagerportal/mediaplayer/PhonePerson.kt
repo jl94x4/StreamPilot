@@ -67,6 +67,8 @@ object PhonePerson {
         } catch (e: Exception) { android.util.Log.w("PhonePerson", "shell failed: ${SpLog.msg(e)}") }
     }
 
+    fun reload() = load(true)
+
     private fun load(refetch: Boolean = true) {
         val a = activity ?: return
         val mine = ++seq
@@ -102,6 +104,7 @@ object PhonePerson {
                 a.runOnUiThread {
                     if (mine != seq || !isOpen) return@runOnUiThread
                     NativeHomePlugin.instance?.showPageJson(json, true, top) // the bar is left where it is: raised, it would sit over the title page that comes back
+                    PhonePullRefresh.done()
                 }
             } catch (e: Exception) {
                 android.util.Log.w("PhonePerson", "failed: ${SpLog.msg(e)}")

@@ -1349,6 +1349,8 @@ public class NativeHomePlugin extends NativeScreenHost {
     }
 
     private void emit(String event, String rowId, String key) {
+        // Home's own Back callback runs before the activity's: "Where was I?" closes first
+        if ("back".equals(event) && WhereWasI.backIfOpen()) return;
         if (PlayPrompts.offerTv(event, key)) return;
         Interceptor hook = interceptor;
         if (hook != null && hook.handle(event, rowId, key)) return;

@@ -646,6 +646,11 @@ final class NativePageView extends FrameLayout {
         return scrollY > 0.5f;
     }
 
+    @Override
+    public boolean canScrollVertically(int direction) {
+        return direction < 0 ? scrollY > 0.5f : scrollY < maxScroll() - 0.5f;
+    }
+
     void scrollToTop() {
         scrollTo(0f, true);
     }

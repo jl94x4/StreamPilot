@@ -249,7 +249,8 @@ object NativeBoot {
                         PhoneChrome.show(activity, libs, meThumb, meName)
                         PhoneChrome.homeJson = json
                         // the rows start under the bar (the web page's own bar sat there)
-                        if (!same) NativePhoneHomePlugin.instance?.showRowsJson(json, PhoneChrome.barHeight(activity))
+                        // over another screen they are only kept: going Home draws them
+                        if (!same && !PhoneChrome.covered()) NativePhoneHomePlugin.instance?.showRowsJson(json, PhoneChrome.barHeight(activity))
                     }
                 }
                 dismissSplash(activity)
@@ -273,7 +274,7 @@ object NativeBoot {
                 NativeAppLog.add("home", "Home failed: " + e.message)
                 dismissSplash(activity)
                 NativeNavigator.failPanel { showHome(activity) }
-            } finally { homeLoading.set(false) }
+            } finally { homeLoading.set(false); PhonePullRefresh.done() }
         }.start()
     }
 

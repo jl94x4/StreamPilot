@@ -52,7 +52,10 @@ final class NativePhoneMenu {
 
     int statusInset() {
         int id = activity.getResources().getIdentifier("status_bar_height", "dimen", "android");
-        return id > 0 ? activity.getResources().getDimensionPixelSize(id) : 0;
+        int fixed = id > 0 ? activity.getResources().getDimensionPixelSize(id) : 0;
+        // a camera cut-out can make the real bar taller than the fixed height: the button under it could not be pressed
+        android.view.WindowInsets live = activity.getWindow().getDecorView().getRootWindowInsets();
+        return live == null ? fixed : Math.max(fixed, live.getSystemWindowInsetTop());
     }
 
     void showBar() {

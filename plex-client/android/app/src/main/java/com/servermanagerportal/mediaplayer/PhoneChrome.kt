@@ -60,7 +60,13 @@ object PhoneChrome {
             menu = NativePhoneMenu(activity, parent) { id -> onAction(id) }
         }
         menu!!.showBar()
+        // Home can finish loading after a title page was opened: that page stays over the bar
+        if (PhoneNavigator.active) NativePhoneDetailsPlugin.instance?.raise()
     }
+
+    /** Another phone screen is up over Home. */
+    fun covered(): Boolean = PhoneNavigator.active || PhoneContainer.isOpen || PhonePerson.isOpen || PhoneSearch.isOpen || PhoneLibrary.isOpen ||
+        PhoneList.isOpen || PhoneSettings.isOpen || PhoneInsights.isOpen || PhoneDownloads.isOpen || PhoneLiveTv.isOpen
 
     fun bringBarToFront() { menu?.bringBarToFront() }
 
@@ -82,7 +88,7 @@ object PhoneChrome {
             id.startsWith("item:") -> {
                 menu?.hide()
                 val title = id.removePrefix("item:").substringAfter('|')
-                NativeBoot.phoneMenuOpen(activity, title)
+                PhoneFade.run(activity, false) { NativeBoot.phoneMenuOpen(activity, title) }
             }
         }
     }

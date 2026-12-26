@@ -162,6 +162,12 @@ object PhoneSearch {
         ui.postAtTime({ run(q, mine) }, "search", android.os.SystemClock.uptimeMillis() + 450)
     }
 
+    /** The words in the box are asked again. */
+    fun reload() {
+        val q = edit?.text?.toString()?.trim().orEmpty()
+        if (q.length < 2) PhonePullRefresh.done() else run(q, ++seq)
+    }
+
     private fun run(q: String, mine: Int) {
         val a = activity ?: return
         Thread {
@@ -204,6 +210,7 @@ object PhoneSearch {
                 }
                 a.runOnUiThread {
                     if (mine != seq || !isOpen) return@runOnUiThread
+                    PhonePullRefresh.done()
                     if (rows.length() == 0) {
                         NativePhoneHomePlugin.instance?.hideRows()
                         note?.text = t("emptySearch"); note?.visibility = View.VISIBLE

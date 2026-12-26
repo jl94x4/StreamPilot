@@ -118,14 +118,42 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** Hardware / gesture Back: the phone navigator first, else the default (leave the app). */
+    /** Phones: a downward drag at the top of a page refreshes it (the page is told the touch is over when the pull takes it). */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (!isTelevisionDevice(this) && PhonePullRefresh.INSTANCE.touch(this, event, off -> {
+            super.dispatchTouchEvent(off);
+            return kotlin.Unit.INSTANCE;
+        })) return true;
+        return super.dispatchTouchEvent(event);
+    }
+
     private void registerBackHandler() {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            private boolean fading;
+
+            /** A phone screen over Home, which Back is about to close or step back in. */
+            private boolean phoneScreenUp() {
+                return PhoneNavigator.INSTANCE.getActive() || PhoneContainer.INSTANCE.isOpen() || PhonePerson.INSTANCE.isOpen()
+                    || PhoneSearch.INSTANCE.isOpen() || PhoneLibrary.INSTANCE.isOpen() || PhoneList.INSTANCE.isOpen()
+                    || PhoneSettings.INSTANCE.isOpen() || PhoneInsights.INSTANCE.isOpen() || PhoneDownloads.INSTANCE.isOpen() || PhoneLiveTv.INSTANCE.isOpen();
+            }
+
             @Override
             public void handleOnBackPressed() {
+                if (!fading && !PhoneSkeleton.INSTANCE.getUp() && !isTelevisionDevice(MainActivity.this) && phoneScreenUp()) {
+                    PhoneFade.run(MainActivity.this, true, () -> {
+                        fading = true;
+                        try { handleOnBackPressed(); } finally { fading = false; }
+                    });
+                    return;
+                }
+                if (WhereWasI.backIfOpen()) return;
                 if (NativeProfile.backIfOpen()) return;
                 if (NativeLibraries.backIfOpen()) return;
                 if (NativeWhatsNewView.closeIfOpen(MainActivity.this)) return;
                 if (NativeDuelView.closeIfOpen(MainActivity.this) || NativeDuelFilterView.closeIfOpen(MainActivity.this)) return;
+                if (PhoneSkeleton.INSTANCE.cancel()) return;
                 if (PhoneChrome.INSTANCE.handleBack()) return;
                 if (PhoneCardMenu.INSTANCE.handleBack()) return;
                 if (NativeWatchTogether.INSTANCE.handleBack()) return;
@@ -196,8 +224,16 @@ public class MainActivity extends AppCompatActivity {
             if (event.getAction() == KeyEvent.ACTION_DOWN) NativeMenuView.swallowSelectUp = false; // a new press
             else { NativeMenuView.swallowSelectUp = false; return true; }
         }
+        if (WhereWasI.onKey(event)) return true; // open, it has the whole remote
         if (NativeTrailerPreview.onKey(event)) return true;
         int code = event.getKeyCode();
+        // Play / Pause held, anywhere outside the player: "Where was I?" (with music on, the key belongs to the music)
+        if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 1
+            && !PlayerBridge.get().isPlayerForeground()
+            && (PlayerBridge.get().activity() == null || PlayerBridge.get().activity().nowPlayingChip() == null)) {
+            WhereWasI.show(this);
+            return true;
+        }
         if (!PlayerBridge.get().isPlayerForeground() && NativeScreensaver.onKey(this, event)) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && !PlayerBridge.get().isPlayerForeground()) NativeNavSound.INSTANCE.key(code);
         if (event.getAction() == KeyEvent.ACTION_DOWN

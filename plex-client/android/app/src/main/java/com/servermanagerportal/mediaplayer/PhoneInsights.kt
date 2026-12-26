@@ -28,6 +28,8 @@ object PhoneInsights {
     private var previous: NativeHomePlugin.Interceptor? = null
     private var seq = 0
 
+    fun reload() { val a = activity ?: return; if (isOpen) open(a) }
+
     fun open(activity: Activity) {
         close(false)
         this.activity = activity
@@ -62,6 +64,7 @@ object PhoneInsights {
                         if (mine != seq || !isOpen) return@runOnUiThread
                         NativeHomePlugin.instance?.showPageJson(json.toString(), true, top)
                         PhoneChrome.bringBarToFront()
+                        if (items.isNotEmpty()) PhonePullRefresh.done()
                     }
                 }
                 show(emptyList(), JSONObject().put("state", "loading"))
@@ -70,7 +73,7 @@ object PhoneInsights {
                 if (q.isNotEmpty()) show(q, JSONObject().put("readingMore", true).put("incomplete", quick.optBoolean("incomplete")))
                 val full = pages.insights(false)
                 show(Js.list(full.opt("items")), JSONObject().put("incomplete", full.optBoolean("incomplete")))
-            } catch (e: Exception) { android.util.Log.w("PhoneInsights", "failed: ${SpLog.msg(e)}") }
+            } catch (e: Exception) { android.util.Log.w("PhoneInsights", "failed: ${SpLog.msg(e)}"); PhonePullRefresh.done() }
         }.start()
     }
 

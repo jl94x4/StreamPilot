@@ -37,7 +37,7 @@ class PlexItemMapper(private val server: PlexServer?) {
     fun mapMarkers(meta: JSONObject): JSONObject {
         val markers = Js.list(meta.opt("Marker")) + Js.list(meta.opt("marker"))
         var intro: JSONObject? = null
-        var credits: JSONObject? = null
+        val allCredits = ArrayList<JSONObject>()
         for (row in markers) {
             val startMs = Js.numOr0(row.opt("startTimeOffset").takeUnless { Js.isNullish(it) } ?: row.opt("start"))
             val endMs = Js.numOr0(row.opt("endTimeOffset").takeUnless { Js.isNullish(it) } ?: row.opt("end"))
@@ -45,9 +45,16 @@ class PlexItemMapper(private val server: PlexServer?) {
             val type = Js.str(row.opt("type").takeIf { Js.truthy(it) } ?: row.opt("markerType")).lowercase()
             fun marker() = JSONObject().put("startMs", Js.json(startMs)).put("endMs", Js.json(endMs))
             if ((type == "intro" || type == "introend") && intro == null) intro = marker()
-            if ((type == "credits" || type == "credit" || type == "creditsend") && credits == null) credits = marker()
+            // "final": these credits run to the end. Without it (and with time left after them) something follows them.
+            if (type == "credits" || type == "credit" || type == "creditsend")
+                allCredits.add(marker().apply { if (Js.truthy(row.opt("final"))) put("final", true) })
         }
-        return JSONObject().put("intro", intro ?: nul).put("credits", credits ?: nul)
+        // A film can have several stretches of credits with picture between them. A few seconds of text on its own is not worth a button.
+        val worth = if (allCredits.size < 2) allCredits
+            else allCredits.filter { it.optBoolean("final") || it.optLong("endMs") - it.optLong("startMs") >= 15_000 }.sortedBy { it.optLong("startMs") }
+        val out = JSONObject().put("intro", intro ?: nul).put("credits", worth.firstOrNull() ?: nul)
+        if (worth.size > 1) out.put("creditsList", JSONArray(worth))
+        return out
     }
 
     /** `mapTheme`: themeKey and a direct tokened PMS URL for the theme song. */

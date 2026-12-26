@@ -854,6 +854,11 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     private boolean creditsSearched;
     private final java.util.concurrent.atomic.AtomicBoolean creditsSearchCancel = new java.util.concurrent.atomic.AtomicBoolean();
     private long creditsEndMs = -1;
+    /** Plex marked the credits as the last thing in the file. */
+    private boolean creditsFinal;
+    /** Every stretch of credits, when there is more than one: {start, end, final}. The fields above are the one in play. */
+    private final java.util.List<long[]> creditsList = new java.util.ArrayList<>();
+    private long firstCreditsStartMs = -1;
     private String nextRatingKey = "";
     private String previousRatingKey = "";
     private String nextTitle = "";
@@ -1071,7 +1076,9 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         public void run() {
             updateProgressUi();
             updateWallClock();
+            selectCredits();
             maybeFindCredits();
+            notePlayback(false);
             maybeAutoSkip();
             maybeShowUpNext();
             if (statsVisible) refreshStatsOverlay();
@@ -2375,6 +2382,14 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                     creditsStartMs = credits.optLong("startMs", -1);
                     creditsDetected = false;
                     if (credits.has("endMs")) creditsEndMs = credits.optLong("endMs", -1);
+                    creditsFinal = credits.optBoolean("final", false);
+                    firstCreditsStartMs = creditsStartMs;
+                    creditsList.clear();
+                    org.json.JSONArray all = markers.optJSONArray("creditsList");
+                    for (int i = 0; all != null && i < all.length(); i++) {
+                        JSONObject c = all.optJSONObject(i);
+                        if (c != null) creditsList.add(new long[] {c.optLong("startMs", -1), c.optLong("endMs", -1), c.optBoolean("final") ? 1 : 0});
+                    }
                 }
             }
 
@@ -6245,9 +6260,46 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         emitProgress("playing");
     }
 
+    /** With several stretches of credits, the one in play is the first that has not ended yet (else the last). */
+    private void selectCredits() {
+        if (creditsList.size() < 2) return;
+        long pos = contentPositionMs();
+        long[] now = creditsList.get(creditsList.size() - 1);
+        for (long[] c : creditsList) {
+            if (pos < c[1] - 500) { now = c; break; }
+        }
+        if (now[0] == creditsStartMs) return;
+        creditsStartMs = now[0];
+        creditsEndMs = now[1];
+        creditsFinal = now[2] == 1;
+        skippedCredits = false;
+        upNextDismissed = false;
+        creditsAutoFromMs = -1;
+        skipCreditsPromptOffered = false;
+        dismissSkipCreditsChip();
+    }
+
+    /** There is something after the credits (a scene, a preview): skipping them must not skip it. */
+    private boolean moreAfterCredits() {
+        long duration = contentDurationMs();
+        return !creditsDetected && !creditsFinal && creditsStartMs >= 0 && creditsEndMs > creditsStartMs
+            && duration - creditsEndMs >= 20_000;
+    }
+
+    private int creditsSkipLabel() {
+        return moreAfterCredits() ? R.string.player_skip_to_scene : R.string.player_skip_credits;
+    }
+
     private void doSkipCredits() {
         skippedCredits = true;
         dismissSkipCreditsChip();
+        if (moreAfterCredits() && contentPositionMs() < creditsEndMs) {
+            creditsAutoFromMs = -1;
+            seekToContent(creditsEndMs, true);
+            showNextPill(false);
+            emitProgress("playing");
+            return;
+        }
         if (autoplayNext && nextRatingKey != null && !nextRatingKey.isEmpty()) {
             finishForPlayNext();
         } else if (endScreenWanted()) {
@@ -6307,6 +6359,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         skipCreditsChipActive = true;
         mainHandler.removeCallbacks(hideSkipCreditsChipRunnable);
         mainHandler.postDelayed(hideSkipCreditsChipRunnable, SKIP_CHIP_VISIBLE_MS);
+        setSkipCountdown(skipCreditsBtn, creditsSkipLabel(), 0);
         applySkipChipVisibility(skipIntroChipActive, true);
         if (skipCreditsBtn != null && !upNextButtonReplacesSkip() && !isOptionDialogShowing() && !skipIntroChipActive) {
             skipCreditsBtn.requestFocus();
@@ -6321,6 +6374,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     private boolean inCreditsRange() {
         if (skippedCredits || creditsStartMs < 0) return false;
+        if (moreAfterCredits() && contentPositionMs() >= creditsEndMs) return false;
         return contentPositionMs() >= creditsStartMs;
     }
 
@@ -6379,10 +6433,10 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                 doSkipCredits();
                 return;
             }
-            setSkipCountdown(skipCreditsBtn, R.string.player_skip_credits, left);
+            setSkipCountdown(skipCreditsBtn, creditsSkipLabel(), left);
         } else if (creditsAutoFromMs >= 0) {
             creditsAutoFromMs = -1;
-            setSkipCountdown(skipCreditsBtn, R.string.player_skip_credits, 0);
+            setSkipCountdown(skipCreditsBtn, creditsSkipLabel(), 0);
         }
         boolean inIntro = !introOff && inIntroRange();
         boolean inCredits = !creditsOff && inCreditsRange();
@@ -6465,7 +6519,11 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             upNextDismissed = false;
         }
         boolean hasNext = nextRatingKey != null && !nextRatingKey.isEmpty();
-        boolean upcoming = (nearEnd || inCredits) && hasNext && !watchCreditsChosen;
+        // Something after the credits: offer to skip to it, and stay out of its way while it plays.
+        boolean more = moreAfterCredits();
+        boolean sceneAhead = more && inCredits && pos < creditsEndMs && !skippedCredits && !watchCreditsChosen;
+        boolean inScene = more && pos >= creditsEndMs;
+        boolean upcoming = (nearEnd || (inCredits && !inScene)) && hasNext && !watchCreditsChosen;
         // Safety net for autoplay: the player normally reports "ended" and advances, but a stream that
         // stalls in its last moments (a Plex transcode whose playlist is not closed yet, a file a touch
         // longer than its metadata) never does. At the very end, advance anyway. finishForPlayNext
@@ -6477,8 +6535,8 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         boolean strip = upNextButton && upcoming && upNextStripOpen;
         boolean wasHidden = upNextRow.getVisibility() != View.VISIBLE;
         upNextRow.setVisibility(strip ? View.VISIBLE : View.GONE);
-        boolean film = !hasNext && !relatedItems.isEmpty() && inCredits && !skippedCredits;
-        showNextPill(upNextButton && (upcoming || film) && !strip && !upNextDismissed && !chromeVisible
+        boolean film = !hasNext && !relatedItems.isEmpty() && inCredits && !inScene && !skippedCredits;
+        showNextPill(upNextButton && (upcoming || film || sceneAhead) && !strip && !upNextDismissed && !chromeVisible
             && !isEndScreenVisible() && !isOptionDialogShowing());
         if (!strip) return;
         fillUpNextStrip(pos, duration);
@@ -6544,10 +6602,15 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         boolean hasNext = nextRatingKey != null && !nextRatingKey.isEmpty();
         // The automatic credits skip counts down on the button too.
         long autoLeft = creditsAutoFromMs >= 0 ? Math.max(0, AUTO_SKIP_DELAY_MS - (pos - creditsAutoFromMs)) : -1;
-        boolean counting = hasNext && (autoplayNext || autoLeft >= 0);
+        boolean scene = moreAfterCredits() && !skippedCredits && pos >= creditsStartMs && pos < creditsEndMs;
+        boolean counting = scene ? autoLeft >= 0 : hasNext && (autoplayNext || autoLeft >= 0);
         String title;
         String sub = "";
-        if (hasNext) {
+        if (scene) {
+            title = getString(R.string.player_skip_to_scene);
+            if (autoLeft >= 0) title += " (" + ((autoLeft + 999) / 1000) + ")";
+            sub = getString(R.string.player_more_after_credits);
+        } else if (hasNext) {
             java.util.regex.Matcher code = java.util.regex.Pattern.compile("^S\\d+ \u00b7 E\\d+").matcher(nextMeta);
             title = code.find() ? getString(R.string.player_next_code, code.group()) : getString(R.string.player_up_next);
             sub = nextTitle;
@@ -6571,13 +6634,16 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             nextPillBar.setScaleX(autoLeft >= 0 ? autoLeft / (float) AUTO_SKIP_DELAY_MS : upNextFractionLeft(pos, duration));
         }
         nextPillMoreText.setText(hasNext ? R.string.player_more : R.string.player_more_like_this);
+        View more = findViewById(R.id.player_next_pill_more);
+        if (more != null) more.setVisibility(hasNext || !relatedItems.isEmpty() ? View.VISIBLE : View.GONE);
         boolean appearing = nextPill.getVisibility() != View.VISIBLE;
         nextPill.setVisibility(View.VISIBLE);
         if (appearing || !nextPill.hasFocus()) nextPill.requestFocus();
     }
 
     private void pressUpNextPill() {
-        if (nextRatingKey != null && !nextRatingKey.isEmpty()) finishForPlayNextPressed();
+        if (moreAfterCredits() && !skippedCredits && contentPositionMs() < creditsEndMs) doSkipCredits();
+        else if (nextRatingKey != null && !nextRatingKey.isEmpty()) finishForPlayNextPressed();
         else doSkipCredits();
     }
 
@@ -6841,6 +6907,46 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         playPauseBtn.setContentDescription(getString(playing ? R.string.player_pause : R.string.player_play));
     }
 
+    /** "Where was I?": what played, and where the remote was last used in it. */
+    private String notedKey = "";
+    private long notedAt, usedAt, usedPositionMs;
+    private static boolean nextIsAwake = false;
+
+    private void notePlayback(boolean now) {
+        if (player == null || musicMode || liveStream || ratingKey == null || ratingKey.isEmpty()) return;
+        long duration = contentDurationMs();
+        if (duration < 4 * 60_000L) return; // trailers and pre-rolls
+        long pos = contentPositionMs();
+        if (!ratingKey.equals(notedKey)) {
+            if (!player.isPlaying()) return;
+            notedKey = ratingKey;
+            notedAt = 0;
+            // one they started themselves counts as used; one that autoplayed on does not
+            boolean theirs = autoplayStreak == 0 || nextIsAwake;
+            nextIsAwake = false;
+            usedAt = theirs ? System.currentTimeMillis() : 0;
+            usedPositionMs = theirs ? pos : 0;
+        } else if (!now && android.os.SystemClock.elapsedRealtime() - notedAt < 15_000) {
+            return;
+        }
+        notedAt = android.os.SystemClock.elapsedRealtime();
+        java.util.regex.Matcher code = java.util.regex.Pattern.compile("^S\\d+ \u00b7 E\\d+").matcher(metaText);
+        com.servermanagerportal.mediaplayer.data.PlayLog.INSTANCE.save(
+            new com.servermanagerportal.mediaplayer.data.AppPrefs(this),
+            new com.servermanagerportal.mediaplayer.data.PlayLog.Entry(ratingKey, sessionServerId(),
+                subtitleText, titleText, code.find() ? code.group() : "", pos, System.currentTimeMillis(), usedAt, usedPositionMs),
+            System.currentTimeMillis());
+    }
+
+    private void noteRemoteUse(KeyEvent event) {
+        int code = event.getKeyCode();
+        // Not Back (that is how a video left running gets closed next morning), and only while it is playing.
+        if (event.getAction() != KeyEvent.ACTION_DOWN || code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) return;
+        if (player == null || !player.isPlaying() || !ratingKey.equals(notedKey)) return;
+        usedAt = System.currentTimeMillis();
+        usedPositionMs = contentPositionMs();
+    }
+
     private void emitProgress(String state) {
         boolean seekBuffer = "buffering".equals(state)
             && (seekingUi || android.os.SystemClock.elapsedRealtime() - lastSeekAtMs < 4_000);
@@ -6932,7 +7038,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         } catch (Throwable ignored) {
             durationMs = Math.max(0L, durationHintMs);
         }
-        return PlexTimelineReporter.isWatchedPosition(positionMs, durationMs, creditsStartMs);
+        return PlexTimelineReporter.isWatchedPosition(positionMs, durationMs, firstCreditsStartMs >= 0 ? firstCreditsStartMs : creditsStartMs);
     }
 
     /** Routine pings replace the one still waiting; stop / scrobble drop it and always go. */
@@ -6962,7 +7068,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             durationMs = Math.max(0L, durationHintMs);
         }
         long confirmed = timelineReporter.confirmedPositionMs();
-        return confirmed >= 0L && PlexTimelineReporter.isWatchedPosition(confirmed, durationMs, creditsStartMs);
+        return confirmed >= 0L && PlexTimelineReporter.isWatchedPosition(confirmed, durationMs, firstCreditsStartMs >= 0 ? firstCreditsStartMs : creditsStartMs);
     }
 
     /** True when the scrobble was queued. */
@@ -8157,7 +8263,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                 .setTitle("Are you still watching?")
                 .setMessage("Continue playing the next episode?")
                 .setCancelable(false)
-                .setPositiveButton("Continue", (d, w) -> { autoplayStreak = 0; stillAsked = false; autoplayAt = android.os.SystemClock.elapsedRealtime(); finishForPlayNext(true); })
+                .setPositiveButton("Continue", (d, w) -> { autoplayStreak = 0; stillAsked = false; nextIsAwake = true; autoplayAt = android.os.SystemClock.elapsedRealtime(); finishForPlayNext(true); })
                 .setNegativeButton("Stop", (d, w) -> { autoplayStreak = 0; stillAsked = false; finishWithResult(true, false); })
                 .show();
             return;
@@ -8942,6 +9048,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        noteRemoteUse(event);
         if (NativeScreensaver.INSTANCE.playerKey(this, event)) return true;
         if (seekHoldDirection != 0 && !seekHoldRepeating && event.getAction() == KeyEvent.ACTION_DOWN
             && event.getRepeatCount() > 0) {
@@ -9031,6 +9138,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     @Override
     protected void onStop() {
         super.onStop();
+        if (!notedKey.isEmpty()) notePlayback(true);
         NativeScreensaver.INSTANCE.playerGone(this);
         // The window's close button stops the activity while it is still a window: end playback
         // properly (position saved) instead of leaving a film playing with nothing on screen.

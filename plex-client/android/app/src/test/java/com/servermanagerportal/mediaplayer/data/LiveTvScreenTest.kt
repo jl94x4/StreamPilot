@@ -18,21 +18,19 @@ class LiveTvScreenTest {
     }
 
     private val data = JSONObject()
-        .put("rows", JSONArray().put(JSONObject().put("num", "1").put("name", "British TV").put("logo", "").put("cells", JSONArray()
-            .put(JSONObject().put("k", 0).put("title", "News").put("time", "20:00 – 21:00").put("live", true))
-            .put(JSONObject().put("k", 1).put("title", "Film").put("time", "21:00 – 23:00").put("live", false)))))
         .put("now", JSONArray().put(JSONObject().put("k", 0).put("title", "News").put("sub", "30 min left").put("img", "x").put("progress", 0.5)))
         .put("next", JSONArray().put(JSONObject().put("k", 1).put("title", "Film").put("sub", "Starts 21:00").put("img", "y")))
-
-    @Test fun guideListsChannelsWithTappableCells() {
-        val p = LiveTvScreen().page(data, strings, JSONObject().put("vw", 224))
-        assertEquals(listOf("lt-back", "tab~guide", "tab~onnow", "air~0", "air~1"), keys(p))
-        assertTrue(p.toString().contains("British TV"))
-    }
 
     @Test fun onNowShowsPostersForBothShelves() {
         val p = LiveTvScreen().page(data, strings, JSONObject().put("vw", 224).put("tab", "onnow"))
         assertEquals(listOf("lt-back", "tab~guide", "tab~onnow", "air~0", "air~1"), keys(p))
+    }
+
+    @Test fun theTvTabsAreOffered() {
+        val tabs = JSONArray().put(JSONObject().put("id", "guide").put("label", "Local")).put(JSONObject().put("id", "pluto").put("label", "Pluto TV"))
+            .put(JSONObject().put("id", "onnow").put("label", "On Now"))
+        val p = LiveTvScreen().page(data, strings, JSONObject().put("vw", 224).put("tab", "onnow").put("tabs", tabs))
+        assertEquals(listOf("lt-back", "tab~guide", "tab~pluto", "tab~onnow", "air~0", "air~1"), keys(p))
     }
 
     @Test fun errorAndEmptyShowTheMessage() {

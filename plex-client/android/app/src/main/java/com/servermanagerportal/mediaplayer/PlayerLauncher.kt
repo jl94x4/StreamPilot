@@ -275,6 +275,7 @@ object PlayerLauncher {
             discUrl = discImage(play.optJSONObject("item")?.optString("thumb", ""), play.optJSONObject("item")?.optString("grandparentThumbPath", "")),
             watchNext = watchNext(play.optJSONObject("item")),
             autoplayNext = settings.optBoolean("autoplayNext", true), audioDelayMs = saved?.audioDelayMs?.toInt(), timeline = timeline(src, sessionId, clientId)))
+        if (!serverId.isNullOrBlank()) session.put("serverId", serverId)
         val item = play.optJSONObject("item")
         return makeIntent(context, src, item?.optString("title", "").orEmpty(), play.optLong("offsetMs", 0L), headers(src, clientId).toString(), session, settings)
             .also { if (!queue.isNullOrEmpty()) it.putExtra(PlayerActivity.EXTRA_QUEUE, JSONArray(queue).toString()) }

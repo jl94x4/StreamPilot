@@ -60,7 +60,7 @@ object PhoneLibrary {
     private var filterData: JSONObject? = null
     private var filterDataKey = ""
     private var chipRow: Wrap? = null
-    private var tabsView: Wrap? = null
+    private var tabsView: ViewGroup? = null
     private var mode = "browse" // home (Recommended) | browse | collections | studios
     private var studioMeta: Map<String, JSONObject> = emptyMap()
 
@@ -115,6 +115,13 @@ object PhoneLibrary {
         loadMode(a)
     }
 
+    fun reload() {
+        val a = activity ?: return
+        if (!isOpen) return
+        seq++; loading = false
+        loadMode(a)
+    }
+
     private fun loadMode(a: Activity) {
         when (mode) {
             "browse" -> load(true)
@@ -163,6 +170,7 @@ object PhoneLibrary {
                     shown = true
                 }
             } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "recommended failed: ${SpLog.msg(e)}") }
+            finally { PhonePullRefresh.done() }
         }.start()
     }
 
@@ -194,6 +202,7 @@ object PhoneLibrary {
                     bind(true)
                 }
             } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "tab $which failed: ${SpLog.msg(e)}") }
+            finally { PhonePullRefresh.done() }
         }.start()
     }
 
@@ -259,6 +268,42 @@ object PhoneLibrary {
         }
     }
 
+    /** The tabs on one line: each as wide as its word, sharing the room left over, with smaller words where the screen is narrow. */
+    private class Fit(context: Context, private val gap: Int) : ViewGroup(context) {
+        override fun onMeasure(w: Int, h: Int) {
+            val maxW = MeasureSpec.getSize(w)
+            val d = resources.displayMetrics.density
+            val kids = (0 until childCount).map { getChildAt(it) as TextView }
+            val room = maxW - gap * Math.max(0, kids.size - 1)
+            var size = 14f
+            var words = 0f
+            while (true) {
+                words = kids.map { k -> android.text.TextPaint(k.paint).also { it.textSize = android.util.TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, size, resources.displayMetrics) }.measureText(k.text.toString()) }.sum()
+                if (size <= 10f || words + kids.size * 16f * d <= room) break
+                size -= 0.5f
+            }
+            val side = Math.max(2 * d, (room - words) / (2 * Math.max(1, kids.size))).toInt()
+            var tall = 0
+            kids.forEach { k ->
+                val px = android.util.TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, size, resources.displayMetrics)
+                if (k.textSize != px) k.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+                if (k.paddingLeft != side) k.setPadding(side, k.paddingTop, side, k.paddingBottom)
+                k.maxLines = 1
+                k.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+                tall = Math.max(tall, k.measuredHeight)
+            }
+            setMeasuredDimension(maxW, tall)
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            var x = 0
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                c.layout(x, 0, x + c.measuredWidth, c.measuredHeight)
+                x += c.measuredWidth + gap
+            }
+        }
+    }
+
     private fun build(a: Activity) {
         val parent = NativePhoneHomePlugin.parentFor(a)
         val r = FrameLayout(a)
@@ -298,7 +343,7 @@ object PhoneLibrary {
         if (mode == "collections" || mode == "browse") titleRow.addView(sizeBar, LinearLayout.LayoutParams(dp(a, 110f), ViewGroup.LayoutParams.WRAP_CONTENT).also { it.bottomMargin = dp(a, 2f) })
         h.addView(titleRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = tl.topMargin })
         // Tabs
-        val tabs = Wrap(a, dp(a, 8f))
+        val tabs = Fit(a, dp(a, 6f))
         listOf("libraryHome" to "home", "browse" to "browse", "collections" to "collections", "studios" to "studios").forEach { (id, m) ->
             tabs.addView(pill(a, t(id), m == mode) { setMode(a, m) })
         }
@@ -398,7 +443,7 @@ object PhoneLibrary {
                     }
                 }
             } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "load failed: ${SpLog.msg(e)}") }
-            finally { loading = false }
+            finally { loading = false; PhonePullRefresh.done() }
         }.start()
     }
 
@@ -422,7 +467,7 @@ object PhoneLibrary {
             row.setOnClickListener { d.dismiss(); setSort(id) }
             col.addView(row)
         }
-        val sv = android.widget.ScrollView(a); sv.addView(col)
+        val sv = android.widget.ScrollView(a); sv.addView(col); sv.tag = PhonePullRefresh.PAGE
         d.setContentView(sv)
         d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
         d.window?.setLayout((a.resources.displayMetrics.widthPixels * 0.86f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)

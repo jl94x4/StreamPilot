@@ -211,6 +211,8 @@ class PlexParityTest {
     private fun mapItemParity(name: String) {
         val f = ItemFixture(name)
         val actual = PlexItemMapper(f.server).mapItem(f.meta)
+        // native only: every stretch of credits, for films with picture between them
+        actual.optJSONObject("markers")?.remove("creditsList")
         check("$name mapItem differs from the JS client", Fixture.same(actual, f.expected))
     }
 

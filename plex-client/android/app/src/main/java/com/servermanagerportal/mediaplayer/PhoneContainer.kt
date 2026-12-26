@@ -45,6 +45,8 @@ object PhoneContainer {
         Thread { if (!PhoneNavigator.open(context, key, serverId)) activity.runOnUiThread { open(activity, key, serverId, title) } }.start()
     }
 
+    fun reload() { if (isOpen) draw() }
+
     private fun draw() {
         val a = activity ?: return
         val level = levels.lastOrNull() ?: return
@@ -53,6 +55,8 @@ object PhoneContainer {
         val d = a.resources.displayMetrics.density
         val r = FrameLayout(a)
         r.setBackgroundColor(NativeTheme.page); r.isClickable = true
+        r.alpha = 0f
+        r.animate().alpha(1f).setDuration(NativeMotion.dur(200L)).start()
         val tt = TextView(a)
         tt.text = level.title; tt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); tt.setTextColor(0xFFF0F6FC.toInt())
         tt.typeface = Typeface.create("sans-serif-black", Typeface.NORMAL); tt.letterSpacing = -0.025f
@@ -111,6 +115,7 @@ object PhoneContainer {
             a.runOnUiThread {
                 if (mine != seq || !isOpen) return@runOnUiThread
                 tt.text = title
+                PhonePullRefresh.done()
                 if (note.isNotEmpty()) {
                     val n = TextView(a)
                     n.text = note; n.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); n.setTextColor(0xFF8B949E.toInt()); n.gravity = Gravity.CENTER
@@ -181,7 +186,7 @@ object PhoneContainer {
             row.setOnClickListener { play(Js.str(t.opt("ratingKey"))) }
             col.addView(row)
         }
-        val sv = android.widget.ScrollView(a); sv.addView(col); sv.isVerticalScrollBarEnabled = false
+        val sv = android.widget.ScrollView(a); sv.addView(col); sv.isVerticalScrollBarEnabled = false; sv.tag = PhonePullRefresh.PAGE
         return sv
     }
 

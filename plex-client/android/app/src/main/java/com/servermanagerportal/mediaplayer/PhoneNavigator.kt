@@ -52,13 +52,15 @@ object PhoneNavigator {
         return true
     }
 
-    private fun logoAspect(url: String): Double? = try {
+    private val aspects = java.util.concurrent.ConcurrentHashMap<String, Double>()
+
+    private fun logoAspect(url: String): Double? = aspects[url] ?: try {
         val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         conn.connectTimeout = 4000; conn.readTimeout = 4000
         conn.inputStream.use {
             val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
             android.graphics.BitmapFactory.decodeStream(it, null, o)
-            if (o.outWidth > 0 && o.outHeight > 0) o.outWidth.toDouble() / o.outHeight else null
+            if (o.outWidth > 0 && o.outHeight > 0) (o.outWidth.toDouble() / o.outHeight).also { aspects[url] = it } else null
         }
     } catch (_: Exception) { null }
 
@@ -86,7 +88,9 @@ object PhoneNavigator {
         var drawn = false
         // the page underneath remembers where it was scrolled to; a replacement (refresh) keeps its own position
         if (!replace) synchronized(stack) { stack.lastOrNull() }?.scroll = plugin.scrollNow()
-        plugin.showNative(entry.json, if (replace) -1 else 0) { ok -> drawn = ok; latch.countDown() }
+        val draw = Runnable { plugin.showNative(entry.json, if (replace) -1 else 0) { ok -> drawn = ok; latch.countDown() } }
+        val activity = if (replace) null else plugin.activity
+        if (activity != null) PhoneFade.run(activity, false, draw) else draw.run()
         latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
         if (!drawn) return false
         synchronized(stack) { if (replace && stack.isNotEmpty()) stack.removeAt(stack.size - 1); stack.add(entry) }
@@ -130,17 +134,42 @@ object PhoneNavigator {
     fun open(context: Context, key: String, serverId: String?, replace: Boolean = false): Boolean {
         val t0 = System.currentTimeMillis()
         // The page is drawn from the title alone; its related / extras shelves (a slow lookup) are added when they arrive.
-        val entry = takePrefetched(key, serverId) ?: build(context, key, serverId, skipMore = true) ?: return false
+        var entry = takePrefetched(key, serverId)
+        if (entry == null) {
+            // Not built ahead: the silhouette is up at once, so the tap is seen to have landed.
+            val activity = if (replace) null else NativePhoneHomePlugin.instance?.activity
+            val ticket = activity?.let { PhoneSkeleton.show(it, PhoneSkeleton.TITLE) }
+            var built: Entry? = null
+            try {
+                built = build(context, key, serverId, skipMore = true)
+            } finally {
+                if (built == null && ticket != null) PhoneSkeleton.hide(ticket)
+            }
+            entry = built ?: return false
+            if (ticket != null) {
+                // Back was pressed while it loaded: it is not wanted any more (true: nothing else should open it either).
+                val shown = show(entry, replace)
+                if (!PhoneSkeleton.hide(ticket)) { if (shown) back(); return true }
+                android.util.Log.i("PhoneNav", "open $key after ${System.currentTimeMillis() - t0}ms")
+                if (shown) fill(context, key, serverId)
+                return shown
+            }
+        }
         android.util.Log.i("PhoneNav", "built $key in ${System.currentTimeMillis() - t0}ms")
         android.util.Log.i("PhoneNav", "open $key" + (if (replace) " (replace)" else ""))
         val ok = show(entry, replace)
-        if (ok) Thread {
+        if (ok) fill(context, key, serverId)
+        return ok
+    }
+
+    /** The shelves under a title just drawn, added when their (slow) lookup answers. */
+    private fun fill(context: Context, key: String, serverId: String?) {
+        Thread {
             try {
                 val full = build(context, key, serverId) ?: return@Thread
                 if (synchronized(stack) { stack.lastOrNull()?.key } == key) show(full, replace = true)
             } catch (e: Exception) { android.util.Log.w("PhoneNav", "shelves for $key failed: ${SpLog.msg(e)}") }
         }.start()
-        return ok
     }
 
     /** Hardware / gesture Back: one page down, or off the screen at the last one. True when it was handled here. */
@@ -152,6 +181,11 @@ object PhoneNavigator {
     }
 
     private fun back() {
+        val activity = NativePhoneDetailsPlugin.instance?.activity
+        if (activity != null) PhoneFade.run(activity, true) { pop() } else pop()
+    }
+
+    private fun pop() {
         val top: Entry?
         synchronized(stack) {
             if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
@@ -485,6 +519,13 @@ object PhoneNavigator {
         store.update(JSONObject().put("spoilerShows", org.json.JSONArray(list)))
         android.util.Log.i("PhoneNav", "spoilers for $show ${if (list.contains(show)) "hidden" else "shown"}")
         open(context, top.key, top.serverId, replace = true)
+    }
+
+    /** Pull to refresh: the title page on top is read again (Plex is not asked to rescan anything). */
+    fun reload(context: Context) {
+        val top = synchronized(stack) { stack.lastOrNull() }
+        if (top == null) { PhonePullRefresh.done(); return }
+        async { try { open(context, top.key, top.serverId, replace = true) } finally { PhonePullRefresh.done() } }
     }
 
     /** Refresh Metadata: Plex rescans the title, then the page is built again. */

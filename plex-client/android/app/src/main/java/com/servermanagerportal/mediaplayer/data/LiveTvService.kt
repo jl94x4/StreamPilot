@@ -126,36 +126,33 @@ class LiveTvService(
         return empty
     }
 
-    /** `GET /livetv/guide?hours=&startsAt=&endsAt=&server=`. */
-    fun guide(query: Map<String, String>): JSONObject {
+    /**
+     * `GET /livetv/guide?hours=&startsAt=&endsAt=&server=`. Servers are read side by side, so one that is slow or offline does
+     * not hold up the others. [onPartial] gets the guide so far (same shape) each time another part of it is ready.
+     */
+    fun guide(query: Map<String, String>, onPartial: ((JSONObject) -> Unit)? = null): JSONObject {
         val hours = Js.number(Js.first(query["hours"]) ?: 4).let { if (it.isNaN()) 4.0 else it }
         val window = LiveTv.liveTvGuideWindow(now(), hours)
         val startsAt = Js.number(Js.first(query["startsAt"]) ?: window.first).toLong()
         val endsAt = Js.number(Js.first(query["endsAt"]) ?: window.second).toLong()
+        val wanted = query["server"] ?: ""
+        val servers = state.enabledServers().filter { wanted.isEmpty() || wanted == it.id }
+        val dvrParts = arrayOfNulls<Pair<List<JSONObject>, List<JSONObject>>>(servers.size) // sources, guides
         val guides = ArrayList<JSONObject>()
-        val dvrSources = ArrayList<JSONObject>()
-        for (server in state.enabledServers()) {
-            val wanted = query["server"] ?: ""
-            if (wanted.isNotEmpty() && wanted != server.id) continue
-            val sources = try { loadLiveTvForServer(server) } catch (_: Exception) { emptyList() }
-            dvrSources.addAll(sources)
-            for (source in sources) {
-                val rows = loadLiveGuide(server, source, startsAt, endsAt)
-                guides.add(JSONObject()
-                    .put("source", JSONObject().put("id", source.opt("id")).put("serverId", server.id).put("serverName", source.opt("serverName")).put("tuners", source.opt("tuners")))
-                    .put("startsAt", startsAt).put("endsAt", endsAt)
-                    .put("rows", JSONArray(rows.map { row ->
-                        val channel = JSONObject(row.getJSONObject("channel").toString())
-                        channel.put("thumb", img(server, channel.opt("thumb"), 120, 120) ?: channel.opt("thumb") ?: JSONObject.NULL)
-                        JSONObject().put("channel", channel).put("airings", JSONArray(Js.list(row.opt("airings")).map { airing ->
-                            val a = JSONObject(airing.toString())
-                            a.put("thumb", img(server, a.opt("thumb"), 360, 540) ?: a.opt("thumb") ?: JSONObject.NULL)
-                            a.put("art", img(server, a.opt("art"), 1280, 720) ?: a.opt("art") ?: JSONObject.NULL)
-                            a
-                        }))
-                    })))
-            }
-        }
+        fun result() = JSONObject().put("startsAt", startsAt).put("endsAt", endsAt).put("guides", JSONArray(guides))
+        fun dvrGuides() = dvrParts.flatMap { it?.second ?: emptyList() }
+        val lock = Any()
+        servers.mapIndexed { i, server ->
+            Thread {
+                val part = try { serverGuide(server, startsAt, endsAt) } catch (_: Exception) { emptyList<JSONObject>() to emptyList<JSONObject>() }
+                synchronized(lock) {
+                    dvrParts[i] = part
+                    if (part.second.isNotEmpty() && onPartial != null) { guides.clear(); guides.addAll(dvrGuides()); onPartial(result()) }
+                }
+            }.apply { start() }
+        }.forEach { it.join() }
+        guides.clear(); guides.addAll(dvrGuides())
+        val dvrSources = dvrParts.flatMap { it?.first ?: emptyList() }
         val starts = freeStarts(dvrSources)
         for (f in free) {
             if (!freeWanted(query, f.id)) continue
@@ -165,8 +162,30 @@ class LiveTvService(
                 .put("source", JSONObject().put("numberFrom", numberFrom).put("channelCount", try { f.channelCount() } catch (_: Exception) { 0 }).put("id", f.id).put("serverId", f.id).put("serverName", f.name).put("tuners", JSONObject.NULL)
                     .also { s -> (f as? com.servermanagerportal.mediaplayer.data.iptv.XtreamSource)?.categoryInfo()?.let { ci -> ci.keys().forEach { k -> s.put(k, ci.get(k)) } } })
                 .put("startsAt", startsAt).put("endsAt", endsAt).put("rows", JSONArray(rows)))
+            if (rows.isNotEmpty()) onPartial?.invoke(result())
         }
-        return JSONObject().put("startsAt", startsAt).put("endsAt", endsAt).put("guides", JSONArray(guides))
+        return result()
+    }
+
+    /** One server's DVRs and their guides. */
+    private fun serverGuide(server: PlexServer, startsAt: Long, endsAt: Long): Pair<List<JSONObject>, List<JSONObject>> {
+        val sources = loadLiveTvForServer(server)
+        return sources to sources.map { source ->
+            val rows = loadLiveGuide(server, source, startsAt, endsAt)
+            JSONObject()
+                .put("source", JSONObject().put("id", source.opt("id")).put("serverId", server.id).put("serverName", source.opt("serverName")).put("tuners", source.opt("tuners")))
+                .put("startsAt", startsAt).put("endsAt", endsAt)
+                .put("rows", JSONArray(rows.map { row ->
+                    val channel = JSONObject(row.getJSONObject("channel").toString())
+                    channel.put("thumb", img(server, channel.opt("thumb"), 120, 120) ?: channel.opt("thumb") ?: JSONObject.NULL)
+                    JSONObject().put("channel", channel).put("airings", JSONArray(Js.list(row.opt("airings")).map { airing ->
+                        val a = JSONObject(airing.toString())
+                        a.put("thumb", img(server, a.opt("thumb"), 360, 540) ?: a.opt("thumb") ?: JSONObject.NULL)
+                        a.put("art", img(server, a.opt("art"), 1280, 720) ?: a.opt("art") ?: JSONObject.NULL)
+                        a
+                    }))
+                }))
+        }
     }
 
     /**

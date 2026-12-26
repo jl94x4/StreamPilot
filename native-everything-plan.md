@@ -1758,3 +1758,7 @@ Every `GET` under `/api/media-player/` was run through the page's JS (`smpNative
 - 25 Dec: end-of-video polish: poster row sits at the bottom, posters take the corner and focus ring settings, and the plain Skip intro/credits chip drops level with the Up next button when the controls are hidden.
 - 25 Dec: credits detector switched on: with no Plex credits marker, the last ten minutes are scanned from Plex preview thumbnails (else a direct-played file up to 1080p is decoded); the result shows the end-of-video button but never auto-skips.
 - 25 Dec: fix: a partial session update no longer wipes the preview thumbnail address (scrub previews and the credits search both need it).
+- 25 Dec: player: credits that are not the last thing in the file (Plex `final`) show "Skip to the scene" and skip only to what follows; films with several credits blocks are handled block by block.
+- 25 Dec: "Where was I?": the last 24 hours of playback on this TV (per profile, on the device only), marking where the remote was last used; side menu entry, or hold Play/Pause (TV).
+- 26 Dec 2026, phone Live TV: servers are read side by side and the guide shows as each part arrives (it sat on "Loading..."); it is now a timeline grid like the TV (tabs, programme details with Watch, channel column, now line), upright and sideways.
+- 26 Dec 2026, phone feel: a loading silhouette when a tap has to wait for the server, a crossfade between pages, and pull to refresh on every page. The menu button allows for a camera cut-out. The library tabs fit one row.
