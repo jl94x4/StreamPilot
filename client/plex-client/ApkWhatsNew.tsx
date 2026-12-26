@@ -77,6 +77,22 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.942': [
+        {
+            title: 'Changed',
+            items: [
+                'New: "Where was I?" on TV. See what played in the last 24 hours and go back to the right spot (side menu, or hold Play/Pause)',
+                'New: when there is a scene after the credits, a Skip to the scene button takes you straight to it',
+                'New: a TV-style Live TV guide on phones, upright and sideways',
+                'New: pull down to refresh on phone pages',
+                'Changed: smoother page changes on phones, with a loading outline when a page takes a moment',
+                'Changed: the library tabs on phones fit on one row',
+                'Fixed: Live TV on phones could sit on Loading',
+                'Fixed: the phone menu button could sit under the status bar',
+                'Fixed: Home could draw over the page you had moved to',
+            ],
+        },
+    ],
     '1.0.941': [
         {
             title: 'Changed',

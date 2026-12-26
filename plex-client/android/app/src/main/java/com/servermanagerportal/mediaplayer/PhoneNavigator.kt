@@ -180,10 +180,8 @@ object PhoneNavigator {
         return true
     }
 
-    private fun back() {
-        val activity = NativePhoneDetailsPlugin.instance?.activity
-        if (activity != null) PhoneFade.run(activity, true) { pop() } else pop()
-    }
+    /** Leaving a title is at once, with no fade. */
+    private fun back() = pop()
 
     private fun pop() {
         val top: Entry?

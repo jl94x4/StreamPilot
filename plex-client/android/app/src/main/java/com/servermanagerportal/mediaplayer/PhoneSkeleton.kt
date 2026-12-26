@@ -21,6 +21,8 @@ import android.view.animation.LinearInterpolator
 object PhoneSkeleton {
     const val TITLE = 0
     const val GUIDE = 1
+    /** Rows of posters under a heading that is already up (the heading and tabs stay pressable). */
+    const val ROWS = 2
 
     private var view: Shapes? = null
     @Volatile private var ticket = 0
@@ -115,6 +117,15 @@ object PhoneSkeleton {
             band?.setLocalMatrix(slide)
             val w = width / d
             val h = height / d
+            if (style == ROWS) {
+                var y = 16f
+                while (y < h) {
+                    block(c, 16f, y, 170f, 18f, 6f)
+                    for (i in 0..3) block(c, 16f + i * 130f, y + 30f, 120f, 180f, 10f)
+                    y += 250f
+                }
+                return
+            }
             if (style == GUIDE) {
                 block(c, 16f, 12f, 44f, 44f, 18f)
                 block(c, 74f, 18f, 130f, 30f, 8f)

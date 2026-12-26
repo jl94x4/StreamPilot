@@ -133,6 +133,11 @@ public class MainActivity extends AppCompatActivity {
             private boolean fading;
 
             /** A phone screen over Home, which Back is about to close or step back in. */
+            /** Back from a title page is at once; the other screens ease away. */
+            private boolean titleOnTop() {
+                return PhoneNavigator.INSTANCE.getActive() && !PhonePerson.INSTANCE.isOpen() && !PhoneContainer.INSTANCE.isOpen();
+            }
+
             private boolean phoneScreenUp() {
                 return PhoneNavigator.INSTANCE.getActive() || PhoneContainer.INSTANCE.isOpen() || PhonePerson.INSTANCE.isOpen()
                     || PhoneSearch.INSTANCE.isOpen() || PhoneLibrary.INSTANCE.isOpen() || PhoneList.INSTANCE.isOpen()
@@ -141,7 +146,7 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void handleOnBackPressed() {
-                if (!fading && !PhoneSkeleton.INSTANCE.getUp() && !isTelevisionDevice(MainActivity.this) && phoneScreenUp()) {
+                if (!fading && !PhoneSkeleton.INSTANCE.getUp() && !isTelevisionDevice(MainActivity.this) && phoneScreenUp() && !titleOnTop()) {
                     PhoneFade.run(MainActivity.this, true, () -> {
                         fading = true;
                         try { handleOnBackPressed(); } finally { fading = false; }

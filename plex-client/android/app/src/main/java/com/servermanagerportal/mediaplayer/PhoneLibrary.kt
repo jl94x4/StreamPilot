@@ -104,6 +104,7 @@ object PhoneLibrary {
     private fun setMode(a: Activity, m: String) {
         if (m == mode) return
         mode = m; seq++; loading = false
+        PhoneSkeleton.hide(outline)
         if (m == "browse") letter = ""
         NativePhoneHomePlugin.instance?.hideRows()
         closeSheet()
@@ -131,8 +132,13 @@ object PhoneLibrary {
     }
 
     /** Recommended: the library's hub rows, drawn by the Home rows view under this header. */
+    /** The loading outline under the Recommended tab's header, and whether its rows have been drawn. */
+    private var outline = 0
+    @Volatile private var rowsUp = false
+
     private fun loadRecommended(a: Activity) {
         val mine = seq
+        rowsUp = false
         Thread {
             try {
                 val path = "/api/media-player/libraries/" + java.net.URLEncoder.encode(key, "UTF-8") + "/home"
@@ -151,9 +157,15 @@ object PhoneLibrary {
                         h.post { PhoneChrome.bringBarToFront() }
                     }
                     shown = true
+                } else a.runOnUiThread {
+                    // nothing kept from last time: the outline stands in while Plex answers, which takes it seconds
+                    val h = header ?: return@runOnUiThread
+                    h.post { if (mine == seq && isOpen && mode == "home" && !rowsUp) outline = PhoneSkeleton.show(a, PhoneSkeleton.ROWS, PhoneChrome.barHeight(a) + h.height) }
                 }
+                val t0 = System.currentTimeMillis()
                 for (fast in listOf(true, false)) {
                     val home = NativeItemExtras.routes(a.applicationContext).handle(path, "GET", if (fast) "fast=1" else "", JSONObject(), setOf("all")) ?: continue
+                    android.util.Log.i("PhoneLibrary", "recommended ${if (fast) "first" else "full"} answer after ${System.currentTimeMillis() - t0}ms")
                     if (mine != seq || !isOpen || mode != "home") return@Thread
                     if (!fast && shown && !home.optBoolean("fast", false) && home.optJSONArray("hubs")?.length() == 0) continue
                     val json = NativeBoot.homeRows(a.applicationContext, home, true)
@@ -165,12 +177,13 @@ object PhoneLibrary {
                         val top = PhoneChrome.barHeight(a) + h.height
                         plugin.showRowsJson(json, top)
                         plugin.raiseRows()
+                        rowsUp = true; PhoneSkeleton.hide(outline)
                         h.post { PhoneChrome.bringBarToFront() }
                     }
                     shown = true
                 }
             } catch (e: Exception) { android.util.Log.w("PhoneLibrary", "recommended failed: ${SpLog.msg(e)}") }
-            finally { PhonePullRefresh.done() }
+            finally { PhonePullRefresh.done(); if (mine == seq) a.runOnUiThread { PhoneSkeleton.hide(outline) } }
         }.start()
     }
 
@@ -209,6 +222,7 @@ object PhoneLibrary {
     fun close(restoreHome: Boolean = false) {
         if (!isOpen && root == null) return
         isOpen = false; seq++
+        PhoneSkeleton.hide(outline)
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         closeSheet()
         root = null; header = null; grid = null; sortPill = null; countText = null; strip = null
