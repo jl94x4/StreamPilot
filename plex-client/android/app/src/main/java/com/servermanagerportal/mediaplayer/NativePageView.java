@@ -111,6 +111,7 @@ final class NativePageView extends FrameLayout {
         int toneInk, toneFill, toneEdge; // a pill in a resolution's colours (4K amber, 1080p blue...): label, tinted fill, border
         float minPillW, pillContent; // the pill is at least minPillW wide, its icon and label centred in the extra
         boolean strong; // the trailer pill: a brighter glass fill and border
+        boolean tabPill, tabOn, revealFocus; // a season tab: white when focused, outlined when open, bare otherwise; revealFocus: moving onto it tells the page
         boolean autoW; // the pill's width is its label's text width plus lx and rpad (the web's own padding)
         int lweight = 500;
         String lbl = "";
@@ -440,6 +441,9 @@ final class NativePageView extends FrameLayout {
             n.lweight = o.optInt("lweight", 500);
             n.bw = (float) o.optDouble("bw", 0.5);
             n.autoW = o.optBoolean("autoW", false);
+            n.tabPill = o.optBoolean("tabPill", false);
+            n.tabOn = o.optBoolean("tabOn", false);
+            n.revealFocus = o.optBoolean("revealFocus", false);
             n.rpad = (float) o.optDouble("rpad", 0);
             n.minPillW = (float) o.optDouble("minW", 0);
             n.strong = o.optBoolean("strong", false);
@@ -1275,7 +1279,7 @@ final class NativePageView extends FrameLayout {
                 focused = first;
                 reveal(first);
                 body.invalidate();
-                if (first.notify) listener.onFocus(PREFIX + first.key);
+                if (first.notify || first.revealFocus) listener.onFocus(PREFIX + first.key);
             } else if (up || down) scrollTo(scrollY + (down ? 1 : -1) * getHeight() * 0.6f, true);
             return true;
         }
@@ -1312,7 +1316,7 @@ final class NativePageView extends FrameLayout {
             focused = to;
             reveal(to);
             body.invalidate();
-            if (to.notify) listener.onFocus(PREFIX + to.key);
+            if (to.notify || to.revealFocus) listener.onFocus(PREFIX + to.key);
         } else if (left) {
             if (event.getRepeatCount() == 0) listener.onHandoff("left", PREFIX + focused.key);
         } else if (up || down) {
@@ -1897,12 +1901,23 @@ final class NativePageView extends FrameLayout {
             float x = n.x * k, y = n.y * k, w = n.w * k, h = n.height * k, r = h / 2f, bw = Math.max(1f, n.bw * k);
             fillP.setStyle(Paint.Style.FILL);
             if (on) fillP.setColor(Color.WHITE);
+            else if (n.tabPill) fillP.setColor(Color.TRANSPARENT);
             else if (n.primary) fillP.setColor(n.toneInk != 0 ? n.toneInk : accent);
             else if (n.toneFill != 0) fillP.setColor(n.toneFill);
             else fillP.setColor(Color.argb(n.strong ? 26 : 13, 255, 255, 255));
             rect.set(x, y, x + w, y + h);
             canvas.drawRoundRect(rect, r, r, fillP);
-            if (!on && !n.primary) {
+            if (!on && n.tabPill) {
+                if (n.tabOn) {
+                    // the tab you are on keeps a thin pill outline while the focus is elsewhere, as the library's tab bar does
+                    float tw = Math.max(1.5f, 0.9f * k);
+                    fillP.setStyle(Paint.Style.STROKE);
+                    fillP.setStrokeWidth(tw);
+                    fillP.setColor(Color.argb(150, 255, 255, 255));
+                    rect.set(x + tw / 2f, y + tw / 2f, x + w - tw / 2f, y + h - tw / 2f);
+                    canvas.drawRoundRect(rect, r, r, fillP);
+                }
+            } else if (!on && !n.primary) {
                 fillP.setStyle(Paint.Style.STROKE);
                 fillP.setStrokeWidth(bw);
                 fillP.setColor(n.toneEdge != 0 ? n.toneEdge : Color.argb(n.strong ? 64 : 38, 255, 255, 255));

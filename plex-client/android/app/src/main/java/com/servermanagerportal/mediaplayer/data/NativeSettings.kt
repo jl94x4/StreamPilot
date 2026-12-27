@@ -14,6 +14,8 @@ class NativeSettings(private val store: KeyValueStore, private val prefix: Strin
         const val POSTER_SIZE_KEY = "discoveryGridSize.v2"
         const val POSTER_SIZE_PHONE_KEY = "discoveryGridSize.phone.v3"
         const val DEFAULT_POSTER_SIZE = 9.5
+        /** A TV library's Browse grid: six posters across, as big as the Home rows' (Plex's own library screen). */
+        const val LIBRARY_POSTER_SIZE = 12.0
         const val DEFAULT_POSTER_SIZE_PHONE = 8.25
 
         /** `parsePosterGridValue` (portalLayout.ts) for a stored string: a number clamps to 4.5-18 in 0.25 steps, the old names map to 5 / 7 / 9.5 / 13, anything else is the default. */

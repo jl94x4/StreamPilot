@@ -233,6 +233,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.tg("plexMoreMenu")
         r.tg("cinematicIntro")
         r.tg("actionButtonNames")
+        r.tg("showTitleReviews", settings.optBoolean("showTitleReviews", true))
         r.tg("showServerIcon")
         r.heading(t("settingsSectionRatings"))
         val sources = settings.optJSONObject("ratingSources")

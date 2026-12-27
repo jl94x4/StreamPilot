@@ -141,6 +141,17 @@ object BrowseCards {
         return own.takeIf { it.isNotEmpty() && it != "null" } ?: if (Js.truthy(item.opt("year"))) Js.str(item.opt("year")) else ""
     }
 
+    /** A TV library grid's line under a title, as Plex's library screen writes it: a show's seasons (or its episodes when it has the one season), else as [posterSub]. */
+    fun browseSub(item: JSONObject): String {
+        if (Js.str(item.opt("type")) == "show") {
+            val seasons = Js.numOr0(item.opt("childCount")).toInt()
+            val episodes = Js.numOr0(item.opt("leafCount")).toInt()
+            if (seasons > 1) return "$seasons Seasons"
+            if (seasons == 1 && episodes > 0) return if (episodes == 1) "1 Episode" else "$episodes Episodes"
+        }
+        return posterSub(item)
+    }
+
     /** An episode card's two caption lines as `PlayerPosterCard` writes them: "S1 · E1 · name" (or the show / title) over the show name. */
     fun episodeLines(item: JSONObject): Pair<String, String> {
         val title = Js.str(item.opt("title"))

@@ -927,13 +927,25 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     private float appliedSurfaceFps = Float.NaN;
     private boolean appliedSurfaceMatch;
     /** Soft A/V resync after a display-mode switch settles. */
-    private final Runnable frameRateResyncRunnable = () -> {
+    /** When the refresh rate was switched before the picture was up; 0 = no resync owed. */
+    private long frameRateSwitchedAtMs;
+    /** An HDMI mode switch can take a couple of seconds to settle. */
+    private static final long HDMI_SETTLE_MS = 2500;
+    private final Runnable frameRateResyncRunnable = new Runnable() {
+        @Override
+        public void run() {
         if (player == null || finishing || userPaused || scrubTargetMs >= 0) return;
         if (!player.isPlaying() && !player.getPlayWhenReady()) return;
+        // a resume seek still to come: resync after it, not at the opening frame
+        if (playThenSeekMs > 0) {
+            mainHandler.postDelayed(this, 500);
+            return;
+        }
         try {
             long pos = Math.max(0, player.getCurrentPosition());
             player.seekTo(pos);
         } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+        }
     };
     /** ElapsedRealtime when mid-playback buffering began; 0 = not buffering. */
     private long bufferingStartedAtMs;
@@ -2061,6 +2073,12 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                 // Some TVs paint the first frame and never report isPlaying.
                 // That used to leave resume stuck at the opening frame.
                 armPlayThenSeek();
+                if (frameRateSwitchedAtMs > 0) {
+                    long settled = android.os.SystemClock.elapsedRealtime() - frameRateSwitchedAtMs;
+                    frameRateSwitchedAtMs = 0;
+                    mainHandler.removeCallbacks(frameRateResyncRunnable);
+                    mainHandler.postDelayed(frameRateResyncRunnable, Math.max(450, HDMI_SETTLE_MS - settled));
+                }
             }
 
             @Override
@@ -3871,8 +3889,12 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         // After a real mode switch, ExoPlayer's audio clock can sit ahead of video
         // until we nudge it once HDMI has settled.
         mainHandler.removeCallbacks(frameRateResyncRunnable);
-        if (modeChanged && player != null && resumeFrameSeen) {
+        // Before the first frame (the usual case at the start) the resync is owed until the picture is up.
+        frameRateSwitchedAtMs = 0;
+        if (modeChanged && resumeFrameSeen && player != null) {
             mainHandler.postDelayed(frameRateResyncRunnable, 450);
+        } else if (modeChanged) {
+            frameRateSwitchedAtMs = android.os.SystemClock.elapsedRealtime();
         }
     }
 

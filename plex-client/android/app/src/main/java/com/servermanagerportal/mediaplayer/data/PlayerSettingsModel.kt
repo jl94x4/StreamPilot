@@ -69,7 +69,7 @@ object PlayerSettingsModel {
         put("autoSkipIntro", false); put("autoSkipCredits", false); put("skipIntroMode", "manual"); put("skipCreditsMode", "manual")
         put("okShowsControls", true); put("upNextButton", true); put("rewindOnResumeSec", 0); put("audioBoost", 100); put("burnSubtitles", "auto"); put("subtitleDelayMs", 0)
         put("subtitleAutoSync", false); put("playThemeTunes", true); put("themeTuneVolume", "medium"); put("showServiceBrandLogos", true); put("serviceLogoPlates", true)
-        put("showEpisodeFilePills", false); put("episodeOrder", "oldest"); put("focusNextEpisode", true); put("picksHolidays", true); put("homeGreeting", "off"); put("actionButtonNames", false); put("showServerIcon", true); put("plexNavigation", false); put("plexHomeTransition", true); put("plexHomeTransitionSwitched", true); put("plexPlayerLayout", false); put("plexMoreMenu", false); put("nativePhoneUi", true); put("nativePhoneUiChosen", false)
+        put("showEpisodeFilePills", false); put("episodeOrder", "oldest"); put("focusNextEpisode", true); put("picksHolidays", true); put("homeGreeting", "off"); put("actionButtonNames", false); put("showTitleReviews", true); put("showServerIcon", true); put("plexNavigation", false); put("plexHomeTransition", true); put("plexHomeTransitionSwitched", true); put("plexPlayerLayout", false); put("plexMoreMenu", false); put("nativePhoneUi", true); put("nativePhoneUiChosen", false)
         put("cinematicIntro", false); put("showNewSeasonBadge", false); put("watchedTickPosition", "bottom-left")
         put("phoneOverviewPoster", false); put("skipSingleSeason", false)
         put("homeRowOrder", JSONArray()); put("libraryNavOrder", JSONArray()); put("hiddenNavItems", JSONArray().put("picks"))
@@ -242,6 +242,7 @@ object PlayerSettingsModel {
         out.put("picksHolidays", notFalse(g("picksHolidays")))
         out.put("episodeOrder", pick(listOf("oldest", "newest"), g("episodeOrder"), "oldest"))
         out.put("actionButtonNames", isTrue(g("actionButtonNames")))
+        out.put("showTitleReviews", notFalse(g("showTitleReviews")))
         out.put("showServerIcon", notFalse(g("showServerIcon")))
         out.put("plexNavigation", isTrue(g("plexNavigation")))
         // Row changes became the default: an "off" saved before that is switched on once; one chosen since stays.

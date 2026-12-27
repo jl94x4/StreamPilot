@@ -427,7 +427,7 @@ final class NativeChromeView extends FrameLayout {
             rootY = (float) nav.optDouble("y", 0);
             rootW = (float) nav.optDouble("w", 0);
             rootH = (float) nav.optDouble("h", 0);
-            rootRadius = (float) nav.optDouble("r", 28);
+            rootRadius = expanded ? 7.5f : (float) nav.optDouble("r", 28); // the open panel has Plex's tighter corners
             glass = nav.optBoolean("glass", false);
             scheduleGlass(expanded && !wasExpanded);
             JSONArray arr = nav.optJSONArray("items");
@@ -833,6 +833,8 @@ final class NativeChromeView extends FrameLayout {
     private final class Body extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fadePaint = new Paint();
+        private final android.graphics.PorterDuffXfermode FADE_MASK = new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN);
         private final RectF box = new RectF();
         private final Path glassPath = new Path();
         private final RectF glassBox = new RectF();
@@ -986,16 +988,44 @@ final class NativeChromeView extends FrameLayout {
             for (Text t : labels) {
                 text(c, t.t.toUpperCase(), t.x * k, (t.y + t.h / 2f) * k, t.size, 700, t.color, t.spacing, t.w * k + 4f * k, false);
             }
+            float winTop = -1f, winBottom = -1f;
+            boolean moreAbove = false, moreBelow = false;
             for (int i = 0; i < items.size(); i++) {
                 Item it = items.get(i);
-                if (it.clipTop >= 0f) {
-                    c.save();
-                    c.clipRect(0, it.clipTop * k, getWidth(), it.clipBottom * k);
+                if (it.clipTop < 0f) {
                     drawItem(c, it, held && i == focusIdx);
-                    c.restore();
-                } else {
-                    drawItem(c, it, held && i == focusIdx);
+                    continue;
                 }
+                winTop = it.clipTop;
+                winBottom = it.clipBottom;
+                if (it.y < it.clipTop - 0.5f) moreAbove = true;
+                if (it.y + it.h > it.clipBottom + 0.5f) moreBelow = true;
+            }
+            if (winTop >= 0f) {
+                // The scrolling library list melts into the panel at its edges instead of being cut off (Plex does the same).
+                boolean fade = expanded && (moreAbove || moreBelow);
+                float t = winTop * k, b = winBottom * k;
+                int layer = fade ? c.saveLayer(0, t, getWidth(), b, null) : c.save();
+                c.clipRect(0, t, getWidth(), b);
+                for (int i = 0; i < items.size(); i++) {
+                    Item it = items.get(i);
+                    if (it.clipTop >= 0f) drawItem(c, it, held && i == focusIdx);
+                }
+                if (fade) {
+                    float len = Math.min(24f * k, (b - t) / 3f);
+                    fadePaint.setXfermode(FADE_MASK);
+                    if (moreBelow) {
+                        fadePaint.setShader(new android.graphics.LinearGradient(0, b - len, 0, b, Color.WHITE, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                        c.drawRect(0, b - len, getWidth(), b, fadePaint);
+                    }
+                    if (moreAbove) {
+                        fadePaint.setShader(new android.graphics.LinearGradient(0, t, 0, t + len, Color.TRANSPARENT, Color.WHITE, Shader.TileMode.CLAMP));
+                        c.drawRect(0, t, getWidth(), t + len, fadePaint);
+                    }
+                    fadePaint.setShader(null);
+                    fadePaint.setXfermode(null);
+                }
+                c.restoreToCount(layer);
             }
             c.restore();
             if (sliding) c.restore();
@@ -1034,6 +1064,18 @@ final class NativeChromeView extends FrameLayout {
                     c.drawRoundRect(box, r, r, paint);
                 }
             }
+            else if (it.active && expanded && it.labelW > 0f) {
+                // The page you are on keeps a thin pill outline while the focus is elsewhere (Plex's selected tab).
+                box.set(it.x * k, it.y * k, (it.x + it.w) * k, (it.y + it.h) * k);
+                float r = Math.min(it.w, it.h) / 2f * k;
+                float sw = Math.max(1.5f, 0.9f * k);
+                box.inset(sw / 2f, sw / 2f);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(sw);
+                paint.setColor(Color.argb(150, 255, 255, 255));
+                c.drawRoundRect(box, r, r, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
             int ink = glassPill && glassFade > 0.5f ? Color.WHITE : Color.rgb(17, 17, 20);
             for (Shape s : it.shapes) drawShape(c, s, focus ? ink : s.color);
             if (it.avW > 0) drawAvatar(c, it, focus);
@@ -1041,7 +1083,8 @@ final class NativeChromeView extends FrameLayout {
                 int col = focus ? ink : it.labelColor;
                 // the web measured labelW in its own font: the app font can run wider, so a label may use the room to the row's right edge
                 float room = Math.max(it.labelW + 2f, it.x + it.w - 30f - it.labelX);
-                text(c, it.label, it.labelX * k, cy, it.labelSize, 600, col, 0f, room * k, false);
+                // Plex's side menu text is about a sixth larger than the web page's
+                text(c, it.label, it.labelX * k, cy, expanded ? it.labelSize * 1.16f : it.labelSize, 600, col, 0f, room * k, false);
             }
         }
 

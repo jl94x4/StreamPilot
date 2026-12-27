@@ -64,6 +64,87 @@ class ItemPage {
     private val HUB_CARD_TOP = 384.46
     private val HUB_CARD_LEFT = 56.25
 
+    private val REVIEW_W = 250.0
+
+    /** One review of the Ratings & Reviews shelf: the reviewer's round picture, name and age, the score in a pill tinted by how good it is, then the start of what they wrote. */
+    private fun reviewCard(c: JSONObject): JSONObject {
+        val tone = c.optString("tone", "#F5A524").removePrefix("#")
+        val hearts = c.optInt("hearts")
+        val age = c.optString("when") + if (hearts > 0) "  ♥ $hearts" else ""
+        val who = JSONObject().put("type", "stack").put("gap", 0).put("children", arr(
+            text(c.optString("name"), 9.4, 600, "#FFFFFFFF", 12.0, maxLines = 1),
+            text(age, 7.8, 500, muted, 10.0, top = 0.5, maxLines = 1)))
+        val pill = JSONObject().put("type", "box").put("pad", 3.0).put("hpad", 5.0).put("radius", 7.0).put("fill", "#4D$tone")
+            .put("children", arr(text("★ " + c.optString("score"), 8.6, 700, "#FF$tone", 11.0, maxLines = 1, align = "center")))
+        val head = JSONObject().put("type", "row").put("widths", JSONArray().put(20.0).put(0.0).put(36.0)).put("gap", 6.0).put("vcenter", true).put("children", arr(
+            JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", 20.0).put("ih", 20.0).put("radius", 0.0).put("circle", true).put("align", "center"),
+            who, pill))
+        return JSONObject().put("type", "box").put("key", "rev~" + c.optString("key")).put("radius", 6.0).put("homeRadius", true).put("pad", 8.0).put("minH", 100.0).put("fill", "#66000000")
+            .put("children", arr(head, text(c.optString("text"), 9.4, 400, "#E6FFFFFF", 12.6, top = 8.0, maxLines = 4)))
+    }
+
+    /** One action button (Watch, trailer, mark watched ...) as the title page draws it. */
+    private fun actionBox(act: JSONObject, buttonNames: Boolean, rowH: Double): JSONObject {
+        return buildBox(act, buttonNames, rowH).put("revealFocus", true)
+    }
+
+    private fun buildBox(act: JSONObject, buttonNames: Boolean, rowH: Double): JSONObject {
+        val icon = act.optJSONObject("icon")
+        val label = act.optJSONObject("label")
+        val primary = act.optBoolean("primary", false)
+        // a glass button is the web's fixed 28.34 circle with its glyph centred (its size is the web's class: 11.25 for start-over / trailer, else 9);
+        // the Play pill's width and label depend on its text, so those stay as measured
+        val vec = icon?.optString("v").orEmpty()
+        val glass = isGlass(act) && !named(act, buttonNames)
+        val box = JSONObject().put("type", "box").put("btn", true).put("strong", act.optString("key").startsWith("trailer-label")).put("key", "act~" + act.optString("key")).put("minH", if (glass) ACTION_H else act.optDouble("h", rowH / BTN) * BTN)
+            .put("primary", primary).put("bw", if (glass) 0.5 else act.optDouble("bw", 0.5))
+        if (icon != null && glass && icon.optString("n").isNotEmpty()) {
+            // the server button: the owner's round picture fills the circle
+            val s = 26.4 * BTN
+            box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", "").put("ix", (ACTION_H - s) / 2.0).put("iy", (ACTION_H - s) / 2.0).put("icw", s).put("ich", s)
+        } else if (icon != null && glass) {
+            val s = (if (vec == "rotate-ccw" || vec == "film") 11.25 else 9.0) * BTN
+            box.put("vec", vec).put("ix", (ACTION_H - s) / 2.0).put("iy", (ACTION_H - s) / 2.0).put("icw", s).put("ich", s)
+        } else if (icon != null && (isPlay(act) || named(act, buttonNames))) {
+            box.put("vec", vec).put("vfrac", icon.optDouble("frac", 0.0)).put("ix", 11.34 * BTN).put("iy", (ACTION_H - 9.0 * BTN) / 2.0).put("icw", 9.0 * BTN).put("ich", 9.0 * BTN)
+                .put("lbl", label!!.optString("t")).put("lx", (11.34 + 9.0 + 4.5) * BTN).put("lsize", 9.45 * BTN).put("lweight", 500).put("bw", 1.0).put("minH", ACTION_H).put("autoW", true).put("rpad", 11.34 * BTN)
+        } else if (icon != null) box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", icon.optString("v")).put("vfrac", icon.optDouble("frac", 0.0)).put("ix", icon.optDouble("x") * BTN).put("iy", icon.optDouble("y") * BTN)
+            .put("icw", icon.optDouble("w") * BTN).put("ich", icon.optDouble("h") * BTN)
+        if (label != null && !isPlay(act) && !named(act, buttonNames)) box.put("lbl", label.optString("t")).put("lx", label.optDouble("x") * BTN).put("lsize", label.optDouble("size", 8.0) * BTN).put("lweight", label.optInt("weight", 500))
+        return box
+    }
+
+    /** The action row on its own (a review page shows the same buttons as its title): null when the title has none. */
+    fun actionRow(extras: JSONObject, top: Double): JSONObject? {
+        val actions = list(extras.optJSONArray("actions"))
+        if (actions.isEmpty()) return null
+        val buttonNames = extras.optBoolean("buttonNames", false)
+        val widths = JSONArray().also { w -> actions.forEach { a -> w.put(if (isGlass(a) && !named(a, buttonNames)) ACTION_H else if (isPlay(a) || named(a, buttonNames)) -2.0 else a.optDouble("w", 40.0) * BTN) }; w.put(0.0) }
+        val rowH = actions.maxOf { it.optDouble("h", 28.0) } * BTN
+        return JSONObject().put("type", "row").put("widths", widths).put("gap", extras.optDouble("actionGap", 6.0)).put("vcenter", true).put("top", top).put("children", JSONArray().also { a ->
+            actions.forEach { a.put(actionBox(it, buttonNames, rowH)) }
+            a.put(JSONObject().put("type", "spacer").put("h", 1.0))
+        })
+    }
+
+    /** The meta chips (age rating, year, runtime, genres) as the title page draws them. */
+    fun chipsBlock(extras: JSONObject, top: Double): JSONObject? {
+        val rows = list(extras.optJSONArray("chips")).filter { it.optString("l").isNotEmpty() }
+        if (rows.isEmpty()) return null
+        return JSONObject().put("type", "dchips").put("top", top).put("children", JSONArray().also { a ->
+            rows.forEach { c -> a.put(JSONObject().put("type", "x").put("text", c.optString("l")).put("url", c.optString("i")).apply { if (c.optBoolean("a", false)) put("badge", "a") }) }
+        })
+    }
+
+    /** The rating pills (IMDb, Rotten Tomatoes ...) as the title page draws them. */
+    fun pillsBlock(extras: JSONObject, top: Double): JSONObject? {
+        val rows = list(extras.optJSONArray("pills"))
+        if (rows.isEmpty()) return null
+        return JSONObject().put("type", "dpills").put("top", top).put("children", JSONArray().also { a ->
+            rows.forEach { p -> a.put(JSONObject().put("type", "x").put("text", p.optString("s")).put("url", p.optString("k")).put("circle", p.optBoolean("f", true))) }
+        })
+    }
+
     fun page(extras: JSONObject): JSONObject {
         val accent = rgba(extras.optString("accent", NativeTheme.spaced(NativeTheme.accent)))
         val blocks = JSONArray()
@@ -87,8 +168,9 @@ class ItemPage {
             val inner = JSONObject().put("type", "hscroll").put("clip", true).put("gap", 1.35).put("top", 0.0).put("endPad", 0.4).put("minH", 22.0).put("children", JSONArray().also { a ->
                 tabs.forEach { t ->
                     val on = t.optBoolean("active", false)
-                    a.put(JSONObject().put("type", "box").put("key", "tab~" + t.optString("key")).put("pad", 5.0).put("hpad", 10.35).put("minH", 22.0).put("radius", 11.0).put("fill", if (on) (if (glass) "#40FFFFFF" else "#33FFFFFF") else "#00000000")
-                        .put("children", arr(text(t.optString("label"), 9.2, if (on) 700 else 500, "#FFFFFFFF", 12.0, maxLines = 1, align = "center", top = 2.2))))
+                    // a pill like the library's tabs: white with dark text under the remote, a thin outline when it is the open one
+                    a.put(JSONObject().put("type", "box").put("btn", true).put("tabPill", true).put("tabOn", on).put("key", "tab~" + t.optString("key")).put("minH", 22.0).put("autoW", true)
+                        .put("lbl", t.optString("label")).put("lx", 10.2).put("rpad", 10.2).put("lsize", 9.4).put("lweight", 500).put("fill", if (on) "#40FFFFFF" else "#00000000"))
                 }
             })
             // 17.5 units from the top (was 9.5): the bar sat too close to the screen edge
@@ -155,31 +237,7 @@ class ItemPage {
             val widths = JSONArray().also { w -> actions.forEach { a -> w.put(if (isGlass(a) && !named(a, buttonNames)) ACTION_H else if (isPlay(a) || named(a, buttonNames)) -2.0 else a.optDouble("w", 40.0) * BTN) }; w.put(0.0); if (techMirror != null) { w.put(-1.0); w.put(3.0) } }
             val rowH = actions.maxOf { it.optDouble("h", 28.0) } * BTN
             blocks.put(JSONObject().put("type", "row").put("widths", widths).put("gap", extras.optDouble("actionGap", 6.0)).put("vcenter", true).put("top", if (lay != null) Math.max(6.0, lay.optDouble("rowTop") - lay.optDouble("synBottom")) + 7.0 else if (episodes.isEmpty()) 22.0 else 23.0).apply { if (lay != null) put("anchorEnd", true) }.put("children", JSONArray().also { a ->
-                actions.forEach { act ->
-                    val icon = act.optJSONObject("icon")
-                    val label = act.optJSONObject("label")
-                    val primary = act.optBoolean("primary", false)
-                    // a glass button is the web's fixed 28.34 circle with its glyph centred (its size is the web's class: 11.25 for start-over / trailer, else 9);
-                    // the Play pill's width and label depend on its text, so those stay as measured
-                    val vec = icon?.optString("v").orEmpty()
-                    val glass = isGlass(act) && !named(act, buttonNames)
-                    val box = JSONObject().put("type", "box").put("btn", true).put("strong", act.optString("key").startsWith("trailer-label")).put("key", "act~" + act.optString("key")).put("minH", if (glass) ACTION_H else act.optDouble("h", rowH / BTN) * BTN)
-                        .put("primary", primary).put("bw", if (glass) 0.5 else act.optDouble("bw", 0.5))
-                    if (icon != null && glass && icon.optString("n").isNotEmpty()) {
-                        // the server button: the owner's round picture fills the circle
-                        val s = 26.4 * BTN
-                        box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", "").put("ix", (ACTION_H - s) / 2.0).put("iy", (ACTION_H - s) / 2.0).put("icw", s).put("ich", s)
-                    } else if (icon != null && glass) {
-                        val s = (if (vec == "rotate-ccw" || vec == "film") 11.25 else 9.0) * BTN
-                        box.put("vec", vec).put("ix", (ACTION_H - s) / 2.0).put("iy", (ACTION_H - s) / 2.0).put("icw", s).put("ich", s)
-                    } else if (icon != null && (isPlay(act) || named(act, buttonNames))) {
-                        box.put("vec", vec).put("vfrac", icon.optDouble("frac", 0.0)).put("ix", 11.34 * BTN).put("iy", (ACTION_H - 9.0 * BTN) / 2.0).put("icw", 9.0 * BTN).put("ich", 9.0 * BTN)
-                            .put("lbl", label!!.optString("t")).put("lx", (11.34 + 9.0 + 4.5) * BTN).put("lsize", 9.45 * BTN).put("lweight", 500).put("bw", 1.0).put("minH", ACTION_H).put("autoW", true).put("rpad", 11.34 * BTN)
-                    } else if (icon != null) box.put("ico", icon.optString("n")).put("icoF", icon.optString("f")).put("vec", icon.optString("v")).put("vfrac", icon.optDouble("frac", 0.0)).put("ix", icon.optDouble("x") * BTN).put("iy", icon.optDouble("y") * BTN)
-                        .put("icw", icon.optDouble("w") * BTN).put("ich", icon.optDouble("h") * BTN)
-                    if (label != null && !isPlay(act) && !named(act, buttonNames)) box.put("lbl", label.optString("t")).put("lx", label.optDouble("x") * BTN).put("lsize", label.optDouble("size", 8.0) * BTN).put("lweight", label.optInt("weight", 500))
-                    a.put(box)
-                }
+                actions.forEach { act -> a.put(actionBox(act, buttonNames, rowH)) }
                 a.put(JSONObject().put("type", "spacer").put("h", 1.0))
                 if (techMirror != null) { a.put(techMirror); a.put(JSONObject().put("type", "spacer").put("h", 1.0)) }
             }))
@@ -210,6 +268,15 @@ class ItemPage {
             val cards = list(rail.optJSONArray("cards"))
             if (cards.isEmpty()) continue
             val kind = rail.optString("kind")
+            if (kind == "review") {
+                blocks.put(rule(if (firstShelf) 12.0 else 7.5))
+                firstShelf = false
+                blocks.put(heading(rail.optString("title"), accent, 24.0, cards.size * (REVIEW_W + 11.0) > 900.0))
+                val kids = JSONArray()
+                for (c in cards) kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", arr(reviewCard(c))))
+                blocks.put(JSONObject().put("type", "hscroll").put("colW", REVIEW_W).put("gap", 11.0).put("top", 16.0).put("children", kids))
+                continue
+            }
             val cast = kind == "cast"
             val extra = kind == "extra"
             val hm = extras.optJSONObject(if (extra) "extrasHeading" else "castHeading")
@@ -238,8 +305,8 @@ class ItemPage {
             for (c in cards) {
                 val key = (if (cast) "cast~" else if (extra) "ext~" else "rel~") + c.optString("key")
                 val image = JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", if (cast) 90.0 else if (extra) 162.0 else 110.0).put("ih", if (cast) 90.0 else if (extra) 91.0 else if (rail.optBoolean("square")) 110.0 else 165.0)
-                    .put("radius", if (cast) 0.0 else if (extra) 6.0 else 4.0).apply { if (!cast && !extra) put("homeRadius", true); if (cast) { put("circle", true); put("align", "center") }; if (!cast && !extra && c.optBoolean("watched", false)) put("badge", "tick") }
-                val box = JSONObject().put("type", "box").put("key", key).put("radius", if (cast) 40.0 else 6.0).put("pad", 0.0).apply { if (seasons) put("menuEdge", true) }.apply { if (extra && c.optBoolean("trailer")) put("trailer", true) }.apply { if (!cast && !extra) put("homeRadius", true) }.put("children", arr(image))
+                    .put("radius", if (cast) 0.0 else if (extra) 6.0 else 4.0).apply { if (!cast) put("homeRadius", true); if (cast) { put("circle", true); put("align", "center") }; if (!cast && !extra && c.optBoolean("watched", false)) put("badge", "tick") }
+                val box = JSONObject().put("type", "box").put("key", key).put("radius", if (cast) 40.0 else 6.0).put("pad", 0.0).apply { if (seasons) put("menuEdge", true) }.apply { if (extra && c.optBoolean("trailer")) put("trailer", true) }.apply { if (!cast) put("homeRadius", true) }.put("children", arr(image))
                 val stack = arr(box, text(c.optString("title"), if (cast) 9.8 else if (extra) 9.0 else if (seasons) 10.0 else 7.65, if (cast) 600 else if (extra) 700 else if (seasons) 600 else 500, "#FFFFFFFF", if (cast) 12.0 else if (extra) 11.5 else if (seasons) 12.5 else 9.55, top = if (cast) 6.0 else if (extra) 5.0 else if (seasons) 7.0 else 4.95, maxLines = if (extra) 1 else 2, align = if (cast || seasons) "center" else ""))
                 if (c.optString("sub").isNotEmpty()) stack.put(text(c.optString("sub"), if (cast) 9.0 else if (extra) 7.75 else 6.3, 500, muted, if (cast) 11.0 else if (extra) 10.0 else 7.5, top = 1.5, maxLines = 1, align = if (cast) "center" else ""))
                 kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", stack))

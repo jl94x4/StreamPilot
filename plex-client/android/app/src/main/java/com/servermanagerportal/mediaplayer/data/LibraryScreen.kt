@@ -21,7 +21,9 @@ class LibraryScreen(
     private val now: () -> Long = { System.currentTimeMillis() },
     private val zone: ZoneId = ZoneId.systemDefault(),
     /** The saved poster size, used when the page does not send its own. */
-    private val posterSize: () -> Double = { NativeSettings.DEFAULT_POSTER_SIZE },
+    private val posterSize: () -> Double = { NativeSettings.LIBRARY_POSTER_SIZE },
+    /** The TV grid's captions (a show's seasons / episodes under its name); the phone keeps the year. */
+    private val tvCaptions: Boolean = false,
 ) {
     companion object {
         fun fileSizeLabel(bytes: Double): String = when {
@@ -93,7 +95,7 @@ class LibraryScreen(
         val showBadge = s.optBoolean("showNewSeasonBadge", false)
         val premiere = BrowseCards.watchlistCaptions(showBadge, now())
         val captions = BrowseCards.Captions(
-            sub = { item -> listOf(BrowseCards.posterSub(item), sortNote(sort, item)).filter { it.isNotEmpty() }.joinToString(" · ") },
+            sub = { item -> listOf(if (tvCaptions) BrowseCards.browseSub(item) else BrowseCards.posterSub(item), sortNote(sort, item)).filter { it.isNotEmpty() }.joinToString(" · ") },
             note = { item -> if (square || Js.truthy(item.opt("heroCard"))) "" else premiere.note(item) },
         )
         val cards = BrowseCards.cards(items, square, captions, Js.str(s.opt("watchedTickPosition")).ifEmpty { "bottom-left" })
@@ -104,7 +106,14 @@ class LibraryScreen(
         if (grid != null) {
             val base = BrowseLayout.tvLibrary(if (grid.has("size")) grid.optDouble("size", 9.5) else posterSize(), grid.optBoolean("menuOpen", false),
                 Js.str(s.opt("textSize")).ifEmpty { "medium" }, Js.str(s.opt("posterCorners")).ifEmpty { "slight" })
-            out.put("layout", (if (square) base.copy(posterH = base.cardW, square = true) else base).toJson()).put("vw", BrowseLayout.TV_VW)
+            // Names and captions are centred under the poster, as Plex does, and grow with the poster once it is bigger than the old default
+            val grow = Math.max(1.0, (if (grid.has("size")) grid.optDouble("size", 9.5) else posterSize()) / NativeSettings.DEFAULT_POSTER_SIZE)
+            val lay = (if (square) base.copy(posterH = base.cardW, square = true) else base).toJson().put("center", true).put("capLeft", 0)
+            // a little larger than the poster alone asks for, and a little more air between the poster and its name
+            val text = grow * 1.15
+            for (k in listOf("titleSize", "titleLine", "subSize", "subLine")) lay.put(k, Js.json(lay.optDouble(k) * text))
+            lay.put("capTop", Js.json(lay.optDouble("capTop") + 3.0))
+            out.put("layout", lay).put("vw", BrowseLayout.TV_VW)
         }
         return out
     }

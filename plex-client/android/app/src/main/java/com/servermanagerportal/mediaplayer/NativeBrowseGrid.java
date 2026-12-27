@@ -234,6 +234,8 @@ final class NativeBrowseGrid extends FrameLayout {
         float padT = 202f;
         float capTop = 11f;
         float capLeft = 0f;
+        /** Names and captions centred under the poster (a library's Browse grid). */
+        boolean centerCaps;
         float titleSize = 17f;
         float titleLine = 21.25f;
         float subSize = 14f;
@@ -770,6 +772,7 @@ final class NativeBrowseGrid extends FrameLayout {
         l.padT = (float) o.optDouble("padT", l.padT);
         l.capTop = (float) o.optDouble("capTop", l.capTop);
         l.capLeft = (float) o.optDouble("capLeft", l.capLeft);
+        l.centerCaps = o.optBoolean("center", false);
         l.titleSize = (float) o.optDouble("titleSize", l.titleSize);
         l.titleLine = (float) o.optDouble("titleLine", l.titleLine);
         l.subSize = (float) o.optDouble("subSize", l.subSize);
@@ -924,7 +927,7 @@ final class NativeBrowseGrid extends FrameLayout {
     private static boolean layoutDiffers(Layout a, Layout b) {
         return a.cols != b.cols || a.cardW != b.cardW || a.colGap != b.colGap || a.rowGap != b.rowGap
             || a.posterH != b.posterH || a.padL != b.padL || a.padT != b.padT || a.titleSize != b.titleSize
-            || a.titleLine != b.titleLine || a.subSize != b.subSize || a.subLine != b.subLine
+            || a.centerCaps != b.centerCaps || a.titleLine != b.titleLine || a.subSize != b.subSize || a.subLine != b.subLine
             || a.capTop != b.capTop || a.subTop != b.subTop || a.bottomPad != b.bottomPad || a.radius != b.radius
             || a.tile != b.tile || a.headH != b.headH || a.headRowH != b.headRowH || a.headSize != b.headSize || a.nameSize != b.nameSize;
     }
@@ -1549,8 +1552,9 @@ final class NativeBrowseGrid extends FrameLayout {
                 return;
             }
             title.setVisibility(VISIBLE);
-            int cap = item.circle ? Gravity.CENTER_HORIZONTAL : Gravity.START;
+            int cap = item.circle || l.centerCaps ? Gravity.CENTER_HORIZONTAL : Gravity.START;
             title.setGravity(cap); sub.setGravity(cap); note.setGravity(cap);
+            title.setMaxLines(l.centerCaps ? 1 : 2); // Plex keeps a library's names to one line so every row is the same height
             title.setText(item.title);
             style(title, l.titleSize, l.titleLine, l.capTop, l.capLeft);
             boolean hasSub = !item.sub.isEmpty();

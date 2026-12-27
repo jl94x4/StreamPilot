@@ -312,6 +312,8 @@ public class NativeHomePlugin extends NativeScreenHost {
         activity.runOnUiThread(() -> {
             try {
                 org.json.JSONObject root = new org.json.JSONObject(json);
+                // a library's late answer (a sort, a tab, the first window) must not draw its header over a title page opened meanwhile
+                if (!root.optBoolean("hidden", false) && pageView != null && pageView.getVisibility() == View.VISIBLE) return;
                 NativeBillboardView.headerAbove = !root.optBoolean("hidden", false);
                 ensureLibHeader(activity).setData(root);
             } catch (Throwable t) { SpLog.swallowed(t); }
@@ -325,6 +327,13 @@ public class NativeHomePlugin extends NativeScreenHost {
     private void applyBrowse(final Activity activity, final String json, final double vw, final boolean fresh, final String rgb, final boolean focus, final boolean keepItems) {
         activity.runOnUiThread(() -> {
             try {
+                // A grid that finishes loading after a title page opened over it (the user pressed a poster while a sort, a filter or the
+                // first window was still coming) used to be drawn on top of the page and take the remote. The caller keeps the data
+                // (NativeBrowse.lastData), so Back from the title shows it. Back itself (keepItems) runs after the page is gone.
+                if (!keepItems && pageView != null && pageView.getVisibility() == View.VISIBLE) {
+                    android.util.Log.i("NativeHome", "grid held back: a title page is up");
+                    return;
+                }
                 ensureView(activity);
                 ensureBrowse(activity);
                 boolean wasHidden = view.getVisibility() != View.VISIBLE || !view.isBrowseMode();

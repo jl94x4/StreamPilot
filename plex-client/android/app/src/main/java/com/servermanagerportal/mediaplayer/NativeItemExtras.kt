@@ -155,6 +155,14 @@ object NativeItemExtras {
         val strings = Strings.forLocale(context, locale)
         val code = Strings.match(locale)
         val dev = device(context, settings.optBoolean("liteBillboard"))
+        // Ratings & Reviews: asked of Plex's community service while the rest of the page is built, and added at the end (Settings > Title page)
+        val reviewGot = arrayOfNulls<List<com.servermanagerportal.mediaplayer.data.CommunityReviews.Review>>(1)
+        val reviewThread = if (skipMore || !settings.optBoolean("showTitleReviews", true)) null else Thread {
+            try {
+                val st = MirroredPlexState(prefs)
+                reviewGot[0] = com.servermanagerportal.mediaplayer.data.CommunityReviews.fetch(Js.str(item.opt("plexGuid")), st.clientId(), st.sessionToken().ifEmpty { st.ownerToken() })
+            } catch (ex: Exception) { SpLog.swallowed(ex) }
+        }.also { it.start() }
         // a show's seasons are a shelf of their own, ahead of Plex's related shelves (the page's `seasonChildren`)
         val related = JSONArray()
         if (type == "show") {
@@ -212,6 +220,17 @@ object NativeItemExtras {
         val (audio, sub) = selectedTracks(item, mediaIndex, settings, memory)
         extras.put("techSpec", ItemExtras.techSpec(item, audio, sub))
         extras.put("itemJson", item).put("hasAudio", audio != null)
+        try { reviewThread?.join(2500) } catch (_: InterruptedException) { }
+        com.servermanagerportal.mediaplayer.data.CommunityReviews.rail(reviewGot[0].orEmpty(), strings.t("mediaPlayerPage.ratingsReviews"))?.let { rail ->
+            val rails = extras.optJSONArray("rails") ?: JSONArray()
+            // after the cast and the extras, ahead of the "more like this" shelves (a show's seasons stay first)
+            val at = (0 until rails.length()).lastOrNull { rails.getJSONObject(it).optString("kind").let { k -> k == "cast" || k == "extra" } }?.plus(1)
+                ?: (0 until rails.length()).count { rails.getJSONObject(it).optBoolean("seasons") }
+            val merged = JSONArray()
+            for (i in 0 until rails.length()) { if (i == at) merged.put(rail); merged.put(rails.get(i)) }
+            if (at >= rails.length()) merged.put(rail)
+            extras.put("rails", merged)
+        }
         return extras
     }
 

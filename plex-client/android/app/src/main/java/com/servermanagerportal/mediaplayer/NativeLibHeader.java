@@ -417,6 +417,10 @@ final class NativeLibHeader extends FrameLayout {
             return false;
         }
 
+        private boolean isPageTab(Tab t) {
+            return t.key.startsWith("library-tab-") || t.key.equals("library-options");
+        }
+
         private void text(Canvas c, String s, float x, float cy, float size, int weight, int color, float spacing, float maxW, boolean center) {
             tp.setTypeface(NativeHomeView.font(getContext(), weight));
             tp.setTextSize(size * k);
@@ -479,6 +483,24 @@ final class NativeLibHeader extends FrameLayout {
                 text(c, title, tX * k, titleCy, tSize, 800, Color.WHITE, -0.02f, (tW + 4f) * k, false);
             }
             boolean focused = isFocused();
+            // The page tabs sit in one dark pill bar, as in Plex's library screen.
+            float bl = Float.MAX_VALUE, bt = Float.MAX_VALUE, br = 0f, bb = 0f;
+            for (Tab t : tabs) {
+                if (!isPageTab(t)) continue;
+                bl = Math.min(bl, t.x); bt = Math.min(bt, t.y); br = Math.max(br, t.x + t.w); bb = Math.max(bb, t.y + t.h);
+            }
+            if (br > bl) {
+                box.set((bl - 5f) * k, (bt - 3.5f) * k, (br + 5f) * k, (bb + 3.5f) * k);
+                float rr = box.height() / 2f;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.argb(150, 22, 20, 24));
+                c.drawRoundRect(box, rr, rr, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1f, 0.5f * k));
+                paint.setColor(Color.argb(28, 255, 255, 255));
+                c.drawRoundRect(box, rr, rr, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
             for (int i = 0; i < tabs.size(); i++) {
                 Tab t = tabs.get(i);
                 boolean focus = focused && i == focusIdx && !handedOff;
@@ -492,6 +514,17 @@ final class NativeLibHeader extends FrameLayout {
                     paint.setStyle(Paint.Style.FILL);
                     paint.setColor(t.bg);
                     c.drawRoundRect(box, r, r, paint);
+                }
+                if (!focus && t.active && isPageTab(t)) {
+                    // the page you are on keeps a thin pill outline while the focus is elsewhere
+                    float bw = Math.max(1.5f, 0.9f * k);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(bw);
+                    paint.setColor(Color.argb(150, 255, 255, 255));
+                    box.inset(bw / 2f, bw / 2f);
+                    c.drawRoundRect(box, r, r, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    box.set(t.x * k, t.y * k, (t.x + t.w) * k, (t.y + t.h) * k);
                 }
                 if (!focus && t.borderW > 0f && Color.alpha(t.borderColor) > 0) {
                     float bw = Math.max(1f, t.borderW * k);

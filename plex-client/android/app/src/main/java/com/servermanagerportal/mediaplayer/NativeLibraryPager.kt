@@ -26,7 +26,7 @@ object NativeLibraryPager {
         val one = strings.optString("playOne", "{count} play")
         val many = strings.optString("playMany", "{count} plays")
         val screen = LibraryScreen(browse::browse, NativeSettings(AppPrefs(context))::player,
-            playCount = { n -> (if (n == 1) one else many).replace("{count}", n.toString()) })
+            playCount = { n -> (if (n == 1) one else many).replace("{count}", n.toString()) }, tvCaptions = true)
         // The library's browse state is the native one (LibraryStates, written through by the page before each draw); the query is built here.
         val query = HashMap(LibraryQueryState.query(LibraryStates.get(libraryKey) ?: JSONObject(queryJson.ifEmpty { "{}" })))
         query["start"] = start.toString()

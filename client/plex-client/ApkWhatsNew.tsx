@@ -77,6 +77,20 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.944': [
+        {
+            title: 'Changed',
+            items: [
+                'New: a Ratings & Reviews row on title pages with what people on Plex wrote. Press OK on one to read it on a page of its own (turn it off in Settings)',
+                'Changed: the side menu and library tabs now look like Plex, with a fade at the bottom and an outline on the page you are on',
+                'Changed: library Browse shows bigger posters with centred names and larger captions',
+                'Changed: season tabs light up white like the library tabs and no longer get cut off at the ends',
+                'Changed: trailer and review cards follow your corner roundness setting',
+                'Changed: menus that pop up now have the same border as the side menu',
+                'Fixed: a title page could be drawn over the library grid',
+            ],
+        },
+    ],
     '1.0.943': [
         {
             title: 'Changed',

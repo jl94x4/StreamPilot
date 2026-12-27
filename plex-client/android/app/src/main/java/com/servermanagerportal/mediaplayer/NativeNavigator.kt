@@ -26,7 +26,7 @@ import org.json.JSONObject
  * for now), Back goes to the page before, and the last Back hands the remote to the web page again. Buttons are not wired yet (ignored).
  */
 object NativeNavigator {
-    private class Entry(val key: String, val serverId: String?, val json: String, val backdrop: String, val actions: JSONObject?, val extras: JSONObject? = null, val person: Boolean = false) {
+    private class Entry(val key: String, val serverId: String?, val json: String, val backdrop: String, val actions: JSONObject?, val extras: JSONObject? = null, val person: Boolean = false, val review: JSONObject? = null) {
         /** The last item pressed on this page (a cast member, a poster, a season): Back puts the focus on it again. */
         @Volatile var returnKey: String = ""
     }
@@ -596,13 +596,15 @@ object NativeNavigator {
             item?.put("watched", state.watched)?.put("viewedLeafCount", state.viewedLeafCount)?.put("viewOffsetMs", state.viewOffsetMs)?.put("userRating", state.userRating)
             val rows = e2.optJSONArray("episodes")
             for (i in 0 until (rows?.length() ?: 0)) { val row = rows!!.optJSONObject(i) ?: continue; state.episodes.firstOrNull { it.key == row.optString("key") }?.let { row.put("watched", it.watched); if (it.viewOffsetMs == 0L) row.put("progress", 0.0) } }
-            e2.put("actions", ItemActions.rows(ItemActions.fromJson(in2), top.key, strings, NativeSettings(AppPrefs(context)).player().optBoolean("actionButtonNames", false))).put("actionGap", 4.5).put("actionsInput", in2).put("focusKey", focusKey).put("keep", true)
+            e2.put("actions", if (top.review != null) reviewActions(in2, top.key, strings, item?.optString("type").orEmpty(), top.review.optString("reveal")) else ItemActions.rows(ItemActions.fromJson(in2), top.key, strings, NativeSettings(AppPrefs(context)).player().optBoolean("actionButtonNames", false))).put("actionGap", 4.5).put("actionsInput", in2).put("focusKey", focusKey).put("keep", true)
             withServerIcon(context, e2, top.key, top.serverId, NativeSettings(AppPrefs(context)).player())
-            val json = ItemPage().page(e2).toString()
+            val rv = top.review
+            if (rv != null) e2.put("buttonNames", true)
+            val json = if (rv != null) com.servermanagerportal.mediaplayer.data.ReviewPage.page(rv.getJSONObject("card"), rv.getJSONObject("info"), rv.optString("accent"), e2).toString() else ItemPage().page(e2).toString()
             synchronized(stack) {
                 val at = stack.indexOfLast { it === top }
                 if (at < 0) return
-                stack[at] = Entry(top.key, top.serverId, json, top.backdrop, in2, e2)
+                stack[at] = Entry(top.key, top.serverId, json, top.backdrop, in2, e2, false, rv)
             }
             NativeHomePlugin.instance?.showPageJson(json, false, 0, top.backdrop)
         } catch (ex: Exception) { android.util.Log.w("NativeNav", "repaint failed: ${SpLog.msg(ex)}") }
@@ -1242,6 +1244,60 @@ object NativeNavigator {
         textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.moreDetails"), listOf(Pair("", body)), strings, fromMenu)
     }
 
+    /** A review page's buttons: the title's watchlist / watched ones as icon circles, then the Go to Movie pill. */
+    private fun reviewActions(input: JSONObject, key: String, strings: Strings, type: String, reveal: String = ""): org.json.JSONArray {
+        val all = ItemActions.rows(ItemActions.fromJson(input), key, strings, true)
+        val out = org.json.JSONArray()
+        for (i in 0 until all.length()) {
+            val a = all.getJSONObject(i)
+            val id = a.optString("key").substringBefore(':')
+            if (id == "watchlist" || id == "watched" || id == "playlist") { if ("act~" + a.optString("key") != reveal) a.remove("label"); out.put(a) }
+        }
+        val label = if (type == "show") "Go to Show" else "Go to Movie"
+        val goto = JSONObject().put("key", "goto:$key").put("primary", false).put("h", 28.34).put("w", 28.34).put("icon", JSONObject().put("v", "film").put("frac", 0.0))
+        if ("act~goto:$key" == reveal) goto.put("label", JSONObject().put("t", label))
+        out.put(goto)
+        return out
+    }
+
+    /** A review of the Ratings & Reviews shelf, on a page of its own (the title's cover art and logo beside it). */
+    private fun review(context: Context, id: String) {
+        val top = synchronized(stack) { stack.lastOrNull() } ?: return
+        val extras = top.extras ?: return
+        val prefs = AppPrefs(context)
+        val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
+        val rails = extras.optJSONArray("rails") ?: return
+        val card = (0 until rails.length()).mapNotNull { rails.optJSONObject(it)?.takeIf { r -> r.optString("kind") == "review" }?.optJSONArray("cards") }
+            .flatMap { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.firstOrNull { it.optString("key") == id } ?: return
+        val settings = NativeSettings(prefs).player()
+        val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
+        val rgb = accent.trim().split(" ").mapNotNull { it.toIntOrNull() }.takeIf { it.size >= 3 } ?: listOf(245, 197, 24)
+        val item = extras.optJSONObject("itemJson")
+        val plugin = NativeHomePlugin.instance ?: return
+        Thread {
+            // the designed 16:9 cover art Home's Heroes rows use (the title's own, else the lookup those rows make); the page's backdrop only when there is none
+            var cover = item?.optString("heroArt")?.takeIf { it != "null" }.orEmpty()
+            if (cover.isEmpty()) cover = try {
+                NativeItemExtras.routes(context).handle("/api/media-player/hero-art", "GET", "keys=" + java.net.URLEncoder.encode(top.key, "UTF-8") + (top.serverId?.let { "&server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""), JSONObject(), setOf("all"))
+                    ?.optJSONObject("art")?.optString(top.key).orEmpty()
+            } catch (_: Exception) { "" }
+            val info = JSONObject().put("title", extras.optString("title")).put("logo", extras.optString("logo")).put("backdrop", extras.optString("backdrop"))
+                .put("cover", cover).put("summary", extras.optString("summary"))
+            val ex = JSONObject(extras.toString())
+            val input = top.actions
+            if (input != null) ex.put("actions", reviewActions(input, top.key, strings, item?.optString("type").orEmpty(), "act~goto:${top.key}")).put("actionGap", 4.5)
+            ex.put("buttonNames", true).remove("focusKey")
+            withServerIcon(context, ex, top.key, top.serverId, NativeSettings(AppPrefs(context)).player())
+            info.put("focus", "act~goto:${top.key}")
+            val accentHex = String.format("#FF%02X%02X%02X", rgb[0], rgb[1], rgb[2])
+            val json = com.servermanagerportal.mediaplayer.data.ReviewPage.page(card, info, accentHex, ex).toString()
+            if (synchronized(stack) { stack.lastOrNull() } !== top) return@Thread // Back was pressed while it loaded
+            val own = JSONObject().put("card", card).put("info", info).put("accent", accentHex).put("reveal", "act~goto:${top.key}")
+            synchronized(stack) { stack.lastOrNull()?.returnKey = "rev~$id"; stack.add(Entry(top.key, top.serverId, json, extras.optString("backdrop"), input, ex, false, own)) }
+            plugin.showPageJson(json, false, 0, extras.optString("backdrop"))
+        }.start()
+    }
+
     @Volatile private var infoOpen = false
 
     /** File Info (web PlayerFileInfo): file, size, video, audio and subtitle lines for the chosen version. */
@@ -1643,6 +1699,8 @@ object NativeNavigator {
                 if (k.startsWith("act~play:")) { play(context, k.substringAfter("act~play:"), ask = true); return true }
                 if (k.startsWith("act~start-over:")) { play(context, k.substringAfter("act~start-over:"), 0L); return true }
                 if (k.startsWith("cast~")) { castOpen(context, k.removePrefix("cast~")); return true }
+                if (k.startsWith("rev~")) { review(context, k.removePrefix("rev~")); return true }
+                if (k.startsWith("act~goto:")) { return handle(context, "back", "", "") }
                 if (k.startsWith("rail~") && stack.lastOrNull()?.person == true) { openTitle(context, k.removePrefix("rail~")); return true }
                 if (k == "person-bio-more") { bio(context); return true }
                 if (k.startsWith("person-tab-") || k.startsWith("person-res-")) { personSwitch(context, k); return true }
@@ -1682,6 +1740,14 @@ object NativeNavigator {
             "railFocus" -> {
                 val ep = key.removePrefix("page~").takeIf { it.startsWith("ep~") }?.removePrefix("ep~")
                 if (ep != null) spotlight(context, ep)
+                val at = key.removePrefix("page~")
+                val top = synchronized(stack) { stack.lastOrNull() }
+                val rv = top?.review
+                if (rv != null && at.startsWith("act~") && rv.optString("reveal") != at) {
+                    // a review page's buttons open to their names under the remote and shrink back to icons when it moves on
+                    rv.put("reveal", at)
+                    repaint(context, top, writesState(top), at)
+                }
             }
             else -> Unit
         }
