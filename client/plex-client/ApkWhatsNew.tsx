@@ -77,6 +77,15 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.947': [
+        {
+            title: 'Changed',
+            items: [
+                "Fixed: the logo and description on Home and in libraries could stay on the title you had just left, most often after a trailer. They now always follow the card you are on",
+                "Fixed: Manage > Change artwork from a poster's menu on Home could vanish a moment after opening and leave the remote with nothing selected",
+            ],
+        },
+    ],
     '1.0.945': [
         {
             title: 'Changed',

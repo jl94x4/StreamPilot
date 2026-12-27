@@ -203,13 +203,28 @@ object NativeHero {
         } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero blurb failed: ${SpLog.msg(e)}") }
     }
 
+    /** The billboard was emptied (a page opened, a library tab without a hero): the card the remote rests on must be drawn again when it comes back. */
+    fun forget() { lastKey = "" }
+
+    /** Would [key] get a billboard copy now (its title, a Quick picks blurb, or the blank held for a title not learned yet)? */
+    fun shouldShow(key: String): Boolean {
+        if (key.isEmpty() || !heroShown() || NativeNavigator.active) return false
+        return NativePicks.blurb(key) != null || items.containsKey(key) || isTitleKey(key)
+    }
+
+    /** Draws [key] again even though it is the one drawn last (the billboard did not follow the remote). */
+    fun refocus(key: String) { lastKey = ""; focus(key) }
+
+    /** A card that stands for a title (a library id or a Home trailer), as opposed to a View more / person card that has no copy of its own. */
+    private fun isTitleKey(key: String) = key.isNotEmpty() && (key.all { it.isDigit() } || key.startsWith("trailer:"))
+
     fun focus(key: String) {
         if (key == lastKey) return
         NativePicks.blurb(key)?.let { blurb(key, it); return }
         val item = items[key]
         if (item == null) {
-            // a title not learned yet: no text rather than the last card's
-            if (key.isNotEmpty() && key.all { it.isDigit() } && heroShown() && !NativeNavigator.active) {
+            // a title not learned yet: no text rather than the last card's (a trailer too: its copy used to stay on the previous show's)
+            if (isTitleKey(key) && heroShown() && !NativeNavigator.active) {
                 current = key; lastKey = ""
                 NativeHomePlugin.instance?.showBillboardJson(JSONObject().put("key", key).put("dir", "").put("logo", "").put("title", "").put("tagline", "")
                     .put("watched", false).put("meta", JSONArray()).put("pillsDone", true).put("csm", "").put("svc", "").put("svcData", "").put("svcColor", true).toString())
@@ -225,7 +240,8 @@ object NativeHero {
             ui.postAtTime({ NativeItemExtras.prefetch(ctx, key, item.optString("serverId").ifEmpty { null }) }, "prefetch", android.os.SystemClock.uptimeMillis() + 400)
         }
         val plugin = NativeHomePlugin.instance ?: return
-        try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { android.util.Log.w("NativeBoot", "hero failed: ${SpLog.msg(e)}") }
+        // A failed build must not count as drawn, or the next focus on this card is skipped and the previous title stays up.
+        try { plugin.showBillboardJson(payload(item).toString()) } catch (e: Exception) { lastKey = ""; android.util.Log.w("NativeBoot", "hero failed: ${SpLog.msg(e)}") }
         if ((ItemChips.ratingPills(item.optJSONObject("ratings"), sources).length() == 0 || !item.has("studioLabels") || needsShow(item) || bare(item)) && !fetched.contains(key)) {
             ui.removeCallbacksAndMessages("hero")
             ui.postAtTime({ hydrate(key) }, "hero", android.os.SystemClock.uptimeMillis() + 80)

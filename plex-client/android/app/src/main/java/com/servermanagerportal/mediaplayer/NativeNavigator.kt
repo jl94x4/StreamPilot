@@ -76,7 +76,11 @@ object NativeNavigator {
 
     /** Takes the failed panel down (a retry that worked) and gives back the keys it was listening for. */
     fun hideFailPanel() {
-        if (failRetry == null && failPrev == null) { NativeHomePlugin.instance?.showManageJson(null); return }
+        if (failRetry == null && failPrev == null) {
+            // Home loading again in the background (a slow server's retry, a stale refresh) must not take down a Manage / confirm dialog the person is using: it shares this view.
+            if (!NativeManage.up && !seasonArmed && !deleteArmed) NativeHomePlugin.instance?.showManageJson(null)
+            return
+        }
         failRetry = null
         failPrev?.let { NativeHomePlugin.interceptor = if (it === NO_INTERCEPTOR) null else it }
         failPrev = null
@@ -368,6 +372,7 @@ object NativeNavigator {
 
     /** The activity came back (the player closed): draw the page on top again, with its backdrop; the page keeps its focus. */
     fun redraw() {
+        if (ghost || homeMenuPending) return // the page behind a Home menu pick is never on screen
         val top = synchronized(stack) { stack.lastOrNull() } ?: return
         appContext?.let { syncTheme(it) }
         NativeHomePlugin.instance?.showPageJson(top.json, false, 0, if (top.person) "" else top.backdrop)

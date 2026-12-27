@@ -243,6 +243,7 @@ final class NativeHomeView extends FrameLayout {
     }
 
     void clearBillboard() {
+        NativeHero.INSTANCE.forget();
         if (billboard != null) billboard.clear();
     }
 
@@ -997,6 +998,20 @@ final class NativeHomeView extends FrameLayout {
 
     // ----- focus ----------------------------------------------------------------------
 
+    private static final long HERO_SETTLE_MS = 800;
+    private int settleTries;
+    /** The billboard copy is checked against the focused card once the remote has rested: if it still shows another title, it is redrawn (a few tries). */
+    private final Runnable heroSettle = this::settleHero;
+
+    private void settleHero() {
+        Card c = pendingCard;
+        if (billboard == null || c == null || detailsMode || browseMode || getVisibility() != VISIBLE) return;
+        if (!NativeHero.INSTANCE.shouldShow(c.key) || billboard.showing(c.key)) { settleTries = 0; return; }
+        android.util.Log.w("NativeBoot", "hero settle: billboard was not showing " + c.key + ", redrawn (try " + (settleTries + 1) + ")");
+        NativeHero.INSTANCE.refocus(c.key);
+        if (++settleTries < 4) handler.postDelayed(heroSettle, 600);
+    }
+
     private void onCardFocused(int boundRowIndex, int col, Row row, Card card, View rowView) {
         // The row's number as it is now: a row slipped in above it (insertRows) leaves cards that were bound earlier holding the old number
         int rowIndex = rows.indexOf(row);
@@ -1029,6 +1044,10 @@ final class NativeHomeView extends FrameLayout {
         handler.postDelayed(applyBackdrop, images.cached(card.backdrop) ? 0 : BACKDROP_DELAY_MS);
         handler.removeCallbacks(notifyFocus);
         handler.postDelayed(notifyFocus, FOCUS_NOTIFY_MS);
+        // Whatever happened to the copy on the way (parked, dropped, a late redraw), it must end up showing this card.
+        settleTries = 0;
+        handler.removeCallbacks(heroSettle);
+        handler.postDelayed(heroSettle, HERO_SETTLE_MS);
         // the title block does not wait for the remote to rest: held or fast presses would leave it blank
         if (!detailsMode && !restoringFocus) NativeHero.INSTANCE.focus(card.key);
         if (rowChanged || rowView.getTop() != 0) alignRow(rowIndex, true);

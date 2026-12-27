@@ -72,7 +72,13 @@ class NativeManage(
 
     private val eyebrow get() = t(when (view) { "artwork" -> "manageChangeArtwork"; "edit" -> "manageEditMetadata"; "match" -> "manageFixMatch"; else -> "managePlayHistory" })
 
+    companion object {
+        /** A Manage dialog is on screen (it shares its view with the fail / confirm panels, which must not hide it). */
+        @Volatile @JvmStatic var up = false
+    }
+
     fun open() {
+        up = true
         show("")
         when (view) {
             "artwork" -> { loadFamily(); loadArtwork(if (family) "t:$targetKey" else "tab:poster", landOnCurrent = true) }
@@ -335,6 +341,7 @@ class NativeManage(
     }
 
     private fun close() {
+        up = false
         NativeHomePlugin.instance?.showManageJson(null)
         onClosed(dirty)
     }

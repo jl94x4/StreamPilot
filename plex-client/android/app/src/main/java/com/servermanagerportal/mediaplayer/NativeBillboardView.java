@@ -106,6 +106,9 @@ final class NativeBillboardView extends FrameLayout {
     private final TextView cast;
 
     private String lastJson = "";
+    /** The title key of {@link #lastJson}, and of the copy actually drawn now ({@link #boundKey}): the two differ while a copy is parked, dropped or on its way. */
+    private String lastJsonKey = "";
+    private String boundKey = "";
     /** Home's backdrop: has the picture for this title's key reached the screen? The copy waits for it (never long). */
     interface BackdropGate { boolean shown(String key); }
     BackdropGate gate;
@@ -263,8 +266,15 @@ final class NativeBillboardView extends FrameLayout {
         return t;
     }
 
+    /** True when the copy for {@code key} is drawn and at rest (not parked, not waiting on its logo, not stepped out with a row change). */
+    boolean showing(String key) {
+        return key != null && getVisibility() == VISIBLE && key.equals(boundKey) && leaving == 0 && parkedObj == null && !awaiting;
+    }
+
     void clear() {
         lastJson = "";
+        lastJsonKey = "";
+        boundKey = "";
         parkedObj = null;
         removeCallbacks(flushParked);
         logoUrl = "";
@@ -287,12 +297,15 @@ final class NativeBillboardView extends FrameLayout {
         if (json == null) return;
         if (json.equals(lastJson)) {
             // the same title under the new row: the copy that stepped out steps back in
-            if (leaving != 0 && parkedObj == null && !awaiting) enter();
-            return;
+            if (leaving != 0 && parkedObj == null && !awaiting) { enter(); return; }
+            // Skip a repeat only while its copy is on screen or on its way. One that was parked and then dropped (a fast press) or never
+            // reached bind() must draw now, or the previous title's logo and text stay up under this card.
+            if (parkedObj != null || awaiting || lastJsonKey.equals(boundKey)) return;
         }
         lastJson = json;
         try {
             final JSONObject o = new JSONObject(json);
+            lastJsonKey = o.optString("key");
             final boolean first = getVisibility() != VISIBLE;
             // Scrolling fast: the new title's words must not land over the previous title's picture. Park them until
             // that picture is on screen (the backdrop calls release); 700 ms at most.
@@ -308,6 +321,7 @@ final class NativeBillboardView extends FrameLayout {
             applyNow(o, accent, first);
         } catch (Throwable ignored) {
             lastJson = "";
+            lastJsonKey = "";
         }
     }
 
@@ -443,6 +457,7 @@ final class NativeBillboardView extends FrameLayout {
 
     private void bind(JSONObject o, int accent) {
         setVisibility(VISIBLE);
+        boundKey = o.optString("key");
         if (getTranslationX() != dp(shiftPx)) { animate().cancel(); setTranslationX(dp(shiftPx)); }
         title0 = o.optString("title");
         bindService(o.optString("svc"), o.optString("svcData"), o.optBoolean("svcColor", false));
