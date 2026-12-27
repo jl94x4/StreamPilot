@@ -83,6 +83,21 @@ class ItemPage {
             .put("children", arr(head, text(c.optString("text"), 9.4, 400, "#E6FFFFFF", 12.6, top = 8.0, maxLines = 4)))
     }
 
+    /** One discussion of the Discussions shelf: who started it and when, its title, the start of what they wrote, and its comment and heart counts. */
+    private fun discussionCard(c: JSONObject): JSONObject {
+        val comments = c.optInt("comments")
+        val hearts = c.optInt("hearts")
+        val foot = "\uD83D\uDCAC $comments" + if (hearts > 0) "   ♥ $hearts" else ""
+        val who = JSONObject().put("type", "stack").put("gap", 0).put("children", arr(
+            text(c.optString("name"), 9.4, 600, "#FFFFFFFF", 12.0, maxLines = 1),
+            text(c.optString("when"), 7.8, 500, muted, 10.0, top = 0.5, maxLines = 1)))
+        val head = JSONObject().put("type", "row").put("widths", JSONArray().put(20.0).put(0.0)).put("gap", 6.0).put("vcenter", true).put("children", arr(
+            JSONObject().put("type", "image").put("url", c.optString("img")).put("iw", 20.0).put("ih", 20.0).put("radius", 0.0).put("circle", true).put("align", "center"), who))
+        return JSONObject().put("type", "box").put("key", "rev~" + c.optString("key")).put("radius", 6.0).put("homeRadius", true).put("pad", 8.0).put("minH", 100.0).put("fill", "#66000000")
+            .put("children", arr(head, text(c.optString("heading"), 10.4, 700, "#FFFFFFFF", 13.0, top = 7.0, maxLines = 2),
+                text(c.optString("text"), 9.0, 400, "#CCFFFFFF", 12.0, top = 3.0, maxLines = 2), text(foot, 8.2, 600, muted, 10.5, top = 4.0, maxLines = 1)))
+    }
+
     /** One action button (Watch, trailer, mark watched ...) as the title page draws it. */
     private fun actionBox(act: JSONObject, buttonNames: Boolean, rowH: Double): JSONObject {
         return buildBox(act, buttonNames, rowH).put("revealFocus", true)
@@ -268,12 +283,12 @@ class ItemPage {
             val cards = list(rail.optJSONArray("cards"))
             if (cards.isEmpty()) continue
             val kind = rail.optString("kind")
-            if (kind == "review") {
+            if (kind == "review" || kind == "discussion") {
                 blocks.put(rule(if (firstShelf) 12.0 else 7.5))
                 firstShelf = false
                 blocks.put(heading(rail.optString("title"), accent, 24.0, cards.size * (REVIEW_W + 11.0) > 900.0))
                 val kids = JSONArray()
-                for (c in cards) kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", arr(reviewCard(c))))
+                for (c in cards) kids.put(JSONObject().put("type", "stack").put("gap", 0).put("children", arr(if (kind == "discussion") discussionCard(c) else reviewCard(c))))
                 blocks.put(JSONObject().put("type", "hscroll").put("colW", REVIEW_W).put("gap", 11.0).put("top", 16.0).put("children", kids))
                 continue
             }

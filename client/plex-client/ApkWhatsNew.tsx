@@ -77,6 +77,18 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.945': [
+        {
+            title: 'Changed',
+            items: [
+                'New: a Discussions row on title pages with what the Plex community is talking about. Press OK to read one and its comments (turn it off in Settings)',
+                'New: reviews now show their Comments underneath',
+                'Changed: the buttons on a review page open to their names as you move onto them',
+                'Changed: the times on reviews follow your language',
+                'Fixed: the Retry panel when a library fails to load no longer sits over the library name and tabs',
+            ],
+        },
+    ],
     '1.0.944': [
         {
             title: 'Changed',

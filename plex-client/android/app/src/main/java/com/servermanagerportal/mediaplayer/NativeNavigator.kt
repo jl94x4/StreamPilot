@@ -1267,7 +1267,7 @@ object NativeNavigator {
         val prefs = AppPrefs(context)
         val strings = Strings.forLocale(context, prefs.get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         val rails = extras.optJSONArray("rails") ?: return
-        val card = (0 until rails.length()).mapNotNull { rails.optJSONObject(it)?.takeIf { r -> r.optString("kind") == "review" }?.optJSONArray("cards") }
+        val card = (0 until rails.length()).mapNotNull { rails.optJSONObject(it)?.takeIf { r -> r.optString("kind") == "review" || r.optString("kind") == "discussion" }?.optJSONArray("cards") }
             .flatMap { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.firstOrNull { it.optString("key") == id } ?: return
         val settings = NativeSettings(prefs).player()
         val accent = settings.optString("accentColor").let { if (it.matches(Regex("""\d+ \d+ \d+"""))) it else NativeTheme.spaced(NativeTheme.accent) }
@@ -1281,8 +1281,18 @@ object NativeNavigator {
                 NativeItemExtras.routes(context).handle("/api/media-player/hero-art", "GET", "keys=" + java.net.URLEncoder.encode(top.key, "UTF-8") + (top.serverId?.let { "&server=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""), JSONObject(), setOf("all"))
                     ?.optJSONObject("art")?.optString(top.key).orEmpty()
             } catch (_: Exception) { "" }
+            // what people wrote under it (Plex's Comments), asked of the community service while the cover art is found
+            val comments = try {
+                val st = MirroredPlexState(prefs)
+                com.servermanagerportal.mediaplayer.data.CommunityReviews.fetchComments(id, st.clientId(), st.sessionToken().ifEmpty { st.ownerToken() })
+            } catch (_: Exception) { emptyList() }
+            val rows = org.json.JSONArray()
+            comments.forEach { rows.put(JSONObject().put("name", it.user).put("img", it.avatar).put("when", com.servermanagerportal.mediaplayer.data.CommunityReviews.ago(it.date, strings)).put("text", it.text).put("hearts", it.hearts)) }
+            card.put("comments", rows)
             val info = JSONObject().put("title", extras.optString("title")).put("logo", extras.optString("logo")).put("backdrop", extras.optString("backdrop"))
                 .put("cover", cover).put("summary", extras.optString("summary"))
+                .put("verb", strings.t(if (card.optString("kind") == "discussion") "mediaPlayerPage.startedDiscussion" else "mediaPlayerPage.reviewedVerb"))
+                .put("commentsTitle", strings.t("mediaPlayerPage.reviewComments")).put("commentsQuiet", strings.t("mediaPlayerPage.reviewCommentsQuiet"))
             val ex = JSONObject(extras.toString())
             val input = top.actions
             if (input != null) ex.put("actions", reviewActions(input, top.key, strings, item?.optString("type").orEmpty(), "act~goto:${top.key}")).put("actionGap", 4.5)

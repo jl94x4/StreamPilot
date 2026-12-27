@@ -258,7 +258,7 @@ object NativeBrowse {
             val strings = com.servermanagerportal.mediaplayer.data.Strings.forLocale(c, AppPrefs(c).get(com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
             val out = com.servermanagerportal.mediaplayer.data.WatchlistScreen({ JSONObject() }, { JSONObject() }).failed(strings.t("mediaPlayerPage.offlineRetry"), strings.t("common.retry"), false)
             val data = JSONObject().put("items", JSONArray()).put("layout", out.getJSONObject("layout"))
-            out.optJSONObject("status")?.let { data.put("status", it) }
+            out.optJSONObject("status")?.let { data.put("status", it.put("panelY", 100.0)) } // a library keeps its heading and tabs above: the panel starts under them, not over them
             lastData = data.toString()
             a.runOnUiThread { NativeHomePlugin.instance?.showBrowseJson(lastData, 960.0, NativeTheme.spaced(NativeTheme.surface)) }
         } catch (e: Exception) { SpLog.swallowed(e) }
