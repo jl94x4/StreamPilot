@@ -77,6 +77,14 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.948': [
+        {
+            title: 'Changed',
+            items: [
+                'Improved: holding Left, Right, Up or Down on Home moves at an even pace and slides smoothly instead of stuttering',
+            ],
+        },
+    ],
     '1.0.947': [
         {
             title: 'Changed',

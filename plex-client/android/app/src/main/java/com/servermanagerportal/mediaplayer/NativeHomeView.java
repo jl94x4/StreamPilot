@@ -185,6 +185,10 @@ final class NativeHomeView extends FrameLayout {
     private List<Row> rows = new ArrayList<>();
     private final RowAdapter rowAdapter = new RowAdapter();
     private long lastActivityAt;
+    /** When the last step of a held direction key was taken, and the last repeat that was taken (a held key is paced, and its picture preloading waits for it to rest). */
+    private long lastStepAt, lastHeldAt;
+    private static final long HOLD_STEP_MS = 95, HOLD_ROW_STEP_MS = 190;
+    private boolean keyHeld() { return android.os.SystemClock.uptimeMillis() - lastHeldAt < 160; }
     private boolean holdPending;
     private final Runnable holdTimeout = () -> finishHold();
     private LinearLayoutManager rowsLm;
@@ -1051,7 +1055,27 @@ final class NativeHomeView extends FrameLayout {
         // the title block does not wait for the remote to rest: held or fast presses would leave it blank
         if (!detailsMode && !restoringFocus) NativeHero.INSTANCE.focus(card.key);
         if (rowChanged || rowView.getTop() != 0) alignRow(rowIndex, true);
-        // Warm the next posters so Right never waits on the network.
+        // Warm the next posters so Right never waits on the network. A held key moves on every few milliseconds: warm once it rests.
+        if (keyHeld()) {
+            warmRow = row; warmCol = col; warmRowIndex = rowIndex;
+            handler.removeCallbacks(warmLater);
+            handler.postDelayed(warmLater, 180);
+        } else {
+            handler.removeCallbacks(warmLater);
+            warmAround(row, rowIndex, col);
+        }
+    }
+
+    private Row warmRow;
+    private int warmCol, warmRowIndex;
+    private final Runnable warmLater = new Runnable() {
+        @Override
+        public void run() {
+            if (warmRow != null && !detailsMode && !browseMode) warmAround(warmRow, rows.indexOf(warmRow) >= 0 ? rows.indexOf(warmRow) : warmRowIndex, warmCol);
+        }
+    };
+
+    private void warmAround(Row row, int rowIndex, int col) {
         images.cancelWarm();
         int[] size = cardSize(row.aspect);
         // the next five and the previous five in this row, and the first five of the row above and below, so nothing pops in as it scrolls on
@@ -1178,6 +1202,16 @@ final class NativeHomeView extends FrameLayout {
         if (dpad && event.getAction() == KeyEvent.ACTION_DOWN && !rows.isEmpty()) NativeBoot.INSTANCE.userMoved(); // from here Home stays as drawn
         if (!dpad || rows.isEmpty() || findFocus() == null) return super.dispatchKeyEvent(event);
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        // A held key repeats faster than a poster or a row can slide: take the steps at the pace the slide can show,
+        // so the motion stays even instead of restarting every few milliseconds.
+        long tNow = android.os.SystemClock.uptimeMillis();
+        boolean repeating = event.getRepeatCount() > 0;
+        if (repeating) {
+            boolean sideways = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
+            if (tNow - lastStepAt < (sideways ? HOLD_STEP_MS : HOLD_ROW_STEP_MS)) return true;
+            lastHeldAt = tNow;
+        }
+        lastStepAt = tNow;
         long now = event.getEventTime();
         if (now - lastActivityAt > 250) {
             lastActivityAt = now;
@@ -1270,10 +1304,18 @@ final class NativeHomeView extends FrameLayout {
     private void plexScroll(RecyclerView cards, int c) {
         RecyclerView.LayoutManager lm = cards.getLayoutManager();
         if (lm == null) return;
+        final boolean held = keyHeld();
         LinearSmoothScroller scroller = new LinearSmoothScroller(cards.getContext()) {
             @Override
             protected int getHorizontalSnapPreference() {
                 return SNAP_TO_START;
+            }
+
+            @Override
+            protected void onTargetFound(View targetView, RecyclerView.State state, Action action) {
+                int dx = calculateDxToMakeVisible(targetView, getHorizontalSnapPreference());
+                // held: one even slide that ends as the next step begins; a press: eased
+                if (dx != 0) action.update(-dx, 0, held ? (int) HOLD_STEP_MS : 130, held ? (android.view.animation.Interpolator) new android.view.animation.LinearInterpolator() : (android.view.animation.Interpolator) new android.view.animation.DecelerateInterpolator());
             }
 
             @Override
