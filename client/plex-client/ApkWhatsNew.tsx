@@ -77,6 +77,16 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.949': [
+        {
+            title: 'Changed',
+            items: [
+                'Fixed: changing a poster, background or logo now shows on Home and on the title page straight away',
+                'Changed: the Fire TV launcher now shows the full 16:9 StreamPilot banner',
+                'Fixed: a poster menu\'s Manage and other sub-lists look like the menu they opened from again',
+            ],
+        },
+    ],
     '1.0.948': [
         {
             title: 'Changed',

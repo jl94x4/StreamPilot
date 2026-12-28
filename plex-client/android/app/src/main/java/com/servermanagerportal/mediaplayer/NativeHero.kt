@@ -215,6 +215,9 @@ object NativeHero {
     /** Draws [key] again even though it is the one drawn last (the billboard did not follow the remote). */
     fun refocus(key: String) { lastKey = ""; focus(key) }
 
+    /** The title block on screen is drawn again the next time a card is focused (its picture or logo changed). */
+    fun forgetDrawn() { lastKey = "" }
+
     /** A card that stands for a title (a library id or a Home trailer), as opposed to a View more / person card that has no copy of its own. */
     private fun isTitleKey(key: String) = key.isNotEmpty() && (key.all { it.isDigit() } || key.startsWith("trailer:"))
 

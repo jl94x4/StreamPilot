@@ -862,6 +862,7 @@ object NativeNavigator {
                 homeMenuActs = built.acts; homeMenuKey = key; homeMenuServer = server; homeMenuBrowse = browse
                 homeMenuWatchlisted = inp.optBoolean("watchlisted")
                 homeMenuOpen = true
+                menuPlex = false // the poster's own list is the classic one: its sub-lists match it
                 NativeHomePlugin.instance?.showMenuJson(built.json.toString())
             } catch (e: Exception) { android.util.Log.w("NativeNav", "home menu $key failed: ${SpLog.msg(e)}") }
         }.start()
@@ -1025,6 +1026,7 @@ object NativeNavigator {
                 val built = NativeTitleMenu.build(strings, extras, input, admin, allowDelete, NativeSettings(prefs).player().optJSONArray("spoilerShows"), plex = plex, versionLabel = if (plex) versionLabel(prefs, extras) else "")
                 menuActs = built.acts
                 menuOpen = true
+                menuPlex = plex
                 plugin.showMenuJson(built.json.toString())
             } catch (e: Exception) { android.util.Log.w("NativeNav", "menu failed: ${SpLog.msg(e)}") }
         }.start()
@@ -1034,8 +1036,10 @@ object NativeNavigator {
     private fun plexMenu(context: Context) = NativeSettings(AppPrefs(context)).player().optBoolean("plexMoreMenu", false)
 
     /** The ⋯ list's sub-lists, in the same look as the list itself. */
+    @Volatile private var menuPlex = false
+
     private fun showSubMenu(context: Context, json: JSONObject) {
-        if (plexMenu(context)) json.put("plex", true)
+        if (menuPlex) json.put("plex", true)
         NativeHomePlugin.instance?.showMenuJson(json.toString())
     }
 
@@ -1117,7 +1121,7 @@ object NativeNavigator {
             menuClosedAt = System.currentTimeMillis()
             if (changed) Thread {
                 try {
-                    Thread.sleep(if (view == "match") 2500 else 300)
+                    Thread.sleep(if (view == "match") 2500 else 0)
                     open(context, top.key, top.serverId, replace = true, focus = "act~more:${top.key}", spotlight = top.extras?.optString("spotlight").orEmpty())
                 } catch (e: Exception) { android.util.Log.w("NativeNav", "reload after manage failed: ${SpLog.msg(e)}") }
             }.start()
@@ -1232,7 +1236,7 @@ object NativeNavigator {
         menuActs = acts
         menuOpen = true
         val json = JSONObject().put("title", title).put("server", heading).put("logoUrl", logo).put("logoData", "").put("items", items)
-        if (fromMenu && NativeHomePlugin.instance != null && plexMenu(plugin.activity)) json.put("plex", true)
+        if (fromMenu && NativeHomePlugin.instance != null && menuPlex) json.put("plex", true)
         plugin.showMenuJson(json.toString())
     }
 

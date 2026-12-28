@@ -88,6 +88,9 @@ object NativeItemExtras {
         if (System.currentTimeMillis() - e.first > maxAgeMs) return null
         return try { JSONObject(e.second) } catch (_: Exception) { null }
     }
+    /** Drops every held item answer (a picture or a field was changed: the next draw asks Plex again). */
+    fun forgetAnswers() { answers.clear(); lightAnswers.clear() }
+
     /** Whether [key]'s full item answer is held, so a redraw of it needs no request. */
     fun held(key: String): Boolean = cachedAnswer(key, 300_000L) != null
 

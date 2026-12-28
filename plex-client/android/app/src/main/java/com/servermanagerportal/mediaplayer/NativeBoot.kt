@@ -613,6 +613,25 @@ object NativeBoot {
         } else NativeHomePlugin.instance?.showRowsLive(json)
     }
 
+    @Volatile private var artReload = false
+
+    /** A poster, background or logo was just changed in Manage: what was held about titles is dropped and Home takes the new picture now, not at the next launch. */
+    fun artworkChanged(context: Context) {
+        NativeItemExtras.forgetAnswers()
+        NativeHero.forgetDrawn()
+        com.servermanagerportal.mediaplayer.data.HomeLoader.clearCaches()
+        val activity = NativeHomePlugin.instance?.activity ?: return
+        artReload = true
+        var tries = 0
+        fun go() {
+            liveCheck(activity, true) { changed ->
+                if (changed || ++tries >= 4) { artReload = false; return@liveCheck }
+                liveUi.postDelayed({ go() }, 1500L)
+            }
+        }
+        go()
+    }
+
     /** [done] is told whether the rows changed; false also when this moment was no good (busy, no focus, not on Home), so the caller may try again. */
     private fun liveCheck(activity: Activity, now: Boolean = false, done: ((Boolean) -> Unit)? = null) {
         val context = activity.applicationContext
@@ -620,6 +639,7 @@ object NativeBoot {
         if (!now && android.os.SystemClock.uptimeMillis() - lastMoveAt < 10_000L) { done?.invoke(false); return } // never while the remote is being used; the next check picks it up
         // a page on top does not stop the refresh any more: the rows are kept and applied when Home is back (showRowsLive holds them)
         if (isTv(context) && !NativeChrome.onHome && !NativeNavigator.active) { done?.invoke(false); return }
+        val artChanged = artReload
         Thread {
             var changedRows = false
             try {
@@ -639,6 +659,12 @@ object NativeBoot {
                     val r = freshRows.getJSONObject(i)
                     val id = r.optString("id")
                     next.put(if (mine.containsMatchIn(id + " " + r.optString("title"))) r else (oldById[id] ?: r))
+                }
+                if (artChanged) {
+                    // a picture was just changed: every card of that title, in any row, takes the fresh picture (the rows themselves stay as they were)
+                    val fresh = HashMap<String, JSONObject>()
+                    for (i in 0 until freshRows.length()) { val its = freshRows.getJSONObject(i).optJSONArray("items") ?: continue; for (j in 0 until its.length()) its.optJSONObject(j)?.let { c -> fresh[c.optString("key")] = c } }
+                    for (i in 0 until next.length()) { val its = next.getJSONObject(i).optJSONArray("items") ?: continue; for (j in 0 until its.length()) { val k = its.optJSONObject(j)?.optString("key").orEmpty(); fresh[k]?.let { its.put(j, it) } } }
                 }
                 val json = old.put("rows", next).toString()
                 if (json == lastDrawn) return@Thread

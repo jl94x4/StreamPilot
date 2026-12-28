@@ -357,6 +357,7 @@ class NativeManage(
                 call(want, "artwork", "POST", "", choice)
                 dirty = true
                 applied = true
+                NativeBoot.artworkChanged(context)
                 toast(t("manageArtworkApplied"))
                 urlText = ""; urlOpen = false
             } catch (e: Exception) { toast(errorText(e), true) }
