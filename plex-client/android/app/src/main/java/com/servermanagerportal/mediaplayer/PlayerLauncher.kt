@@ -495,6 +495,15 @@ object PlayerLauncher {
         return liveStart(context, next ?: current, current)
     }
 
+    /**
+     * An SPTV programme (see `sptv/SptvController`): a library title at the offset it is on air, with no resume question, no version question and
+     * no Plex neighbours; the player is told the channel, never reports to Plex, and hands control back to the channel when it ends.
+     */
+    @JvmStatic
+    fun sptvIntent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long, channelId: String, label: String): Intent? =
+        intent(context, ratingKey, serverId, offsetMs, chooser = null, pickVersion = false, askResume = false)
+            ?.putExtra(PlayerActivity.EXTRA_SPTV_CHANNEL, channelId)?.putExtra(PlayerActivity.EXTRA_SPTV_LABEL, label)?.putExtra(PlayerActivity.EXTRA_AUTOPLAY_NEXT, false)
+
     /** Starts the next or previous title when a native launch closes into one. Builds on a worker; a title that cannot be started leaves the app showing. */
     @JvmStatic
     fun chain(context: Context, ratingKey: String, queueJson: String? = null) {

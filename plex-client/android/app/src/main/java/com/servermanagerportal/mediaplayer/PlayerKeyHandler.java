@@ -89,6 +89,11 @@ final class PlayerKeyHandler {
         /** Playing a Live TV channel (no seeking, no next/previous item). */
         boolean liveMode();
 
+        /** An SPTV channel is playing: CH+ / CH- step between SPTV channels. */
+        boolean sptvMode();
+
+        void sptvChannelStep(int direction);
+
         /** Live TV: ask JS to tune the next (+1) or previous (-1) channel. */
         void liveChannelStep(int direction);
 
@@ -291,6 +296,16 @@ final class PlayerKeyHandler {
         if (keyCode == KeyEvent.KEYCODE_MEDIA_STOP) {
             host.finishWithResult(false, false);
             return Result.HANDLED;
+        }
+        if (host.sptvMode()) {
+            // SPTV: CH+ / CH- (and, with the controls hidden, Up / Down) change channel; next / previous do too.
+            boolean channelKey = keyCode == KeyEvent.KEYCODE_CHANNEL_UP || keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN
+                || keyCode == KeyEvent.KEYCODE_MEDIA_NEXT || keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            boolean dpadChannel = !host.chromeVisible() && (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN);
+            if (channelKey || dpadChannel) {
+                host.sptvChannelStep(keyCode == KeyEvent.KEYCODE_CHANNEL_UP || keyCode == KeyEvent.KEYCODE_MEDIA_NEXT || keyCode == KeyEvent.KEYCODE_DPAD_UP ? 1 : -1);
+                return Result.HANDLED;
+            }
         }
         if (host.liveMode()) {
             // Live TV: CH+/CH- and next/previous change channel. With the OSD hidden,

@@ -32,6 +32,8 @@ object SptvParse {
     private fun base(m: JSONObject, serverId: String, show: String, season: Int, episode: Int) = Item(
         key = m.optString("ratingKey"), serverId = serverId, title = m.optString("title"), showTitle = show, season = season, episode = episode,
         durationMs = m.optLong("duration"), addedAtMs = m.optLong("addedAt") * 1000L, watched = m.optInt("viewCount", 0) > 0,
+        // an episode shows its show's poster and background (its own still is a frame of the episode)
+        thumb = m.optString("grandparentThumb").ifEmpty { m.optString("thumb") }, art = m.optString("grandparentArt").ifEmpty { m.optString("art") },
     )
 
     /** A show's episodes in season and episode order; specials (season 0) and entries with no length or key are left out. */

@@ -32,7 +32,7 @@ object SptvJson {
         } })
         .put("p", JSONArray(s.programmes.map { p ->
             JSONObject().put("c", p.channelId).put("s", p.startMs).put("e", p.endMs).put("k", p.kind.name).put("key", p.key).put("srv", p.serverId)
-                .put("t", p.trackId).put("title", p.title).put("show", p.showTitle).put("se", p.season).put("ep", p.episode)
+                .put("t", p.trackId).put("title", p.title).put("show", p.showTitle).put("se", p.season).put("ep", p.episode).put("th", p.thumb).put("ar", p.art)
         }))
 
     fun state(o: JSONObject): ChannelState {
@@ -46,15 +46,15 @@ object SptvJson {
             lastTrack = if (o.isNull("last")) null else o.optString("last"), recentFillers = strings(o.optJSONArray("recent")),
             programmes = arr(o.optJSONArray("p")).map {
                 Programme(it.optString("c"), it.optLong("s"), it.optLong("e"), enumOf(it.optString("k"), Kind.PROGRAMME), it.optString("key"), it.optString("srv"),
-                    it.optString("t"), it.optString("title"), it.optString("show"), it.optInt("se"), it.optInt("ep"))
+                    it.optString("t"), it.optString("title"), it.optString("show"), it.optInt("se"), it.optInt("ep"), it.optString("th"), it.optString("ar"))
             },
         )
     }
 
     fun item(i: Item): JSONObject = JSONObject().put("k", i.key).put("s", i.serverId).put("t", i.title).put("sh", i.showTitle).put("se", i.season).put("ep", i.episode)
-        .put("d", i.durationMs).put("a", i.addedAtMs).put("w", i.watched)
+        .put("d", i.durationMs).put("a", i.addedAtMs).put("w", i.watched).put("th", i.thumb).put("ar", i.art)
 
-    fun item(o: JSONObject) = Item(o.getString("k"), o.optString("s"), o.optString("t"), o.optString("sh"), o.optInt("se"), o.optInt("ep"), o.optLong("d"), o.optLong("a"), o.optBoolean("w"))
+    fun item(o: JSONObject) = Item(o.getString("k"), o.optString("s"), o.optString("t"), o.optString("sh"), o.optInt("se"), o.optInt("ep"), o.optLong("d"), o.optLong("a"), o.optBoolean("w"), o.optString("th"), o.optString("ar"))
 
     private fun arr(a: JSONArray?): List<JSONObject> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }
     private fun strings(a: JSONArray?): List<String> = if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }

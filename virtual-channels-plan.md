@@ -173,3 +173,20 @@ Checked read-only on the emulator's real server (temporary hook, since removed):
 - The server has more than 800 shows and more than 800 unwatched films: a pool over the ceiling only covers its first 800 (alphabetical). Filters (genre, year, collection, label) keep a channel under that. Open question for Phase 3: when a filter matches more than 800, sample at random across pages instead.
 
 Next (Phase 2): the guide tab, join in progress, auto-advance, the "never tell Plex" flag, channel up / down.
+
+## 16. Phase 2 status (28 Dec 2026): guide tab, playing, channel up / down built; not committed
+
+What exists now (TV only; the phone's Live TV is untouched):
+- **SPTV tab** in the Live TV screen (`NativeLiveTv.kt`, one more source beside Plex / Pluto / Samsung). Saved channels show at once; the top-up (reading lists, trailers, extending the guide) runs after and redraws. Hero with poster and background, the time grid, the "now" line, and gaps where the trailer breaks sit.
+- **Playing**: OK on a channel plays what is on air there from where it is (`SptvController.playChannel`, `PlayerLauncher.sptvIntent`): no resume or version question, direct play from the owner's server.
+- **Never tells Plex**: `EXTRA_SPTV_CHANNEL` makes `PlayerActivity` skip the timeline ping (all states, including stopped), the watched mark, the scrobble, `NativeBoot.playbackStopped` and the progress event. Plex's own "next episode" is switched off for these sessions.
+- **Auto-advance**: when a programme ends, the player closes into the channel's next entry (`SptvEngine.nextAfter`: from its start when on time or up to 5 minutes late, where it is on air after a longer pause, passing entries already over). The sleep-at-end-of-episode timer still stops it. Back leaves to the guide.
+- **Channel up / down**: CH+ / CH- and next / previous (and Up / Down with the controls hidden) move to the next channel by number, wrapping; the channel name and episode show as a toast.
+- **Top-up**: when the guide opens and whenever a channel starts or advances, so a guide being watched keeps its 12 hours.
+- **Dev seed (removed in Phase 3)**: a file `/data/local/tmp/smp_sptv_seed` on a test device makes one channel from four random shows, so the screens can be tried before the editor exists.
+
+Checked on the emulator against the real server (read only): the tab and grid draw with poster, background, hero and breaks; a channel starts mid-programme; CH+ re-tunes; Back returns to the guide. 811 unit tests pass (SPTV: 32 engine + 13 reader, including the new next-entry rule).
+
+Not seen yet: a programme running out by itself into the next one (the rule is unit-tested, the launch path is the same one CH+ used; a real run takes a whole episode), a filler playing as a break, a guide with several channels, the top-up while a channel plays for hours, and nothing was checked on a Fire TV. "Never tells Plex" is by reading the code (every report path goes through the guarded methods), not by watching the server; do that check once on a spare title before release.
+
+Open for Phase 3 and later: an editor (the only way to make a channel today is the dev seed), hold-OK menu on a channel, a "now / next" strip inside the player, time slots, phone, What's New notes and a version bump when it ships.

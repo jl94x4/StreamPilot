@@ -21,6 +21,8 @@ public class PlayerKeyHandlerTest {
     private static final class FakeHost implements PlayerKeyHandler.Host {
         @Override public boolean liveMode() { return false; }
         @Override public void liveChannelStep(int direction) { calls.add("liveChannelStep"); }
+        @Override public boolean sptvMode() { return false; }
+        @Override public void sptvChannelStep(int direction) { calls.add("sptvChannelStep"); }
         @Override public boolean ensureControlFocus() { return false; }
         @Override public boolean facesVisible() { return false; }
         @Override public boolean facesNamed() { return false; }

@@ -26,6 +26,27 @@ object SptvEngine {
     fun onNow(state: ChannelState, nowMs: Long): Pair<Programme, Long>? =
         state.programmes.firstOrNull { it.startMs <= nowMs && nowMs < it.endMs }?.let { it to (nowMs - it.startMs) }
 
+    /** A programme that carries on within this long of its scheduled start is played from its beginning; later than that, the viewer joins it where it is on air. */
+    const val JOIN_TOLERANCE_MS = 5 * 60_000L
+    /** An entry with less than this left when it would start counts as already aired. */
+    const val SKIP_IF_LEFT_MS = 60_000L
+
+    /**
+     * What plays when the entry with [endedKey] has just finished: the entry after it in the guide, from its beginning when it is on time (or a
+     * little late), or from where it is on air after a long pause; entries already over are passed. Null when the guide has nothing more.
+     */
+    fun nextAfter(state: ChannelState, endedKey: String?, nowMs: Long): Pair<Programme, Long>? {
+        val ended = state.programmes.indexOfLast { it.key == endedKey && it.startMs <= nowMs }
+        var i = if (ended >= 0) ended + 1 else state.programmes.indexOfFirst { it.startMs > nowMs }
+        while (i in state.programmes.indices) {
+            val p = state.programmes[i]
+            val late = nowMs - p.startMs
+            if (late < p.endMs - p.startMs - SKIP_IF_LEFT_MS) return p to (if (late <= JOIN_TOLERANCE_MS) 0L else late)
+            i++
+        }
+        return null
+    }
+
     /** The entries starting after [nowMs], in order. */
     fun upNext(state: ChannelState, nowMs: Long, count: Int): List<Programme> =
         state.programmes.filter { it.startMs > nowMs }.take(count)
@@ -56,7 +77,7 @@ object SptvEngine {
 
     private fun entry(channel: Channel, kind: Kind, item: Item, trackId: String, start: Long) = Programme(
         channelId = channel.id, startMs = start, endMs = start + item.durationMs, kind = kind, key = item.key, serverId = item.serverId,
-        trackId = trackId, title = item.title, showTitle = item.showTitle, season = item.season, episode = item.episode,
+        trackId = trackId, title = item.title, showTitle = item.showTitle, season = item.season, episode = item.episode, thumb = item.thumb, art = item.art,
     )
 
     /** SplitMix64: a tiny generator whose whole state is one Long, so it can be saved and resumed exactly. */

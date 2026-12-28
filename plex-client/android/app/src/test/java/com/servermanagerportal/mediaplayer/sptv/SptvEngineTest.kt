@@ -335,4 +335,37 @@ class SptvEngineTest {
         kv.put("smp.native.sptv.v1:profileA:channels", "not json")
         assertTrue(a.channels().isEmpty())
     }
+
+    private fun entry(key: String, startMin: Long, lenMin: Long, kind: Kind = Kind.PROGRAMME) =
+        Programme("ch", T0 + startMin * 60_000, T0 + (startMin + lenMin) * 60_000, kind, key, "srv", "t", key, "S", 1, 1)
+
+    private fun guide() = ChannelState(1L, programmes = listOf(entry("a", 0, 30), entry("t1", 30, 3, Kind.FILLER), entry("b", 33, 30), entry("c", 63, 30)), endMs = T0 + 93 * 60_000)
+
+    @Test fun afterAProgrammeTheNextEntryPlaysFromItsBeginning() {
+        val s = guide()
+        // a finishes a minute early: the filler that follows is next, from its start
+        assertEquals("t1" to 0L, SptvEngine.nextAfter(s, "a", T0 + 29 * 60_000)!!.let { it.first.key to it.second })
+        // the filler ends on time: b from the start
+        assertEquals("b" to 0L, SptvEngine.nextAfter(s, "t1", T0 + 33 * 60_000)!!.let { it.first.key to it.second })
+        // a minute and a half late is still on time
+        assertEquals("b" to 0L, SptvEngine.nextAfter(s, "t1", T0 + 34 * 60_000 + 30_000)!!.let { it.first.key to it.second })
+    }
+
+    @Test fun afterALongPauseTheViewerJoinsWhereTheGuideIs() {
+        val s = guide()
+        val (p, off) = SptvEngine.nextAfter(s, "t1", T0 + 33 * 60_000 + 12 * 60_000)!!
+        assertEquals("b", p.key); assertEquals(12 * 60_000L, off)
+    }
+
+    @Test fun entriesAlreadyOverArePassedAndTheEndOfTheGuideGivesNothing() {
+        val s = guide()
+        assertEquals("c", SptvEngine.nextAfter(s, "t1", T0 + 33 * 60_000 + 29 * 60_000 + 30_000)!!.first.key) // b has under a minute left: c
+        assertEquals(null, SptvEngine.nextAfter(s, "c", T0 + 93 * 60_000))
+        assertEquals(null, SptvEngine.nextAfter(s, "b", T0 + 100 * 60_000))
+    }
+
+    @Test fun anUnknownEndedKeyFallsBackToWhatStartsNext() {
+        val s = guide()
+        assertEquals("b", SptvEngine.nextAfter(s, "missing", T0 + 31 * 60_000)!!.first.key)
+    }
 }

@@ -15,6 +15,7 @@ import com.servermanagerportal.mediaplayer.data.PlexFreeTv
 import com.servermanagerportal.mediaplayer.data.PlutoTv
 import com.servermanagerportal.mediaplayer.data.SamsungTv
 import com.servermanagerportal.mediaplayer.data.Strings
+import com.servermanagerportal.mediaplayer.sptv.SptvController
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -70,8 +71,13 @@ object NativeLiveTv {
                 onNowItems = try { Js.list(service.onNow(emptyMap()).opt("items")) } catch (_: Exception) { emptyList() }
                 if (guideRows.isEmpty()) error = t("liveTvEmpty")
             } catch (e: Exception) { error = e.message ?: t("liveTvError"); guideRows = emptyList() }
+            addSptv(activity.applicationContext, topUp = false) // what is saved shows at once; the top-up (network) follows
             push(loading = false)
             morePages(gen)
+            if (gen == loadGen && open && SptvController.hasChannels(activity.applicationContext)) {
+                addSptv(activity.applicationContext, topUp = true)
+                if (gen == loadGen && open) push(loading = false)
+            }
         }.start()
     }
 
@@ -92,8 +98,29 @@ object NativeLiveTv {
         if (gen == loadGen && open) push(loading = false)
     }
 
+    /** The owner's SPTV channels (their own TV guide) join the guide as one more tab, in the same rows, with or without a Plex guide. */
+    private fun addSptv(c: android.content.Context, topUp: Boolean) {
+        try {
+            guideRows = guideRows.filter { Js.str(it.optJSONObject("channel")?.opt("dvrId")) != SptvController.SOURCE_ID }
+            freeGroups = freeGroups.filter { it.optString("id") != SptvController.SOURCE_ID }
+            SptvController.debugSeed(c)
+            if (!SptvController.hasChannels(c)) return
+            if (topUp) SptvController.topUp(c)
+            var from = base.optLong("start"); var to = base.optLong("end")
+            if (from <= 0L || to <= from) {
+                from = System.currentTimeMillis() / 1000 / 1800 * 1800; to = from + 4 * 3600
+                base.put("start", from).put("end", to)
+            }
+            val rows = SptvController.rows(c, from, to)
+            if (rows.isEmpty()) return
+            guideRows = guideRows + rows
+            freeGroups = freeGroups + SptvController.tabSource(rows.size)
+            error = ""
+        } catch (e: Exception) { android.util.Log.w("NativeLiveTv", "SPTV rows failed: ${SpLog.msg(e)}") }
+    }
+
     private var freeGroups: List<JSONObject> = emptyList()
-    private val freeIds = setOf(PlexFreeTv.SOURCE_ID, PlutoTv.SOURCE_ID, SamsungTv.SOURCE_ID, com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID)
+    private val freeIds = setOf(SptvController.SOURCE_ID, PlexFreeTv.SOURCE_ID, PlutoTv.SOURCE_ID, SamsungTv.SOURCE_ID, com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID)
 
     /** A category chip on the IPTV tab: remember it and load that category's channels. */
     private fun pickCategory(group: JSONObject, name: String) {
@@ -128,7 +155,7 @@ object NativeLiveTv {
     private fun favorite(arg: String) {
         val a = airings.getOrNull(arg.toIntOrNull() ?: return) ?: return
         val src = Js.str(a.opt("liveDvrId"))
-        if (src !in freeIds) return
+        if (src !in freeIds || src == SptvController.SOURCE_ID) return
         val act = activity ?: return
         if (src == com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID) { iptvMenu(act, a); return }
         Thread {
@@ -147,6 +174,11 @@ object NativeLiveTv {
         busy = true
         Thread {
             try {
+                if (Js.str(item.opt("liveDvrId")) == SptvController.SOURCE_ID) {
+                    // an SPTV channel: what is on air on it now, from where it is
+                    if (!SptvController.playChannel(a.applicationContext, Js.str(item.opt("liveChannelId")))) a.runOnUiThread { AppToast.show(a, "Could not start that channel.", false) }
+                    return@Thread
+                }
                 val intent = PlayerLauncher.liveIntent(a.applicationContext, item)
                 if (intent == null) { a.runOnUiThread { AppToast.show(a, "Could not tune that channel.", false) }; return@Thread }
                 a.runOnUiThread {

@@ -1,5 +1,6 @@
 package com.servermanagerportal.mediaplayer;
 
+import com.servermanagerportal.mediaplayer.sptv.SptvController;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
@@ -140,6 +141,9 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     public static final String EXTRA_SESSION_JSON = "sessionJson";
     public static final String EXTRA_SPEED = "speed";
     public static final String EXTRA_AUTOPLAY_NEXT = "autoplayNext";
+    /** SPTV (the app's own TV guide): the channel this session plays. Such a session never tells Plex anything (no timeline, no watched mark, no Continue Watching). */
+    public static final String EXTRA_SPTV_CHANNEL = "sptvChannel";
+    public static final String EXTRA_SPTV_LABEL = "sptvLabel";
     public static final String EXTRA_AUTO_SKIP_INTRO = "autoSkipIntro";
     public static final String EXTRA_AUTO_SKIP_CREDITS = "autoSkipCredits";
     /** Settings → Accent colour (gold, orange, red, pink, purple, blue, teal, green). */
@@ -458,6 +462,16 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         }
 
         @Override
+        public boolean sptvMode() {
+            return sptv();
+        }
+
+        @Override
+        public void sptvChannelStep(int direction) {
+            PlayerActivity.this.sptvChannelStep(direction);
+        }
+
+        @Override
         public void showSettingsRoot() {
             PlayerActivity.this.showSettingsRoot();
         }
@@ -743,6 +757,10 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     private boolean streamSwapInFlight;
     private float playbackSpeed = 1f;
     private boolean autoplayNext = true;
+    private String sptvChannel = "";
+    /** What SPTV does when this player closes: 0 nothing, 1 the channel carries on with its next programme, 2 / 3 channel up / down. */
+    private int sptvAction;
+    private boolean sptv() { return sptvChannel != null && !sptvChannel.isEmpty(); }
     private boolean autoSkipIntro;
     private boolean autoSkipCredits;
     /** off | manual | auto — prefer over autoSkip* booleans. */
@@ -1181,6 +1199,10 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             headersJson = intent.getStringExtra(EXTRA_HEADERS_JSON);
             playbackSpeed = intent.getFloatExtra(EXTRA_SPEED, 1f);
             autoplayNext = intent.getBooleanExtra(EXTRA_AUTOPLAY_NEXT, true);
+            sptvChannel = intent.getStringExtra(EXTRA_SPTV_CHANNEL);
+            if (sptvChannel == null) sptvChannel = "";
+            if (sptv()) autoplayNext = false; // the channel, not Plex's neighbours, decides what comes next
+            if (sptv()) { final String sptvLabel = intent.getStringExtra(EXTRA_SPTV_LABEL); if (sptvLabel != null && !sptvLabel.isEmpty()) mainHandler.postDelayed(() -> { if (!finishing) toast(sptvLabel); }, 1500); }
             stillWatchingAfter = intent.getIntExtra("stillWatchingAfter", 3);
             // an episode that follows an autoplay within half a minute carries the streak on; any other start (the user's own) begins a new one
             if (android.os.SystemClock.elapsedRealtime() - autoplayAt > 30000L) autoplayStreak = 0;
@@ -6975,7 +6997,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         // Closing: finishWithResult sends the one "stopped" ping itself (with the final position); a second one here doubled it.
         boolean closingStop = finishing && "stopped".equals(state);
         if (!seekBuffer && !closingStop) pingPlexTimeline(state);
-        if (player == null) return;
+        if (sptv() || player == null) return;
         EventData data = new EventData();
         data.put("state", state);
         data.put("positionMs", contentPositionMs());
@@ -7095,6 +7117,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     /** True when the scrobble was queued. */
     private boolean scrobbleWatched() {
+        if (sptv()) return false;
         absorbTimelineFromUrl(currentUrl);
         try {
             final String pingUrl = timelineReporter.buildScrobbleUrl(ratingKey);
@@ -7112,6 +7135,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     }
 
     private void pingPlexTimeline(String rawState, long positionOverrideMs) {
+        if (sptv()) return; // SPTV never tells Plex what is playing
         String state = PlexTimelineReporter.normalizeState(rawState);
         if (serverTerminated && !"stopped".equals(state)) return;
         if (!timelineReporter.shouldPing(state, SystemClock.elapsedRealtime())) return;
@@ -7922,6 +7946,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     private void onPlaybackCompleted() {
         if (player == null || finishing) return;
         playbackEnded = true;
+        if (sptv() && !sleepEndOfEpisode) { sptvAction = 1; finishWithResult(true, false); return; } // the channel carries on
         if (sleepEndOfEpisode) {
                 clearSleepPrefs();
                 finishWithResult(true, false);
@@ -8492,6 +8517,13 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
      * Live TV channel change. JS tunes the new channel and swaps it in with updateSrc;
      * the old stream stops now, so the tuner is free and its end is not shown as an error.
      */
+    /** SPTV channel up / down: this player closes and the neighbouring channel opens on what is on air there. */
+    void sptvChannelStep(int direction) {
+        if (!sptv() || finishing) return;
+        sptvAction = direction > 0 ? 2 : 3;
+        finishWithResult(false, false);
+    }
+
     void liveChannelStep(int direction) {
         if (!liveStream || player == null) return;
         errorGeneration++;
@@ -8979,7 +9011,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         if (player != null) {
             try {
                 positionMs = contentPositionMs();
-                try { NativeBoot.INSTANCE.playbackStopped(ratingKey, positionMs, contentDurationMs(), ended || playbackEnded, sessionServerId()); } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+                if (!sptv()) try { NativeBoot.INSTANCE.playbackStopped(ratingKey, positionMs, contentDurationMs(), ended || playbackEnded, sessionServerId()); } catch (Throwable ignored) { SpLog.swallowed(ignored); }
                 emitProgress("stopped");
                 player.setPlayWhenReady(false);
             } catch (Throwable ignored) { SpLog.swallowed(ignored); }
@@ -8987,7 +9019,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         boolean endedOut = ended || playbackEnded;
         boolean errorOut = playbackError && !ended && !playbackEnded;
 
-        boolean markWatched = shouldMarkWatched(positionMs, endedOut);
+        boolean markWatched = !sptv() && shouldMarkWatched(positionMs, endedOut);
         // Mark watched once: PMS already did if it accepted a timeline past the threshold.
         boolean watchedHandled = markWatched && (serverMarkedWatched() || scrobbleWatched());
         EventData closed = new EventData();
@@ -9053,8 +9085,13 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             // The next title starts from here (the page is not in the loop); the app stays underneath.
             PlayerLauncher.chain(getApplicationContext(), chainKey, getIntent() != null ? getIntent().getStringExtra(EXTRA_QUEUE) : null);
         }
+        final boolean sptvThen = sptv() && sptvAction != 0 && !errorOut;
+        if (sptvThen) {
+            // the channel plays its next programme (or the neighbouring channel) from here; the app stays underneath
+            SptvController.INSTANCE.afterPlayer(getApplicationContext(), sptvChannel, sptvAction, ratingKey);
+        }
         if (playNext && !musicMode && !liveStream && !nativeLaunch) PlaybackCover.show();
-        if (!musicMode && chainKey == null) {
+        if (!musicMode && chainKey == null && !sptvThen) {
             try {
                 Intent home = new Intent(this, MainActivity.class);
                 home.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);

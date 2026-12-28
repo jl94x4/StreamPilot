@@ -47,6 +47,9 @@ data class Item(
     val durationMs: Long,
     val addedAtMs: Long = 0,
     val watched: Boolean = false,
+    /** Library paths of the poster and the background (resolved against the item's server when drawn). */
+    val thumb: String = "",
+    val art: String = "",
 )
 
 enum class SourceKind {
@@ -103,6 +106,8 @@ data class Programme(
     val showTitle: String,
     val season: Int,
     val episode: Int,
+    val thumb: String = "",
+    val art: String = "",
 )
 
 /** A track's place. [lastKey] is the title scheduled last, [index] where it was, [bag] the unaired titles of a shuffle round. */
