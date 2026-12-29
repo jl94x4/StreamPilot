@@ -1726,7 +1726,11 @@ def cook_soup(
             else:
                 response = requests.get(url, headers=headers, timeout=wait)
             if response.status_code == 200 or (response.status_code == 500 and "mediux." in url):
-                return BeautifulSoup(response.text, "html.parser")
+                soup = BeautifulSoup(response.text, "html.parser")
+                # Remember where we actually landed: TPDB answers a deleted set with a 200 redirect to
+                # the homepage, whose "latest uploads" grid looks exactly like a set page.
+                soup.final_url = str(getattr(response, "url", "") or "")
+                return soup
             # 520–530 are Cloudflare origin/edge failures — often transient on MediUX/TPDB.
             if response.status_code in {429, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530} and attempt + 1 < attempts:
                 # TPDB rate-limit: honor a longer cooldown than generic retries.
@@ -2966,10 +2970,34 @@ def list_mediux_recent_sets(page_num: int, rail_kind: str, take: int, progress: 
     }
 
 
+def ensure_tpdb_page_not_redirected(requested_url: str, soup) -> None:
+    """Refuse a TPDB page that redirected away from the set/poster/user that was asked for.
+
+    A removed set redirects to the homepage (HTTP 200) whose grid of newest uploads parses as a
+    "set" — which made watchers apply unrelated posters to any library title they happened to match.
+    """
+    final = str(getattr(soup, "final_url", "") or "").strip()
+    if not final:
+        return
+    wanted = re.search(r"/(set|poster|user)/([^/?#]+)", urlparse(str(requested_url or "")).path, re.I)
+    if not wanted:
+        return
+    landed = urlparse(final).path
+    kind, ident = wanted.group(1).lower(), wanted.group(2).lower()
+    for match in re.finditer(r"/(set|poster|user)/([^/?#]+)", landed, re.I):
+        if match.group(1).lower() == kind and match.group(2).lower() == ident:
+            return
+    raise RuntimeError(
+        f"ThePosterDB {kind} {wanted.group(2)} no longer exists — the link redirected to "
+        f"{urlparse(final).netloc}{landed or '/'}. Nothing was applied."
+    )
+
+
 def scrape(url: str, mediux_filters: Optional[Sequence[str]] = None, progress: ProgressFn = None) -> Tuple[list, list, list, dict]:
     if _url_host_matches(url, "theposterdb.com"):
         if "/set/" in url or "/user/" in url:
             soup = cook_soup(url)
+            ensure_tpdb_page_not_redirected(url, soup)
             movieposters, showposters, collectionposters = scrape_posterdb(soup)
             title = None
             for group in (showposters, movieposters, collectionposters):
@@ -2987,11 +3015,13 @@ def scrape(url: str, mediux_filters: Optional[Sequence[str]] = None, progress: P
             }
         if "/poster/" in url:
             soup = cook_soup(url)
+            ensure_tpdb_page_not_redirected(url, soup)
             set_url = scrape_posterdb_set_link(soup)
             if set_url is None:
                 # Some uploads are standalone — still allow preview/apply of the single asset.
                 return scrape_posterdb_single_poster(soup, poster_url=url)
             set_soup = cook_soup(set_url)
+            ensure_tpdb_page_not_redirected(set_url, set_soup)
             movieposters, showposters, collectionposters = scrape_posterdb(set_soup)
             title = None
             for group in (showposters, movieposters, collectionposters):
