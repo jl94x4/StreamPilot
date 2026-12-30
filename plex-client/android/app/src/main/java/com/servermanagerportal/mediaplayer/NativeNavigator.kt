@@ -208,7 +208,9 @@ object NativeNavigator {
      */
     fun openFromScreen(context: Context, key: String, serverId: String?, cardKey: String): Boolean {
         if (key.startsWith("trailer:")) { playHomeTrailer(context, key); return true }
-        if (!active) { fromBrowse = true; fromCardKey = cardKey }
+        // Back must put Home up again unless the screensaver was over a library grid or the search results (which draw themselves). It used to
+        // assume a grid always, so a title opened from the screensaver over Home left a black screen when Back was pressed.
+        if (!active) { fromBrowse = NativeBrowse.open || NativeSearch.open; fromCardKey = cardKey }
         val ok = openProgressive(context, key, serverId)
         return ok
     }

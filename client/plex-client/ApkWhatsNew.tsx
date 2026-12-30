@@ -77,6 +77,23 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.958': [
+        {
+            title: 'Fixed',
+            items: [
+                'Fixed: opening a title from the screensaver and pressing Back left a black Home screen',
+            ],
+        },
+    ],
+    '1.0.957': [
+        {
+            title: 'Fixed',
+            items: [
+                'Fixed: Did you know on the screensaver was dropping most of the facts it found, so many titles showed none',
+                'Fixed: the title text on Home redraws itself if it ever goes blank under the focused card',
+            ],
+        },
+    ],
     '1.0.956': [
         {
             title: 'New',
