@@ -98,7 +98,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
             title: 'Fixed',
             items: [
                 'Fixed: text in the selected Live TV tab was off centre',
-                'Fixed: each server's saved address is checked at every start, and when a server's IP changes the app finds the new address (home network, direct or Plex relay) instead of waiting on the old one',
+                'Fixed: every saved server address is checked at every start, and when the IP of a server changes the app finds the new address (home network, direct or Plex relay) instead of waiting on the old one',
                 'Fixed: pressing down on a menu with only a Back button no longer loses the highlight',
                 'Fixed: the last minutes of a title no longer stutter while credits are checked',
                 'Fixed: stored sign-in details are now encrypted on the device and plain http to public addresses is blocked',

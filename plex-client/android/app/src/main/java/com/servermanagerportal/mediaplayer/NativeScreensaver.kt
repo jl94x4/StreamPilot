@@ -279,6 +279,8 @@ object NativeScreensaver {
     /** Titles whose lookup was cut short by a busy site: what came back is shown, and they are asked about again. */
     private val thinFacts: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
 
+    private fun p0(k: String) = k.split("|").getOrElse(1) { k }
+
     private fun askFact(context: android.content.Context, it: JSONObject) {
         val k = factKey(it)
         if (k.split("|")[1].isNotEmpty() && (!factCache.containsKey(k) || k in thinFacts) && factAsked.add(k)) factPool.execute {
@@ -286,7 +288,7 @@ object NativeScreensaver {
                     val p = k.split("|")
                     val q = "mediaType=" + p[0] + "&mediaId=0&title=" + java.net.URLEncoder.encode(p[1], "UTF-8") + (if (p[2].isNotEmpty()) "&year=" + p[2] else "")
                     val r = NativeItemExtras.routes(context).handle("/api/discovery/fact", "GET", q, JSONObject(), setOf("all"))
-                    val rows = Js.list(r?.opt("facts")).map { Js.str(it) }.ifEmpty { listOfNotNull(Js.str(r?.opt("fact")).takeIf { f -> f.isNotEmpty() && f != "null" }) }
+                    val rows = (r?.optJSONArray("facts")?.let { arr -> (0 until arr.length()).map { i -> arr.optString(i) } } ?: emptyList()).filter { f -> f.isNotBlank() && f != "null" }.ifEmpty { listOfNotNull(Js.str(r?.opt("fact")).takeIf { f -> f.isNotEmpty() && f != "null" }) }
                     if (r?.optBoolean("partial") == true) thinFacts.add(k) else thinFacts.remove(k)
                     val fan = (r?.optJSONObject("sources")?.optInt("fandom", 0) ?: 0)
                     val src = r?.optJSONObject("sources")
@@ -295,8 +297,9 @@ object NativeScreensaver {
                     rows.drop(fan).take(mistakes).forEach { f -> siteLines.add(f.trim()) }
                     rows.drop(fan + mistakes).take(quotes).forEach { f -> quoteLines.add(f.trim()) }
                     if (general > 0) rows.takeLast(general).forEach { f -> generalLines.add(f.trim()) }
+                    android.util.Log.i("Facts", "${p0(k)}: ${rows.size} lines, sources=${src}, partial=${r?.optBoolean("partial")}")
                     rows.map { f -> f.trim() }.filter { f -> f.length in 40..230 }
-                } catch (_: Throwable) { emptyList() }
+                } catch (e: Throwable) { android.util.Log.w("Facts", "${p0(k)} failed: ${SpLog.msg(e as? Exception ?: Exception(e))}"); emptyList() }
                 // an empty answer is usually a rate limit or a slow site: ask again in a minute and a half, not never
                 if (got.isEmpty() || k in thinFacts) factRetry.schedule({ factAsked.remove(k) }, 90, java.util.concurrent.TimeUnit.SECONDS)
                 if (got.isNotEmpty()) {
