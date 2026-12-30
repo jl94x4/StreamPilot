@@ -1,5 +1,6 @@
 package com.servermanagerportal.mediaplayer
 
+import com.servermanagerportal.mediaplayer.data.ServerRepair
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
@@ -198,7 +199,11 @@ object NativeBoot {
                 com.servermanagerportal.mediaplayer.data.PlainHttp.allowPublic = AppPrefs(context).get("smp.allowPublicHttp") == "1"
                 activity.runOnUiThread { NativeGarlandView.sync(activity) }
                 // The last Home this profile saw goes up at once while the fresh one loads (the rows are replaced when it lands).
-                if (!homeReady) { if (isTv(context)) paintCachedHome(activity, context) else paintCachedPhoneHome(activity, context); continueFirst(context) }
+                if (!homeReady) {
+                    if (isTv(context)) paintCachedHome(activity, context) else paintCachedPhoneHome(activity, context)
+                    checkServerAddresses(context)
+                    continueFirst(context)
+                }
                 // The first Home of a run has no pinned rows remembered yet, so a quick pass would draw only Recently Added and the rest would follow seconds later: ask for everything at once.
                 var home = loadHome(context, !homeReady)
                 // The pinned rows come from a slower server answer than Recently Added: when it timed out the first pass has none of them.
@@ -467,6 +472,25 @@ object NativeBoot {
      * The saved Home is up but its Continue Watching is as old as the last run: ask each server for just that row (one quick request,
      * well before the full Home lands) and swap it in at once.
      */
+    /**
+     * Every start: ask each saved server address whether it still answers, before Home asks it for anything. A server whose IP changed (or whose
+     * address is otherwise stale) is found again through plex.tv and the new address saved, instead of the app trusting the old one for ever.
+     */
+    private fun checkServerAddresses(context: Context) {
+        try {
+            val prefs = AppPrefs(context)
+            ServerRepair.hook = { NativeItemExtras.routes(context).preferLocalConnections(prefs) }
+            val state = MirroredPlexState(prefs)
+            val http = com.servermanagerportal.mediaplayer.data.HttpUrlTransport()
+            val t0 = android.os.SystemClock.uptimeMillis()
+            val changed = ServerRepair.preflight(state.enabledServers()) { sv, timeout ->
+                http.get(sv.uri.trimEnd('/') + "/identity", com.servermanagerportal.mediaplayer.data.PlexHeaders.build(state.clientId(), sv.accessToken), timeout); true
+            }
+            android.util.Log.i("NativeBoot", "server addresses checked in ${android.os.SystemClock.uptimeMillis() - t0}ms" + if (changed) ", an address was replaced" else "")
+            if (changed) NativeAppLog.add("server", "A server's address had changed: now using one that works")
+        } catch (ex: Exception) { SpLog.swallowed(ex) }
+    }
+
     private fun continueFirst(context: Context) {
         if (lastDrawn.isEmpty()) return
         Thread {
@@ -481,9 +505,21 @@ object NativeBoot {
                 val seasonPoster = NativeSettings(prefs).heroConfig().optBoolean("continueWatchingSeasonPoster", false)
                 val pool = java.util.concurrent.Executors.newFixedThreadPool(servers.size)
                 val missed = java.util.concurrent.atomic.AtomicBoolean(false)
-                val futures = servers.map { sv -> pool.submit<List<JSONObject>> {
+                val futures = servers.map { first -> pool.submit<List<JSONObject>> {
+                    var sv = first
+                    val ts = android.os.SystemClock.uptimeMillis()
+                    val path = com.servermanagerportal.mediaplayer.data.ContinueWatching.PATH
+                    // A server that is up answers in well under a second. One that has not answered in 8 s is at a dead saved address, not slow:
+                    // look for one that works (home network, then another direct address, then Plex's relay) and ask again, patiently, there.
+                    var raw = try { client.pms(path, sv, 8000) } catch (ex: Exception) { android.util.Log.i("NativeBoot", "continue watching: ${sv.name} did not answer in ${android.os.SystemClock.uptimeMillis() - ts}ms: ${SpLog.msg(ex)}"); null }
+                    if (raw == null) {
+                        ServerRepair.attempt()
+                        sv = MirroredPlexState(prefs).enabledServers().firstOrNull { it.id == first.id } ?: first
+                        raw = try { client.pms(path, sv, 20000) } catch (ex: Exception) { android.util.Log.i("NativeBoot", "continue watching: ${sv.name} failed after ${android.os.SystemClock.uptimeMillis() - ts}ms: ${SpLog.msg(ex)}"); null }
+                    }
+                    if (raw == null) { missed.set(true); return@submit emptyList() }
+                    android.util.Log.i("NativeBoot", "continue watching: ${sv.name} answered in ${android.os.SystemClock.uptimeMillis() - ts}ms")
                     val cw = com.servermanagerportal.mediaplayer.data.ContinueWatching(client, sv, servers.size > 1, seasonPoster)
-                    val raw = try { client.pms(com.servermanagerportal.mediaplayer.data.ContinueWatching.PATH, sv, 20000) } catch (_: Exception) { null } ?: run { missed.set(true); return@submit emptyList() }
                     val list = cw.plexContinueWatchingItems(raw)
                     val within = com.servermanagerportal.mediaplayer.data.ContinueWatching.withinOnDeckWeeks(list, cw.onDeckWeeks(), System.currentTimeMillis())
                     try { cw.stampShowLatestAired(within, player.optString("continueWatchingSort", "plex"), false) } catch (_: Exception) { within }

@@ -71,11 +71,14 @@ class ServerDiscovery(
         var changed = false
         val next = current.servers.map { server ->
             val resource = resources.firstOrNull { resourceId(it) == server.id } ?: return@map server
-            if (server.local == true && probe(server.uri, server.accessToken, 2500)) return@map server
+            val answers = probe(server.uri, server.accessToken, 2500)
+            if (server.local == true && answers) return@map server
             val connections = Js.list(resource.opt("connections"))
             fun first(match: (JSONObject) -> Boolean) = firstOf(connections.filter(match), server.id, server.name, server.accessToken)
+            // A saved address that no longer answers (a public one the home network cannot loop back to, a server that moved) falls back the same way a
+            // local one does: another direct address, then Plex's relay. One that still answers is only ever swapped for a home-network address.
             val pick = first { isLocal(it) }
-                ?: if (server.local == true) first { !isLocal(it) && !isRelay(it) } ?: first { isRelay(it) } else null
+                ?: if (!answers) first { !isLocal(it) && !isRelay(it) } ?: first { isRelay(it) } else null
             if (pick == null || pick.uri == server.uri) server else { changed = true; server.copy(uri = pick.uri, local = pick.local) }
         }
         if (changed) save(Discovery(next, current.enabledIds))

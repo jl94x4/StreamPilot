@@ -42,9 +42,18 @@ class PlexClient(private val state: PlexState, private val transport: PlexTransp
         // The WebView sent the phone's language and Plex names tracks in it ("German Forced (SRT)"); without it Plex answers in each track's own language ("Deutsch Forced (SRT)").
         val headers = PlexHeaders.build(state.clientId(), server.accessToken).toMutableMap()
         java.util.Locale.getDefault().toLanguageTag().takeIf { it.isNotEmpty() && it != "und" }?.let { headers["Accept-Language"] = it }
-        val body = transport.get(url, headers, timeoutMs) ?: return null
+        val body = try { transport.get(url, headers, timeoutMs) } catch (e: Exception) {
+            // The saved address may be stale (the server's IP changed): find one that works and ask again there, once.
+            if (!ServerRepair.unreachable(e)) throw e
+            val now = freshServer(server)
+            val next = if (now != null && now.uri != server.uri) now else if (ServerRepair.attempt()) freshServer(server)?.takeIf { it.uri != server.uri } else null
+            if (next == null) throw e
+            return pms(pathAndQuery, next, Math.min(timeoutMs, 10000))
+        } ?: return null
         return try { JSONObject(body) } catch (_: Exception) { null }
     }
+
+    private fun freshServer(server: PlexServer): PlexServer? = state.allServers().firstOrNull { it.id == server.id }
 
     /** `GET /api/media-player/libraries`. */
     fun libraries(): JSONObject {
