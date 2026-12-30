@@ -421,6 +421,8 @@ export const en = {
         watchedTickBottomLeft: 'Bottom left',
         playTheme: 'Play theme',
         homeAutoSignIn: 'Sign me in automatically',
+        settingsAllowPublicHttp: 'Allow plain http to public addresses',
+        settingsAllowPublicHttpHint: 'Off by default: the app only talks http to your own network. Turn on only if a server really is reached over plain http on the internet (traffic is not encrypted).',
         homeAutoSignInHint: 'Open straight into this Plex Home profile without the PIN. Switching profiles still asks for it.',
         showContinueWatching: 'Show Continue Watching',
         showContinueWatchingHint: 'Keep the in-progress row on Media Player home.',

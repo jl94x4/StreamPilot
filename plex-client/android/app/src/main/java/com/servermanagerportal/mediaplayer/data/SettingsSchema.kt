@@ -473,7 +473,9 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
 
     /** What the Account tab shows that is not a player setting: the page's own device state. */
     class AccountInfo(val showAutoSignIn: Boolean, val autoSignIn: Boolean, val servers: List<Server>, val showPortal: Boolean,
-                      val portalUrl: String, val portalSaved: Boolean, val portalError: String, val joinAvailable: Boolean)
+                      val portalUrl: String, val portalSaved: Boolean, val portalError: String, val joinAvailable: Boolean,
+                      /** The device's allow-plain-http-to-public-addresses flag; null hides the row (the web page has no such switch). */
+                      val allowPublicHttp: Boolean? = null)
 
     /**
      * The Account tab on a TV: auto sign-in, the server list (more than one server) and the connection block (portal address, Watch Together join).
@@ -482,6 +484,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
     fun account(a: AccountInfo): JSONArray {
         val r = Rows("account", acts)
         if (a.showAutoSignIn) r.tg("homeAutoSignIn", on = a.autoSignIn)
+        if (a.allowPublicHttp != null) r.tg("settingsAllowPublicHttp", on = a.allowPublicHttp)
         if (a.servers.size > 1) {
             r.heading(t("plexServers"))
             r.note(t("plexServersHint"))
@@ -505,7 +508,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
      * servers to save (`toggleServer`: the last enabled server cannot be switched off, so a press that would do that gives null effects); [clearPortal]:
      * the portal draft is emptied (not saved until Save); [navigate]: the route to open (Watch Together join). All null when the row has no action.
      */
-    class AccountEffect(val autoSignIn: Boolean? = null, val serverIds: List<String>? = null, val clearPortal: Boolean = false, val navigate: String? = null)
+    class AccountEffect(val allowPublicHttp: Boolean? = null, val autoSignIn: Boolean? = null, val serverIds: List<String>? = null, val clearPortal: Boolean = false, val navigate: String? = null)
 
     fun accountPress(a: AccountInfo, rowKey: String): AccountEffect? {
         val rows = account(a)
@@ -517,6 +520,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             return when (row.optString("k")) {
                 "toggle" -> when {
                     a.showAutoSignIn && title == t("homeAutoSignIn") -> AccountEffect(autoSignIn = !a.autoSignIn)
+                    a.allowPublicHttp != null && title == t("settingsAllowPublicHttp") -> AccountEffect(allowPublicHttp = !a.allowPublicHttp)
                     else -> {
                         val server = a.servers.firstOrNull { it.name == title } ?: return null
                         val next = a.servers.map { if (it.id == server.id) !it.enabled else it.enabled }

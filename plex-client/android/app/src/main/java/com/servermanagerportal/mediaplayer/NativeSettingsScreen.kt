@@ -176,7 +176,7 @@ object NativeSettingsScreen {
         val ids = state.enabledIds()
         val servers = state.allServers().map { SettingsSchema.Server(it.id, it.name, ids.isEmpty() || it.id in ids) }
         val d = draft!!
-        return SettingsSchema.AccountInfo(true, prefs.get(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) == "1", servers, true, d.portalUrl, d.savedPortalUrl.isNotEmpty(), "", true)
+        return SettingsSchema.AccountInfo(true, prefs.get(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) == "1", servers, true, d.portalUrl, d.savedPortalUrl.isNotEmpty(), "", true, prefs.get("smp.allowPublicHttp") == "1")
     }
 
     private fun accountApply(key: String, value: String) {
@@ -187,6 +187,10 @@ object NativeSettingsScreen {
         if (row?.optString("k") == "input") { d.portalUrl = value; push(); return }
         val e = SettingsSchema(d.draft, strings!!).accountPress(info, key) ?: return
         val prefs = AppPrefs(c)
+        e.allowPublicHttp?.let { on ->
+            if (on) prefs.put("smp.allowPublicHttp", "1") else prefs.remove("smp.allowPublicHttp")
+            com.servermanagerportal.mediaplayer.data.PlainHttp.allowPublic = on
+        }
         e.autoSignIn?.let { if (it) prefs.put(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN, "1") else prefs.remove(com.servermanagerportal.mediaplayer.data.PlexAuthService.KEY_AUTO_SIGN_IN) }
         e.serverIds?.let { ids -> com.servermanagerportal.mediaplayer.data.ServerSelection(prefs).save(JSONObject().put("enabledIds", JSONArray(ids))); changed = true; NativeChrome.refresh() }
         if (e.clearPortal) d.portalUrl = ""

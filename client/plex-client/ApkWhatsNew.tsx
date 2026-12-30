@@ -91,6 +91,7 @@ const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
                 'Changed: the side menu, context menus and dialogs use the same deep navy as the Live TV header',
                 'Changed: File Info now shows only the file, no longer the description and release date',
                 'Changed: Continue Watching is always fetched live when the app starts, never from an old cache',
+                'New: Settings > Account has an Allow plain http to public addresses switch, off by default, for a server you reach over plain http on the internet',
             ],
         },
         {
