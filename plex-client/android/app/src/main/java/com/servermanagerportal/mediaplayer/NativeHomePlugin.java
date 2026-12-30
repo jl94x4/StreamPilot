@@ -445,6 +445,9 @@ public class NativeHomePlugin extends NativeScreenHost {
         });
     }
 
+    /** Whether the Home billboard copy for [key] is on screen (false before Home exists). */
+    boolean billboardOnScreen(String key) { return view != null && view.billboardOnScreen(key); }
+
     void clearBillboardNative() {
         final Activity activity = getActivity();
         if (activity != null) activity.runOnUiThread(() -> { if (view != null) view.clearBillboard(); });

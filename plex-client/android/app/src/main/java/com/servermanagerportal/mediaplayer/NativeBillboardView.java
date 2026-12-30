@@ -296,6 +296,11 @@ final class NativeBillboardView extends FrameLayout {
         return key != null && getVisibility() == VISIBLE && key.equals(boundKey) && leaving == 0 && parkedObj == null && !awaiting;
     }
 
+    /** The copy for [key] is really up for the eye: visible, opaque, not mid-change, not parked. Used to notice a billboard that went blank. */
+    boolean onScreen(String key) {
+        return key != null && getVisibility() == VISIBLE && key.equals(boundKey) && leaving == 0 && parkedObj == null && !awaiting && content.getAlpha() > 0.9f;
+    }
+
     void clear() {
         lastJson = "";
         lastJsonKey = "";

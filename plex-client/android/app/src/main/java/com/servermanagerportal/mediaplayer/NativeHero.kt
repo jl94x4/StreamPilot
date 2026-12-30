@@ -221,7 +221,34 @@ object NativeHero {
     /** A card that stands for a title (a library id or a Home trailer), as opposed to a View more / person card that has no copy of its own. */
     private fun isTitleKey(key: String) = key.isNotEmpty() && (key.all { it.isDigit() } || key.startsWith("trailer:"))
 
+    private var healed = 0
+    private var healedKey = ""
+
+    /**
+     * Whatever the cause (a copy parked behind a picture that never arrived, a fade that did not finish, a rebuild that dropped it), the title
+     * block must not stay blank under a focused card. A moment after the remote rests on a title, if its copy is not on screen, it is drawn again.
+     */
+    private fun watch(key: String) {
+        ui.removeCallbacksAndMessages("heal")
+        if (key.isEmpty()) return
+        ui.postAtTime({ heal(key) }, "heal", android.os.SystemClock.uptimeMillis() + 1500)
+    }
+
+    private fun heal(key: String) {
+        if (key != current || !heroShown() || NativeNavigator.active) return
+        if (NativePicks.blurb(key) == null && !items.containsKey(key)) return
+        val plugin = NativeHomePlugin.instance ?: return
+        if (plugin.billboardOnScreen(key)) { healed = 0; return }
+        if (key != healedKey) { healedKey = key; healed = 0 }
+        if (healed >= 3) return
+        healed++
+        android.util.Log.w("NativeBoot", "hero was blank under the focused card ($key): drawing it again ($healed)")
+        lastKey = ""
+        focus(key)
+    }
+
     fun focus(key: String) {
+        watch(key)
         if (key == lastKey) return
         NativePicks.blurb(key)?.let { blurb(key, it); return }
         val item = items[key]

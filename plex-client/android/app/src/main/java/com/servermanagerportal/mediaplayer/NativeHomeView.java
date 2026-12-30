@@ -246,6 +246,8 @@ final class NativeHomeView extends FrameLayout {
         if (billboard != null) billboard.set(json, accent);
     }
 
+    boolean billboardOnScreen(String key) { return billboard != null && billboard.onScreen(key); }
+
     void clearBillboard() {
         NativeHero.INSTANCE.forget();
         if (billboard != null) billboard.clear();
