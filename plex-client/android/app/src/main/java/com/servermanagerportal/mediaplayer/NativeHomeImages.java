@@ -476,6 +476,7 @@ final class NativeHomeImages {
             }
             if (!tmp.renameTo(out)) return false;
             trimDisk();
+            conn = null; // the body was read to its end: the connection goes back to the pool for the next picture instead of being torn down (no new TLS handshake per poster)
             return true;
         } catch (Throwable ignored) {
             android.util.Log.i("NativeImg", "failed " + ignored + " " + url.replaceAll("(?s)X-Plex-Token=[^&]*", ""));

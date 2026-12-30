@@ -77,6 +77,92 @@ const currentNotesSeenKey = (currentVersion: string): string => {
  * When you ship new notes, add a new top key and leave the previous ones in place.
  */
 const NOTES_BY_VERSION: Record<string, WhatsNewSection[]> = {
+    '1.0.956': [
+        {
+            title: 'New',
+            items: [
+                'New: the View More card at the end of a row is now a clean accent tile instead of a blurred copy of the poster beside it',
+            ],
+        },
+        {
+            title: 'Changed',
+            items: [
+                'Changed: the tab bars (Live TV, season tabs, genre chips) now look and behave like the library page tabs',
+                'Changed: the side menu, context menus and dialogs use the same deep navy as the Live TV header',
+                'Changed: File Info now shows only the file, no longer the description and release date',
+                'Changed: Continue Watching is always fetched live when the app starts, never from an old cache',
+            ],
+        },
+        {
+            title: 'Fixed',
+            items: [
+                'Fixed: text in the selected Live TV tab was off centre',
+                'Fixed: pressing down on a menu with only a Back button no longer loses the highlight',
+                'Fixed: the last minutes of a title no longer stutter while credits are checked',
+                'Fixed: stored sign-in details are now encrypted on the device and plain http to public addresses is blocked',
+            ],
+        },
+    ],
+    '1.0.955': [
+        {
+            title: 'New',
+            items: [
+                'New: On Now is now a live hub. It gathers channels from every tab into shelves: on now, your favourites, starting soon, new, by genre, your own channels and up next',
+                'New: each poster on On Now says which service the channel comes from',
+            ],
+        },
+        {
+            title: 'Changed',
+            items: [
+                'Changed: the top box on every Live TV tab is now the same size as On Now',
+                'Changed: the LIVE and channel number badges on On Now posters are smaller',
+            ],
+        },
+    ],
+    '1.0.954': [
+        {
+            title: 'Changed',
+            items: [
+                'Changed: pressing OK on any live channel shows what is on and next first. Press OK again for the controls',
+                'Fixed: the SPTV guide now scrolls past four hours. Press Right at the last programme to slide it along, Left to come back',
+            ],
+        },
+    ],
+    '1.0.953': [
+        {
+            title: 'Changed',
+            items: [
+                'Fixed: pressing OK while watching an SPTV channel shows what is on and next first. Press OK again for the controls',
+                'Fixed: SPTV no longer drops back to the guide between programmes. It stays on a black loading screen until the next one starts',
+                'Fixed: SPTV no longer shows Skip intro or Skip credits',
+            ],
+        },
+    ],
+    '1.0.952': [
+        {
+            title: 'New',
+            items: [
+                'New: SPTV, your own TV channels built from your library. Open Live TV, pick the SPTV tab and choose + New channel',
+                'New: make a channel from one show, several shows, a genre, a collection, a movie night or recently added shows',
+                'New: channels play on in a guide, join where the programme is on air, and Up / Down change channel with a Now / Next banner',
+                'New: hold OK on a channel to edit it, reset where it is up to, or delete it. Channels are kept per profile',
+                'New: pair your phone with your TV (Settings > Account > Companion devices) to use it as a remote, send titles to the TV, search, type for the TV and share your SPTV channels',
+                'New: Library grid in Settings picks 6, 8 or 10 posters across on Browse. 8 is the new default',
+                'New: Browse titles can be shown, hidden or shown only on the poster you are on. Names get smaller as posters do',
+                'New: hold OK on a Live TV tab, then Left / Right, to move it. OK drops it. The order is kept per profile',
+                'Note: watching SPTV never marks anything watched or touches Continue Watching',
+            ],
+        },
+        {
+            title: 'Changed',
+            items: [
+                'Changed: the title count on Browse sits in a soft pill, so it does not look like a button',
+                'Changed: On Now and Up next posters use the corner shape set in Settings, like Home',
+                'Changed: the side menu has a line above More, and a lighter Switch User button with a bigger profile picture on the left',
+                'Changed: Library pages settings now sit above the order lists in Menu & libraries',
+            ],
+        },
+    ],
     '1.0.950': [
         {
             title: 'Changed',

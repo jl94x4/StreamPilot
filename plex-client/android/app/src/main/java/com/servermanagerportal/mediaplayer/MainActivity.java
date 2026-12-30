@@ -188,6 +188,7 @@ public class MainActivity extends AppCompatActivity {
     public void onResume() {
         super.onResume();
         NativeBoot.INSTANCE.liveSoon(this);
+        CompanionPresence.resume(this);
         getWindow().getDecorView().postDelayed(() -> NativeChrome.INSTANCE.reclaimFocus(), 250);
         if (NativeNavigator.INSTANCE.getActive()) getWindow().getDecorView().postDelayed(() -> NativeNavigator.INSTANCE.redraw(), 300);
         if (NativeWatchTogether.INSTANCE.getActive()) getWindow().getDecorView().postDelayed(() -> NativeWatchTogether.INSTANCE.redraw(), 300);
@@ -218,6 +219,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         NativeThemeTune.stop();
         NativeTrailerPreview.stop();
+        CompanionPresence.pause();
         super.onPause();
     }
 

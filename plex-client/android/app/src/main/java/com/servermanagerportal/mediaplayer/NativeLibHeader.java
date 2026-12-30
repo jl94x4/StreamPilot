@@ -52,6 +52,7 @@ final class NativeLibHeader extends FrameLayout {
         float h;
         float size = 16f;
         int color = Color.WHITE;
+        boolean pill; // drawn on a soft, flat pill (the title count): not a button, so no outline or focus
     }
 
     private static final class Tab {
@@ -203,6 +204,7 @@ final class NativeLibHeader extends FrameLayout {
                 n.h = (float) o.optDouble("h");
                 n.size = (float) o.optDouble("s", 16);
                 n.color = o.optInt("c", Color.WHITE);
+                n.pill = o.optBoolean("pill", false);
                 notes.add(n);
             }
         }
@@ -541,7 +543,19 @@ final class NativeLibHeader extends FrameLayout {
                 if (t.textX >= 0f) text(c, t.text, t.textX * k, (t.y + t.h / 2f) * k, size, weight, ink, tabSpacing, (t.textW + 3f) * k, false);
                 else text(c, t.text, (t.x + t.w / 2f) * k, (t.y + t.h / 2f) * k, size, weight, ink, tabSpacing, 0f, true);
             }
-            for (Note n : notes) text(c, n.t, n.x * k, (n.y + n.h / 2f) * k, n.size, 500, n.color, 0f, (n.w + 4f) * k, false);
+            for (Note n : notes) {
+                float tx = n.x;
+                if (n.pill) {
+                    // flat and borderless, a little shorter than the buttons beside it: it reads as a label, not something to press
+                    float ph = 17f, pw = n.w + 14f, py = n.y + n.h / 2f - ph / 2f;
+                    box.set(n.x * k, py * k, (n.x + pw) * k, (py + ph) * k);
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(Color.argb(30, 255, 255, 255));
+                    c.drawRoundRect(box, box.height() / 2f, box.height() / 2f, paint);
+                    tx = n.x + 7f;
+                }
+                text(c, n.t, tx * k, (n.y + n.h / 2f) * k, n.size, 500, n.color, 0f, (n.w + 4f) * k, false);
+            }
             c.restore();
         }
     }

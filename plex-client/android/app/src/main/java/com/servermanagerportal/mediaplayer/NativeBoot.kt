@@ -195,6 +195,7 @@ object NativeBoot {
         Thread {
             try {
                 NativeAppearance.apply(context)
+                com.servermanagerportal.mediaplayer.data.PlainHttp.allowPublic = AppPrefs(context).get("smp.allowPublicHttp") == "1"
                 activity.runOnUiThread { NativeGarlandView.sync(activity) }
                 // The last Home this profile saw goes up at once while the fresh one loads (the rows are replaced when it lands).
                 if (!homeReady) { if (isTv(context)) paintCachedHome(activity, context) else paintCachedPhoneHome(activity, context); continueFirst(context) }
@@ -482,7 +483,7 @@ object NativeBoot {
                 val missed = java.util.concurrent.atomic.AtomicBoolean(false)
                 val futures = servers.map { sv -> pool.submit<List<JSONObject>> {
                     val cw = com.servermanagerportal.mediaplayer.data.ContinueWatching(client, sv, servers.size > 1, seasonPoster)
-                    val raw = try { client.pms(com.servermanagerportal.mediaplayer.data.ContinueWatching.PATH, sv, 6000) } catch (_: Exception) { null } ?: run { missed.set(true); return@submit emptyList() }
+                    val raw = try { client.pms(com.servermanagerportal.mediaplayer.data.ContinueWatching.PATH, sv, 20000) } catch (_: Exception) { null } ?: run { missed.set(true); return@submit emptyList() }
                     val list = cw.plexContinueWatchingItems(raw)
                     val within = com.servermanagerportal.mediaplayer.data.ContinueWatching.withinOnDeckWeeks(list, cw.onDeckWeeks(), System.currentTimeMillis())
                     try { cw.stampShowLatestAired(within, player.optString("continueWatchingSort", "plex"), false) } catch (_: Exception) { within }
@@ -498,8 +499,8 @@ object NativeBoot {
                     items.add(it)
                 }
                 pool.shutdown()
-                // A server that did not answer in time would leave its titles out: keep the saved row (and let the full Home fill it in) rather than draw and save a partial one
-                if (missed.get()) { android.util.Log.i("NativeBoot", "continue watching: a server was slow, keeping the saved row"); return@Thread }
+                // The live row is always what shows first, however long a server takes (up to 20 s): one that never answered leaves its titles out until the full Home fills them in
+                if (missed.get()) android.util.Log.i("NativeBoot", "continue watching: a server did not answer, its titles follow with the full Home")
                 if (items.isEmpty()) return@Thread
                 val built = JSONObject(homeRows(context, JSONObject().put("hubs", JSONArray()).put("continueWatching", JSONArray(items)), true))
                 val row = built.optJSONArray("rows")?.optJSONObject(0) ?: return@Thread
@@ -510,18 +511,32 @@ object NativeBoot {
                         val old = JSONObject(lastDrawn.ifEmpty { return@post })
                         val rows = old.optJSONArray("rows") ?: return@post
                         val mine = Regex("continue", RegexOption.IGNORE_CASE)
-                        val at = (0 until rows.length()).firstOrNull { mine.containsMatchIn(rows.getJSONObject(it).optString("id") + " " + rows.getJSONObject(it).optString("title")) } ?: return@post
-                        rows.getJSONObject(at).put("items", fresh)
+                        val at = (0 until rows.length()).firstOrNull { mine.containsMatchIn(rows.getJSONObject(it).optString("id") + " " + rows.getJSONObject(it).optString("title")) }
+                        if (at != null) rows.getJSONObject(at).put("items", fresh)
+                        else { // the saved row was left out: the fresh one goes in first
+                            val next = JSONArray(); next.put(row); for (i in 0 until rows.length()) next.put(rows.get(i))
+                            old.put("rows", next)
+                        }
                         val json = old.toString()
                         if (json == lastDrawn) return@post
                         lastDrawn = json
-                        pushLive(json)
+                        val a = NativePhoneHomePlugin.instance?.activity
+                        if (at == null && (a == null || isTv(a.applicationContext))) { NativeHomePlugin.instance?.showRowsJson(json); NativeHero.firstFromRow(fresh.optJSONObject(0)?.optString("key").orEmpty()); NativeHero.showFirst() }
+                        else pushLive(json)
                         android.util.Log.i("NativeBoot", "continue watching refreshed first in ${android.os.SystemClock.uptimeMillis() - t0}ms")
                     } catch (ex: Exception) { SpLog.swallowed(ex) }
                 }
             } catch (ex: Exception) { android.util.Log.w("NativeBoot", "continue first failed: ${SpLog.msg(ex)}") }
         }.start()
     }
+
+    /** Home's rows without the Continue Watching row. */
+    private fun withoutContinue(rowsJson: String): String = try {
+        val o = JSONObject(rowsJson); val rows = o.optJSONArray("rows") ?: return rowsJson
+        val keep = JSONArray()
+        for (i in 0 until rows.length()) { val r = rows.getJSONObject(i); if (!Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(r.optString("id") + " " + r.optString("title"))) keep.put(r) }
+        if (keep.length() == rows.length()) rowsJson else o.put("rows", keep).toString()
+    } catch (_: Exception) { rowsJson }
 
     /** Plex has not recorded the stop yet: its Continue Watching still lacks the title, shows it less far on, or still holds a finished one. */
     private fun staleAfterPlay(fresh: JSONObject): Boolean {
@@ -724,6 +739,14 @@ object NativeBoot {
         val rows = JSONObject(rowsJson).optJSONArray("rows")
         (0 until (rows?.length() ?: 0)).map { rows!!.getJSONObject(it) }.firstOrNull { Regex("continue", RegexOption.IGNORE_CASE).containsMatchIn(it.optString("id") + " " + it.optString("title")) }?.optJSONArray("items")?.length() ?: 0
     } catch (_: Exception) { 0 }
+    /** The phone remote's Continue Watching row: the cards this profile's Home last drew, nothing fetched. */
+    fun recentForRemote(context: Context): List<JSONObject> = try {
+        val rows = JSONObject(JSONObject(AppPrefs(context).get(homeCacheKey()) ?: return emptyList()).getString("rows")).optJSONArray("rows") ?: return emptyList()
+        val row = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.firstOrNull { it.optString("id").contains("ontinue") }
+        val items = row?.optJSONArray("items")
+        (0 until (items?.length() ?: 0)).mapNotNull { items?.optJSONObject(it) }.filter { it.optString("key").all { c -> c.isDigit() } && it.optString("key").isNotEmpty() }.take(20)
+    } catch (_: Exception) { emptyList() }
+
     private fun homeCacheKey() = "smp.native.homeCache.v1:" + com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix()
 
     private fun saveHomeCache(context: Context, home: JSONObject, json: String) {
@@ -752,11 +775,12 @@ object NativeBoot {
             if (JSONObject(rows).optJSONArray("rows")?.length() == 0) return
             val libs = (0 until (saved.optJSONArray("libs")?.length() ?: 0)).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
                 .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
-            lastDrawn = rows
+            val shown = withoutContinue(rows)
+            lastDrawn = shown
             activity.runOnUiThread {
                 PhoneChrome.show(activity, libs, saved.optString("thumb"), saved.optString("name"))
-                PhoneChrome.homeJson = rows
-                NativePhoneHomePlugin.instance?.showRowsJson(rows, PhoneChrome.barHeight(activity))
+                PhoneChrome.homeJson = shown
+                NativePhoneHomePlugin.instance?.showRowsJson(shown, PhoneChrome.barHeight(activity))
             }
             dismissSplash(activity)
             android.util.Log.i("NativeBoot", "phone home painted from cache")
@@ -769,7 +793,7 @@ object NativeBoot {
             val plugin = NativeHomePlugin.instance ?: return
             val libs = (0 until (saved.optJSONArray("libs")?.length() ?: 0)).mapNotNull { saved.optJSONArray("libs")?.optJSONObject(it) }
                 .map { NativeChrome.Lib(Js.str(it.opt("key")), Js.str(it.opt("title")), Js.str(it.opt("type")), Js.str(it.opt("serverId")), Js.str(it.opt("serverName"))) }
-            lastDrawn = saved.getString("rows")
+            lastDrawn = withoutContinue(saved.getString("rows")) // the saved Continue Watching is as old as the last run: it is never shown, the fresh row is put in as soon as it is read
             // the saved Home is what you see first: random-order rows keep that order when the fresh Home arrives (until the next Home press)
             try {
                 val savedRows = JSONObject(lastDrawn).optJSONArray("rows")

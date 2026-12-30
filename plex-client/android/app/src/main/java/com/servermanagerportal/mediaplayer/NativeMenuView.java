@@ -49,7 +49,7 @@ final class NativeMenuView extends FrameLayout {
     }
 
     /** The background of every context menu: the official Plex app's. */
-    static final int SURFACE = 0xFF1C1E1F;
+    static final int SURFACE = 0xFF0B0F16; // the Live TV header card's deep navy, for every menu, sheet, dialog and the side menu
 
     /** The thin grey line round every context menu and the side menu, as the Plex app draws round its panels. */
     static final int EDGE = 0x24FFFFFF;
@@ -318,7 +318,8 @@ final class NativeMenuView extends FrameLayout {
             Cell cell = new Cell();
             cell.kind = kind;
             cell.index = i;
-            cell.disabled = it.optBoolean("dis", false);
+            // plain text blocks are never a stop for the focus: a menu of just Back keeps Back highlighted whichever way you press
+            cell.disabled = it.optBoolean("dis", false) || "text".equals(kind) || "info".equals(kind);
             if ("stars".equals(kind)) buildStars(cell, it);
             else if ("pill".equals(kind) && plex) { cell.kind = "row"; buildRow(cell, it); }
             else if ("pill".equals(kind)) buildPill(cell, it);

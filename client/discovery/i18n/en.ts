@@ -346,6 +346,7 @@ export const en = {
         navGlassHint: 'Draws the open side menu as bending, see-through glass with a bright edge. Off keeps the plain dark panel.',
         viewMoreStyle: 'View more card',
         viewMoreStyleHint: 'The card at the end of a row that opens the full list.',
+        viewMoreStyle_tile: 'Accent tile',
         viewMoreStyle_backdrop: 'Blurred backdrop',
         viewMoreStyle_mosaic: 'Poster mosaic',
         viewMoreStyle_deck: 'Stacked posters',

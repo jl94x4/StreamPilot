@@ -442,6 +442,10 @@ object PhoneNavigator {
             rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", label).put("icon", NativeTitleMenu.icon("download")).put("chevron", false).put("disabled", have != null && have.optString("status") in setOf("downloading", "queued")))
             acts.add("download")
         }
+        if (SptvSyncNet.pairedTv(context) != null && top.key.all { it.isDigit() }) {
+            rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", "Show on TV").put("icon", "").put("chevron", false)); acts.add("tv-show")
+            if (item.optString("type") in setOf("movie", "episode") && Js.truthy(item.opt("canPlay"))) { rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", "Play on TV").put("icon", "").put("chevron", false)); acts.add("tv-play") }
+        }
         if (item.optString("type") == "season") { rows.put(JSONObject().put("k", "row").put("id", acts.size).put("label", "Download season").put("icon", NativeTitleMenu.icon("download")).put("chevron", false)); acts.add("download-season") }
         moreActs = acts
         NativePhoneDetailsPlugin.instance?.sheetNative(JSONObject().put("kind", "menu").put("title", item.optString("title")).put("rows", rows).toString())
@@ -449,6 +453,7 @@ object PhoneNavigator {
 
     private fun moreAct(context: Context, top: Entry, act: String) {
         when {
+            act == "tv-show" || act == "tv-play" -> NativePhoneDetailsPlugin.instance?.activity?.let { PhoneRemote.sendTitle(it, top.key, top.serverId, act == "tv-play") }
             act == "play" -> play(context, top, null)
             act == "start-over" -> play(context, top, 0L)
             act == "cw-add" -> Thread {

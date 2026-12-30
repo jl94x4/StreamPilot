@@ -231,8 +231,8 @@ export const PLAYER_APP_FONT_FAMILY: Record<PlayerAppFont, string> = {
     romance: '"SMP Times New Romance", Georgia, serif',
 };
 
-export type PlayerViewMoreStyle = 'backdrop' | 'mosaic' | 'deck' | 'minimal';
-export const PLAYER_VIEW_MORE_STYLES: PlayerViewMoreStyle[] = ['backdrop', 'mosaic', 'deck', 'minimal'];
+export type PlayerViewMoreStyle = 'tile' | 'backdrop' | 'mosaic' | 'deck' | 'minimal';
+export const PLAYER_VIEW_MORE_STYLES: PlayerViewMoreStyle[] = ['tile', 'backdrop', 'mosaic', 'deck', 'minimal'];
 export const isPlayerViewMoreStyle = (value: unknown): value is PlayerViewMoreStyle =>
     PLAYER_VIEW_MORE_STYLES.includes(value as PlayerViewMoreStyle);
 export type PlayerNavClosedStyle = 'blend' | 'panel';
@@ -1133,7 +1133,7 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
     textSize: 'medium',
     navStyle: 'labels',
     navClosedStyle: 'blend',
-    viewMoreStyle: 'backdrop',
+    viewMoreStyle: 'tile',
     appFont: 'default',
     flatRatings: false,
     showClock: true,
@@ -1273,7 +1273,7 @@ export const normalizePlayerSettings = (raw: Partial<PlayerSettings> | Record<st
         textSize: isPlayerTextSize(raw?.textSize) ? raw.textSize : 'medium',
         navStyle: isPlayerNavStyle(raw?.navStyle) ? raw.navStyle : 'labels',
         navClosedStyle: isPlayerNavClosedStyle(raw?.navClosedStyle) ? raw.navClosedStyle : 'blend',
-        viewMoreStyle: isPlayerViewMoreStyle(raw?.viewMoreStyle) ? raw.viewMoreStyle : 'backdrop',
+        viewMoreStyle: isPlayerViewMoreStyle(raw?.viewMoreStyle) ? raw.viewMoreStyle : 'tile',
         appFont: isPlayerAppFont(raw?.appFont) ? raw.appFont : 'default',
         flatRatings: raw?.flatRatings === true,
         showClock: raw?.showClock !== false,

@@ -437,6 +437,9 @@ object NativeNavigator {
     }
 
     /** A Continue Watching card with "Tap to resume" on: straight into the player, no title page and no resume question. */
+    /** Play on TV from the paired phone: starts the title the way pressing play on it does. */
+    fun playFromRemote(context: Context, key: String, serverId: String?) = playFromHome(context, key, serverId)
+
     private fun playFromHome(context: Context, key: String, serverId: String?) {
         val activity = NativeHomePlugin.instance?.activity ?: return
         if (busy) return
@@ -1327,7 +1330,7 @@ object NativeNavigator {
         textMenu(top.extras?.optString("title").orEmpty(), top.extras?.optString("logo").orEmpty(), strings.t("mediaPlayerPage.fileInfo"), fileInfoBlocks(context, item, top.serverId, strings), strings, fromMenu)
     }
 
-    /** The File Info text blocks (caption, text) for a title: summary, release date, server, then file / size / video / audio / subtitle lines of the chosen version. */
+    /** The File Info text blocks (caption, text) for a title: the server, then file / size / video / audio / subtitle lines of the chosen version. */
     fun fileInfoBlocks(context: Context, item: JSONObject, serverId: String?, strings: com.servermanagerportal.mediaplayer.data.Strings): List<Pair<String, String>> {
         val infos = item.optJSONArray("mediaInfo") ?: org.json.JSONArray()
         val memory = com.servermanagerportal.mediaplayer.data.PlayerMemory(AppPrefs(context), com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
@@ -1372,15 +1375,7 @@ object NativeNavigator {
             lines.put(JSONObject().put("l", strings.t("mediaPlayerPage.subtitles")).put("v", sub?.optString("displayTitle")?.takeIf { it.isNotEmpty() && it != "null" } ?: strings.t("mediaPlayerPage.subtitlesOff")).put("sel", false))
             files.put(lines)
         }
-        val avail = item.optString("originallyAvailableAt").takeIf { it != "null" }.orEmpty()
-        val released = Regex("^(\\d{4})-(\\d{2})-(\\d{2})").find(avail)?.let {
-            val cal = java.util.Calendar.getInstance(); cal.set(it.groupValues[1].toInt(), it.groupValues[2].toInt() - 1, it.groupValues[3].toInt())
-            java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, java.util.Locale.getDefault()).format(cal.time)
-        } ?: avail
         val blocks = ArrayList<Pair<String, String>>()
-        val summaryText = item.optString("summary").takeIf { it != "null" }.orEmpty()
-        if (summaryText.isNotEmpty()) blocks.add(Pair("", summaryText))
-        if (released.isNotEmpty()) blocks.add(Pair(strings.t("mediaPlayerPage.released"), released))
         // which server owns the title (web: playerServerNameFor): the one the item came from, else the only server there is
         val serverName = run {
             val servers = MirroredPlexState(AppPrefs(context)).allServers()
@@ -1440,6 +1435,7 @@ object NativeNavigator {
             val pad = (24 * activity.resources.displayMetrics.density).toInt()
             box.setPadding(pad, pad / 2, pad, 0)
             box.addView(input)
+            TvTyping.attach(input, strings.t("mediaPlayerPage.collectionName"))
             val dlg = android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(strings.t("mediaPlayerPage.createCollection"))
                 .setView(box)

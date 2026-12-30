@@ -183,10 +183,54 @@ What exists now (TV only; the phone's Live TV is untouched):
 - **Auto-advance**: when a programme ends, the player closes into the channel's next entry (`SptvEngine.nextAfter`: from its start when on time or up to 5 minutes late, where it is on air after a longer pause, passing entries already over). The sleep-at-end-of-episode timer still stops it. Back leaves to the guide.
 - **Channel up / down**: CH+ / CH- and next / previous (and Up / Down with the controls hidden) move to the next channel by number, wrapping; the channel name and episode show as a toast.
 - **Top-up**: when the guide opens and whenever a channel starts or advances, so a guide being watched keeps its 12 hours.
-- **Dev seed (removed in Phase 3)**: a file `/data/local/tmp/smp_sptv_seed` on a test device makes one channel from four random shows, so the screens can be tried before the editor exists.
+- **Dev seed**: removed in Phase 3 (the editor replaced it).
 
 Checked on the emulator against the real server (read only): the tab and grid draw with poster, background, hero and breaks; a channel starts mid-programme; CH+ re-tunes; Back returns to the guide. 811 unit tests pass (SPTV: 32 engine + 13 reader, including the new next-entry rule).
 
 Not seen yet: a programme running out by itself into the next one (the rule is unit-tested, the launch path is the same one CH+ used; a real run takes a whole episode), a filler playing as a break, a guide with several channels, the top-up while a channel plays for hours, and nothing was checked on a Fire TV. "Never tells Plex" is by reading the code (every report path goes through the guarded methods), not by watching the server; do that check once on a spare title before release.
 
 Open for Phase 3 and later: an editor (the only way to make a channel today is the dev seed), hold-OK menu on a channel, a "now / next" strip inside the player, time slots, phone, What's New notes and a version bump when it ships.
+
+## 17. Phase 3 status (28 Dec 2026): the editor, built; not committed
+
+Remote-only, all in the app's own list dialogs (the IPTV menu look), so nothing new to learn.
+- **Make a channel**: the last row of the SPTV tab ("+ New channel", always there, so an empty SPTV tab has a way in). OK opens: One show on repeat / Several shows I pick / Random shows from a genre / Shows from a collection / Movie night / Recently added shows. Shows are found by typing a name (Plex's own search on every server, so one channel can hold shows from more than one server); genres, collections and libraries are read from the server. A genre or collection becomes up to 30 shows, picked at random, one track each, so the "random shows, each in order" rule applies.
+- **Movie night**: any film, unwatched films, added in the last 30 days, a genre, or a collection, as one pool.
+- **Order**: plain-language choices (in order from a random episode / from the first / from the first unwatched / random without repeats / true random; films: random without repeats / true random / newest / oldest).
+- **Review**: Create, Name, Number (a number already in use is refused), Plays, Trailers on / off, Shows in this channel (add, take out). Same screen for editing.
+- **Hold OK on a channel**: Edit, Reset where I am (a new random start and show order), Delete. Taking a show out or changing the order starts the guide again; renaming, renumbering and adding shows do not.
+- Seen on the emulator against the real server (reads only): created a 30-show genre channel (12 shows interleaved in the first hours, different each time), the hold-OK menu, the delete, and the edit and show list.
+- Pure parts tested (`SptvEditorTest`, 9): library, genre, collection and search parsing, filters, naming, numbering, edit keeps tracks, when a rebuild is needed.
+
+Not done: a count of the titles before saving (the review shows the number of shows only), time slots, sample across pages when a film filter matches over 800 (still the first 800), the "Make a channel" cell still carries Live-TV styling (a LIVE badge) in the hero. Nothing was checked on a Fire TV. Typing a name uses the system text box, as the IPTV rename does.
+
+## 18. Phase 4 status (28 Dec 2026): first part built; not committed
+
+Done:
+- **Time slots** (per channel, review screen: "Programmes start: On the half hour / Straight after each other"; needs trailers on). Each programme starts on :00 or :30; the gap before it is filled with trailers that fit, never spilling past the next start (what is left is under the shortest trailer). With no trailers in the pool the channel runs back to back instead, so there is never a long empty hole. Changing it starts the guide again. 4 engine tests + 1 editor test.
+- **"Guide not ready" row**: a channel whose guide could not be made (server unreachable) shows a cell that says so; OK tries again, instead of the channel vanishing.
+- **"Make a channel" cell** no longer shows a LIVE badge or a time in the hero.
+
+Still open: a "next up" cell in the guide for the trailer gap (the gap is an empty stretch for now), logos, a count of hours before saving, sampling across pages for filters over 800, optional shared seed across devices, the phone, What's New notes and a version bump when SPTV ships (never mention IPTV there), and a real Fire TV pass.
+
+Added after the first part: a **"Next: <title>" cell** fills the trailer gap before a programme on a half-hour channel (OK on it plays the trailers), so the guide has no hole; and a **film count** ("about N films") in the review of a movie pool, with "No films match that" when it is empty. Seen on the emulator: channel 5 set to the half hour, its programmes at 13:30, 14:30, 15:30 and 16:00 with Next cells between.
+
+Also: **big filters are sampled**. A film or show filter that matches more than 800 titles no longer takes the first 800 (the start of the alphabet): it reads 10 pages of 80 from random places across the whole list, so a different spread each time the list is refreshed (daily). A pool of 800 or fewer is read as before, without a repeated first request. Unit-tested with a 5000-title fake (reaches beyond the first 800, no duplicates). Not run against the real server yet.
+
+Emulator check, auto-advance (28 Dec): a programme seeked to its last minute closed the player and the channel moved on to a trailer by itself, with no crash. A trailer that played ahead of its clock slot used to repeat (the engine could not find it among entries already started); `nextAfter` now takes the nearest upcoming entry with that key, with a test.
+
+Look pass (28 Dec): the channel maker no longer uses the small list boxes. `NativeSptvUi` draws full screens like the rest of the app: a gold label, a big title and a quieter line on the left, cards on the right (bold title, dim description, value on the right, white when focused, gold for the main action), a matching working screen and text-entry screen. The order question is gone from the making flow (the usual order is picked and can be changed on the review screen). Live TV's loading skeleton now has a hero card, a ruler and varied programme blocks, and the "make a channel" card no longer shows an empty poster box.
+
+More filters and the Up Next fix (28 Dec): the film list now offers Any, Unwatched, Added in 30 days, Top rated (audience rating 7.5+), Recent releases (last two years), Short films (under 90 min), 4K, a genre, a decade and a collection. "A mix of shows" offers Not finished, Top rated (8+), Added in 30 days, Recently added, a genre and a decade (replaces the separate genre and recently-added entries). All are Plex filters. Top rated checked on the real server (about 840 of 8989 films). The player no longer reads the show's "next episode" on an SPTV channel, so no Up Next box and no autoplay or gapless hop to the show's next episode: the guide decides.
+
+Back to back, own random starts, posters (29 Dec): SPTV no longer makes trailer breaks or half-hour slots (channels made earlier are migrated: guide rebuilt without them, new seed). Each show's random start now comes from the channel seed and the show's own id, and any rebuild takes a new seed. The maker shows show posters in the pickers and a poster fan on the review and "so far" screens (SourceRef carries the poster path). Home billboard: when the copy is taller than its box (last cast line cut off), the studio/network mark shrinks first (down to 18 px) before anything is dropped.
+
+Live TV load time (29 Dec): the page waited for every guide source in turn and for "On now" (guide 15 s + On now 24 s on the emulator before anything showed). It now paints from the first source to answer (about 4 s), the rest join at the final push, and "On now" is only fetched when the guide has no rows.
+
+SPTV box details (29 Dec): programmes now carry synopsis, age rating, genres and cast like the other Live TV tabs. SptvDetails reads them from the owner's Plex (an episode borrows its show's genres, cast and, if empty, synopsis), saves each answer, and looks up what is on and the next few per channel after the guide's first paint. Live TV hero: when the copy is taller than its card the gaps tighten first, then the cast line drops, so the channel label is never cut off above the card.
+
+- **29 Dec, options round 1 (signed off in sptv-options-plan.md):** channels gain "Which show is next" (take turns or any show), "How often each show plays" (normal / more often / a lot more), "Skip what I have watched" (read-only, off by default), a Plex playlist as a source (played in its own order, films and episodes), and a studio / network filter for films and shows (type part of the name). Changing any of these rebuilds the guide. Unit tests cover the engine, editor and playlist reader. Not yet built: block size (A3), more film filters (B5), mix films into a show channel (B3), auto channels (B1), and the rest of the sign-off list.
+
+- **29 Dec, options round 2:** "How long on each show" (episodes or about N minutes in a row; an episode is never cut short; read from the end of the guide so it survives restarts), more film filters (1080p, long films, classics, critics' favourites, an age rating for films and shows), "Add films" inside a show channel (shuffled in between the shows), and "Make channels for me" (one channel per genre, up to 12 familiar ones, or per decade, with the list shown first; empty ones skipped). Auto channels by network left out: a library has thousands of studios and no counts.
+
+- **29 Dec, options round 3 (all signed off):** release/A-Z/rating/length film orders; Shuffle again, move up/down, star, hide (brought back from Make a channel), make a copy; "What would play" preview; repeat the same day; time-of-day blocks and themed nights (between blocks only shows that belong to no block play); shows pinned to a time (start at the next programme change after it); in the player: channel banner on start, now/next strip on the INFO key, number keys to type a channel, last-channel key; SPTV tab and maker on the phone (long-press a programme for the channel menu). Left: D2 season order (owner unsure), A5 episode length limits (unanswered), E3 logo (declined).

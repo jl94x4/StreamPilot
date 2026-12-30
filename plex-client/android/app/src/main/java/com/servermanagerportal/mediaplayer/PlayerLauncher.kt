@@ -500,9 +500,22 @@ object PlayerLauncher {
      * no Plex neighbours; the player is told the channel, never reports to Plex, and hands control back to the channel when it ends.
      */
     @JvmStatic
-    fun sptvIntent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long, channelId: String, label: String): Intent? =
+    fun sptvIntent(context: Context, ratingKey: String, serverId: String?, offsetMs: Long, channelId: String, label: String, showTitle: String = ""): Intent? =
         intent(context, ratingKey, serverId, offsetMs, chooser = null, pickVersion = false, askResume = false)
+            ?.also { i -> sptvNames(context, i, ratingKey, serverId, showTitle) }
             ?.putExtra(PlayerActivity.EXTRA_SPTV_CHANNEL, channelId)?.putExtra(PlayerActivity.EXTRA_SPTV_LABEL, label)?.putExtra(PlayerActivity.EXTRA_AUTOPLAY_NEXT, false)
+
+    /** An episode on an SPTV channel names its show (the page title) and shows the show's clear logo, as when it is played from the show. */
+    private fun sptvNames(context: Context, i: Intent, ratingKey: String, serverId: String?, showTitle: String) {
+        try {
+            val query = if (serverId.isNullOrBlank()) "" else "server=${enc(serverId)}"
+            val full = within(3000) { playerRoutes(context).handle("/api/media-player/item/${enc(ratingKey)}", "GET", query, JSONObject(), setOf("all"))?.let { it.optJSONObject("item") ?: it } }
+            val show = full?.optString("showTitle", "").orEmpty().takeIf { it.isNotEmpty() && it != "null" } ?: showTitle
+            if (show.isNotEmpty()) i.putExtra(PlayerActivity.EXTRA_TITLE, show)
+            val logo = full?.optString("logo", "").orEmpty().takeIf { it.isNotEmpty() && it != "null" }
+            if (logo != null) i.putExtra(PlayerActivity.EXTRA_LOGO_URL, logo)
+        } catch (e: Exception) { SpLog.swallowed(e) }
+    }
 
     /** Starts the next or previous title when a native launch closes into one. Builds on a worker; a title that cannot be started leaves the app showing. */
     @JvmStatic

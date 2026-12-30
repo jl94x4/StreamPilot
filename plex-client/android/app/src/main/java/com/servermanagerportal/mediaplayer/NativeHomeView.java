@@ -112,7 +112,7 @@ final class NativeHomeView extends FrameLayout {
     /** The accent the row markers are drawn in (set with the page). */
     static int rowAccent = 0;
     static float textScale = 1f;
-    static String viewMoreStyle = "backdrop";
+    static String viewMoreStyle = "tile";
     /** Settings: move around the rows like the official Plex app (focus pinned to the left edge, each row remembers its poster). */
     static boolean plexNav = false;
     /** The poster each row last had focus on (by row id): Up / Down returns to it in Plex-style navigation. */
@@ -2480,7 +2480,7 @@ final class NativeHomeView extends FrameLayout {
         private String label = "View More";
         private String sub = "";
         private float radius;
-        private String style = "backdrop";
+        private String style = "tile";
         private boolean hasArt;
 
         ViewMoreFace(Context context) {
@@ -2504,7 +2504,7 @@ final class NativeHomeView extends FrameLayout {
             this.label = label == null || label.isEmpty() ? "View More" : label;
             this.sub = sub == null ? "" : sub;
             this.radius = radius;
-            this.style = style == null ? "backdrop" : style;
+            this.style = style == null ? "tile" : style;
             this.hasArt = hasArt;
             invalidate();
         }
@@ -2514,7 +2514,33 @@ final class NativeHomeView extends FrameLayout {
             int w = getWidth();
             int h = getHeight();
             final boolean tiles = hasArt && (style.equals("mosaic") || style.equals("deck"));
-            if (!hasArt && style.equals("minimal")) {
+            if (style.equals("tile")) {
+                // Tile: no picture at all (the row's own posters are behind you). A dark card with the accent colour glowing from a corner and
+                // large faint chevrons running off the right edge, so it reads as "keep going" rather than as another title.
+                int ac = progressColor;
+                bg.setShader(new LinearGradient(0, 0, w * 0.6f, h,
+                    new int[]{Color.rgb(0x1b, 0x1b, 0x20), Color.rgb(0x0e, 0x0e, 0x11), Color.rgb(0x08, 0x08, 0x0a)},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(0, 0, w, h, radius, radius, bg);
+                bg.setShader(new android.graphics.RadialGradient(w * 0.92f, h * 0.08f, Math.max(w, h) * 0.85f,
+                    new int[]{Color.argb(86, Color.red(ac), Color.green(ac), Color.blue(ac)), Color.argb(0, Color.red(ac), Color.green(ac), Color.blue(ac))}, null, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(0, 0, w, h, radius, radius, bg);
+                chev.setColor(Color.argb(34, Color.red(ac), Color.green(ac), Color.blue(ac)));
+                chev.setStrokeWidth(dp(9));
+                float cw = h * 0.20f;
+                for (int i = 0; i < 2; i++) {
+                    float cxx = w - cw * (0.35f + i * 0.9f);
+                    chev.setAlpha(i == 0 ? 52 : 26);
+                    chevPath.reset();
+                    chevPath.moveTo(cxx - cw, h * 0.5f - cw * 1.7f);
+                    chevPath.lineTo(cxx, h * 0.5f);
+                    chevPath.lineTo(cxx - cw, h * 0.5f + cw * 1.7f);
+                    canvas.save();
+                    canvas.clipRect(0, 0, w, h);
+                    canvas.drawPath(chevPath, chev);
+                    canvas.restore();
+                }
+            } else if (!hasArt && style.equals("minimal")) {
                 // Minimal: no art, a quiet glass card.
                 bg.setShader(null);
                 bg.setColor(Color.rgb(0x11, 0x11, 0x14));
@@ -2553,10 +2579,12 @@ final class NativeHomeView extends FrameLayout {
             float top = tiles ? h - h * 0.09f - total : (h - total) / 2f;
             float cx = w / 2f;
             float cy = top + discD / 2f;
-            disc.setColor(focused ? Color.WHITE : Color.argb(31, 255, 255, 255));
+            final boolean tile = style.equals("tile");
+            final int acc = progressColor;
+            disc.setColor(focused ? (tile ? acc : Color.WHITE) : (tile ? Color.argb(46, Color.red(acc), Color.green(acc), Color.blue(acc)) : Color.argb(31, 255, 255, 255)));
             canvas.drawCircle(cx, cy, discD / 2f, disc);
             if (!focused) {
-                line.setColor(Color.argb(56, 255, 255, 255));
+                line.setColor(tile ? Color.argb(150, Color.red(acc), Color.green(acc), Color.blue(acc)) : Color.argb(56, 255, 255, 255));
                 canvas.drawCircle(cx, cy, discD / 2f - dp(0.5f), line);
             }
             // Lucide chevron-right (m9 18 6-6-6-6 on a 24 grid) at 35 px.

@@ -21,7 +21,7 @@ class LibraryScreen(
     private val now: () -> Long = { System.currentTimeMillis() },
     private val zone: ZoneId = ZoneId.systemDefault(),
     /** The saved poster size, used when the page does not send its own. */
-    private val posterSize: () -> Double = { NativeSettings.LIBRARY_POSTER_SIZE },
+    private val posterSize: (() -> Double)? = null,
     /** The TV grid's captions (a show's seasons / episodes under its name); the phone keeps the year. */
     private val tvCaptions: Boolean = false,
 ) {
@@ -104,15 +104,18 @@ class LibraryScreen(
             .put("items", org.json.JSONArray(items))
         // The page names its poster size and whether the left menu is open: the grid layout is worked out here (music, being square, uses the same columns with a square picture).
         if (grid != null) {
-            val base = BrowseLayout.tvLibrary(if (grid.has("size")) grid.optDouble("size", 9.5) else posterSize(), grid.optBoolean("menuOpen", false),
+            val size = if (grid.has("size")) grid.optDouble("size", 9.5) else posterSize?.invoke() ?: NativeSettings.libraryGridSize(s)
+            val base = BrowseLayout.tvLibrary(size, grid.optBoolean("menuOpen", false),
                 Js.str(s.opt("textSize")).ifEmpty { "medium" }, Js.str(s.opt("posterCorners")).ifEmpty { "slight" })
             // Names and captions are centred under the poster, as Plex does, and grow with the poster once it is bigger than the old default
-            val grow = Math.max(1.0, (if (grid.has("size")) grid.optDouble("size", 9.5) else posterSize()) / NativeSettings.DEFAULT_POSTER_SIZE)
+            // (smaller posters, smaller names: the Compact grid had names as big as Medium's, crowding the posters)
+            val grow = size / NativeSettings.DEFAULT_POSTER_SIZE
             val lay = (if (square) base.copy(posterH = base.cardW, square = true) else base).toJson().put("center", true).put("capLeft", 0)
             // a little larger than the poster alone asks for, and a little more air between the poster and its name
             val text = grow * 1.15
             for (k in listOf("titleSize", "titleLine", "subSize", "subLine")) lay.put(k, Js.json(lay.optDouble(k) * text))
             lay.put("capTop", Js.json(lay.optDouble("capTop") + 3.0))
+            if (tvCaptions) lay.put("capMode", NativeSettings.libraryTitlesMode(s))
             out.put("layout", lay).put("vw", BrowseLayout.TV_VW)
         }
         return out

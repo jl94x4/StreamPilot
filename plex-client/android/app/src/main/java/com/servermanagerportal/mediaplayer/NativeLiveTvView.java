@@ -71,7 +71,7 @@ final class NativeLiveTvView extends FrameLayout {
 
     // ---- model -------------------------------------------------------------------------
     private static final class Air {
-        String title = "", episode = "", channel = "", summary = "", cast = "", art = "", poster = "", sub = "", name = "";
+        String title = "", episode = "", channel = "", summary = "", cast = "", art = "", poster = "", sub = "", name = "", src = "";
         List<String> pills = new ArrayList<>();
         boolean isNew;
         long from, to;
@@ -91,6 +91,13 @@ final class NativeLiveTvView extends FrameLayout {
 
     private static final class Poster {
         int a;
+    }
+
+    /** One row of posters on the On Now hub: what is on now, favourites, starting soon, new, by genre, up next. */
+    private static final class Shelf {
+        String title = "";
+        boolean next;
+        List<Poster> list = new ArrayList<>();
     }
 
     private boolean onNowTab;
@@ -120,10 +127,16 @@ final class NativeLiveTvView extends FrameLayout {
     private int plex = NativeTheme.gold;
     private final List<Air> airs = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
-    private final List<Poster> nowRow = new ArrayList<>();
-    private final List<Poster> nextRow = new ArrayList<>();
+    private final List<Shelf> shelves = new ArrayList<>();
+    private int shelfIdx;
+
+    private List<Poster> cur() {
+        return shelfIdx >= 0 && shelfIdx < shelves.size() ? shelves.get(shelfIdx).list : new ArrayList<Poster>();
+    }
     private boolean loading;
     private String signature = "";
+    /** After the SPTV guide slides along: which end of the new window the focus lands on (1 start, -1 end, 0 none). */
+    private int panFocus;
 
     // ---- state -------------------------------------------------------------------------
     private int region; // 0 tabs, 1 guide, 2 on-now posters, 3 up-next posters
@@ -236,10 +249,10 @@ final class NativeLiveTvView extends FrameLayout {
     private void clampFocus() {
         rowIdx = Math.max(0, Math.min(rowIdx, Math.max(0, rows.size() - 1)));
         if (rowIdx < rows.size()) cellIdx = Math.max(0, Math.min(cellIdx, Math.max(0, rows.get(rowIdx).cells.size() - 1)));
-        postIdx = Math.max(0, Math.min(postIdx, Math.max(0, (region == 3 ? nextRow : nowRow).size() - 1)));
+        shelfIdx = Math.max(0, Math.min(shelfIdx, Math.max(0, shelves.size() - 1)));
+        postIdx = Math.max(0, Math.min(postIdx, Math.max(0, cur().size() - 1)));
         if (region == 1 && rows.isEmpty()) region = 0;
-        if (region == 2 && nowRow.isEmpty()) region = 0;
-        if (region == 3 && nextRow.isEmpty()) region = 0;
+        if (region == 2 && shelves.isEmpty()) region = 0;
         if (region == 4 && !genreBar()) region = 0;
     }
 
@@ -250,6 +263,7 @@ final class NativeLiveTvView extends FrameLayout {
         for (int i = 0; i < genres.length; i++) genres[i] = gl.optString(i);
         genre = o.optString("genre", "");
         tabId = o.optString("tab", "guide");
+        grabbed = false;
         onNowTab = "onnow".equals(tabId);
         JSONArray tl = o.optJSONArray("tabs");
         if (tl != null && tl.length() > 0) {
@@ -308,6 +322,7 @@ final class NativeLiveTvView extends FrameLayout {
                 a.poster = j.optString("poster");
                 a.sub = j.optString("sub");
                 a.name = j.optString("name");
+                a.src = j.optString("src");
                 a.isNew = j.optBoolean("isNew");
                 a.from = j.optLong("from");
                 a.to = j.optLong("to");
@@ -339,8 +354,21 @@ final class NativeLiveTvView extends FrameLayout {
             }
             rows.add(r);
         }
-        fillPosters(o.optJSONArray("now"), nowRow);
-        fillPosters(o.optJSONArray("next"), nextRow);
+        shelves.clear();
+        JSONArray sh = o.optJSONArray("shelves");
+        for (int i = 0; sh != null && i < sh.length(); i++) {
+            JSONObject j = sh.optJSONObject(i);
+            if (j == null) continue;
+            Shelf s = new Shelf();
+            s.title = j.optString("title");
+            s.next = j.optBoolean("next");
+            fillPosters(j.optJSONArray("items"), s.list);
+            if (!s.list.isEmpty()) shelves.add(s);
+        }
+        if (panFocus != 0 && region == 1 && rowIdx < rows.size()) {
+            cellIdx = cellAt(rows.get(rowIdx), panFocus > 0 ? gStart : gEnd - 1);
+        }
+        panFocus = 0;
     }
 
     private void fillPosters(JSONArray a, List<Poster> out) {
@@ -430,6 +458,13 @@ final class NativeLiveTvView extends FrameLayout {
         return null;
     }
 
+    private final Matrix imgMatrix = new Matrix();
+    private final Paint imgPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    /** The last pictures' shaders (kept short, so a shader never holds a picture long after the image cache let it go). */
+    private final java.util.LinkedHashMap<Bitmap, BitmapShader> shaders = new java.util.LinkedHashMap<Bitmap, BitmapShader>(48, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Bitmap, BitmapShader> e) { return size() > 40; }
+    };
+
     private void imageRound(Canvas c, Bitmap b, RectF dst, float radius, float fx, float fy, boolean contain) {
         if (b == null) return;
         float bw = b.getWidth(), bh = b.getHeight();
@@ -437,12 +472,14 @@ final class NativeLiveTvView extends FrameLayout {
         float dw = bw * sc, dh = bh * sc;
         float ox = dst.left + (dst.width() - dw) * fx;
         float oy = dst.top + (dst.height() - dh) * fy;
-        Matrix m = new Matrix();
+        // drawn for every poster on every frame: the matrix and paint are reused and each picture's shader is kept (no allocation per draw)
+        Matrix m = imgMatrix;
         m.setScale(sc, sc);
         m.postTranslate(ox, oy);
-        BitmapShader sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        BitmapShader sh = shaders.get(b);
+        if (sh == null) { sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); shaders.put(b, sh); }
         sh.setLocalMatrix(m);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        Paint p = imgPaint;
         p.setShader(sh);
         if (contain) {
             c.save();
@@ -507,7 +544,7 @@ final class NativeLiveTvView extends FrameLayout {
 
     private float cellH() { return thin() ? 50f : 83f; }
 
-    private float guideTop() { return thin() ? HERO_TOP + 170f + 16f + (genreBar() ? 62f : 0f) : 551.1f; }
+    private float guideTop() { return thin() ? HERO_TOP + 170f + 16f + (genreBar() ? 62f : 0f) : 587.4f; }
 
     private float rowsTop() { return guideTop() + 57f; }
 
@@ -556,12 +593,14 @@ final class NativeLiveTvView extends FrameLayout {
     }
 
     private void drawPage(Canvas c) {
-        boolean compact = !onNowTab;
+        boolean compact = false; // every tab's top box is the On Now one
         float scroll = onNowTab ? pageScroll : 0f;
         c.save();
         c.translate(0, -scroll);
         drawHeader(c);
         if (loading && rows.isEmpty() && airs.isEmpty()) {
+            drawHero(c, compact); // the empty card, so the page keeps its shape while the guide loads
+            drawHeroSkeleton(c, compact);
             c.restore();
             if (!onNowTab) drawGuide(c);
             return;
@@ -580,9 +619,17 @@ final class NativeLiveTvView extends FrameLayout {
     }
 
     // ---- header ----------------------------------------------------------------------------
+    private float[] tabWidths;
+    private String[] tabWidthsFor;
+
+    /** Each tab is as wide as its own label plus the same room either side, so the text sits in the middle of the pill. */
     private float tabW(int i) {
-        if (tabLabels.length <= 2) return i == 0 ? 106.8f : 125.6f;
-        return 54f + tabLabels[i].length() * 10.4f;
+        if (tabWidths == null || tabWidthsFor != tabLabels || tabWidths.length != tabLabels.length) {
+            tabWidths = new float[tabLabels.length];
+            for (int k = 0; k < tabLabels.length; k++) tabWidths[k] = textWidth(tabLabels[k], 20.4f, 700, 0f) + 2 * 27f;
+            tabWidthsFor = tabLabels;
+        }
+        return tabWidths[i];
     }
 
     private float pillLeft() {
@@ -602,24 +649,27 @@ final class NativeLiveTvView extends FrameLayout {
         text(c, titleText, 135, HEAD_TOP, 46, 800, Color.WHITE, -0.012f, 900, 1, 48.3f);
         if (!server.isEmpty()) text(c, server, 135, 110.3f, 20, 500, alpha(Color.WHITE, 0.55f), 0, 900, 1, 30);
         float pl = pillLeft() - 7f;
-        box(c, pl, 71.7f, 1890f, 140.3f, 40, Color.argb(191, 8, 11, 17));
+        box(c, pl, 71.7f, 1890f, 140.3f, 40, Color.argb(150, 22, 20, 24));
         outline(c, pl, 71.7f, 1890f, 140.3f, 40, 1, alpha(Color.WHITE, 0.1f));
         String[] labels = tabLabels;
+        if (grabbed) text(c, "Left / Right to move  ·  OK to drop", pl, 150f, 17, 500, alpha(Color.WHITE, 0.6f), 0, 700, 1, 24);
         for (int i = 0; i < labels.length; i++) {
             float[] r = tabRect(i);
             boolean on = tabIds[i].equals(tabId);
             boolean focused = region == 0 && tabIdx == i && body.hasFocus();
-            // the open tab is a white pill; the focused one gets a gold ring, so a focused open tab is still easy to find
-            if (on) box(c, r[0], r[1], r[0] + r[2], r[1] + r[3], 28, Color.WHITE);
-            else if (focused) box(c, r[0], r[1], r[0] + r[2], r[1] + r[3], 28, alpha(Color.WHITE, 0.16f));
-            if (focused) outline(c, r[0] - 3f, r[1] - 3f, r[0] + r[2] + 3f, r[1] + r[3] + 3f, 31, 3f, plex);
-            int color = on ? Color.rgb(11, 11, 13) : focused ? Color.WHITE : alpha(Color.WHITE, 0.78f);
-            text(c, labels[i], r[0] + 27, r[1] + (r[3] - 30.6f) / 2f, 20.4f, 500, color, 0, 400, 1, 30.6f);
+            // the same tab bar as a library page's (Recommended / Browse / ...): the focused tab is a solid white pill with dark text,
+            // the tab you are on keeps a thin white outline while the focus is elsewhere, the others are quiet grey
+            boolean held = grabbed && focused;
+            if (held) box(c, r[0] - 4f, r[1] - 4f, r[0] + r[2] + 4f, r[1] + r[3] + 4f, 32, plex);
+            if (focused) box(c, r[0], r[1], r[0] + r[2], r[1] + r[3], 28, Color.WHITE);
+            else if (on) outline(c, r[0], r[1], r[0] + r[2], r[1] + r[3], 28, 1.8f, Color.argb(150, 255, 255, 255));
+            int color = focused ? Color.rgb(11, 15, 25) : on ? Color.WHITE : alpha(Color.WHITE, 0.6f);
+            text(c, labels[i], r[0] + (r[2] - textWidth(labels[i], 20.4f, 700, 0f)) / 2f, r[1] + (r[3] - 30.6f) / 2f, 20.4f, 700, color, 0, 400, 1, 30.6f);
         }
     }
 
     private void drawChips(Canvas c) {
-        float top = HERO_TOP + heroHeight(true) + 12f, h = 50f;
+        float top = HERO_TOP + heroHeight(false) + 12f, h = 50f;
         c.save();
         c.clipRect(GUIDE_LEFT - 4, top - 4, GUIDE_LEFT + GUIDE_W + 4, top + h + 4);
         c.translate(-chipScroll, 0);
@@ -627,11 +677,11 @@ final class NativeLiveTvView extends FrameLayout {
             float l = chipX(i), r = l + chipW(i);
             boolean on = genres[i].equals(genre);
             boolean focused = region == 4 && chipIdx == i && body.hasFocus();
+            // as the tab bar above: solid white when focused, a thin white outline when it is the chosen one, grey otherwise
             if (focused) box(c, l, top, r, top + h, 25, Color.WHITE);
-            else if (on) box(c, l, top, r, top + h, 25, alpha(plex, 0.22f));
             else box(c, l, top, r, top + h, 25, Color.argb(120, 8, 11, 17));
-            if (!focused) outline(c, l, top, r, top + h, 25, 1, on ? alpha(plex, 0.9f) : alpha(Color.WHITE, 0.1f));
-            text(c, chipLabel(i), l + 20, top + (h - 28.5f) / 2f, 19, 500, focused ? Color.rgb(11, 11, 13) : on ? Color.WHITE : alpha(Color.WHITE, 0.78f), 0, 400, 1, 28.5f);
+            if (!focused) outline(c, l, top, r, top + h, 25, on ? 1.8f : 1f, on ? Color.argb(150, 255, 255, 255) : alpha(Color.WHITE, 0.1f));
+            text(c, chipLabel(i), l + 20, top + (h - 28.5f) / 2f, 19, 700, focused ? Color.rgb(11, 15, 25) : on ? Color.WHITE : alpha(Color.WHITE, 0.6f), 0, 400, 1, 28.5f);
         }
         c.restore();
     }
@@ -654,6 +704,26 @@ final class NativeLiveTvView extends FrameLayout {
     }
 
     // ---- hero --------------------------------------------------------------------------------
+    /** Placeholder shapes inside the empty hero card: a badge, the title, a line under it, two chips, a few lines of text and the poster. */
+    private void drawHeroSkeleton(Canvas c, boolean compact) {
+        float h = heroHeight(compact);
+        float l = GUIDE_LEFT, t = HERO_TOP, r = GUIDE_LEFT + GUIDE_W;
+        int fillC = Color.argb(15, 255, 255, 255);
+        float x = l + 45f, y = t + (compact ? 44f : 40f);
+        box(c, x, y, x + 78, y + 28, 14, fillC);
+        box(c, x + 92, y + 6, x + 300, y + 22, 8, fillC);
+        box(c, x, y + 52, x + 640, y + 52 + 44, 12, fillC);
+        box(c, x, y + 112, x + 300, y + 112 + 24, 10, fillC);
+        box(c, x, y + 152, x + 150, y + 152 + 36, 10, fillC);
+        box(c, x + 162, y + 152, x + 232, y + 152 + 36, 10, fillC);
+        if (!compact && h > 330f) {
+            box(c, x, y + 206, x + 920, y + 206 + 18, 8, alpha(Color.WHITE, 0.04f));
+            box(c, x, y + 234, x + 760, y + 234 + 18, 8, alpha(Color.WHITE, 0.04f));
+        }
+        float pw = Math.min(204f, (h - 50f) * 2f / 3f), ph = pw * 1.5f;
+        box(c, r - 48 - pw, t + (h - ph) / 2f, r - 48, t + (h - ph) / 2f + ph, 14, alpha(Color.WHITE, 0.05f));
+    }
+
     private void drawHero(Canvas c, boolean compact) {
         float h = heroHeight(compact);
         float l = GUIDE_LEFT, t = HERO_TOP, r = GUIDE_LEFT + GUIDE_W, b = t + h;
@@ -701,12 +771,14 @@ final class NativeLiveTvView extends FrameLayout {
         float pw = ph * 2f / 3f;
         float px = r - 1 - 48f - pw;
         float py = t + 1 + (inH - ph) / 2f;
-        rect.set(px, py + 22, px + pw, py + ph + 22);
-        box(c, px - 6, py + 18, px + pw + 6, py + ph + 36, 24, Color.argb(45, 0, 0, 0));
-        Bitmap pb = bitmap(a.poster, 320, 480);
-        rect.set(px, py, px + pw, py + ph);
-        if (pb != null) imageRound(c, pb, new RectF(rect), 19, 0.5f, 0.5f, false);
-        else box(c, px, py, px + pw, py + ph, 19, Color.rgb(21, 26, 35));
+        if (!a.poster.isEmpty()) { // nothing to show (the "make a channel" card): no empty box
+            rect.set(px, py + 22, px + pw, py + ph + 22);
+            box(c, px - 6, py + 18, px + pw + 6, py + ph + 36, 24, Color.argb(45, 0, 0, 0));
+            Bitmap pb = bitmap(a.poster, 320, 480);
+            rect.set(px, py, px + pw, py + ph);
+            if (pb != null) imageRound(c, pb, new RectF(rect), 19, 0.5f, 0.5f, false);
+            else box(c, px, py, px + pw, py + ph, 19, Color.rgb(21, 26, 35));
+        }
 
         // copy, bottom aligned
         boolean thinHero = thin();
@@ -732,6 +804,17 @@ final class NativeLiveTvView extends FrameLayout {
         float total = 0;
         for (Object[] it : items) total += (Float) it[1];
         total += gap * (items.size() - 1);
+        // Taller than the card: the top lines (the channel label) were cut off above it. The gaps tighten first, then the cast line goes.
+        float room = (b - t) - 2 - padB - 12f;
+        for (int pass = 0; pass < 2 && total > room; pass++) {
+            if (pass == 1) {
+                for (int i = items.size() - 1; i >= 0; i--) if ("cast".equals(items.get(i)[0])) { items.remove(i); break; }
+            }
+            float sum = 0;
+            for (Object[] it : items) sum += (Float) it[1];
+            gap = Math.max(5f, Math.min(gap, (room - sum) / Math.max(1, items.size() - 1)));
+            total = sum + gap * (items.size() - 1);
+        }
         float y = b - 1 - padB - total;
         float x = l + 1 + padX;
         for (Object[] it : items) {
@@ -836,6 +919,13 @@ final class NativeLiveTvView extends FrameLayout {
         box(c, l + 1, t + 56, r - 1, t + 57, 0, alpha(Color.WHITE, 0.08f));
         boolean nowIn = nowSec >= gStart && nowSec < gEnd;
         if (nowIn) text(c, sNow.toUpperCase(), 136 + 22, t + 1f + (55 - 24f) / 2f, 16, 700, plex, 0.16f, 240, 1, 24f);
+        if (loading && rows.isEmpty()) { // no times yet: dividers and short bars where the clock labels will go
+            for (int k = 0; k < 7; k++) {
+                float x = TRACK_X + k * 184f;
+                box(c, x, t + 1f + 55f / 2f - 14.25f - 18f, x + 1, t + 1f + 55f / 2f + 14.25f + 18f, 0, alpha(Color.WHITE, 0.1f));
+                box(c, x + 10, t + 20f, x + 70, t + 36f, 8, Color.argb(15, 255, 255, 255));
+            }
+        }
         for (long tick = ((gStart + 1799) / 1800) * 1800; tick < gEnd; tick += 1800) {
             float x = cellX(tick);
             box(c, x, t + 1f + 55f / 2f - 14.25f - 18f, x + 1, t + 1f + 55f / 2f + 14.25f + 18f, 0, alpha(Color.WHITE, 0.1f));
@@ -851,7 +941,16 @@ final class NativeLiveTvView extends FrameLayout {
                 float ry = rowsTop + i * rowH;
                 box(c, l + 1, ry, l + 1 + CHAN_W - 1, ry + rowH - 1, 0, Color.argb(115, 8, 11, 17));
                 box(c, 156, ry + 17.5f, 220, ry + 81.5f, 14, Color.argb(15, 255, 255, 255));
-                box(c, TRACK_X, ry + 8, TRACK_X + TRACK_W * 0.62f, ry + 91, 15, Color.argb(15, 255, 255, 255));
+                box(c, 236, ry + 27, 236 + 90, ry + 43, 8, Color.argb(15, 255, 255, 255));
+                box(c, 236, ry + 55, 236 + 130, ry + 69, 7, Color.argb(10, 255, 255, 255));
+                // programme blocks of different lengths, a little different on each row
+                float[][] shapes = {{0.34f, 0.30f, 0.28f}, {0.22f, 0.40f, 0.26f}, {0.46f, 0.24f, 0.22f}, {0.28f, 0.28f, 0.34f}, {0.38f, 0.20f, 0.30f}};
+                float gx = TRACK_X;
+                for (float f : shapes[i % shapes.length]) {
+                    float w = TRACK_W * f - 9f;
+                    box(c, gx, ry + 8, gx + w, ry + 91, 15, Color.argb(15, 255, 255, 255));
+                    gx += TRACK_W * f;
+                }
             }
         }
         for (int i = first; i <= lastRow; i++) drawRow(c, i);
@@ -947,8 +1046,10 @@ final class NativeLiveTvView extends FrameLayout {
     // ---- shelves (On Now tab) ---------------------------------------------------------------
     private static final float SHELF1_TOP = 587.3f;
     private static final float POSTER_TOP = 654.3f;
-    private float shelf2Top() {
-        return nowRow.isEmpty() ? SHELF1_TOP : 1059.7f;
+    private static final float SHELF_PITCH = 472.4f;
+
+    private float shelfTop(int i) {
+        return SHELF1_TOP + i * SHELF_PITCH;
     }
 
     private float posterX(int i, boolean next) {
@@ -956,35 +1057,37 @@ final class NativeLiveTvView extends FrameLayout {
     }
 
     private void drawShelves(Canvas c) {
-        if (nowRow.isEmpty() && !loading) {
-            text(c, sEmpty.isEmpty() ? "" : sEmpty, GUIDE_LEFT + 24, SHELF1_TOP + 24, 22, 500, alpha(Color.WHITE, 0.7f), 0, 1600, 2, 30);
+        if (shelves.isEmpty()) {
+            if (!loading) text(c, sEmpty.isEmpty() ? "" : sEmpty, GUIDE_LEFT + 24, SHELF1_TOP + 24, 22, 500, alpha(Color.WHITE, 0.7f), 0, 1600, 2, 30);
             return;
         }
-        drawShelf(c, sOnAir, SHELF1_TOP, nowRow, false);
-        if (!nextRow.isEmpty()) drawShelf(c, sUpNext, shelf2Top(), nextRow, true);
-    }
-
-    private void drawShelf(Canvas c, String title, float top, List<Poster> list, boolean next) {
-        text(c, title, GUIDE_LEFT, top, 28, 750, Color.WHITE, 0, 900, 1, 42);
-        float py = top + (POSTER_TOP - SHELF1_TOP);
-        float w = next ? 172f : 200f;
-        float h = w * 1.5f;
-        int reg = next ? 3 : 2;
-        for (int i = 0; i < list.size(); i++) {
-            float x = posterX(i, next);
-            if (x - pageScrollX(reg) > 1920 || x + w - pageScrollX(reg) < 0) continue;
-            drawPoster(c, list.get(i), x - pageScrollX(reg), py, w, h, next, region == reg && postIdx == i && body.hasFocus());
+        for (int i = 0; i < shelves.size(); i++) {
+            float top = shelfTop(i);
+            if (top - pageScroll > PAGE_H || top - pageScroll < -520f) continue; // off screen
+            drawShelf(c, i, top);
         }
     }
 
-    private float pageScrollX(int reg) {
-        List<Poster> list = reg == 3 ? nextRow : nowRow;
-        if (region != reg || list.isEmpty()) return 0f;
-        boolean next = reg == 3;
+    private void drawShelf(Canvas c, int idx, float top) {
+        Shelf s = shelves.get(idx);
+        text(c, s.title, GUIDE_LEFT, top, 28, 750, Color.WHITE, 0, 900, 1, 42);
+        float py = top + (POSTER_TOP - SHELF1_TOP);
+        float w = s.next ? 172f : 200f;
+        float h = w * 1.5f;
+        float sx = pageScrollX(idx);
+        for (int i = 0; i < s.list.size(); i++) {
+            float x = posterX(i, s.next) - sx;
+            if (x > 1920 || x + w < 0) continue;
+            drawPoster(c, s.list.get(i), x, py, w, h, s.next, region == 2 && shelfIdx == idx && postIdx == i && body.hasFocus());
+        }
+    }
+
+    private float pageScrollX(int idx) {
+        if (region != 2 || shelfIdx != idx || idx >= shelves.size() || shelves.get(idx).list.isEmpty()) return 0f;
+        boolean next = shelves.get(idx).next;
         float x = posterX(postIdx, next);
         float w = next ? 172f : 200f;
-        float over = x + w + 60f - 1920f;
-        return Math.max(0f, over);
+        return Math.max(0f, x + w + 60f - 1920f);
     }
 
     private void drawPoster(Canvas c, Poster p, float x, float y, float w, float h, boolean next, boolean focused) {
@@ -992,32 +1095,32 @@ final class NativeLiveTvView extends FrameLayout {
         boolean live = !next && onAir(a.from, a.to, nowSec);
         c.save();
         if (focused) c.scale(1.07f, 1.07f, x + w / 2f, y + h / 2f);
+        // the corners are the ones picked in Settings (Appearance > poster corners), as on Home: this canvas is 1920 wide, so 2 px per layout unit
+        float cr = NativeHomeView.radiusDp * 2f;
         // shadow
-        box(c, x, y + 12, x + w, y + h + 12, 18, Color.argb(focused ? 70 : 40, 0, 0, 0));
-        box(c, x, y, x + w, y + h, 18, Color.rgb(21, 26, 35));
+        box(c, x, y + 12, x + w, y + h + 12, cr, Color.argb(focused ? 70 : 40, 0, 0, 0));
+        box(c, x, y, x + w, y + h, cr, Color.rgb(21, 26, 35));
         Bitmap bm = bitmap(a.poster, 320, 480);
-        if (bm != null) imageRound(c, bm, new RectF(x, y, x + w, y + h), 18, 0.5f, 0.5f, false);
+        if (bm != null) imageRound(c, bm, new RectF(x, y, x + w, y + h), cr, 0.5f, 0.5f, false);
         else text(c, a.title, x + 20, y + h / 2f - 15, 20, 600, Color.WHITE, 0, (int) (w - 40), 3, 25);
-        String chn = a.sub.isEmpty() ? "" : "";
         String num = a.name.isEmpty() ? "" : a.name;
-        float badge = 0;
         if (!num.isEmpty()) {
-            float bw = Math.max(40f, textWidth(num, 18.4f, 700, 0) + 20f);
-            box(c, x + 12, y + 12, x + 12 + bw, y + 12 + 37.2f, 10, Color.argb(184, 0, 0, 0));
-            text(c, num, x + 12 + (bw - textWidth(num, 18.4f, 700, 0)) / 2f, y + 12 + 4.8f, 18.4f, 700, Color.WHITE, 0, (int) bw, 1, 27.6f);
+            float bw = Math.max(30f, textWidth(num, 14f, 700, 0) + 18f);
+            box(c, x + 10, y + 10, x + 10 + bw, y + 10 + 26f, 8, Color.argb(184, 0, 0, 0));
+            text(c, num, x + 10 + (bw - textWidth(num, 14f, 700, 0)) / 2f, y + 10 + 3.5f, 14f, 700, Color.WHITE, 0, (int) bw, 1, 19f);
         }
         if (live) {
-            float bw = 82.2f;
-            float bx = x + w - 12 - bw;
-            box(c, bx, y + 12, bx + bw, y + 12 + 26.8f, 9, LIVE_RED);
+            float bw = 60f;
+            float bx = x + w - 10 - bw;
+            box(c, bx, y + 10, bx + bw, y + 10 + 21f, 7, LIVE_RED);
             fill.setColor(Color.WHITE);
-            c.drawCircle(bx + 12.4f + 4.8f, y + 12 + 13.4f, 4.8f, fill);
-            text(c, sLive.toUpperCase(), bx + 12.4f + 9.6f + 8.4f, y + 12 + (26.8f - 15.6f) / 2f, 15.6f, 700, Color.WHITE, 0.12f, 70, 1, 15.6f);
+            c.drawCircle(bx + 9f + 3.4f, y + 10 + 10.5f, 3.4f, fill);
+            text(c, sLive.toUpperCase(), bx + 9f + 6.8f + 6f, y + 10 + (21f - 12f) / 2f, 11.5f, 700, Color.WHITE, 0.1f, 40, 1, 12f);
             float by = y + h - 13 - 6;
             box(c, x + 13, by, x + w - 13, by + 6, 3, alpha(Color.WHITE, 0.28f));
             box(c, x + 13, by, x + 13 + (w - 26) * pct(nowSec, a.from, a.to) / 100f, by + 6, 3, PROGRESS);
         }
-        if (focused) outline(c, x - 3, y - 3, x + w + 3, y + h + 3, 21, 3, Color.WHITE);
+        if (focused) outline(c, x - 3, y - 3, x + w + 3, y + h + 3, cr + 3, 3, Color.WHITE);
         c.restore();
         String title = a.title;
         String nameLine = a.sub.isEmpty() ? title : a.sub;
@@ -1025,7 +1128,8 @@ final class NativeLiveTvView extends FrameLayout {
         text(c, a.sub.isEmpty() ? title : a.sub, x, y + h + 9, 20, 600, Color.WHITE, 0, (int) w, 1, 30);
         String time = live ? sMinLeft.replace("{n}", String.valueOf(minLeft(a)))
             : (a.from > 0 ? sStartsAt.replace("{time}", clock(a.from)) : "");
-        text(c, time, x, y + h + 9 + 30 + 9 - 7, 17.6f, 500, alpha(Color.WHITE, 0.6f), 0, (int) w, 1, 26.4f);
+        if (!a.src.isEmpty()) time = time.isEmpty() ? a.src : time + "  ·  " + a.src;
+        text(c, time, x, y + h + 9 + 30 + 9 - 7, 16f, 500, alpha(Color.WHITE, 0.6f), 0, (int) w, 1, 24f);
     }
 
     // ---- keys ----------------------------------------------------------------------------------
@@ -1039,24 +1143,49 @@ final class NativeLiveTvView extends FrameLayout {
             if (down) {
                 // Holding OK on a programme stars its channel (the page tells the free channels from the DVR's).
                 if (e.getRepeatCount() == 0) longOk = false;
-                else if (!longOk && e.getRepeatCount() >= 1) { longOk = true; favorite(); }
+                else if (!longOk && e.getRepeatCount() >= 1) { longOk = true; if (region == 0 && tabIds.length > 1) { grabbed = true; body.invalidate(); } else favorite(); }
             } else if (longOk) longOk = false;
+            else if (grabbed) dropTab();
             else if (System.currentTimeMillis() - openedAt > 600) activate();
             return true;
         }
         if (!down) return true;
+        if (grabbed) {
+            if (left && tabIdx > 0) swapTab(tabIdx, tabIdx - 1);
+            else if (right && tabIdx < tabIds.length - 1) swapTab(tabIdx, tabIdx + 1);
+            body.invalidate();
+            return true;
+        }
+        // A held arrow repeats faster than a frame of this page can be drawn: steps that arrive inside one frame's time are skipped, so the page keeps up instead of queueing redraws
+        long nowMs = android.os.SystemClock.uptimeMillis();
+        if (e.getRepeatCount() > 0 && nowMs - lastStepAt < 45) return true;
+        lastStepAt = nowMs;
         move(left, right, up, dn, e.getRepeatCount());
         body.invalidate();
         return true;
     }
 
+    private long lastStepAt;
     private boolean longOk;
+    private boolean grabbed; // a tab is picked up (hold OK on it): Left / Right move it, OK drops it
+
+    private void swapTab(int a, int b) {
+        String id = tabIds[a], label = tabLabels[a];
+        tabIds[a] = tabIds[b]; tabLabels[a] = tabLabels[b];
+        tabIds[b] = id; tabLabels[b] = label;
+        tabIdx = b;
+    }
+
+    private void dropTab() {
+        grabbed = false;
+        listener.onKey("lt-order:" + android.text.TextUtils.join(",", tabIds));
+        body.invalidate();
+    }
 
     private void favorite() {
         int a = -1;
         if (region == 1 && rowIdx < rows.size() && cellIdx < rows.get(rowIdx).cells.size()) a = rows.get(rowIdx).cells.get(cellIdx).a;
-        else if (region == 2 && postIdx < nowRow.size()) a = nowRow.get(postIdx).a;
-        else if (region == 3 && postIdx < nextRow.size()) a = nextRow.get(postIdx).a;
+        else if (region == 2 && postIdx < cur().size()) a = cur().get(postIdx).a;
         if (a >= 0) listener.onKey("lt-fav:" + a);
     }
 
@@ -1068,9 +1197,7 @@ final class NativeLiveTvView extends FrameLayout {
         } else if (region == 1) {
             if (rowIdx < rows.size() && cellIdx < rows.get(rowIdx).cells.size()) listener.onKey("lt-open:" + rows.get(rowIdx).cells.get(cellIdx).a);
         } else if (region == 2) {
-            if (postIdx < nowRow.size()) listener.onKey("lt-watch:" + nowRow.get(postIdx).a);
-        } else if (region == 3) {
-            if (postIdx < nextRow.size()) listener.onKey("lt-open:" + nextRow.get(postIdx).a);
+            if (postIdx < cur().size()) listener.onKey((shelfIdx < shelves.size() && shelves.get(shelfIdx).next ? "lt-open:" : "lt-watch:") + cur().get(postIdx).a);
         }
     }
 
@@ -1102,8 +1229,7 @@ final class NativeLiveTvView extends FrameLayout {
 
     private void focusHeroFor() {
         if (region == 1 && rowIdx < rows.size() && cellIdx < rows.get(rowIdx).cells.size()) setHero(rows.get(rowIdx).cells.get(cellIdx).a);
-        else if (region == 2 && postIdx < nowRow.size()) setHero(nowRow.get(postIdx).a);
-        else if (region == 3 && postIdx < nextRow.size()) setHero(nextRow.get(postIdx).a);
+        else if (region == 2 && postIdx < cur().size()) setHero(cur().get(postIdx).a);
     }
 
     private void move(boolean left, boolean right, boolean up, boolean dn, int repeat) {
@@ -1120,8 +1246,9 @@ final class NativeLiveTvView extends FrameLayout {
                     revealChip();
                 } else if (!onNowTab && !rows.isEmpty()) {
                     enterGuide();
-                } else if (onNowTab && !nowRow.isEmpty()) {
+                } else if (onNowTab && !shelves.isEmpty()) {
                     region = 2;
+                    shelfIdx = 0;
                     postIdx = 0;
                     focusHeroFor();
                 }
@@ -1143,9 +1270,11 @@ final class NativeLiveTvView extends FrameLayout {
             Row row = rows.get(rowIdx);
             if (left) {
                 if (cellIdx > 0) cellIdx--;
+                else if (repeat == 0 && "sptv".equals(tabId) && gStart > nowSec - 1800) { panFocus = -1; listener.onKey("lt-pan:-1"); }
                 else if (repeat == 0) listener.onEdgeLeft();
             } else if (right) {
                 if (cellIdx < row.cells.size() - 1) cellIdx++;
+                else if (repeat == 0 && "sptv".equals(tabId)) { panFocus = 1; listener.onKey("lt-pan:1"); }
             } else if (up || dn) {
                 int nr = rowIdx + (up ? -1 : 1);
                 if (nr < 0 && genreBar()) {
@@ -1165,24 +1294,24 @@ final class NativeLiveTvView extends FrameLayout {
             }
             if (region == 1) focusHeroFor();
         } else {
-            List<Poster> list = region == 3 ? nextRow : nowRow;
+            List<Poster> list = cur();
             if (left) {
                 if (postIdx > 0) postIdx--;
                 else if (repeat == 0) listener.onEdgeLeft();
             } else if (right) {
                 if (postIdx < list.size() - 1) postIdx++;
             } else if (up) {
-                if (region == 3 && !nowRow.isEmpty()) {
-                    region = 2;
-                    postIdx = Math.min(nowRow.size() - 1, (int) Math.round(posterX(postIdx, true) / 226f - GUIDE_LEFT / 226f));
+                if (shelfIdx > 0) {
+                    shelfIdx--;
+                    postIdx = Math.min(postIdx, Math.max(0, cur().size() - 1));
                 } else {
                     region = 0;
                     tabIdx = Math.max(0, java.util.Arrays.asList(tabIds).indexOf(tabId));
                 }
             } else if (dn) {
-                if (region == 2 && !nextRow.isEmpty()) {
-                    region = 3;
-                    postIdx = Math.min(nextRow.size() - 1, Math.round((posterX(postIdx, false) - GUIDE_LEFT) / 198f));
+                if (shelfIdx < shelves.size() - 1) {
+                    shelfIdx++;
+                    postIdx = Math.min(postIdx, Math.max(0, cur().size() - 1));
                 }
             }
             if (region >= 2) focusHeroFor();
@@ -1190,9 +1319,7 @@ final class NativeLiveTvView extends FrameLayout {
         if (region == 0) {
             pageScroll = 0;
         } else if (region == 2) {
-            pageScroll = 0;
-        } else if (region == 3) {
-            pageScroll = Math.max(0f, shelf2Top() + 460f - PAGE_H + 60f);
+            pageScroll = shelfIdx == 0 ? 0f : Math.max(0f, shelfTop(shelfIdx) + 460f - PAGE_H + 60f);
         }
     }
 

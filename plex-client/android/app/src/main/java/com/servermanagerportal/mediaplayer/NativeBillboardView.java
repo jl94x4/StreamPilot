@@ -39,6 +39,8 @@ final class NativeBillboardView extends FrameLayout {
     private static final float LOGO_H = 84f;
     private static final float LOGO_MAX_W = 440f;
     private static final float SVC_H = 58f;
+    /** The smallest the studio / network mark shrinks to when the text under it needs the room. */
+    private static final float SVC_MIN_H = 18f;
     private static final float SVC_MAX_W = 600f;
     private static final float GAP = 8f;
     /** The copy never climbs above this (screen px): library pages have their title and tabs up there. */
@@ -74,6 +76,29 @@ final class NativeBillboardView extends FrameLayout {
             top = getTop() + content.getTop() + c.getTop();
             break;
         }
+        // The stack is taller than its box: the last lines (the cast) are cut off at the bottom. The studio mark gives way first, shrinking
+        // down to SVC_MIN_H; only a stack still too tall after that climbs the squeeze steps below.
+        int need = 0;
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View c = content.getChildAt(i);
+            if (c.getVisibility() == GONE) continue;
+            // measured as tall as it wants: inside the box the last child was only ever given what was left, so it never looked too tall
+            LinearLayout.LayoutParams clp = (LinearLayout.LayoutParams) c.getLayoutParams();
+            int w = clp.width > 0 ? clp.width : content.getWidth();
+            c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), clp.height > 0 ? MeasureSpec.makeMeasureSpec(clp.height, MeasureSpec.EXACTLY) : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            need += c.getMeasuredHeight() + clp.bottomMargin;
+        }
+        int over = need - content.getHeight();
+        if (over > 0 && svc.getVisibility() == VISIBLE && svc.getHeight() > dp(SVC_MIN_H)) {
+            final int target = Math.max(dp(SVC_MIN_H), svc.getHeight() - over);
+            if (target < svc.getHeight()) post(() -> {
+                ViewGroup.LayoutParams slp = svc.getLayoutParams();
+                slp.height = target; // a fixed height: the mark (drawn from its left edge) scales down to it
+                svc.setLayoutParams(slp);
+            });
+            over -= svc.getHeight() - target;
+        }
+        if (over > 0) top -= over;
         if (top == Integer.MAX_VALUE || top >= dp(headerAbove ? TOP_SAFE : TOP_SAFE_HOME)) return;
         // A tall stack (studio mark, big logo, tagline, 3-line summary, cast) ran up into the library header.
         squeeze++;
@@ -412,6 +437,7 @@ final class NativeBillboardView extends FrameLayout {
     private void applyNow(final JSONObject o, final int accent, final boolean first) {
         {
             squeeze = 0;
+            svc.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
             summary.setMaxLines(3);
             cast.setMaxLines(2);
             final int turn = ++ticket;

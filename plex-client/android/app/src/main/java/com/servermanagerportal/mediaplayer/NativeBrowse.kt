@@ -196,7 +196,7 @@ object NativeBrowse {
         if (fresh) {
             // the boxes use the grid's own layout (poster size, text size, corners from Settings), not an empty one: bare, they drew huge
             val ps = NativeSettings(AppPrefs(activity.applicationContext)).player()
-            val skelBase = com.servermanagerportal.mediaplayer.data.BrowseLayout.tvLibrary(NativeSettings.LIBRARY_POSTER_SIZE, false,
+            val skelBase = com.servermanagerportal.mediaplayer.data.BrowseLayout.tvLibrary(NativeSettings.libraryGridSize(ps), false,
                 ps.optString("textSize").ifEmpty { "medium" }, ps.optString("posterCorners").ifEmpty { "slight" })
             // box size and row pitch from the grid's own numbers (the skeleton's web defaults are the Watchlist's bigger cards)
             val skel = com.servermanagerportal.mediaplayer.data.BrowseLayout.tvSkeleton().also { it.remove("pw"); it.remove("ph"); it.put("pitch", skelBase.posterH + 35.0) }
@@ -659,7 +659,7 @@ object NativeBrowse {
         if (active == "browse") tabs.put(button("library-filters", "Filters", 126.77 + dx, 66.37 + (filtersW - 28.37), 153.77 + dx, filtersW, 137.77 + dx, 65.75, 11.0, 2.25,
             listOf("M10 5H3", "M12 19H3", "M14 3v4", "M16 17v4", "M21 12h-9", "M21 19h-5", "M21 5h-7", "M8 10v4", "M8 12H3")))
         return JSONObject().put("vw", 960).put("follow", true).put("hidden", false).put("size", 11.5).put("weight", 500).put("sp", 0.02)
-            .put("notes", if (active != "browse" || total < 0) JSONArray() else JSONArray().put(JSONObject().put("t", countText).put("x", 203.64 + fdx).put("y", 63.75).put("w", countW + 2.0).put("h", 15).put("s", 10).put("c", -2130706433)))
+            .put("notes", if (active != "browse" || total < 0) JSONArray() else JSONArray().put(JSONObject().put("t", countText).put("x", 203.64 + fdx).put("y", 63.75).put("w", countW + 2.0).put("h", 15).put("s", 10).put("c", -1426063361).put("pill", true)))
             .put("tabs", tabs).put("title", title).put("tx", 67.5).put("ty", 20).put("tw", tw + 8).put("th", 20).put("ts", 18.5)
     }
 }

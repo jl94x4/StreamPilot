@@ -236,6 +236,7 @@ final class NativeBrowseGrid extends FrameLayout {
         float capLeft = 0f;
         /** Names and captions centred under the poster (a library's Browse grid). */
         boolean centerCaps;
+        int capMode; // 0 names shown, 1 hidden, 2 shown only on the focused poster
         float titleSize = 17f;
         float titleLine = 21.25f;
         float subSize = 14f;
@@ -773,6 +774,7 @@ final class NativeBrowseGrid extends FrameLayout {
         l.capTop = (float) o.optDouble("capTop", l.capTop);
         l.capLeft = (float) o.optDouble("capLeft", l.capLeft);
         l.centerCaps = o.optBoolean("center", false);
+        l.capMode = o.optInt("capMode", 0);
         l.titleSize = (float) o.optDouble("titleSize", l.titleSize);
         l.titleLine = (float) o.optDouble("titleLine", l.titleLine);
         l.subSize = (float) o.optDouble("subSize", l.subSize);
@@ -927,7 +929,7 @@ final class NativeBrowseGrid extends FrameLayout {
     private static boolean layoutDiffers(Layout a, Layout b) {
         return a.cols != b.cols || a.cardW != b.cardW || a.colGap != b.colGap || a.rowGap != b.rowGap
             || a.posterH != b.posterH || a.padL != b.padL || a.padT != b.padT || a.titleSize != b.titleSize
-            || a.centerCaps != b.centerCaps || a.titleLine != b.titleLine || a.subSize != b.subSize || a.subLine != b.subLine
+            || a.centerCaps != b.centerCaps || a.capMode != b.capMode || a.titleLine != b.titleLine || a.subSize != b.subSize || a.subLine != b.subLine
             || a.capTop != b.capTop || a.subTop != b.subTop || a.bottomPad != b.bottomPad || a.radius != b.radius
             || a.tile != b.tile || a.headH != b.headH || a.headRowH != b.headRowH || a.headSize != b.headSize || a.nameSize != b.nameSize;
     }
@@ -1558,21 +1560,31 @@ final class NativeBrowseGrid extends FrameLayout {
             title.setText(item.title);
             style(title, l.titleSize, l.titleLine, l.capTop, l.capLeft);
             boolean hasSub = !item.sub.isEmpty();
-            sub.setVisibility(hasSub ? VISIBLE : GONE);
             sub.setText(item.sub);
             sub.setTextColor(Color.argb(255, 255, 255, 255));
             style(sub, l.subSize, l.subLine, l.subTop, l.capLeft);
             boolean hasNote = !item.note.isEmpty();
-            note.setVisibility(hasNote ? VISIBLE : GONE);
+            applyCaps(hasFocus());
             note.setText(item.note);
             note.setTextColor(NativeTheme.gold);
             style(note, l.subSize, l.subLine, l.subTop, l.capLeft);
+        }
+
+        /** Names and captions under the poster: always, never, or (capMode 2) only while it is focused; the space stays so rows do not jump. */
+        private void applyCaps(boolean focused) {
+            if (data == null || "tile".equals(data.type)) return;
+            int mode = layout.capMode;
+            int shown = mode == 1 ? GONE : mode == 2 && !focused ? INVISIBLE : VISIBLE;
+            title.setVisibility(shown);
+            sub.setVisibility(data.sub.isEmpty() ? GONE : shown);
+            note.setVisibility(data.note.isEmpty() ? GONE : shown);
         }
 
         @Override
         protected void onFocusChanged(boolean gained, int direction, Rect previouslyFocusedRect) {
             super.onFocusChanged(gained, direction, previouslyFocusedRect);
             poster.setFocusedLook(gained);
+            if (layout.capMode == 2) applyCaps(gained);
             if (gained && data != null) {
                 int at = getBindingPos();
                 if (at >= 0) {

@@ -375,14 +375,22 @@ final class NativeSeasonTabs extends FrameLayout {
             boolean on = isFocused();
             float w = getWidth();
             float h = getHeight();
-            if (on || item.active) {
+            // the library tab bar's look: solid white when focused, a thin white outline for the season you are on, grey for the rest
+            if (on) {
                 p.setStyle(Paint.Style.FILL);
-                p.setColor(on ? Color.WHITE : Color.argb(51, 255, 255, 255));
+                p.setColor(Color.WHITE);
                 r.set(0, 0, w, h);
+                canvas.drawRoundRect(r, h / 2f, h / 2f, p);
+            } else if (item.active) {
+                float bw = Math.max(1.5f, 0.9f * k);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(bw);
+                p.setColor(Color.argb(150, 255, 255, 255));
+                r.set(bw / 2f, bw / 2f, w - bw / 2f, h - bw / 2f);
                 canvas.drawRoundRect(r, h / 2f, h / 2f, p);
             }
             p.setStyle(Paint.Style.FILL);
-            p.setColor(on ? Color.rgb(17, 17, 17) : item.active ? Color.WHITE : Color.argb(199, 255, 255, 255));
+            p.setColor(on ? Color.rgb(11, 15, 25) : item.active ? Color.WHITE : Color.argb(153, 255, 255, 255));
             p.setTypeface(NativeHomeView.font(getContext(), weight));
             p.setTextSize(size * k);
             p.setTextAlign(Paint.Align.CENTER);

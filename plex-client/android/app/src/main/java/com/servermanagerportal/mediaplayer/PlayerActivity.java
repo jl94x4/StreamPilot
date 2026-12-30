@@ -472,6 +472,18 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         }
 
         @Override
+        public void sptvDigit(int digit) { PlayerActivity.this.sptvDigit(digit); }
+
+        @Override
+        public void sptvLastChannel() { PlayerActivity.this.sptvLastChannel(); }
+
+        @Override
+        public void sptvInfo() { PlayerActivity.this.sptvBanner("", 7000L); }
+
+        @Override
+        public boolean sptvOkBanner() { return PlayerActivity.this.sptvOkBanner(); }
+
+        @Override
         public void showSettingsRoot() {
             PlayerActivity.this.showSettingsRoot();
         }
@@ -1202,7 +1214,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             sptvChannel = intent.getStringExtra(EXTRA_SPTV_CHANNEL);
             if (sptvChannel == null) sptvChannel = "";
             if (sptv()) autoplayNext = false; // the channel, not Plex's neighbours, decides what comes next
-            if (sptv()) { final String sptvLabel = intent.getStringExtra(EXTRA_SPTV_LABEL); if (sptvLabel != null && !sptvLabel.isEmpty()) mainHandler.postDelayed(() -> { if (!finishing) toast(sptvLabel); }, 1500); }
+            if (sptv()) mainHandler.postDelayed(() -> { if (!finishing) sptvBanner("", 6000L); }, 1200); // the channel's banner: number, name, now and next
             stillWatchingAfter = intent.getIntExtra("stillWatchingAfter", 3);
             // an episode that follows an autoplay within half a minute carries the streak on; any other start (the user's own) begins a new one
             if (android.os.SystemClock.elapsedRealtime() - autoplayAt > 30000L) autoplayStreak = 0;
@@ -2019,6 +2031,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                     || (playbackState == Player.STATE_READY && !player.isPlaying() && !userPaused
                         && !focusSuppressed());
                 setBufferingVisible(waitingToPlay);
+                if (playbackState == Player.STATE_BUFFERING) lastBufferAtMs = android.os.SystemClock.elapsedRealtime();
                 if (playbackState == Player.STATE_BUFFERING) {
                     if (bufferingStartedAtMs <= 0 && resumeFrameSeen && !userPaused) {
                         bufferingStartedAtMs = android.os.SystemClock.elapsedRealtime();
@@ -2433,7 +2446,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
                 }
             }
 
-            JSONObject next = root.optJSONObject("nextItem");
+            JSONObject next = sptv() ? null : root.optJSONObject("nextItem"); // a channel plays what its guide says: no "Up next" box, no autoplay of the show's next episode, no gapless hop
             if (next != null) {
                 nextRatingKey = next.optString("ratingKey", "");
                 nextTitle = next.optString("title", "");
@@ -5830,9 +5843,8 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             .apply();
     }
 
-    private void showSleepMenu() {
-        bumpChrome();
-        String[] labels = {
+    private String[] sleepLabels() {
+        return new String[] {
             getString(R.string.player_sleep_off),
             getString(R.string.player_sleep_15),
             getString(R.string.player_sleep_30),
@@ -5842,6 +5854,35 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
             getString(R.string.player_sleep_after_2),
             getString(R.string.player_sleep_credits),
         };
+    }
+
+    /** One sleep choice (the menu's index): used by the menu and by the paired phone. */
+    private void applySleepChoice(int which) {
+        String[] labels = sleepLabels();
+        if (which < 0 || which >= labels.length) return;
+        sleepEndOfEpisode = false;
+        sleepUntilElapsedRealtime = 0;
+        sleepEpisodesRemaining = 0;
+        sleepEpisodeLimit = false;
+        sleepAtCredits = false;
+        if (which == 1) sleepUntilElapsedRealtime = SystemClock.elapsedRealtime() + 15 * 60_000L;
+        else if (which == 2) sleepUntilElapsedRealtime = SystemClock.elapsedRealtime() + 30 * 60_000L;
+        else if (which == 3) sleepUntilElapsedRealtime = SystemClock.elapsedRealtime() + 45 * 60_000L;
+        else if (which == 4) sleepEndOfEpisode = true;
+        else if (which == 5) {
+            sleepEpisodeLimit = true;
+            sleepEpisodesRemaining = 1;
+        } else if (which == 6) {
+            sleepEpisodeLimit = true;
+            sleepEpisodesRemaining = 2;
+        } else if (which == 7) sleepAtCredits = true;
+        persistSleepPrefs();
+        toast(labels[which]);
+    }
+
+    private void showSleepMenu() {
+        bumpChrome();
+        String[] labels = sleepLabels();
         int checked = 0;
         if (sleepUntilElapsedRealtime > 0) {
             long left = sleepUntilElapsedRealtime - SystemClock.elapsedRealtime();
@@ -5852,26 +5893,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         else if (sleepEpisodeLimit && sleepEpisodesRemaining == 1) checked = 5;
         else if (sleepEpisodeLimit && sleepEpisodesRemaining >= 2) checked = 6;
         else if (sleepAtCredits) checked = 7;
-        showOptionSheet(getString(R.string.player_sleep), labels, checked, which -> {
-            sleepEndOfEpisode = false;
-            sleepUntilElapsedRealtime = 0;
-            sleepEpisodesRemaining = 0;
-            sleepEpisodeLimit = false;
-            sleepAtCredits = false;
-            if (which == 1) sleepUntilElapsedRealtime = SystemClock.elapsedRealtime() + 15 * 60_000L;
-            else if (which == 2) sleepUntilElapsedRealtime = SystemClock.elapsedRealtime() + 30 * 60_000L;
-            else if (which == 3) sleepUntilElapsedRealtime = SystemClock.elapsedRealtime() + 45 * 60_000L;
-            else if (which == 4) sleepEndOfEpisode = true;
-            else if (which == 5) {
-                sleepEpisodeLimit = true;
-                sleepEpisodesRemaining = 1;
-            } else if (which == 6) {
-                sleepEpisodeLimit = true;
-                sleepEpisodesRemaining = 2;
-            } else if (which == 7) sleepAtCredits = true;
-            persistSleepPrefs();
-            toast(labels[which]);
-        });
+        showOptionSheet(getString(R.string.player_sleep), labels, checked, which -> applySleepChoice(which));
     }
 
     private void requestStreamChange(String q, String a, String s, int mi) {
@@ -6411,12 +6433,14 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     }
 
     private boolean inIntroRange() {
+        if (sptv()) return false; // a channel is a stream: no Skip intro
         if (skippedIntro || introStartMs < 0 || introEndMs <= introStartMs) return false;
         long pos = contentPositionMs();
         return pos >= introStartMs && pos < introEndMs;
     }
 
     private boolean inCreditsRange() {
+        if (sptv()) return false; // ... and no Skip credits
         if (skippedCredits || creditsStartMs < 0) return false;
         if (moreAfterCredits() && contentPositionMs() >= creditsEndMs) return false;
         return contentPositionMs() >= creditsStartMs;
@@ -6446,6 +6470,11 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     private void maybeAutoSkip() {
         if (player == null) return;
+        if (sptv()) {
+            if (skipIntroChipActive) dismissSkipIntroChip();
+            if (skipCreditsChipActive) dismissSkipCreditsChip();
+            return;
+        }
         long pos = contentPositionMs();
         boolean introAuto = "auto".equals(skipIntroMode) || autoSkipIntro;
         boolean creditsAuto = "auto".equals(skipCreditsMode) || autoSkipCredits;
@@ -6506,17 +6535,23 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
      * picture: from Plex's preview thumbnails, else (a file played as it is, up to 1080p, since a
      * second 4K decoder is more than a stick can give) by decoding the file.
      */
+    private long lastBufferAtMs = -60_000L;
+
     private void maybeFindCredits() {
-        if (creditsSearched || creditsStartMs >= 0 || !upNextButton || musicMode || liveStream || player == null) return;
+        if (creditsSearched || creditsStartMs >= 0 || !upNextButton || musicMode || liveStream || sptv() || player == null) return; // a channel shows no Skip credits, so it never pays for the search
         if (!player.isPlaying()) return;
         long pos = contentPositionMs();
         long duration = contentDurationMs();
         if (duration <= 0 || pos < duration / 2 || pos < duration - 10 * 60_000L) return;
+        // the search is a second reader of the stream: not while this one is struggling (it asks again a second later)
+        if (android.os.SystemClock.elapsedRealtime() - lastBufferAtMs < 20_000L) return;
         androidx.media3.common.VideoSize size = player.getVideoSize();
         if (size.width <= 0) return;
         creditsSearched = true;
+        final android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        // decoding the file is a second video decoder and a second download: not on a low-memory stick
         final boolean decode = "directPlay".equalsIgnoreCase(streamMode) && !PlaybackUrls.isTranscodeUrl(currentUrl)
-            && size.width <= 1920 && size.height <= 1200;
+            && size.width <= 1920 && size.height <= 1200 && !(am != null && am.isLowRamDevice());
         final String thumbs = previewThumbTemplate;
         final String url = currentUrl;
         final String asked = ratingKey;
@@ -8517,11 +8552,133 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
      * Live TV channel change. JS tunes the new channel and swaps it in with updateSrc;
      * the old stream stops now, so the tuner is free and its end is not shown as an error.
      */
+    // ---- the phone remote (see TvRemote) ----
+
+    /** The player in front, for the paired phone to read and steer. */
+    static volatile PlayerActivity remoteCurrent;
+
+    /** What the phone shows: what is playing, where, and the audio and subtitle choices. Main thread. */
+    String remoteState() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            o.put("playing", player != null && player.getPlayWhenReady());
+            o.put("pos", contentPositionMs());
+            o.put("dur", contentDurationMs());
+            o.put("title", titleText == null ? "" : titleText);
+            o.put("sub", subtitleText == null ? "" : subtitleText);
+            o.put("sptv", sptv());
+            o.put("key", ratingKey == null ? "" : ratingKey);
+            o.put("hasNext", sptv() || (nextRatingKey != null && !nextRatingKey.isEmpty()));
+            o.put("audioId", audioStreamId == null ? "" : audioStreamId);
+            o.put("subId", subtitleStreamId == null ? "" : subtitleStreamId);
+            org.json.JSONArray a = new org.json.JSONArray();
+            for (OptionItem i : audioTracks) a.put(new org.json.JSONObject().put("id", i.id).put("label", i.label));
+            o.put("audio", a);
+            org.json.JSONArray s = new org.json.JSONArray();
+            for (OptionItem i : subtitles) s.put(new org.json.JSONObject().put("id", i.id).put("label", i.label));
+            o.put("subs", s);
+            o.put("sleepLeftMs", sleepUntilElapsedRealtime > 0 ? Math.max(0, sleepUntilElapsedRealtime - SystemClock.elapsedRealtime()) : -1);
+            o.put("sleepMode", sleepEndOfEpisode ? "end" : sleepAtCredits ? "credits" : sleepEpisodeLimit ? "episodes" : "");
+        } catch (Exception ignored) { SpLog.swallowed(ignored); }
+        return o.toString();
+    }
+
+    /** A command from the phone: play, pause, toggle, seekBy, seekTo, next, prev, stop, audio, sub. Main thread. */
+    boolean remoteDo(String cmd, long arg, String id) {
+        if (finishing || player == null) return false;
+        switch (cmd) {
+            case "play": applyPlayPause(true); return true;
+            case "pause": applyPlayPause(false); return true;
+            case "toggle": applyPlayPause(!player.getPlayWhenReady()); return true;
+            case "seekBy": seekBy(arg); return true;
+            case "seekTo": seekToContent(Math.max(0, arg), true); bumpChrome(); return true;
+            case "next": if (sptv()) sptvChannelStep(1); else finishForPlayNextPressed(); return true;
+            case "prev": if (sptv()) sptvChannelStep(-1); else finishForPlayPrevious(); return true;
+            case "stop": finishWithResult(false, false); return true;
+            case "sleep": applySleepChoice((int) arg); return true;
+            case "audio":
+                audioStreamId = id == null ? "" : id;
+                saveAvPrefs();
+                requestStreamChange(qualityId, audioStreamId, subtitleStreamId, mediaIndex);
+                updateChipLabels();
+                return true;
+            case "sub":
+                if (id == null || id.isEmpty()) { applySubtitleChoice(new OptionItem("", getString(R.string.player_subs_off))); updateChipLabels(); return true; }
+                for (OptionItem i : subtitles) if (id.equals(i.id)) { applySubtitleChoice(i); updateChipLabels(); return true; }
+                return false;
+            default: return false;
+        }
+    }
+
     /** SPTV channel up / down: this player closes and the neighbouring channel opens on what is on air there. */
     void sptvChannelStep(int direction) {
         if (!sptv() || finishing) return;
         sptvAction = direction > 0 ? 2 : 3;
         finishWithResult(false, false);
+    }
+
+    /** The number being typed for an SPTV channel (empty when none). */
+    private final StringBuilder sptvDigits = new StringBuilder();
+    private final Runnable sptvTune = () -> {
+        String typed = sptvDigits.toString();
+        sptvDigits.setLength(0);
+        if (typed.isEmpty() || !sptv() || finishing) return;
+        sptvTarget = typed;
+        sptvAction = 5;
+        finishWithResult(false, false);
+    };
+    private String sptvTarget = "";
+
+    /** SPTV: a number key. Typing 5 then waiting tunes channel 5; three digits tune at once. */
+    void sptvDigit(int digit) {
+        if (!sptv() || finishing) return;
+        if (sptvDigits.length() < 3) sptvDigits.append(digit);
+        mainHandler.removeCallbacks(sptvTune);
+        LiveBanner.Info i = new LiveBanner.Info();
+        i.number = sptvDigits.toString();
+        i.name = "Channel number";
+        LiveBanner.show(this, i, 3000L);
+        mainHandler.postDelayed(sptvTune, sptvDigits.length() >= 3 ? 0L : 1600L);
+    }
+
+    /** SPTV: back to the channel watched before this one. */
+    void sptvLastChannel() {
+        if (!sptv() || finishing) return;
+        sptvAction = 4;
+        finishWithResult(false, false);
+    }
+
+    /** SPTV: the strip with this channel's number, name, what is on and what is next. */
+    private long sptvBannerUntil;
+
+    /** OK on a playing channel shows what is on and next first (a second OK, while it is up, opens the controls). Returns true when it showed the banner. */
+    boolean sptvOkBanner() {
+        if (finishing) return false;
+        boolean live = liveStream && nativeLiveItem != null && !sptv();
+        if (!sptv() && !live) return false;
+        if (android.os.SystemClock.elapsedRealtime() < sptvBannerUntil) return false;
+        if (live) { sptvBannerUntil = android.os.SystemClock.elapsedRealtime() + 6000L; showLiveBanner(nativeLiveItem); }
+        else sptvBanner("", 6000L);
+        return true;
+    }
+
+    void sptvBanner(String unused, long showMs) {
+        if (!sptv() || finishing) return;
+        sptvBannerUntil = android.os.SystemClock.elapsedRealtime() + showMs;
+        final android.content.Context app = getApplicationContext();
+        final String channel = sptvChannel;
+        new Thread(() -> {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject(SptvController.INSTANCE.bannerJson(app, channel));
+                LiveBanner.Info i = new LiveBanner.Info();
+                i.number = o.optString("number"); i.name = o.optString("name");
+                i.nowTitle = o.optString("nowTitle"); i.nowSub = o.optString("nowSub"); i.nowFrom = o.optLong("nowFrom"); i.nowTo = o.optLong("nowTo");
+                i.nextTitle = o.optString("nextTitle"); i.nextFrom = o.optLong("nextFrom"); i.nextTo = o.optLong("nextTo");
+                i.laterTitle = o.optString("laterTitle"); i.laterFrom = o.optLong("laterFrom");
+                i.at = System.currentTimeMillis() / 1000;
+                LiveBanner.show(PlayerActivity.this, i, showMs);
+            } catch (Throwable ignored) { SpLog.swallowed(ignored); }
+        }).start();
     }
 
     void liveChannelStep(int direction) {
@@ -9018,6 +9175,11 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         }
         boolean endedOut = ended || playbackEnded;
         boolean errorOut = playbackError && !ended && !playbackEnded;
+        // titles lined up from the paired phone play before the usual next episode
+        if (endedOut && !errorOut && !sptv() && TvQueue.hasNext()) {
+            playNext = false;
+            TvQueue.playNextSoon(getApplicationContext());
+        }
 
         boolean markWatched = !sptv() && shouldMarkWatched(positionMs, endedOut);
         // Mark watched once: PMS already did if it accepted a timeline past the threshold.
@@ -9088,9 +9250,10 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
         final boolean sptvThen = sptv() && sptvAction != 0 && !errorOut;
         if (sptvThen) {
             // the channel plays its next programme (or the neighbouring channel) from here; the app stays underneath
-            SptvController.INSTANCE.afterPlayer(getApplicationContext(), sptvChannel, sptvAction, ratingKey);
+            SptvController.INSTANCE.afterPlayer(getApplicationContext(), sptvChannel, sptvAction, ratingKey, sptvTarget);
         }
         if (playNext && !musicMode && !liveStream && !nativeLaunch) PlaybackCover.show();
+        if (sptvThen) PlaybackCover.show(); // the next programme / channel opens under a black cover: the guide never flashes between them
         if (!musicMode && chainKey == null && !sptvThen) {
             try {
                 Intent home = new Intent(this, MainActivity.class);
@@ -9176,6 +9339,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
     @Override
     protected void onStart() {
         super.onStart();
+        remoteCurrent = this;
         PlayerBridge.get().keepHostWebViewAlive();
         leavingForOurOwnScreen = false;
         if (player != null && !userPaused) player.setPlayWhenReady(true);
@@ -9215,6 +9379,7 @@ public class PlayerActivity extends AppCompatActivity implements MusicQueueHost 
 
     @Override
     protected void onDestroy() {
+        if (remoteCurrent == this) remoteCurrent = null;
         creditsSearchCancel.set(true);
         com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.setPeerAction(null);
         com.servermanagerportal.mediaplayer.owp.WatchTogetherSession.INSTANCE.playerGone();

@@ -34,6 +34,8 @@ internal class PhoneGuideView(private val activity: Activity, private val images
         fun onTab(id: String)
         fun onGenre(index: Int)
         fun onWatch(k: Int)
+        /** A long press on a programme (SPTV: the channel's menu). */
+        fun onMenu(k: Int) {}
     }
 
     class Cell(val k: Int, val title: String, val from: Long, val to: Long, val summary: String, val art: String)
@@ -272,6 +274,13 @@ internal class PhoneGuideView(private val activity: Activity, private val images
                 return true
             }
             override fun onSingleTapUp(e: MotionEvent): Boolean { tap(e.x, e.y); return true }
+            override fun onLongPress(e: MotionEvent) {
+                if (e.y < rulerH) return
+                val row = rows.getOrNull(((e.y - rulerH + sy) / rowH).toInt()) ?: return
+                val cell = row.cells.firstOrNull { live(it) } ?: row.cells.firstOrNull() ?: return
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                listener.onMenu(cell.k)
+            }
         })
 
         private val tick = object : Runnable {
@@ -322,6 +331,7 @@ internal class PhoneGuideView(private val activity: Activity, private val images
                 else (start + ((x - channelW + sx) / perMin * 60f).toLong()).let { at -> row.cells.firstOrNull { it.from <= at && (it.to > at || it.to == 0L) } }
             if (cell == null) return
             playSoundEffect(android.view.SoundEffectConstants.CLICK)
+            if (cell.from == 0L && cell.to == 0L) { listener.onWatch(cell.k); return } // "Make a channel": no time, nothing to select
             // a second tap on the programme on now is the same as Watch
             if (x >= channelW && row.id == channelKey && cell.from == fromKey && live(cell)) { listener.onWatch(cell.k); return }
             select(row to cell)

@@ -16,6 +16,7 @@ import com.servermanagerportal.mediaplayer.data.PlexFreeTv
 import com.servermanagerportal.mediaplayer.data.PlutoTv
 import com.servermanagerportal.mediaplayer.data.SamsungTv
 import com.servermanagerportal.mediaplayer.data.iptv.XtreamSource
+import com.servermanagerportal.mediaplayer.sptv.SptvController
 import com.servermanagerportal.mediaplayer.data.Strings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,7 +39,7 @@ object PhoneLiveTv {
     private var genreList: List<String> = emptyList()
     /** The free services in the guide, one tab each, as on the TV (IPTV has its own page there, so none here either). */
     private var freeGroups: List<JSONObject> = emptyList()
-    private val freeIds = setOf(PlexFreeTv.SOURCE_ID, PlutoTv.SOURCE_ID, SamsungTv.SOURCE_ID, XtreamSource.SOURCE_ID)
+    private val freeIds = setOf(SptvController.SOURCE_ID, PlexFreeTv.SOURCE_ID, PlutoTv.SOURCE_ID, SamsungTv.SOURCE_ID, XtreamSource.SOURCE_ID)
     /** The timeline grid, up while a guide tab (not On Now) has channels to show. */
     private var guideView: PhoneGuideView? = null
     private var images: NativeHomeImages? = null
@@ -100,7 +101,8 @@ object PhoneLiveTv {
                     val groups = Js.list(guide.opt("guides"))
                     guideRows = groups.flatMap { Js.list(it.opt("rows")) }
                     server = groups.firstOrNull()?.optJSONObject("source")?.optString("serverName").orEmpty()
-                    freeGroups = groups.mapNotNull { it.optJSONObject("source") }.filter { it.optString("id") in freeIds && it.optString("id") != XtreamSource.SOURCE_ID }
+                    freeGroups = groups.mapNotNull { it.optJSONObject("source") }.filter { it.optString("id") in freeIds && it.optString("id") != XtreamSource.SOURCE_ID && it.optString("id") != SptvController.SOURCE_ID }
+                    addSptv(c, false) // the owner's own channels: one more tab, with or without a Plex guide
                 }
                 // Each server and free service shows as it arrives; a cached guide stays until the whole new one is in.
                 val cached = guideRows.isNotEmpty()
@@ -122,6 +124,7 @@ object PhoneLiveTv {
                     }
                     if (added && mine == seq) push("", "")
                 }
+                if (mine == seq && SptvController.hasChannels(c)) { addSptv(c, true); push("", "") } // the guide behind each channel is topped up, then shown
                 // On Now comes from the guide; the separate (slow) read is only for a guide with nothing on right now.
                 val at = System.currentTimeMillis() / 1000
                 if (guideRows.none { row -> Js.list(row.opt("airings")).any { it.optLong("liveStartsAt") <= at && it.optLong("liveEndsAt") > at } }) {
@@ -133,6 +136,27 @@ object PhoneLiveTv {
                 if (mine == seq) { push("error", e.message ?: t("liveTvError")); PhoneSkeleton.hide(ticket) }
             } finally { PhonePullRefresh.done() }
         }.start()
+    }
+
+    /** SPTV (the app's own TV guide) as a tab: its channels' rows and a last row to make a channel. Blocking when [topUp] (network). */
+    private fun addSptv(c: android.content.Context, topUp: Boolean) {
+        try {
+            guideRows = guideRows.filter { dvrOf(it) != SptvController.SOURCE_ID }
+            freeGroups = freeGroups.filter { it.optString("id") != SptvController.SOURCE_ID }
+            if (topUp) { SptvSyncNet.autoSync(c) { refreshSptv() }; SptvController.topUp(c) }
+            val from = System.currentTimeMillis() / 1000 / 1800 * 1800
+            val to = from + 4 * 3600
+            if (topUp) SptvController.enrich(c, from, to)
+            val rows = SptvController.rows(c, from, to) + SptvController.newChannelRow(from, to)
+            guideRows = guideRows + rows
+            freeGroups = freeGroups + SptvController.tabSource(rows.size)
+        } catch (e: Exception) { android.util.Log.w("PhoneLiveTv", "SPTV rows failed: ${SpLog.msg(e)}") }
+    }
+
+    /** After a channel was made or changed: the SPTV rows are read again. */
+    private fun refreshSptv() {
+        val c = activity?.applicationContext ?: return
+        Thread { addSptv(c, false); push("", ""); if (SptvController.hasChannels(c)) { addSptv(c, true); push("", "") } }.start()
     }
 
     private fun t(key: String) = strings?.t("mediaPlayerPage.$key").orEmpty()
@@ -244,6 +268,12 @@ object PhoneLiveTv {
             override fun onTab(id: String) = pickTab(id)
             override fun onGenre(index: Int) { genre = genreList.getOrNull(index).orEmpty(); reset = true; Thread { push("", "") }.start() }
             override fun onWatch(k: Int) { airs.getOrNull(k)?.let { play(a, it) } }
+            override fun onMenu(k: Int) {
+                val item = airs.getOrNull(k) ?: return
+                if (s(item.opt("liveDvrId")) != SptvController.SOURCE_ID) return
+                val id = s(item.opt("liveChannelId"))
+                if (id == SptvController.NEW_ID) NativeSptvEditor.create(a) { refreshSptv() } else NativeSptvEditor.menu(a, id) { refreshSptv() }
+            }
         })
         NativePhoneHomePlugin.parentFor(a).addView(view, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = top })
         if (!NativeMotion.reduce) { view.alpha = 0f; view.animate().alpha(1f).setDuration(180).start() }
@@ -277,6 +307,18 @@ object PhoneLiveTv {
 
     private fun play(a: Activity, item: JSONObject) {
         if (busy) return
+        if (s(item.opt("liveDvrId")) == SptvController.SOURCE_ID) { // SPTV never goes through Plex's tuner
+            val id = s(item.opt("liveChannelId"))
+            if (id == SptvController.NEW_ID) { NativeSptvEditor.create(a) { refreshSptv() }; return }
+            busy = true
+            AppToast.show(a, "Starting " + channelName(s(item.opt("liveChannelTitle")), s(item.opt("liveChannelNumber"))).ifEmpty { airingTitle(item) } + "…", false)
+            Thread {
+                try { if (!SptvController.playChannel(a.applicationContext, id)) a.runOnUiThread { AppToast.show(a, "Could not start that channel.", false) } }
+                catch (e: Exception) { android.util.Log.w("PhoneLiveTv", "SPTV play failed: ${SpLog.msg(e)}") }
+                finally { busy = false }
+            }.start()
+            return
+        }
         busy = true
         // Tuning takes several seconds: say the tap landed.
         AppToast.show(a, "Tuning " + channelName(s(item.opt("liveChannelTitle")), s(item.opt("liveChannelNumber"))).ifEmpty { airingTitle(item) } + "…", false)

@@ -92,7 +92,19 @@ final class PlayerKeyHandler {
         /** An SPTV channel is playing: CH+ / CH- step between SPTV channels. */
         boolean sptvMode();
 
+        /** OK on a playing SPTV channel: shows the now / next banner first. True when it did (so the controls stay down). */
+        boolean sptvOkBanner();
+
         void sptvChannelStep(int direction);
+
+        /** A number key while an SPTV channel plays: typing a channel number. */
+        void sptvDigit(int digit);
+
+        /** Back to the channel watched before this one. */
+        void sptvLastChannel();
+
+        /** Show the now and next strip. */
+        void sptvInfo();
 
         /** Live TV: ask JS to tune the next (+1) or previous (-1) channel. */
         void liveChannelStep(int direction);
@@ -301,7 +313,12 @@ final class PlayerKeyHandler {
             // SPTV: CH+ / CH- (and, with the controls hidden, Up / Down) change channel; next / previous do too.
             boolean channelKey = keyCode == KeyEvent.KEYCODE_CHANNEL_UP || keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN
                 || keyCode == KeyEvent.KEYCODE_MEDIA_NEXT || keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS;
-            boolean dpadChannel = !host.chromeVisible() && (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN);
+            int digit = keyCode >= KeyEvent.KEYCODE_0 && keyCode <= KeyEvent.KEYCODE_9 ? keyCode - KeyEvent.KEYCODE_0
+                : keyCode >= KeyEvent.KEYCODE_NUMPAD_0 && keyCode <= KeyEvent.KEYCODE_NUMPAD_9 ? keyCode - KeyEvent.KEYCODE_NUMPAD_0 : -1;
+            if (digit >= 0) { if (event.getRepeatCount() == 0) host.sptvDigit(digit); return Result.HANDLED; }
+            if (keyCode == KeyEvent.KEYCODE_LAST_CHANNEL) { if (event.getRepeatCount() == 0) host.sptvLastChannel(); return Result.HANDLED; }
+            if (keyCode == KeyEvent.KEYCODE_INFO) { if (event.getRepeatCount() == 0) host.sptvInfo(); return Result.HANDLED; }
+            boolean dpadChannel = keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN; // always: the controls open with OK, Up / Down are the channel keys
             if (channelKey || dpadChannel) {
                 host.sptvChannelStep(keyCode == KeyEvent.KEYCODE_CHANNEL_UP || keyCode == KeyEvent.KEYCODE_MEDIA_NEXT || keyCode == KeyEvent.KEYCODE_DPAD_UP ? 1 : -1);
                 return Result.HANDLED;
@@ -506,6 +523,7 @@ final class PlayerKeyHandler {
             }
             if (!host.isPlaybackConfirmTarget()) return Result.SUPER;
             if (!downSeen) return Result.HANDLED;
+            if (confirm && !host.chromeVisible() && host.sptvOkBanner()) return Result.HANDLED;
             if (!host.chromeVisible() && confirm && host.trySkipFromRemote()) return Result.HANDLED;
             if (confirm && host.facesNamed() && host.openPickedFace()) return Result.HANDLED;
             // Look without stopping: the first OK shows the controls and info, with the remote

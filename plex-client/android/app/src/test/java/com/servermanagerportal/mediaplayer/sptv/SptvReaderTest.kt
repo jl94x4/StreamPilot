@@ -70,7 +70,7 @@ class SptvReaderTest {
         val mixed = container(3, movie(1), ep(2, 1, 1), movie(3))
         assertEquals(listOf("1", "3"), reader(Fake { mixed }).movies(SourceRef(SourceKind.COLLECTION, "srv", "55"))!!.map { it.key })
         val api = Fake { mixed }
-        assertEquals(2, reader(api).movies(SourceRef(SourceKind.PLAYLIST, "srv", "66"))!!.size)
+        assertEquals(3, reader(api).movies(SourceRef(SourceKind.PLAYLIST, "srv", "66"))!!.size) // a playlist also holds episodes
         assertTrue(api.calls.single().startsWith("/playlists/66/items?"))
     }
 
@@ -181,5 +181,34 @@ class SptvReaderTest {
         assertEquals(2, api.calls.size) // one read per show, however long the guide
         val round = SptvJson.channel(JSONObject(SptvJson.channel(ch).toString()))
         assertEquals(ch, round)
+    }
+
+    @Test fun aHugePoolIsSampledFromPagesAcrossTheWholeListNotJustTheStart() {
+        val total = 5000
+        val api = Fake { path ->
+            val start = Regex("Container-Start=(\\d+)").find(path)!!.groupValues[1].toInt()
+            container(total, *(start until minOf(total, start + 80)).map { movie(it + 1) }.toTypedArray())
+        }
+        val items = SptvReader(api, java.util.Random(5)) { }.movies(SourceRef(SourceKind.MOVIE_FILTER, "srv", "3"))!!
+        assertEquals(800, items.size)
+        assertTrue("reaches beyond the first 800", items.any { it.key.toInt() > 2000 })
+        assertEquals(800, items.map { it.key }.toSet().size)
+    }
+
+    @Test fun aSmallPoolIsReadWithoutAnExtraFirstRequest() {
+        val api = Fake { container(2, movie(1), movie(2)) }
+        reader(api).movies(SourceRef(SourceKind.MOVIE_FILTER, "srv", "3"))
+        assertEquals(1, api.calls.size)
+    }
+
+    @Test fun aPlaylistKeepsItsOrderAndHoldsFilmsAndEpisodes() {
+        val data = JSONObject("""{"MediaContainer":{"Metadata":[
+            {"ratingKey":"2","type":"movie","title":"Film","duration":6000000},
+            {"ratingKey":"1","type":"episode","title":"Pilot","grandparentTitle":"Show","parentIndex":2,"index":3,"duration":1800000},
+            {"ratingKey":"3","type":"track","title":"Song","duration":1000},
+            {"ratingKey":"4","type":"movie","title":"No length","duration":0}]}}""")
+        val items = SptvParse.playlist(data, "s")
+        assertEquals(listOf("2", "1"), items.map { it.key })
+        assertEquals(2, items[1].season); assertEquals(3, items[1].episode); assertEquals("Show", items[1].showTitle)
     }
 }

@@ -22,7 +22,11 @@ public class PlayerKeyHandlerTest {
         @Override public boolean liveMode() { return false; }
         @Override public void liveChannelStep(int direction) { calls.add("liveChannelStep"); }
         @Override public boolean sptvMode() { return false; }
+        @Override public boolean sptvOkBanner() { return false; }
         @Override public void sptvChannelStep(int direction) { calls.add("sptvChannelStep"); }
+        @Override public void sptvDigit(int digit) { calls.add("sptvDigit"); }
+        @Override public void sptvLastChannel() { calls.add("sptvLastChannel"); }
+        @Override public void sptvInfo() { calls.add("sptvInfo"); }
         @Override public boolean ensureControlFocus() { return false; }
         @Override public boolean facesVisible() { return false; }
         @Override public boolean facesNamed() { return false; }

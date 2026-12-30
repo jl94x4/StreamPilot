@@ -18,7 +18,7 @@ import java.lang.ref.WeakReference;
  * layers, so without this the episode page showed for a moment in between. Up from the moment the player closes
  * for play-next; the page takes it down once the next player opens or the hand-off is cancelled (safety timeout).
  */
-final class PlaybackCover {
+public final class PlaybackCover {
     private static final long SAFETY_MS = 20_000L;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static WeakReference<Activity> host = new WeakReference<>(null);
@@ -69,7 +69,7 @@ final class PlaybackCover {
         MAIN.postDelayed(PlaybackCover::hide, 700);
     }
 
-    static void hide() {
+    public static void hide() {
         MAIN.post(() -> {
             MAIN.removeCallbacks(SAFETY);
             if (cover != null) cover.setVisibility(View.GONE);

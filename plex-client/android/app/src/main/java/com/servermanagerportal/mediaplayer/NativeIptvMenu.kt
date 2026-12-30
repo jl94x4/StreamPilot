@@ -50,6 +50,7 @@ object NativeIptvMenu {
 
     private fun ask(a: Activity, title: String, current: String, done: (String) -> Unit) {
         val edit = EditText(a).apply { setText(current); setSingleLine(true); setSelection(text.length) }
+        TvTyping.attach(edit, title)
         val dlg = AlertDialog.Builder(a).setTitle(title).setView(edit)
             .setPositiveButton(android.R.string.ok) { _, _ -> done(edit.text.toString().trim()) }.setNegativeButton(android.R.string.cancel, null).create()
         dlg.setOnShowListener { edit.requestFocus(); dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE) }

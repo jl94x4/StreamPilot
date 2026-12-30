@@ -20,9 +20,58 @@ interface KeyValueWriter : KeyValueStore {
  */
 class AppPrefs(context: Context) : KeyValueWriter {
     private val prefs = context.applicationContext.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE)
-    override fun get(key: String): String? = prefs.getString(key, null)
-    override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
+
+    override fun get(key: String): String? {
+        val v = prefs.getString(key, null) ?: return null
+        if (!v.startsWith(SecretBox.PREFIX)) {
+            // saved before secrets were kept encrypted: sealed now, on first read
+            if (sensitive(key) && v.isNotEmpty()) SecretBox.seal(v)?.let { prefs.edit().putString(key, it).apply() }
+            return v
+        }
+        return SecretBox.open(v)
+    }
+
+    override fun put(key: String, value: String) {
+        val stored = if (sensitive(key) && value.isNotEmpty()) SecretBox.seal(value) ?: value else value
+        prefs.edit().putString(key, stored).apply()
+    }
+
     override fun remove(key: String) { prefs.edit().remove(key).apply() }
+
+    companion object {
+        /** Sign-in tokens, the server list (it holds each server's access token) and the paired devices' keys. */
+        fun sensitive(key: String): Boolean =
+            key == "plexClient.plexServers" || key == "plexClient.plexServer" || key.contains("oken") || key.contains("ecret") || key.endsWith(":peers")
+    }
+}
+
+/** Keeps a value encrypted with an Android Keystore key (AES-GCM) that never leaves the secure hardware or the system's key service. */
+internal object SecretBox {
+    const val PREFIX = "enc1:"
+    private const val ALIAS = "streampilot.prefs.v1"
+
+    private fun key(): javax.crypto.SecretKey? = try {
+        val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? javax.crypto.SecretKey) ?: javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
+            init(android.security.keystore.KeyGenParameterSpec.Builder(ALIAS, android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
+            generateKey()
+        }
+    } catch (_: Exception) { null }
+
+    /** Null when the Keystore is not usable: the caller then keeps the plain value (never loses a sign-in). */
+    fun seal(plain: String): String? = try {
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply { init(javax.crypto.Cipher.ENCRYPT_MODE, key() ?: return null) }
+        PREFIX + android.util.Base64.encodeToString(c.iv + c.doFinal(plain.toByteArray(Charsets.UTF_8)), android.util.Base64.NO_WRAP)
+    } catch (_: Exception) { null }
+
+    /** Null when it cannot be read (the key is gone): the person signs in again. */
+    fun open(sealed: String): String? = try {
+        val all = android.util.Base64.decode(sealed.removePrefix(PREFIX), android.util.Base64.NO_WRAP)
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply { init(javax.crypto.Cipher.DECRYPT_MODE, key() ?: return null, javax.crypto.spec.GCMParameterSpec(128, all.copyOfRange(0, 12))) }
+        String(c.doFinal(all, 12, all.size - 12), Charsets.UTF_8)
+    } catch (_: Exception) { null }
 }
 
 /**

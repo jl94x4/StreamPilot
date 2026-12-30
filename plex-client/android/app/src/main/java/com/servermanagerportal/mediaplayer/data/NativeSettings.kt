@@ -16,6 +16,10 @@ class NativeSettings(private val store: KeyValueStore, private val prefix: Strin
         const val DEFAULT_POSTER_SIZE = 9.5
         /** A TV library's Browse grid: six posters across, as big as the Home rows' (Plex's own library screen). */
         const val LIBRARY_POSTER_SIZE = 12.0
+        /** Settings > Library pages > Library grid (TV Browse): Large is six across, Medium eight (the default), Compact ten (at the menu closed; an open menu takes a column or so). */
+        fun libraryGridSize(player: org.json.JSONObject?): Double = when (player?.optString("libraryGrid")) { "large" -> LIBRARY_POSTER_SIZE; "compact" -> 7.5; else -> 9.5 }
+        /** Names and captions under Browse posters: 0 shown, 1 hidden, 2 only on the focused poster. */
+        fun libraryTitlesMode(player: org.json.JSONObject?): Int = when (player?.optString("libraryTitles")) { "hidden" -> 1; "focus" -> 2; else -> 0 }
         const val DEFAULT_POSTER_SIZE_PHONE = 8.25
 
         /** `parsePosterGridValue` (portalLayout.ts) for a stored string: a number clamps to 4.5-18 in 0.25 steps, the old names map to 5 / 7 / 9.5 / 13, anything else is the default. */

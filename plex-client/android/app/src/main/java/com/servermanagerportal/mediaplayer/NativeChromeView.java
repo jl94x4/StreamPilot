@@ -1064,6 +1064,13 @@ final class NativeChromeView extends FrameLayout {
                     c.drawRoundRect(box, r, r, paint);
                 }
             }
+            else if (it.avW > 20f && expanded) {
+                // the profile button always shows its pill: a shade lighter than the menu, so it never looks loose when not selected
+                box.set(it.x * k, it.y * k, (it.x + it.w) * k, (it.y + it.h) * k);
+                float r = Math.min(it.w, it.h) / 2f * k;
+                paint.setColor(Color.argb(34, 255, 255, 255));
+                c.drawRoundRect(box, r, r, paint);
+            }
             else if (it.active && expanded && it.labelW > 0f) {
                 // The page you are on keeps a thin pill outline while the focus is elsewhere (Plex's selected tab).
                 box.set(it.x * k, it.y * k, (it.x + it.w) * k, (it.y + it.h) * k);
@@ -1119,6 +1126,7 @@ final class NativeChromeView extends FrameLayout {
                 matrix.setScale(s, s);
                 matrix.postTranslate(cx - it.avatarBmp.getWidth() * s / 2f, cy - it.avatarBmp.getHeight() * s / 2f);
                 sh.setLocalMatrix(matrix);
+                paint.setColor(Color.WHITE); // a shader is drawn at the paint's alpha: the logo stays solid
                 paint.setShader(sh);
                 c.drawCircle(cx, cy, d / 2f, paint);
                 paint.setShader(null);
@@ -1128,8 +1136,9 @@ final class NativeChromeView extends FrameLayout {
                 text(c, it.initial, cx, cy, it.avW * 0.55f, 800, focus ? Color.rgb(17, 17, 20) : Color.WHITE, 0f, 0f, true);
             }
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1f, k));
-            paint.setColor(Color.argb(focus ? 60 : 51, focus ? 0 : 255, focus ? 0 : 255, focus ? 0 : 255));
+            boolean big = it.avW > 20f; // the profile button: a firmer rim
+            paint.setStrokeWidth(Math.max(1f, big ? 1.6f * k : k));
+            paint.setColor(Color.argb(big ? (focus ? 110 : 120) : focus ? 60 : 51, focus ? 0 : 255, focus ? 0 : 255, focus ? 0 : 255));
             c.drawCircle(cx, cy, d / 2f, paint);
             paint.setStyle(Paint.Style.FILL);
         }

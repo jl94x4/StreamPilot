@@ -57,7 +57,7 @@ class SettingsSchemaTest {
     /** Rows added after the page's scan was recorded. */
     private fun withoutNewRows(rows: JSONArray): JSONArray {
         val out = JSONArray()
-        for (i in 0 until rows.length()) if (rows.getJSONObject(i).optString("t") !in setOf("Ratings & reviews", "Discussions", "Plex-style row changes", "Continue Watching layout", "Version to play", "Theme music volume", "OK shows the controls first", "Up next button", "This is how your subtitles will look.")) out.put(rows.getJSONObject(i))
+        for (i in 0 until rows.length()) if (rows.getJSONObject(i).optString("t") !in setOf("Ratings & reviews", "Discussions", "Plex-style row changes", "Continue Watching layout", "Version to play", "Theme music volume", "OK shows the controls first", "Up next button", "This is how your subtitles will look.", "Library grid", "Browse titles")) out.put(rows.getJSONObject(i))
         return out
     }
 
@@ -89,9 +89,28 @@ class SettingsSchemaTest {
         return out
     }
 
+    /** Native shows Library pages above the order lists; the recorded web page had it after them. Moves the block back to compare. */
+    private fun libraryPagesBackInWebOrder(rows: JSONArray): JSONArray {
+        val list = (0 until rows.length()).map { rows.getJSONObject(it) }
+        fun isHeading(i: Int) = list[i].getString("k") == "h"
+        val from = list.indexOfFirst { it.getString("k") == "h" && it.optString("t").equals("Library pages", true) }
+        if (from < 0) return rows
+        var to = from + 1
+        while (to < list.size && !isHeading(to)) to++
+        val block = list.subList(from, to).toList()
+        val rest = list.filterIndexed { i, _ -> i < from || i >= to }
+        // the web page had Library pages right after the Home row order list
+        val homeRows = rest.indexOfFirst { it.getString("k") == "h" && it.optString("t").contains("Home row order", true) }
+        var at = homeRows + 1
+        while (at < rest.size && rest[at].getString("k") != "h") at++
+        val out = JSONArray()
+        (rest.subList(0, at) + block + rest.subList(at, rest.size)).forEach { out.put(it) }
+        return out
+    }
+
     @Test fun theMenuAndLibrariesTabIsTheRecordedScan() {
         assumeTrue("generated i18n catalog missing", catalog.exists())
-        same("layout", SettingsSchema(device(), strings()).layout(recordedLibraries()))
+        same("layout", withoutNewRows(libraryPagesBackInWebOrder(SettingsSchema(device(), strings()).layout(recordedLibraries()))))
     }
 
     @Test fun aSavedLibraryOrderMovesOnlyTheOrderListAndAddsReset() {

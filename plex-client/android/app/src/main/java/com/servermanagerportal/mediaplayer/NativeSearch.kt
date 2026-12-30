@@ -35,6 +35,7 @@ object NativeSearch {
 
     fun open(activity: Activity) {
         this.activity = activity; open = true; query = ""
+        TvTyping.set("Search", { query }, { q -> if (open) { query = q.take(60); push(); run(++seq) } })
         val c = activity.applicationContext
         strings = Strings.forLocale(c, AppPrefs(c).get(NativeUserData.dataPrefix() + "discoverUiLocale") ?: "en")
         NativeHomePlugin.instance?.showBrowseJsonKeepFocus(JSONObject().put("items", JSONArray()).put("layout", layout().toJson()).toString(), 960.0, NativeTheme.spaced(NativeTheme.surface))
@@ -50,6 +51,7 @@ object NativeSearch {
 
     fun close() {
         if (!open) return
+        TvTyping.clear()
         open = false; ui.removeCallbacksAndMessages(null); hideHistory()
         if (pickOpen) { pickOpen = false; NativeHomePlugin.instance?.showMenuJson(null) }
         NativeHomePlugin.instance?.hideSearchNative()

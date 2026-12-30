@@ -16,7 +16,7 @@ object NativeAppLog {
     private val entries = ArrayList<Entry>()
 
     @Synchronized fun add(kind: String, text: String) {
-        val line = text.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim().take(240)
+        val line = SpLog.redact(text).replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim().take(240)
         if (line.isEmpty()) return
         val last = entries.lastOrNull()
         if (last != null && last.kind == kind && last.text == line) { last.count++; last.at = System.currentTimeMillis() }

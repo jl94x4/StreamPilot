@@ -154,7 +154,7 @@ class HomeLoader(
             val f4 = pool.submit<Answer> { ask("/hubs/home?$metaQuery", pinMs) }
             val f5 = pool.submit<JSONObject?> { pms("/library/onDeck?X-Plex-Container-Size=24", if (phone) 15000 else 8000) }
             val f6 = pool.submit<JSONObject?> { pms("/library/sections", if (full) 8000 else 4000) }
-            val f7 = pool.submit<JSONObject?> { pms(ContinueWatching.PATH, if (phone) 15000 else 8000) }
+            val f7 = pool.submit<JSONObject?> { pms(ContinueWatching.PATH, if (full) 20000 else if (phone) 15000 else 8000) }
             shellPromoted = f1.get(); shellHome = f2.get(); metaPromoted = f3.get(); metaHome = f4.get()
             onDeckData = f5.get(); sectionsRaw = f6.get(); plexContinueData = f7.get()
         } finally {

@@ -94,6 +94,9 @@ object NativeChrome {
     fun stop() { on = false; ui.removeCallbacks(clockTick); NativeHomePlugin.instance?.showChromeJson(JSONObject().put("vw", 960).put("hidden", true).toString()) }
 
     @Volatile private var covered = false
+    /** The open menu's row pitch: the page's 27.5 less a little, so the names sit a touch closer (the text and the rows' size are unchanged). */
+    private const val STEP = 26.5
+    private const val PAGE_STEP = 27.5
     private const val LIBS_BOTTOM = 422.0 // one row short of the page's 449.5: More is pinned below
 
     /** The library list scrolls inside 180..LIBS_BOTTOM (the page scrolled its own and the scan followed); rows are 27.5 apart from 184. */
@@ -278,7 +281,7 @@ object NativeChrome {
             var index = 0
             val top = tpl.getJSONArray("top")
             val titles = topTitles()
-            val ty0 = top.getJSONObject(0).getDouble("y"); val tstep = top.getJSONObject(1).getDouble("y") - ty0
+            val ty0 = top.getJSONObject(0).getDouble("y"); val tstep = STEP
             titles.forEachIndexed { n, title ->
                 val y = ty0 + n * tstep
                 if (title == "History") items.put(historyItem(top.getJSONObject(2), y).also { it.put("k", "${index++}|History") })
@@ -288,27 +291,33 @@ object NativeChrome {
                 else { val t = (0 until top.length()).map { top.getJSONObject(it) }.first { it.getString("l") == title }; items.put(item(t, index, title, y)); index++ }
             }
             val hist = titles.size > 5
-            val hOff = (titles.size - 5) * tstep
+            val hOff = titles.size * STEP - 5 * PAGE_STEP
             val libT = tpl.getJSONObject("libs")
             var y = 184.0 + hOff - scrollY
             for (lib in orderedLibs()) {
                 val t = libT.optJSONObject(lib.type) ?: libT.getJSONObject("movie")
                 items.put(item(t, index, lib.title, y).also { it.put("ct", 180.0 + hOff).put("cb", LIBS_BOTTOM) }); index++
-                y += 27.5
+                y += STEP
             }
             val more = tpl.getJSONObject("more"); val pl = tpl.getJSONObject("playlists")
             if (playlistsOn()) items.put(item(pl, index++, "Playlists", y).also { it.put("ct", 180.0 + hOff).put("cb", LIBS_BOTTOM) })
             val settings = tpl.getJSONObject("settings"); val sw = tpl.getJSONObject("switch")
             // More stays put directly above Settings, however long the library list is
-            items.put(item(more, index++, "More", settings.getDouble("y") - 27.5).also { it.put("ct", -1).put("cb", -1) })
+            items.put(item(more, index++, "More", settings.getDouble("y") - STEP).also { it.put("ct", -1).put("cb", -1) })
             items.put(item(settings, index++, "Settings", settings.getDouble("y")))
-            items.put(item(sw, index++, "Switch User", sw.getDouble("y")).also { it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial) })
+            // the profile button: the avatar fills the row's right-hand cap (twice the size it was), no chevron
+            items.put(item(sw, index++, "Switch User", sw.getDouble("y")).also {
+                it.put("av", userThumb); if (userThumb.isEmpty()) it.put("in", userInitial)
+                val ry = it.getDouble("y"); val rh = it.getDouble("h")
+                it.put("avw", rh - 3.0).put("avx", it.getDouble("x") + 1.5).put("avy", ry + 1.5).put("lx", 41.25).put("sh", JSONArray())
+            })
             nav.put("items", items).put("labels", JSONArray(tpl.getJSONArray("labels").toString())).put("rules", JSONArray(tpl.getJSONArray("rules").toString()))
             if (hOff != 0.0) {
                 val lab = nav.getJSONArray("labels"); for (i in 0 until lab.length()) lab.getJSONObject(i).let { it.put("y", it.optDouble("y") + hOff) }
                 val rl = nav.getJSONArray("rules"); for (i in 0 until rl.length()) rl.getJSONObject(i).let { it.put("y", it.optDouble("y") + hOff) }
             }
             if (iconsOnly()) iconsOnlyNav(tpl, nav, items)
+            else nav.getJSONArray("rules").put(JSONObject().put("x", 20.0).put("y", 430.0).put("w", 130.0).put("h", 0.5).put("c", 452984831)) // a line above More, in the gap under the last library
         }
         if (!expand && settingsStr("navClosedStyle") == "panel") nav.put("panel", tpl.getJSONObject("expanded").optInt("panel"))
         nav.put("glass", playerSettings().optBoolean("navGlass", false))
@@ -508,9 +517,9 @@ object NativeChrome {
                 if (!key.startsWith("nav~")) return false
                 val idx = key.removePrefix("nav~").substringBefore('|').toIntOrNull() ?: return true
                 val first = topTitles().size; val last = first + orderedLibs().size + (if (playlistsOn()) 1 else 0) - 1 // libraries, Playlists
-                val hOff = (first - 5) * 27.5
+                val hOff = first * STEP - 5 * PAGE_STEP
                 if (expanded && idx in first..last) {
-                    val base = 184.0 + hOff + (idx - first) * 27.5
+                    val base = 184.0 + hOff + (idx - first) * STEP
                     val top = base - scrollY; val bottom = top + 25.0
                     val next = if (top < 184.0 + hOff) base - 184.0 - hOff else if (bottom > LIBS_BOTTOM) base + 25.0 - LIBS_BOTTOM else scrollY
                     if (next != scrollY) { scrollY = next.coerceAtLeast(0.0); push() }

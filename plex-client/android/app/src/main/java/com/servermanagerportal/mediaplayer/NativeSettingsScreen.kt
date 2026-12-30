@@ -120,6 +120,8 @@ object NativeSettingsScreen {
 
     /** The end of the Account tab: a button that opens the release notes (What's new) on demand (the version shows under the tabs). */
     private fun aboutRows(out: JSONArray) {
+        out.put(JSONObject().put("k", "p").put("err", false).put("t", "Pair your phone with your TV to use it as a remote, send titles to the TV, and share SPTV channels. Both must be on the same Wi-Fi."))
+        out.put(JSONObject().put("k", "btn").put("t", "Companion devices").put("style", "accent").put("keys", JSONArray().put("app~companion")).put("labels", JSONArray().put("Companion devices")).put("dis", JSONArray().put(false)))
         val label = t("apkWhatsNewTitle")
         out.put(JSONObject().put("k", "btn").put("t", label).put("style", "").put("keys", JSONArray().put("app~whatsnew")).put("labels", JSONArray().put(label)).put("dis", JSONArray().put(false)))
     }
@@ -297,6 +299,7 @@ object NativeSettingsScreen {
                 val hint = row?.optString("d").orEmpty().let { if (it == "null") "" else it }
                 a.runOnUiThread {
                     val edit = android.widget.EditText(a).apply { setText(current); setSingleLine(true); this.hint = hint; setSelection(text.length); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI }
+                    TvTyping.attach(edit, label)
                     val dlg = android.app.AlertDialog.Builder(a).setTitle(label).setView(edit)
                         .setPositiveButton(android.R.string.ok) { _, _ -> apply(key, edit.text.toString().trim()); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ NativeHomePlugin.instance?.focusSettingsKey(key) }, 150) }
                         .setNegativeButton(android.R.string.cancel, null).create()
@@ -338,6 +341,7 @@ object NativeSettingsScreen {
             else if (key == "logs~devoff") { context?.let { devMode(it).set(false) }; NativeIptvSettings.reset(); push(); NativeChrome.refresh() }
             return
         }
+        if (key == "app~companion") { CompanionPresence.current?.let { a -> a.runOnUiThread { if (a.packageManager.hasSystemFeature("android.software.leanback")) close(); NativeSptvSyncUi.open(a) { } } }; return }
         if (key == "app~whatsnew") { NativeHomePlugin.instance?.activity?.let { NativeWhatsNewView.show(it) }; return }
         if (tab == "account") { accountApply(key, value); return }
         val d = draft ?: return

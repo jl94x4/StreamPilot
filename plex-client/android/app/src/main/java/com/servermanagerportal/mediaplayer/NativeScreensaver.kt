@@ -68,6 +68,9 @@ object NativeScreensaver {
         return false
     }
 
+    /** A command from the paired phone: wakes the screensaver (if up) and starts the idle timer again. */
+    @JvmStatic fun wakeFromRemote() { ui.post { if (showing) stop(); rearm() } }
+
     @JvmStatic fun rearm() {
         ui.removeCallbacks(idle)
         if (!tv(activity)) return

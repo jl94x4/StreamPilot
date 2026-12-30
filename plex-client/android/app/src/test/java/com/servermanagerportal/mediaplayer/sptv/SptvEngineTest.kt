@@ -2,6 +2,7 @@ package com.servermanagerportal.mediaplayer.sptv
 
 import com.servermanagerportal.mediaplayer.data.KeyValueWriter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -367,5 +368,198 @@ class SptvEngineTest {
     @Test fun anUnknownEndedKeyFallsBackToWhatStartsNext() {
         val s = guide()
         assertEquals("b", SptvEngine.nextAfter(s, "missing", T0 + 31 * 60_000)!!.first.key)
+    }
+
+    @Test fun anEntryThatPlayedEarlyDoesNotComeRoundAgain() {
+        // "a" was skipped to its end well before 30 min: the trailer is not on the clock yet, and when it ends "b" follows (not the trailer again)
+        val s = guide()
+        assertEquals("b", SptvEngine.nextAfter(s, "t1", T0 + 20 * 60_000)!!.first.key)
+        assertEquals("t1", SptvEngine.nextAfter(s, "a", T0 + 20 * 60_000)!!.first.key)
+    }
+
+    private fun trailers(vararg secs: Long) = secs.mapIndexed { i, sec -> Item("t$i", "srv", "Trailer $i", "", 0, 0, sec * 1000) }
+
+    @Test fun timeSlotsStartOnTheHalfHourAndTrailersFillTheGap() {
+        val lib = Lib(mutableMapOf("A" to eps("A", mins = 22)), fill = trailers(60, 90, 120, 45))
+        val ch = channel(Track("A"), fillers = true).copy(slots = true)
+        val s = SptvEngine.extend(ch, lib, ChannelState.fresh(ch), T0).state
+        val progs = programmes(s)
+        assertTrue(progs.size > 10)
+        // the first starts at the current half hour; every later one on a half hour
+        for (p in progs) assertEquals("start of ${p.key}", 0L, p.startMs % SptvEngine.SLOT_MS)
+        // the break between two programmes is made of trailers and never spills past the next start
+        val fillers = s.programmes.filter { it.kind == Kind.FILLER }
+        assertTrue(fillers.isNotEmpty())
+        for (i in 1 until s.programmes.size) assertTrue(s.programmes[i - 1].endMs <= s.programmes[i].startMs)
+        val firstGap = progs[1].startMs - progs[0].endMs
+        assertEquals(8L * 60_000, firstGap) // 30 - 22 minutes
+        val filled = s.programmes.filter { it.kind == Kind.FILLER && it.startMs >= progs[0].endMs && it.endMs <= progs[1].startMs }.sumOf { it.endMs - it.startMs }
+        assertTrue("trailers filled $filled of $firstGap", filled > firstGap - 60_000)
+    }
+
+    @Test fun timeSlotsWithNoTrailersJustRunBackToBack() {
+        val lib = Lib(mutableMapOf("A" to eps("A", mins = 22)))
+        val ch = channel(Track("A"), fillers = true).copy(slots = true)
+        val p = programmes(SptvEngine.extend(ch, lib, ChannelState.fresh(ch), T0).state)
+        assertEquals(p[0].endMs, p[1].startMs)
+    }
+
+    @Test fun anExactHalfHourEpisodeLeavesNoGap() {
+        val lib = Lib(mutableMapOf("A" to eps("A", mins = 30)), fill = trailers(60))
+        val ch = channel(Track("A"), fillers = true).copy(slots = true)
+        val s = SptvEngine.extend(ch, lib, ChannelState.fresh(ch), T0).state
+        assertTrue(s.programmes.none { it.kind == Kind.FILLER })
+    }
+
+    @Test fun slotSettingSurvivesSaving() {
+        val ch = channel(Track("A"), fillers = true).copy(slots = true)
+        assertTrue(SptvJson.channel(SptvJson.channel(ch)).slots)
+    }
+
+    @Test fun everyShowInAMixStartsAtItsOwnRandomEpisode() {
+        val starts = (1L..20L).map { seed ->
+            val lib = Lib(mutableMapOf("A" to eps("A", 5, 10), "B" to eps("B", 6, 8), "C" to eps("C", 3, 12), "D" to eps("D", 4, 9)))
+            val ch = channel(Track("A"), Track("B"), Track("C"), Track("D"), seed = seed)
+            val s = SptvEngine.extend(ch, lib, ChannelState.fresh(ch), T0).state
+            assertInOrder(lib, s)
+            programmes(s).groupBy { it.trackId }.map { (k, v) -> k to v.first().key.substringAfter("-") }.toMap()
+        }
+        for (show in listOf("A", "B", "C", "D")) assertTrue("show $show", starts.map { it[show] }.toSet().size > 5)
+        assertTrue(starts.any { it.values.toSet().size > 1 }) // one show's start does not decide the others
+    }
+
+    @Test fun skipWatchedLeavesWatchedTitlesOut() {
+        val items = eps("A", 1, 6).mapIndexed { i, it -> it.copy(watched = i < 3) }
+        val lib = Lib(mutableMapOf("A" to items))
+        val ch = channel(Track("A", Order.SEQ_FROM_START)).copy(hideWatched = true)
+        val keys = programmes(SptvEngine.extend(ch, lib, ChannelState.fresh(ch), T0).state).map { it.key }.toSet()
+        assertEquals(setOf("A-S1E4", "A-S1E5", "A-S1E6"), keys)
+        val all = channel(Track("A", Order.SEQ_FROM_START)).copy(hideWatched = true)
+        val seen = Lib(mutableMapOf("A" to items.map { it.copy(watched = true) }))
+        assertTrue(programmes(SptvEngine.extend(all, seen, ChannelState.fresh(all), T0).state).isEmpty())
+    }
+
+    @Test fun aHeavierShowComesUpMoreOften() {
+        val lib = Lib(mutableMapOf("A" to eps("A", 4, 10), "B" to eps("B", 4, 10), "C" to eps("C", 4, 10)))
+        val ch = channel(Track("A", weight = 4), Track("B", weight = 1), Track("C", weight = 1), pick = PickMode.RANDOM)
+        val p = programmes(SptvEngine.extend(ch, lib, ChannelState.fresh(ch), T0).state)
+        assertTrue(p.count { it.trackId == "A" } > p.count { it.trackId == "B" })
+        assertTrue(p.count { it.trackId == "A" } > p.count { it.trackId == "C" })
+    }
+
+    @Test fun blockSizeStaysOnAShowForEpisodesOrMinutes() {
+        val lib = Lib(mutableMapOf("A" to eps("A", 4, 30), "B" to eps("B", 4, 30)))
+        val byEp = channel(Track("A"), Track("B")).copy(blockEpisodes = 3)
+        val p = programmes(SptvEngine.extend(byEp, lib, ChannelState.fresh(byEp), T0).state).map { it.trackId }
+        val runs = p.fold(mutableListOf<Pair<String, Int>>()) { acc, t -> if (acc.isNotEmpty() && acc.last().first == t) acc[acc.size - 1] = t to acc.last().second + 1 else acc.add(t to 1); acc }
+        assertTrue(runs.dropLast(1).all { it.second == 3 })
+        val byMin = channel(Track("A"), Track("B")).copy(blockMinutes = 60)
+        val q = programmes(SptvEngine.extend(byMin, lib, ChannelState.fresh(byMin), T0).state)
+        assertTrue(q.take(2).all { it.trackId == q[0].trackId })
+        assertTrue(q[2].trackId != q[0].trackId)
+    }
+
+    private fun films(vararg f: Triple<String, String, Double>) = f.mapIndexed { i, (t, rel, r) -> Item("F$i", "srv", t, t, 0, 0, (60 + i * 10) * 60_000L, released = rel, rating = r) }
+
+    @Test fun filmOrdersBySortKey() {
+        val lib = Lib(mutableMapOf("F" to films(Triple("Beta", "2001-05-01", 6.0), Triple("alpha", "1999-01-01", 9.0), Triple("Gamma", "2010-03-03", 7.5))))
+        fun first(o: Order): List<String> {
+            val ch = channel(Track("F", o))
+            return programmes(SptvEngine.extend(ch, lib, ChannelState.fresh(ch), T0).state).take(3).map { it.title }
+        }
+        assertEquals(listOf("Gamma", "Beta", "alpha"), first(Order.RELEASE_NEWEST))
+        assertEquals(listOf("alpha", "Beta", "Gamma"), first(Order.RELEASE_OLDEST))
+        assertEquals(listOf("alpha", "Beta", "Gamma"), first(Order.ALPHABETICAL))
+        assertEquals(listOf("alpha", "Gamma", "Beta"), first(Order.BEST_RATED))
+        assertEquals(listOf("Beta", "alpha", "Gamma"), first(Order.SHORTEST_FIRST))
+    }
+
+    @Test fun shuffleAgainKeepsTheGuideUpToNowAndChangesWhatComesNext() {
+        val lib = Lib(mutableMapOf("A" to eps("A", 3, 20), "B" to eps("B", 3, 20)))
+        val ch = channel(Track("A", Order.SHUFFLE_BAG), Track("B", Order.SHUFFLE_BAG), pick = PickMode.RANDOM)
+        val s0 = SptvEngine.extend(ch, lib, ChannelState.fresh(ch), T0).state
+        val now = T0 + 45 * 60_000L
+        val (ch2, s1) = SptvEngine.shuffleAgain(ch, s0, now, 777L)!!
+        val cur = SptvEngine.onNow(s0, now)!!.first
+        assertEquals(cur.endMs, s1.endMs)
+        assertTrue(s1.programmes.all { it.endMs <= cur.endMs })
+        val s2 = SptvEngine.extend(ch2, lib, s1, now).state
+        val before = s0.programmes.filter { it.startMs >= cur.endMs }.take(6).map { it.key }
+        val after = s2.programmes.filter { it.startMs >= cur.endMs }.take(6).map { it.key }
+        assertTrue(before != after)
+        assertNull(SptvEngine.shuffleAgain(ch, ChannelState.fresh(ch), now, 1L))
+    }
+
+    private fun localMs(y: Int, mo: Int, d: Int, h: Int, mi: Int): Long = java.util.Calendar.getInstance().also { it.clear(); it.set(y, mo - 1, d, h, mi, 0) }.timeInMillis
+
+    @Test fun aTimeBlockOnlyPlaysItsOwnShows() {
+        val lib = Lib(mutableMapOf("A" to eps("A", 3, 20), "B" to eps("B", 3, 20)))
+        val ch = channel(Track("A"), Track("B")).copy(dayparts = listOf(Daypart(Days.ALL, 6 * 60, 12 * 60, listOf("A"))))
+        val start = localMs(2026, 3, 2, 5, 0) // a Monday
+        val p = programmes(SptvEngine.extend(ch, lib, ChannelState.fresh(ch), start).state)
+        val morning = p.filter { SptvEngine.Sched.inPart(ch.dayparts[0], it.startMs) }
+        assertTrue(morning.isNotEmpty() && morning.all { it.trackId == "A" })
+        assertTrue(p.any { !SptvEngine.Sched.inPart(ch.dayparts[0], it.startMs) && it.trackId == "B" })
+    }
+
+    @Test fun aThemedNightUsesItsOwnSourceOnThatWeekdayOnly() {
+        val lib = Lib(mutableMapOf("A" to eps("A", 3, 40), "M" to eps("M", 3, 40)))
+        val friday = Days.bit(4)
+        val ch = channel(Track("A"), Track("M")).copy(dayparts = listOf(Daypart(friday, 0, 1440, listOf("M"))))
+        var st = ChannelState.fresh(ch)
+        val t = localMs(2026, 3, 5, 12, 0) // a Thursday noon
+        val seen = java.util.TreeMap<Long, Programme>()
+        for (h in 0..48 step 6) { st = SptvEngine.extend(ch, lib, st, t + h * 3_600_000L).state; programmes(st).forEach { seen[it.startMs] = it } }
+        val ps = seen.values.toList()
+        val fri = ps.filter { it.startMs >= localMs(2026, 3, 6, 0, 0) && it.startMs < localMs(2026, 3, 7, 0, 0) }
+        assertTrue(fri.isNotEmpty() && fri.all { it.trackId == "M" })
+        assertTrue(ps.filter { it.startMs < localMs(2026, 3, 6, 0, 0) }.all { it.trackId == "A" })
+    }
+
+    @Test fun aPinnedShowStartsAtTheFirstChangeAfterItsTimeAndOnlyThen() {
+        val lib = Lib(mutableMapOf("A" to eps("A", 3, 40), "N" to eps("N", 1, 40)))
+        val ch = channel(Track("A"), Track("N")).copy(pins = listOf(Pin("N", Days.ALL, 18 * 60)))
+        val start = localMs(2026, 3, 2, 9, 0)
+        var st = ChannelState.fresh(ch)
+        val seen = java.util.TreeMap<Long, Programme>()
+        for (h in 0..30 step 6) { st = SptvEngine.extend(ch, lib, st, start + h * 3_600_000L).state; programmes(st).forEach { seen[it.startMs] = it } }
+        val n = seen.values.filter { it.trackId == "N" }
+        assertTrue(n.size >= 2)
+        for (p in n) {
+            val c = java.util.Calendar.getInstance().also { it.timeInMillis = p.startMs }
+            val m = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+            assertTrue("starts $m", m in (18 * 60)..(18 * 60 + 30)) // the programme on air at 18:00 ends within 30 minutes
+        }
+        assertEquals(n.size, n.map { java.util.Calendar.getInstance().also { c -> c.timeInMillis = it.startMs }.get(java.util.Calendar.DAY_OF_YEAR) }.distinct().size)
+    }
+
+    @Test fun repeatTheDayCopiesTheFirstFullDayToTheSameTimes() {
+        val lib = Lib(mutableMapOf("A" to eps("A", 4, 40), "B" to eps("B", 4, 40)))
+        val ch = channel(Track("A", Order.SHUFFLE_BAG), Track("B", Order.SHUFFLE_BAG), pick = PickMode.RANDOM).copy(repeatDay = true)
+        val now = localMs(2026, 3, 2, 10, 0)
+        var st = ChannelState.fresh(ch)
+        val seen = java.util.TreeMap<Long, Programme>()
+        for (d in 0..3) { val r = SptvEngine.extend(ch, lib, st, now + d * SptvEngine.DAY_MS); st = r.state; st.programmes.forEach { seen[it.startMs] = it }; r.added.forEach { seen[it.startMs] = it } }
+        val m = st.templateStart
+        assertTrue(m > 0 && st.template.isNotEmpty())
+        val day1 = seen.values.filter { it.startMs >= m && it.startMs < m + SptvEngine.DAY_MS }.map { it.startMs - m to it.key }
+        val day2 = seen.values.filter { it.startMs >= m + SptvEngine.DAY_MS && it.startMs < m + 2 * SptvEngine.DAY_MS }.map { it.startMs - m - SptvEngine.DAY_MS to it.key }
+        assertTrue(day2.isNotEmpty())
+        assertEquals(day1, day2)
+        // no gaps or overlaps across the whole guide
+        seen.values.zipWithNext().forEach { (a, b2) -> assertEquals(a.endMs, b2.startMs) }
+    }
+
+    @Test fun seasonOrdersKeepEpisodesInOrderWithinEachSeason() {
+        val lib = Lib(mutableMapOf("A" to eps("A", 4, 3)))
+        fun run(o: Order): List<Pair<Int, Int>> {
+            val ch = channel(Track("A", o))
+            return programmes(SptvEngine.extend(ch, lib, ChannelState.fresh(ch), T0).state).take(12).map { it.season to it.episode }
+        }
+        assertEquals(listOf(4, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1), run(Order.LATEST_SEASON_FIRST).map { it.first })
+        val s = run(Order.SEASONS_SHUFFLED)
+        assertEquals(listOf(1, 2, 3), s.take(3).map { it.second })
+        assertEquals(4, s.map { it.first }.distinct().size)
+        s.chunked(3).forEach { c -> assertEquals(1, c.map { it.first }.distinct().size); assertEquals(listOf(1, 2, 3), c.map { it.second }) }
     }
 }

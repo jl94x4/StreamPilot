@@ -22,8 +22,25 @@ object NativeAppearance {
      * [draft] is an unsaved Settings draft shown live (Discard or leaving Settings applies the saved ones again). A font is shown at once in
      * Settings, which redraws its own text; the other screens are rebuilt in it on Save.
      */
+    /**
+     * The View more card used to default to a blurred copy of a poster from the row (and every saved Settings holds that default).
+     * Once, a saved "backdrop" becomes the accent tile; it can still be chosen again in Settings afterwards.
+     */
+    private fun moveOffBackdrop(context: Context, p: org.json.JSONObject): org.json.JSONObject {
+        return try {
+            val prefs = AppPrefs(context)
+            val flag = com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix() + "viewMoreTile.v1"
+            if (!prefs.get(flag).isNullOrEmpty()) return p
+            prefs.put(flag, "1")
+            if (p.optString("viewMoreStyle") != "backdrop") return p
+            com.servermanagerportal.mediaplayer.data.PlayerSettingsStore(prefs, com.servermanagerportal.mediaplayer.data.NativeUserData.dataPrefix())
+                .update(org.json.JSONObject().put("viewMoreStyle", "tile"))
+        } catch (_: Exception) { p }
+    }
+
     fun apply(context: Context, draft: org.json.JSONObject? = null) {
-        val p = draft ?: NativeSettings(AppPrefs(context)).player()
+        var p = draft ?: NativeSettings(AppPrefs(context)).player()
+        if (draft == null) p = moveOffBackdrop(context, p)
         val accent = p.optString("accentColor", "white").let { if (it in rgb) it else "white" }
         val entry = rgb.getValue(accent)
         val scale = when (p.optString("focusRingWidth", "normal")) { "thin" -> 1.5f; "thick" -> 3.5f; else -> 2f } / 2f
@@ -33,7 +50,7 @@ object NativeAppearance {
         com.servermanagerportal.mediaplayer.data.BrowseLayout.radiusUnits = NativeHomeView.radiusDp.toDouble()
         NativeHomeView.rowMarker = p.optString("rowMarker", "play").ifEmpty { "play" }
         NativeHomeView.textScale = when (p.optString("textSize", "medium")) { "small" -> 0.9f; "large" -> 1.15f; else -> 1f }
-        NativeHomeView.viewMoreStyle = p.optString("viewMoreStyle", "backdrop").ifEmpty { "backdrop" }
+        NativeHomeView.viewMoreStyle = p.optString("viewMoreStyle", "tile").ifEmpty { "tile" }
         NativeHomeView.plexNav = p.optBoolean("plexNavigation", false)
         NativeHomeView.pageRows = p.optBoolean("plexHomeTransition", true)
         NativePhoneTheme.setAccent(entry)

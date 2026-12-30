@@ -128,6 +128,7 @@ object NativeWatchTogether {
                 setText(joinCode); setSingleLine(true); hint = "ABC123"; setSelection(text.length)
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             }
+            TvTyping.attach(edit, t("watchTogetherInviteCode"))
             val dlg = android.app.AlertDialog.Builder(a).setTitle(t("watchTogetherInviteCode")).setView(edit)
                 .setPositiveButton(android.R.string.ok) { _, _ -> joinCode = edit.text.toString().trim().uppercase(); lastKey = "wt-join"; render() }
                 .setNegativeButton(android.R.string.cancel, null).create()

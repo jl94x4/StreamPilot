@@ -48,6 +48,8 @@ object NativeLiveTv {
         this.activity = activity
         tab = startTab; error = ""; open = true
         load(true)
+        // Opened from a Home row (not the side menu) the row can still hold the remote: take it for the first tab, once the screen is up and again a moment later
+        for (ms in longArrayOf(250L, 900L)) activity.window.decorView.postDelayed({ if (open) NativeHomePlugin.instance?.focusLiveTvNative() }, ms)
     }
 
     private fun load(first: Boolean) {
@@ -62,17 +64,33 @@ object NativeLiveTv {
                 val service = LiveTvService(PlexClient(state, HttpUrlTransport()), state, free = FreeTv.forApp(prefs))
                 this.service = service
                 if (first) push(loading = true)
-                val guide = service.guide(mapOf("hours" to "4"))
-                val groups = Js.list(guide.opt("guides"))
-                guideRows = groups.flatMap { Js.list(it.opt("rows")) }
-                freeGroups = groups.mapNotNull { it.optJSONObject("source") }.filter { it.optString("id") in freeIds && it.optString("id") != com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID } // IPTV has its own page
-                base = JSONObject().put("start", guide.optLong("startsAt")).put("end", guide.optLong("endsAt"))
-                    .put("server", groups.firstOrNull()?.optJSONObject("source")?.optString("serverName").orEmpty())
-                onNowItems = try { Js.list(service.onNow(emptyMap()).opt("items")) } catch (_: Exception) { emptyList() }
+                fun apply(guide: JSONObject) {
+                    val groups = Js.list(guide.opt("guides"))
+                    guideRows = groups.flatMap { Js.list(it.opt("rows")) }
+                    freeGroups = groups.mapNotNull { it.optJSONObject("source") }.filter { it.optString("id") in freeIds && it.optString("id") != com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID } // IPTV has its own page
+                    base = JSONObject().put("start", guide.optLong("startsAt")).put("end", guide.optLong("endsAt"))
+                        .put("server", groups.firstOrNull()?.optJSONObject("source")?.optString("serverName").orEmpty())
+                }
+                // The first source to answer paints the page; the rest join in at the final push (the page used to wait for every source, one after another)
+                var early = false
+                val guide = service.guide(mapOf("hours" to "4")) { part ->
+                    if (!early && gen == loadGen && open) {
+                        early = true
+                        apply(part)
+                        addSptv(activity.applicationContext, topUp = false)
+                        push(loading = false)
+                    }
+                }
+                apply(guide)
                 if (guideRows.isEmpty()) error = t("liveTvEmpty")
             } catch (e: Exception) { error = e.message ?: t("liveTvError"); guideRows = emptyList() }
             addSptv(activity.applicationContext, topUp = false) // what is saved shows at once; the top-up (network) follows
             push(loading = false)
+            // "On now" items are only a stand-in for a guide with no rows (it took longer than the guide itself, and the first paint waited for it)
+            if (guideRows.isEmpty() && gen == loadGen && open) {
+                onNowItems = try { Js.list(this.service?.onNow(emptyMap())?.opt("items")) } catch (_: Exception) { emptyList() }
+                if (gen == loadGen && open && onNowItems.isNotEmpty()) push(loading = false)
+            }
             morePages(gen)
             if (gen == loadGen && open && SptvController.hasChannels(activity.applicationContext)) {
                 addSptv(activity.applicationContext, topUp = true)
@@ -103,16 +121,16 @@ object NativeLiveTv {
         try {
             guideRows = guideRows.filter { Js.str(it.optJSONObject("channel")?.opt("dvrId")) != SptvController.SOURCE_ID }
             freeGroups = freeGroups.filter { it.optString("id") != SptvController.SOURCE_ID }
-            SptvController.debugSeed(c)
-            if (!SptvController.hasChannels(c)) return
-            if (topUp) SptvController.topUp(c)
+            if (topUp) SptvSyncNet.autoSync(c) { load(false) }
+            if (topUp && SptvController.hasChannels(c)) SptvController.topUp(c)
             var from = base.optLong("start"); var to = base.optLong("end")
             if (from <= 0L || to <= from) {
                 from = System.currentTimeMillis() / 1000 / 1800 * 1800; to = from + 4 * 3600
                 base.put("start", from).put("end", to)
             }
-            val rows = SptvController.rows(c, from, to)
-            if (rows.isEmpty()) return
+            from += sptvPan; to += sptvPan // slid along by Right / Left at the edge of the SPTV guide
+            if (topUp && SptvController.hasChannels(c)) SptvController.enrich(c, from, to) // synopsis, rating, genres and cast for the box
+            val rows = SptvController.rows(c, from, to) + SptvController.newChannelRow(from, to) // the last row makes a channel
             guideRows = guideRows + rows
             freeGroups = freeGroups + SptvController.tabSource(rows.size)
             error = ""
@@ -155,8 +173,13 @@ object NativeLiveTv {
     private fun favorite(arg: String) {
         val a = airings.getOrNull(arg.toIntOrNull() ?: return) ?: return
         val src = Js.str(a.opt("liveDvrId"))
-        if (src !in freeIds || src == SptvController.SOURCE_ID) return
+        if (src !in freeIds) return
         val act = activity ?: return
+        if (src == SptvController.SOURCE_ID) {
+            val id = Js.str(a.opt("liveChannelId"))
+            act.runOnUiThread { if (id == SptvController.NEW_ID) NativeSptvEditor.create(act) { load(false) } else NativeSptvEditor.menu(act, id) { load(false) } }
+            return
+        }
         if (src == com.servermanagerportal.mediaplayer.data.iptv.XtreamSource.SOURCE_ID) { iptvMenu(act, a); return }
         Thread {
             // Plex's channels keep their bare id (as first shipped); the other services are starred as <service>:<id>
@@ -175,6 +198,7 @@ object NativeLiveTv {
         Thread {
             try {
                 if (Js.str(item.opt("liveDvrId")) == SptvController.SOURCE_ID) {
+                    if (Js.str(item.opt("liveChannelId")) == SptvController.NEW_ID) { a.runOnUiThread { NativeSptvEditor.create(a) { load(false) } }; return@Thread }
                     // an SPTV channel: what is on air on it now, from where it is
                     if (!SptvController.playChannel(a.applicationContext, Js.str(item.opt("liveChannelId")))) a.runOnUiThread { AppToast.show(a, "Could not start that channel.", false) }
                     return@Thread
@@ -231,6 +255,14 @@ object NativeLiveTv {
         if (hasLocal || !hasFree) tabs.put(JSONObject().put("id", "guide").put("label", if (hasFree) "Local" else t("liveTvGuide")))
         liveFree.forEach { tabs.put(JSONObject().put("id", it.optString("id")).put("label", it.optString("serverName"))) }
         tabs.put(JSONObject().put("id", "onnow").put("label", t("liveTvOnNow")))
+        // the order the viewer dragged the tabs into (hold OK on a tab, then Left / Right): per profile; tabs it does not name keep their place after the named ones
+        val saved = activity?.let { try { NativeSettings(AppPrefs(it.applicationContext)).player().optJSONArray("liveTvTabOrder")?.let { a -> (0 until a.length()).map { i -> a.optString(i) } } ?: emptyList<String>() } catch (_: Exception) { emptyList<String>() } } ?: emptyList()
+        if (saved.isNotEmpty()) {
+            val all = (0 until tabs.length()).map { tabs.getJSONObject(it) }
+            val sorted = all.sortedBy { o -> saved.indexOf(o.optString("id")).let { i -> if (i < 0) 1000 + all.indexOf(o) else i } }
+            while (tabs.length() > 0) tabs.remove(0)
+            sorted.forEach { tabs.put(it) }
+        }
         // Genre chips above the Plex guide: a channel carries the genres of what it airs; the commonest ones become chips.
         val genreOf = { row: JSONObject -> Js.list(row.opt("airings")).flatMap { a -> a.optJSONArray("genres")?.let { g -> (0 until g.length()).map { i -> g.opt(i).let { x -> if (x is JSONObject) s(x.opt("tag")) else s(x) } } } ?: emptyList() }.filter { it.isNotEmpty() }.toSet() }
         val freeRows = guideRows.filter { dvrOf(it) == tab }
@@ -241,12 +273,15 @@ object NativeLiveTv {
         val genreList = if (iptvInfo != null) iptvCats.map { it.optString("name") }.take(60) else if (tab !in freeIds) emptyList() else freeRows.flatMap { genreOf(it) }.groupingBy { it }.eachCount().filter { it.value >= 3 }
             .entries.sortedByDescending { it.value }.take(14).map { it.key }
         if (genre.isNotEmpty() && genre !in genreList) genre = ""
-        val visible = when (tab) { "guide" -> guideRows.filterNot(isFree); "onnow" -> guideRows; else -> freeRows.filter { iptvInfo != null || genre.isEmpty() || genre in genreOf(it) } }
+        val visible = when (tab) { "guide" -> guideRows.filterNot(isFree); "onnow" -> guideRows.filter { Js.str(it.optJSONObject("channel")?.opt("id")) != SptvController.NEW_ID }; else -> freeRows.filter { iptvInfo != null || genre.isEmpty() || genre in genreOf(it) } }
         val nowRow = visible.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") <= at && it.optLong("liveEndsAt") > at }?.let { withCh(it, row) } }
             .ifEmpty { onNowItems }
         val nextRow = visible.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") > at }?.let { withCh(it, row) } }
         val airs = JSONArray()
         airings = ArrayList()
+        // the service a channel comes from, named as its tab is: the On Now hub mixes them all
+        val localName = if (hasFree) "Local" else t("liveTvGuide")
+        val srcName = { dvr: String -> if (dvr in freeIds) freeGroups.firstOrNull { it.optString("id") == dvr }?.optString("serverName").orEmpty() else localName }
         fun add(a: JSONObject): Int {
             airings.add(a)
             val cast = Js.list(a.opt("cast")).take(3).map { s(it.opt("name")) }.filter { it.isNotEmpty() }
@@ -262,12 +297,31 @@ object NativeLiveTv {
             airs.put(JSONObject().put("t", airingTitle(a))
                 .put("ep", if (isShow) listOf(if (s(a.opt("parentIndex")).isNotEmpty() && s(a.opt("index")).isNotEmpty()) "S${s(a.opt("parentIndex"))} · E${s(a.opt("index"))}" else "", s(a.opt("episodeTitle"))).filter { it.isNotEmpty() }.joinToString(" · ") else "")
                 .put("ch", listOf(ch, chName).filter { it.isNotEmpty() }.joinToString(" · ")).put("sum", s(a.opt("summary"))).put("cast", cast.joinToString(", "))
-                .put("art", art).put("poster", s(a.opt("thumb"))).put("sub", chName.ifEmpty { airingTitle(a) }).put("name", ch).put("pills", pills)
+                .put("art", art).put("poster", s(a.opt("thumb"))).put("sub", chName.ifEmpty { airingTitle(a) }).put("name", ch).put("pills", pills).put("src", if (tab == "onnow") srcName(s(a.opt("liveDvrId"))) else "")
                 .put("isNew", a.optBoolean("liveIsNew")).put("from", from).put("to", to).put("needArt", art.isEmpty()))
             return airs.length() - 1
         }
         val now = JSONArray(); nowRow.forEach { now.put(add(it)) }
         val next = JSONArray(); nextRow.forEach { next.put(add(it)) }
+        // The On Now hub: every tab's channels in shelves (what is on, your favourites, starting soon, new, by genre, your own channels, up next)
+        val shelves = JSONArray()
+        fun shelf(title: String, isNext: Boolean, items: List<JSONObject>) {
+            if (items.isEmpty()) return
+            val ix = JSONArray(); items.take(30).forEach { ix.put(add(it)) }
+            shelves.put(JSONObject().put("title", title).put("next", isNext).put("items", ix))
+        }
+        if (tab == "onnow") {
+            val onPairs = visible.mapNotNull { row -> Js.list(row.opt("airings")).firstOrNull { it.optLong("liveStartsAt") <= at && it.optLong("liveEndsAt") > at }?.let { row to withCh(it, row) } }
+            val airGenres = { a: JSONObject -> a.optJSONArray("genres")?.let { g -> (0 until g.length()).map { i -> g.opt(i).let { x -> if (x is JSONObject) s(x.opt("tag")) else s(x) } } }?.filter { it.isNotEmpty() } ?: emptyList() }
+            shelf(t("liveTvOnAir"), false, onPairs.map { it.second })
+            shelf("Your favourites", false, onPairs.filter { it.first.optJSONObject("channel")?.optBoolean("favorite") == true }.map { it.second })
+            shelf("Starting soon", true, nextRow.filter { it.optLong("liveStartsAt") <= at + 45 * 60 }.sortedBy { it.optLong("liveStartsAt") })
+            shelf("New", false, onPairs.map { it.second }.filter { it.optBoolean("liveIsNew") })
+            onPairs.flatMap { airGenres(it.second).distinct() }.groupingBy { it }.eachCount().filter { it.value >= 3 }.entries.sortedByDescending { it.value }.take(4)
+                .forEach { g -> shelf("${g.key} on now", false, onPairs.map { it.second }.filter { g.key in airGenres(it) }) }
+            shelf("Your own channels", false, onPairs.map { it.second }.filter { Js.str(it.opt("liveDvrId")) == SptvController.SOURCE_ID })
+            shelf(t("liveTvUpNext"), true, nextRow)
+        }
         val rows = JSONArray()
         visible.take(480).forEach { row ->
             val ch = row.getJSONObject("channel")
@@ -286,11 +340,32 @@ object NativeLiveTv {
             .put("onAir", t("liveTvOnAir")).put("upNext", t("liveTvUpNext")).put("minLeft", t("liveTvMinLeft").replace("{n}", "{n}")).put("startsAt", t("liveTvStartsAt"))
             .put("starring", t("liveTvStarring")).put("isNew", t("liveTvNew")).put("empty", if (tab == "onnow") t("liveTvOnNowEmpty") else t("liveTvEmpty"))
         val data = JSONObject().put("thin", thin).put("tab", tab).put("tabs", tabs).put("genres", JSONArray(if (genreList.isEmpty()) emptyList() else if (iptvInfo != null) genreList else listOf("") + genreList)).put("genre", genre).put("server", if (tab in freeIds) freeGroups.firstOrNull { it.optString("id") == tab }?.optString("serverName").orEmpty() else base.optString("server")).put("loading", loading && guideRows.isEmpty()).put("strings", st)
-            .put("accent", NativeTheme.spaced(NativeTheme.accent)).put("start", start).put("end", end).put("at", at)
+            .put("accent", NativeTheme.spaced(NativeTheme.accent)).put("start", if (tab == SptvController.SOURCE_ID) start + sptvPan else start).put("end", if (tab == SptvController.SOURCE_ID) end + sptvPan else end).put("at", at)
             .put("hero", if (now.length() > 0) now.getInt(0) else if (next.length() > 0) next.getInt(0) else -1)
-            .put("airs", airs).put("rows", rows).put("now", now).put("next", next)
+            .put("airs", airs).put("rows", rows).put("now", now).put("next", next).put("shelves", shelves)
         NativeHomePlugin.instance?.showLiveTvJson(data.toString())
         android.util.Log.i("NativeBoot", "livetv rows=${rows.length()} now=${now.length()} err=$error")
+    }
+
+    /** How far the SPTV guide has slid along from "now", in seconds (two hours a press, up to the channels' twelve-hour horizon). */
+    private var sptvPan = 0L
+
+    private fun panGuide(dir: Int) {
+        val c = activity?.applicationContext ?: return
+        if (tab != SptvController.SOURCE_ID || dir == 0) return
+        val next = (sptvPan + dir * 2 * 3600L).coerceIn(0L, 8 * 3600L)
+        if (next == sptvPan) { push(false); return }
+        sptvPan = next
+        Thread { addSptv(c, topUp = false); push(false) }.start()
+    }
+
+    private fun saveTabOrder(csv: String) {
+        val c = activity?.applicationContext ?: return
+        try {
+            val cur = NativeSettings(AppPrefs(c)).player()
+            cur.put("liveTvTabOrder", JSONArray(csv.split(",").filter { it.isNotEmpty() }))
+            com.servermanagerportal.mediaplayer.data.SettingsSave(AppPrefs(c), NativeUserData.dataPrefix()).saveNow(cur)
+        } catch (_: Exception) { }
     }
 
     fun handle(event: String, key: String): Boolean {
@@ -303,7 +378,9 @@ object NativeLiveTv {
                     if (iptv != null) { pickCategory(iptv, arg); return true }
                     genre = arg; push(false)
                 }
-                else if (kind == "lt-tab") { tab = if (arg == "onnow" || arg in freeIds) arg else "guide"; genre = ""; push(false) }
+                else if (kind == "lt-tab") { sptvPan = 0L; tab = if (arg == "onnow" || arg in freeIds) arg else "guide"; genre = ""; push(false) }
+                else if (kind == "lt-order") saveTabOrder(arg)
+                else if (kind == "lt-pan") panGuide(arg.toIntOrNull() ?: 0)
                 else if (kind == "lt-fav") favorite(arg)
                 else if (kind == "lt-open" || kind == "lt-watch") airings.getOrNull(arg.toIntOrNull() ?: -1)?.let { play(it) }
                 return true

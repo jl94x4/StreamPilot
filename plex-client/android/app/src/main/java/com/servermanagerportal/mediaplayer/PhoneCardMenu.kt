@@ -37,6 +37,10 @@ object PhoneCardMenu {
                 rows.add(JSONObject().put("id", if (watched) "unwatched" else "watched").put("label", s(if (watched) "markUnwatched" else "markWatched")))
                 if (type == "movie" || type == "episode") { val have = PhoneDownloader.saved(c, key); rows.add(JSONObject().put("id", "download").put("label", if (have == null) "Download" else if (have.optString("status") == "complete") "Remove download" else if (have.optString("status") == "error") "Retry download" else "Downloading…")) }
                 if (type == "season") rows.add(JSONObject().put("id", "download-season").put("label", "Download season"))
+                if (SptvSyncNet.pairedTv(c) != null && key.all { it.isDigit() } && (type == "movie" || type == "episode" || type == "show" || type == "season")) {
+                    rows.add(JSONObject().put("id", "show-tv").put("label", "Show on TV").put("chev", false))
+                    if (type == "movie" || type == "episode") rows.add(JSONObject().put("id", "play-tv").put("label", "Play on TV"))
+                }
                 if (watchlistable) rows.add(JSONObject().put("id", "watchlist").put("label", s(if (onList) "removeFromWatchlist" else "addToWatchlist")))
                 activity.runOnUiThread {
                     if (sheet != null) return@runOnUiThread
@@ -83,6 +87,8 @@ object PhoneCardMenu {
             "play" -> PhoneNavigator.playDownload(c, key, serverId)
             "start-over" -> PhoneNavigator.playFrom(c, key, serverId, 0L)
             "open" -> PhoneContainer.openAny(c, activity, key, serverId)
+            "show-tv" -> PhoneRemote.sendTitle(activity, key, serverId, false)
+            "play-tv" -> PhoneRemote.sendTitle(activity, key, serverId, true)
             "download" -> {
                 val have = PhoneDownloader.saved(c, key)
                 if (have != null && have.optString("status") == "complete") { PhoneDownloader.remove(c, key); AppToast.show(activity, "Download removed", false) }

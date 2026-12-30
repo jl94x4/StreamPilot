@@ -338,7 +338,7 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
             Option("top-right", t("watchedTickTopRight")), Option("top-left", t("watchedTickTopLeft")),
             Option("bottom-right", t("watchedTickBottomRight")), Option("bottom-left", t("watchedTickBottomLeft"))))
         r.ch("rowMarker", str("rowMarker", "play"), pick("rowMarker", listOf("play", "bar", "dot", "ring", "diamond", "square", "star", "chevron", "bolt", "none")))
-        r.ch("viewMoreStyle", str("viewMoreStyle", "backdrop"), pick("viewMoreStyle", listOf("backdrop", "mosaic", "deck", "minimal")))
+        r.ch("viewMoreStyle", str("viewMoreStyle", "tile"), pick("viewMoreStyle", listOf("tile", "backdrop", "mosaic", "deck", "minimal")))
         r.tg("showServiceBrandLogos")
         r.tg("showNewSeasonBadge")
         r.heading(t("settingsSectionClockDates"))
@@ -547,17 +547,21 @@ class SettingsSchema(private val settings: JSONObject, private val strings: Stri
         r.ch("navStyle", str("navStyle", "labels"), pick("navStyle", listOf("labels", "icons")))
         r.ch("navClosedStyle", str("navClosedStyle", "blend"), pick("navClosedStyle", listOf("blend", "panel")))
         r.tg("navGlass")
+        r.heading(t("settingsSectionLibraryPages"))
+        r.ch("libraryStartTab", str("libraryStartTab", "remember"), listOf(Option("remember", t("libraryRemember")), Option("recommended", t("libraryTabRecommended")), Option("browse", t("libraryTabBrowse"))))
+        r.choice("Library grid", "How many posters across on a TV library's Browse page: Large 6, Medium 8 (default), Compact 10 (a little fewer while the menu is open).", str("libraryGrid", "medium"),
+            listOf(Option("large", "Large (6 across)"), Option("medium", "Medium (8 across)"), Option("compact", "Compact (10 across)")), Act({ p, v -> p.settings.put("libraryGrid", v) }))
+        r.choice("Browse titles", "The names and captions under each poster: always shown, hidden, or only on the poster you are on.", str("libraryTitles", "shown"),
+            listOf(Option("shown", "Shown"), Option("hidden", "Hidden"), Option("focus", "Only on focus")), Act({ p, v -> p.settings.put("libraryTitles", v) }))
+        r.ch("libraryDefaultSort", str("libraryDefaultSort", "remember"), listOf(Option("remember", t("libraryRemember")), Option("addedAt:desc", t("sortAdded")),
+            Option("titleSort", t("sortTitle")), Option("year:desc", t("sortYear")), Option("originallyAvailableAt:desc", t("sortReleased")),
+            Option("audienceRating:desc", t("sortRating")), Option("lastViewedAt:desc", t("sortLastPlayed"))))
+        r.tg("allowMenuDelete", on = settings.optBoolean("allowMenuDelete", true))
         r.heading(t("settingsSectionOrder"))
         val ordered = inNavOrder(libraries)
         r.reorderList(t("libraryNavOrder"), hint("libraryNavOrderHint"), ordered.map { it.key }, ordered.map { it.title }, "libraryNavOrder")
         val rowLabels = mapOf("continueWatching" to t("continueWatching"), "onNow" to t("liveTvOnNow"), "recents" to t("recents"))
         r.reorderList(t("homeRowOrder"), hint("homeRowOrderHint"), homeRows(), homeRows().map { rowLabels[it] ?: it }, "homeRowOrder")
-        r.heading(t("settingsSectionLibraryPages"))
-        r.ch("libraryStartTab", str("libraryStartTab", "remember"), listOf(Option("remember", t("libraryRemember")), Option("recommended", t("libraryTabRecommended")), Option("browse", t("libraryTabBrowse"))))
-        r.ch("libraryDefaultSort", str("libraryDefaultSort", "remember"), listOf(Option("remember", t("libraryRemember")), Option("addedAt:desc", t("sortAdded")),
-            Option("titleSort", t("sortTitle")), Option("year:desc", t("sortYear")), Option("originallyAvailableAt:desc", t("sortReleased")),
-            Option("audienceRating:desc", t("sortRating")), Option("lastViewedAt:desc", t("sortLastPlayed"))))
-        r.tg("allowMenuDelete", on = settings.optBoolean("allowMenuDelete", true))
         val kinds = setOf("movie", "show", "artist")
         if (libraries.size > 1) {
             r.heading(t("settingsSectionSearchLibraries"))
