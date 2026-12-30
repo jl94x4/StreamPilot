@@ -115,13 +115,21 @@ import {
     type TabId,
 } from './shared';
 import {
+    filterAndSortSearchSets,
     inferPreviewMediaType,
     isTpdbDiscoverCatalogContext,
     normalizeRelatedTitle,
+    normalizeSearchSetsMediaFilter,
+    normalizeSearchSetsSort,
     pickBestRelatedTitle,
     relatedSetKey,
     shouldShowSearchSetGrid,
+    type SearchSetsMediaFilter,
+    type SearchSetsSort,
 } from './posterSetsDashboardUtils';
+
+const SEARCH_SETS_MEDIA_FILTER_STORAGE_KEY = 'poster-sets-search-media-filter';
+const SEARCH_SETS_SORT_STORAGE_KEY = 'poster-sets-search-sort';
 
 /** Provider-only state hook. Views must use `usePosterSetsDashboard` from PosterSetsDashboardContext. */
 export function usePosterSetsDashboardState() {
@@ -170,6 +178,22 @@ export function usePosterSetsDashboardState() {
         if (typeof window === 'undefined') return SEARCH_SETS_PAGE_SIZE;
         return normalizeSearchSetsPageSize(window.localStorage.getItem(SEARCH_SETS_PAGE_SIZE_STORAGE_KEY));
     });
+    const [searchMediaFilter, setSearchMediaFilterState] = useState<SearchSetsMediaFilter>(() => (
+        typeof window === 'undefined' ? 'all' : normalizeSearchSetsMediaFilter(window.localStorage.getItem(SEARCH_SETS_MEDIA_FILTER_STORAGE_KEY))
+    ));
+    const [searchSort, setSearchSortState] = useState<SearchSetsSort>(() => (
+        typeof window === 'undefined' ? 'default' : normalizeSearchSetsSort(window.localStorage.getItem(SEARCH_SETS_SORT_STORAGE_KEY))
+    ));
+    const setSearchMediaFilter = (value: SearchSetsMediaFilter) => {
+        setSearchMediaFilterState(value);
+        setSearchSetsPage(1);
+        try { window.localStorage.setItem(SEARCH_SETS_MEDIA_FILTER_STORAGE_KEY, value); } catch { /* storage unavailable */ }
+    };
+    const setSearchSort = (value: SearchSetsSort) => {
+        setSearchSortState(value);
+        setSearchSetsPage(1);
+        try { window.localStorage.setItem(SEARCH_SETS_SORT_STORAGE_KEY, value); } catch { /* storage unavailable */ }
+    };
     const [searchLoadingMore, setSearchLoadingMore] = useState(false);
     const [searchContext, setSearchContext] = useState('');
     const [catalogError, setCatalogError] = useState('');
@@ -2489,6 +2513,18 @@ export function usePosterSetsDashboardState() {
         return rankedSearchSets.slice(start, start + searchSetsPageSize);
     }, [rankedSearchSets, searchSetsPage, searchSetsPageCount, searchSetsPageSize]);
 
+    // Discover Search applies the Movies/Series filter and sort on top of the ranked results.
+    const visibleSearchSets = useMemo(
+        () => filterAndSortSearchSets(rankedSearchSets, searchMediaFilter, searchSort),
+        [rankedSearchSets, searchMediaFilter, searchSort],
+    );
+    const visibleSearchSetsPageCount = Math.max(1, Math.ceil(visibleSearchSets.length / Math.max(1, searchSetsPageSize)));
+    const pagedVisibleSearchSets = useMemo(() => {
+        const page = Math.min(Math.max(1, searchSetsPage), visibleSearchSetsPageCount);
+        const start = (page - 1) * searchSetsPageSize;
+        return visibleSearchSets.slice(start, start + searchSetsPageSize);
+    }, [visibleSearchSets, searchSetsPage, visibleSearchSetsPageCount, searchSetsPageSize]);
+
     const leftoverDiscoverCatalog = searchMode === 'recent'
         || searchMode === 'feed'
         || isTpdbDiscoverCatalogContext(searchContext);
@@ -2971,6 +3007,13 @@ export function usePosterSetsDashboardState() {
         searchSetsPageCount,
         pagedSearchSets,
         rankedSearchSets,
+        searchMediaFilter,
+        setSearchMediaFilter,
+        searchSort,
+        setSearchSort,
+        visibleSearchSets,
+        visibleSearchSetsPageCount,
+        pagedVisibleSearchSets,
         searchResultsLoading,
         searchHasResults,
         searchEmptyLabel,

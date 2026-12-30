@@ -31,7 +31,14 @@ import { PosterSetsLibraryBrowse } from '../PosterSetsLibraryBrowse';
 import { PosterSetsCreatorsPanel } from '../PosterSetsCreatorsPanel';
 import { SetInspector, SetInspectorThumbStrip } from '../SetInspector';
 import { PosterSetsGridSizeSlider } from '../shared/PosterSetsGridSizeSlider';
-import { inferPreviewMediaType, relatedSetKey } from '../posterSetsDashboardUtils';
+import {
+    SEARCH_SETS_MEDIA_FILTER_OPTIONS,
+    SEARCH_SETS_SORT_OPTIONS,
+    inferPreviewMediaType,
+    normalizeSearchSetsMediaFilter,
+    normalizeSearchSetsSort,
+    relatedSetKey,
+} from '../posterSetsDashboardUtils';
 import {
     ALL_MEDIUX_FILTER_IDS,
     BrowseSetCard,
@@ -258,8 +265,13 @@ export const PosterSetsSearchView: React.FC = () => {
         clearSearch,
         matchedAssetCount,
         previewSections,
-        searchSetsPageCount,
-        pagedSearchSets,
+        visibleSearchSets,
+        visibleSearchSetsPageCount,
+        pagedVisibleSearchSets,
+        searchMediaFilter,
+        setSearchMediaFilter,
+        searchSort,
+        setSearchSort,
         searchResultsLoading,
         searchHasResults,
         searchEmptyLabel,
@@ -582,8 +594,8 @@ export const PosterSetsSearchView: React.FC = () => {
                                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                                             <p className="text-xs font-bold uppercase tracking-wide text-muted">
                                                 Poster sets{searchContext ? ` · ${searchContext}` : ''}
-                                                {searchSets.length > searchSetsPageSize
-                                                    ? ` · ${searchSets.length} sets`
+                                                {visibleSearchSets.length > searchSetsPageSize || visibleSearchSets.length !== searchSets.length
+                                                    ? ` · ${visibleSearchSets.length} sets`
                                                     : ''}
                                                 {searchLoadingMore ? ' · loading more…' : ''}
                                             </p>
@@ -622,6 +634,20 @@ export const PosterSetsSearchView: React.FC = () => {
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             <CustomSelect
+                                                value={searchMediaFilter}
+                                                onChange={(value) => setSearchMediaFilter(normalizeSearchSetsMediaFilter(value))}
+                                                options={[...SEARCH_SETS_MEDIA_FILTER_OPTIONS]}
+                                                className="w-full min-w-[140px] sm:w-auto"
+                                                compact
+                                            />
+                                            <CustomSelect
+                                                value={searchSort}
+                                                onChange={(value) => setSearchSort(normalizeSearchSetsSort(value))}
+                                                options={[...SEARCH_SETS_SORT_OPTIONS]}
+                                                className="w-full min-w-[140px] sm:w-auto"
+                                                compact
+                                            />
+                                            <CustomSelect
                                                 value={String(searchSetsPageSize)}
                                                 onChange={(value) => {
                                                     setSearchSetsPageSize(normalizeSearchSetsPageSize(value));
@@ -631,7 +657,7 @@ export const PosterSetsSearchView: React.FC = () => {
                                                 className="w-full min-w-[140px] sm:w-auto"
                                                 compact
                                             />
-                                            {searchSetsPageCount > 1 ? (
+                                            {visibleSearchSetsPageCount > 1 ? (
                                                 <>
                                                     <button
                                                         type="button"
@@ -643,13 +669,13 @@ export const PosterSetsSearchView: React.FC = () => {
                                                         Prev
                                                     </button>
                                                     <span className="text-xs text-muted">
-                                                        Page {Math.min(searchSetsPage, searchSetsPageCount)} / {searchSetsPageCount}
+                                                        Page {Math.min(searchSetsPage, visibleSearchSetsPageCount)} / {visibleSearchSetsPageCount}
                                                     </span>
                                                     <button
                                                         type="button"
                                                         className={buttonClass}
-                                                        disabled={(busy !== null && busy !== 'preview') || searchSetsPage >= searchSetsPageCount}
-                                                        onClick={() => setSearchSetsPage((page) => Math.min(searchSetsPageCount, page + 1))}
+                                                        disabled={(busy !== null && busy !== 'preview') || searchSetsPage >= visibleSearchSetsPageCount}
+                                                        onClick={() => setSearchSetsPage((page) => Math.min(visibleSearchSetsPageCount, page + 1))}
                                                     >
                                                         Next
                                                         <ChevronRight className="h-4 w-4" />
@@ -658,8 +684,20 @@ export const PosterSetsSearchView: React.FC = () => {
                                             ) : null}
                                         </div>
                                     </div>
+                                    {!visibleSearchSets.length && searchSets.length ? (
+                                        <div className="rounded-xl border border-dashed border-white/10 bg-black/20 px-4 py-8 text-center text-sm text-muted">
+                                            No {searchMediaFilter === 'show' ? 'series' : 'movie'} sets in these results.
+                                            <button
+                                                type="button"
+                                                className="ml-2 font-semibold text-plex hover:underline"
+                                                onClick={() => setSearchMediaFilter('all')}
+                                            >
+                                                Show everything
+                                            </button>
+                                        </div>
+                                    ) : null}
                                     <div className={posterGridClass} style={searchSetsUseTitleCardGrid ? titleCardGridStyle : posterGridStyle}>
-                                        {pagedSearchSets.map((set) => {
+                                        {pagedVisibleSearchSets.map((set) => {
                                             const setTitle = String(set.title || '').trim() || `Set #${set.setId}`;
                                             const setLabel = formatSetLabel(set) || setTitle;
                                             const bulkSelected = Boolean(selectedBulkSets[set.url]);
@@ -749,7 +787,7 @@ export const PosterSetsSearchView: React.FC = () => {
                                             );
                                         })}
                                     </div>
-                                    {searchSetsPageCount > 1 ? (
+                                    {visibleSearchSetsPageCount > 1 ? (
                                         <div className="flex items-center justify-center gap-2 pt-1">
                                             <button
                                                 type="button"
@@ -761,13 +799,13 @@ export const PosterSetsSearchView: React.FC = () => {
                                                 Prev
                                             </button>
                                             <span className="text-xs text-muted">
-                                                Page {Math.min(searchSetsPage, searchSetsPageCount)} / {searchSetsPageCount}
+                                                Page {Math.min(searchSetsPage, visibleSearchSetsPageCount)} / {visibleSearchSetsPageCount}
                                             </span>
                                             <button
                                                 type="button"
                                                 className={buttonClass}
-                                                disabled={(busy !== null && busy !== 'preview') || searchSetsPage >= searchSetsPageCount}
-                                                onClick={() => setSearchSetsPage((page) => Math.min(searchSetsPageCount, page + 1))}
+                                                disabled={(busy !== null && busy !== 'preview') || searchSetsPage >= visibleSearchSetsPageCount}
+                                                onClick={() => setSearchSetsPage((page) => Math.min(visibleSearchSetsPageCount, page + 1))}
                                             >
                                                 Next
                                                 <ChevronRight className="h-4 w-4" />

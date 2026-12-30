@@ -44,3 +44,25 @@ test('Discover Search hides leftover TPDB recently-added catalogs', () => {
         searchContext: 'ted lasso',
     }), false);
 });
+
+test('Discover Search filters by media type and sorts sets', () => {
+    const { filterAndSortSearchSets, normalizeSearchSetsMediaFilter, normalizeSearchSetsSort } = load();
+    const sets = [
+        { setId: '100', title: 'b movie', mediaType: 'movie', posterCount: 3 },
+        { setId: '300', title: 'A show', mediaType: 'show', posterCount: 12 },
+        { setId: '200', title: 'c tv', mediaType: 'tv', posterCount: 5 },
+        { setId: '400', title: 'Marvel boxset', mediaType: 'collection', posterCount: 8 },
+        { setId: 'x', title: 'mystery', mediaType: null, posterCount: null },
+    ];
+    const ids = (list) => Array.from(list, (set) => set.setId);
+    assert.deepEqual(ids(filterAndSortSearchSets(sets, 'all', 'default')), ['100', '300', '200', '400', 'x']);
+    assert.deepEqual(ids(filterAndSortSearchSets(sets, 'show', 'default')), ['300', '200']);
+    assert.deepEqual(ids(filterAndSortSearchSets(sets, 'movie', 'default')), ['100', '400']);
+    assert.deepEqual(ids(filterAndSortSearchSets(sets, 'all', 'newest')), ['400', '300', '200', '100', 'x']);
+    assert.deepEqual(ids(filterAndSortSearchSets(sets, 'all', 'oldest')), ['100', '200', '300', '400', 'x']);
+    assert.deepEqual(ids(filterAndSortSearchSets(sets, 'all', 'title')), ['300', '100', '200', '400', 'x']);
+    assert.deepEqual(ids(filterAndSortSearchSets(sets, 'all', 'posters')), ['300', '400', '200', '100', 'x']);
+    assert.equal(sets.length, 5, 'input is not mutated');
+    assert.equal(normalizeSearchSetsMediaFilter('bogus'), 'all');
+    assert.equal(normalizeSearchSetsSort('bogus'), 'default');
+});

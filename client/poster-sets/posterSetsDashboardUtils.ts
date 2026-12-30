@@ -74,3 +74,67 @@ export const shouldShowSearchSetGrid = ({
     if (isTpdbDiscoverCatalogContext(searchContext)) return false;
     return true;
 };
+
+export type SearchSetsMediaFilter = 'all' | 'movie' | 'show';
+export type SearchSetsSort = 'default' | 'newest' | 'oldest' | 'title' | 'posters';
+
+export const SEARCH_SETS_MEDIA_FILTER_OPTIONS = [
+    { value: 'all', label: 'Movies & series' },
+    { value: 'movie', label: 'Movies' },
+    { value: 'show', label: 'Series' },
+] as const;
+
+export const SEARCH_SETS_SORT_OPTIONS = [
+    { value: 'default', label: 'Default order' },
+    { value: 'newest', label: 'Newest first' },
+    { value: 'oldest', label: 'Oldest first' },
+    { value: 'title', label: 'Title A–Z' },
+    { value: 'posters', label: 'Most posters' },
+] as const;
+
+export const normalizeSearchSetsMediaFilter = (value: unknown): SearchSetsMediaFilter => (
+    value === 'movie' || value === 'show' ? value : 'all'
+);
+
+export const normalizeSearchSetsSort = (value: unknown): SearchSetsSort => (
+    value === 'newest' || value === 'oldest' || value === 'title' || value === 'posters' ? value : 'default'
+);
+
+/** Collapse the many mediaType spellings the providers use into movie / show (collections count as movies). */
+const searchSetMediaKind = (set: { mediaType?: string | null }): 'movie' | 'show' | null => {
+    const raw = String(set.mediaType || '').trim().toLowerCase();
+    if (raw === 'show' || raw === 'tv' || raw === 'series') return 'show';
+    if (raw === 'movie' || raw === 'movies' || raw === 'collection') return 'movie';
+    return null;
+};
+
+/**
+ * Filter and sort Discover search results. Sets carry no upload date, but MediUX and ThePosterDB
+ * set ids only ever increase, so the id is used as the "newest" order.
+ * Sets with no known media type are left out while Movies or Series is selected.
+ */
+export const filterAndSortSearchSets = <T extends { setId?: string | number | null; title?: string | null; posterCount?: number | null; mediaType?: string | null }>(
+    sets: readonly T[],
+    mediaFilter: SearchSetsMediaFilter,
+    sort: SearchSetsSort,
+): T[] => {
+    const filtered = mediaFilter === 'all'
+        ? [...sets]
+        : sets.filter((set) => searchSetMediaKind(set) === mediaFilter);
+    if (sort === 'default') return filtered;
+    const idOf = (set: T) => {
+        const id = Number(set.setId);
+        return Number.isFinite(id) ? id : null;
+    };
+    // Array.prototype.sort is stable, so ties keep the default (ranked) order.
+    return filtered.sort((a, b) => {
+        if (sort === 'title') return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base', numeric: true });
+        if (sort === 'posters') return (Number(b.posterCount) || 0) - (Number(a.posterCount) || 0);
+        const ai = idOf(a);
+        const bi = idOf(b);
+        if (ai === null && bi === null) return 0;
+        if (ai === null) return 1;
+        if (bi === null) return -1;
+        return sort === 'newest' ? bi - ai : ai - bi;
+    });
+};
