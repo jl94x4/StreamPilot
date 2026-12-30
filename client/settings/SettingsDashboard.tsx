@@ -1619,7 +1619,7 @@ export const SettingsDashboard: React.FC = () => {
             setCustomFaviconUrl(initialSettings.customFaviconUrl || '');
             setCustomBadgeUrl(initialSettings.customBadgeUrl || '');
             setSidebarIdentityPosition(initialSettings.sidebarIdentityPosition === 'top' ? 'top' : 'bottom');
-            setPwaIconSource(initialSettings.pwaIconSource === 'application' ? 'application' : 'server');
+            setPwaIconSource(initialSettings.pwaIconSource === 'server' ? 'server' : 'application');
             setBackgroundImageUrl(initialSettings.mediaServerType === 'emby' && isJellyfinBrandingAsset(initialSettings.backgroundImageUrl) ? '' : (initialSettings.backgroundImageUrl || ''));
             setUseScrollRevealAnimations(!!initialSettings.useScrollRevealAnimations);
             setUseCinematicLoading(!!initialSettings.useCinematicLoading);

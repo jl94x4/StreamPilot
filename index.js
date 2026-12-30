@@ -23448,9 +23448,20 @@ const staticAssetOptions = {
     },
 };
 const servePersistedBrandingAsset = async (req, res, next) => {
-    const parsed = parseBrandingPublicPath(req.path);
-    if (!parsed) return next();
-    const filePath = path.join(BRANDING_DIR, `${parsed.assetName}.${parsed.extension}`);
+    // Mounted with app.use('/static', …), so req.path has the mount stripped ('/logo.png').
+    // parseBrandingPublicPath expects the full public path, so put the prefix back.
+    const parsed = parseBrandingPublicPath(`/static${req.path}`);
+    let filePath = '';
+    if (parsed) {
+        filePath = path.join(BRANDING_DIR, `${parsed.assetName}.${parsed.extension}`);
+    } else {
+        // Tab icons are regenerated into config/branding/pwa; prefer them over the packaged
+        // static/ copies, which are restored on every image redeploy.
+        const tabIcon = /^\/(favicon-32|favicon-180)\.png$/i.exec(req.path);
+        const pwaDir = portalPwaIconDir(BRANDING_DIR);
+        if (!tabIcon || !pwaDir) return next();
+        filePath = path.join(pwaDir, `${tabIcon[1].toLowerCase()}.png`);
+    }
     try {
         await fs.access(filePath);
         res.setHeader('Cache-Control', 'public, max-age=3600');
