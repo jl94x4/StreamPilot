@@ -66,3 +66,16 @@ test('Discover Search filters by media type and sorts sets', () => {
     assert.equal(normalizeSearchSetsMediaFilter('bogus'), 'all');
     assert.equal(normalizeSearchSetsSort('bogus'), 'default');
 });
+
+test('a failed job finds the watch for its set url', () => {
+    const { findWatchForSetUrl } = load();
+    const watches = [
+        { id: 'a', url: 'https://mediux.io/tv/1399' },
+        { id: 'b', url: 'https://theposterdb.com/set/440211' },
+    ];
+    assert.equal(findWatchForSetUrl(watches, 'https://theposterdb.com/set/440211/?ref=x')?.id, 'b');
+    assert.equal(findWatchForSetUrl(watches, 'HTTPS://MEDIUX.IO/tv/1399/')?.id, 'a');
+    assert.equal(findWatchForSetUrl(watches, 'https://theposterdb.com/set/1'), null);
+    assert.equal(findWatchForSetUrl(watches, ''), null);
+    assert.equal(findWatchForSetUrl([], 'https://mediux.io/tv/1399'), null);
+});

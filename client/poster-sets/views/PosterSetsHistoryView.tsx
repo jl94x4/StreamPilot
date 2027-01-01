@@ -32,7 +32,7 @@ import { PosterSetsSetupChecklist } from '../PosterSetsSetupChecklist';
 import { PosterSetsLibraryBrowse } from '../PosterSetsLibraryBrowse';
 import { PosterSetsCreatorsPanel } from '../PosterSetsCreatorsPanel';
 import { SetInspector, SetInspectorThumbStrip } from '../SetInspector';
-import { inferPreviewMediaType, relatedSetKey } from '../posterSetsDashboardUtils';
+import { findWatchForSetUrl, inferPreviewMediaType, relatedSetKey } from '../posterSetsDashboardUtils';
 import {
     ALL_MEDIUX_FILTER_IDS,
     BrowseSetCard,
@@ -707,6 +707,39 @@ export const PosterSetsHistoryView: React.FC = () => {
                                             >
                                                 <RotateCcw className="h-4 w-4" /> Re-apply
                                             </button>
+                                            {(() => {
+                                                const watch = findWatchForSetUrl(watches, selectedHistoryJob.input?.url);
+                                                if (!watch) return null;
+                                                return (
+                                                    <button
+                                                        type="button"
+                                                        className={`${buttonClass} border-red-400/30 text-red-200 hover:border-red-400/60`}
+                                                        disabled={busy !== null}
+                                                        title="Stop watching this set so it is no longer checked or re-applied"
+                                                        onClick={async () => {
+                                                            const label = watch.title || jobTitle(selectedHistoryJob);
+                                                            const ok = await askConfirm(`Stop watching "${label}"? It will no longer be checked for new artwork.`, {
+                                                                title: 'Stop watching?',
+                                                                confirmLabel: 'Stop watching',
+                                                                cancelLabel: 'Cancel',
+                                                            });
+                                                            if (!ok) return;
+                                                            setBusy('watches');
+                                                            try {
+                                                                await posterSetsApi.deleteWatch(watch.id);
+                                                                await loadWatches();
+                                                                toast('Watch removed.');
+                                                            } catch (error) {
+                                                                toast(error instanceof Error ? error.message : 'Could not remove the watch', 'error');
+                                                            } finally {
+                                                                setBusy(null);
+                                                            }
+                                                        }}
+                                                    >
+                                                        <Trash2 className="h-4 w-4" /> Stop watching
+                                                    </button>
+                                                );
+                                            })()}
                                         </div>
                                     ) : null}
                                     <div className="max-h-[28rem] overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-3 font-mono text-[11px] text-muted custom-scrollbar">

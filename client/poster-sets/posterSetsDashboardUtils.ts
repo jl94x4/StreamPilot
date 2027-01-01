@@ -138,3 +138,19 @@ export const filterAndSortSearchSets = <T extends { setId?: string | number | nu
         return sort === 'newest' ? bi - ai : ai - bi;
     });
 };
+
+const normalizeWatchUrl = (value?: string | null) => String(value || '')
+    .trim()
+    .split(/[?#]/)[0]
+    .replace(/\/+$/, '')
+    .toLowerCase();
+
+/** The watch (if any) that is tracking the set a job applied, matched on the set URL. */
+export const findWatchForSetUrl = <T extends { url?: string | null }>(
+    watches: readonly T[],
+    url?: string | null,
+): T | null => {
+    const target = normalizeWatchUrl(url);
+    if (!target) return null;
+    return watches.find((watch) => normalizeWatchUrl(watch.url) === target) || null;
+};
